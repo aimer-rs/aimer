@@ -21,9 +21,8 @@ use aimer_events::element::ElementEvent;
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, EventTreeRole,
-    LayoutElement, PointerKey, Rebuildable, RequiredChild, State, StateView, StateUpdater, StatefulElement,
-    VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, EventTreeRole, LayoutElement, PointerKey,
+    Rebuildable, RequiredChild, State, StateUpdater, StateView, StatefulElement, VisitorElement, Widget,
 };
 
 use crate::DragSession;
@@ -213,7 +212,7 @@ impl<T: 'static> Widget for DragTarget<T, HasChild> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let created_at = self.created_at;
         StatefulElement::from_widget::<Self, DragTargetLiveState<T>>(self, ctx, "DragTarget", None)
-        .created_at(created_at)
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -248,7 +247,8 @@ impl<T: 'static> State<DragTarget<T, HasChild>> for DragTargetLiveState<T> {
     }
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
-        let content = this.child
+        let content = this
+            .child
             .as_ref()
             .map(|build| build(this.hover))
             .unwrap_or_else(|| Widget::boxed(aimer_container::ZeroSizedBox));
@@ -292,9 +292,7 @@ impl<T: 'static> TargetLogic<T> {
     /// is even addressed to it.
     fn evaluate(&self) -> Option<bool> {
         DragSession::with_payload::<T, bool>(|payload| {
-            self.will_accept
-                .as_ref()
-                .is_none_or(|predicate| predicate(payload))
+            self.will_accept.as_ref().is_none_or(|predicate| predicate(payload))
         })
     }
 }
@@ -347,7 +345,6 @@ impl<T: 'static> VisitorElement for RawDragTarget<T> {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
@@ -418,8 +415,7 @@ impl<T: 'static> LayoutElement for RawDragTarget<T> {
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
         let size = self.child.layout(ctx);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
-        self.bounds
-            .save(abs_x, abs_y, size.width, size.height);
+        self.bounds.save(abs_x, abs_y, size.width, size.height);
         size
     }
 
@@ -460,25 +456,21 @@ impl<T: 'static> Drawable for RawDragTarget<T> {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("DragTarget")
     }
 
     fn update(&self, ctx: &BuildContext) {
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let size = self.child.computed_size(ctx);
-        self.bounds
-            .save(abs_x, abs_y, size.width, size.height);
+        self.bounds.save(abs_x, abs_y, size.width, size.height);
         self.child.update(ctx);
     }
 
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let size = self.child.computed_size(ctx);
-        self.bounds
-            .save(abs_x, abs_y, size.width, size.height);
+        self.bounds.save(abs_x, abs_y, size.width, size.height);
         self.child.sync_paint_geometry(ctx);
     }
 }
@@ -547,10 +539,7 @@ mod tests {
 
         let first = left.clone();
         enter_hover(1, Rc::new(move || first.borrow_mut().push(1)));
-        assert!(
-            left.borrow().is_empty(),
-            "the first target has not been left"
-        );
+        assert!(left.borrow().is_empty(), "the first target has not been left");
 
         let second = left.clone();
         enter_hover(2, Rc::new(move || second.borrow_mut().push(2)));
@@ -574,5 +563,4 @@ mod tests {
         clear_hover();
         assert_eq!(*left.borrow(), 1);
     }
-
 }

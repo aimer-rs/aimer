@@ -6,10 +6,9 @@
 //! and paints the current model state. A portable renderer can replace the
 //! presentation without duplicating navigation rules.
 
-use aimer_widget::CreatedAt;
 use crate::{
-    Breadcrumb, Breadcrumbs, NavigationAction, NavigationError, NavigationKey, NavigationSurface,
-    Orientation, OverflowPolicy, RouteTab, RouteTabBar, Step, StepStatus, Stepper, Tab, TabBar,
+    Breadcrumb, Breadcrumbs, NavigationAction, NavigationError, NavigationKey, NavigationSurface, Orientation,
+    OverflowPolicy, RouteTab, RouteTabBar, Step, StepStatus, Stepper, Tab, TabBar,
 };
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
@@ -22,11 +21,11 @@ use aimer_provider::ProviderContext;
 use aimer_router::{NavigatorController, Route};
 use aimer_style::{BoxDecoration, LayoutSpacing, TextStyle, ThemeData};
 use aimer_text::Text;
+use aimer_widget::CreatedAt;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, ChildBuilder, Drawable, Element, ErrorWidget, EventElement, EventResult,
-    Focusable, LayoutElement, Rebuildable, RequiredChild, State, StateView, StateUpdater, StatefulElement,
-    VisitorElement, Widget,
+    AnyElement, AnyWidget, ChildBuilder, Drawable, Element, ErrorWidget, EventElement, EventResult, Focusable,
+    LayoutElement, Rebuildable, RequiredChild, State, StateUpdater, StateView, StatefulElement, VisitorElement, Widget,
 };
 use std::rc::Rc;
 
@@ -46,9 +45,7 @@ struct NavigationPalette {
 }
 
 fn navigation_palette(ctx: &BuildContext) -> NavigationPalette {
-    let theme = ctx
-        .try_copied::<ThemeData>()
-        .unwrap_or_else(ThemeData::light);
+    let theme = ctx.try_copied::<ThemeData>().unwrap_or_else(ThemeData::light);
     NavigationPalette {
         normal_background: theme.surface_color,
         selected_background: theme.primary_color.with_opacity(42),
@@ -74,31 +71,16 @@ pub(crate) struct SelectionRuntime<K> {
 
 impl<K: Clone + PartialEq> SelectionRuntime<K> {
     pub(crate) fn new(tabs: Vec<Tab<K>>, orientation: Orientation, wrap_navigation: bool) -> Self {
-        let model = TabBar::new(tabs.clone()).map(|bar| {
-            bar.orientation(orientation)
-                .wrap_navigation(wrap_navigation)
-        });
+        let model = TabBar::new(tabs.clone()).map(|bar| bar.orientation(orientation).wrap_navigation(wrap_navigation));
         let nodes = tabs.iter().map(|_| FocusNode::new()).collect();
         Self { tabs, model, nodes }
     }
 
     fn adopt_config_from(&mut self, mut new: Self) {
-        let selected_key = self
-            .model
-            .as_ref()
-            .ok()
-            .and_then(|model| model.selected_key().cloned());
-        let focused_key = self
-            .model
-            .as_ref()
-            .ok()
-            .and_then(|model| model.focused_key().cloned());
+        let selected_key = self.model.as_ref().ok().and_then(|model| model.selected_key().cloned());
+        let focused_key = self.model.as_ref().ok().and_then(|model| model.focused_key().cloned());
 
-        let mut nodes = new
-            .tabs
-            .iter()
-            .map(|_| FocusNode::new())
-            .collect::<Vec<_>>();
+        let mut nodes = new.tabs.iter().map(|_| FocusNode::new()).collect::<Vec<_>>();
         for (new_index, tab) in new.tabs.iter().enumerate() {
             if let Some(old_index) = self.tabs.iter().position(|old| old.key() == tab.key()) {
                 nodes[new_index] = self.nodes[old_index].clone();
@@ -148,9 +130,7 @@ impl<K: Clone + PartialEq> SelectionRuntime<K> {
                     node.request_focus();
                 }
             }
-            NavigationAction::Ignored
-            | NavigationAction::Disabled(_)
-            | NavigationAction::TabbedAway => {}
+            NavigationAction::Ignored | NavigationAction::Disabled(_) | NavigationAction::TabbedAway => {}
         }
         action
     }
@@ -212,11 +192,7 @@ fn build_tab_items<K: Clone + PartialEq + ToString + 'static>(
                 .key(item_key.clone())
                 .disabled(disabled)
                 .on_press(move || press_handler(ItemInteraction::Activate(index)))
-                .decoration(
-                    BoxDecoration::new()
-                        .background_color(background)
-                        .border_radius(8.0),
-                )
+                .decoration(BoxDecoration::new().background_color(background).border_radius(8.0))
                 .child(
                     Container::new()
                         .padding(LayoutSpacing::all(8))
@@ -237,9 +213,7 @@ fn build_tab_items<K: Clone + PartialEq + ToString + 'static>(
                     .node(node)
                     .key(item_key)
                     .focusable_when(move || !disabled)
-                    .on_focus_change(move |gained| {
-                        focus_handler(ItemInteraction::FocusChanged(index, gained))
-                    })
+                    .on_focus_change(move |gained| focus_handler(ItemInteraction::FocusChanged(index, gained)))
                     .child(relay)
                     .boxed(),
             )
@@ -292,9 +266,7 @@ fn apply_menu_interaction<K: Clone + PartialEq>(
             }
             NavigationAction::Activated(index) => Some(index),
             NavigationAction::FocusChanged(_) => None,
-            NavigationAction::Ignored
-            | NavigationAction::Disabled(_)
-            | NavigationAction::TabbedAway => None,
+            NavigationAction::Ignored | NavigationAction::Disabled(_) | NavigationAction::TabbedAway => None,
         },
         other => apply_selection_interaction(runtime, other),
     }
@@ -429,9 +401,7 @@ impl<K: Clone + PartialEq + ToString + 'static> State<TabBarWidget<K>> for TabBa
             let updater = this.updater();
             Rc::new(move |interaction| {
                 updater.set_state(move |state| {
-                    if let Some(index) =
-                        apply_selection_interaction(&mut state.runtime, interaction)
-                    {
+                    if let Some(index) = apply_selection_interaction(&mut state.runtime, interaction) {
                         if let Some(key) = selected_key(&state.runtime, index) {
                             if let Some(callback) = state.on_changed.as_ref() {
                                 callback(key);
@@ -577,9 +547,7 @@ impl<K: Clone + PartialEq + ToString + 'static> Widget for NavigationMenuWidget<
     }
 }
 
-impl<K: Clone + PartialEq + ToString + 'static> State<NavigationMenuWidget<K>>
-    for NavigationMenuWidgetState<K>
-{
+impl<K: Clone + PartialEq + ToString + 'static> State<NavigationMenuWidget<K>> for NavigationMenuWidgetState<K> {
     fn create(widget: NavigationMenuWidget<K>) -> Self {
         let orientation = match widget.surface {
             NavigationSurface::Drawer | NavigationSurface::Rail => Orientation::Vertical,
@@ -630,8 +598,7 @@ impl<K: Clone + PartialEq + ToString + 'static> State<NavigationMenuWidget<K>>
             Orientation::Horizontal => window_extent.width,
             Orientation::Vertical => window_extent.height,
         };
-        let visible_count =
-            ((extent / this.item_extent as f32).floor() as usize).min(this.runtime.tabs.len());
+        let visible_count = ((extent / this.item_extent as f32).floor() as usize).min(this.runtime.tabs.len());
         let visible_count = if this.overflow == OverflowPolicy::Menu {
             if visible_count < this.runtime.tabs.len() {
                 visible_count.saturating_sub(1)
@@ -649,12 +616,9 @@ impl<K: Clone + PartialEq + ToString + 'static> State<NavigationMenuWidget<K>>
             Rc::new(move |interaction| {
                 let overflow_node = overflow_node.clone();
                 updater.set_state(move |state| {
-                    if let Some(index) = apply_menu_interaction(
-                        &mut state.runtime,
-                        interaction,
-                        visible_count,
-                        &overflow_node,
-                    ) {
+                    if let Some(index) =
+                        apply_menu_interaction(&mut state.runtime, interaction, visible_count, &overflow_node)
+                    {
                         if let Some(key) = selected_key(&state.runtime, index) {
                             if let Some(callback) = state.on_changed.as_ref() {
                                 callback(key);
@@ -695,11 +659,7 @@ impl<K: Clone + PartialEq + ToString + 'static> State<NavigationMenuWidget<K>>
                         .background_color(navigation_palette(ctx).focused_background)
                         .border_radius(8.0),
                 )
-                .child(
-                    Container::new()
-                        .padding(LayoutSpacing::all(8))
-                        .child(Text::new(label)),
-                );
+                .child(Container::new().padding(LayoutSpacing::all(8)).child(Text::new(label)));
             let key_keys = hidden_keys.clone();
             let overflow_button = Focusable::new()
                 .node(node)
@@ -857,30 +817,17 @@ impl<R: Route> State<RouteTabBarWidget<R>> for RouteTabBarWidgetState<R> {
             let model = self.model.borrow();
             match model.as_ref() {
                 Ok(model) => (
-                    model
-                        .tabs()
-                        .iter()
-                        .map(|tab| tab.key().to_owned())
-                        .collect::<Vec<_>>(),
-                    model
-                        .route_for(model.selected_index())
-                        .map(|route| route.format()),
-                    model
-                        .route_for(model.focused_index())
-                        .map(|route| route.format()),
+                    model.tabs().iter().map(|tab| tab.key().to_owned()).collect::<Vec<_>>(),
+                    model.route_for(model.selected_index()).map(|route| route.format()),
+                    model.route_for(model.focused_index()).map(|route| route.format()),
                 ),
                 Err(_) => (Vec::new(), None, None),
             }
         };
         let old_nodes = std::mem::replace(&mut self.nodes, Vec::new());
         let mut new_model = new.model.into_inner();
-        let new_nodes_len = new_model
-            .as_ref()
-            .map(|model| model.tabs().len())
-            .unwrap_or(0);
-        let mut nodes = (0..new_nodes_len)
-            .map(|_| FocusNode::new())
-            .collect::<Vec<_>>();
+        let new_nodes_len = new_model.as_ref().map(|model| model.tabs().len()).unwrap_or(0);
+        let mut nodes = (0..new_nodes_len).map(|_| FocusNode::new()).collect::<Vec<_>>();
         if let Ok(new_model_ref) = new_model.as_ref() {
             for (new_index, new_tab) in new_model_ref.tabs().iter().enumerate() {
                 if let Some(old_index) = old_keys.iter().position(|key| key == new_tab.key()) {
@@ -940,9 +887,7 @@ impl<R: Route> State<RouteTabBarWidget<R>> for RouteTabBarWidgetState<R> {
                 let updater = updater;
                 let navigator = navigator.clone();
                 updater.set_state(move |state| {
-                    if let Some(route) =
-                        apply_route_interaction(state, interaction, navigator.as_ref())
-                    {
+                    if let Some(route) = apply_route_interaction(state, interaction, navigator.as_ref()) {
                         if let Some(callback) = state.on_changed.as_ref() {
                             callback(route);
                         }
@@ -1094,12 +1039,7 @@ fn apply_tab_view_interaction<K: Clone + PartialEq>(
 }
 
 impl<K: Clone + PartialEq> TabViewRuntime<K> {
-    fn new(
-        tabs: Vec<Tab<K>>,
-        pages: Vec<AnyWidget>,
-        orientation: Orientation,
-        wrap_navigation: bool,
-    ) -> Self {
+    fn new(tabs: Vec<Tab<K>>, pages: Vec<AnyWidget>, orientation: Orientation, wrap_navigation: bool) -> Self {
         let page_entries = tabs
             .iter()
             .zip(pages)
@@ -1108,10 +1048,7 @@ impl<K: Clone + PartialEq> TabViewRuntime<K> {
                 child: ChildBuilder::from_widget(child),
             })
             .collect();
-        let model = TabBar::new(tabs.clone()).map(|bar| {
-            bar.orientation(orientation)
-                .wrap_navigation(wrap_navigation)
-        });
+        let model = TabBar::new(tabs.clone()).map(|bar| bar.orientation(orientation).wrap_navigation(wrap_navigation));
         let nodes = tabs.iter().map(|_| FocusNode::new()).collect();
         Self {
             tabs,
@@ -1122,27 +1059,15 @@ impl<K: Clone + PartialEq> TabViewRuntime<K> {
     }
 
     fn adopt_config_from(&mut self, mut new: Self) {
-        let selected_key = self
-            .model
-            .as_ref()
-            .ok()
-            .and_then(|model| model.selected_key().cloned());
-        let focused_key = self
-            .model
-            .as_ref()
-            .ok()
-            .and_then(|model| model.focused_key().cloned());
+        let selected_key = self.model.as_ref().ok().and_then(|model| model.selected_key().cloned());
+        let focused_key = self.model.as_ref().ok().and_then(|model| model.focused_key().cloned());
         let old_pages = std::mem::replace(&mut self.pages, Vec::new());
         for entry in &mut new.pages {
             if let Some(index) = old_pages.iter().position(|old| old.key == entry.key) {
                 entry.child = old_pages[index].child.clone();
             }
         }
-        let mut nodes = new
-            .tabs
-            .iter()
-            .map(|_| FocusNode::new())
-            .collect::<Vec<_>>();
+        let mut nodes = new.tabs.iter().map(|_| FocusNode::new()).collect::<Vec<_>>();
         for (new_index, tab) in new.tabs.iter().enumerate() {
             if let Some(old_index) = self.tabs.iter().position(|old| old.key() == tab.key()) {
                 nodes[new_index] = self.nodes[old_index].clone();
@@ -1184,12 +1109,7 @@ impl<K: Clone + PartialEq + ToString + 'static> Widget for TabViewWidget<K> {
 impl<K: Clone + PartialEq + ToString + 'static> State<TabViewWidget<K>> for TabViewWidgetState<K> {
     fn create(widget: TabViewWidget<K>) -> Self {
         TabViewWidgetState {
-            runtime: TabViewRuntime::new(
-                widget.tabs,
-                widget.pages,
-                widget.orientation,
-                widget.wrap_navigation,
-            ),
+            runtime: TabViewRuntime::new(widget.tabs, widget.pages, widget.orientation, widget.wrap_navigation),
             orientation: widget.orientation,
             on_changed: widget.on_changed,
         }
@@ -1220,11 +1140,8 @@ impl<K: Clone + PartialEq + ToString + 'static> State<TabViewWidget<K>> for TabV
             let updater = this.updater();
             Rc::new(move |interaction| {
                 updater.set_state(move |state| {
-                    if let Some(index) = apply_tab_view_interaction(&mut state.runtime, interaction)
-                    {
-                        if let Some(key) =
-                            state.runtime.tabs.get(index).map(|tab| tab.key().clone())
-                        {
+                    if let Some(index) = apply_tab_view_interaction(&mut state.runtime, interaction) {
+                        if let Some(key) = state.runtime.tabs.get(index).map(|tab| tab.key().clone()) {
                             if let Some(callback) = state.on_changed.as_ref() {
                                 callback(key);
                             }
@@ -1244,7 +1161,8 @@ impl<K: Clone + PartialEq + ToString + 'static> State<TabViewWidget<K>> for TabV
             navigation_palette(ctx),
         );
         let header = build_selection_surface(this.orientation, header);
-        let page = this.runtime
+        let page = this
+            .runtime
             .pages
             .get(model.selected_index())
             .map(|page| page.child.clone().boxed())
@@ -1358,9 +1276,7 @@ fn apply_breadcrumb_interaction<K: Clone + PartialEq>(
                     state.nodes.get(index).map(FocusNode::request_focus);
                     Some(key)
                 }
-                NavigationAction::Ignored
-                | NavigationAction::Disabled(_)
-                | NavigationAction::TabbedAway => None,
+                NavigationAction::Ignored | NavigationAction::Disabled(_) | NavigationAction::TabbedAway => None,
             }
         }
         ItemInteraction::FocusChanged(index, true) => {
@@ -1387,18 +1303,12 @@ impl<K: Clone + PartialEq + ToString + 'static> Widget for BreadcrumbsWidget<K> 
     }
 }
 
-impl<K: Clone + PartialEq + ToString + 'static> State<BreadcrumbsWidget<K>>
-    for BreadcrumbsWidgetState<K>
-{
+impl<K: Clone + PartialEq + ToString + 'static> State<BreadcrumbsWidget<K>> for BreadcrumbsWidgetState<K> {
     fn create(widget: BreadcrumbsWidget<K>) -> Self {
         let model = Breadcrumbs::new(widget.items);
         let (focus, nodes) = match model.as_ref() {
             Ok(model) => (
-                focus_model(
-                    breadcrumb_tabs(model),
-                    model.current_index(),
-                    Orientation::Horizontal,
-                ),
+                focus_model(breadcrumb_tabs(model), model.current_index(), Orientation::Horizontal),
                 model.items().iter().map(|_| FocusNode::new()).collect(),
             ),
             Err(error) => (Err(*error), Vec::new()),
@@ -1421,22 +1331,12 @@ impl<K: Clone + PartialEq + ToString + 'static> State<BreadcrumbsWidget<K>>
             .ok()
             .and_then(|model| model.items().get(model.current_index()))
             .map(|item| item.key().clone());
-        let focused_key = self
-            .focus
-            .as_ref()
-            .ok()
-            .and_then(|focus| focus.focused_key().cloned());
+        let focused_key = self.focus.as_ref().ok().and_then(|focus| focus.focused_key().cloned());
         let old_keys = self
             .model
             .as_ref()
             .ok()
-            .map(|model| {
-                model
-                    .items()
-                    .iter()
-                    .map(|item| item.key().clone())
-                    .collect::<Vec<_>>()
-            })
+            .map(|model| model.items().iter().map(|item| item.key().clone()).collect::<Vec<_>>())
             .unwrap_or_default();
         let old_nodes = std::mem::replace(&mut self.nodes, Vec::new());
         self.model = new.model;
@@ -1489,7 +1389,8 @@ impl<K: Clone + PartialEq + ToString + 'static> State<BreadcrumbsWidget<K>>
             .boxed();
         };
         let tabs = breadcrumb_tabs(model);
-        let (selected, focused) = this.focus
+        let (selected, focused) = this
+            .focus
             .as_ref()
             .map(|focus| (Some(model.current_index()), Some(focus.focused_index())))
             .unwrap_or((Some(model.current_index()), None));
@@ -1657,9 +1558,7 @@ fn apply_stepper_interaction<K: Clone + PartialEq>(
                         .get(index)
                         .map(|step| step.key().clone())
                 }
-                NavigationAction::Ignored
-                | NavigationAction::Disabled(_)
-                | NavigationAction::TabbedAway => None,
+                NavigationAction::Ignored | NavigationAction::Disabled(_) | NavigationAction::TabbedAway => None,
             }
         }
         ItemInteraction::FocusChanged(index, true) => {
@@ -1715,22 +1614,12 @@ impl<K: Clone + PartialEq + ToString + 'static> State<StepperWidget<K>> for Step
             .ok()
             .and_then(|model| model.steps().get(model.current_index()))
             .map(|step| step.key().clone());
-        let focused_key = self
-            .focus
-            .as_ref()
-            .ok()
-            .and_then(|focus| focus.focused_key().cloned());
+        let focused_key = self.focus.as_ref().ok().and_then(|focus| focus.focused_key().cloned());
         let old_keys = self
             .model
             .as_ref()
             .ok()
-            .map(|model| {
-                model
-                    .steps()
-                    .iter()
-                    .map(|step| step.key().clone())
-                    .collect::<Vec<_>>()
-            })
+            .map(|model| model.steps().iter().map(|step| step.key().clone()).collect::<Vec<_>>())
             .unwrap_or_default();
         let old_nodes = std::mem::replace(&mut self.nodes, Vec::new());
         self.model = new.model;
@@ -1827,9 +1716,7 @@ fn map_navigation_key(key: &NamedKey, modifiers: &Modifiers) -> Option<Navigatio
         } else {
             NavigationKey::Tab
         }),
-        NamedKey::Other(name)
-            if name.eq_ignore_ascii_case("space") || name == " " || name == "Space" =>
-        {
+        NamedKey::Other(name) if name.eq_ignore_ascii_case("space") || name == " " || name == "Space" => {
             Some(NavigationKey::Space)
         }
         _ => None,
@@ -1838,16 +1725,14 @@ fn map_navigation_key(key: &NamedKey, modifiers: &Modifiers) -> Option<Navigatio
 
 pub(crate) fn event_navigation_key(event: &ElementEvent) -> Option<NavigationKey> {
     match event {
-        ElementEvent::KeyInput {
-            key,
-            action,
-            modifiers,
-        } if matches!(action, KeyAction::Pressed | KeyAction::Repeat) => {
+        ElementEvent::KeyInput { key, action, modifiers }
+            if matches!(action, KeyAction::Pressed | KeyAction::Repeat) =>
+        {
             map_navigation_key(key, modifiers)
         }
-        ElementEvent::CharInput {
-            ch: ' ', action, ..
-        } if matches!(action, KeyAction::Pressed | KeyAction::Repeat) => Some(NavigationKey::Space),
+        ElementEvent::CharInput { ch: ' ', action, .. } if matches!(action, KeyAction::Pressed | KeyAction::Repeat) => {
+            Some(NavigationKey::Space)
+        }
         ElementEvent::TextInput { text, action, .. }
             if text == " " && matches!(action, KeyAction::Pressed | KeyAction::Repeat) =>
         {
@@ -1910,7 +1795,6 @@ impl VisitorElement for RawNavigationKeyRelay {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());

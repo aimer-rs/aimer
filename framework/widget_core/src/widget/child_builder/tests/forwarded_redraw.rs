@@ -14,7 +14,9 @@ struct RedrawLeaf;
 impl VisitorElement for RedrawLeaf {}
 
 impl Element for RedrawLeaf {
-    fn name(&self) -> &'static str { "RedrawLeaf" }
+    fn name(&self) -> &'static str {
+        "RedrawLeaf"
+    }
 }
 impl Rebuildable for RedrawLeaf {}
 impl Drawable for RedrawLeaf {}
@@ -24,7 +26,9 @@ impl LayoutElement for RedrawLeaf {
     }
 }
 impl EventElement for RedrawLeaf {
-    fn event_tree_role(&self) -> EventTreeRole { EventTreeRole::IndexedTarget }
+    fn event_tree_role(&self) -> EventTreeRole {
+        EventTreeRole::IndexedTarget
+    }
     fn on_event(&self, event: &ElementEvent) -> EventResult {
         if matches!(event, ElementEvent::Scroll { .. }) {
             EventResult::consumed().with_redraw()
@@ -45,7 +49,9 @@ impl VisitorElement for Page {
 }
 
 impl Element for Page {
-    fn name(&self) -> &'static str { "Page" }
+    fn name(&self) -> &'static str {
+        "Page"
+    }
 }
 impl Rebuildable for Page {}
 impl Drawable for Page {}
@@ -61,15 +67,19 @@ impl Widget for PageWidget {
         self.leaf_id.set(child.element_id());
         Page { child }.boxed()
     }
-    fn name(&self) -> &'static str { "PageWidget" }
+    fn name(&self) -> &'static str {
+        "PageWidget"
+    }
 }
 
 #[tokio::test]
 async fn a_descendants_redraw_does_not_invalidate_the_retained_child_it_sits_in() {
     let ctx = context();
     let leaf_id = Rc::new(Cell::new(None));
-    let placement = ChildBuilder::from_widget(PageWidget { leaf_id: leaf_id.clone() })
-        .build(&ctx);
+    let placement = ChildBuilder::from_widget(PageWidget {
+        leaf_id: leaf_id.clone(),
+    })
+    .build(&ctx);
     let page_id = placement.element_id().expect("a placement reports its child's id");
     let leaf_id = leaf_id.get().expect("the leaf was built");
     assert_ne!(page_id, leaf_id);
@@ -97,8 +107,5 @@ async fn a_descendants_redraw_does_not_invalidate_the_retained_child_it_sits_in(
         !take_event_paint_invalidated(page_id),
         "the page's own paint did not change, so its retained list must stay valid"
     );
-    assert!(
-        frames.get() >= 1,
-        "the redraw still has to reach the frame loop"
-    );
+    assert!(frames.get() >= 1, "the redraw still has to reach the frame loop");
 }

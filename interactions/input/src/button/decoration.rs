@@ -3,12 +3,8 @@ use super::*;
 // Preserve the existing public BoxDecoration fields.
 // Move their contents out without cloning shadows or allocating. Custom
 // decorations are erased once during configuration, never during painting.
-pub(super) fn split<D: Decoration + 'static>(
-    mut decoration: D,
-) -> (Option<BoxDecoration>, Option<Rc<dyn Decoration>>) {
-    if let Some(decoration) = (&mut decoration as &mut dyn std::any::Any)
-        .downcast_mut::<BoxDecoration>()
-    {
+pub(super) fn split<D: Decoration + 'static>(mut decoration: D) -> (Option<BoxDecoration>, Option<Rc<dyn Decoration>>) {
+    if let Some(decoration) = (&mut decoration as &mut dyn std::any::Any).downcast_mut::<BoxDecoration>() {
         (Some(std::mem::take(decoration)), None)
     } else {
         (None, Some(Rc::new(decoration)))
@@ -46,18 +42,28 @@ impl<W: Widget + 'static> ButtonState<W> {
         let child = self.child.clone();
         if self.is_disabled {
             self.is_pressed.set(false);
-            let decoration = self.custom_for(false, false)
+            let decoration = self
+                .custom_for(false, false)
                 .unwrap_or_else(|| Rc::new(self.decoration_for(false, false)));
-            return Container::new().fit_content().decoration(decoration).child(child).boxed();
+            return Container::new()
+                .fit_content()
+                .decoration(decoration)
+                .child(child)
+                .boxed();
         }
         if self.custom_decorations[1..].iter().all(Option::is_none)
-            && self.hover_decoration.is_none() && self.press_decoration.is_none()
+            && self.hover_decoration.is_none()
+            && self.press_decoration.is_none()
         {
             let decoration = self.custom_decorations[0].as_ref().unwrap().clone();
             let child = Container::new().fit_content().decoration(decoration).child(child);
-            return self.wrap_input(child, visual::Feedback::Fixed {
-                hover: self.is_hover.clone(), pressed: self.is_pressed.clone(),
-            });
+            return self.wrap_input(
+                child,
+                visual::Feedback::Fixed {
+                    hover: self.is_hover.clone(),
+                    pressed: self.is_pressed.clone(),
+                },
+            );
         }
         let decorations: [Rc<dyn Decoration>; 4] = std::array::from_fn(|index| {
             let hover = index & 1 != 0;
@@ -67,7 +73,11 @@ impl<W: Widget + 'static> ButtonState<W> {
         });
         let builder = Rc::new(move |state: ButtonVisualState| {
             let index = usize::from(state.is_hovered) | (usize::from(state.is_pressed) << 1);
-            Container::new().fit_content().decoration(decorations[index].clone()).child(child.clone()).boxed()
+            Container::new()
+                .fit_content()
+                .decoration(decorations[index].clone())
+                .child(child.clone())
+                .boxed()
         });
         let (child, feedback) = visual::Feedback::visual(self, builder);
         self.wrap_input(child, feedback)

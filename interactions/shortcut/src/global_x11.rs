@@ -129,7 +129,12 @@ unsafe extern "C" fn on_x_error(_: Display, _: *mut c_void) -> c_int {
 }
 
 enum Request {
-    Register { id: GlobalShortcutId, keysym: u32, modifiers: u32, reply: Sender<Result<(), GlobalShortcutError>> },
+    Register {
+        id: GlobalShortcutId,
+        keysym: u32,
+        modifiers: u32,
+        reply: Sender<Result<(), GlobalShortcutError>>,
+    },
     Unregister(GlobalShortcutId),
     Quit,
 }
@@ -177,11 +182,18 @@ impl X11 {
             return None;
         }
         let thread = Some(thread);
-        Some(Self { queue, wake: write, thread })
+        Some(Self {
+            queue,
+            wake: write,
+            thread,
+        })
     }
 
     fn send(&self, request: Request) {
-        self.queue.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).push_back(request);
+        self.queue
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .push_back(request);
         // SAFETY: one byte from a live buffer to our own pipe.
         unsafe { libc::write(self.wake, [1u8].as_ptr().cast(), 1) };
     }
@@ -207,20 +219,34 @@ fn run(xlib: Xlib, queue: Queue, wake: c_int, ready: Sender<bool>) {
     let mut by_id: HashMap<GlobalShortcutId, (u32, u32)> = HashMap::new();
 
     loop {
-        let mut poll = fds.map(|fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 });
+        let mut poll = fds.map(|fd| libc::pollfd {
+            fd,
+            events: libc::POLLIN,
+            revents: 0,
+        });
         // SAFETY: two valid `pollfd`s; blocks until the server or the UI thread speaks.
-        if unsafe { libc::poll(poll.as_mut_ptr(), 2, -1) } < 0 && std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted {
+        if unsafe { libc::poll(poll.as_mut_ptr(), 2, -1) } < 0
+            && std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted
+        {
             break;
         }
         if poll[1].revents != 0 {
             let mut drain = [0u8; 64];
             // SAFETY: a valid buffer of the length passed.
             unsafe { libc::read(wake, drain.as_mut_ptr().cast(), drain.len()) };
-            let requests: Vec<Request> =
-                queue.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).drain(..).collect();
+            let requests: Vec<Request> = queue
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .drain(..)
+                .collect();
             for request in requests {
                 match request {
-                    Request::Register { id, keysym, modifiers, reply } => {
+                    Request::Register {
+                        id,
+                        keysym,
+                        modifiers,
+                        reply,
+                    } => {
                         let result = grab(&xlib, display, root, keysym, modifiers);
                         if let Ok(keycode) = result {
                             by_chord.insert((keycode, modifiers), id);
@@ -277,7 +303,15 @@ fn grab(xlib: &Xlib, display: Display, root: c_ulong, keysym: u32, modifiers: u3
     for combination in LOCK_COMBINATIONS {
         // SAFETY: `display` and `root` are live, and the arguments are in range.
         unsafe {
-            (xlib.grab_key)(display, keycode as c_int, modifiers | combination, root, 0, GRAB_MODE_ASYNC, GRAB_MODE_ASYNC);
+            (xlib.grab_key)(
+                display,
+                keycode as c_int,
+                modifiers | combination,
+                root,
+                0,
+                GRAB_MODE_ASYNC,
+                GRAB_MODE_ASYNC,
+            );
         }
     }
     // SAFETY: flushes the requests so any error has been delivered.
@@ -302,7 +336,12 @@ impl Backend for X11 {
     fn register(&mut self, id: GlobalShortcutId, chord: &KeyChord) -> Result<(), GlobalShortcutError> {
         let keysym = x11_keysym(chord.key()).ok_or(GlobalShortcutError::KeyNotSupported)?;
         let (reply, answer) = mpsc::channel();
-        self.send(Request::Register { id, keysym, modifiers: x11_mods(chord.mods()), reply });
+        self.send(Request::Register {
+            id,
+            keysym,
+            modifiers: x11_mods(chord.mods()),
+            reply,
+        });
         answer
             .recv()
             .unwrap_or_else(|_| Err(GlobalShortcutError::Platform("the shortcut thread ended".into())))

@@ -737,17 +737,31 @@ impl ExampleId {
             }
             Self::Window => "A complete dark window page with a persistent library sidebar.",
             Self::Resizable => "Drag edges and corners to change a widget's resolved size.",
-            Self::Cursors => "Mouse regions that each change the cursor while the pointer is over them.",
+            Self::Cursors => {
+                "Mouse regions that each change the cursor while the pointer is over them."
+            }
             Self::FileDrop => "Drop image files or arbitrary files into separate targets.",
             Self::Floating => "Open anchored menus, tooltips, and overflow-aware panels.",
             Self::FocusNode => "Move keyboard focus between explicit focus targets.",
-            Self::Shortcuts => "Bind local, menu and global keyboard shortcuts and watch them fire.",
-            Self::Tray => "Show a system tray icon and handle its clicks and menu on the event loop.",
-            Self::Daemon => "Run a lightweight daemon with a scheduler, timers, quit hooks and login autostart.",
-            Self::Notifications => "Ask permission, show and schedule system notifications and handle their clicks on the event loop.",
-            Self::LiveActivityTimer => "Set a timeout, start a countdown and mirror the time left in a live activity.",
+            Self::Shortcuts => {
+                "Bind local, menu and global keyboard shortcuts and watch them fire."
+            }
+            Self::Tray => {
+                "Show a system tray icon and handle its clicks and menu on the event loop."
+            }
+            Self::Daemon => {
+                "Run a lightweight daemon with a scheduler, timers, quit hooks and login autostart."
+            }
+            Self::Notifications => {
+                "Ask permission, show and schedule system notifications and handle their clicks on the event loop."
+            }
+            Self::LiveActivityTimer => {
+                "Set a timeout, start a countdown and mirror the time left in a live activity."
+            }
             Self::TextArea => "Edit multiline text with wrapping and bounded growth.",
-            Self::KeyboardAvoiding => "Keep a composer pinned above the on-screen keyboard with KeyboardAvoiding.",
+            Self::KeyboardAvoiding => {
+                "Keep a composer pinned above the on-screen keyboard with KeyboardAvoiding."
+            }
             Self::TextField => "Edit a single line and submit it with Return.",
             Self::CustomTextFieldCaret => {
                 "Replace the builtin insertion cursor with a themed retained widget."
@@ -791,14 +805,22 @@ impl ExampleId {
             Self::Animation => "Switch between platform screenshots with a fading transition.",
             Self::Routing => "Navigate through the generated route tree.",
             Self::Text => "A compact baseline text and wrapping example.",
-            Self::Positioned => "Layer overlapping children with edge offsets and percentage positioning.",
-            Self::StickyBox => "Pin section headers and footers to the edge of a scroll view until their section ends, like CSS sticky.",
+            Self::Positioned => {
+                "Layer overlapping children with edge offsets and percentage positioning."
+            }
+            Self::StickyBox => {
+                "Pin section headers and footers to the edge of a scroll view until their section ends, like CSS sticky."
+            }
             Self::Align => "Compare all nine positions for a child within its parent.",
             Self::BorderOutline => "Compare a border and an outline around a field.",
             Self::AssetImage => "Load and decorate a bundled raster asset.",
             Self::Gif => "Play, pause, restart and seek a bundled animated GIF.",
-            Self::Audio => "Play a bundled track with seek, volume and loop controls, and tap an overlapping sound effect.",
-            Self::Video => "Play a bundled clip or an HLS stream drawn straight from GPU memory, with a draggable seek bar.",
+            Self::Audio => {
+                "Play a bundled track with seek, volume and loop controls, and tap an overlapping sound effect."
+            }
+            Self::Video => {
+                "Play a bundled clip or an HLS stream drawn straight from GPU memory, with a draggable seek bar."
+            }
             Self::BundledAssets => {
                 "Typed handles for Aimer.toml assets and fonts, with lazy font loading."
             }

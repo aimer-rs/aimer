@@ -4,10 +4,13 @@
 //! page remains a deterministic capability/fallback example on native and web
 //! targets.
 
-use aimer::style::BoxFit;
-use aimer::{AnyElement, BuildContext, Column, Container, Icon, IconContext, IconDirection, IconSource, IconTheme, IconTint, Widget};
 use aimer::image::{Image, ImageCache, ImageSource};
+use aimer::style::BoxFit;
 use aimer::text::Text;
+use aimer::{
+    AnyElement, BuildContext, Column, Container, Icon, IconContext, IconDirection, IconSource,
+    IconTheme, IconTint, Widget,
+};
 
 use aimer::media::{
     CapabilitySet, MediaElement as ModelMediaElement, MediaId as ModelMediaId,

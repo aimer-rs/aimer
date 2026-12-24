@@ -298,7 +298,11 @@ mod tests {
     fn run_until_stalled_runs_every_phase_then_stops() {
         let venus = Venus::new();
         let order = Rc::new(RefCell::new(Vec::new()));
-        for (phase, name) in [(Phase::Idle, "idle"), (Phase::Microtask, "micro"), (Phase::Frame, "frame")] {
+        for (phase, name) in [
+            (Phase::Idle, "idle"),
+            (Phase::Microtask, "micro"),
+            (Phase::Frame, "frame"),
+        ] {
             let log = order.clone();
             venus.spawn_in_phase(phase, ScopeId::ROOT, async move { log.borrow_mut().push(name) });
         }

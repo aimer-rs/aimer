@@ -165,20 +165,17 @@ pub struct TabBar<K> {
 impl<K: PartialEq> TabBar<K> {
     /// Creates a tab bar with the first enabled item selected and focused.
     pub fn new(tabs: Vec<Tab<K>>) -> Result<Self, NavigationError> {
-        let first_enabled =
-            tabs.iter()
-                .position(|tab| !tab.is_disabled())
-                .ok_or(if tabs.is_empty() {
-                    NavigationError::EmptyItems
-                } else {
-                    NavigationError::AllItemsDisabled
-                })?;
+        let first_enabled = tabs
+            .iter()
+            .position(|tab| !tab.is_disabled())
+            .ok_or(if tabs.is_empty() {
+                NavigationError::EmptyItems
+            } else {
+                NavigationError::AllItemsDisabled
+            })?;
 
         for (index, tab) in tabs.iter().enumerate() {
-            if tabs[index + 1..]
-                .iter()
-                .any(|other| other.key() == tab.key())
-            {
+            if tabs[index + 1..].iter().any(|other| other.key() == tab.key()) {
                 return Err(NavigationError::DuplicateKey);
             }
         }
@@ -303,12 +300,8 @@ impl<K: PartialEq> TabBar<K> {
             NavigationKey::End => self.focus_edge(true),
             NavigationKey::Enter | NavigationKey::Space => self.select(self.focused),
             NavigationKey::Tab | NavigationKey::ShiftTab => NavigationAction::TabbedAway,
-            NavigationKey::Left if self.orientation == Orientation::Horizontal => {
-                self.move_focus(-1)
-            }
-            NavigationKey::Right if self.orientation == Orientation::Horizontal => {
-                self.move_focus(1)
-            }
+            NavigationKey::Left if self.orientation == Orientation::Horizontal => self.move_focus(-1),
+            NavigationKey::Right if self.orientation == Orientation::Horizontal => self.move_focus(1),
             NavigationKey::Up if self.orientation == Orientation::Vertical => self.move_focus(-1),
             NavigationKey::Down if self.orientation == Orientation::Vertical => self.move_focus(1),
             _ => NavigationAction::Ignored,
@@ -434,9 +427,7 @@ impl<K: Clone + PartialEq, V> TabView<K, V> {
     /// Returns the selected retained page.
     #[inline]
     pub fn selected_page(&self) -> Option<&V> {
-        self.pages
-            .get(self.bar.selected_index())
-            .map(|page| &page.content)
+        self.pages.get(self.bar.selected_index()).map(|page| &page.content)
     }
 
     /// Returns mutable state for a page by key.
@@ -587,16 +578,12 @@ impl<K: PartialEq> NavigationMenu<K> {
     /// Returns semantic destination items with a navigation-item role.
     #[inline]
     pub fn semantics(&self) -> Vec<NavigationSemantics> {
-        self.selection
-            .semantics_with_role(SemanticRole::NavigationItem)
+        self.selection.semantics_with_role(SemanticRole::NavigationItem)
     }
 
     /// Calculates visible and hidden items without making a layout decision for
     /// the eventual renderer.
-    pub fn layout(
-        &self,
-        constraints: LayoutConstraints,
-    ) -> Result<NavigationLayout, NavigationError> {
+    pub fn layout(&self, constraints: LayoutConstraints) -> Result<NavigationLayout, NavigationError> {
         if constraints.item_extent == 0 {
             return Err(NavigationError::InvalidItemExtent);
         }
@@ -695,10 +682,7 @@ impl<K: PartialEq> Breadcrumbs<K> {
             return Err(NavigationError::EmptyItems);
         }
         for (index, item) in items.iter().enumerate() {
-            if items[index + 1..]
-                .iter()
-                .any(|other| other.key() == item.key())
-            {
+            if items[index + 1..].iter().any(|other| other.key() == item.key()) {
                 return Err(NavigationError::DuplicateKey);
             }
         }
@@ -849,10 +833,7 @@ impl<K: PartialEq> Stepper<K> {
             return Err(NavigationError::EmptyItems);
         }
         for (index, step) in steps.iter().enumerate() {
-            if steps[index + 1..]
-                .iter()
-                .any(|other| other.key() == step.key())
-            {
+            if steps[index + 1..].iter().any(|other| other.key() == step.key()) {
                 return Err(NavigationError::DuplicateKey);
             }
         }

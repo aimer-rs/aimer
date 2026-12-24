@@ -2,12 +2,15 @@ use aimer_events::link::deliver_link;
 use aimer_router::*;
 use aimer_widget::base::{BuildContext, ResolvedSize, WindowHandle};
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable,
-    VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget,
 };
 
 #[derive(Clone, Debug, PartialEq)]
-enum Screen { Home, Topic(u32), Settings }
+enum Screen {
+    Home,
+    Topic(u32),
+    Settings,
+}
 
 impl Route for Screen {
     fn parse(path: &str) -> Option<Self> {
@@ -29,32 +32,59 @@ impl Route for Screen {
 }
 
 impl Router for Screen {
-    fn build(&self, _: &BuildContext) -> AnyWidget { Widget::boxed(Leaf(self.clone())) }
+    fn build(&self, _: &BuildContext) -> AnyWidget {
+        Widget::boxed(Leaf(self.clone()))
+    }
 }
 
 struct Leaf(Screen);
 impl Widget for Leaf {
-    fn to_element(self, _: &BuildContext) -> AnyElement { Element::boxed(self) }
+    fn to_element(self, _: &BuildContext) -> AnyElement {
+        Element::boxed(self)
+    }
 }
 impl VisitorElement for Leaf {}
 
 impl Element for Leaf {
- fn name(&self) -> &'static str { "ScreenPage" }
+    fn name(&self) -> &'static str {
+        "ScreenPage"
+    }
 }
-impl Drawable for Leaf { fn can_paint(&self, _: &BuildContext) -> bool { true } }
+impl Drawable for Leaf {
+    fn can_paint(&self, _: &BuildContext) -> bool {
+        true
+    }
+}
 impl LayoutElement for Leaf {}
 impl Rebuildable for Leaf {}
 impl EventElement for Leaf {}
 
-fn routes(screen: Screen) -> AnyWidget { Widget::boxed(Leaf(screen)) }
+fn routes(screen: Screen) -> AnyWidget {
+    Widget::boxed(Leaf(screen))
+}
 
 fn context() -> BuildContext<'static> {
     use std::sync::OnceLock;
     static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
-    let runtime = RUNTIME.get_or_init(|| tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap());
+    let runtime = RUNTIME.get_or_init(|| {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+    });
     let canvas = aimer_canvas::FrameCanvas::new(Box::leak(Box::new(aimer_canvas::InnerCanvas::new())));
-    BuildContext::new(canvas, ResolvedSize { width: 200.0, height: 100.0 }, 1.0,
-        Default::default(), Default::default(), WindowHandle::headless(Default::default(), 1.0), runtime.handle().clone())
+    BuildContext::new(
+        canvas,
+        ResolvedSize {
+            width: 200.0,
+            height: 100.0,
+        },
+        1.0,
+        Default::default(),
+        Default::default(),
+        WindowHandle::headless(Default::default(), 1.0),
+        runtime.handle().clone(),
+    )
 }
 
 fn app(ctx: &BuildContext<'static>) -> (AnyElement, NavigatorController<Screen>) {
@@ -73,7 +103,11 @@ fn a_link_opens_the_linked_page_above_home() {
     assert!(deliver_link("myapp://topic/42"));
     navigator.rebuild_if_dirty(&ctx);
 
-    assert_eq!(controller.routes(), [Screen::Home, Screen::Topic(42)], "back from a deep link goes home");
+    assert_eq!(
+        controller.routes(),
+        [Screen::Home, Screen::Topic(42)],
+        "back from a deep link goes home"
+    );
     assert_eq!(controller.current_route(), Screen::Topic(42));
 }
 

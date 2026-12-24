@@ -1,6 +1,4 @@
-use aimer_animation::layout::{
-    KeyedLayoutError, KeyedLayoutSnapshot, LayoutGeometry, LayoutTransitionError,
-};
+use aimer_animation::layout::{KeyedLayoutError, KeyedLayoutSnapshot, LayoutGeometry, LayoutTransitionError};
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::ResolvedSize;
 use aimer_widget::Key;
@@ -21,11 +19,7 @@ impl FlexItemGeometry {
 
     /// Creates a record from the position and resolved size already produced by
     /// the Flex layout engine.
-    pub fn from_resolved(
-        key: Key,
-        position: Vec2d,
-        size: ResolvedSize,
-    ) -> Result<Self, KeyedLayoutError> {
+    pub fn from_resolved(key: Key, position: Vec2d, size: ResolvedSize) -> Result<Self, KeyedLayoutError> {
         Ok(Self::new(
             key,
             LayoutGeometry::try_new(position.x, position.y, size.width, size.height)?,
@@ -103,10 +97,7 @@ impl FlexGeometrySnapshot {
                 .into_iter()
                 .map(|child| aimer_animation::layout::LayoutItem::new(child.key, child.geometry)),
         )?;
-        Ok(Self {
-            container,
-            children,
-        })
+        Ok(Self { container, children })
     }
 
     /// Creates a snapshot from an optional-key child adapter and reports the
@@ -119,13 +110,12 @@ impl FlexGeometrySnapshot {
             .validate()
             .map_err(KeyedLayoutError::from)
             .map_err(FlexSnapshotError::from)?;
-        let children = KeyedLayoutSnapshot::try_new_optional(children.into_iter().map(|child| {
-            child.map(|child| aimer_animation::layout::LayoutItem::new(child.key, child.geometry))
-        }))?;
-        Ok(Self {
-            container,
-            children,
-        })
+        let children = KeyedLayoutSnapshot::try_new_optional(
+            children
+                .into_iter()
+                .map(|child| child.map(|child| aimer_animation::layout::LayoutItem::new(child.key, child.geometry))),
+        )?;
+        Ok(Self { container, children })
     }
 
     /// Returns the container rectangle.
@@ -152,11 +142,8 @@ mod tests {
     fn flex_snapshot_retains_geometry_and_rejects_missing_identity() {
         let container = LayoutGeometry::try_new(0.0, 0.0, 320.0, 120.0).unwrap();
         let child = LayoutGeometry::try_new(24.0, 8.0, 100.0, 40.0).unwrap();
-        let snapshot = FlexGeometrySnapshot::try_new(
-            container,
-            vec![FlexItemGeometry::new(Key::from("row-1"), child)],
-        )
-        .unwrap();
+        let snapshot =
+            FlexGeometrySnapshot::try_new(container, vec![FlexItemGeometry::new(Key::from("row-1"), child)]).unwrap();
 
         assert_eq!(snapshot.container(), container);
         assert_eq!(snapshot.children().len(), 1);

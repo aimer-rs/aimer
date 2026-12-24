@@ -3,8 +3,8 @@ use std::{fmt, ops::Range};
 use aimer_widget::{ChildBuilder, Widget};
 
 use super::{
-    RangeError, RangePairChangeCallback, RangeSemantics, RangeSpec, RangeThumb, RangeValue,
-    ReversedBoundsPolicy, SliderKey,
+    RangeError, RangePairChangeCallback, RangeSemantics, RangeSpec, RangeThumb, RangeValue, ReversedBoundsPolicy,
+    SliderKey,
 };
 
 /// A stateful, two-thumb range control model and widget.
@@ -12,7 +12,7 @@ use super::{
 /// Both thumbs share one scalar `T` domain and cannot cross. Pointer and
 /// keyboard input updates the widget's retained state immediately; the
 /// optional [`Self::on_change`] callback observes the resulting ordered pair.
-/// 
+///
 #[derive(Clone)]
 pub struct RangeSlider<T: RangeValue = f64> {
     range: Range<T>,
@@ -299,31 +299,19 @@ impl<T: RangeValue> RangeSlider<T> {
     /// Replaces the lower controlled value, clamping it to the upper thumb.
     pub fn set_lower(&mut self, lower: T) -> Result<bool, RangeError> {
         let lower = self.canonical_value(super::RangeField::LowerValue, lower)?;
-        let lower = if lower <= self.upper {
-            lower
-        } else {
-            self.upper
-        };
+        let lower = if lower <= self.upper { lower } else { self.upper };
         Ok(replace_if_changed(&mut self.lower, lower))
     }
 
     /// Replaces the upper controlled value, clamping it to the lower thumb.
     pub fn set_upper(&mut self, upper: T) -> Result<bool, RangeError> {
         let upper = self.canonical_value(super::RangeField::UpperValue, upper)?;
-        let upper = if upper >= self.lower {
-            upper
-        } else {
-            self.lower
-        };
+        let upper = if upper >= self.lower { upper } else { self.lower };
         Ok(replace_if_changed(&mut self.upper, upper))
     }
 
     /// Moves one thumb by a number of configured steps when enabled.
-    pub fn adjust_thumb_by_steps(
-        &mut self,
-        thumb: RangeThumb,
-        steps: i32,
-    ) -> Result<bool, RangeError> {
+    pub fn adjust_thumb_by_steps(&mut self, thumb: RangeThumb, steps: i32) -> Result<bool, RangeError> {
         if self.disabled || steps == 0 {
             return Ok(false);
         }
@@ -434,15 +422,9 @@ impl<T: RangeValue> RangeSlider<T> {
         self.upper_thumb.clone()
     }
 
-    pub(crate) fn canonical_value(
-        &self,
-        field: super::RangeField,
-        value: T,
-    ) -> Result<T, RangeError> {
+    pub(crate) fn canonical_value(&self, field: super::RangeField, value: T) -> Result<T, RangeError> {
         let spec = self.spec.as_ref().map_err(|error| *error)?;
-        Ok(T::from_f64(
-            spec.clamp_and_snap_field(field, value.to_f64())?,
-        ))
+        Ok(T::from_f64(spec.clamp_and_snap_field(field, value.to_f64())?))
     }
 
     fn refresh_spec(&mut self) {

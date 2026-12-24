@@ -18,30 +18,22 @@ use std::task::{Context, Poll};
 use aimer_venus::{Completer, Completion, completion};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
-use objc2::{
-    DefinedClass, MainThreadMarker, MainThreadOnly, define_class, extern_protocol, msg_send, sel,
-};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, extern_protocol, msg_send, sel};
 use objc2_authentication_services::{
     ASAuthorization, ASAuthorizationController, ASAuthorizationControllerDelegate,
-    ASAuthorizationPlatformPublicKeyCredentialAssertion,
-    ASAuthorizationPlatformPublicKeyCredentialDescriptor,
-    ASAuthorizationPlatformPublicKeyCredentialProvider,
-    ASAuthorizationPlatformPublicKeyCredentialRegistration, ASAuthorizationPublicKeyCredentialAssertion,
-    ASAuthorizationPublicKeyCredentialAssertionRequest,
+    ASAuthorizationPlatformPublicKeyCredentialAssertion, ASAuthorizationPlatformPublicKeyCredentialDescriptor,
+    ASAuthorizationPlatformPublicKeyCredentialProvider, ASAuthorizationPlatformPublicKeyCredentialRegistration,
+    ASAuthorizationPublicKeyCredentialAssertion, ASAuthorizationPublicKeyCredentialAssertionRequest,
     ASAuthorizationPublicKeyCredentialAttestationKindDirect,
     ASAuthorizationPublicKeyCredentialAttestationKindEnterprise,
-    ASAuthorizationPublicKeyCredentialAttestationKindIndirect,
-    ASAuthorizationPublicKeyCredentialAttestationKindNone,
-    ASAuthorizationPublicKeyCredentialRegistration,
-    ASAuthorizationPublicKeyCredentialRegistrationRequest,
+    ASAuthorizationPublicKeyCredentialAttestationKindIndirect, ASAuthorizationPublicKeyCredentialAttestationKindNone,
+    ASAuthorizationPublicKeyCredentialRegistration, ASAuthorizationPublicKeyCredentialRegistrationRequest,
     ASAuthorizationPublicKeyCredentialUserVerificationPreferenceDiscouraged,
     ASAuthorizationPublicKeyCredentialUserVerificationPreferencePreferred,
     ASAuthorizationPublicKeyCredentialUserVerificationPreferenceRequired, ASAuthorizationRequest,
     ASPublicKeyCredential,
 };
-use objc2_foundation::{
-    NSArray, NSData, NSError, NSOperatingSystemVersion, NSProcessInfo, NSString,
-};
+use objc2_foundation::{NSArray, NSData, NSError, NSOperatingSystemVersion, NSProcessInfo, NSString};
 
 use crate::error::{PasskeyCapability, PasskeyError, PasskeyResult};
 use crate::passkeys::{PasskeyFuture, Passkeys, ready};
@@ -84,9 +76,7 @@ impl Passkeys for AuthenticationServicesPasskeys {
             minorVersion: 0,
             patchVersion: 0,
         };
-        ready(Ok(
-            NSProcessInfo::processInfo().isOperatingSystemAtLeastVersion(version)
-        ))
+        ready(Ok(NSProcessInfo::processInfo().isOperatingSystemAtLeastVersion(version)))
     }
 
     fn create(&self, request: CreateRequest) -> PasskeyFuture<Registration> {
@@ -162,10 +152,7 @@ extern_protocol!(
     unsafe trait PresentationContextProviding: NSObjectProtocol + MainThreadOnly {
         #[unsafe(method(presentationAnchorForAuthorizationController:))]
         #[unsafe(method_family = none)]
-        unsafe fn presentation_anchor(
-            &self,
-            controller: &ASAuthorizationController,
-        ) -> Retained<NSObject>;
+        unsafe fn presentation_anchor(&self, controller: &ASAuthorizationController) -> Retained<NSObject>;
     }
 );
 
@@ -198,10 +185,7 @@ define_class!(
 
     unsafe impl PresentationContextProviding for Delegate {
         #[unsafe(method_id(presentationAnchorForAuthorizationController:))]
-        unsafe fn presentation_anchor(
-            &self,
-            _controller: &ASAuthorizationController,
-        ) -> Retained<NSObject> {
+        unsafe fn presentation_anchor(&self, _controller: &ASAuthorizationController) -> Retained<NSObject> {
             self.ivars().anchor.clone()
         }
     }
@@ -234,9 +218,7 @@ fn outcome_of(authorization: &ASAuthorization) -> PasskeyResult<Outcome> {
     let credential = unsafe { authorization.credential() };
     let credential: &AnyObject = credential.as_ref();
 
-    if let Some(registration) =
-        credential.downcast_ref::<ASAuthorizationPlatformPublicKeyCredentialRegistration>()
-    {
+    if let Some(registration) = credential.downcast_ref::<ASAuthorizationPlatformPublicKeyCredentialRegistration>() {
         // SAFETY: plain getters on a completed registration.
         return Ok(Outcome::Registration(unsafe {
             Registration {
@@ -249,9 +231,7 @@ fn outcome_of(authorization: &ASAuthorization) -> PasskeyResult<Outcome> {
             }
         }));
     }
-    if let Some(assertion) =
-        credential.downcast_ref::<ASAuthorizationPlatformPublicKeyCredentialAssertion>()
-    {
+    if let Some(assertion) = credential.downcast_ref::<ASAuthorizationPlatformPublicKeyCredentialAssertion>() {
         // SAFETY: plain getters on a completed assertion.
         return Ok(Outcome::Assertion(unsafe {
             Assertion {
@@ -380,15 +360,9 @@ fn user_verification(preference: UserVerification) -> Option<&'static NSString> 
     // SAFETY: reads a framework-provided constant.
     unsafe {
         match preference {
-            UserVerification::Required => {
-                ASAuthorizationPublicKeyCredentialUserVerificationPreferenceRequired
-            }
-            UserVerification::Preferred => {
-                ASAuthorizationPublicKeyCredentialUserVerificationPreferencePreferred
-            }
-            UserVerification::Discouraged => {
-                ASAuthorizationPublicKeyCredentialUserVerificationPreferenceDiscouraged
-            }
+            UserVerification::Required => ASAuthorizationPublicKeyCredentialUserVerificationPreferenceRequired,
+            UserVerification::Preferred => ASAuthorizationPublicKeyCredentialUserVerificationPreferencePreferred,
+            UserVerification::Discouraged => ASAuthorizationPublicKeyCredentialUserVerificationPreferenceDiscouraged,
         }
     }
 }

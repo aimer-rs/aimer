@@ -57,8 +57,7 @@ impl Bundle {
             Some("png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "ico") => Self::Image,
             Some("ttf" | "otf" | "ttc" | "woff" | "woff2") => Self::Font,
             Some(
-                "md" | "markdown" | "txt" | "json" | "toml" | "yaml" | "yml" | "csv" | "xml"
-                | "html" | "htm" | "pdf",
+                "md" | "markdown" | "txt" | "json" | "toml" | "yaml" | "yml" | "csv" | "xml" | "html" | "htm" | "pdf",
             ) => Self::Documents,
             _ => Self::Other,
         }
@@ -119,9 +118,8 @@ pub(crate) fn expand_attribute_in(
             "#[assets] takes no arguments; the struct's own name and visibility are used",
         ));
     }
-    let item: syn::ItemStruct = syn::parse2(item).map_err(|error| {
-        syn::Error::new(error.span(), "#[assets] applies to a unit struct: `struct Assets;`")
-    })?;
+    let item: syn::ItemStruct = syn::parse2(item)
+        .map_err(|error| syn::Error::new(error.span(), "#[assets] applies to a unit struct: `struct Assets;`"))?;
     if !matches!(item.fields, syn::Fields::Unit) || !item.generics.params.is_empty() {
         return Err(syn::Error::new_spanned(
             &item,
@@ -145,9 +143,9 @@ fn impl_consts(manifest_dir: &Path, vis: &Visibility, name: &Ident) -> syn::Resu
             manifest_path.display()
         ))
     })?;
-    let manifest: toml::Table = text.parse().map_err(|error| {
-        error_at(format!("`{}` is not valid TOML: {error}", manifest_path.display()))
-    })?;
+    let manifest: toml::Table = text
+        .parse()
+        .map_err(|error| error_at(format!("`{}` is not valid TOML: {error}", manifest_path.display())))?;
 
     let mut entries = Vec::new();
     collect(&manifest, "assets", false, manifest_dir, &mut entries)?;
@@ -209,7 +207,9 @@ fn collect(
         return Ok(());
     };
     let Some(map) = value.as_table() else {
-        return Err(error_at(format!("[{table}] in Aimer.toml must be a table of name = \"path\"")));
+        return Err(error_at(format!(
+            "[{table}] in Aimer.toml must be a table of name = \"path\""
+        )));
     };
 
     for (name, path) in map {
@@ -274,10 +274,7 @@ mod tests {
 
     impl Project {
         fn new(name: &str, manifest: &str, files: &[&str]) -> Self {
-            let dir = std::env::temp_dir().join(format!(
-                "aimer_macro_assets_{name}_{}",
-                std::process::id()
-            ));
+            let dir = std::env::temp_dir().join(format!("aimer_macro_assets_{name}_{}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(&dir).unwrap();
             fs::write(dir.join("Aimer.toml"), manifest).unwrap();
@@ -340,21 +337,14 @@ logo-mark = "assets/logo.svg"
 [fonts]
 inter = "assets/fonts/Inter.ttf"
 "#;
-    const FILES: &[&str] = &[
-        "assets/my_image.png",
-        "assets/logo.svg",
-        "assets/fonts/Inter.ttf",
-    ];
+    const FILES: &[&str] = &["assets/my_image.png", "assets/logo.svg", "assets/fonts/Inter.ttf"];
 
     #[test]
     fn emits_one_const_per_asset_and_font() {
         let project = Project::new("consts", MANIFEST, FILES);
         let file = parse(project.expand(quote!(pub Assets)).unwrap());
 
-        assert!(matches!(
-            struct_named(&file, "Assets").vis,
-            syn::Visibility::Public(_)
-        ));
+        assert!(matches!(struct_named(&file, "Assets").vis, syn::Visibility::Public(_)));
         assert_eq!(consts(&file), ["LOGO_MARK", "MY_IMAGE", "INTER"]);
     }
 
@@ -362,8 +352,7 @@ inter = "assets/fonts/Inter.ttf"
     fn type_of(source: &str, const_name: &str) -> String {
         let source: String = source.split_whitespace().collect();
         let marker = format!("const{const_name}:");
-        let start = source.find(&marker).unwrap_or_else(|| panic!("no const {const_name}"))
-            + marker.len();
+        let start = source.find(&marker).unwrap_or_else(|| panic!("no const {const_name}")) + marker.len();
         let end = start + source[start..].find('=').unwrap();
         source[start..end].to_owned()
     }
@@ -412,12 +401,14 @@ inter = "h.ttf"
         let source = project.expand(quote!(pub Assets)).unwrap().to_string();
         let source: String = source.split_whitespace().collect();
 
-        assert!(source.contains(
-            r#"MY_IMAGE:::aimer::BundleImage=::aimer::BundleImage::new("my_image","assets/my_image.png")"#
-        ));
-        assert!(source.contains(
-            r#"INTER:::aimer::BundleFont=::aimer::BundleFont::new("inter","assets/fonts/Inter.ttf")"#
-        ));
+        assert!(
+            source.contains(
+                r#"MY_IMAGE:::aimer::BundleImage=::aimer::BundleImage::new("my_image","assets/my_image.png")"#
+            )
+        );
+        assert!(
+            source.contains(r#"INTER:::aimer::BundleFont=::aimer::BundleFont::new("inter","assets/fonts/Inter.ttf")"#)
+        );
     }
 
     #[test]
@@ -540,25 +531,68 @@ inter = "h.ttf"
     #[test]
     fn attribute_form_rejects_arguments_and_non_unit_structs() {
         let project = Project::new("attr_bad", MANIFEST, FILES);
-        let run = |attr: TokenStream, item: TokenStream| {
-            expand_attribute_in(&project.0, attr, item)
-                .unwrap_err()
-                .to_string()
-        };
+        let run =
+            |attr: TokenStream, item: TokenStream| expand_attribute_in(&project.0, attr, item).unwrap_err().to_string();
 
-        assert!(run(quote!(pub), quote!(struct A;)).contains("no arguments"));
-        assert!(run(quote!(), quote!(struct A {})).contains("unit struct"));
-        assert!(run(quote!(), quote!(struct A(u8);)).contains("unit struct"));
-        assert!(run(quote!(), quote!(struct A<T>(T);)).contains("unit struct"));
-        assert!(run(quote!(), quote!(fn a() {})).contains("unit struct"));
+        assert!(
+            run(
+                quote!(pub),
+                quote!(
+                    struct A;
+                )
+            )
+            .contains("no arguments")
+        );
+        assert!(
+            run(
+                quote!(),
+                quote!(
+                    struct A {}
+                )
+            )
+            .contains("unit struct")
+        );
+        assert!(
+            run(
+                quote!(),
+                quote!(
+                    struct A(u8);
+                )
+            )
+            .contains("unit struct")
+        );
+        assert!(
+            run(
+                quote!(),
+                quote!(
+                    struct A<T>(T);
+                )
+            )
+            .contains("unit struct")
+        );
+        assert!(
+            run(
+                quote!(),
+                quote!(
+                    fn a() {}
+                )
+            )
+            .contains("unit struct")
+        );
     }
 
     #[test]
     fn attribute_form_reports_a_missing_file_too() {
         let project = Project::new("attr_missing", MANIFEST, &[]);
-        let error = expand_attribute_in(&project.0, quote!(), quote!(struct A;))
-            .unwrap_err()
-            .to_string();
+        let error = expand_attribute_in(
+            &project.0,
+            quote!(),
+            quote!(
+                struct A;
+            ),
+        )
+        .unwrap_err()
+        .to_string();
 
         assert!(error.contains("logo-mark"), "{error}");
     }

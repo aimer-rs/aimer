@@ -8,10 +8,7 @@ use std::fs;
 use std::mem::MaybeUninit;
 
 use crate::linux_parse::{has_hypervisor_flag, kind_from_chassis_type, parse_os_release};
-use crate::{
-    DeviceInfo, DeviceInfoError, DeviceKind, LinuxDetails, OsVersion, Platform, PlatformDetails,
-    Queried,
-};
+use crate::{DeviceInfo, DeviceInfoError, DeviceKind, LinuxDetails, OsVersion, Platform, PlatformDetails, Queried};
 
 const DMI: &str = "/sys/class/dmi/id";
 
@@ -25,8 +22,7 @@ pub(super) fn query() -> Result<Queried, DeviceInfoError> {
 
     // Boards without firmware tables (a Raspberry Pi) name themselves in the
     // device tree instead.
-    let model = read_trimmed(&format!("{DMI}/product_name"))
-        .or_else(|| read_trimmed("/proc/device-tree/model"));
+    let model = read_trimmed(&format!("{DMI}/product_name")).or_else(|| read_trimmed("/proc/device-tree/model"));
     let kind = read_trimmed(&format!("{DMI}/chassis_type"))
         .and_then(|code| code.parse().ok())
         .map_or(DeviceKind::Desktop, kind_from_chassis_type);
@@ -51,10 +47,7 @@ pub(super) fn query() -> Result<Queried, DeviceInfoError> {
             kernel_release,
         }),
     };
-    Ok(Queried {
-        info,
-        complete: true,
-    })
+    Ok(Queried { info, complete: true })
 }
 
 /// Reads a one-line file, dropping surrounding whitespace and the trailing NUL
@@ -76,9 +69,7 @@ fn uname() -> Result<(String, String), DeviceInfoError> {
     let raw = unsafe { raw.assume_init() };
     let text = |field: &[libc::c_char]| {
         // SAFETY: `uname` NUL-terminates each fixed-size field it fills.
-        unsafe { CStr::from_ptr(field.as_ptr()) }
-            .to_string_lossy()
-            .into_owned()
+        unsafe { CStr::from_ptr(field.as_ptr()) }.to_string_lossy().into_owned()
     };
     Ok((text(&raw.release), text(&raw.nodename)))
 }

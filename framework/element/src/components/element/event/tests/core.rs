@@ -52,7 +52,6 @@ impl VisitorElement for StructuralTraversalElement {
         visitor(self.visual_child.as_ref());
     }
 
-
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.event_child.as_ref());
     }
@@ -70,8 +69,7 @@ impl Element for StructuralTraversalElement {
     }
 }
 
-impl EventElement for StructuralTraversalElement {
-}
+impl EventElement for StructuralTraversalElement {}
 
 impl LayoutElement for StructuralTraversalElement {}
 
@@ -91,7 +89,6 @@ impl VisitorElement for DefaultStructuralTraversalElement {
         visitor(self.visual_child.as_ref());
     }
 
-
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.event_child.as_ref());
     }
@@ -103,8 +100,7 @@ impl Element for DefaultStructuralTraversalElement {
     }
 }
 
-impl EventElement for DefaultStructuralTraversalElement {
-}
+impl EventElement for DefaultStructuralTraversalElement {}
 
 impl LayoutElement for DefaultStructuralTraversalElement {}
 
@@ -123,7 +119,6 @@ impl VisitorElement for IndexedStructuralChildElement {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, _visitor: &mut dyn FnMut(&'a dyn Element)) {}
 
@@ -202,10 +197,7 @@ fn indexed_element_resolution_does_not_walk_the_retained_tree_again() {
     direct_calls.set(0);
     for _ in 0..10_000 {
         let resolved = dispatcher.resolve_indexed_element(root.as_ref(), visual_child_id);
-        assert_eq!(
-            resolved.and_then(|element| element.element_id()),
-            Some(visual_child_id)
-        );
+        assert_eq!(resolved.and_then(|element| element.element_id()), Some(visual_child_id));
     }
     assert_eq!(direct_calls.get(), 0, "10,000 indexed lookups must not walk children");
 }
@@ -230,14 +222,17 @@ fn hit_chain_cache_checks_structural_children_from_the_index() {
         .take()
         .expect("hit-chain recording was started");
 
-    assert!(recorder
-        .finish(
-            PointerKey::new(PointerSource::Mouse, 1),
-            root.as_ref(),
-            root.subtree_generation(),
-            Vec2d::default(),
-        )
-        .is_none(), "a structural child omitted by hit testing blocks caching");
+    assert!(
+        recorder
+            .finish(
+                PointerKey::new(PointerSource::Mouse, 1),
+                root.as_ref(),
+                root.subtree_generation(),
+                Vec2d::default(),
+            )
+            .is_none(),
+        "a structural child omitted by hit testing blocks caching"
+    );
     assert_eq!(direct_calls.get(), 0, "cache validation must not walk children");
 }
 
@@ -502,16 +497,8 @@ fn boxed_elements_have_unique_ids_that_survive_owner_moves() {
 
 #[test]
 fn reconciliation_preserves_keyed_ids_across_reorder() {
-    let old = IdentityBranch(vec![
-        IdentityLeaf::keyed("a").boxed(),
-        IdentityLeaf::keyed("b").boxed(),
-    ])
-    .boxed();
-    let new = IdentityBranch(vec![
-        IdentityLeaf::keyed("b").boxed(),
-        IdentityLeaf::keyed("a").boxed(),
-    ])
-    .boxed();
+    let old = IdentityBranch(vec![IdentityLeaf::keyed("a").boxed(), IdentityLeaf::keyed("b").boxed()]).boxed();
+    let new = IdentityBranch(vec![IdentityLeaf::keyed("b").boxed(), IdentityLeaf::keyed("a").boxed()]).boxed();
     let old_ids = child_ids(old.as_ref());
 
     reconcile_element_identities(old.as_ref(), new.as_ref());
@@ -521,16 +508,8 @@ fn reconciliation_preserves_keyed_ids_across_reorder() {
 
 #[test]
 fn reconciliation_preserves_compatible_unkeyed_ids_by_position() {
-    let old = IdentityBranch(vec![
-        IdentityLeaf::unkeyed().boxed(),
-        IdentityLeaf::unkeyed().boxed(),
-    ])
-    .boxed();
-    let new = IdentityBranch(vec![
-        IdentityLeaf::unkeyed().boxed(),
-        IdentityLeaf::unkeyed().boxed(),
-    ])
-    .boxed();
+    let old = IdentityBranch(vec![IdentityLeaf::unkeyed().boxed(), IdentityLeaf::unkeyed().boxed()]).boxed();
+    let new = IdentityBranch(vec![IdentityLeaf::unkeyed().boxed(), IdentityLeaf::unkeyed().boxed()]).boxed();
     let old_ids = child_ids(old.as_ref());
 
     reconcile_element_identities(old.as_ref(), new.as_ref());

@@ -3,12 +3,14 @@
 //! The page installs a token provider locally because the shared showcase
 //! currently provides the legacy `ThemeData` palette.
 
+use aimer::quiver::AimerApp;
 use aimer::style::{
     AnimatedTheme, TextStyle, Theme, ThemeTokenVariants, ThemeTokens, ThemeVariant,
 };
-use aimer::{AnyElement, BoxAlignment, BuildContext, Column, Container, Dimension, SizedBox, Widget};
-use aimer::quiver::AimerApp;
 use aimer::text::Text;
+use aimer::{
+    AnyElement, BoxAlignment, BuildContext, Column, Container, Dimension, SizedBox, Widget,
+};
 
 /// Starts the semantic token example as a standalone application.
 pub fn start_style_tokens_example() {

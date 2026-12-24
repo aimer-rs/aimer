@@ -96,23 +96,29 @@ struct SmallText {
 
 impl SmallText {
     fn new(text: Arc<str>) -> Self {
-        Self { text, graphemes: OnceLock::new(), one_byte: OnceLock::new(), snapshot: OnceLock::new() }
+        Self {
+            text,
+            graphemes: OnceLock::new(),
+            one_byte: OnceLock::new(),
+            snapshot: OnceLock::new(),
+        }
     }
 
     fn is_one_byte(&self) -> bool {
-        *self.one_byte.get_or_init(|| graphemes::is_one_byte_graphemes(&self.text))
+        *self
+            .one_byte
+            .get_or_init(|| graphemes::is_one_byte_graphemes(&self.text))
     }
 
     fn index(&self) -> &GraphemeIndex {
-        self.graphemes.get_or_init(|| Arc::new(GraphemeIndex::build(&self.text)))
+        self.graphemes
+            .get_or_init(|| Arc::new(GraphemeIndex::build(&self.text)))
     }
 }
 
 impl PartialEq for TextEditingValue {
     fn eq(&self, other: &Self) -> bool {
-        self.selection == other.selection
-            && self.composing == other.composing
-            && self.same_text(other)
+        self.selection == other.selection && self.composing == other.composing && self.same_text(other)
     }
 }
 
@@ -125,26 +131,37 @@ impl std::fmt::Debug for TextEditingValue {
             Store::Small(small) => debug.field("text", &small.text),
             Store::Large(large) => debug.field("text", &format_args!("<{} bytes>", large.len())),
         };
-        debug.field("selection", &self.selection).field("composing", &self.composing).finish()
+        debug
+            .field("selection", &self.selection)
+            .field("composing", &self.composing)
+            .finish()
     }
 }
 
 impl TextEditingValue {
     /// Creates a normalized editing snapshot.
-    pub fn new(
-        text: impl Into<String>,
-        selection: TextSelection,
-        composing: Option<TextRange>,
-    ) -> Self {
+    pub fn new(text: impl Into<String>, selection: TextSelection, composing: Option<TextRange>) -> Self {
         let text: String = text.into();
         let store = if text.len() >= large_text_bytes() {
             Store::Large(LargeText::new(&text))
         } else {
             Store::Small(SmallText::new(Arc::from(text)))
         };
-        let mut value = Self { store, selection: TextSelection::collapsed(0), composing: None };
-        value.selection = TextSelection::new(value.floor_to_boundary(selection.anchor()), value.floor_to_boundary(selection.focus()));
-        value.composing = composing.map(|range| TextRange::new(value.floor_to_boundary(range.start()), value.ceil_to_boundary(range.end())));
+        let mut value = Self {
+            store,
+            selection: TextSelection::collapsed(0),
+            composing: None,
+        };
+        value.selection = TextSelection::new(
+            value.floor_to_boundary(selection.anchor()),
+            value.floor_to_boundary(selection.focus()),
+        );
+        value.composing = composing.map(|range| {
+            TextRange::new(
+                value.floor_to_boundary(range.start()),
+                value.ceil_to_boundary(range.end()),
+            )
+        });
         value
     }
 
@@ -158,7 +175,11 @@ impl TextEditingValue {
         } else {
             Store::Small(SmallText::new(Arc::from(text)))
         };
-        let mut value = Self { store, selection: TextSelection::collapsed(0), composing: None };
+        let mut value = Self {
+            store,
+            selection: TextSelection::collapsed(0),
+            composing: None,
+        };
         value.selection = TextSelection::collapsed(value.floor_to_boundary(end));
         value
     }
@@ -254,7 +275,11 @@ impl TextEditingValue {
             }
         };
         let text = self.slice(start..byte);
-        let column = if text.is_ascii() { text.len() } else { unicode_segmentation::UnicodeSegmentation::graphemes(&*text, true).count() };
+        let column = if text.is_ascii() {
+            text.len()
+        } else {
+            unicode_segmentation::UnicodeSegmentation::graphemes(&*text, true).count()
+        };
         (line, column)
     }
 
@@ -288,7 +313,10 @@ impl TextEditingValue {
     /// the snapshot without making a `String` of all of it.
     pub fn snapshot(&self) -> TextSnapshot {
         match &self.store {
-            Store::Small(small) => small.snapshot.get_or_init(|| TextSnapshot::from_text(&small.text)).clone(),
+            Store::Small(small) => small
+                .snapshot
+                .get_or_init(|| TextSnapshot::from_text(&small.text))
+                .clone(),
             Store::Large(large) => large.snapshot().clone(),
         }
     }
@@ -458,7 +486,9 @@ impl TextEditingValue {
                 let text = TextSnapshot::from_text(&small.text).with_replaced_snapshot(range.clone(), with);
                 Store::Large(LargeText::from_snapshot(text))
             }
-            Store::Large(large) if new_len >= large_text_bytes() / 2 => Store::Large(large.spliced_snapshot(range.clone(), with)),
+            Store::Large(large) if new_len >= large_text_bytes() / 2 => {
+                Store::Large(large.spliced_snapshot(range.clone(), with))
+            }
             _ => return self.splice(range, &with.slice(0..with.len()), selection, None),
         };
         Self::edited(store, range.start + with.len(), selection, None)
@@ -472,14 +502,21 @@ impl TextEditingValue {
         selection: impl FnOnce(usize) -> TextSelection,
         composing: Option<TextRange>,
     ) -> Self {
-        let mut value = Self { store, selection: TextSelection::collapsed(0), composing: None };
+        let mut value = Self {
+            store,
+            selection: TextSelection::collapsed(0),
+            composing: None,
+        };
         let selection = selection(end);
         value.selection = TextSelection::new(
             value.floor_to_boundary(selection.anchor()),
             value.floor_to_boundary(selection.focus()),
         );
         value.composing = composing.map(|range| {
-            TextRange::new(value.floor_to_boundary(range.start()), value.ceil_to_boundary(range.end()))
+            TextRange::new(
+                value.floor_to_boundary(range.start()),
+                value.ceil_to_boundary(range.end()),
+            )
         });
         value
     }
@@ -506,7 +543,10 @@ impl Default for TextEditingValue {
 fn concat_text(parts: &[&str]) -> Arc<str> {
     let length = parts.iter().map(|part| part.len()).sum();
     let mut bytes = Arc::<[u8]>::new_uninit_slice(length);
-    let buffer = Arc::get_mut(&mut bytes).expect("a new Arc has no other owner").as_mut_ptr().cast::<u8>();
+    let buffer = Arc::get_mut(&mut bytes)
+        .expect("a new Arc has no other owner")
+        .as_mut_ptr()
+        .cast::<u8>();
     let mut at = 0;
     for part in parts {
         // SAFETY: `at + part.len()` never passes `length`, the sum of the parts, and the buffer
@@ -528,7 +568,12 @@ mod with_str_tests {
 
     #[test]
     fn a_borrowed_text_makes_the_value_an_owned_one_does_with_the_caret_at_its_end() {
-        for text in ["", "short", "caf\u{e9} \u{1f468}\u{200d}\u{1f469}", &"long text. ".repeat(900)] {
+        for text in [
+            "",
+            "short",
+            "caf\u{e9} \u{1f468}\u{200d}\u{1f469}",
+            &"long text. ".repeat(900),
+        ] {
             let borrowed = TextEditingValue::with_str(text);
             let owned = TextEditingValue::with_text(text);
             assert_eq!(borrowed, owned, "{} bytes", text.len());

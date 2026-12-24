@@ -18,12 +18,36 @@ impl Random {
     }
 }
 
-const METRICS: LayoutMetrics = LayoutMetrics { content_width: 100.0, line_height: 20.0, advance: 8.0 };
+const METRICS: LayoutMetrics = LayoutMetrics {
+    content_width: 100.0,
+    line_height: 20.0,
+    advance: 8.0,
+};
 
 /// Pieces of every kind, and spaces so that long lines have places to be cut.
 const PIECES: [&str; 22] = [
-    "a", "bb", " ", " ", " ", "\n", "\n", "word ", "e", "\u{301}", "\u{e9}", "\u{200d}", "\u{1f468}", "\u{1f469}", "\u{1f1e6}", "\u{1f1e7}",
-    "\u{4f60}", "\u{597d}", "\r\n", "-", "1", "\t",
+    "a",
+    "bb",
+    " ",
+    " ",
+    " ",
+    "\n",
+    "\n",
+    "word ",
+    "e",
+    "\u{301}",
+    "\u{e9}",
+    "\u{200d}",
+    "\u{1f468}",
+    "\u{1f469}",
+    "\u{1f1e6}",
+    "\u{1f1e7}",
+    "\u{4f60}",
+    "\u{597d}",
+    "\r\n",
+    "-",
+    "1",
+    "\t",
 ];
 
 fn random_text(random: &mut Random, pieces: usize) -> String {
@@ -51,27 +75,58 @@ fn text_with_long_lines(random: &mut Random) -> String {
 fn assert_sound(index: &LayoutIndex, text: &str, what: &str) {
     index.check_invariants();
     let shape = index.shape();
-    assert_eq!(shape.iter().map(|unit| unit.0).sum::<usize>(), text.len(), "{what}: the units cover the text");
-    assert_eq!(index.total_graphemes(), text.graphemes(true).count(), "{what}: graphemes");
-    assert_eq!(index.hard_line_count(), text.matches('\n').count() + 1, "{what}: hard lines");
+    assert_eq!(
+        shape.iter().map(|unit| unit.0).sum::<usize>(),
+        text.len(),
+        "{what}: the units cover the text"
+    );
+    assert_eq!(
+        index.total_graphemes(),
+        text.graphemes(true).count(),
+        "{what}: graphemes"
+    );
+    assert_eq!(
+        index.hard_line_count(),
+        text.matches('\n').count() + 1,
+        "{what}: hard lines"
+    );
     let mut start = 0;
     let mut line_start = 0;
     for (number, &(bytes, graphemes, ends_line)) in shape.iter().enumerate() {
         let unit = &text[start..start + bytes];
-        assert_eq!(graphemes as usize, unit.graphemes(true).count(), "{what}: unit {number} {unit:?}");
-        assert_eq!(ends_line, unit.ends_with('\n') || start + bytes == text.len(), "{what}: unit {number} ends_line");
-        assert!(!unit.strip_suffix('\n').unwrap_or(unit).contains('\n'), "{what}: unit {number} holds a line feed in its middle");
-        let line_len = text[line_start..].find('\n').map_or(text.len() - line_start, |at| at + 1);
+        assert_eq!(
+            graphemes as usize,
+            unit.graphemes(true).count(),
+            "{what}: unit {number} {unit:?}"
+        );
+        assert_eq!(
+            ends_line,
+            unit.ends_with('\n') || start + bytes == text.len(),
+            "{what}: unit {number} ends_line"
+        );
+        assert!(
+            !unit.strip_suffix('\n').unwrap_or(unit).contains('\n'),
+            "{what}: unit {number} holds a line feed in its middle"
+        );
+        let line_len = text[line_start..]
+            .find('\n')
+            .map_or(text.len() - line_start, |at| at + 1);
         if ends_line {
             let from_line_start = start + bytes - line_start;
             if from_line_start <= LINE_LIMIT + 1 {
                 assert_eq!(start, line_start, "{what}: a short line is one unit");
             } else {
-                assert!(bytes <= SEGMENT_MAX.max(LINE_LIMIT + 1), "{what}: the last segment of a line, {bytes} bytes");
+                assert!(
+                    bytes <= SEGMENT_MAX.max(LINE_LIMIT + 1),
+                    "{what}: the last segment of a line, {bytes} bytes"
+                );
             }
             line_start = start + bytes;
         } else {
-            assert!((SEGMENT_MIN..=SEGMENT_MAX).contains(&bytes), "{what}: a segment of {bytes} bytes");
+            assert!(
+                (SEGMENT_MIN..=SEGMENT_MAX).contains(&bytes),
+                "{what}: a segment of {bytes} bytes"
+            );
             assert!(line_len > LINE_LIMIT, "{what}: only a long line has segments");
         }
         start += bytes;
@@ -145,7 +200,15 @@ fn edits_make_the_index_the_one_of_the_edited_text_and_touch_few_units() {
         for edit in 0..16 {
             let boundaries: Vec<usize> = (0..=text.len()).filter(|&at| text.is_char_boundary(at)).collect();
             let a = boundaries[random.below(boundaries.len())];
-            let b = if random.below(3) == 0 { boundaries[random.below(boundaries.len())] } else { boundaries.iter().copied().find(|&at| at >= a + random.below(5)).unwrap_or(text.len()) };
+            let b = if random.below(3) == 0 {
+                boundaries[random.below(boundaries.len())]
+            } else {
+                boundaries
+                    .iter()
+                    .copied()
+                    .find(|&at| at >= a + random.below(5))
+                    .unwrap_or(text.len())
+            };
             let range = a.min(b)..a.max(b);
             let pieces = match random.below(4) {
                 0 => 0,
@@ -159,7 +222,11 @@ fn edits_make_the_index_the_one_of_the_edited_text_and_touch_few_units() {
 
             let what = format!("round {round} edit {edit}: {range:?} -> {inserted:?}");
             assert_sound(&index, &text, &what);
-            assert_eq!(index.shape(), LayoutIndex::build(buffer.text(), METRICS).shape(), "{what}: the same as the index made whole");
+            assert_eq!(
+                index.shape(),
+                LayoutIndex::build(buffer.text(), METRICS).shape(),
+                "{what}: the same as the index made whole"
+            );
         }
     }
 }
@@ -179,7 +246,11 @@ fn an_edit_in_a_very_long_line_makes_again_only_the_segments_around_it() {
         let delta = buffer.replace(at..at, if step % 3 == 0 { "XY" } else { "q" });
         let reindexed = index.apply_edit(&delta, buffer.text());
         worst = worst.max(reindexed.added.max(reindexed.removed));
-        assert_eq!(index.shape(), LayoutIndex::build(buffer.text(), METRICS).shape(), "step {step}");
+        assert_eq!(
+            index.shape(),
+            LayoutIndex::build(buffer.text(), METRICS).shape(),
+            "step {step}"
+        );
     }
     // The segments within the reach of `LINE_LIMIT` before the edit, and those until the cuts agree
     // again after it: a handful, and not a number that grows with the line.
@@ -192,9 +263,16 @@ fn an_edit_of_ordinary_lines_makes_again_the_lines_it_touches() {
     let mut buffer = TextBuffer::from_text(&text);
     let mut index = LayoutIndex::build(buffer.text(), METRICS);
     let delta = buffer.replace(20..20, "x");
-    assert_eq!(index.apply_edit(&delta, buffer.text()), crate::Reindexed { removed: 1, added: 1 });
+    assert_eq!(
+        index.apply_edit(&delta, buffer.text()),
+        crate::Reindexed { removed: 1, added: 1 }
+    );
     let delta = buffer.replace(15..15, "new\nlines\n");
-    assert_eq!(index.apply_edit(&delta, buffer.text()), crate::Reindexed { removed: 1, added: 3 }, "one line became three");
+    assert_eq!(
+        index.apply_edit(&delta, buffer.text()),
+        crate::Reindexed { removed: 1, added: 3 },
+        "one line became three"
+    );
     let delta = buffer.replace(0..buffer.text().len() / 2, "");
     let reindexed = index.apply_edit(&delta, buffer.text());
     assert!(reindexed.removed > 100 && reindexed.added <= 2, "{reindexed:?}");
@@ -219,14 +297,21 @@ fn laid_out_heights_survive_edits_elsewhere_and_estimates_follow_the_metrics() {
 
     let delta = buffer.replace(buffer.text().len() - 3..buffer.text().len(), "ending");
     index.apply_edit(&delta, buffer.text());
-    assert!(index.is_exact(3) && index.height(3) == 41.0, "a unit the edit did not touch keeps what was laid out");
+    assert!(
+        index.is_exact(3) && index.height(3) == 41.0,
+        "a unit the edit did not touch keeps what was laid out"
+    );
 
     let total: f64 = (0..index.len()).map(|unit| f64::from(index.height(unit))).sum();
     assert!((index.total_height() - total).abs() < 1e-6);
     for unit in [0, 1, 7, index.len() - 1] {
         let top: f64 = (0..unit).map(|unit| f64::from(index.height(unit))).sum();
         assert!((index.top(unit) - top).abs() < 1e-6, "top of unit {unit}");
-        assert_eq!(index.unit_at_y(top + f64::from(index.height(unit)) * 0.5), unit, "the unit at the middle of unit {unit}");
+        assert_eq!(
+            index.unit_at_y(top + f64::from(index.height(unit)) * 0.5),
+            unit,
+            "the unit at the middle of unit {unit}"
+        );
     }
     assert_eq!(index.unit_at_y(-5.0), 0);
     assert_eq!(index.unit_at_y(1e12), index.len() - 1);
@@ -235,9 +320,15 @@ fn laid_out_heights_survive_edits_elsewhere_and_estimates_follow_the_metrics() {
 
     // Another wrapping discards what was laid out, which was for the other; the same keeps it.
     let before = index.height(3);
-    index.set_metrics(LayoutMetrics { advance: 7.0, ..METRICS });
+    index.set_metrics(LayoutMetrics {
+        advance: 7.0,
+        ..METRICS
+    });
     assert_eq!(index.height(3), before);
-    index.set_metrics(LayoutMetrics { content_width: 50.0, ..METRICS });
+    index.set_metrics(LayoutMetrics {
+        content_width: 50.0,
+        ..METRICS
+    });
     assert!(!index.is_exact(3));
     let wide = LayoutIndex::build(buffer.text(), METRICS).total_height();
     assert!(index.total_height() > wide, "a narrower column is taller");
@@ -256,14 +347,26 @@ fn bytes_graphemes_and_hard_lines_are_found_from_each_other() {
         for unit in 0..index.len() {
             let range = index.unit_bytes(unit);
             assert_eq!(range.start, start, "round {round}: unit {unit}");
-            assert_eq!(index.unit_of_byte(range.start), unit, "round {round}: the unit at its first byte");
+            assert_eq!(
+                index.unit_of_byte(range.start),
+                unit,
+                "round {round}: the unit at its first byte"
+            );
             if !range.is_empty() {
-                assert_eq!(index.unit_of_byte(range.end - 1), unit, "round {round}: the unit at its last byte");
+                assert_eq!(
+                    index.unit_of_byte(range.end - 1),
+                    unit,
+                    "round {round}: the unit at its last byte"
+                );
             }
             assert_eq!(index.graphemes_before(unit), graphemes);
             assert_eq!(index.hard_lines_before(unit), lines);
             if index.unit_graphemes(unit) > 0 {
-                assert_eq!(index.unit_of_grapheme(graphemes), (unit, 0), "round {round}: the first grapheme of unit {unit}");
+                assert_eq!(
+                    index.unit_of_grapheme(graphemes),
+                    (unit, 0),
+                    "round {round}: the first grapheme of unit {unit}"
+                );
                 let middle = graphemes + index.unit_graphemes(unit) - 1;
                 assert_eq!(index.unit_of_grapheme(middle), (unit, index.unit_graphemes(unit) - 1));
             }
@@ -286,7 +389,6 @@ fn bytes_graphemes_and_hard_lines_are_found_from_each_other() {
 #[allow(dead_code)]
 fn bench_documentation() {}
 
-
 // ── Counting graphemes of text that never joins ─────────────────────────────────
 
 fn graphemes_of(text: &str) -> usize {
@@ -298,13 +400,26 @@ fn every_character_the_fast_count_accepts_is_a_grapheme_on_its_own_by_the_unicod
     // The rules a character can join by, tried with a representative of each kind of neighbour:
     // a letter, a combining mark, a joiner, a spacing mark, a prepended character, the three Hangul
     // jamo, a regional indicator and an emoji.
-    let neighbours = ['a', '\u{301}', '\u{200d}', '\u{903}', '\u{600}', '\u{1100}', '\u{1161}', '\u{11a8}', '\u{1f1e6}', '\u{1f468}'];
+    let neighbours = [
+        'a',
+        '\u{301}',
+        '\u{200d}',
+        '\u{903}',
+        '\u{600}',
+        '\u{1100}',
+        '\u{1161}',
+        '\u{11a8}',
+        '\u{1f1e6}',
+        '\u{1f468}',
+    ];
     let mut accepted = 0;
     for code in 0..=0x10FFFF_u32 {
         let Some(c) = char::from_u32(code) else { continue };
         let mut utf8 = [0_u8; 4];
         let bytes = c.encode_utf8(&mut utf8).as_bytes();
-        let Some(count) = aimer_simd::kernels::simple_grapheme_count(bytes) else { continue };
+        let Some(count) = aimer_simd::kernels::simple_grapheme_count(bytes) else {
+            continue;
+        };
         accepted += 1;
         assert_eq!(count, 1, "U+{code:04X}");
         assert_eq!(graphemes_of(&c.to_string()), 1, "U+{code:04X}");
@@ -324,7 +439,10 @@ fn every_character_the_fast_count_accepts_is_a_grapheme_on_its_own_by_the_unicod
             let regional = neighbour == '\u{1f1e6}';
             // Something before it: the character is not an extender, spacing mark or jamo.
             if !extender && !hangul && !regional {
-                assert!(!joins_before || prepend, "U+{code:04X} joins what is before it ({neighbour:?})");
+                assert!(
+                    !joins_before || prepend,
+                    "U+{code:04X} joins what is before it ({neighbour:?})"
+                );
             } else if hangul || regional {
                 assert!(!joins_before, "U+{code:04X} joins what is before it ({neighbour:?})");
             }
@@ -334,13 +452,28 @@ fn every_character_the_fast_count_accepts_is_a_grapheme_on_its_own_by_the_unicod
             }
         }
     }
-    assert!(accepted > 30_000, "{accepted} code points are accepted: the ranges cover Latin and the ideographs");
+    assert!(
+        accepted > 30_000,
+        "{accepted} code points are accepted: the ranges cover Latin and the ideographs"
+    );
 }
 
 #[test]
 fn the_fast_count_is_the_unicode_count_for_any_text_it_accepts_and_declines_the_rest() {
-    let pieces = ["a", "Z", " ", "\n", "\r", "\r\n", "\u{e9}", "\u{ff}", "\u{416}", "\u{4f60}", "\u{597d}", "\u{ff0c}", "\u{3042}", "\u{1ebf}", "\u{3b1}"];
-    let joining = ["\u{301}", "\u{200d}", "\u{1f600}", "\u{1100}", "\u{ac00}", "\u{e01}", "\u{903}", "\u{1f1e6}"];
+    let pieces = [
+        "a", "Z", " ", "\n", "\r", "\r\n", "\u{e9}", "\u{ff}", "\u{416}", "\u{4f60}", "\u{597d}", "\u{ff0c}",
+        "\u{3042}", "\u{1ebf}", "\u{3b1}",
+    ];
+    let joining = [
+        "\u{301}",
+        "\u{200d}",
+        "\u{1f600}",
+        "\u{1100}",
+        "\u{ac00}",
+        "\u{e01}",
+        "\u{903}",
+        "\u{1f1e6}",
+    ];
     let mut state = 0x9E37_79B9_7F4A_7C15_u64;
     let mut next = |below: usize| {
         state ^= state << 13;
@@ -361,8 +494,15 @@ fn the_fast_count_is_the_unicode_count_for_any_text_it_accepts_and_declines_the_
         }
         match aimer_simd::kernels::simple_grapheme_count(text.as_bytes()) {
             Some(count) => assert_eq!(count, graphemes_of(&text), "{text:?}"),
-            None => assert!(with_joiner, "a text of characters that stand alone was declined: {text:?}"),
+            None => assert!(
+                with_joiner,
+                "a text of characters that stand alone was declined: {text:?}"
+            ),
         }
-        assert_eq!(crate::layout_cuts::grapheme_count_of(&text) as usize, graphemes_of(&text), "{text:?}");
+        assert_eq!(
+            crate::layout_cuts::grapheme_count_of(&text) as usize,
+            graphemes_of(&text),
+            "{text:?}"
+        );
     }
 }

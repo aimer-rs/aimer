@@ -37,9 +37,9 @@ impl fmt::Display for LexError {
 
 // Longest first so that `..=` wins over `..` and `<<=` over `<<`.
 const PUNCTS: &[&str] = &[
-    "<<=", ">>=", "..=", "->", "=>", "::", "==", "!=", "<=", ">=", "&&", "||", "<<", ">>", "+=",
-    "-=", "*=", "/=", "%=", "&=", "|=", "^=", "..", "#", "[", "]", "(", ")", "{", "}", "<", ">",
-    "+", "-", "*", "/", "%", "=", "!", "~", "&", "|", "^", ".", ",", ";", ":", "@",
+    "<<=", ">>=", "..=", "->", "=>", "::", "==", "!=", "<=", ">=", "&&", "||", "<<", ">>", "+=", "-=", "*=", "/=",
+    "%=", "&=", "|=", "^=", "..", "#", "[", "]", "(", ")", "{", "}", "<", ">", "+", "-", "*", "/", "%", "=", "!", "~",
+    "&", "|", "^", ".", ",", ";", ":", "@",
 ];
 
 pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
@@ -66,7 +66,12 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
             i += 2;
             while depth > 0 {
                 if i >= b.len() {
-                    return Err(LexError { line: start, start: from, end: from + 2, msg: "unterminated block comment".into() });
+                    return Err(LexError {
+                        line: start,
+                        start: from,
+                        end: from + 2,
+                        msg: "unterminated block comment".into(),
+                    });
                 }
                 if b[i] == b'/' && b.get(i + 1) == Some(&b'*') {
                     depth += 1;
@@ -86,20 +91,45 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
             while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == b'_') {
                 i += 1;
             }
-            out.push(Token { tok: Tok::Ident(src[s..i].to_string()), line, start: s, end: i });
+            out.push(Token {
+                tok: Tok::Ident(src[s..i].to_string()),
+                line,
+                start: s,
+                end: i,
+            });
         } else if c.is_ascii_digit() || (c == b'.' && b.get(i + 1).is_some_and(u8::is_ascii_digit)) {
             let (tok, next) = lex_number(src, i);
-            out.push(Token { tok, line, start: i, end: next });
+            out.push(Token {
+                tok,
+                line,
+                start: i,
+                end: next,
+            });
             i = next;
         } else if let Some(p) = PUNCTS.iter().find(|p| src[i..].starts_with(**p)) {
-            out.push(Token { tok: Tok::Punct(p), line, start: i, end: i + p.len() });
+            out.push(Token {
+                tok: Tok::Punct(p),
+                line,
+                start: i,
+                end: i + p.len(),
+            });
             i += p.len();
         } else {
             let ch = src[i..].chars().next().unwrap_or(' ');
-            return Err(LexError { line, start: i, end: i + ch.len_utf8(), msg: format!("unexpected character `{ch}`") });
+            return Err(LexError {
+                line,
+                start: i,
+                end: i + ch.len_utf8(),
+                msg: format!("unexpected character `{ch}`"),
+            });
         }
     }
-    out.push(Token { tok: Tok::Eof, line, start: src.len(), end: src.len() });
+    out.push(Token {
+        tok: Tok::Eof,
+        line,
+        start: src.len(),
+        end: src.len(),
+    });
     Ok(out)
 }
 
@@ -163,19 +193,25 @@ mod tests {
 
     #[test]
     fn numbers() {
-        assert_eq!(toks("1 6u 1.0 .5 1e-3 2.4f32")[..6], [
-            Tok::Int("1".into()),
-            Tok::Int("6u".into()),
-            Tok::Float("1.0".into()),
-            Tok::Float(".5".into()),
-            Tok::Float("1e-3".into()),
-            Tok::Float("2.4f32".into()),
-        ]);
+        assert_eq!(
+            toks("1 6u 1.0 .5 1e-3 2.4f32")[..6],
+            [
+                Tok::Int("1".into()),
+                Tok::Int("6u".into()),
+                Tok::Float("1.0".into()),
+                Tok::Float(".5".into()),
+                Tok::Float("1e-3".into()),
+                Tok::Float("2.4f32".into()),
+            ]
+        );
     }
 
     #[test]
     fn range_is_not_float() {
-        assert_eq!(toks("0..8")[..3], [Tok::Int("0".into()), Tok::Punct(".."), Tok::Int("8".into())]);
+        assert_eq!(
+            toks("0..8")[..3],
+            [Tok::Int("0".into()), Tok::Punct(".."), Tok::Int("8".into())]
+        );
     }
 
     #[test]
@@ -187,12 +223,15 @@ mod tests {
 
     #[test]
     fn attrs_and_builtins() {
-        assert_eq!(toks("#[vertex] @position")[..5], [
-            Tok::Punct("#"),
-            Tok::Punct("["),
-            Tok::Ident("vertex".into()),
-            Tok::Punct("]"),
-            Tok::Punct("@"),
-        ]);
+        assert_eq!(
+            toks("#[vertex] @position")[..5],
+            [
+                Tok::Punct("#"),
+                Tok::Punct("["),
+                Tok::Ident("vertex".into()),
+                Tok::Punct("]"),
+                Tok::Punct("@"),
+            ]
+        );
     }
 }

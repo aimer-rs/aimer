@@ -18,7 +18,10 @@ fn time(hour: u8, minute: u8) -> TimeOfDay {
 }
 
 fn range(start: Date, end: Option<Date>) -> DateSelection {
-    DateSelection::Range { start: Some(start), end }
+    DateSelection::Range {
+        start: Some(start),
+        end,
+    }
 }
 
 fn calendar(mode: DateSelectionMode) -> Calendar {
@@ -40,12 +43,19 @@ fn core(mut panel: MomentPanel) -> (Rc<MomentCore>, Said, Rc<Cell<usize>>) {
     panel.on_change = Some(Rc::new(move |dates, time| seen.borrow_mut().push((dates, time))));
     panel.on_submit = Some(Rc::new(move || counted.set(counted.get() + 1)));
     let state = MomentPanelState::new(panel);
-    let raw = RawMomentPanel { runtime: state.runtime, model: state.model, tokens: ThemeTokens::light() };
+    let raw = RawMomentPanel {
+        runtime: state.runtime,
+        model: state.model,
+        tokens: ThemeTokens::light(),
+    };
     (raw.into_core(), said, submitted)
 }
 
 fn press(core: &MomentCore, rect: Rect) {
-    let at = Vec2d { x: rect.x + rect.width / 2.0, y: rect.y + rect.height / 2.0 };
+    let at = Vec2d {
+        x: rect.x + rect.width / 2.0,
+        y: rect.y + rect.height / 2.0,
+    };
     let pointer = PointerInfo::mouse(at, PointerButton::Primary);
     let _ = core.press(&pointer, at.x, at.y);
     if let Some(drag) = core.runtime.drag.get() {
@@ -111,14 +121,24 @@ fn a_month_is_chosen_by_its_year_and_its_name() {
 fn a_month_chosen_with_the_keys_is_where_the_arrows_go_on() {
     let (core, ..) = core(dates(calendar(DateSelectionMode::Single)));
     core.set_part(Part::Title);
-    keys(&core, &[NamedKey::Enter, NamedKey::ArrowDown, NamedKey::Enter, NamedKey::ArrowRight]);
+    keys(
+        &core,
+        &[
+            NamedKey::Enter,
+            NamedKey::ArrowDown,
+            NamedKey::Enter,
+            NamedKey::ArrowRight,
+        ],
+    );
     assert_eq!(selection(&core), DateSelection::Single(Some(date(2024, 8, 16))));
 }
 
 #[test]
 fn nothing_past_the_bounds_can_be_gone_to() {
     let bounds = DateBounds::new(Some(date(2024, 5, 10)), Some(date(2024, 6, 20))).unwrap();
-    let (core, said, _) = core(dates(Calendar::try_new(date(2024, 5, 15), bounds, DateSelectionMode::Single).unwrap()));
+    let (core, said, _) = core(dates(
+        Calendar::try_new(date(2024, 5, 15), bounds, DateSelectionMode::Single).unwrap(),
+    ));
     let layout = core.layout.get();
     press(&core, layout.arrow(false));
     assert_eq!(shown(&core), (2024, 5));
@@ -144,7 +164,10 @@ fn a_range_is_seen_before_its_second_end_is_picked() {
     assert_eq!(preview(&core), None);
     let hover = |index| {
         let rect = layout.day(index);
-        core.hover(Some(Vec2d { x: rect.x + 1.0, y: rect.y + 1.0 }));
+        core.hover(Some(Vec2d {
+            x: rect.x + 1.0,
+            y: rect.y + 1.0,
+        }));
     };
     hover(16);
     assert_eq!(preview(&core), Some((date(2024, 5, 13), date(2024, 5, 15))));
@@ -171,7 +194,10 @@ fn a_preset_is_taken_whole_and_one_that_does_not_fit_is_not() {
     for index in [1, 2, 0, 0] {
         press(&core, core.layout.get().preset(index));
     }
-    assert_eq!(*said.borrow(), [(range(date(2024, 5, 9), Some(today)), TimeOfDay::midnight())]);
+    assert_eq!(
+        *said.borrow(),
+        [(range(date(2024, 5, 9), Some(today)), TimeOfDay::midnight())]
+    );
 }
 
 #[test]
@@ -205,7 +231,12 @@ fn the_first_column_is_pressed_as_it_is_shown() {
 /// From 09:30 on the 10th to 17:00 on the 12th.
 fn within_three_days() -> (MomentPanel, DateTimeBounds) {
     let at = |day, time| DateTime::try_new(date(2024, 5, day), time, TimeZonePolicy::Utc).unwrap();
-    let policy = DateTimePickerPolicy::try_new(TimeZonePolicy::Utc, Some(at(10, time(9, 30))), Some(at(12, time(17, 0)))).unwrap();
+    let policy = DateTimePickerPolicy::try_new(
+        TimeZonePolicy::Utc,
+        Some(at(10, time(9, 30))),
+        Some(at(12, time(17, 0))),
+    )
+    .unwrap();
     let mut picked = Calendar::try_new(date(2024, 5, 11), policy.date_bounds(), DateSelectionMode::Single).unwrap();
     picked.select(date(2024, 5, 11)).unwrap();
     let mut panel = dates(picked);
@@ -219,7 +250,10 @@ fn within_three_days() -> (MomentPanel, DateTimeBounds) {
 fn a_date_that_is_allowed_at_another_time_is_picked_with_the_nearest() {
     let (core, said, _) = core(within_three_days().0);
     keys(&core, &[NamedKey::ArrowLeft]);
-    assert_eq!(*said.borrow(), [(DateSelection::Single(Some(date(2024, 5, 10))), time(9, 30))]);
+    assert_eq!(
+        *said.borrow(),
+        [(DateSelection::Single(Some(date(2024, 5, 10))), time(9, 30))]
+    );
     // The `1` of 10 is before the bound, and the 5 minutes there were are not what the bound made of them.
     core.set_part(Part::Segment(TimeSegment::Hour));
     assert!(core.character('1') && core.character('0'));
@@ -239,7 +273,13 @@ fn the_stepper_steps_the_segment_that_has_the_keys_and_a_drag_the_one_it_is_on()
     press(&core, layout.stepper(true));
     assert_eq!(core.runtime.time.get(), time(10, 0));
     let rect = layout.segment(TimeSegment::Hour);
-    let pointer = PointerInfo::mouse(Vec2d { x: rect.x + 1.0, y: rect.y + 1.0 }, PointerButton::Primary);
+    let pointer = PointerInfo::mouse(
+        Vec2d {
+            x: rect.x + 1.0,
+            y: rect.y + 1.0,
+        },
+        PointerButton::Primary,
+    );
     let _ = core.press(&pointer, pointer.pos.x, pointer.pos.y);
     for (up, hour) in [(STEP * 3.5, 13), (-STEP, 9), (0.0, 10)] {
         let _ = core.drag_to(core.runtime.drag.get().unwrap(), pointer.pos.y - up);
@@ -253,11 +293,20 @@ fn tab_goes_through_the_parts_and_then_out_of_the_panel() {
     panel.time = Some(time(9, 0));
     panel.seconds = false;
     let (core, ..) = core(panel);
-    let (plain, shift) = (Modifiers::default(), Modifiers { shift: true, ..Modifiers::default() });
+    let (plain, shift) = (
+        Modifiers::default(),
+        Modifiers {
+            shift: true,
+            ..Modifiers::default()
+        },
+    );
     assert_eq!(core.runtime.part.get(), Part::Segment(TimeSegment::Hour));
     keys(&core, &[NamedKey::Tab, NamedKey::Tab]);
     assert_eq!(core.runtime.part.get(), Part::Segment(TimeSegment::Period));
-    assert!(!core.key(&NamedKey::Tab, &plain).is_consumed(), "there is no other part, and no text");
+    assert!(
+        !core.key(&NamedKey::Tab, &plain).is_consumed(),
+        "there is no other part, and no text"
+    );
     assert!(core.key(&NamedKey::Tab, &shift).is_consumed());
     assert_eq!(core.runtime.part.get(), Part::Segment(TimeSegment::Minute));
 }
@@ -273,15 +322,25 @@ fn what_the_application_gives_back_does_not_move_the_panel_and_something_else_do
     };
     let mut state = MomentPanelState::new(with(None));
     let _ = state.runtime.calendar.borrow_mut().select(date(2024, 5, 20));
-    state.runtime.calendar.borrow_mut().show_month(Month::try_new(2024, 9).unwrap());
+    state
+        .runtime
+        .calendar
+        .borrow_mut()
+        .show_month(Month::try_new(2024, 9).unwrap());
     state.runtime.text.set_text("20 May 2024");
     let month = |state: &MomentPanelState| state.runtime.calendar.borrow().visible_month().month();
     for same in [None, Some(20)] {
         state.adopt(MomentPanelState::new(with(same)));
-        assert_eq!((month(&state), state.runtime.text.value().text().to_string()), (9, "20 May 2024".to_owned()));
+        assert_eq!(
+            (month(&state), state.runtime.text.value().text().to_string()),
+            (9, "20 May 2024".to_owned())
+        );
     }
     state.adopt(MomentPanelState::new(with(Some(3))));
-    assert_eq!((month(&state), state.runtime.text.value().text().to_string()), (5, "2024-05-03".to_owned()));
+    assert_eq!(
+        (month(&state), state.runtime.text.value().text().to_string()),
+        (5, "2024-05-03".to_owned())
+    );
 }
 
 fn context(width: f32) -> BuildContext<'static> {
@@ -296,7 +355,12 @@ fn context(width: f32) -> BuildContext<'static> {
         WindowHandle::headless(Default::default(), 2.0),
         tokio::runtime::Handle::current(),
     );
-    ctx.box_constraint = BoxConstraint { min_width: 0.0, min_height: 0.0, max_width: width, max_height: size.height };
+    ctx.box_constraint = BoxConstraint {
+        min_width: 0.0,
+        min_height: 0.0,
+        max_width: width,
+        max_height: size.height,
+    };
     ctx
 }
 
@@ -305,13 +369,22 @@ async fn a_panel_with_less_room_is_narrower_and_so_is_its_text() {
     let ctx = context(240.0);
     let core = core(dates(calendar(DateSelectionMode::Single))).0;
     let field = Some(MomentCore::field(&core).to_element(&ctx));
-    let panel = MomentPanelElement { core, field, bounds: InteractionBounds::new() };
+    let panel = MomentPanelElement {
+        core,
+        field,
+        bounds: InteractionBounds::new(),
+    };
     assert_eq!(panel.layout(&ctx).width, 240.0);
     let field = panel.field.as_ref().unwrap();
-    let (rect, _) = panel.child_geometry_at(&ctx, field.as_ref(), 0).expect("the text has a place");
+    let (rect, _) = panel
+        .child_geometry_at(&ctx, field.as_ref(), 0)
+        .expect("the text has a place");
     assert_eq!(rect.width, 240.0 - 2.0 * MomentLayout::PADDING);
     assert_eq!(field.computed_size(&panel.in_field(&ctx)).width, rect.width);
-    assert!(panel.child_geometry_at(&ctx, &panel, 0).is_none(), "the panel itself is not moved");
+    assert!(
+        panel.child_geometry_at(&ctx, &panel, 0).is_none(),
+        "the panel itself is not moved"
+    );
 }
 
 /// A wheel counts the pixels of the screen, of which there are two to one here.
@@ -321,7 +394,11 @@ async fn a_scroll_goes_as_far_for_a_step_on_a_dense_screen() {
     let mut panel = MomentPanel::new("Test", 208.0);
     panel.time = Some(time(9, 0));
     let core = core(panel).0;
-    let element = MomentPanelElement { core: Rc::clone(&core), field: None, bounds: InteractionBounds::new() };
+    let element = MomentPanelElement {
+        core: Rc::clone(&core),
+        field: None,
+        bounds: InteractionBounds::new(),
+    };
     element.layout(&ctx);
     core.runtime.focused.set(true);
     core.runtime.hovered.set(Some(Spot::Segment(TimeSegment::Minute)));
@@ -348,10 +425,25 @@ impl Random {
 #[tokio::test]
 async fn any_order_of_input_keeps_the_panel_within_its_bounds() {
     let names = [
-        NamedKey::ArrowUp, NamedKey::ArrowDown, NamedKey::ArrowLeft, NamedKey::ArrowRight, NamedKey::PageUp, NamedKey::PageDown,
-        NamedKey::Home, NamedKey::End, NamedKey::Enter, NamedKey::Tab,
+        NamedKey::ArrowUp,
+        NamedKey::ArrowDown,
+        NamedKey::ArrowLeft,
+        NamedKey::ArrowRight,
+        NamedKey::PageUp,
+        NamedKey::PageDown,
+        NamedKey::Home,
+        NamedKey::End,
+        NamedKey::Enter,
+        NamedKey::Tab,
     ];
-    let typed = ["2024-05-10", "2024-05-13", "12 May 2024", "2024-05-11 to 2024-05-10", "2024-05", ""];
+    let typed = [
+        "2024-05-10",
+        "2024-05-13",
+        "12 May 2024",
+        "2024-05-11 to 2024-05-10",
+        "2024-05",
+        "",
+    ];
     for seed in 0..12_u64 {
         let mut random = Random(seed);
         let ctx = context(if seed % 3 == 0 { 230.0 } else { 600.0 });
@@ -361,30 +453,59 @@ async fn any_order_of_input_keeps_the_panel_within_its_bounds() {
         panel.use_24_hours = seed % 4 < 2;
         if is_range {
             let dates = panel.policy.unwrap().date_bounds();
-            panel.calendar = Some(Calendar::try_new(date(2024, 5, 11), dates, RANGE).unwrap().with_disabled_dates([date(2024, 5, 11)]));
-            panel.presets = Rc::from([DatePreset::last_days("Three", date(2024, 5, 12), 3), DatePreset::date("Not a range", date(2024, 5, 12))]);
+            panel.calendar = Some(
+                Calendar::try_new(date(2024, 5, 11), dates, RANGE)
+                    .unwrap()
+                    .with_disabled_dates([date(2024, 5, 11)]),
+            );
+            panel.presets = Rc::from([
+                DatePreset::last_days("Three", date(2024, 5, 12), 3),
+                DatePreset::date("Not a range", date(2024, 5, 12)),
+            ]);
         }
         let core = core(panel);
         let (core, said) = (core.0, core.1);
         let field = Some(MomentCore::field(&core).to_element(&ctx));
-        let element = Element::boxed(MomentPanelElement { core: Rc::clone(&core), field, bounds: InteractionBounds::new() });
+        let element = Element::boxed(MomentPanelElement {
+            core: Rc::clone(&core),
+            field,
+            bounds: InteractionBounds::new(),
+        });
         element.layout(&ctx);
         element.update(&ctx);
         let mut dispatcher = EventDispatcher::new();
         for step in 0..400 {
             let before = (selection(&core), core.runtime.time.get(), said.borrow().len());
-            let at = Vec2d { x: random.below(320) as f32 - 20.0, y: random.below(380) as f32 - 20.0 };
-            let modifiers = Modifiers { shift: random.below(4) == 0, ctrl: random.below(8) == 0, ..Modifiers::default() };
+            let at = Vec2d {
+                x: random.below(320) as f32 - 20.0,
+                y: random.below(380) as f32 - 20.0,
+            };
+            let modifiers = Modifiers {
+                shift: random.below(4) == 0,
+                ctrl: random.below(8) == 0,
+                ..Modifiers::default()
+            };
             let pointer = PointerInfo::mouse(at, PointerButton::Primary);
             let event = match random.below(11) {
                 0..=2 => ElementEvent::PointerDown(pointer),
                 3 => ElementEvent::PointerUp(pointer),
                 4 => ElementEvent::PointerMove(pointer),
                 5 => ElementEvent::Cancel,
-                6 | 7 => ElementEvent::KeyInput { key: names[random.below(names.len())].clone(), action: KeyAction::Pressed, modifiers },
-                8 => ElementEvent::CharInput { ch: b"0123456789 :ap"[random.below(14)] as char, action: KeyAction::Pressed, modifiers },
+                6 | 7 => ElementEvent::KeyInput {
+                    key: names[random.below(names.len())].clone(),
+                    action: KeyAction::Pressed,
+                    modifiers,
+                },
+                8 => ElementEvent::CharInput {
+                    ch: b"0123456789 :ap"[random.below(14)] as char,
+                    action: KeyAction::Pressed,
+                    modifiers,
+                },
                 9 => ElementEvent::Scroll {
-                    delta: Vec2d { x: 0.0, y: random.below(100) as f32 - 50.0 },
+                    delta: Vec2d {
+                        x: 0.0,
+                        y: random.below(100) as f32 - 50.0,
+                    },
                     phase: aimer_events::element::TouchPhase::Moved,
                     kind: ScrollDeltaKind::Pixel,
                     is_direct_manipulation: false,
@@ -406,10 +527,20 @@ async fn any_order_of_input_keeps_the_panel_within_its_bounds() {
             }
             let calendar = core.runtime.calendar.borrow();
             assert_eq!(calendar.checked_selection(now.0), Ok(now.0), "{place}");
-            assert!(!calendar.is_date_disabled(calendar.focused_date()) || is_range, "{place}");
-            assert_eq!(calendar.nearest_month(calendar.visible_month()), calendar.visible_month(), "{place}");
+            assert!(
+                !calendar.is_date_disabled(calendar.focused_date()) || is_range,
+                "{place}"
+            );
+            assert_eq!(
+                calendar.nearest_month(calendar.visible_month()),
+                calendar.visible_month(),
+                "{place}"
+            );
             if let DateSelection::Single(Some(date)) = now.0 {
-                assert!(bounds.contains(DateTime::try_new(date, now.1, TimeZonePolicy::Utc).unwrap()), "{place}");
+                assert!(
+                    bounds.contains(DateTime::try_new(date, now.1, TimeZonePolicy::Utc).unwrap()),
+                    "{place}"
+                );
             }
             assert!(core.parts().any(|part| part == core.runtime.part.get()), "{place}");
             drop(calendar);

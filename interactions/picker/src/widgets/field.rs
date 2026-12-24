@@ -11,12 +11,15 @@ use aimer_modal::{Anchor, AnchorHandle, Floating, FloatingAlign, FloatingSide, M
 use aimer_style::ThemeTokens;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, FocusNode, InteractionBounds, LayoutElement, Rebuildable,
-    VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, FocusNode, InteractionBounds, LayoutElement,
+    Rebuildable, VisitorElement, Widget,
 };
 
 use super::paint;
-use crate::{CancelReason, DatePicker, DateSelection, DateTime, DateTimePicker, PICKER_FIELD_HEIGHT, PickerOutcome, TimeOfDay, TimePicker};
+use crate::{
+    CancelReason, DatePicker, DateSelection, DateTime, DateTimePicker, PICKER_FIELD_HEIGHT, PickerOutcome, TimeOfDay,
+    TimePicker,
+};
 
 /// A picker whose draft is edited in a panel, and confirmed or cancelled with it.
 pub(super) trait FieldModel: Clone + PartialEq + 'static {
@@ -145,7 +148,13 @@ pub(super) struct PickerField<M: FieldModel> {
 impl<M: FieldModel> Widget for PickerField<M> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let anchor = self.runtime.anchor.clone();
-        Anchor::new().handle(anchor).child(RawField { field: self, bounds: InteractionBounds::new() }).to_element(ctx)
+        Anchor::new()
+            .handle(anchor)
+            .child(RawField {
+                field: self,
+                bounds: InteractionBounds::new(),
+            })
+            .to_element(ctx)
     }
 
     fn name(&self) -> &'static str {
@@ -246,7 +255,11 @@ impl<M: FieldModel> EventElement for RawField<M> {
                 focused.set(false);
                 EventResult::redraw()
             }
-            ElementEvent::KeyInput { key: NamedKey::Enter, action: KeyAction::Pressed, .. } => self.open(),
+            ElementEvent::KeyInput {
+                key: NamedKey::Enter,
+                action: KeyAction::Pressed,
+                ..
+            } => self.open(),
             _ => EventResult::ignored(),
         }
     }

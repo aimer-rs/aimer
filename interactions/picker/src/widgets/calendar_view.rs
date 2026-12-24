@@ -105,7 +105,9 @@ impl CalendarView {
         panel.live = false;
         panel.locale = self.locale;
         panel.today = self.today;
-        panel.on_change = self.on_selection.map(|callback| Rc::new(move |selection, _| callback(selection)) as _);
+        panel.on_change = self
+            .on_selection
+            .map(|callback| Rc::new(move |selection, _| callback(selection)) as _);
         panel
     }
 }
@@ -157,7 +159,10 @@ impl State<CalendarView> for CalendarViewState {
 impl Widget for CalendarView {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let created_at = self.created_at;
-        StatefulElement::new_with_name::<Self, CalendarViewState>(self, ctx, "CalendarView", None).0.boxed().created_at(created_at)
+        StatefulElement::new_with_name::<Self, CalendarViewState>(self, ctx, "CalendarView", None)
+            .0
+            .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

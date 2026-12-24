@@ -21,9 +21,11 @@ fn aligned_in<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> (f32, f32) {
         .into_iter()
         .find_map(|op| match op {
             RenderOp::Draw(item) => item.snapshot().commands.iter().find_map(|cmd| match cmd {
-                DrawCommand::DrawText { bounds_width, bounds_height, .. } => {
-                    Some((bounds_width.unwrap_or(-1.0), bounds_height.unwrap_or(-1.0)))
-                }
+                DrawCommand::DrawText {
+                    bounds_width,
+                    bounds_height,
+                    ..
+                } => Some((bounds_width.unwrap_or(-1.0), bounds_height.unwrap_or(-1.0))),
                 _ => None,
             }),
             _ => None,
@@ -36,7 +38,10 @@ fn centered_hello(size: (u32, u32)) -> HeadlessAimerApp<impl Widget + 'static> {
         Container::new()
             .color(Color::WHITE)
             .child(Text::new("Hello Aimer").text_align(TextAlign::MidCenter)),
-        HeadlessOptions { size: PhysicalSize::new(size.0, size.1), scale_factor: 1.0 },
+        HeadlessOptions {
+            size: PhysicalSize::new(size.0, size.1),
+            scale_factor: 1.0,
+        },
     )
 }
 

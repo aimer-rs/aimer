@@ -105,10 +105,15 @@ impl Decoration for AnyDecor {
 
     #[inline]
     fn paint_with_background(
-        &self, canvas: &Canvas, origin: Vec2d, size: ResolvedSize, scale: f32,
+        &self,
+        canvas: &Canvas,
+        origin: Vec2d,
+        size: ResolvedSize,
+        scale: f32,
         background: Option<Color>,
     ) {
-        self.as_ref().paint_with_background(canvas, origin, size, scale, background);
+        self.as_ref()
+            .paint_with_background(canvas, origin, size, scale, background);
     }
 
     #[inline]

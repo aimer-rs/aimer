@@ -30,9 +30,7 @@ pub(super) fn set_text(text: &str) -> Result<(), ClipboardError> {
             .call_static_method(
                 jni_str!("android/content/ClipData"),
                 jni_str!("newPlainText"),
-                jni_sig!(
-                    "(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;"
-                ),
+                jni_sig!("(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;"),
                 &[JValue::Object(&label), JValue::Object(&value)],
             )?
             .l()?;
@@ -88,12 +86,7 @@ pub(super) fn get_text() -> Result<String, ClipboardError> {
             return Ok(None);
         }
         let string = env
-            .call_method(
-                &coerced,
-                jni_str!("toString"),
-                jni_sig!("()Ljava/lang/String;"),
-                &[],
-            )?
+            .call_method(&coerced, jni_str!("toString"), jni_sig!("()Ljava/lang/String;"), &[])?
             .l()?;
         let string = env.cast_local::<JString>(string)?;
         Ok(Some(string.try_to_string(env)?))

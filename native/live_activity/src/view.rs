@@ -54,11 +54,31 @@ impl UIKitWidget for ViewNode {
 
 #[derive(Clone, Debug, PartialEq)]
 enum Node {
-    Text { text: String, style: TextStyle, tint: Tint, digits: bool, lines: Option<u8> },
-    Symbol { name: String, tint: Tint, points: Option<f32> },
-    Bar { fraction: Option<f32>, tint: Tint },
-    Clock { style: TextStyle, tint: Tint },
-    Stack { vertical: bool, spacing: Option<f32>, children: Vec<ViewNode> },
+    Text {
+        text: String,
+        style: TextStyle,
+        tint: Tint,
+        digits: bool,
+        lines: Option<u8>,
+    },
+    Symbol {
+        name: String,
+        tint: Tint,
+        points: Option<f32>,
+    },
+    Bar {
+        fraction: Option<f32>,
+        tint: Tint,
+    },
+    Clock {
+        style: TextStyle,
+        tint: Tint,
+    },
+    Stack {
+        vertical: bool,
+        spacing: Option<f32>,
+        children: Vec<ViewNode>,
+    },
     Gap,
 }
 
@@ -181,7 +201,13 @@ impl Label {
     /// A label that says `text`.
     #[inline]
     pub fn new(text: impl Into<String>) -> Self {
-        Self { text: text.into(), style: TextStyle::Body, tint: Tint::Primary, digits: false, lines: None }
+        Self {
+            text: text.into(),
+            style: TextStyle::Body,
+            tint: Tint::Primary,
+            digits: false,
+            lines: None,
+        }
     }
 
     /// The size and weight.
@@ -238,7 +264,11 @@ impl Symbol {
     /// draws a bell.
     #[inline]
     pub fn new(name: impl Into<String>) -> Self {
-        Self { name: name.into(), tint: Tint::Primary, points: None }
+        Self {
+            name: name.into(),
+            tint: Tint::Primary,
+            points: None,
+        }
     }
 
     /// The colour.
@@ -258,7 +288,11 @@ impl Symbol {
 
 impl UIKitWidget for Symbol {
     fn to_node(&self) -> ViewNode {
-        ViewNode(Node::Symbol { name: self.name.clone(), tint: self.tint, points: self.points })
+        ViewNode(Node::Symbol {
+            name: self.name.clone(),
+            tint: self.tint,
+            points: self.points,
+        })
     }
 }
 
@@ -277,14 +311,21 @@ impl Bar {
     /// A bar that follows the activity.
     #[inline]
     pub fn new() -> Self {
-        Self { fraction: None, tint: Tint::Accent }
+        Self {
+            fraction: None,
+            tint: Tint::Accent,
+        }
     }
 
     /// Pins the bar at `fraction` of `0.0..=1.0`; out of range is clamped and
     /// `NaN` counts as `0.0`.
     #[inline]
     pub fn value(mut self, fraction: f32) -> Self {
-        self.fraction = Some(if fraction.is_nan() { 0.0 } else { fraction.clamp(0.0, 1.0) });
+        self.fraction = Some(if fraction.is_nan() {
+            0.0
+        } else {
+            fraction.clamp(0.0, 1.0)
+        });
         self
     }
 
@@ -304,7 +345,10 @@ impl Default for Bar {
 
 impl UIKitWidget for Bar {
     fn to_node(&self) -> ViewNode {
-        ViewNode(Node::Bar { fraction: self.fraction, tint: self.tint })
+        ViewNode(Node::Bar {
+            fraction: self.fraction,
+            tint: self.tint,
+        })
     }
 }
 
@@ -321,7 +365,10 @@ impl Clock {
     /// A clock in the default style.
     #[inline]
     pub fn new() -> Self {
-        Self { style: TextStyle::Body, tint: Tint::Primary }
+        Self {
+            style: TextStyle::Body,
+            tint: Tint::Primary,
+        }
     }
 
     /// The size and weight.
@@ -347,7 +394,10 @@ impl Default for Clock {
 
 impl UIKitWidget for Clock {
     fn to_node(&self) -> ViewNode {
-        ViewNode(Node::Clock { style: self.style, tint: self.tint })
+        ViewNode(Node::Clock {
+            style: self.style,
+            tint: self.tint,
+        })
     }
 }
 
@@ -382,7 +432,11 @@ impl Row {
 
 impl UIKitWidget for Row {
     fn to_node(&self) -> ViewNode {
-        ViewNode(Node::Stack { vertical: false, spacing: self.spacing, children: self.children.clone() })
+        ViewNode(Node::Stack {
+            vertical: false,
+            spacing: self.spacing,
+            children: self.children.clone(),
+        })
     }
 }
 
@@ -417,7 +471,11 @@ impl Column {
 
 impl UIKitWidget for Column {
     fn to_node(&self) -> ViewNode {
-        ViewNode(Node::Stack { vertical: true, spacing: self.spacing, children: self.children.clone() })
+        ViewNode(Node::Stack {
+            vertical: true,
+            spacing: self.spacing,
+            children: self.children.clone(),
+        })
     }
 }
 
@@ -450,7 +508,13 @@ impl ViewNode {
     /// `AimerLiveActivityAttributes.swift` for the reading side.
     pub(crate) fn write_json(&self, out: &mut String) {
         match &self.0 {
-            Node::Text { text, style, tint, digits, lines } => {
+            Node::Text {
+                text,
+                style,
+                tint,
+                digits,
+                lines,
+            } => {
                 out.push_str("{\"type\":\"text\",\"text\":");
                 push_string(out, text);
                 let _ = write!(out, ",\"style\":\"{}\",\"tint\":\"{}\"", style.key(), tint.key());
@@ -476,9 +540,18 @@ impl ViewNode {
                 }
             }
             Node::Clock { style, tint } => {
-                let _ = write!(out, "{{\"type\":\"clock\",\"style\":\"{}\",\"tint\":\"{}\"", style.key(), tint.key());
+                let _ = write!(
+                    out,
+                    "{{\"type\":\"clock\",\"style\":\"{}\",\"tint\":\"{}\"",
+                    style.key(),
+                    tint.key()
+                );
             }
-            Node::Stack { vertical, spacing, children } => {
+            Node::Stack {
+                vertical,
+                spacing,
+                children,
+            } => {
                 let _ = write!(out, "{{\"type\":\"{}\"", if *vertical { "column" } else { "row" });
                 if let Some(spacing) = spacing {
                     let _ = write!(out, ",\"spacing\":{spacing}");
@@ -515,7 +588,13 @@ mod tests {
             "{\"type\":\"text\",\"text\":\"Hi \\\"you\\\"\",\"style\":\"body\",\"tint\":\"primary\"}"
         );
         assert_eq!(
-            json(&Label::new("1").style(TextStyle::Title).tint(Tint::Red).digits(true).lines(2)),
+            json(
+                &Label::new("1")
+                    .style(TextStyle::Title)
+                    .tint(Tint::Red)
+                    .digits(true)
+                    .lines(2)
+            ),
             "{\"type\":\"text\",\"text\":\"1\",\"style\":\"title\",\"tint\":\"red\",\"digits\":true,\"lines\":2}"
         );
         assert!(!json(&Label::new("x").lines(0)).contains("lines"));
@@ -553,7 +632,12 @@ mod tests {
     fn stacks_nest_their_children_in_order() {
         let tree = Column::new()
             .spacing(4.0)
-            .child(Row::new().child(Symbol::new("a").tint(Tint::Gray)).child(Gap::new()).child(Clock::new()))
+            .child(
+                Row::new()
+                    .child(Symbol::new("a").tint(Tint::Gray))
+                    .child(Gap::new())
+                    .child(Clock::new()),
+            )
             .child(Bar::new());
         assert_eq!(
             json(&tree),
@@ -563,7 +647,10 @@ mod tests {
              {\"type\":\"clock\",\"style\":\"body\",\"tint\":\"primary\"}]},\
              {\"type\":\"bar\",\"tint\":\"accent\"}]}"
         );
-        assert_eq!(json(&Row::new().spacing(f32::INFINITY)), "{\"type\":\"row\",\"children\":[]}");
+        assert_eq!(
+            json(&Row::new().spacing(f32::INFINITY)),
+            "{\"type\":\"row\",\"children\":[]}"
+        );
     }
 
     #[test]

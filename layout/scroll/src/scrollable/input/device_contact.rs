@@ -72,10 +72,7 @@ mod tests {
         for reported in [true, false] {
             for delta in [steady, spent] {
                 for phase in [TouchPhase::Started, TouchPhase::Moved, TouchPhase::Ended] {
-                    assert_eq!(
-                        device_contact_for_frame(&ctrl, reported, delta, phase),
-                        reported
-                    );
+                    assert_eq!(device_contact_for_frame(&ctrl, reported, delta, phase), reported);
                 }
             }
         }

@@ -45,8 +45,7 @@ impl EffectProgram {
 /// missing entry point, a vertex input, a header field that is missing or out
 /// of order, or a resource at an unexpected binding.
 pub fn analyze(source: &str, samples_backdrop: bool) -> Result<EffectProgram, String> {
-    let program = aimer_transpiler::load_program(source, "effect", &StdLib)
-        .map_err(|error| error.to_string())?;
+    let program = aimer_transpiler::load_program(source, "effect", &StdLib).map_err(|error| error.to_string())?;
 
     for (stage, label) in [(Stage::Vertex, "vertex"), (Stage::Fragment, "fragment")] {
         if program.entry(stage).is_none() {
@@ -80,12 +79,17 @@ pub fn analyze(source: &str, samples_backdrop: bool) -> Result<EffectProgram, St
             return Err(format!(
                 "the shader declares more than one {} (second is `{name}`); an effect has one uniform{}",
                 kind_name(*kind),
-                if samples_backdrop { ", one backdrop texture and one sampler" } else { "" }
+                if samples_backdrop {
+                    ", one backdrop texture and one sampler"
+                } else {
+                    ""
+                }
             ));
         }
     }
 
-    let (uniform_name, uniform_slot) = uniform.ok_or("the shader declares no uniform; it needs `#[bind(0, 0)] uniform frame: Frame`")?;
+    let (uniform_name, uniform_slot) =
+        uniform.ok_or("the shader declares no uniform; it needs `#[bind(0, 0)] uniform frame: Frame`")?;
     if uniform_slot != (0, 0) {
         return Err(format!(
             "uniform `{uniform_name}` is bound at {uniform_slot:?}; the frame uniform must be at (0, 0)"
@@ -99,7 +103,9 @@ pub fn analyze(source: &str, samples_backdrop: bool) -> Result<EffectProgram, St
                 ));
             }
             (true, Some((name, slot))) if *slot != expected => {
-                return Err(format!("the backdrop {what} `{name}` is bound at {slot:?}; it must be at {expected:?}"));
+                return Err(format!(
+                    "the backdrop {what} `{name}` is bound at {slot:?}; it must be at {expected:?}"
+                ));
             }
             (false, Some((name, _))) => {
                 return Err(format!(
@@ -189,7 +195,10 @@ mod tests {
     #[test]
     fn a_syntax_error_is_reported() {
         let error = err("shader broken; fn (", false);
-        assert!(error.contains("line 1") && error.contains("expected identifier"), "{error}");
+        assert!(
+            error.contains("line 1") && error.contains("expected identifier"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -207,14 +216,20 @@ mod tests {
 
     #[test]
     fn a_retyped_header_field_is_reported() {
-        let source = WATER.replace("rect: vec4,\n    clip_rect", "rect: vec2,\n    pad2: vec2,\n    clip_rect");
+        let source = WATER.replace(
+            "rect: vec4,\n    clip_rect",
+            "rect: vec2,\n    pad2: vec2,\n    clip_rect",
+        );
         assert!(err(&source, true).contains("rect"));
     }
 
     #[test]
     fn a_struct_that_is_all_header_has_no_parameters() {
         let source = WATER
-            .replace("    time: f32,\n    amplitude: f32,\n    frequency: f32,\n    _pad: f32,\n", "")
+            .replace(
+                "    time: f32,\n    amplitude: f32,\n    frequency: f32,\n    _pad: f32,\n",
+                "",
+            )
             .replace("frame.time", "0.0")
             .replace("frame.amplitude", "1.0")
             .replace("frame.frequency", "1.0");
@@ -244,7 +259,10 @@ mod tests {
     #[test]
     fn vertex_buffers_are_not_part_of_the_contract() {
         let source = WATER
-            .replace("fn vs_main(vi: @vertex_index)", "fn vs_main(vi: @vertex_index, extra: Extra)")
+            .replace(
+                "fn vs_main(vi: @vertex_index)",
+                "fn vs_main(vi: @vertex_index, extra: Extra)",
+            )
             .replace(
                 "#[varying]",
                 "#[input(step = instance)]\nstruct Extra {\n    unused: vec4,\n}\n\n#[varying]",

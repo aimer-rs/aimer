@@ -24,9 +24,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
-use aimer_accessibility::{
-    ActionRequest, NodeId, SemanticAction, SemanticNode, SemanticSnapshot,
-};
+use aimer_accessibility::{ActionRequest, NodeId, SemanticAction, SemanticNode, SemanticSnapshot};
 use objc::declare::ClassDecl;
 use objc::rc::StrongPtr;
 use objc::runtime::{BOOL, Class, NO, Object, Sel, YES};
@@ -120,12 +118,7 @@ extern "C" fn overlay_is_element(_this: &Object, _cmd: Sel) -> BOOL {
 }
 
 /// Nothing is ever hit: touches belong to winit's view underneath.
-extern "C" fn overlay_hit_test(
-    _this: &Object,
-    _cmd: Sel,
-    _point: Point,
-    _event: *mut Object,
-) -> *mut Object {
+extern "C" fn overlay_hit_test(_this: &Object, _cmd: Sel, _point: Point, _event: *mut Object) -> *mut Object {
     std::ptr::null_mut()
 }
 
@@ -204,9 +197,7 @@ const ACTION_ESCAPE: u32 = 1 << 3;
 fn actions_mask(actions: &[SemanticAction]) -> u32 {
     actions.iter().fold(0, |mask, action| {
         mask | match action {
-            SemanticAction::Activate | SemanticAction::Expand | SemanticAction::Collapse => {
-                ACTION_ACTIVATE
-            }
+            SemanticAction::Activate | SemanticAction::Expand | SemanticAction::Collapse => ACTION_ACTIVATE,
             SemanticAction::Increment => ACTION_INCREMENT,
             SemanticAction::Decrement => ACTION_DECREMENT,
             SemanticAction::Dismiss => ACTION_ESCAPE,
@@ -228,8 +219,14 @@ extern "C" fn element_frame(this: &Object, _cmd: Sel) -> Rect {
             return Rect::default();
         }
         let local = Rect {
-            origin: Point { x: *this.get_ivar("aimerX"), y: *this.get_ivar("aimerY") },
-            size: Size { width: *this.get_ivar("aimerW"), height: *this.get_ivar("aimerH") },
+            origin: Point {
+                x: *this.get_ivar("aimerX"),
+                y: *this.get_ivar("aimerY"),
+            },
+            size: Size {
+                width: *this.get_ivar("aimerW"),
+                height: *this.get_ivar("aimerH"),
+            },
         };
         UIAccessibilityConvertFrameToScreenCoordinates(local, overlay)
     }
@@ -390,8 +387,7 @@ fn flatten(
         shape.push(id);
         let element: *mut Object = **overlay.elements.entry(id).or_insert_with(|| unsafe {
             let object: *mut Object = msg_send![class, alloc];
-            let object: *mut Object =
-                msg_send![object, initWithAccessibilityContainer: overlay_view];
+            let object: *mut Object = msg_send![object, initWithAccessibilityContainer: overlay_view];
             StrongPtr::new(object)
         });
         // SAFETY: `element` is an instance of the element class kept alive by
@@ -474,7 +470,9 @@ unsafe fn apply(element: *mut Object, overlay_view: *mut Object, node: &Semantic
         }
 
         let state = node.state();
-        let mut traits = ios_traits(node.role()).iter().fold(0_u64, |bits, t| bits | trait_bits(*t));
+        let mut traits = ios_traits(node.role())
+            .iter()
+            .fold(0_u64, |bits, t| bits | trait_bits(*t));
         if !state.enabled() {
             traits |= UIAccessibilityTraitNotEnabled;
         }

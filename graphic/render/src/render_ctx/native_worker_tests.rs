@@ -18,9 +18,7 @@ impl WorkerPresenter for Presenter {
             self.size,
             PhysicalSize::new(packet.frame().width, packet.frame().height)
         );
-        self.started
-            .send((self.size.width, self.size.height))
-            .unwrap();
+        self.started.send((self.size.width, self.size.height)).unwrap();
         self.gate.recv_timeout(Duration::from_secs(5)).unwrap();
         BackendOutput::Presented(true)
     }
@@ -51,10 +49,7 @@ fn busy_native_recording_defers_without_invoking_the_ui_draw_callback() {
     context.poll_completions();
     assert!(context.can_begin_frame());
     assert_eq!(context.render_frame(|_, _, _| {}), PresentOutcome::Deferred);
-    assert_eq!(
-        rendering.recv_timeout(Duration::from_secs(5)).unwrap(),
-        (8, 8)
-    );
+    assert_eq!(rendering.recv_timeout(Duration::from_secs(5)).unwrap(), (8, 8));
     context.resize(PhysicalSize::new(16, 12));
     assert_eq!(
         context.render_frame(|_, width, height| assert_eq!((width, height), (16, 12))),
@@ -62,16 +57,11 @@ fn busy_native_recording_defers_without_invoking_the_ui_draw_callback() {
     );
     assert!(!context.can_begin_frame());
     assert_eq!(
-        context.render_frame(|_, _, _| panic!(
-            "busy UI frame must not consume damage or image uploads"
-        )),
+        context.render_frame(|_, _, _| panic!("busy UI frame must not consume damage or image uploads")),
         PresentOutcome::Deferred
     );
     release.send(()).unwrap();
-    assert_eq!(
-        rendering.recv_timeout(Duration::from_secs(5)).unwrap(),
-        (16, 12)
-    );
+    assert_eq!(rendering.recv_timeout(Duration::from_secs(5)).unwrap(), (16, 12));
     let status = context.poll_completions();
     assert!(status.presented && status.wake_frame && !status.retry);
     assert!(context.can_begin_frame());
@@ -84,10 +74,7 @@ fn busy_native_recording_defers_without_invoking_the_ui_draw_callback() {
 #[test]
 fn uninitialized_and_zero_sized_contexts_do_not_record() {
     let mut context = NativeRenderContext::default();
-    assert_eq!(
-        context.render_frame(|_, _, _| unreachable!()),
-        PresentOutcome::Dropped
-    );
+    assert_eq!(context.render_frame(|_, _, _| unreachable!()), PresentOutcome::Dropped);
     assert!(context.build_frame(|_, _, _| unreachable!()).is_none());
     context.ready = true;
     context.resize(PhysicalSize::new(0, 8));
@@ -154,21 +141,12 @@ fn closing_does_not_report_a_late_frame_as_a_first_visible_frame() {
     release.send(()).unwrap();
     context.worker.as_mut().unwrap().join();
     let completed = context.poll_completions();
-    assert!(
-        !completed.presented,
-        "closing must not show a previously hidden window"
-    );
+    assert!(!completed.presented, "closing must not show a previously hidden window");
     assert!(!completed.retry && !completed.wake_frame);
     assert!(context.is_stopped());
 }
 
-fn ready_context(
-    sync_resize: bool,
-) -> (
-    NativeRenderContext,
-    mpsc::Sender<()>,
-    mpsc::Receiver<(u32, u32)>,
-) {
+fn ready_context(sync_resize: bool) -> (NativeRenderContext, mpsc::Sender<()>, mpsc::Receiver<(u32, u32)>) {
     let (release, gate) = mpsc::channel();
     let (started, rendering) = mpsc::channel();
     let (wake, wakes) = mpsc::channel();
@@ -218,10 +196,7 @@ fn a_frame_that_changes_the_size_is_presented_before_the_call_returns() {
     context.resize(PhysicalSize::new(16, 12));
     release.send(()).unwrap();
     assert_eq!(context.render_frame(|_, _, _| {}), PresentOutcome::Deferred);
-    assert_eq!(
-        rendering.recv_timeout(Duration::from_secs(5)).unwrap(),
-        (16, 12)
-    );
+    assert_eq!(rendering.recv_timeout(Duration::from_secs(5)).unwrap(), (16, 12));
     assert_eq!(
         outstanding(&context),
         0,
@@ -260,10 +235,7 @@ fn a_stalled_worker_cannot_hold_a_resize_forever() {
     let before = aimer_time::Instant::now();
     assert_eq!(context.render_frame(|_, _, _| {}), PresentOutcome::Deferred);
     assert!(before.elapsed() < Duration::from_secs(2));
-    assert_eq!(
-        rendering.recv_timeout(Duration::from_secs(5)).unwrap(),
-        (8, 8)
-    );
+    assert_eq!(rendering.recv_timeout(Duration::from_secs(5)).unwrap(), (8, 8));
     assert_eq!(
         outstanding(&context),
         1,
@@ -280,10 +252,7 @@ fn contexts_that_do_not_opt_in_never_wait_for_a_resize() {
     let before = aimer_time::Instant::now();
     assert_eq!(context.render_frame(|_, _, _| {}), PresentOutcome::Deferred);
     assert!(before.elapsed() < Duration::from_millis(50));
-    assert_eq!(
-        rendering.recv_timeout(Duration::from_secs(5)).unwrap(),
-        (8, 8)
-    );
+    assert_eq!(rendering.recv_timeout(Duration::from_secs(5)).unwrap(), (8, 8));
     release.send(()).unwrap();
     context.close();
     context.suspend();
@@ -346,10 +315,7 @@ fn windows_does_not_wait_for_the_first_frame() {
         before.elapsed() < Duration::from_millis(50),
         "the first frame of a hidden window must not wait for the worker"
     );
-    assert_eq!(
-        rendering.recv_timeout(Duration::from_secs(5)).unwrap(),
-        (8, 8)
-    );
+    assert_eq!(rendering.recv_timeout(Duration::from_secs(5)).unwrap(), (8, 8));
     assert_eq!(outstanding(&context), 1);
     release.send(()).unwrap();
     context.close();

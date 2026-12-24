@@ -29,8 +29,7 @@ use windows::Foundation::{TimeSpan, TypedEventHandler, Uri};
 use windows::Graphics::DirectX::Direct3D11::IDirect3DSurface;
 use windows::Media::Core::MediaSource;
 use windows::Media::Playback::{
-    IMediaPlaybackSource, MediaPlaybackSession, MediaPlaybackState, MediaPlayer,
-    MediaPlayerFailedEventArgs,
+    IMediaPlaybackSource, MediaPlaybackSession, MediaPlaybackState, MediaPlayer, MediaPlayerFailedEventArgs,
 };
 use windows::Storage::StorageFile;
 use windows::Win32::Foundation::{CloseHandle, GENERIC_ALL, HANDLE, HMODULE};
@@ -40,9 +39,9 @@ use windows::Win32::Graphics::Direct3D::{
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
     D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_FENCE_FLAG_SHARED, D3D11_RESOURCE_MISC_SHARED,
-    D3D11_RESOURCE_MISC_SHARED_NTHANDLE, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC,
-    D3D11_USAGE_DEFAULT, D3D11CreateDevice, ID3D11Device, ID3D11Device5, ID3D11DeviceContext,
-    ID3D11DeviceContext4, ID3D11Fence, ID3D11Multithread, ID3D11Texture2D,
+    D3D11_RESOURCE_MISC_SHARED_NTHANDLE, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT,
+    D3D11CreateDevice, ID3D11Device, ID3D11Device5, ID3D11DeviceContext, ID3D11DeviceContext4, ID3D11Fence,
+    ID3D11Multithread, ID3D11Texture2D,
 };
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
 use windows::Win32::Graphics::Dxgi::{
@@ -145,8 +144,8 @@ fn build(target: &Target) -> Result<WindowsVideo, VideoError> {
     let source = match target {
         Target::File(path) => from_file(path)?,
         Target::Url(url) => {
-            let uri = Uri::CreateUri(&HSTRING::from(url.as_str()))
-                .map_err(|error| VideoError::Network(describe(error)))?;
+            let uri =
+                Uri::CreateUri(&HSTRING::from(url.as_str())).map_err(|error| VideoError::Network(describe(error)))?;
             MediaSource::CreateFromUri(&uri).map_err(playback)?
         }
     };
@@ -163,17 +162,21 @@ fn build(target: &Target) -> Result<WindowsVideo, VideoError> {
     let events = Arc::new(Events::default());
     let frame = events.clone();
     let frame_token = player
-        .VideoFrameAvailable(&TypedEventHandler::new(move |_: Ref<MediaPlayer>, _: Ref<IInspectable>| {
-            frame.frame_ready.store(true, Ordering::Release);
-            Ok(())
-        }))
+        .VideoFrameAvailable(&TypedEventHandler::new(
+            move |_: Ref<MediaPlayer>, _: Ref<IInspectable>| {
+                frame.frame_ready.store(true, Ordering::Release);
+                Ok(())
+            },
+        ))
         .map_err(playback)?;
     let ended = events.clone();
     let ended_token = player
-        .MediaEnded(&TypedEventHandler::new(move |_: Ref<MediaPlayer>, _: Ref<IInspectable>| {
-            ended.ended.store(true, Ordering::Release);
-            Ok(())
-        }))
+        .MediaEnded(&TypedEventHandler::new(
+            move |_: Ref<MediaPlayer>, _: Ref<IInspectable>| {
+                ended.ended.store(true, Ordering::Release);
+                Ok(())
+            },
+        ))
         .map_err(playback)?;
     let failed = events.clone();
     let failed_token = player
@@ -507,7 +510,10 @@ impl PlatformVideo for WindowsVideo {
 
     fn is_buffering(&self) -> bool {
         self.intent.load(Ordering::Acquire)
-            && matches!(self.state(), MediaPlaybackState::Buffering | MediaPlaybackState::Opening)
+            && matches!(
+                self.state(),
+                MediaPlaybackState::Buffering | MediaPlaybackState::Opening
+            )
     }
 
     fn error(&self) -> Option<VideoError> {

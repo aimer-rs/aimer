@@ -26,8 +26,14 @@ fn a_changed_revision_invalidates_exactly_its_element() {
     note_paint_revision_changed();
     sync_paint_revision_watchers();
 
-    assert!(take_local_paint_invalidated(changed), "the element whose revision moved");
-    assert!(!take_local_paint_invalidated(unchanged), "an element whose revision did not");
+    assert!(
+        take_local_paint_invalidated(changed),
+        "the element whose revision moved"
+    );
+    assert!(
+        !take_local_paint_invalidated(unchanged),
+        "an element whose revision did not"
+    );
 }
 
 #[test]
@@ -87,7 +93,10 @@ fn registering_again_replaces_the_earlier_registration() {
     old.0.set(9);
     note_paint_revision_changed();
     sync_paint_revision_watchers();
-    assert!(!take_local_paint_invalidated(element), "the replaced source is not watched");
+    assert!(
+        !take_local_paint_invalidated(element),
+        "the replaced source is not watched"
+    );
 }
 
 #[test]

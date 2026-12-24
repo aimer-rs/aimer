@@ -101,7 +101,10 @@ impl Drop for NotifierSubscription {
 pub fn subscribe(handler: impl Fn(NotificationEvent) + 'static) -> NotifierSubscription {
     let id = NotifierId(NEXT_ID.fetch_add(1, Ordering::Relaxed));
     HANDLERS.with_borrow_mut(|handlers| handlers.push((id, Rc::new(handler))));
-    NotifierSubscription { id, _not_send: PhantomData }
+    NotifierSubscription {
+        id,
+        _not_send: PhantomData,
+    }
 }
 
 /// Hands `event` of notifier `id` to the event loop, from any thread.
@@ -123,7 +126,10 @@ pub fn dispatch(id: NotifierId, event: NotificationEvent) -> bool {
     // The list is released before the handler runs, so the handler may
     // subscribe, unsubscribe or drop its own notifier.
     let handler = HANDLERS.with_borrow(|handlers| {
-        handlers.iter().find(|(held, _)| *held == id).map(|(_, handler)| Rc::clone(handler))
+        handlers
+            .iter()
+            .find(|(held, _)| *held == id)
+            .map(|(_, handler)| Rc::clone(handler))
     });
     match handler {
         Some(handler) => {

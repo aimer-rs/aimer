@@ -13,14 +13,8 @@ use crate::style::ContextMenuStyle;
 ///
 /// A pill tiles sideways, so each item is as wide as its label plus the padding
 /// on both sides. A list stacks, so every row is as wide as the widest one.
-pub(crate) fn item_widths(
-    shape: ContextMenuShape,
-    style: &ContextMenuStyle,
-    label_widths: &[f32],
-) -> Vec<f32> {
-    let padded = label_widths
-        .iter()
-        .map(|width| width + style.item_padding * 2.0);
+pub(crate) fn item_widths(shape: ContextMenuShape, style: &ContextMenuStyle, label_widths: &[f32]) -> Vec<f32> {
+    let padded = label_widths.iter().map(|width| width + style.item_padding * 2.0);
     if shape.is_horizontal() {
         padded.collect()
     } else {
@@ -33,7 +27,11 @@ pub(crate) fn item_widths(
 /// that `gaps` does not say anything of.
 #[inline]
 fn gap_of(shape: ContextMenuShape, gaps: &[f32], index: usize) -> f32 {
-    if shape.is_horizontal() { 0.0 } else { gaps.get(index).copied().unwrap_or(0.0) }
+    if shape.is_horizontal() {
+        0.0
+    } else {
+        gaps.get(index).copied().unwrap_or(0.0)
+    }
 }
 
 /// The size the rows need, in logical pixels. `gaps` is the extra height above each row, where one is set apart from the one before it by a
@@ -52,10 +50,7 @@ pub(crate) fn content_size(
     }
     let widths = item_widths(shape, style, label_widths);
     if shape.is_horizontal() {
-        (
-            widths.iter().sum::<f32>().max(style.min_width),
-            style.row_height,
-        )
+        (widths.iter().sum::<f32>().max(style.min_width), style.row_height)
     } else {
         let lines: f32 = (0..label_widths.len()).map(|index| gap_of(shape, gaps, index)).sum();
         (widths[0], style.row_height * label_widths.len() as f32 + lines)
@@ -73,11 +68,7 @@ pub(crate) fn row_rects(
 ) -> Vec<Bounds> {
     let widths = item_widths(shape, style, label_widths);
     let mut rects = Vec::with_capacity(widths.len());
-    let mut cursor = if shape.is_horizontal() {
-        origin.x
-    } else {
-        origin.y
-    };
+    let mut cursor = if shape.is_horizontal() { origin.x } else { origin.y };
     for (index, width) in widths.into_iter().enumerate() {
         if shape.is_horizontal() {
             rects.push(Bounds::new(cursor, origin.y, width, style.row_height));
@@ -174,10 +165,7 @@ mod tests {
 
     #[test]
     fn an_empty_menu_needs_no_room_at_all() {
-        for (shape, style) in [
-            (ContextMenuShape::Pill, pill()),
-            (ContextMenuShape::List, list()),
-        ] {
+        for (shape, style) in [(ContextMenuShape::Pill, pill()), (ContextMenuShape::List, list())] {
             assert_eq!(content_size(shape, &style, &[], &[]), (0.0, 0.0));
             assert!(row_rects(shape, &style, at(10.0, 10.0), &[], &[]).is_empty());
         }
@@ -210,17 +198,9 @@ mod tests {
         let style = list();
         let rects = row_rects(ContextMenuShape::List, &style, at(100.0, 200.0), &LABELS, &[]);
 
+        assert_eq!(row_at(ContextMenuShape::List, &rects, 110.0, 205.0), Some(0));
         assert_eq!(
-            row_at(ContextMenuShape::List, &rects, 110.0, 205.0),
-            Some(0)
-        );
-        assert_eq!(
-            row_at(
-                ContextMenuShape::List,
-                &rects,
-                110.0,
-                200.0 + style.row_height + 2.0
-            ),
+            row_at(ContextMenuShape::List, &rects, 110.0, 200.0 + style.row_height + 2.0),
             Some(1)
         );
         assert_eq!(row_at(ContextMenuShape::List, &rects, 0.0, 0.0), None);
@@ -267,9 +247,17 @@ mod tests {
         assert_eq!(height, style.row_height * 2.0 + 9.0);
         let rects = row_rects(ContextMenuShape::List, &style, at(100.0, 200.0), &LABELS, &GAPS);
         assert_eq!(rects[0].y, 200.0);
-        assert_eq!(rects[1].y, 200.0 + style.row_height, "the row's rectangle begins where the one above ends, and has the line in its top");
+        assert_eq!(
+            rects[1].y,
+            200.0 + style.row_height,
+            "the row's rectangle begins where the one above ends, and has the line in its top"
+        );
         assert_eq!(rects[1].height, style.row_height + 9.0);
-        assert_eq!(rects[1].y + rects[1].height, 200.0 + height, "and the rows fill the content");
+        assert_eq!(
+            rects[1].y + rects[1].height,
+            200.0 + height,
+            "and the rows fill the content"
+        );
     }
 
     #[test]
@@ -284,21 +272,48 @@ mod tests {
             content_size(ContextMenuShape::Pill, &pill, &LABELS, &[]),
             "the items of a pill stand side by side: there is no above"
         );
-        assert_eq!(row_rects(ContextMenuShape::Pill, &pill, at(0.0, 0.0), &LABELS, &GAPS), row_rects(ContextMenuShape::Pill, &pill, at(0.0, 0.0), &LABELS, &[]));
+        assert_eq!(
+            row_rects(ContextMenuShape::Pill, &pill, at(0.0, 0.0), &LABELS, &GAPS),
+            row_rects(ContextMenuShape::Pill, &pill, at(0.0, 0.0), &LABELS, &[])
+        );
     }
 
     #[test]
     fn a_press_in_the_line_between_two_groups_runs_nothing_and_one_below_it_runs_the_row() {
         let style = list();
         let rects = row_rects(ContextMenuShape::List, &style, at(100.0, 200.0), &LABELS, &GAPS);
-        let hits: Vec<Bounds> = rects.iter().zip([0.0, 9.0]).map(|(rect, gap)| hit_rect(ContextMenuShape::List, *rect, gap)).collect();
+        let hits: Vec<Bounds> = rects
+            .iter()
+            .zip([0.0, 9.0])
+            .map(|(rect, gap)| hit_rect(ContextMenuShape::List, *rect, gap))
+            .collect();
         let line = 200.0 + style.row_height + 4.0;
-        assert_eq!(row_at(ContextMenuShape::List, &hits, 110.0, line), None, "the line is not a row");
-        assert_eq!(row_at(ContextMenuShape::List, &hits, 110.0, 200.0 + style.row_height + 9.0 + 2.0), Some(1));
+        assert_eq!(
+            row_at(ContextMenuShape::List, &hits, 110.0, line),
+            None,
+            "the line is not a row"
+        );
+        assert_eq!(
+            row_at(
+                ContextMenuShape::List,
+                &hits,
+                110.0,
+                200.0 + style.row_height + 9.0 + 2.0
+            ),
+            Some(1)
+        );
         assert_eq!(row_at(ContextMenuShape::List, &hits, 110.0, 205.0), Some(0));
-        assert_eq!(hit_rect(ContextMenuShape::List, rects[0], 0.0), rects[0], "a row with no line is its whole rectangle");
+        assert_eq!(
+            hit_rect(ContextMenuShape::List, rects[0], 0.0),
+            rects[0],
+            "a row with no line is its whole rectangle"
+        );
         let pill_rect = Bounds::new(0.0, 0.0, 50.0, 40.0);
-        assert_eq!(hit_rect(ContextMenuShape::Pill, pill_rect, 9.0), pill_rect, "a pill has no lines");
+        assert_eq!(
+            hit_rect(ContextMenuShape::Pill, pill_rect, 9.0),
+            pill_rect,
+            "a pill has no lines"
+        );
     }
 
     #[test]

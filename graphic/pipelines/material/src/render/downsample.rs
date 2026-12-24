@@ -86,7 +86,11 @@ mod tests {
         for (radius, expected) in [(24.0, 2), (47.9, 2), (48.0, 4), (95.9, 4), (96.0, 8), (288.0, 8)] {
             let factor = blur_downsample(radius);
             assert_eq!(factor, expected, "radius {radius}");
-            assert!(radius / 3.0 / factor as f32 >= 3.99, "radius {radius} works at sigma {}", radius / 3.0 / factor as f32);
+            assert!(
+                radius / 3.0 / factor as f32 >= 3.99,
+                "radius {radius} works at sigma {}",
+                radius / 3.0 / factor as f32
+            );
         }
     }
 

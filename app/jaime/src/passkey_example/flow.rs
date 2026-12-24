@@ -6,8 +6,8 @@
 use std::time::Duration;
 
 use aimer::passkey::{
-    Algorithm, CreateRequest, CredentialId, GetRequest, PasskeyCapability, PasskeyError,
-    PlatformPasskeys, Passkeys, RelyingParty, User,
+    Algorithm, CreateRequest, CredentialId, GetRequest, PasskeyCapability, PasskeyError, Passkeys,
+    PlatformPasskeys, RelyingParty, User,
 };
 
 use super::protocol::{self, AssertionParts, RegistrationParts};
@@ -35,7 +35,9 @@ impl ServerUrl {
     /// Accepts `http://host[:port]` or `https://host[:port]`, tolerating
     /// surrounding whitespace and trailing slashes.
     pub fn parse(input: &str) -> Result<Self, String> {
-        let trimmed = input.trim().trim_end_matches('/');
+        let trimmed = input
+            .trim()
+            .trim_end_matches('/');
         let host = trimmed
             .strip_prefix("http://")
             .or_else(|| trimmed.strip_prefix("https://"))
@@ -74,7 +76,9 @@ fn client() -> reqwest::Client {
     let builder = reqwest::Client::builder();
     #[cfg(not(target_arch = "wasm32"))]
     let builder = builder.timeout(REQUEST_TIMEOUT);
-    builder.build().unwrap_or_default()
+    builder
+        .build()
+        .unwrap_or_default()
 }
 
 /// Sends a request and returns the body of a successful answer; any other
@@ -115,7 +119,9 @@ async fn check(server: &ServerUrl, log: &dyn Fn(String)) -> Result<String, Strin
         serde_json::from_str(&body).map_err(|_| "the server's health answer is not JSON")?;
     log(format!(
         "Server is up for relying party {}",
-        health["rpId"].as_str().unwrap_or("?")
+        health["rpId"]
+            .as_str()
+            .unwrap_or("?")
     ));
 
     let available = PlatformPasskeys::new()
@@ -139,8 +145,12 @@ async fn register(
     }
 
     log("Asking the server for a challenge…".to_owned());
-    let body = post(server, "/register/options", protocol::register_options_request(username))
-        .await?;
+    let body = post(
+        server,
+        "/register/options",
+        protocol::register_options_request(username),
+    )
+    .await?;
     let options = protocol::parse_register_options(&body)?;
     log(format!(
         "Challenge received for relying party {} (account {})",
@@ -148,14 +158,39 @@ async fn register(
     ));
 
     let mut request = CreateRequest::new(
-        RelyingParty::new(options.rp_id.as_str(), options.rp_name.as_str()),
-        User::new(options.user_id.as_slice(), options.user_name.as_str()),
-        options.challenge.as_slice(),
+        RelyingParty::new(
+            options
+                .rp_id
+                .as_str(),
+            options
+                .rp_name
+                .as_str(),
+        ),
+        User::new(
+            options
+                .user_id
+                .as_slice(),
+            options
+                .user_name
+                .as_str(),
+        ),
+        options
+            .challenge
+            .as_slice(),
     )
     // The server verifies ES256 only.
     .algorithms([Algorithm::Es256]);
-    if !options.exclude.is_empty() {
-        request = request.exclude(options.exclude.iter().cloned().map(CredentialId::new));
+    if !options
+        .exclude
+        .is_empty()
+    {
+        request = request.exclude(
+            options
+                .exclude
+                .iter()
+                .cloned()
+                .map(CredentialId::new),
+        );
     }
 
     log("Waiting for the system passkey sheet…".to_owned());
@@ -185,11 +220,21 @@ async fn sign_in(server: &ServerUrl, log: &dyn Fn(String)) -> Result<String, Str
     log("Asking the server for a challenge…".to_owned());
     let body = post(server, "/login/options", "{}".to_owned()).await?;
     let options = protocol::parse_login_options(&body)?;
-    log(format!("Challenge received for relying party {}", options.rp_id));
+    log(format!(
+        "Challenge received for relying party {}",
+        options.rp_id
+    ));
 
     log("Waiting for the system passkey sheet…".to_owned());
     let assertion = PlatformPasskeys::new()
-        .get(GetRequest::new(options.rp_id.as_str(), options.challenge.as_slice()))
+        .get(GetRequest::new(
+            options
+                .rp_id
+                .as_str(),
+            options
+                .challenge
+                .as_slice(),
+        ))
         .await
         .map_err(|error| explain(&error))?;
 
@@ -248,13 +293,26 @@ mod tests {
             ("  http://localhost:8787/  ", "http://localhost:8787"),
             ("https://example.com//", "https://example.com"),
         ] {
-            assert_eq!(ServerUrl::parse(input).unwrap().as_str(), expected, "{input}");
+            assert_eq!(
+                ServerUrl::parse(input)
+                    .unwrap()
+                    .as_str(),
+                expected,
+                "{input}"
+            );
         }
     }
 
     #[test]
     fn server_urls_without_a_scheme_or_host_are_refused() {
-        for input in ["", "localhost:8787", "ftp://x", "http://", "https:///", "http://a b"] {
+        for input in [
+            "",
+            "localhost:8787",
+            "ftp://x",
+            "http://",
+            "https:///",
+            "http://a b",
+        ] {
             assert!(ServerUrl::parse(input).is_err(), "{input:?}");
         }
     }
@@ -270,10 +328,12 @@ mod tests {
     fn configuration_errors_say_how_to_fix_them() {
         assert!(explain(&PasskeyError::MissingEntitlement).contains("Associated Domains"));
         assert!(explain(&PasskeyError::NotAssociated).contains("--apple-app-id"));
-        assert!(explain(&PasskeyError::Unavailable {
-            capability: PasskeyCapability::Bridge
-        })
-        .contains("PasskeyBridge"));
+        assert!(
+            explain(&PasskeyError::Unavailable {
+                capability: PasskeyCapability::Bridge
+            })
+            .contains("PasskeyBridge")
+        );
     }
 
     #[test]
@@ -288,7 +348,11 @@ mod tests {
     fn a_bad_server_address_fails_before_any_network_use() {
         let result = run(Operation::Check, "nope", "", &|_| {}).block();
 
-        assert!(result.unwrap_err().contains("http://"));
+        assert!(
+            result
+                .unwrap_err()
+                .contains("http://")
+        );
     }
 
     #[test]

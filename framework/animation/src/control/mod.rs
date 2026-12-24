@@ -10,10 +10,10 @@ pub mod timed_keyframe;
 pub mod tween_animation;
 
 pub use controller::{AnimationController, AnimationStatus, StatusListener};
-pub use playback_watch::PlaybackWatch;
 pub use group::{ParallelAnimation, SequentialAnimation, StaggeredAnimation};
 pub use keyframe::{Keyframe, KeyframeAnimation, KeyframeBuilder, KeyframeError};
 pub use keyframe_timeline::{KeyframeTimeline, TimelineFrame};
+pub use playback_watch::PlaybackWatch;
 pub use sdf_animation::{SdfAnimation, SdfFrame, SdfLook, SdfShape};
 pub use ticker::{DEFAULT_MAX_DT, TickerController, TickerFrame};
 pub use timed_keyframe::{KeyframeTrack, TimedKeyframeAnimation, TimedKeyframeBuilder};

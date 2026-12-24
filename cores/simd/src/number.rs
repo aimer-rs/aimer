@@ -8,13 +8,7 @@ use core::ops::{Add, Div, Mul, Sub};
 /// multiplicative identity values. Implementations are provided for the
 /// built-in signed and unsigned integer types and for f32 and f64.
 pub trait Number:
-    Copy
-    + PartialEq
-    + PartialOrd
-    + Add<Output = Self>
-    + Sub<Output = Self>
-    + Mul<Output = Self>
-    + Div<Output = Self>
+    Copy + PartialEq + PartialOrd + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self> + Div<Output = Self>
 {
     /// The additive identity.
     const ZERO: Self;
@@ -34,9 +28,7 @@ macro_rules! impl_number_for_primitives {
     };
 }
 
-impl_number_for_primitives!(
-    i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize, f32, f64,
-);
+impl_number_for_primitives!(i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize, f32, f64,);
 
 #[cfg(test)]
 mod tests {
@@ -68,8 +60,6 @@ mod tests {
             };
         }
 
-        assert_number_types!(
-            i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize, f32, f64,
-        );
+        assert_number_types!(i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize, f32, f64,);
     }
 }

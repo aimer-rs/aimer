@@ -59,12 +59,7 @@ impl<'a> GpuRenderPass<WgpuBackend> for ::wgpu::RenderPass<'a> {
         self.set_bind_group(index, Some(bind_group), dynamic_offsets);
     }
 
-    fn set_vertex_buffer(
-        &mut self,
-        slot: u32,
-        buffer: &<WgpuBackend as GpuBackend>::Buffer,
-        offset: u64,
-    ) {
+    fn set_vertex_buffer(&mut self, slot: u32, buffer: &<WgpuBackend as GpuBackend>::Buffer, offset: u64) {
         self.set_vertex_buffer(slot, buffer.slice(offset..));
     }
 
@@ -122,13 +117,12 @@ impl GpuBackend for WgpuBackend {
     // ── Resource creation ───────────────────────────────────────────────
 
     fn create_shader_module(&self, source: &[u8], label: &str) -> Self::ShaderModule {
-        self.device
-            .create_shader_module(::wgpu::ShaderModuleDescriptor {
-                label: Some(label),
-                source: ::wgpu::ShaderSource::Wgsl(std::borrow::Cow::Borrowed(
-                    std::str::from_utf8(source).expect("shader source must be valid UTF-8"),
-                )),
-            })
+        self.device.create_shader_module(::wgpu::ShaderModuleDescriptor {
+            label: Some(label),
+            source: ::wgpu::ShaderSource::Wgsl(std::borrow::Cow::Borrowed(
+                std::str::from_utf8(source).expect("shader source must be valid UTF-8"),
+            )),
+        })
     }
 
     fn create_buffer(&self, desc: &BufferDescriptor) -> Self::Buffer {
@@ -206,11 +200,7 @@ impl GpuBackend for WgpuBackend {
             })
     }
 
-    fn create_bind_group(
-        &self,
-        layout: &Self::BindGroupLayout,
-        entries: &[BindGroupEntry<Self>],
-    ) -> Self::BindGroup {
+    fn create_bind_group(&self, layout: &Self::BindGroupLayout, entries: &[BindGroupEntry<Self>]) -> Self::BindGroup {
         let wgpu_entries: Vec<::wgpu::BindGroupEntry<'_>> = entries
             .iter()
             .map(|e| ::wgpu::BindGroupEntry {
@@ -226,20 +216,15 @@ impl GpuBackend for WgpuBackend {
     }
 
     fn create_pipeline_layout(&self, layouts: &[&Self::BindGroupLayout]) -> Self::PipelineLayout {
-        let wgpu_layouts: Vec<Option<&::wgpu::BindGroupLayout>> =
-            layouts.iter().map(|l| Some(*l)).collect();
-        self.device
-            .create_pipeline_layout(&::wgpu::PipelineLayoutDescriptor {
-                label: None,
-                bind_group_layouts: &wgpu_layouts,
-                immediate_size: 0,
-            })
+        let wgpu_layouts: Vec<Option<&::wgpu::BindGroupLayout>> = layouts.iter().map(|l| Some(*l)).collect();
+        self.device.create_pipeline_layout(&::wgpu::PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &wgpu_layouts,
+            immediate_size: 0,
+        })
     }
 
-    fn create_render_pipeline(
-        &self,
-        desc: &RenderPipelineDescriptor<Self>,
-    ) -> Self::RenderPipeline {
+    fn create_render_pipeline(&self, desc: &RenderPipelineDescriptor<Self>) -> Self::RenderPipeline {
         // Pre-compute vertex buffer layouts with separately-allocated attribute
         // storage so the references live long enough for the pipeline creation.
         let attr_storage: Vec<Vec<::wgpu::VertexAttribute>> = desc
@@ -303,22 +288,21 @@ impl GpuBackend for WgpuBackend {
             compilation_options: Default::default(),
         });
 
-        self.device
-            .create_render_pipeline(&::wgpu::RenderPipelineDescriptor {
-                label: desc.label.as_deref(),
-                layout: desc.layout,
-                vertex,
-                fragment,
-                primitive: primitive_state(&desc.primitive),
-                depth_stencil: desc.depth_stencil.as_ref().map(depth_stencil_state),
-                multisample: ::wgpu::MultisampleState {
-                    count: desc.multisample.count,
-                    mask: desc.multisample.mask,
-                    alpha_to_coverage_enabled: desc.multisample.alpha_to_coverage_enabled,
-                },
-                multiview_mask: None,
-                cache: self.pipeline_cache.as_ref(),
-            })
+        self.device.create_render_pipeline(&::wgpu::RenderPipelineDescriptor {
+            label: desc.label.as_deref(),
+            layout: desc.layout,
+            vertex,
+            fragment,
+            primitive: primitive_state(&desc.primitive),
+            depth_stencil: desc.depth_stencil.as_ref().map(depth_stencil_state),
+            multisample: ::wgpu::MultisampleState {
+                count: desc.multisample.count,
+                mask: desc.multisample.mask,
+                alpha_to_coverage_enabled: desc.multisample.alpha_to_coverage_enabled,
+            },
+            multiview_mask: None,
+            cache: self.pipeline_cache.as_ref(),
+        })
     }
 
     // ── Data upload ─────────────────────────────────────────────────────
@@ -396,8 +380,10 @@ impl GpuBackend for WgpuBackend {
             })
             .collect();
 
-        let depth_stencil = desc.depth_stencil_attachment.as_ref().map(|ds| {
-            ::wgpu::RenderPassDepthStencilAttachment {
+        let depth_stencil = desc
+            .depth_stencil_attachment
+            .as_ref()
+            .map(|ds| ::wgpu::RenderPassDepthStencilAttachment {
                 view: ds.view,
                 depth_ops: ds.depth_ops.map(|ops| ::wgpu::Operations {
                     load: match ops.load {
@@ -419,8 +405,7 @@ impl GpuBackend for WgpuBackend {
                         StoreOp::Discard => ::wgpu::StoreOp::Discard,
                     },
                 }),
-            }
-        });
+            });
 
         encoder.begin_render_pass(&::wgpu::RenderPassDescriptor {
             label: desc.label.as_deref(),
@@ -569,10 +554,7 @@ impl GpuBackend for WgpuBackend {
             .recv()
             .expect("map callback to run during poll")
             .expect("readback buffer to map for reading");
-        let bytes = slice
-            .get_mapped_range()
-            .expect("mapped readback range")
-            .to_vec();
+        let bytes = slice.get_mapped_range().expect("mapped readback range").to_vec();
         buffer.unmap();
         bytes
     }
@@ -659,9 +641,7 @@ fn binding_type(ty: &BindingType) -> ::wgpu::BindingType {
             view_dimension: texture_view_dimension(*view_dimension),
             sample_type: texture_sample_type(*sample_type),
         },
-        BindingType::Sampler(binding_type) => {
-            ::wgpu::BindingType::Sampler(sampler_binding_type(*binding_type))
-        }
+        BindingType::Sampler(binding_type) => ::wgpu::BindingType::Sampler(sampler_binding_type(*binding_type)),
         BindingType::StorageTexture { .. } => {
             // Storage textures are not used by current pipelines.
             unimplemented!("StorageTexture binding type is not yet supported by WgpuBackend")
@@ -673,9 +653,7 @@ fn buffer_binding_type(ty: BufferBindingType) -> ::wgpu::BufferBindingType {
     match ty {
         BufferBindingType::Uniform => ::wgpu::BufferBindingType::Uniform,
         BufferBindingType::Storage => ::wgpu::BufferBindingType::Storage { read_only: false },
-        BufferBindingType::ReadOnlyStorage => {
-            ::wgpu::BufferBindingType::Storage { read_only: true }
-        }
+        BufferBindingType::ReadOnlyStorage => ::wgpu::BufferBindingType::Storage { read_only: true },
     }
 }
 
@@ -708,48 +686,42 @@ fn sampler_binding_type(ty: SamplerBindingType) -> ::wgpu::SamplerBindingType {
 }
 
 fn buffer_usages(usages: &[BufferUsage]) -> ::wgpu::BufferUsages {
-    usages
-        .iter()
-        .fold(::wgpu::BufferUsages::empty(), |bits, u| {
-            bits | match u {
-                BufferUsage::Vertex => ::wgpu::BufferUsages::VERTEX,
-                BufferUsage::Index => ::wgpu::BufferUsages::INDEX,
-                BufferUsage::Uniform => ::wgpu::BufferUsages::UNIFORM,
-                BufferUsage::Storage => ::wgpu::BufferUsages::STORAGE,
-                BufferUsage::ReadOnlyStorage => ::wgpu::BufferUsages::STORAGE,
-                BufferUsage::Indirect => ::wgpu::BufferUsages::INDIRECT,
-                BufferUsage::CopySrc => ::wgpu::BufferUsages::COPY_SRC,
-                BufferUsage::CopyDst => ::wgpu::BufferUsages::COPY_DST,
-                BufferUsage::MapRead => ::wgpu::BufferUsages::MAP_READ,
-                BufferUsage::MapWrite => ::wgpu::BufferUsages::MAP_WRITE,
-            }
-        })
+    usages.iter().fold(::wgpu::BufferUsages::empty(), |bits, u| {
+        bits | match u {
+            BufferUsage::Vertex => ::wgpu::BufferUsages::VERTEX,
+            BufferUsage::Index => ::wgpu::BufferUsages::INDEX,
+            BufferUsage::Uniform => ::wgpu::BufferUsages::UNIFORM,
+            BufferUsage::Storage => ::wgpu::BufferUsages::STORAGE,
+            BufferUsage::ReadOnlyStorage => ::wgpu::BufferUsages::STORAGE,
+            BufferUsage::Indirect => ::wgpu::BufferUsages::INDIRECT,
+            BufferUsage::CopySrc => ::wgpu::BufferUsages::COPY_SRC,
+            BufferUsage::CopyDst => ::wgpu::BufferUsages::COPY_DST,
+            BufferUsage::MapRead => ::wgpu::BufferUsages::MAP_READ,
+            BufferUsage::MapWrite => ::wgpu::BufferUsages::MAP_WRITE,
+        }
+    })
 }
 
 fn texture_usages(usages: &[TextureUsage]) -> ::wgpu::TextureUsages {
-    usages
-        .iter()
-        .fold(::wgpu::TextureUsages::empty(), |bits, u| {
-            bits | match u {
-                TextureUsage::TextureBinding => ::wgpu::TextureUsages::TEXTURE_BINDING,
-                TextureUsage::StorageBinding => ::wgpu::TextureUsages::STORAGE_BINDING,
-                TextureUsage::RenderAttachment => ::wgpu::TextureUsages::RENDER_ATTACHMENT,
-                TextureUsage::CopySrc => ::wgpu::TextureUsages::COPY_SRC,
-                TextureUsage::CopyDst => ::wgpu::TextureUsages::COPY_DST,
-            }
-        })
+    usages.iter().fold(::wgpu::TextureUsages::empty(), |bits, u| {
+        bits | match u {
+            TextureUsage::TextureBinding => ::wgpu::TextureUsages::TEXTURE_BINDING,
+            TextureUsage::StorageBinding => ::wgpu::TextureUsages::STORAGE_BINDING,
+            TextureUsage::RenderAttachment => ::wgpu::TextureUsages::RENDER_ATTACHMENT,
+            TextureUsage::CopySrc => ::wgpu::TextureUsages::COPY_SRC,
+            TextureUsage::CopyDst => ::wgpu::TextureUsages::COPY_DST,
+        }
+    })
 }
 
 fn shader_stages(stages: &[ShaderStage]) -> ::wgpu::ShaderStages {
-    stages
-        .iter()
-        .fold(::wgpu::ShaderStages::empty(), |bits, s| {
-            bits | match s {
-                ShaderStage::Vertex => ::wgpu::ShaderStages::VERTEX,
-                ShaderStage::Fragment => ::wgpu::ShaderStages::FRAGMENT,
-                ShaderStage::Compute => ::wgpu::ShaderStages::COMPUTE,
-            }
-        })
+    stages.iter().fold(::wgpu::ShaderStages::empty(), |bits, s| {
+        bits | match s {
+            ShaderStage::Vertex => ::wgpu::ShaderStages::VERTEX,
+            ShaderStage::Fragment => ::wgpu::ShaderStages::FRAGMENT,
+            ShaderStage::Compute => ::wgpu::ShaderStages::COMPUTE,
+        }
+    })
 }
 
 fn color_write_mask(mask: ColorWriteMask) -> ::wgpu::ColorWrites {
@@ -769,18 +741,14 @@ fn color_write_mask(mask: ColorWriteMask) -> ::wgpu::ColorWrites {
     bits
 }
 
-fn binding_resource<'a>(
-    resource: &'a BindingResource<'a, WgpuBackend>,
-) -> ::wgpu::BindingResource<'a> {
+fn binding_resource<'a>(resource: &'a BindingResource<'a, WgpuBackend>) -> ::wgpu::BindingResource<'a> {
     match resource {
         BindingResource::Buffer(buffer) => buffer.as_entire_binding(),
-        BindingResource::BufferRange(buffer, offset, size) => {
-            ::wgpu::BindingResource::Buffer(::wgpu::BufferBinding {
-                buffer: *buffer,
-                offset: *offset,
-                size: std::num::NonZeroU64::new(*size),
-            })
-        }
+        BindingResource::BufferRange(buffer, offset, size) => ::wgpu::BindingResource::Buffer(::wgpu::BufferBinding {
+            buffer: *buffer,
+            offset: *offset,
+            size: std::num::NonZeroU64::new(*size),
+        }),
         BindingResource::TextureView(view) => ::wgpu::BindingResource::TextureView(*view),
         BindingResource::Sampler(sampler) => ::wgpu::BindingResource::Sampler(*sampler),
     }
@@ -908,9 +876,7 @@ fn primitive_state(state: &PrimitiveState) -> ::wgpu::PrimitiveState {
     }
 }
 
-fn depth_stencil_state(
-    state: &DepthStencilState<::wgpu::TextureFormat>,
-) -> ::wgpu::DepthStencilState {
+fn depth_stencil_state(state: &DepthStencilState<::wgpu::TextureFormat>) -> ::wgpu::DepthStencilState {
     ::wgpu::DepthStencilState {
         format: state.format,
         depth_write_enabled: Some(state.depth_write_enabled),

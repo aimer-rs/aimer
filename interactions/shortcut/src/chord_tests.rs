@@ -13,10 +13,7 @@ fn parse(text: &str) -> KeyChord {
 
 #[test]
 fn parses_modifiers_and_a_letter() {
-    assert_eq!(
-        parse("Cmd+Shift+K"),
-        KeyChord::new(META | SHIFT, Key::Char('k'))
-    );
+    assert_eq!(parse("Cmd+Shift+K"), KeyChord::new(META | SHIFT, Key::Char('k')));
 }
 
 #[test]
@@ -52,7 +49,16 @@ fn parses_named_keys_function_keys_and_punctuation() {
 #[test]
 fn rejects_malformed_chords() {
     for bad in [
-        "", "+", "Cmd+", "Cmd+Shift", "Cmd+K+L", "Cmd+Cmd+K", "Bogus+K", "F0", "F25", "Cmd+Nope",
+        "",
+        "+",
+        "Cmd+",
+        "Cmd+Shift",
+        "Cmd+K+L",
+        "Cmd+Cmd+K",
+        "Bogus+K",
+        "F0",
+        "F25",
+        "Cmd+Nope",
         "K+Cmd",
     ] {
         assert!(
@@ -80,7 +86,12 @@ fn macos_label_uses_symbols_in_apple_order() {
 
 #[test]
 fn a_key_event_becomes_the_chord_it_represents() {
-    let mods = Modifiers { ctrl: false, shift: true, alt: false, meta: true };
+    let mods = Modifiers {
+        ctrl: false,
+        shift: true,
+        alt: false,
+        meta: true,
+    };
     assert_eq!(
         KeyChord::from_event(&NamedKey::Other("k".into()), &mods),
         Some(KeyChord::new(META | SHIFT, Key::Char('k')))
@@ -123,7 +134,10 @@ fn a_double_tap_is_a_key_of_its_own() {
 fn a_double_tap_may_be_made_while_another_modifier_is_held() {
     let chord = KeyChord::new(META, Key::DoubleTap(SHIFT));
     assert_eq!(KeyChord::parse_with_primary("Cmd+DoubleShift", META).unwrap(), chord);
-    assert_eq!(KeyChord::parse_with_primary("CmdOrCtrl+DoubleShift", META).unwrap(), chord);
+    assert_eq!(
+        KeyChord::parse_with_primary("CmdOrCtrl+DoubleShift", META).unwrap(),
+        chord
+    );
     assert_eq!(
         KeyChord::parse_with_primary("CmdOrCtrl+DoubleShift", ChordMods::CTRL).unwrap(),
         KeyChord::new(ChordMods::CTRL, Key::DoubleTap(SHIFT))
@@ -148,12 +162,18 @@ fn the_window_reports_a_double_tap_as_a_named_key() {
         KeyChord::from_event(&NamedKey::Other("DoubleShift".into()), &none),
         Some(KeyChord::new(ChordMods::NONE, Key::DoubleTap(SHIFT)))
     );
-    assert_eq!(KeyChord::from_event(&NamedKey::Other("DoubleNothing".into()), &none), None);
+    assert_eq!(
+        KeyChord::from_event(&NamedKey::Other("DoubleNothing".into()), &none),
+        None
+    );
 }
 
 #[test]
 fn the_window_reports_a_double_tap_with_the_modifiers_held() {
-    let held = Modifiers { meta: true, ..Modifiers::default() };
+    let held = Modifiers {
+        meta: true,
+        ..Modifiers::default()
+    };
     assert_eq!(
         KeyChord::from_event(&NamedKey::Other("DoubleShift".into()), &held),
         Some(KeyChord::new(META, Key::DoubleTap(SHIFT)))

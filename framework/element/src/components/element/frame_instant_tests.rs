@@ -9,7 +9,11 @@ fn every_sample_in_a_frame_is_the_instant_the_frame_began() {
     begin_paint_frame(100, 100);
     let first = frame_instant();
     std::thread::sleep(Duration::from_millis(3));
-    assert_eq!(frame_instant(), first, "a later visit of the same frame saw a later time");
+    assert_eq!(
+        frame_instant(),
+        first,
+        "a later visit of the same frame saw a later time"
+    );
     let _ = take_paint_frame_damage(100, 100);
 }
 

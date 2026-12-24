@@ -80,7 +80,10 @@ pub fn check_client_data(
 ) -> Result<(), VerifyError> {
     let json: serde_json::Value =
         serde_json::from_slice(client_data_json).map_err(|_| VerifyError::ClientData)?;
-    let field = |name| json.get(name).and_then(serde_json::Value::as_str);
+    let field = |name| {
+        json.get(name)
+            .and_then(serde_json::Value::as_str)
+    };
 
     let expected = match ceremony {
         Ceremony::Create => "webauthn.create",
@@ -118,7 +121,11 @@ fn parse_auth_data(data: &[u8]) -> Result<AuthData<'_>, VerifyError> {
     Ok(AuthData {
         rp_id_hash: &data[..32],
         flags: data[32],
-        sign_count: u32::from_be_bytes(data[33..37].try_into().unwrap()),
+        sign_count: u32::from_be_bytes(
+            data[33..37]
+                .try_into()
+                .unwrap(),
+        ),
         tail: &data[37..],
     })
 }
@@ -179,7 +186,10 @@ pub fn verify_registration(
         .map_err(|_| VerifyError::Malformed("credential public key"))?;
 
     // COSE EC2 (kty 2), ES256 (alg -7), P-256 (crv 1).
-    let int = |label| key.get_int(label).and_then(Value::as_int);
+    let int = |label| {
+        key.get_int(label)
+            .and_then(Value::as_int)
+    };
     if int(1) != Some(2) || int(3) != Some(-7) || int(-1) != Some(1) {
         return Err(VerifyError::Algorithm);
     }

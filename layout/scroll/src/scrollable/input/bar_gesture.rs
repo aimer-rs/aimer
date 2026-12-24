@@ -168,10 +168,7 @@ impl ScrollState {
 
     fn update_bar_drag(&self, p: Vec2d) {
         let mode = self.drag_mode.get();
-        if !matches!(
-            mode,
-            DragMode::VerticalScrollbar | DragMode::HorizontalScrollbar
-        ) {
+        if !matches!(mode, DragMode::VerticalScrollbar | DragMode::HorizontalScrollbar) {
             return;
         }
         let (from, anchored) = self.bar.anchor.get();
@@ -207,8 +204,7 @@ impl ScrollState {
     pub(crate) fn on_bar_gesture(&self, vertical: bool, event: GestureEvent) {
         match event {
             GestureEvent::Tap { pointer }
-                if pointer.source == PointerSource::Mouse
-                    && pointer.button == PointerButton::Primary =>
+                if pointer.source == PointerSource::Mouse && pointer.button == PointerButton::Primary =>
             {
                 if self.bar_hit(pointer.pos, vertical) == Some(BarHit::Track) {
                     self.scroll_smoothly_to(pointer.pos, vertical);

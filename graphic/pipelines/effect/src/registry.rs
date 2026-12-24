@@ -50,7 +50,10 @@ pub fn register<E: ShaderEffect>() -> Result<(), String> {
         return if existing.source == E::SOURCE && existing.program.samples_backdrop() == E::SAMPLES_BACKDROP {
             Ok(())
         } else {
-            Err(format!("an effect named `{}` is already registered with a different shader", E::NAME))
+            Err(format!(
+                "an effect named `{}` is already registered with a different shader",
+                E::NAME
+            ))
         };
     }
     let program = analyze(E::SOURCE, E::SAMPLES_BACKDROP).map_err(|error| format!("effect `{}`: {error}", E::NAME))?;
@@ -126,7 +129,12 @@ mod tests {
     #[test]
     fn only_registered_backdrop_effects_report_sampling_the_backdrop() {
         effect!(Samples, "registry-samples", WATER, true);
-        effect!(Opaque, "registry-opaque", include_str!("../tests/shaders/solid.aimer"), false);
+        effect!(
+            Opaque,
+            "registry-opaque",
+            include_str!("../tests/shaders/solid.aimer"),
+            false
+        );
         register::<Samples>().unwrap();
         register::<Opaque>().unwrap();
         assert!(samples_backdrop("registry-samples"));
@@ -152,7 +160,10 @@ mod tests {
         effect!(Second, "registry-clash", "shader other;", false);
         register::<First>().unwrap();
         let error = register::<Second>().unwrap_err();
-        assert!(error.contains("registry-clash") && error.contains("different shader"), "{error}");
+        assert!(
+            error.contains("registry-clash") && error.contains("different shader"),
+            "{error}"
+        );
     }
 
     #[test]

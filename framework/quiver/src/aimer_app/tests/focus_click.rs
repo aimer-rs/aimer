@@ -21,9 +21,7 @@ fn click(app: &mut HeadlessAimerApp<impl Widget + 'static>, x: f64, y: f64) {
 }
 
 fn focus_at_scale(scale: f64) {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let node = FocusNode::new();
     let root = Column::new().children([
         Focusable::new()
@@ -62,9 +60,7 @@ fn clicking_a_focusable_region_focuses_its_node_on_a_retina_display() {
 
 #[test]
 fn clicking_a_focusable_region_under_an_animated_theme_focuses_its_node() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let node = FocusNode::new();
     let root = aimer_style::AnimatedTheme::new()
         .data(aimer_style::ThemeData::default())
@@ -86,8 +82,5 @@ fn clicking_a_focusable_region_under_an_animated_theme_focuses_its_node() {
     app.pump_frames(3);
     click(&mut app, 20.0, 20.0);
     app.pump_frames(3);
-    assert!(
-        node.has_focus(),
-        "a click under an AnimatedTheme must focus the region"
-    );
+    assert!(node.has_focus(), "a click under an AnimatedTheme must focus the region");
 }

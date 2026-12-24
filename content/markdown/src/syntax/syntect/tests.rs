@@ -71,7 +71,13 @@ fn a_block_comment_across_lines_is_one_span() {
     let code = "/* one\ntwo */";
     let spans = highlight(code, Some("rust"));
 
-    assert_eq!(spans, vec![CaptureSpan::Comment { start: 0, end: code.len() as u32 }]);
+    assert_eq!(
+        spans,
+        vec![CaptureSpan::Comment {
+            start: 0,
+            end: code.len() as u32
+        }]
+    );
 }
 
 #[test]
@@ -108,10 +114,40 @@ fn code_without_a_trailing_newline_is_highlighted_to_its_end() {
 fn every_language_the_arborium_backend_bundles_is_available() {
     // PowerShell is the one arborium language no bundled Sublime set has.
     for language in [
-        "rust", "python", "javascript", "typescript", "tsx", "c", "cpp", "c#", "java", "kotlin",
-        "swift", "go", "ruby", "php", "bash", "lua", "sql", "html", "css", "scss", "json",
-        "yaml", "toml", "xml", "markdown", "dockerfile", "diff", "haskell", "scala", "dart",
-        "zig", "elixir", "make", "glsl",
+        "rust",
+        "python",
+        "javascript",
+        "typescript",
+        "tsx",
+        "c",
+        "cpp",
+        "c#",
+        "java",
+        "kotlin",
+        "swift",
+        "go",
+        "ruby",
+        "php",
+        "bash",
+        "lua",
+        "sql",
+        "html",
+        "css",
+        "scss",
+        "json",
+        "yaml",
+        "toml",
+        "xml",
+        "markdown",
+        "dockerfile",
+        "diff",
+        "haskell",
+        "scala",
+        "dart",
+        "zig",
+        "elixir",
+        "make",
+        "glsl",
     ] {
         let backend = SyntectBackend::new();
         assert!(find_syntax(&backend.syntaxes, language).is_some(), "{language}");
@@ -140,7 +176,9 @@ fn languages_added_by_two_face_highlight() {
     ] {
         let spans = highlight(code, Some(language));
         assert!(
-            spans.iter().any(|span| span.color() == CaptureSpan::from_capture(expected, 0, 1).color()),
+            spans
+                .iter()
+                .any(|span| span.color() == CaptureSpan::from_capture(expected, 0, 1).color()),
             "{language}: {spans:?}"
         );
     }
@@ -178,7 +216,11 @@ fn a_backend_built_earlier_notices_syntaxes_added_later() {
 fn the_highlight_cache_drops_entries_computed_before_a_syntax_was_added() {
     let mut highlighter = Highlighter::new();
     let mut cache = MarkdownCache::new(CACHE_BUDGET);
-    assert!(highlighter.highlight(&mut cache, "HELLO", Some("shoutcache")).is_empty());
+    assert!(
+        highlighter
+            .highlight(&mut cache, "HELLO", Some("shoutcache"))
+            .is_empty()
+    );
 
     add_syntax_from_str(&shout_syntax("Shout Cache", "shoutcache", "keyword.control")).unwrap();
 
@@ -257,21 +299,39 @@ fn a_missing_file_is_reported_with_its_path() {
 fn a_directory_adds_every_definition_below_it_and_ignores_other_files() {
     let dir = TempDir::new("tree");
     fs::create_dir_all(dir.0.join("nested")).unwrap();
-    fs::write(dir.0.join("a.sublime-syntax"), shout_syntax("Shout Dir A", "shoutdira", "keyword.control")).unwrap();
-    fs::write(dir.0.join("nested/b.sublime-syntax"), shout_syntax("Shout Dir B", "shoutdirb", "string.quoted")).unwrap();
+    fs::write(
+        dir.0.join("a.sublime-syntax"),
+        shout_syntax("Shout Dir A", "shoutdira", "keyword.control"),
+    )
+    .unwrap();
+    fs::write(
+        dir.0.join("nested/b.sublime-syntax"),
+        shout_syntax("Shout Dir B", "shoutdirb", "string.quoted"),
+    )
+    .unwrap();
     fs::write(dir.0.join("notes.txt"), "not a syntax").unwrap();
     fs::write(dir.0.join("theme.tmTheme"), "<plist/>").unwrap();
 
     assert_eq!(add_syntax_from_dir(&dir.0).unwrap(), 2);
 
-    assert_eq!(highlight("HI", Some("shoutdira")), vec![CaptureSpan::Keyword { start: 0, end: 2 }]);
-    assert_eq!(highlight("HI", Some("shoutdirb")), vec![CaptureSpan::String { start: 0, end: 2 }]);
+    assert_eq!(
+        highlight("HI", Some("shoutdira")),
+        vec![CaptureSpan::Keyword { start: 0, end: 2 }]
+    );
+    assert_eq!(
+        highlight("HI", Some("shoutdirb")),
+        vec![CaptureSpan::String { start: 0, end: 2 }]
+    );
 }
 
 #[test]
 fn one_invalid_file_leaves_the_whole_directory_unregistered() {
     let dir = TempDir::new("partial");
-    fs::write(dir.0.join("a.sublime-syntax"), shout_syntax("Shout Partial", "shoutpartial", "keyword.control")).unwrap();
+    fs::write(
+        dir.0.join("a.sublime-syntax"),
+        shout_syntax("Shout Partial", "shoutpartial", "keyword.control"),
+    )
+    .unwrap();
     fs::write(dir.0.join("b.sublime-syntax"), "not: [valid").unwrap();
     let revision_before = revision();
 

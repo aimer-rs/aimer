@@ -1,5 +1,5 @@
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
 use winit::window::Window;
 
@@ -170,7 +170,9 @@ impl WindowHandle {
                 window.set_cursor(cursor);
             }
             Self::Headless(state) => {
-                state.cursor.store(aimer_utils::cursor::icon_id(cursor), Ordering::Relaxed);
+                state
+                    .cursor
+                    .store(aimer_utils::cursor::icon_id(cursor), Ordering::Relaxed);
             }
         }
     }
@@ -207,9 +209,7 @@ impl WindowHandle {
             Self::Headless(state) => {
                 state.width.store(size.width, Ordering::Relaxed);
                 state.height.store(size.height, Ordering::Relaxed);
-                state
-                    .scale_factor
-                    .store(scale_factor.to_bits(), Ordering::Relaxed);
+                state.scale_factor.store(scale_factor.to_bits(), Ordering::Relaxed);
             }
             Self::Native(_) => {}
         }
@@ -241,7 +241,6 @@ impl WindowHandle {
         }
     }
 }
-
 
 #[cfg(test)]
 mod fullscreen_tests {

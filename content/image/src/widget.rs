@@ -10,7 +10,7 @@ use aimer_style::BoxFit;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{AnyElement, AnyWidget, Element, Widget};
 
-use crate::built::{BuiltImage, Builder, ImageState};
+use crate::built::{Builder, BuiltImage, ImageState};
 use crate::element::ImageElement;
 use crate::gif::{GifController, GifLoops, GifOptions, GifSlot};
 use crate::image_core::ImageCore;

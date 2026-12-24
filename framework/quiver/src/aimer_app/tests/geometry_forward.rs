@@ -54,12 +54,10 @@ fn card(index: u8, counters: &Rc<Counters>) -> aimer_widget::AnyWidget {
                                 Button::new()
                                     .on_press(move || tap.taps.set(tap.taps.get() + 1))
                                     .decoration(
-                                        aimer_style::BoxDecoration::new()
-                                            .background_color(Color::Rgb(70, 70, 90)),
+                                        aimer_style::BoxDecoration::new().background_color(Color::Rgb(70, 70, 90)),
                                     )
                                     .hover_decoration(
-                                        aimer_style::BoxDecoration::new()
-                                            .background_color(Color::Rgb(230, 120, 60)),
+                                        aimer_style::BoxDecoration::new().background_color(Color::Rgb(230, 120, 60)),
                                     )
                                     .child(SizedBox::new().width(100).height(30)),
                             ),
@@ -106,11 +104,7 @@ fn run(skip: bool, scale: f64) -> Trace {
         enters: Cell::new(0),
         exits: Cell::new(0),
     });
-    let widget = Column::new().children(vec![
-        card(0, &counters),
-        card(1, &counters),
-        card(2, &counters),
-    ]);
+    let widget = Column::new().children(vec![card(0, &counters), card(1, &counters), card(2, &counters)]);
     let mut app = AimerApp::start_headless_with(
         widget,
         HeadlessOptions {
@@ -243,12 +237,18 @@ fn a_child_that_cannot_sync_itself_still_receives_the_forward() {
     let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let without = counter_syncs(false);
     let with = counter_syncs(true);
-    assert!(without > FRAMES, "the whole chain forwards to the leaf without the skip");
+    assert!(
+        without > FRAMES,
+        "the whole chain forwards to the leaf without the skip"
+    );
     assert!(
         with >= FRAMES,
         "the leaf was starved of geometry: {with} syncs over {FRAMES} frames"
     );
-    assert!(with < without, "the repeats from further up should be gone: {with} vs {without}");
+    assert!(
+        with < without,
+        "the repeats from further up should be gone: {with} vs {without}"
+    );
 }
 
 /// A leaf that paints nothing but owns a render node, like every wrapper layer:
@@ -339,10 +339,7 @@ fn a_transparent_child_is_synced_once_per_frame_from_the_first_frame() {
     let without = transparent_syncs_from_the_first_frame(false, FRAMES);
     let with = transparent_syncs_from_the_first_frame(true, FRAMES);
     assert!(with >= 1, "the leaf was never synced: {with}");
-    assert!(
-        with <= without,
-        "the skip must never add syncs: {with} vs {without}"
-    );
+    assert!(with <= without, "the skip must never add syncs: {with} vs {without}");
     assert!(
         with <= FRAMES + 1,
         "repeats were forwarded: {with} syncs over {FRAMES} frames (without the skip: {without})"
@@ -357,7 +354,10 @@ fn assert_same_trace(scale: f64) {
         without.rects.iter().flatten().any(|(_, rect)| rect.is_some()),
         "the scene must publish interaction rectangles for the comparison to mean anything"
     );
-    assert!(without.taps > 0 && without.hover_enters > 0, "the script must exercise the pointer");
+    assert!(
+        without.taps > 0 && without.hover_enters > 0,
+        "the script must exercise the pointer"
+    );
     for (step, (a, b)) in without.rects.iter().zip(&with.rects).enumerate() {
         assert_eq!(a, b, "interaction rectangles differ at step {step}");
     }
@@ -424,6 +424,9 @@ fn skipping_removes_forwarded_visits_and_every_skipped_child_syncs_itself() {
         with.forwarded_visits,
         without.forwarded_visits
     );
-    assert_eq!(with.unpaid_suppressions, 0, "a skipped child never synced itself: {with:?}");
+    assert_eq!(
+        with.unpaid_suppressions, 0,
+        "a skipped child never synced itself: {with:?}"
+    );
     assert_eq!(with.own_syncs, without.own_syncs, "every element still syncs itself");
 }

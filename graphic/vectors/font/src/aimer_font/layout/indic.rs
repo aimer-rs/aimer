@@ -10,13 +10,11 @@
 
 use super::super::{FontMetrics, SfntError, SfntFace};
 use super::{
-    ABVM_TAG, AimerShapedRun, BENG_TAG, BENG2_TAG, BLWM_TAG, DEVA_TAG, DEVA2_TAG, GPOS_TAG,
-    GSUB_TAG, GUJR_TAG, GUJR2_TAG, GURU_TAG, GURU2_TAG, Gdef, INDIC_GPOS_FEATURE_TAGS,
-    INDIC_GSUB_FEATURE_TAGS, KERN_TAG, KNDA_TAG, KNDA2_TAG, LayoutGlyph, LayoutState,
-    LayoutTableState, MARK_TAG, MAX_EXTENSION_DEPTH, MKMK_TAG, MLYM_TAG, MLYM2_TAG, ORYA_TAG,
-    ORYA2_TAG, SINH_TAG, TAML_TAG, TAML2_TAG, TELU_TAG, TELU2_TAG, Tag, apply_gpos,
-    apply_gsub_single_at, apply_gsub_subtable, checked_add, context, read_u16, read_u32,
-    relative_offset, slice_from,
+    ABVM_TAG, AimerShapedRun, BENG_TAG, BENG2_TAG, BLWM_TAG, DEVA_TAG, DEVA2_TAG, GPOS_TAG, GSUB_TAG, GUJR_TAG,
+    GUJR2_TAG, GURU_TAG, GURU2_TAG, Gdef, INDIC_GPOS_FEATURE_TAGS, INDIC_GSUB_FEATURE_TAGS, KERN_TAG, KNDA_TAG,
+    KNDA2_TAG, LayoutGlyph, LayoutState, LayoutTableState, MARK_TAG, MAX_EXTENSION_DEPTH, MKMK_TAG, MLYM_TAG,
+    MLYM2_TAG, ORYA_TAG, ORYA2_TAG, SINH_TAG, TAML_TAG, TAML2_TAG, TELU_TAG, TELU2_TAG, Tag, apply_gpos,
+    apply_gsub_single_at, apply_gsub_subtable, checked_add, context, read_u16, read_u32, relative_offset, slice_from,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -56,11 +54,7 @@ fn feature_lookups<'a>(
     feature_tag: Tag,
 ) -> &'a [super::LookupState] {
     for script_tag in script.tags() {
-        let lookups = layout.feature_lookups_with_language(
-            *script_tag,
-            None,
-            std::slice::from_ref(&feature_tag),
-        );
+        let lookups = layout.feature_lookups_with_language(*script_tag, None, std::slice::from_ref(&feature_tag));
         if !lookups.is_empty() {
             return lookups;
         }
@@ -68,11 +62,7 @@ fn feature_lookups<'a>(
     &[]
 }
 
-fn feature_script_tag(
-    layout: &LayoutTableState,
-    script: IndicScript,
-    feature_tag: Tag,
-) -> Option<Tag> {
+fn feature_script_tag(layout: &LayoutTableState, script: IndicScript, feature_tag: Tag) -> Option<Tag> {
     script.tags().iter().copied().find(|script_tag| {
         !layout
             .feature_lookups_with_language(*script_tag, None, &[feature_tag])
@@ -207,13 +197,9 @@ pub(super) fn shape_run_with_layout(
         return Ok(None);
     }
     scratch.items.clear();
-    scratch.items.extend(
-        scratch
-            .codepoints
-            .iter()
-            .copied()
-            .zip(scratch.glyphs.drain(..)),
-    );
+    scratch
+        .items
+        .extend(scratch.codepoints.iter().copied().zip(scratch.glyphs.drain(..)));
     scratch.source_codepoints.clear();
     scratch.source_codepoints.extend(
         scratch
@@ -225,9 +211,7 @@ pub(super) fn shape_run_with_layout(
     // Keep this map before visual reordering; it also preserves the first
     // source codepoint for the Khmer composite glyph's duplicate cluster.
     let reordered = reorder_prebase_matras(&mut scratch.items, script);
-    scratch
-        .glyphs
-        .extend(scratch.items.drain(..).map(|(_, glyph)| glyph));
+    scratch.glyphs.extend(scratch.items.drain(..).map(|(_, glyph)| glyph));
     let Some((gsub_supported, gsub_changed)) = apply_indic_gsub(
         face,
         metrics,
@@ -259,12 +243,7 @@ pub(super) fn shape_run_with_layout(
     else {
         return Ok(None);
     };
-    normalize_indic_clusters(
-        &mut scratch.glyphs,
-        &scratch.codepoints,
-        &layout.gdef,
-        script,
-    )?;
+    normalize_indic_clusters(&mut scratch.glyphs, &scratch.codepoints, &layout.gdef, script)?;
     if !gsub_supported && !gpos_supported {
         return Ok(None);
     }
@@ -285,12 +264,7 @@ fn normalize_indic_clusters(
     script: IndicScript,
 ) -> Result<(), SfntError> {
     for mark_index in 0..glyphs.len() {
-        if !is_mark(
-            gdef,
-            glyphs[mark_index].glyph_id,
-            codepoints[mark_index],
-            script,
-        )? {
+        if !is_mark(gdef, glyphs[mark_index].glyph_id, codepoints[mark_index], script)? {
             continue;
         }
         if let Some(base_index) = indic_base_index(glyphs, codepoints, gdef, script, mark_index)? {
@@ -304,9 +278,7 @@ fn reorder_prebase_matras(items: &mut Vec<(char, LayoutGlyph)>, script: IndicScr
     let mut changed = false;
     let mut segment_start = 0;
     while segment_start < items.len() {
-        while segment_start < items.len()
-            && !is_indic_script_codepoint(script, items[segment_start].0)
-        {
+        while segment_start < items.len() && !is_indic_script_codepoint(script, items[segment_start].0) {
             segment_start += 1;
         }
         if segment_start == items.len() {
@@ -321,8 +293,7 @@ fn reorder_prebase_matras(items: &mut Vec<(char, LayoutGlyph)>, script: IndicScr
         let mut index = segment_start + 1;
         while index <= segment_end {
             if index == segment_end
-                || (is_indic_base(script, items[index].0)
-                    && !is_linked_to_previous(items, script, index))
+                || (is_indic_base(script, items[index].0) && !is_linked_to_previous(items, script, index))
             {
                 changed |= reorder_prebase_in_span(items, syllable_start, index, script);
                 syllable_start = index;
@@ -377,9 +348,7 @@ fn reorder_prebase_in_span(
 }
 
 fn is_indic_base(script: IndicScript, codepoint: char) -> bool {
-    is_indic_script_codepoint(script, codepoint)
-        && !is_indic_mark(script, codepoint)
-        && !is_join_control(codepoint)
+    is_indic_script_codepoint(script, codepoint) && !is_indic_mark(script, codepoint) && !is_join_control(codepoint)
 }
 
 fn is_linked_to_previous(items: &[(char, LayoutGlyph)], script: IndicScript, index: usize) -> bool {
@@ -430,19 +399,12 @@ fn apply_indic_gsub(
         let Some(script_tag) = feature_script_tag(layout, script, *feature_tag) else {
             continue;
         };
-        let lookups = layout.feature_lookups_with_language(
-            script_tag,
-            None,
-            std::slice::from_ref(feature_tag),
-        );
+        let lookups = layout.feature_lookups_with_language(script_tag, None, std::slice::from_ref(feature_tag));
         if lookups.is_empty() {
             continue;
         }
         supported = true;
-        if lookups
-            .iter()
-            .any(|lookup| matches!(lookup.lookup_type, 5 | 6 | 7))
-        {
+        if lookups.iter().any(|lookup| matches!(lookup.lookup_type, 5 | 6 | 7)) {
             changed |= context::apply_contextual_substitutions(
                 face,
                 metrics,
@@ -457,24 +419,18 @@ fn apply_indic_gsub(
         for lookup in lookups {
             match lookup.execution_type {
                 1 => {
-                    changed |=
-                        apply_single_lookup(face, metrics, advances, glyphs, gdef, layout, lookup)?;
+                    changed |= apply_single_lookup(face, metrics, advances, glyphs, gdef, layout, lookup)?;
                 }
                 2 => {
                     changed |= apply_multiple_lookup(face, advances, glyphs, layout, lookup)?;
                 }
                 4 => {
-                    changed |= apply_ligature_lookup(
-                        face, metrics, advances, glyphs, gdef, layout, lookup,
-                    )?;
+                    changed |= apply_ligature_lookup(face, metrics, advances, glyphs, gdef, layout, lookup)?;
                 }
                 7 => {
-                    changed |=
-                        apply_single_lookup(face, metrics, advances, glyphs, gdef, layout, lookup)?;
+                    changed |= apply_single_lookup(face, metrics, advances, glyphs, gdef, layout, lookup)?;
                     changed |= apply_multiple_lookup(face, advances, glyphs, layout, lookup)?;
-                    changed |= apply_ligature_lookup(
-                        face, metrics, advances, glyphs, gdef, layout, lookup,
-                    )?;
+                    changed |= apply_ligature_lookup(face, metrics, advances, glyphs, gdef, layout, lookup)?;
                 }
                 5 | 6 => {}
                 _ => return Ok(None),
@@ -501,11 +457,7 @@ pub(super) fn apply_single_lookup(
             continue;
         }
         for (subtable_index, subtable_offset) in lookup.subtable_offsets.iter().enumerate() {
-            if let Some(compiled) = lookup
-                .compiled_subtables
-                .get(subtable_index)
-                .and_then(Option::as_ref)
-            {
+            if let Some(compiled) = lookup.compiled_subtables.get(subtable_index).and_then(Option::as_ref) {
                 let result = compiled.apply_single_at(advances, glyph)?;
                 match result {
                     Some(true) => {
@@ -546,9 +498,7 @@ pub(super) fn apply_alternate_lookup(
     let table = layout.table(face)?;
     let mut changed = false;
     for glyph_index in 0..glyphs.len() {
-        if lookup.lookup_flags != 0
-            && gdef.ignores(glyphs[glyph_index].glyph_id, lookup.lookup_flags)?
-        {
+        if lookup.lookup_flags != 0 && gdef.ignores(glyphs[glyph_index].glyph_id, lookup.lookup_flags)? {
             continue;
         }
         for subtable_offset in lookup.subtable_offsets.iter() {
@@ -585,11 +535,7 @@ pub(super) fn apply_ligature_lookup(
     let mut changed = false;
     for (subtable_index, subtable_offset) in lookup.subtable_offsets.iter().enumerate() {
         let previous_len = glyphs.len();
-        if let Some(compiled) = lookup
-            .compiled_subtables
-            .get(subtable_index)
-            .and_then(Option::as_ref)
-        {
+        if let Some(compiled) = lookup.compiled_subtables.get(subtable_index).and_then(Option::as_ref) {
             if compiled
                 .apply_ligature(advances, glyphs, gdef, lookup.lookup_flags)?
                 .is_some()
@@ -628,12 +574,8 @@ pub(super) fn apply_multiple_lookup(
         let mut applied = false;
         for subtable_offset in lookup.subtable_offsets.iter() {
             let subtable = slice_from(table, *subtable_offset, GSUB_TAG)?;
-            let Some(replacement_ids) = multiple_substitution_for_glyph(
-                glyphs[index].glyph_id,
-                lookup.execution_type,
-                subtable,
-                0,
-            )?
+            let Some(replacement_ids) =
+                multiple_substitution_for_glyph(glyphs[index].glyph_id, lookup.execution_type, subtable, 0)?
             else {
                 continue;
             };
@@ -677,9 +619,7 @@ pub(super) fn multiple_substitution_for_glyph(
                 return Ok(None);
             }
             let coverage_offset = usize::from(read_u16(subtable, 2, GSUB_TAG)?);
-            let Some(coverage_index) =
-                super::coverage_index(subtable, coverage_offset, glyph_id, GSUB_TAG)?
-            else {
+            let Some(coverage_index) = super::coverage_index(subtable, coverage_offset, glyph_id, GSUB_TAG)? else {
                 return Ok(None);
             };
             let sequence_count = usize::from(read_u16(subtable, 4, GSUB_TAG)?);
@@ -694,12 +634,7 @@ pub(super) fn multiple_substitution_for_glyph(
             )?;
             let glyph_count = usize::from(read_u16(subtable, sequence_offset, GSUB_TAG)?);
             let glyph_data = checked_add(sequence_offset, 2)?;
-            super::ensure(
-                subtable,
-                glyph_data,
-                checked_add(glyph_count, glyph_count)?,
-                GSUB_TAG,
-            )?;
+            super::ensure(subtable, glyph_data, checked_add(glyph_count, glyph_count)?, GSUB_TAG)?;
             let mut replacements = Vec::with_capacity(glyph_count);
             for index in 0..glyph_count {
                 replacements.push(read_u16(subtable, glyph_data + index * 2, GSUB_TAG)?);
@@ -714,15 +649,10 @@ pub(super) fn multiple_substitution_for_glyph(
                 return Ok(None);
             }
             let extension_type = read_u16(subtable, 2, GSUB_TAG)?;
-            let extension_offset = usize::try_from(read_u32(subtable, 4, GSUB_TAG)?)
-                .map_err(|_| SfntError::ArithmeticOverflow)?;
+            let extension_offset =
+                usize::try_from(read_u32(subtable, 4, GSUB_TAG)?).map_err(|_| SfntError::ArithmeticOverflow)?;
             let extension = slice_from(subtable, extension_offset, GSUB_TAG)?;
-            multiple_substitution_for_glyph(
-                glyph_id,
-                extension_type,
-                extension,
-                extension_depth + 1,
-            )
+            multiple_substitution_for_glyph(glyph_id, extension_type, extension, extension_depth + 1)
         }
         _ => Ok(None),
     }
@@ -749,11 +679,7 @@ fn apply_indic_gpos(
         let Some(script_tag) = feature_script_tag(layout, script, *feature_tag) else {
             continue;
         };
-        let lookups = layout.feature_lookups_with_language(
-            script_tag,
-            None,
-            std::slice::from_ref(feature_tag),
-        );
+        let lookups = layout.feature_lookups_with_language(script_tag, None, std::slice::from_ref(feature_tag));
         if lookups.is_empty() {
             continue;
         }
@@ -791,9 +717,7 @@ fn apply_indic_gpos(
     }
 
     if has_mark {
-        let Some(mark_changed) =
-            apply_indic_mark_positioning(face, glyphs, codepoints, gdef, layout, script)?
-        else {
+        let Some(mark_changed) = apply_indic_mark_positioning(face, glyphs, codepoints, gdef, layout, script)? else {
             return Ok(None);
         };
         changed |= mark_changed;
@@ -836,29 +760,16 @@ fn apply_indic_mark_positioning(
     let table = layout.table(face)?;
     let mut changed = false;
     for mark_index in 0..glyphs.len() {
-        if !is_mark(
-            gdef,
-            glyphs[mark_index].glyph_id,
-            codepoints[mark_index],
-            script,
-        )? {
+        if !is_mark(gdef, glyphs[mark_index].glyph_id, codepoints[mark_index], script)? {
             continue;
         }
-        let Some(base_index) = indic_base_index(glyphs, codepoints, gdef, script, mark_index)?
-        else {
+        let Some(base_index) = indic_base_index(glyphs, codepoints, gdef, script, mark_index)? else {
             continue;
         };
-        let mark_to_mark = is_mark(
-            gdef,
-            glyphs[base_index].glyph_id,
-            codepoints[base_index],
-            script,
-        )?;
+        let mark_to_mark = is_mark(gdef, glyphs[base_index].glyph_id, codepoints[base_index], script)?;
         if mark_to_mark {
             for lookup in mark_to_mark_lookups {
-                if apply_indic_mark_lookup(
-                    table, glyphs, gdef, lookup, mark_index, base_index, true,
-                )? {
+                if apply_indic_mark_lookup(table, glyphs, gdef, lookup, mark_index, base_index, true)? {
                     changed = true;
                     break;
                 }
@@ -867,9 +778,7 @@ fn apply_indic_mark_positioning(
             let mut attached = false;
             for feature_tag in base_feature_tags {
                 for lookup in feature_lookups(layout, script, feature_tag) {
-                    if apply_indic_mark_lookup(
-                        table, glyphs, gdef, lookup, mark_index, base_index, false,
-                    )? {
+                    if apply_indic_mark_lookup(table, glyphs, gdef, lookup, mark_index, base_index, false)? {
                         changed = true;
                         attached = true;
                         break;
@@ -903,14 +812,10 @@ fn apply_indic_mark_lookup(
     let base_x_offset = glyphs[base_index].x_offset;
     let base_y_offset = glyphs[base_index].y_offset;
     for (subtable_index, subtable_offset) in lookup.subtable_offsets.iter().enumerate() {
-        let adjustment = if let Some(compiled) = lookup
-            .compiled_subtables
-            .get(subtable_index)
-            .and_then(Option::as_ref)
+        let adjustment = if let Some(compiled) = lookup.compiled_subtables.get(subtable_index).and_then(Option::as_ref)
         {
             if compiled.is_mark_to_mark() == mark_to_mark {
-                compiled
-                    .mark_adjustment(glyphs[mark_index].glyph_id, glyphs[base_index].glyph_id)?
+                compiled.mark_adjustment(glyphs[mark_index].glyph_id, glyphs[base_index].glyph_id)?
             } else {
                 None
             }
@@ -971,12 +876,7 @@ fn indic_base_index(
             if !is_indic_script_codepoint(script, codepoints[candidate]) {
                 break;
             }
-            if !is_mark(
-                gdef,
-                glyphs[candidate].glyph_id,
-                codepoints[candidate],
-                script,
-            )? {
+            if !is_mark(gdef, glyphs[candidate].glyph_id, codepoints[candidate], script)? {
                 return Ok(Some(candidate));
             }
         }
@@ -985,12 +885,7 @@ fn indic_base_index(
         if !is_indic_script_codepoint(script, codepoints[candidate]) {
             break;
         }
-        if !is_mark(
-            gdef,
-            glyphs[candidate].glyph_id,
-            codepoints[candidate],
-            script,
-        )? {
+        if !is_mark(gdef, glyphs[candidate].glyph_id, codepoints[candidate], script)? {
             return Ok(Some(candidate));
         }
     }
@@ -999,12 +894,7 @@ fn indic_base_index(
             if !is_indic_script_codepoint(script, codepoints[candidate]) {
                 break;
             }
-            if !is_mark(
-                gdef,
-                glyphs[candidate].glyph_id,
-                codepoints[candidate],
-                script,
-            )? {
+            if !is_mark(gdef, glyphs[candidate].glyph_id, codepoints[candidate], script)? {
                 return Ok(Some(candidate));
             }
         }
@@ -1012,11 +902,6 @@ fn indic_base_index(
     Ok(None)
 }
 
-fn is_mark(
-    gdef: &Gdef,
-    glyph_id: u16,
-    codepoint: char,
-    script: IndicScript,
-) -> Result<bool, SfntError> {
+fn is_mark(gdef: &Gdef, glyph_id: u16, codepoint: char, script: IndicScript) -> Result<bool, SfntError> {
     Ok(gdef.class(glyph_id)? == 3 || is_indic_mark(script, codepoint))
 }

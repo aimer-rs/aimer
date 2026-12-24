@@ -2,8 +2,8 @@ use super::Renderer;
 use crate::backend::metal::MetalBackend;
 use crate::backend::{GpuBackend, TextureDescriptor, TextureDimension, TextureUsage};
 use crate::damage_region::{DamageRect, DamageSet};
-use crate::render_list::DrawList;
 use crate::frame::{Frame, FramePacket, FrameRenderMetadata};
+use crate::render_list::DrawList;
 use objc2_metal::MTLPixelFormat;
 
 #[test]

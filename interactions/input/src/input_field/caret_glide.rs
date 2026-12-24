@@ -66,12 +66,7 @@ impl CaretGlide {
     /// Takes the caret's published rectangle and the cursor offset it belongs
     /// to, and returns the rectangle to draw at `now` and whether the caret is
     /// still on its way, which is when the next frame is needed.
-    pub(crate) fn advance(
-        &mut self,
-        target: CaretRect,
-        offset: usize,
-        now: AnimInstant,
-    ) -> (CaretRect, bool) {
+    pub(crate) fn advance(&mut self, target: CaretRect, offset: usize, now: AnimInstant) -> (CaretRect, bool) {
         if !self.placed {
             self.snap(target);
             self.placed = true;
@@ -155,8 +150,7 @@ mod tests {
 
         let mut last = 0.0;
         for step in 1..9 {
-            let (shown, moving) =
-                glide.advance(at(100.0, 0.0), 1, start + CaretGlide::DURATION * step / 10);
+            let (shown, moving) = glide.advance(at(100.0, 0.0), 1, start + CaretGlide::DURATION * step / 10);
             assert!(shown.x > last, "it keeps advancing: {} after {last}", shown.x);
             assert!(shown.x < 100.0 && moving, "and is still on its way at step {step}");
             last = shown.x;
@@ -174,10 +168,7 @@ mod tests {
         glide.advance(at(0.0, 0.0), 0, start);
         glide.advance(at(100.0, 0.0), 1, start);
 
-        let half = glide
-            .advance(at(100.0, 0.0), 1, start + CaretGlide::DURATION / 2)
-            .0
-            .x;
+        let half = glide.advance(at(100.0, 0.0), 1, start + CaretGlide::DURATION / 2).0.x;
 
         assert!(half > 50.0, "an ease-out covers most of the way early: {half}");
     }
@@ -238,8 +229,14 @@ mod tests {
     fn the_caret_height_glides_with_it_between_lines_of_different_size() {
         let mut glide = CaretGlide::default();
         let start = AnimInstant::now();
-        let body = CaretRect { height: 18.0, ..at(0.0, 40.0) };
-        let title = CaretRect { height: 26.0, ..at(0.0, 0.0) };
+        let body = CaretRect {
+            height: 18.0,
+            ..at(0.0, 40.0)
+        };
+        let title = CaretRect {
+            height: 26.0,
+            ..at(0.0, 0.0)
+        };
         glide.advance(body, 20, start);
         glide.advance(title, 5, start);
 

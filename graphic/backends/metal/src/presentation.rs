@@ -36,11 +36,7 @@ impl MetalSurface {
     /// presented texture to capture backdrop pixels. Presentation is scheduled
     /// on a command buffer, so Core Animation transaction synchronization is
     /// disabled on the layer.
-    pub fn new(
-        backend: &MetalBackend,
-        layer: Retained<CAMetalLayer>,
-        format: MTLPixelFormat,
-    ) -> Self {
+    pub fn new(backend: &MetalBackend, layer: Retained<CAMetalLayer>, format: MTLPixelFormat) -> Self {
         layer.setDevice(Some(&backend.device));
         layer.setPixelFormat(format);
         layer.setFramebufferOnly(false);
@@ -78,10 +74,7 @@ impl MetalSurfaceFrame {
     /// Returns the drawable texture dimensions in pixels.
     #[inline]
     pub fn size(&self) -> (u32, u32) {
-        (
-            self.texture.0.width() as u32,
-            self.texture.0.height() as u32,
-        )
+        (self.texture.0.width() as u32, self.texture.0.height() as u32)
     }
 
     /// Borrows the backend texture for source-texture rendering and copies.
@@ -105,9 +98,8 @@ impl MetalSurfaceFrame {
     /// backend; the native window presenter does this on its event-loop thread.
     pub fn present(self, backend: &MetalBackend) {
         let metal_drawable: &ProtocolObject<dyn CAMetalDrawable> = &self.drawable;
-        let drawable = <ProtocolObject<dyn CAMetalDrawable> as AsRef<
-            ProtocolObject<dyn MTLDrawable>,
-        >>::as_ref(metal_drawable);
+        let drawable =
+            <ProtocolObject<dyn CAMetalDrawable> as AsRef<ProtocolObject<dyn MTLDrawable>>>::as_ref(metal_drawable);
         if self.presents_with_transaction {
             let _render_submission = backend.wait_for_render_submission();
             drawable.present();
@@ -142,8 +134,8 @@ impl MetalBackend {
 mod tests {
     use super::*;
     use crate::backend::{
-        GpuBackend, LoadOp, RenderPassColorAttachment, RenderPassDescriptor, StoreOp,
-        TextureDescriptor, TextureDimension, TextureUsage,
+        GpuBackend, LoadOp, RenderPassColorAttachment, RenderPassDescriptor, StoreOp, TextureDescriptor,
+        TextureDimension, TextureUsage,
     };
     use objc2_metal::MTLCommandBufferStatus;
 
@@ -179,9 +171,7 @@ mod tests {
             );
             let rendered = encoder.command_buffer.clone();
             backend.submit(encoder);
-            let waited = backend
-                .wait_for_render_submission()
-                .expect("render submission");
+            let waited = backend.wait_for_render_submission().expect("render submission");
             assert_eq!(
                 Retained::as_ptr(&waited),
                 Retained::as_ptr(&rendered),

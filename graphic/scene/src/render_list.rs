@@ -1,5 +1,5 @@
-use std::any::Any;
 use aimer_alloc::{HashMap, HashSet};
+use std::any::Any;
 use std::hash::{BuildHasher, Hash, Hasher};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -129,29 +129,17 @@ impl TextureRegistry {
         self.cache_epoch.fetch_add(1, Ordering::AcqRel);
     }
 
-    fn record_size(
-        &self,
-        texture_id: TextureId,
-        width: u32,
-        height: u32,
-        force_new_serial: bool,
-    ) -> u64 {
+    fn record_size(&self, texture_id: TextureId, width: u32, height: u32, force_new_serial: bool) -> u64 {
         let (became_available, serial) = {
             let mut textures = self.textures.lock().unwrap();
             match textures.get_mut(&texture_id) {
                 Some(texture)
-                    if !force_new_serial
-                        && texture.available
-                        && texture.width == width
-                        && texture.height == height =>
+                    if !force_new_serial && texture.available && texture.width == width && texture.height == height =>
                 {
                     return texture.serial;
                 }
                 Some(texture) => {
-                    let serial = self
-                        .next_serial
-                        .fetch_add(1, Ordering::Relaxed)
-                        .wrapping_add(1);
+                    let serial = self.next_serial.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
                     let became_available = !texture.available;
                     texture.width = width;
                     texture.height = height;
@@ -160,10 +148,7 @@ impl TextureRegistry {
                     (became_available, serial)
                 }
                 None => {
-                    let serial = self
-                        .next_serial
-                        .fetch_add(1, Ordering::Relaxed)
-                        .wrapping_add(1);
+                    let serial = self.next_serial.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
                     textures.insert(
                         texture_id,
                         RegistryTexture {
@@ -188,14 +173,7 @@ impl TextureRegistry {
             .lock()
             .unwrap()
             .get(&texture_id)
-            .map(|texture| {
-                (
-                    texture.width,
-                    texture.height,
-                    texture.serial,
-                    texture.available,
-                )
-            })
+            .map(|texture| (texture.width, texture.height, texture.serial, texture.available))
     }
 
     fn is_texture_available_or_unknown(&self, texture_id: TextureId) -> bool {
@@ -207,12 +185,7 @@ impl TextureRegistry {
     }
 
     fn retain_reference(&self, texture_id: TextureId) {
-        *self
-            .references
-            .lock()
-            .unwrap()
-            .entry(texture_id)
-            .or_default() += 1;
+        *self.references.lock().unwrap().entry(texture_id).or_default() += 1;
     }
 
     fn release_reference(&self, texture_id: TextureId) {
@@ -568,19 +541,12 @@ impl RetainedLayerContent {
     /// large enough for its finite, sanitized offset and blur. Unsupported or
     /// insufficiently padded content remains valid for direct replay.
     #[inline]
-    pub fn from_snapshot_with_padding(
-        snapshot: RetainedDrawList,
-        padding: RetainedLayerPadding,
-    ) -> Self {
+    pub fn from_snapshot_with_padding(snapshot: RetainedDrawList, padding: RetainedLayerPadding) -> Self {
         let texture_ids = snapshot.texture_ids().into();
         let compositor_safe = padding.is_valid()
             && snapshot.commands.iter().all(|command| match command {
-                DrawCommand::FillRect { outline_width, .. } => {
-                    outline_width.iter().all(|width| *width <= 0.0)
-                }
-                DrawCommand::DrawText { shadow, .. } => {
-                    shadow.is_none_or(|shadow| shadow_is_covered(shadow, padding))
-                }
+                DrawCommand::FillRect { outline_width, .. } => outline_width.iter().all(|width| *width <= 0.0),
+                DrawCommand::DrawText { shadow, .. } => shadow.is_none_or(|shadow| shadow_is_covered(shadow, padding)),
                 DrawCommand::DrawShadowRect { .. } => false,
                 // Live content must never be cached into a layer.
                 DrawCommand::DrawExternalTexture { .. } => false,
@@ -644,21 +610,9 @@ fn shadow_is_covered(shadow: TextShadowRequest, padding: RetainedLayerPadding) -
     if shadow.color.0[3] == 0 {
         return true;
     }
-    let offset_x = shadow
-        .offset_x
-        .is_finite()
-        .then_some(shadow.offset_x)
-        .unwrap_or(0.0);
-    let offset_y = shadow
-        .offset_y
-        .is_finite()
-        .then_some(shadow.offset_y)
-        .unwrap_or(0.0);
-    let blur = shadow
-        .blur
-        .is_finite()
-        .then_some(shadow.blur.max(0.0))
-        .unwrap_or(0.0);
+    let offset_x = shadow.offset_x.is_finite().then_some(shadow.offset_x).unwrap_or(0.0);
+    let offset_y = shadow.offset_y.is_finite().then_some(shadow.offset_y).unwrap_or(0.0);
+    let blur = shadow.blur.is_finite().then_some(shadow.blur.max(0.0)).unwrap_or(0.0);
     padding.left >= (blur - offset_x).max(0.0)
         && padding.right >= (blur + offset_x).max(0.0)
         && padding.top >= (blur - offset_y).max(0.0)
@@ -769,10 +723,7 @@ impl DrawCommand {
                 thickness: *thickness,
                 period: *period,
             },
-            Self::PushClip {
-                rect,
-                border_radius,
-            } => Self::PushClip {
+            Self::PushClip { rect, border_radius } => Self::PushClip {
                 rect: *rect,
                 border_radius: *border_radius,
             },
@@ -782,9 +733,7 @@ impl DrawCommand {
             Self::SetAlpha { alpha } => Self::SetAlpha { alpha: *alpha },
             Self::RestoreAlpha => Self::RestoreAlpha,
             Self::SetItalic { italic } => Self::SetItalic { italic: *italic },
-            Self::SetTextLanguage { language } => Self::SetTextLanguage {
-                language: *language,
-            },
+            Self::SetTextLanguage { language } => Self::SetTextLanguage { language: *language },
             // Upload commands own byte buffers. A static image may still be
             // retained after it has become a stable texture draw, but a
             // loading/upload transition must go through the provider path.
@@ -1059,8 +1008,7 @@ impl DrawList {
             return;
         }
         self.retain_texture_reference(texture_id);
-        self.commands
-            .push(DrawCommand::DrawImage { rect, texture_id });
+        self.commands.push(DrawCommand::DrawImage { rect, texture_id });
     }
 
     /// Records a draw while retaining the pixels needed to restore its texture.
@@ -1075,18 +1023,11 @@ impl DrawList {
 
     /// Records one compositor layer draw without expanding its retained
     /// content into this frame's command buffer.
-    pub fn draw_retained_layer(
-        &mut self,
-        layer_id: u64,
-        rect: Rect,
-        content: Arc<RetainedLayerContent>,
-    ) {
+    pub fn draw_retained_layer(&mut self, layer_id: u64, rect: Rect, content: Arc<RetainedLayerContent>) {
         if self.is_suppressing_paint_commands() {
             return;
         }
-        if !retained_layer_size_is_supported(rect.width, rect.height)
-            || !content.is_compositor_safe()
-        {
+        if !retained_layer_size_is_supported(rect.width, rect.height) || !content.is_compositor_safe() {
             let base = *self.current_transform();
             content.append_to_draw_list(self, base);
             return;
@@ -1101,12 +1042,7 @@ impl DrawList {
         });
     }
 
-    pub fn draw_svg(
-        &mut self,
-        scene: Arc<SvgScene>,
-        destination: Rect,
-        overrides: Arc<[SvgNodeStyleOverride]>,
-    ) {
+    pub fn draw_svg(&mut self, scene: Arc<SvgScene>, destination: Rect, overrides: Arc<[SvgNodeStyleOverride]>) {
         self.push_paint_command(DrawCommand::Svg {
             scene,
             destination,
@@ -1114,14 +1050,7 @@ impl DrawList {
         });
     }
 
-    pub fn draw_text(
-        &mut self,
-        position: Vec2d,
-        text: Arc<str>,
-        font_size: f32,
-        color: Color,
-        font_weight: u16,
-    ) {
+    pub fn draw_text(&mut self, position: Vec2d, text: Arc<str>, font_size: f32, color: Color, font_weight: u16) {
         self.draw_text_styled(
             position,
             text,
@@ -1251,22 +1180,8 @@ impl DrawList {
         });
     }
 
-    pub fn draw_rich_text(
-        &mut self,
-        position: Vec2d,
-        spans: Vec<RichTextSegment>,
-        font_size: f32,
-        color: Color,
-    ) {
-        self.draw_rich_text_with_overflow(
-            position,
-            spans,
-            font_size,
-            color,
-            None,
-            None,
-            TextOverflowMode::Clip,
-        );
+    pub fn draw_rich_text(&mut self, position: Vec2d, spans: Vec<RichTextSegment>, font_size: f32, color: Color) {
+        self.draw_rich_text_with_overflow(position, spans, font_size, color, None, None, TextOverflowMode::Clip);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1291,14 +1206,7 @@ impl DrawList {
         });
     }
 
-    pub fn draw_text_decoration(
-        &mut self,
-        rect: Rect,
-        color: Color,
-        style: u32,
-        thickness: f32,
-        period: f32,
-    ) {
+    pub fn draw_text_decoration(&mut self, rect: Rect, color: Color, style: u32, thickness: f32, period: f32) {
         self.push_paint_command(DrawCommand::DrawTextDecoration {
             rect,
             color,
@@ -1316,10 +1224,7 @@ impl DrawList {
     }
 
     pub fn push_clip_rounded(&mut self, rect: Rect, border_radius: [f32; 4]) {
-        self.commands.push(DrawCommand::PushClip {
-            rect,
-            border_radius,
-        });
+        self.commands.push(DrawCommand::PushClip { rect, border_radius });
     }
 
     pub fn pop_clip(&mut self) {
@@ -1337,8 +1242,7 @@ impl DrawList {
     /// Records the language subsequent text commands are written in — see
     /// [`DrawCommand::SetTextLanguage`].
     pub fn set_text_language(&mut self, language: Option<TextLanguage>) {
-        self.commands
-            .push(DrawCommand::SetTextLanguage { language });
+        self.commands.push(DrawCommand::SetTextLanguage { language });
     }
 
     pub fn restore_alpha(&mut self) {
@@ -1397,13 +1301,7 @@ impl DrawList {
         texture_id
     }
 
-    pub fn load_image_with_id(
-        &mut self,
-        texture_id: TextureId,
-        bytes: &[u8],
-        width: u32,
-        height: u32,
-    ) {
+    pub fn load_image_with_id(&mut self, texture_id: TextureId, bytes: &[u8], width: u32, height: u32) {
         // Explicit IDs can carry a new payload without changing dimensions;
         // publish a new serial so an eviction from an older submitted frame
         // cannot invalidate this upload.
@@ -1424,13 +1322,7 @@ impl DrawList {
         self.set_texture_size_internal(texture_id, width, height, false);
     }
 
-    fn set_texture_size_internal(
-        &mut self,
-        texture_id: TextureId,
-        width: u32,
-        height: u32,
-        force_new_serial: bool,
-    ) {
+    fn set_texture_size_internal(&mut self, texture_id: TextureId, width: u32, height: u32, force_new_serial: bool) {
         let registry_needs_update = match self.texture_registry.texture_state(texture_id) {
             Some((registry_width, registry_height, _, available)) => {
                 !available || registry_width != width || registry_height != height
@@ -1452,9 +1344,9 @@ impl DrawList {
             true
         };
         if update_registry {
-            let registry_serial =
-                self.texture_registry
-                    .record_size(texture_id, width, height, force_new_serial);
+            let registry_serial = self
+                .texture_registry
+                .record_size(texture_id, width, height, force_new_serial);
             if let Some(metadata) = self.texture_sizes.get_mut(&texture_id) {
                 metadata.registry_serial = registry_serial;
             }
@@ -1468,8 +1360,7 @@ impl DrawList {
         } else {
             self.texture_registry.remove_if_current(texture_id, None);
         }
-        self.commands
-            .push(DrawCommand::RemoveTexture { texture_id });
+        self.commands.push(DrawCommand::RemoveTexture { texture_id });
     }
 
     pub fn save(&mut self) {
@@ -1642,12 +1533,8 @@ impl DrawList {
     pub fn has_texture_id(&self, texture_id: TextureId) -> bool {
         self.commands.iter().any(|cmd| match cmd {
             DrawCommand::DrawImage { texture_id: id, .. } => *id == texture_id,
-            DrawCommand::DrawImageWithResource { resource, .. } => {
-                resource.texture_id() == texture_id
-            }
-            DrawCommand::RetainedLayer { content, .. } => {
-                content.texture_ids().contains(&texture_id)
-            }
+            DrawCommand::DrawImageWithResource { resource, .. } => resource.texture_id() == texture_id,
+            DrawCommand::RetainedLayer { content, .. } => content.texture_ids().contains(&texture_id),
             _ => false,
         })
     }
@@ -1699,9 +1586,7 @@ impl DrawList {
                 Some((_, _, serial, available)) if serial >= metadata.registry_serial => available,
                 Some(_) | None => metadata.available.load(Ordering::Acquire),
             },
-            None => self
-                .texture_registry
-                .is_texture_available_or_unknown(texture_id),
+            None => self.texture_registry.is_texture_available_or_unknown(texture_id),
         }
     }
 
@@ -1728,8 +1613,7 @@ impl DrawList {
         {
             metadata.available.store(false, Ordering::Release);
         }
-        self.texture_registry
-            .mark_evicted_if_current(texture_id, serial);
+        self.texture_registry.mark_evicted_if_current(texture_id, serial);
     }
 
     #[inline]
@@ -1754,9 +1638,7 @@ impl DrawList {
             self.texture_registry.retain_reference(texture_id);
         }
 
-        let Some((width, height, registry_serial, available)) =
-            self.texture_registry.texture_state(texture_id)
-        else {
+        let Some((width, height, registry_serial, available)) = self.texture_registry.texture_state(texture_id) else {
             return;
         };
         match self.texture_sizes.get_mut(&texture_id) {
@@ -1796,8 +1678,8 @@ impl Default for DrawList {
 
 #[cfg(test)]
 mod memory_tests {
-    use std::hint::black_box;
     use aimer_time::Instant;
+    use std::hint::black_box;
 
     use super::*;
     use crate::font::{FontFamily, FontStyle};
@@ -1831,13 +1713,7 @@ mod memory_tests {
     fn draw_list_stats_classify_recorded_work() {
         let mut list = DrawList::new();
 
-        list.draw_text(
-            Vec2d::new(0.0, 0.0),
-            Arc::from("stats"),
-            16.0,
-            Color::black(),
-            400,
-        );
+        list.draw_text(Vec2d::new(0.0, 0.0), Arc::from("stats"), 16.0, Color::black(), 400);
         list.load_image(&[1, 2, 3, 4], 1, 1);
         list.draw_image(Rect::new(0.0, 0.0, 1.0, 1.0), 7);
 
@@ -2241,9 +2117,7 @@ mod memory_tests {
             Color::transparent(),
         );
         let content = Arc::new(RetainedLayerContent::from_snapshot(
-            recorded
-                .retained_snapshot()
-                .expect("a plain rectangle can be retained"),
+            recorded.retained_snapshot().expect("a plain rectangle can be retained"),
         ));
 
         let mut frame = DrawList::new();
@@ -2288,10 +2162,7 @@ mod memory_tests {
         );
 
         assert!(content.is_compositor_safe());
-        assert_eq!(
-            content.padding(),
-            RetainedLayerPadding::new(2.0, 7.0, 6.0, 1.0)
-        );
+        assert_eq!(content.padding(), RetainedLayerPadding::new(2.0, 7.0, 6.0, 1.0));
 
         let layer_draw_list = content.to_draw_list();
         assert!(matches!(
@@ -2384,9 +2255,7 @@ mod memory_tests {
             Color::transparent(),
         );
         let plain_content = Arc::new(RetainedLayerContent::from_snapshot(
-            plain
-                .retained_snapshot()
-                .expect("plain commands should be retainable"),
+            plain.retained_snapshot().expect("plain commands should be retainable"),
         ));
         let mut oversized_frame = DrawList::new();
         oversized_frame.draw_retained_layer(
@@ -2409,8 +2278,7 @@ mod memory_tests {
 
     fn retained_image_bytes(list: &DrawList) -> usize {
         match list.commands().last() {
-            Some(DrawCommand::LoadImage { bytes, .. })
-            | Some(DrawCommand::LoadImageWithId { bytes, .. }) => {
+            Some(DrawCommand::LoadImage { bytes, .. }) | Some(DrawCommand::LoadImageWithId { bytes, .. }) => {
                 let bytes = black_box(bytes.as_slice());
                 bytes.len()
                     + bytes.first().copied().unwrap_or_default() as usize

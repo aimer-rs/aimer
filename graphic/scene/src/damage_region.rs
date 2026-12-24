@@ -21,12 +21,7 @@ pub struct DamageRect {
 impl DamageRect {
     #[inline]
     pub const fn new(x: u32, y: u32, width: u32, height: u32) -> Self {
-        Self {
-            x,
-            y,
-            width,
-            height,
-        }
+        Self { x, y, width, height }
     }
 
     #[inline]
@@ -119,8 +114,7 @@ impl DamageSet {
         }
 
         self.regions.push(merged);
-        self.regions
-            .sort_unstable_by_key(|region| (region.y, region.x));
+        self.regions.sort_unstable_by_key(|region| (region.y, region.x));
 
         if self.regions.len() > MAX_DAMAGE_REGIONS
             || self.covered_area() >= half_area(self.target_width, self.target_height)
@@ -210,10 +204,7 @@ mod tests {
         assert!(!damage.is_full());
         assert_eq!(
             damage.regions(),
-            &[
-                DamageRect::new(0, 0, 10, 5),
-                DamageRect::new(90, 70, 10, 10),
-            ]
+            &[DamageRect::new(0, 0, 10, 5), DamageRect::new(90, 70, 10, 10),]
         );
     }
 }

@@ -6,8 +6,8 @@ use aimer_rubick::Shared;
 
 pub use aimer_canvas::Canvas;
 pub use aimer_cupid::draw_cmd::{
-    CurrentBuildContext, DrawCommand, DrawCommandList, DrawList, DrawListSnapshot, Rect,
-    RenderFrame, RenderItem, RenderNodeId, RenderOp, RenderTree, RenderTreeError,
+    CurrentBuildContext, DrawCommand, DrawCommandList, DrawList, DrawListSnapshot, Rect, RenderFrame, RenderItem,
+    RenderNodeId, RenderOp, RenderTree, RenderTreeError,
 };
 
 /// Errors from the lab-only layout and event simulation layer.
@@ -16,10 +16,7 @@ pub enum V2RenderError {
     /// A core render-tree operation failed.
     RenderTree(RenderTreeError),
     /// The supplied child is not a direct child of the layout node.
-    InvalidLayoutChild {
-        parent: RenderNodeId,
-        child: RenderNodeId,
-    },
+    InvalidLayoutChild { parent: RenderNodeId, child: RenderNodeId },
     /// The number of child sizes did not match the multi-child layout.
     WrongLayoutChildCount { expected: usize, actual: usize },
     /// A stateful paint node is not a child of the supplied multi-child layout.
@@ -39,11 +36,7 @@ impl From<RenderTreeError> for V2RenderError {
 
 #[inline]
 fn rect_contains(rect: Rect, x: f32, y: f32) -> bool {
-    rect_is_valid(rect)
-        && x >= rect.x
-        && y >= rect.y
-        && x < rect.x + rect.width
-        && y < rect.y + rect.height
+    rect_is_valid(rect) && x >= rect.x && y >= rect.y && x < rect.x + rect.width && y < rect.y + rect.height
 }
 
 #[inline]
@@ -69,20 +62,12 @@ pub struct LayoutElement {
 
 impl LayoutElement {
     /// Creates a layout node for a direct child of `parent`.
-    pub fn new(
-        tree: RenderTree,
-        parent: RenderNodeId,
-        child: RenderNodeId,
-    ) -> Result<Self, V2RenderError> {
+    pub fn new(tree: RenderTree, parent: RenderNodeId, child: RenderNodeId) -> Result<Self, V2RenderError> {
         let _ = tree.parent_of(parent)?;
         if tree.parent_of(child)? != Some(parent) {
             return Err(V2RenderError::InvalidLayoutChild { parent, child });
         }
-        Ok(Self {
-            tree,
-            parent,
-            child,
-        })
+        Ok(Self { tree, parent, child })
     }
 
     /// Returns the layout owner's render-tree parent.
@@ -130,8 +115,7 @@ impl MultiChildLayoutElement {
         origin: (f32, f32),
         gap: f32,
     ) -> Result<Self, V2RenderError> {
-        if !rect_is_valid(Rect::new(origin.0, origin.1, 0.0, 0.0)) || !gap.is_finite() || gap < 0.0
-        {
+        if !rect_is_valid(Rect::new(origin.0, origin.1, 0.0, 0.0)) || !gap.is_finite() || gap < 0.0 {
             return Err(V2RenderError::RenderTree(RenderTreeError::InvalidBounds));
         }
         let children = children.into_iter().collect::<Vec<_>>();
@@ -315,9 +299,7 @@ impl<S: 'static> StatefulRenderElement<S> {
         resolve_sizes: impl FnOnce(&S) -> Vec<(f32, f32)>,
     ) -> Result<u64, V2RenderError> {
         if !layout.child_ids().contains(&self.element) {
-            return Err(V2RenderError::ElementNotInLayout {
-                element: self.element,
-            });
+            return Err(V2RenderError::ElementNotInLayout { element: self.element });
         }
         update(&mut self.state.borrow_mut());
         let sizes = {
@@ -372,22 +354,15 @@ impl CounterSimulation {
         record_fill(&tree, container_2, 680.0, 550.0, [27, 146, 126, 255])?;
         record_fill(&tree, container_3, 430.0, 340.0, [89, 10, 210, 255])?;
 
-        let counter_text =
-            StatefulRenderElement::new(tree.clone(), counter_text, 9, |count, canvas| {
-                canvas.draw_text(
-                    format!("Count: {count}"),
-                    [0.0, 32.0],
-                    28.0,
-                    [255, 255, 255, 255],
-                );
-            })?;
+        let counter_text = StatefulRenderElement::new(tree.clone(), counter_text, 9, |count, canvas| {
+            canvas.draw_text(format!("Count: {count}"), [0.0, 32.0], 28.0, [255, 255, 255, 255]);
+        })?;
         record_text(&tree, counter_suffix, " items", [255, 255, 255, 255])?;
         let event_hits = Shared::new(Cell::new(0));
         let event_hits_listener = event_hits.clone();
-        let counter_event =
-            ChildSizedEventElement::new(tree.clone(), counter_text.element_id(), move |_| {
-                event_hits_listener.set(event_hits_listener.get() + 1)
-            })?;
+        let counter_event = ChildSizedEventElement::new(tree.clone(), counter_text.element_id(), move |_| {
+            event_hits_listener.set(event_hits_listener.get() + 1)
+        })?;
 
         // Treat construction as the initial frame so the next update measures
         // only the stateful leaf's damage.
@@ -428,10 +403,7 @@ impl CounterSimulation {
     ///
     /// A hit increments the counter and returns its damage-aware render frame;
     /// a miss returns `None` without changing state or paint commands.
-    pub fn dispatch_pointer_down(
-        &mut self,
-        position: (f32, f32),
-    ) -> Result<Option<RenderFrame>, V2RenderError> {
+    pub fn dispatch_pointer_down(&mut self, position: (f32, f32)) -> Result<Option<RenderFrame>, V2RenderError> {
         if !self.counter_event.dispatch_pointer_down(position)? {
             return Ok(None);
         }
@@ -485,12 +457,7 @@ fn counter_text_width(count: u32) -> f32 {
     format!("Count: {count}").chars().count() as f32 * 14.0 + 16.0
 }
 
-fn record_text(
-    tree: &RenderTree,
-    element: RenderNodeId,
-    text: &str,
-    color: [u8; 4],
-) -> Result<(), V2RenderError> {
+fn record_text(tree: &RenderTree, element: RenderNodeId, text: &str, color: [u8; 4]) -> Result<(), V2RenderError> {
     let context = tree.context(element)?;
     let canvas = Canvas::of(&context);
     canvas.draw_text(text, [0.0, 32.0], 28.0, color);

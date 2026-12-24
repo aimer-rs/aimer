@@ -148,10 +148,7 @@ fn a_marked_node_without_exactly_two_children_is_ordinary() {
     record(&tree, host, vec![marker(params)]);
     record(&tree, only, vec![fill(Rect::new(0.0, 0.0, 40.0, 40.0))]);
 
-    assert_eq!(
-        steps(tree.render_all()),
-        vec![Step::Draw(host), Step::Draw(only)]
-    );
+    assert_eq!(steps(tree.render_all()), vec![Step::Draw(host), Step::Draw(only)]);
 
     let extra = tree.add_child(host, Rect::new(0.0, 0.0, 10.0, 10.0)).unwrap();
     let third = tree.add_child(host, Rect::new(0.0, 0.0, 10.0, 10.0)).unwrap();

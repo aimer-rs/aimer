@@ -1,5 +1,5 @@
-pub(crate) mod geometry;
 mod chunks;
+pub(crate) mod geometry;
 pub use chunks::{trigger_gc, with_chunking_min_bytes};
 
 use std::cell::RefCell;
@@ -17,8 +17,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use crate::emphasis::{Drawing, Mark, Run};
 use crate::paragraph::geometry::{
-    DecorationPaint, PreparedBackground, prepare_background_runs, prepare_decoration_paint,
-    vertical_span_is_visible,
+    DecorationPaint, PreparedBackground, prepare_background_runs, prepare_decoration_paint, vertical_span_is_visible,
 };
 use crate::text_span::{
     ResolvedTextSpan, adjusted_grapheme_advance, adjusted_width, ellipsize_first_line,
@@ -123,9 +122,7 @@ fn prepare_decorations(
             Some(PreparedDecoration {
                 fragment_index,
                 paint,
-                underline_center: fragment.baseline
-                    + fragment.descent.max(1.0 / device_scale) * 0.5
-                    + paint.offset,
+                underline_center: fragment.baseline + fragment.descent.max(1.0 / device_scale) * 0.5 + paint.offset,
                 line_through_center: fragment.baseline - fragment.ascent * 0.35 + paint.offset,
                 overline_center: fragment.baseline - fragment.ascent + paint.offset,
             })
@@ -176,9 +173,7 @@ pub(crate) fn decoration_is_shown(
     hovered_link: Option<&crate::TextSource>,
     on_hover_only: bool,
 ) -> bool {
-    !on_hover_only
-        || span.link.is_none()
-        || (hovered_link.is_some() && span.link.as_ref() == hovered_link)
+    !on_hover_only || span.link.is_none() || (hovered_link.is_some() && span.link.as_ref() == hovered_link)
 }
 
 /// A laid-out run of resolved spans with a one-entry layout cache.
@@ -251,11 +246,7 @@ fn centered_line_baseline(top: f32, ascent: f32, descent: f32, height: f32) -> f
 impl Paragraph {
     /// Creates a paragraph over already resolved spans.
     #[inline]
-    pub fn new(
-        spans: Vec<ResolvedTextSpan>,
-        text_align: TextAlign,
-        overflow: TextOverflow,
-    ) -> Self {
+    pub fn new(spans: Vec<ResolvedTextSpan>, text_align: TextAlign, overflow: TextOverflow) -> Self {
         Self::with_layout(spans, text_align, overflow, LineHeight::default(), 0.0)
     }
 
@@ -306,9 +297,7 @@ impl Paragraph {
                 style.letter_spacing.is_finite()
                     && style.word_spacing.is_finite()
                     && style.text_shadow.is_none_or(|shadow| {
-                        shadow.offset_x.is_finite()
-                            && shadow.offset_y.is_finite()
-                            && shadow.blur.is_finite()
+                        shadow.offset_x.is_finite() && shadow.offset_y.is_finite() && shadow.blur.is_finite()
                     })
             })
     }
@@ -351,10 +340,7 @@ impl Paragraph {
         facts
     }
 
-    pub(crate) fn paint_outsets(
-        &self,
-        layout: &PreparedLayout,
-    ) -> [f32; 4] {
+    pub(crate) fn paint_outsets(&self, layout: &PreparedLayout) -> [f32; 4] {
         let mut min_x = 0.0_f32;
         let mut min_y = 0.0_f32;
         let mut max_x = layout.size.width;
@@ -364,11 +350,7 @@ impl Paragraph {
             let style = self.spans[fragment.span_index].style;
             let mut left = fragment.x;
             let mut right = fragment.x + fragment.width;
-            if style.font_style == FontStyle::Italic
-                || style
-                    .text_decoration
-                    .line
-                    .contains(TextDecorationLine::ITALIC)
+            if style.font_style == FontStyle::Italic || style.text_decoration.line.contains(TextDecorationLine::ITALIC)
             {
                 let overhang = style.font_size.max(1) as f32 * 0.5;
                 left -= overhang;
@@ -398,12 +380,9 @@ impl Paragraph {
             let fragment = &layout.fragments[decoration.fragment_index];
             let paint = decoration.paint;
             let centers = [
-                (paint.lines.contains(TextDecorationLine::UNDERLINE))
-                    .then_some(decoration.underline_center),
-                (paint.lines.contains(TextDecorationLine::LINE_THROUGH))
-                    .then_some(decoration.line_through_center),
-                (paint.lines.contains(TextDecorationLine::OVERLINE))
-                    .then_some(decoration.overline_center),
+                (paint.lines.contains(TextDecorationLine::UNDERLINE)).then_some(decoration.underline_center),
+                (paint.lines.contains(TextDecorationLine::LINE_THROUGH)).then_some(decoration.line_through_center),
+                (paint.lines.contains(TextDecorationLine::OVERLINE)).then_some(decoration.overline_center),
             ];
             for center in centers.into_iter().flatten() {
                 let top = center - paint.band_height * 0.5;
@@ -430,8 +409,7 @@ impl Paragraph {
     ) {
         for background in &layout.backgrounds {
             let (red, green, blue, alpha) = background.color.to_rgba();
-            let (x, y, width, height) =
-                background.logical_bounds(origin_offset.x, origin_offset.y);
+            let (x, y, width, height) = background.logical_bounds(origin_offset.x, origin_offset.y);
             let rect = aimer_cupid::utilities::Rect::new(x, y, width, height);
             let color = [red, green, blue, alpha];
             if background.radius > 0.0 || background.border_width > 0.0 {
@@ -465,9 +443,7 @@ impl Paragraph {
     }
 
     /// The controllers of the emphases this paragraph draws, in span order.
-    pub(crate) fn emphasis_controllers(
-        &self,
-    ) -> impl Iterator<Item = &aimer_animation::AnimationController> {
+    pub(crate) fn emphasis_controllers(&self) -> impl Iterator<Item = &aimer_animation::AnimationController> {
         self.spans
             .iter()
             .filter_map(|span| span.emphasis.as_ref().map(|emphasis| &emphasis.controller))
@@ -487,12 +463,7 @@ impl Paragraph {
                 .filter(|fragment| self.spans[fragment.span_index].emphasis.is_some())
                 .map(|fragment| {
                     let top = fragment.baseline - fragment.ascent;
-                    [
-                        fragment.x,
-                        top,
-                        fragment.x + fragment.width,
-                        top + fragment.height,
-                    ]
+                    [fragment.x, top, fragment.x + fragment.width, top + fragment.height]
                 }),
         );
         let mut drawings: Vec<Drawing> = marks
@@ -512,10 +483,7 @@ impl Paragraph {
             }
             // The shape whose lines this text is on.
             let baseline = fragment.baseline;
-            let Some(drawing) = drawings
-                .iter_mut()
-                .find(|drawing| baseline <= drawing.mark.bounds[3])
-            else {
+            let Some(drawing) = drawings.iter_mut().find(|drawing| baseline <= drawing.mark.bounds[3]) else {
                 continue;
             };
             let style = span.style;
@@ -566,10 +534,7 @@ impl Paragraph {
             let style = span.style;
             let color = display_color(span, hovered_link, link_hover_color);
             let italic = style.font_style == FontStyle::Italic
-                || style
-                    .text_decoration
-                    .line
-                    .contains(TextDecorationLine::ITALIC);
+                || style.text_decoration.line.contains(TextDecorationLine::ITALIC);
             let shadow = style.text_shadow.and_then(|shadow| {
                 if shadow.color.as_u32() >> 24 == 0 {
                     return None;
@@ -638,12 +603,11 @@ impl Paragraph {
             let paint = decoration.paint;
             // Exclude trailing letter spacing after the last glyph (e.g. an inlay hint gap
             // appended to the final character of an underlined identifier).
-            let trailing_spacing =
-                if span.style.letter_spacing.is_finite() && span.style.letter_spacing > 0.0 {
-                    span.style.letter_spacing
-                } else {
-                    0.0
-                };
+            let trailing_spacing = if span.style.letter_spacing.is_finite() && span.style.letter_spacing > 0.0 {
+                span.style.letter_spacing
+            } else {
+                0.0
+            };
             let decoration_width = (fragment.width - trailing_spacing).max(0.0);
             let draw_decoration = |center_y: f32| {
                 canvas.draw_text_decoration(
@@ -678,11 +642,7 @@ impl Paragraph {
         mut visit: impl FnMut(&crate::TextSource, &PreparedFragment),
     ) {
         for fragment in &layout.fragments {
-            if !vertical_span_is_visible(
-                fragment.baseline - fragment.ascent,
-                fragment.height,
-                visible_rect,
-            ) {
+            if !vertical_span_is_visible(fragment.baseline - fragment.ascent, fragment.height, visible_rect) {
                 continue;
             }
             if let Some(target) = self.spans[fragment.span_index].link.as_ref() {
@@ -702,10 +662,7 @@ impl Paragraph {
         layout.fragments.iter().find_map(|fragment| {
             let target = self.spans[fragment.span_index].link.as_ref()?;
             let top = fragment.baseline - fragment.ascent;
-            (fragment.x <= x
-                && x <= fragment.x + fragment.width
-                && top <= y
-                && y <= top + fragment.height)
+            (fragment.x <= x && x <= fragment.x + fragment.width && top <= y && y <= top + fragment.height)
                 .then(|| target.clone())
         })
     }
@@ -767,11 +724,7 @@ impl Paragraph {
         self.prepare_for_paint(ctx)
     }
 
-    fn prepare_with_graphemes(
-        &self,
-        ctx: &BuildContext,
-        include_graphemes: bool,
-    ) -> Rc<PreparedLayout> {
+    fn prepare_with_graphemes(&self, ctx: &BuildContext, include_graphemes: bool) -> Rc<PreparedLayout> {
         let width = self.wrap_width(ctx);
         let key = PreparedLayoutKey {
             width_bits: width.to_bits(),
@@ -857,11 +810,7 @@ impl Paragraph {
             ParagraphMetrics, TextCluster, TextInteractionLayout, TextLine, TextWritingMode,
         };
 
-        let text = self
-            .spans
-            .iter()
-            .map(|span| span.text.as_ref())
-            .collect::<String>();
+        let text = self.spans.iter().map(|span| span.text.as_ref()).collect::<String>();
         let baseline_for_line = |line: usize| {
             centered_line_baseline(
                 line_top[line],
@@ -897,15 +846,11 @@ impl Paragraph {
             if fragment.text.is_empty() {
                 continue;
             }
-            while grapheme_cursor < graphemes.len()
-                && graphemes[grapheme_cursor].fragment_index < fragment_index
-            {
+            while grapheme_cursor < graphemes.len() && graphemes[grapheme_cursor].fragment_index < fragment_index {
                 grapheme_cursor += 1;
             }
             let grapheme_start = grapheme_cursor;
-            while grapheme_cursor < graphemes.len()
-                && graphemes[grapheme_cursor].fragment_index == fragment_index
-            {
+            while grapheme_cursor < graphemes.len() && graphemes[grapheme_cursor].fragment_index == fragment_index {
                 grapheme_cursor += 1;
             }
             let fragment_graphemes = &graphemes[grapheme_start..grapheme_cursor];
@@ -962,9 +907,7 @@ impl Paragraph {
 
             let mut mapped_cluster = false;
             for cluster in &fragment_layout.clusters {
-                let Some(source_range) =
-                    source_range_for_rendered_range(fragment, &cluster.text_range)
-                else {
+                let Some(source_range) = source_range_for_rendered_range(fragment, &cluster.text_range) else {
                     continue;
                 };
                 if source_range.start == source_range.end {
@@ -1017,11 +960,7 @@ impl Paragraph {
             record_text_end(&mut text_end, cluster);
         }
         for line_break in line_breaks {
-            let x = text_end
-                .get(line_break.line)
-                .copied()
-                .flatten()
-                .unwrap_or(line_break.x);
+            let x = text_end.get(line_break.line).copied().flatten().unwrap_or(line_break.x);
             let before = clusters.len();
             push_composed_cluster(
                 &mut clusters,
@@ -1063,16 +1002,12 @@ impl Paragraph {
         let mut previous_end = 0;
         let lines = (0..line_count)
             .map(|line| {
-                let text_range = line_ranges[line]
-                    .take()
-                    .unwrap_or(previous_end..previous_end);
+                let text_range = line_ranges[line].take().unwrap_or(previous_end..previous_end);
                 previous_end = text_range.end;
                 let ascent_for_line = line_ascent.get(line).copied().unwrap_or(0.0);
                 let descent_for_line = line_descent.get(line).copied().unwrap_or(0.0);
-                let line_box_gap = (line_heights.get(line).copied().unwrap_or(0.0)
-                    - ascent_for_line
-                    - descent_for_line)
-                    .max(0.0);
+                let line_box_gap =
+                    (line_heights.get(line).copied().unwrap_or(0.0) - ascent_for_line - descent_for_line).max(0.0);
                 TextLine {
                     text_range,
                     glyph_range: 0..0,
@@ -1164,21 +1099,16 @@ impl Paragraph {
         } else {
             &self.spans
         };
-        let mut layout = layout_resolved_spans_with_indent(
-            spans,
-            wrap_width,
-            first_line_indent,
-            |text, style| {
-                let font_size = style.font_size.max(1) as f32;
-                ctx.canvas.measure_text_styled(
-                    text,
-                    font_size,
-                    style.font_family,
-                    style.font_style,
-                    style.font_weight.numeric(),
-                )
-            },
-        );
+        let mut layout = layout_resolved_spans_with_indent(spans, wrap_width, first_line_indent, |text, style| {
+            let font_size = style.font_size.max(1) as f32;
+            ctx.canvas.measure_text_styled(
+                text,
+                font_size,
+                style.font_family,
+                style.font_style,
+                style.font_weight.numeric(),
+            )
+        });
         if matches!(self.overflow, TextOverflow::Ellipsis) {
             ellipsize_first_line(&mut layout, spans, wrap_width, |text, style| {
                 adjusted_width(text, style, &mut |text, style| {
@@ -1204,8 +1134,7 @@ impl Paragraph {
                 // rest of its height below it, so it raises the line instead of
                 // being measured as text.
                 line_ascent[fragment.line] = line_ascent[fragment.line].max(inline_box.baseline);
-                line_descent[fragment.line] =
-                    line_descent[fragment.line].max(inline_box.height - inline_box.baseline);
+                line_descent[fragment.line] = line_descent[fragment.line].max(inline_box.height - inline_box.baseline);
                 line_width[fragment.line] = line_width[fragment.line].max(fragment.x + fragment.width);
                 continue;
             }
@@ -1221,8 +1150,7 @@ impl Paragraph {
             line_ascent[fragment.line] = line_ascent[fragment.line].max(metrics.ascent);
             line_descent[fragment.line] = line_descent[fragment.line].max(-metrics.descent);
             line_gap[fragment.line] = line_gap[fragment.line].max(metrics.line_gap);
-            line_font_size[fragment.line] =
-                line_font_size[fragment.line].max(style.font_size.max(1) as f32);
+            line_font_size[fragment.line] = line_font_size[fragment.line].max(style.font_size.max(1) as f32);
             line_width[fragment.line] = line_width[fragment.line].max(fragment.x + fragment.width);
         }
         for line_break in &layout.line_breaks {
@@ -1369,9 +1297,7 @@ impl Paragraph {
 
     fn line_offset(&self, width: f32, line_width: f32) -> f32 {
         match self.text_align {
-            TextAlign::TopCenter | TextAlign::MidCenter | TextAlign::BotCenter => {
-                (width - line_width) / 2.0
-            }
+            TextAlign::TopCenter | TextAlign::MidCenter | TextAlign::BotCenter => (width - line_width) / 2.0,
             TextAlign::TopRight | TextAlign::MidRight | TextAlign::BotRight => width - line_width,
             _ => 0.0,
         }
@@ -1399,12 +1325,8 @@ impl Paragraph {
             let mut x = fragment.x;
             let rendered_graphemes = fragment.text.graphemes(true).collect::<Vec<_>>();
             for (index, (offset, grapheme)) in fragment.text.grapheme_indices(true).enumerate() {
-                let width = adjusted_grapheme_advance(
-                    grapheme,
-                    &style,
-                    index,
-                    rendered_graphemes.len(),
-                    &mut |text, style| {
+                let width =
+                    adjusted_grapheme_advance(grapheme, &style, index, rendered_graphemes.len(), &mut |text, style| {
                         ctx.canvas.measure_text_styled(
                             text,
                             font_size,
@@ -1412,8 +1334,7 @@ impl Paragraph {
                             style.font_style,
                             style.font_weight.numeric(),
                         )
-                    },
-                );
+                    });
                 paint_runs[fragment_index].push(PreparedTextRun {
                     rendered_range: offset..offset + grapheme.len(),
                     x,
@@ -1444,10 +1365,7 @@ impl Paragraph {
     }
 }
 
-fn source_range_for_rendered_range(
-    fragment: &PreparedFragment,
-    rendered_range: &Range<usize>,
-) -> Option<Range<usize>> {
+fn source_range_for_rendered_range(fragment: &PreparedFragment, rendered_range: &Range<usize>) -> Option<Range<usize>> {
     if rendered_range.start >= rendered_range.end {
         return None;
     }
@@ -1510,11 +1428,7 @@ fn push_composed_cluster(
     }
 }
 
-fn merge_line_source_range(
-    line_ranges: &mut [Option<Range<usize>>],
-    line: usize,
-    source_range: &Range<usize>,
-) {
+fn merge_line_source_range(line_ranges: &mut [Option<Range<usize>>], line: usize, source_range: &Range<usize>) {
     let Some(line_range) = line_ranges.get_mut(line) else {
         return;
     };
@@ -1530,9 +1444,7 @@ fn merge_line_source_range(
 mod tests {
     use std::rc::Rc;
 
-    use aimer_style::{
-        LineHeight, TextDecoration, TextDecorationLine, TextDecorationStyle, TextStyle,
-    };
+    use aimer_style::{LineHeight, TextDecoration, TextDecorationLine, TextDecorationStyle, TextStyle};
     use aimer_widget::base::{BuildContext, Color};
 
     use super::{Paragraph, PreparedLayoutKey, decoration_is_shown, display_color};
@@ -1551,8 +1463,14 @@ mod tests {
         assert!(key(true).answers(&key(false)), "the boxes only add to the layout");
         assert!(key(false).answers(&key(false)));
         assert!(!key(false).answers(&key(true)), "the boxes are missing");
-        assert!(!key(true).answers(&PreparedLayoutKey { width_bits: 90f32.to_bits(), ..key(true) }));
-        assert!(!key(true).answers(&PreparedLayoutKey { layout_generation: 8, ..key(true) }));
+        assert!(!key(true).answers(&PreparedLayoutKey {
+            width_bits: 90f32.to_bits(),
+            ..key(true)
+        }));
+        assert!(!key(true).answers(&PreparedLayoutKey {
+            layout_generation: 8,
+            ..key(true)
+        }));
     }
 
     #[test]
@@ -1571,10 +1489,16 @@ mod tests {
             assert!(decoration_is_shown(span, Some(&hovered), false));
         }
         // With it, the decoration of a link waits for the pointer, and only for that link: another link, and what is not a link, keep theirs.
-        assert!(!decoration_is_shown(&linked, None, true), "the pointer is not on a link");
+        assert!(
+            !decoration_is_shown(&linked, None, true),
+            "the pointer is not on a link"
+        );
         assert!(decoration_is_shown(&linked, Some(&hovered), true), "it is on this one");
         assert!(!decoration_is_shown(&elsewhere, Some(&hovered), true), "and on another");
-        assert!(decoration_is_shown(&plain, None, true), "an underline of words that are no link is theirs");
+        assert!(
+            decoration_is_shown(&plain, None, true),
+            "an underline of words that are no link is theirs"
+        );
         assert!(decoration_is_shown(&plain, Some(&hovered), true));
     }
 
@@ -1596,18 +1520,12 @@ mod tests {
         };
         let plain = ResolvedTextSpan::plain(Rc::from(" docs"), TextStyle::default());
 
-        assert_eq!(
-            display_color(&linked, Some(&hovered), Some(hover_color)),
-            hover_color
-        );
+        assert_eq!(display_color(&linked, Some(&hovered), Some(hover_color)), hover_color);
         assert_eq!(
             display_color(&plain, Some(&hovered), Some(hover_color)),
             plain.style.color
         );
-        assert_eq!(
-            display_color(&plain, None, Some(hover_color)),
-            plain.style.color
-        );
+        assert_eq!(display_color(&plain, None, Some(hover_color)), plain.style.color);
     }
 
     #[test]
@@ -1648,9 +1566,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -1687,17 +1603,10 @@ mod tests {
         assert_eq!(first.decorations.len(), 2);
         assert_eq!(first.decorations[0].fragment_index, 0);
         assert_eq!(first.decorations[1].fragment_index, 1);
-        assert_eq!(
-            first.decorations[0].paint.style,
-            TextDecorationStyle::Dashed
-        );
+        assert_eq!(first.decorations[0].paint.style, TextDecorationStyle::Dashed);
         assert_eq!(first.decorations[0].paint.thickness, 2.0);
         assert_eq!(first.decorations[0].paint.offset, 1.0);
-        assert!(
-            (first.decorations[1].underline_center - first.decorations[0].underline_center - 40.0)
-                .abs()
-                < 0.001
-        );
+        assert!((first.decorations[1].underline_center - first.decorations[0].underline_center - 40.0).abs() < 0.001);
     }
 
     /// A windowed list corrects the extent it reported every time a row it had
@@ -1716,9 +1625,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -1767,9 +1674,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -1787,8 +1692,7 @@ mod tests {
             vec![ResolvedTextSpan {
                 emphasis: None,
                 text: crate::TextSource::from("link"),
-                style: TextStyle::new()
-                    .text_decoration(TextDecoration::new().line(TextDecorationLine::UNDERLINE)),
+                style: TextStyle::new().text_decoration(TextDecoration::new().line(TextDecorationLine::UNDERLINE)),
                 link: Some(target.clone()),
                 inline_box: None,
                 background_radius: None,
@@ -1877,9 +1781,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -1925,9 +1827,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -1942,15 +1842,10 @@ mod tests {
         );
         let paragraph = Paragraph::with_layout(
             vec![
-                ResolvedTextSpan::plain(
-                    Rc::from("ab "),
-                    TextStyle::new().font_size(16).letter_spacing(1.0),
-                ),
+                ResolvedTextSpan::plain(Rc::from("ab "), TextStyle::new().font_size(16).letter_spacing(1.0)),
                 ResolvedTextSpan::plain(
                     Rc::from("ß"),
-                    TextStyle::new()
-                        .font_size(16)
-                        .text_transform(TextTransform::Uppercase),
+                    TextStyle::new().font_size(16).text_transform(TextTransform::Uppercase),
                 ),
             ],
             TextAlign::TopCenter,
@@ -1977,15 +1872,13 @@ mod tests {
                     .get(cluster.line_index)
                     .is_some_and(|line| cluster.start_y == line.baseline)
         }));
-        assert!(interaction.clusters.iter().any(|cluster| {
-            cluster.text_range == (0..1) && cluster.height == layout.line_heights[0]
-        }));
         assert!(
             interaction
                 .clusters
                 .iter()
-                .any(|cluster| cluster.text_range == (3..5))
+                .any(|cluster| { cluster.text_range == (0..1) && cluster.height == layout.line_heights[0] })
         );
+        assert!(interaction.clusters.iter().any(|cluster| cluster.text_range == (3..5)));
         assert!(
             interaction
                 .clusters
@@ -2012,9 +1905,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -2069,9 +1960,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -2138,9 +2027,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -2179,9 +2066,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -2196,10 +2081,7 @@ mod tests {
         );
         let paragraph = Paragraph::new(
             vec![
-                ResolvedTextSpan::plain(
-                    Rc::from("plain rich span"),
-                    TextStyle::new().font_size(16),
-                ),
+                ResolvedTextSpan::plain(Rc::from("plain rich span"), TextStyle::new().font_size(16)),
                 ResolvedTextSpan::plain(
                     Rc::from(" with emphasis"),
                     TextStyle::new()
@@ -2236,9 +2118,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -2270,11 +2150,7 @@ mod tests {
         for boxes in layout.graphemes.windows(2) {
             assert!((boxes[0].x + boxes[0].width - boxes[1].x).abs() < 0.01);
         }
-        let measured = layout
-            .graphemes
-            .iter()
-            .map(|grapheme| grapheme.width)
-            .sum::<f32>();
+        let measured = layout.graphemes.iter().map(|grapheme| grapheme.width).sum::<f32>();
         assert!((measured - fragment.width).abs() < 1.0);
     }
 
@@ -2298,7 +2174,10 @@ mod tests {
             let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
             let context = BuildContext::new(
                 canvas,
-                ResolvedSize { width: 400.0, height: 200.0 },
+                ResolvedSize {
+                    width: 400.0,
+                    height: 200.0,
+                },
                 scale,
                 Vec2d::default(),
                 Vec2d::default(),
@@ -2327,10 +2206,15 @@ mod tests {
             with_context(1.0, |context| {
                 let natural = paragraph(vec![text("abcd")]).prepare(context).line_heights[0];
 
-                let layout = paragraph(vec![text("ab"), boxed("XYZ", InlineBox::new(20.0, 40.0)), text("cd")]).prepare(context);
+                let layout =
+                    paragraph(vec![text("ab"), boxed("XYZ", InlineBox::new(20.0, 40.0)), text("cd")]).prepare(context);
 
                 assert_eq!(layout.line_heights.len(), 1);
-                assert!(layout.line_heights[0] >= 40.0, "the line is as tall as the box: {}", layout.line_heights[0]);
+                assert!(
+                    layout.line_heights[0] >= 40.0,
+                    "the line is as tall as the box: {}",
+                    layout.line_heights[0]
+                );
                 assert!(layout.line_heights[0] > natural + 10.0);
                 assert_eq!(layout.size.height, layout.line_heights[0]);
             });
@@ -2339,7 +2223,8 @@ mod tests {
         #[test]
         fn the_box_takes_its_width_in_the_line_and_draws_no_text() {
             with_context(1.0, |context| {
-                let layout = paragraph(vec![text("ab"), boxed("XYZ", InlineBox::new(20.0, 40.0)), text("cd")]).prepare(context);
+                let layout =
+                    paragraph(vec![text("ab"), boxed("XYZ", InlineBox::new(20.0, 40.0)), text("cd")]).prepare(context);
 
                 let (before, boxed, after) = (&layout.fragments[0], &layout.fragments[1], &layout.fragments[2]);
                 assert!(boxed.text.is_empty(), "the source of a box is not painted");
@@ -2354,7 +2239,11 @@ mod tests {
             with_context(1.0, |context| {
                 let layout = paragraph(vec![text("ab"), boxed("XYZ", InlineBox::new(20.0, 40.0))]).prepare(context);
 
-                assert!(layout.fragments[0].baseline >= 40.0 - 0.01, "the text baseline is below the box top: {}", layout.fragments[0].baseline);
+                assert!(
+                    layout.fragments[0].baseline >= 40.0 - 0.01,
+                    "the text baseline is below the box top: {}",
+                    layout.fragments[0].baseline
+                );
             });
         }
 
@@ -2362,12 +2251,22 @@ mod tests {
         fn a_baseline_offset_lets_the_box_hang_below_the_text() {
             with_context(1.0, |context| {
                 // 40 tall, 30 above the baseline and 10 below it.
-                let layout = paragraph(vec![text("ab"), boxed("XYZ", InlineBox::new(20.0, 40.0).baseline(30.0))]).prepare(context);
+                let layout = paragraph(vec![
+                    text("ab"),
+                    boxed("XYZ", InlineBox::new(20.0, 40.0).baseline(30.0)),
+                ])
+                .prepare(context);
 
                 let baseline = layout.fragments[0].baseline;
                 assert!((baseline - 30.0).abs() < 0.5 || baseline > 30.0, "{baseline}");
-                assert!(layout.line_heights[0] >= 40.0 - 0.01, "30 above and 10 below the baseline is at least 40");
-                assert!(layout.line_heights[0] < 40.0 + 12.0, "and no taller than the text's own descent allows");
+                assert!(
+                    layout.line_heights[0] >= 40.0 - 0.01,
+                    "30 above and 10 below the baseline is at least 40"
+                );
+                assert!(
+                    layout.line_heights[0] < 40.0 + 12.0,
+                    "and no taller than the text's own descent allows"
+                );
             });
         }
 
@@ -2401,7 +2300,10 @@ mod tests {
         #[test]
         fn a_box_the_line_cannot_hold_moves_to_the_next_line_whole() {
             with_context(1.0, |context| {
-                let mut spans = vec![text("some words to fill the line "), boxed("XYZ", InlineBox::new(390.0, 30.0))];
+                let mut spans = vec![
+                    text("some words to fill the line "),
+                    boxed("XYZ", InlineBox::new(390.0, 30.0)),
+                ];
                 spans.push(text("end"));
                 let layout = paragraph(spans).prepare(context);
 
@@ -2415,26 +2317,38 @@ mod tests {
         #[test]
         fn the_interaction_layout_covers_a_box_with_one_cluster() {
             with_context(1.0, |context| {
-                let layout = paragraph(vec![text("ab"), boxed("XYZ", InlineBox::new(20.0, 40.0)), text("cd")]).prepare(context);
+                let layout =
+                    paragraph(vec![text("ab"), boxed("XYZ", InlineBox::new(20.0, 40.0)), text("cd")]).prepare(context);
                 let interaction = layout.aimer_interaction.as_ref().expect("the paragraph is interactive");
                 let boxed = &layout.fragments[1];
 
-                let cluster = interaction.clusters.iter().find(|cluster| cluster.text_range == (2..5)).expect("one cluster for the whole box");
+                let cluster = interaction
+                    .clusters
+                    .iter()
+                    .find(|cluster| cluster.text_range == (2..5))
+                    .expect("one cluster for the whole box");
                 assert!((cluster.start_x - boxed.x).abs() < 0.01 && (cluster.end_x - (boxed.x + 20.0)).abs() < 0.01);
                 assert_eq!(interaction.text, "abXYZcd");
 
-                let start = interaction.caret_geometry(2).expect("the caret can stand before the box");
+                let start = interaction
+                    .caret_geometry(2)
+                    .expect("the caret can stand before the box");
                 let end = interaction.caret_geometry(5).expect("and after it");
                 assert!((start.x - boxed.x).abs() < 0.01);
                 assert!((end.x - (boxed.x + 20.0)).abs() < 0.01);
-                assert_eq!(interaction.caret_geometry(3).map(|caret| caret.offset), None, "but not inside it");
+                assert_eq!(
+                    interaction.caret_geometry(3).map(|caret| caret.offset),
+                    None,
+                    "but not inside it"
+                );
             });
         }
 
         #[test]
         fn a_click_on_a_box_lands_on_the_nearer_end() {
             with_context(1.0, |context| {
-                let layout = paragraph(vec![text("ab"), boxed("XYZ", InlineBox::new(20.0, 40.0)), text("cd")]).prepare(context);
+                let layout =
+                    paragraph(vec![text("ab"), boxed("XYZ", InlineBox::new(20.0, 40.0)), text("cd")]).prepare(context);
                 let interaction = layout.aimer_interaction.as_ref().unwrap();
                 let boxed = &layout.fragments[1];
                 let y = interaction.lines[0].baseline - 4.0;
@@ -2460,7 +2374,8 @@ mod tests {
         #[test]
         fn unusable_numbers_are_repaired() {
             with_context(1.0, |context| {
-                let layout = paragraph(vec![text("a"), boxed("X", InlineBox::new(f32::NAN, -5.0)), text("b")]).prepare(context);
+                let layout =
+                    paragraph(vec![text("a"), boxed("X", InlineBox::new(f32::NAN, -5.0)), text("b")]).prepare(context);
 
                 assert_eq!(layout.fragments[1].width, 0.0);
                 assert!(layout.size.height.is_finite() && layout.size.height > 0.0);
@@ -2494,9 +2409,7 @@ mod tests {
                     use aimer_cupid::utilities::Rect;
 
                     let tree = RenderTree::new();
-                    let root = tree
-                        .add_root(Rect::new(0.0, 0.0, 400.0, 100.0))
-                        .expect("root node");
+                    let root = tree.add_root(Rect::new(0.0, 0.0, 400.0, 100.0)).expect("root node");
                     let retained = tree.context(root).expect("root context");
                     context.with_local_v2_paint_context(retained, |ctx| {
                         let canvas = super::super::Canvas::of(ctx);
@@ -2515,9 +2428,7 @@ mod tests {
                         .commands
                         .iter()
                         .filter_map(|cmd| match cmd {
-                            DrawCommand::DrawText { position, .. } => {
-                                Some(position.x.round())
-                            }
+                            DrawCommand::DrawText { position, .. } => Some(position.x.round()),
                             _ => None,
                         })
                         .collect()

@@ -246,10 +246,7 @@ impl AutoScrollPolicy {
 
     /// Sets the maximum absolute delta on either axis for one tick.
     #[inline]
-    pub fn with_max_delta_per_tick(
-        mut self,
-        max_delta_per_tick: f32,
-    ) -> Result<Self, AutoScrollPolicyError> {
+    pub fn with_max_delta_per_tick(mut self, max_delta_per_tick: f32) -> Result<Self, AutoScrollPolicyError> {
         if !max_delta_per_tick.is_finite() || max_delta_per_tick <= 0.0 {
             return Err(AutoScrollPolicyError::InvalidMaxDelta);
         }
@@ -259,10 +256,7 @@ impl AutoScrollPolicy {
 
     /// Sets the largest elapsed interval a tick may integrate.
     #[inline]
-    pub fn with_max_frame_interval(
-        mut self,
-        max_frame_interval: Duration,
-    ) -> Result<Self, AutoScrollPolicyError> {
+    pub fn with_max_frame_interval(mut self, max_frame_interval: Duration) -> Result<Self, AutoScrollPolicyError> {
         if max_frame_interval.is_zero() {
             return Err(AutoScrollPolicyError::InvalidFrameInterval);
         }
@@ -298,12 +292,7 @@ impl AutoScrollPolicy {
     ///
     /// `elapsed` is supplied by the caller instead of read from a global clock,
     /// which keeps this seam deterministic in unit and integration tests.
-    pub fn step(
-        self,
-        pointer: Vec2d,
-        viewport: ScrollViewport,
-        elapsed: Duration,
-    ) -> AutoScrollStep {
+    pub fn step(self, pointer: Vec2d, viewport: ScrollViewport, elapsed: Duration) -> AutoScrollStep {
         let (velocity, edges) = self.velocity_with_edges(pointer, viewport);
         if edges.is_empty() || elapsed.is_zero() {
             return AutoScrollStep {
@@ -322,18 +311,10 @@ impl AutoScrollPolicy {
         delta.x = delta.x.clamp(-offset.x, viewport.max_offset.x - offset.x);
         delta.y = delta.y.clamp(-offset.y, viewport.max_offset.y - offset.y);
 
-        AutoScrollStep {
-            velocity,
-            delta,
-            edges,
-        }
+        AutoScrollStep { velocity, delta, edges }
     }
 
-    fn velocity_with_edges(
-        self,
-        pointer: Vec2d,
-        viewport: ScrollViewport,
-    ) -> (Vec2d, AutoScrollEdges) {
+    fn velocity_with_edges(self, pointer: Vec2d, viewport: ScrollViewport) -> (Vec2d, AutoScrollEdges) {
         if !viewport.is_valid()
             || !pointer.x.is_finite()
             || !pointer.y.is_finite()
@@ -416,12 +397,7 @@ impl AutoScroller {
     /// The first tick only establishes a baseline. A backwards clock jump is
     /// treated the same way and re-baselines without requesting a catch-up
     /// scroll. This makes cancellation, tab suspension, and test clocks safe.
-    pub fn tick_at<T: ScrollTarget + ?Sized>(
-        &mut self,
-        now: Duration,
-        pointer: Vec2d,
-        target: &T,
-    ) -> AutoScrollStep {
+    pub fn tick_at<T: ScrollTarget + ?Sized>(&mut self, now: Duration, pointer: Vec2d, target: &T) -> AutoScrollStep {
         let Some(previous) = self.last_tick.replace(now) else {
             return AutoScrollStep::idle();
         };
@@ -522,10 +498,7 @@ mod tests {
         ScrollViewport::new(
             Vec2d { x: 10.0, y: 20.0 },
             Vec2d { x: 300.0, y: 200.0 },
-            Vec2d {
-                x: 0.0,
-                y: offset_y,
-            },
+            Vec2d { x: 0.0, y: offset_y },
             Vec2d { x: 0.0, y: 800.0 },
         )
     }
@@ -542,10 +515,7 @@ mod tests {
         let policy = policy();
         let view = viewport(200.0);
 
-        assert_eq!(
-            policy.velocity(Vec2d { x: 150.0, y: 179.0 }, view),
-            Vec2d::ZERO
-        );
+        assert_eq!(policy.velocity(Vec2d { x: 150.0, y: 179.0 }, view), Vec2d::ZERO);
         assert!(policy.velocity(Vec2d { x: 150.0, y: 181.0 }, view).y > 0.0);
     }
 
@@ -567,10 +537,7 @@ mod tests {
     fn a_boundary_does_not_request_more_scroll_in_that_direction() {
         let policy = policy();
 
-        assert_eq!(
-            policy.velocity(Vec2d { x: 150.0, y: 20.0 }, viewport(0.0)),
-            Vec2d::ZERO
-        );
+        assert_eq!(policy.velocity(Vec2d { x: 150.0, y: 20.0 }, viewport(0.0)), Vec2d::ZERO);
         assert_eq!(
             policy.velocity(Vec2d { x: 150.0, y: 219.0 }, viewport(800.0)),
             Vec2d::ZERO

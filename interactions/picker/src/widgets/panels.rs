@@ -1,4 +1,4 @@
-//! The panels an application puts where it likes: [`DatePanel`], [`TimePanel`] and [`DateTimePanel`].
+//! The panels an application puts where it likes: [`DatePanel`], [`TimePanel`], [`TimeWheel`] and [`DateTimePanel`].
 
 use std::rc::Rc;
 
@@ -8,9 +8,11 @@ use aimer_widget::{AnyElement, Widget};
 
 use super::moment_layout::MomentLayout;
 use super::moment_panel::MomentPanel;
+use super::time_wheel::WheelModel;
 use super::widget_helpers::default_date;
 use crate::{
-    Calendar, Date, DatePreset, DateSelection, DateSelectionMode, DateTime, DateTimeBounds, DateTimePickerPolicy, PickerLocale, TimeOfDay, TimeZonePolicy,
+    Calendar, Date, DatePreset, DateSelection, DateSelectionMode, DateTime, DateTimeBounds, DateTimePickerPolicy,
+    PickerLocale, TimeOfDay, TimeZonePolicy,
 };
 
 /// What every panel can be told.
@@ -80,7 +82,7 @@ macro_rules! time_settings {
             self
         }
 
-        /// Sets whether the seconds are shown, which they are unless it is said. A time that is picked without them has none.
+        /// Sets whether the seconds are shown. A time that is picked without them has none.
         #[inline]
         pub fn seconds(mut self, seconds: bool) -> Self {
             self.0.seconds = seconds;
@@ -242,6 +244,66 @@ impl TimePanel {
 
 panel_widget!(TimePanel, "TimePanel");
 
+/// A panel that turns to a time, as that of iOS does: a drum of rows for the hours, the minutes, the seconds and the half of the
+/// day, with the time in the band across their middle.
+///
+/// A drum follows the finger and goes on when it is thrown, until it comes to rest on a row. A press on a row brings that one to
+/// the middle. The hours, the minutes and the seconds have no end, and the half of the day changes as the hours go past noon or
+/// midnight. A [`TimePanel`] is smaller, and picks the same times with the keyboard in mind.
+///
+/// Each row that comes to the band is felt as a light tick, where the device has haptic feedback. A time that the application
+/// sets is not.
+///
+/// With the focus, the arrows up and down go to the row above and below, those to the sides to another drum, digits type the
+/// number of the row, and Return calls [`on_submit`](Self::on_submit). A mouse wheel turns the drum under it then.
+///
+/// # Examples
+///
+/// ```
+/// use aimer_picker::{TimeOfDay, TimeWheel};
+///
+/// let wheel = TimeWheel::new()
+///     .time(TimeOfDay::try_new(9, 30, 0, 0)?)
+///     .on_change(|time| println!("{:02}:{:02}", time.hour(), time.minute()));
+/// # let _ = wheel;
+/// # Ok::<(), aimer_picker::TimeError>(())
+/// ```
+#[derive(Clone)]
+pub struct TimeWheel(WheelModel);
+
+impl TimeWheel {
+    /// How wide the panel is, in logical pixels, unless it is said.
+    pub const DEFAULT_WIDTH: f32 = 240.0;
+
+    /// Creates a wheel at midnight, in the 12-hour clock and without seconds.
+    #[track_caller]
+    pub fn new() -> Self {
+        Self(WheelModel::new(Self::DEFAULT_WIDTH))
+    }
+
+    /// Sets the time the wheel begins with. It turns to another one that is given later; the same one leaves what was picked.
+    #[inline]
+    pub fn time(mut self, time: TimeOfDay) -> Self {
+        self.0.time = time;
+        self
+    }
+
+    /// Registers what is given each time the wheel is brought to.
+    ///
+    /// While a finger turns a drum, that is each time in the band. Once it is thrown it is the time it will come to rest on, and
+    /// not those on the way, so what was given last is always what the wheel ends with.
+    #[inline]
+    pub fn on_change(mut self, on_change: impl Fn(TimeOfDay) + 'static) -> Self {
+        self.0.on_change = Some(Rc::new(on_change));
+        self
+    }
+
+    time_settings!();
+    panel_settings!();
+}
+
+panel_widget!(TimeWheel, "TimeWheel");
+
 /// A panel that edits a date and a time together: a [`DatePanel`] of one date with a [`TimePanel`] under it.
 ///
 /// Both are kept within the bounds of the [`policy`](Self::policy): a date that is allowed at another time only is selected with
@@ -279,9 +341,16 @@ impl DateTimePanel {
     pub fn new() -> Self {
         let mut panel = MomentPanel::new("DateTimePanel", Self::DEFAULT_WIDTH);
         panel.has_text = true;
-        let value =
-            DateTime::try_new(default_date(), TimeOfDay::midnight(), TimeZonePolicy::Utc).expect("the epoch is a valid date-time");
-        Self(panel, DateTimeSettings { value, disabled_dates: Vec::new(), on_change: None })
+        let value = DateTime::try_new(default_date(), TimeOfDay::midnight(), TimeZonePolicy::Utc)
+            .expect("the epoch is a valid date-time");
+        Self(
+            panel,
+            DateTimeSettings {
+                value,
+                disabled_dates: Vec::new(),
+                on_change: None,
+            },
+        )
     }
 
     /// Sets the date and the time the panel begins with, in the time zone of the policy, if there is one. Others, given later, are
@@ -324,13 +393,25 @@ impl DateTimePanel {
     panel_settings!();
 
     fn into_panel(self) -> MomentPanel {
-        let Self(mut panel, DateTimeSettings { value, disabled_dates, on_change }) = self;
-        let policy = panel.policy.unwrap_or_else(|| DateTimePickerPolicy::unbounded(value.timezone()));
+        let Self(
+            mut panel,
+            DateTimeSettings {
+                value,
+                disabled_dates,
+                on_change,
+            },
+        ) = self;
+        let policy = panel
+            .policy
+            .unwrap_or_else(|| DateTimePickerPolicy::unbounded(value.timezone()));
         let (date, time) = nearest_within(value, policy.bounds());
         let bounds = policy.date_bounds();
-        let mut calendar = Calendar::try_new(date, bounds, DateSelectionMode::Single).expect("the date was brought within the bounds");
+        let mut calendar =
+            Calendar::try_new(date, bounds, DateSelectionMode::Single).expect("the date was brought within the bounds");
         // The value may be a date that is disabled, as that of a picker may; it is selected before that is known.
-        calendar.set_selection(DateSelection::Single(Some(date))).expect("the date is within the bounds");
+        calendar
+            .set_selection(DateSelection::Single(Some(date)))
+            .expect("the date is within the bounds");
         calendar.set_disabled_dates(disabled_dates);
         panel.calendar = Some(calendar);
         panel.time = Some(time);

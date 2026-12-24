@@ -279,26 +279,15 @@ impl<B: backend::GpuBackend> RectPipeline<B> {
     }
 
     /// Starts a frame using the selected backend.
-    pub fn begin_frame(
-        &mut self,
-        backend: &B,
-        total_rects: usize,
-        width: u32,
-        height: u32,
-        is_srgb: bool,
-    ) {
+    pub fn begin_frame(&mut self, backend: &B, total_rects: usize, width: u32, height: u32, is_srgb: bool) {
         let previous_capacity = self.instance_policy.capacity();
-        self.instance_policy
-            .record_usage(self.frame_instance_offset);
+        self.instance_policy.record_usage(self.frame_instance_offset);
         self.instance_policy.grow_to_fit(total_rects);
         if self.instance_policy.capacity() != previous_capacity {
             self.instance_buffer = backend.create_buffer(&backend::BufferDescriptor {
                 label: Some("rect instance buffer (resized)".to_string()),
                 size: (self.instance_policy.capacity() * size_of::<RectInstance>()) as u64,
-                usage: vec![
-                    backend::BufferUsage::Vertex,
-                    backend::BufferUsage::CopyDst,
-                ],
+                usage: vec![backend::BufferUsage::Vertex, backend::BufferUsage::CopyDst],
             });
             self.upload.invalidate();
         }
@@ -327,8 +316,7 @@ impl<B: backend::GpuBackend> RectPipeline<B> {
         if self.immediate_uploads {
             self.upload.mark_uploaded(&self.instances);
         } else {
-            self.upload
-                .upload(backend, &self.instance_buffer, &self.instances);
+            self.upload.upload(backend, &self.instance_buffer, &self.instances);
         }
     }
 
@@ -389,22 +377,10 @@ mod tests {
     #[test]
     fn rect_instance_uses_unorm_bytes_for_each_paint_color() {
         assert_eq!(std::mem::size_of::<RectInstance>(), 144);
-        assert_eq!(
-            RectInstance::ATTRIBS[2].format,
-            wgpu::VertexFormat::Unorm8x4
-        );
-        assert_eq!(
-            RectInstance::ATTRIBS[5].format,
-            wgpu::VertexFormat::Unorm8x4
-        );
-        assert_eq!(
-            RectInstance::ATTRIBS[7].format,
-            wgpu::VertexFormat::Unorm8x4
-        );
-        assert_eq!(
-            RectInstance::ATTRIBS[11].format,
-            wgpu::VertexFormat::Unorm8x4
-        );
+        assert_eq!(RectInstance::ATTRIBS[2].format, wgpu::VertexFormat::Unorm8x4);
+        assert_eq!(RectInstance::ATTRIBS[5].format, wgpu::VertexFormat::Unorm8x4);
+        assert_eq!(RectInstance::ATTRIBS[7].format, wgpu::VertexFormat::Unorm8x4);
+        assert_eq!(RectInstance::ATTRIBS[11].format, wgpu::VertexFormat::Unorm8x4);
         assert_eq!(
             RectInstance::ATTRIBS[2].offset,
             std::mem::offset_of!(RectInstance, color) as u64

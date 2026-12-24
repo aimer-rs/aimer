@@ -6,9 +6,7 @@ use std::sync::Arc;
 use crate::AntiAlias;
 use crate::backend::{metal::MetalBackend, *};
 use crate::damage_region::DamageSet;
-use crate::draw_cmd::{
-    COVERAGE_MASK_PIPELINE_NAME, DrawCommand, Rect, RenderFrame, RenderNodeId, RenderTree,
-};
+use crate::draw_cmd::{COVERAGE_MASK_PIPELINE_NAME, DrawCommand, Rect, RenderFrame, RenderNodeId, RenderTree};
 use crate::frame::{FramePacket, FrameRenderMetadata};
 use crate::pipeline::material::{
     GradientShape, MATERIAL_PIPELINE_NAME, MaterialGradient, MaterialKind, MaterialRequest,
@@ -79,11 +77,7 @@ pub(super) fn render_counting(antialiasing: AntiAlias, tree: &RenderTree) -> (Ve
 
 /// As [`render_counting`], drawing a fade over text as a ramp on its glyphs when
 /// `ramped_fades` is true and as a group when it is not.
-pub(super) fn render_with(
-    antialiasing: AntiAlias,
-    tree: &RenderTree,
-    ramped_fades: bool,
-) -> (Vec<u8>, u64) {
+pub(super) fn render_with(antialiasing: AntiAlias, tree: &RenderTree, ramped_fades: bool) -> (Vec<u8>, u64) {
     let backend = MetalBackend::new().expect("mask pixel regression requires Metal");
     let format = <MetalBackend as GpuBackend>::rgba8_unorm_format();
     let target = backend.create_texture(&TextureDescriptor {
@@ -179,8 +173,18 @@ fn the_content_shows_through_the_coverage_and_nowhere_else() {
         let pixels = render(antialiasing, &masked_scene(Color::rgba8(0, 255, 0, 255)));
         // The disc covers x/y 36..92 of the target; its center is (64, 64) and the
         // ramp runs across x 16..112, so the center is the ramp's midpoint.
-        near(pixel(&pixels, 64, 64), [128, 0, 128, 255], 8, &format!("{antialiasing:?} center"));
-        near(pixel(&pixels, 44, 64), [255 - 74, 0, 74, 255], 12, "left of the disc center");
+        near(
+            pixel(&pixels, 64, 64),
+            [128, 0, 128, 255],
+            8,
+            &format!("{antialiasing:?} center"),
+        );
+        near(
+            pixel(&pixels, 44, 64),
+            [255 - 74, 0, 74, 255],
+            12,
+            "left of the disc center",
+        );
         assert_eq!(pixel(&pixels, 24, 24), [0; 4], "content without coverage is hidden");
         assert_eq!(pixel(&pixels, 100, 100), [0; 4], "content without coverage is hidden");
         assert_eq!(pixel(&pixels, 2, 2), [0; 4], "outside the group");
@@ -192,8 +196,14 @@ fn the_content_shows_through_the_coverage_and_nowhere_else() {
 fn partial_coverage_scales_the_content_alpha() {
     let pixels = render(AntiAlias::Analytic, &masked_scene(Color::rgba8(0, 255, 0, 128)));
     let center = pixel(&pixels, 64, 64);
-    assert!(center[3].abs_diff(128) <= 3, "coverage alpha 0.5 halves the result: {center:?}");
-    assert!(center[0].abs_diff(64) <= 6 && center[2].abs_diff(64) <= 6, "premultiplied: {center:?}");
+    assert!(
+        center[3].abs_diff(128) <= 3,
+        "coverage alpha 0.5 halves the result: {center:?}"
+    );
+    assert!(
+        center[0].abs_diff(64) <= 6 && center[2].abs_diff(64) <= 6,
+        "premultiplied: {center:?}"
+    );
 }
 
 #[test]
@@ -224,7 +234,12 @@ fn a_masked_node_leaves_its_unmasked_siblings_alone() {
     );
     let pixels = render(AntiAlias::Analytic, &tree);
     near(pixel(&pixels, 4, 4), [255, 255, 0, 255], 2, "the sibling still draws");
-    near(pixel(&pixels, 64, 64), [128, 0, 128, 255], 8, "and the masked group still composes");
+    near(
+        pixel(&pixels, 64, 64),
+        [128, 0, 128, 255],
+        8,
+        "and the masked group still composes",
+    );
 }
 
 /// The motivating case: text as the coverage, so glyph shapes cut the content.
@@ -276,7 +291,11 @@ fn glyph_coverage_cuts_the_content_to_the_shape_of_the_text() {
     for &(x, y) in &opaque {
         let [r, g, b, _] = pixel(&pixels, x, y);
         assert!(g <= 4, "the glyph's white must not show at ({x}, {y}): {:?}", [r, g, b]);
-        assert!(r.abs_diff(255 - b) <= 40, "a point on the ramp at ({x}, {y}): {:?}", [r, g, b]);
+        assert!(
+            r.abs_diff(255 - b) <= 40,
+            "a point on the ramp at ({x}, {y}): {:?}",
+            [r, g, b]
+        );
     }
     // The ramp runs left to right across the box, so the covered pixels do too.
     let leftmost = opaque.iter().min_by_key(|&&(x, _)| x).copied().unwrap();
@@ -329,7 +348,11 @@ fn a_backdrop_filter_shows_the_filtered_backdrop_only_through_the_coverage() {
                 },
             ],
         );
-        record(&tree, coverage, vec![disc(Rect::new(0.0, 0.0, 56.0, 56.0), Color::rgba8(0, 255, 0, 255))]);
+        record(
+            &tree,
+            coverage,
+            vec![disc(Rect::new(0.0, 0.0, 56.0, 56.0), Color::rgba8(0, 255, 0, 255))],
+        );
 
         let pixels = render(antialiasing, &tree);
         let left = pixel(&pixels, 52, 64); // inside the disc, over the red half
@@ -343,8 +366,18 @@ fn a_backdrop_filter_shows_the_filtered_backdrop_only_through_the_coverage() {
             "{antialiasing:?}: desaturated blue through the disc: {right:?}"
         );
         assert_ne!(left, right, "the two halves keep their different luminance");
-        near(pixel(&pixels, 24, 64), [255, 0, 0, 255], 2, "outside the disc the backdrop is untouched");
-        near(pixel(&pixels, 100, 64), [0, 0, 255, 255], 2, "outside the disc the backdrop is untouched");
+        near(
+            pixel(&pixels, 24, 64),
+            [255, 0, 0, 255],
+            2,
+            "outside the disc the backdrop is untouched",
+        );
+        near(
+            pixel(&pixels, 100, 64),
+            [0, 0, 255, 255],
+            2,
+            "outside the disc the backdrop is untouched",
+        );
     }
 }
 
@@ -357,8 +390,11 @@ fn a_backdrop_filter_is_confined_to_its_nodes_rounded_clip() {
         let root = tree.add_root(Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32)).unwrap();
         // A full-host filter, as a veil is, shown through a 64 x 48 rounded window
         // at (32, 40).
-        let veil = tree.add_child(root, Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32)).unwrap();
-        tree.set_clip_with_radius(veil, Some(Rect::new(32.0, 40.0, 64.0, 48.0)), [16.0; 4]).unwrap();
+        let veil = tree
+            .add_child(root, Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32))
+            .unwrap();
+        tree.set_clip_with_radius(veil, Some(Rect::new(32.0, 40.0, 64.0, 48.0)), [16.0; 4])
+            .unwrap();
         let split = |color: Color, rect: Rect| DrawCommand::FillRect {
             rect,
             color,
@@ -376,10 +412,7 @@ fn a_backdrop_filter_is_confined_to_its_nodes_rounded_clip() {
                 split(Color::rgba8(0, 0, 255, 255), Rect::new(64.0, 0.0, 64.0, SIZE as f32)),
             ],
         );
-        let mut filter = MaterialRequest::new(
-            MaterialKind::BackdropFilter,
-            [0.0, 0.0, SIZE as f32, SIZE as f32],
-        );
+        let mut filter = MaterialRequest::new(MaterialKind::BackdropFilter, [0.0, 0.0, SIZE as f32, SIZE as f32]);
         filter.blur_radius = 0.0;
         filter.saturation = 0.0;
         filter.opacity = 1.0;
@@ -395,14 +428,45 @@ fn a_backdrop_filter_is_confined_to_its_nodes_rounded_clip() {
 
         let pixels = render(antialiasing, &tree);
         let grey = |[r, g, b, a]: [u8; 4]| r.abs_diff(g) <= 3 && g.abs_diff(b) <= 3 && a > 250;
-        assert!(grey(pixel(&pixels, 48, 64)), "{antialiasing:?}: inside the window, over red");
-        assert!(grey(pixel(&pixels, 80, 64)), "{antialiasing:?}: inside the window, over blue");
-        near(pixel(&pixels, 10, 64), [255, 0, 0, 255], 2, "left of the window is untouched");
-        near(pixel(&pixels, 120, 64), [0, 0, 255, 255], 2, "right of the window is untouched");
-        near(pixel(&pixels, 48, 20), [255, 0, 0, 255], 2, "above the window is untouched");
-        near(pixel(&pixels, 80, 110), [0, 0, 255, 255], 2, "below the window is untouched");
+        assert!(
+            grey(pixel(&pixels, 48, 64)),
+            "{antialiasing:?}: inside the window, over red"
+        );
+        assert!(
+            grey(pixel(&pixels, 80, 64)),
+            "{antialiasing:?}: inside the window, over blue"
+        );
+        near(
+            pixel(&pixels, 10, 64),
+            [255, 0, 0, 255],
+            2,
+            "left of the window is untouched",
+        );
+        near(
+            pixel(&pixels, 120, 64),
+            [0, 0, 255, 255],
+            2,
+            "right of the window is untouched",
+        );
+        near(
+            pixel(&pixels, 48, 20),
+            [255, 0, 0, 255],
+            2,
+            "above the window is untouched",
+        );
+        near(
+            pixel(&pixels, 80, 110),
+            [0, 0, 255, 255],
+            2,
+            "below the window is untouched",
+        );
         // The window's corner is rounded by 16: the very corner pixel is outside it.
-        near(pixel(&pixels, 33, 41), [255, 0, 0, 255], 4, "the rounded corner is untouched");
+        near(
+            pixel(&pixels, 33, 41),
+            [255, 0, 0, 255],
+            4,
+            "the rounded corner is untouched",
+        );
     }
 }
 
@@ -410,8 +474,7 @@ fn a_backdrop_filter_is_confined_to_its_nodes_rounded_clip() {
 /// are cleared by the first pass that draws into them, not by passes of their own.
 #[test]
 fn a_coverage_mask_clears_its_targets_in_the_passes_that_draw_into_them() {
-    let (_, submitted) =
-        render_counting(AntiAlias::Analytic, &masked_scene(Color::rgba8(0, 255, 0, 255)));
+    let (_, submitted) = render_counting(AntiAlias::Analytic, &masked_scene(Color::rgba8(0, 255, 0, 255)));
     assert!(
         submitted <= 5,
         "a coverage mask submitted {submitted} command buffers; its two clears should not be among them"

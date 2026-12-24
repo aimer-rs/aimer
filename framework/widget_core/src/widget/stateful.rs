@@ -12,18 +12,14 @@ use aimer_events::element::ElementEvent;
 use aimer_events::window::{request_animation_frame, request_scoped_frame};
 use aimer_utils::{debug, error};
 
-use crate::inspect::InspectProperties;
+use super::state_slots::{StateSlotReadGuard, StateSlotResolutionError, StateStorage, StateUpdaterGeneration};
 use crate::base::*;
-use crate::components::element::{
-    DirtySource, identities_are_compatible, structural_children,
-};
-use super::state_slots::{
-    StateSlotReadGuard, StateSlotResolutionError, StateStorage, StateUpdaterGeneration,
-};
+use crate::components::element::{DirtySource, identities_are_compatible, structural_children};
+use crate::inspect::InspectProperties;
 use crate::widget::recovery::{BuildPhase, PanicDiagnostic, recover_operation};
 use crate::{
-    AnyElement, Drawable, Element, EventElement, EventResult, EventTreeRole, LayoutElement,
-    Rebuildable, VisitorElement, Widget,
+    AnyElement, Drawable, Element, EventElement, EventResult, EventTreeRole, LayoutElement, Rebuildable,
+    VisitorElement, Widget,
 };
 
 trait FetchAdd {
@@ -182,18 +178,10 @@ fn recover_failure(
 #[track_caller]
 fn panic_state_updater_resolution(error: StateSlotResolutionError) -> ! {
     let message = match error {
-        StateSlotResolutionError::Missing => {
-            "StateUpdater refers to a missing state slot"
-        }
-        StateSlotResolutionError::Stale => {
-            "StateUpdater refers to a dropped or stale state slot"
-        }
-        StateSlotResolutionError::Consumed => {
-            "StateUpdater refers to a state consumed during reconciliation"
-        }
-        StateSlotResolutionError::WrongType => {
-            "StateUpdater refers to a state slot with the wrong type"
-        }
+        StateSlotResolutionError::Missing => "StateUpdater refers to a missing state slot",
+        StateSlotResolutionError::Stale => "StateUpdater refers to a dropped or stale state slot",
+        StateSlotResolutionError::Consumed => "StateUpdater refers to a state consumed during reconciliation",
+        StateSlotResolutionError::WrongType => "StateUpdater refers to a state slot with the wrong type",
     };
     error!("{message}: {:?}", error);
     panic!("{message} (see error above)");
@@ -351,8 +339,7 @@ impl<S: 'static> StateUpdater<S> {
         let state = unsafe {
             (&*slot.state.0.get())
                 .as_ref()
-                .unwrap_or_else(|| panic_consumed_state())
-                as *const S
+                .unwrap_or_else(|| panic_consumed_state()) as *const S
         };
         StateReadGuard {
             state,
@@ -509,11 +496,7 @@ impl<S: 'static> StateUpdater<S> {
     /// }
     /// ```
     #[track_caller]
-    pub fn set_state_with<V: Clone + Send + 'static>(
-        &self,
-        value: &V,
-        f: impl FnOnce(&mut S, V) + Send + 'static,
-    ) {
+    pub fn set_state_with<V: Clone + Send + 'static>(&self, value: &V, f: impl FnOnce(&mut S, V) + Send + 'static) {
         let owned = value.clone();
         self.set_state(move |s| f(s, owned));
     }
@@ -777,7 +760,10 @@ impl<S: 'static> Clone for StateView<S> {
 impl<S: 'static> StateView<S> {
     #[inline]
     fn new(updater: StateUpdater<S>) -> Self {
-        Self { view_updater: updater, view_detached: std::ptr::null() }
+        Self {
+            view_updater: updater,
+            view_detached: std::ptr::null(),
+        }
     }
 
     /// The handle callbacks use to change this state later.
@@ -830,11 +816,7 @@ impl<S: 'static> StateView<S> {
     /// Panics on a [`detached`](StateView::detached) view.
     #[inline]
     #[track_caller]
-    pub fn set_state_with<V: Clone + Send + 'static>(
-        &self,
-        value: &V,
-        f: impl FnOnce(&mut S, V) + Send + 'static,
-    ) {
+    pub fn set_state_with<V: Clone + Send + 'static>(&self, value: &V, f: impl FnOnce(&mut S, V) + Send + 'static) {
         self.view_updater.set_state_with(value, f);
     }
 
@@ -928,7 +910,10 @@ impl<S: 'static> StateView<S> {
     #[doc(hidden)]
     #[inline]
     pub unsafe fn detached(state: &S) -> Self {
-        Self { view_updater: StateUpdater::empty(), view_detached: state }
+        Self {
+            view_updater: StateUpdater::empty(),
+            view_detached: state,
+        }
     }
 }
 
@@ -1448,10 +1433,7 @@ impl StatefulElement {
             .unwrap_or_else(|diagnostic| panic!("{diagnostic}"))
     }
 
-    pub fn new<W: Widget + 'static, S: State<W>>(
-        widget: W,
-        ctx: &BuildContext,
-    ) -> (Self, StateUpdater<S>) {
+    pub fn new<W: Widget + 'static, S: State<W>>(widget: W, ctx: &BuildContext) -> (Self, StateUpdater<S>) {
         Self::try_new_with_identity::<W, S>(widget, ctx, "Unknown", None)
             .unwrap_or_else(|diagnostic| panic!("{diagnostic}"))
     }
@@ -1462,13 +1444,12 @@ impl StatefulElement {
         debug_name: &'static str,
         key: Option<crate::key::Key>,
     ) -> Result<(Self, StateUpdater<S>), PanicDiagnostic> {
-        let state = recover_operation(debug_name, BuildPhase::CreateState, || {
-            S::create(widget)
-        })?;
+        let state = recover_operation(debug_name, BuildPhase::CreateState, || S::create(widget))?;
 
         if KeyedStateScope::is_active()
             && let Some(key_ref) = key.as_ref()
-            && let Some(live) = lookup_keyed_state(key_ref, debug_name){
+            && let Some(live) = lookup_keyed_state(key_ref, debug_name)
+        {
             let fresh_state = Rc::new(SyncState(UnsafeCell::new(Some(state))));
             let fresh_state_any: Rc<dyn Any> = fresh_state;
             if let Err(diagnostic) = recover_operation(debug_name, BuildPhase::AdoptConfig, || {
@@ -1502,7 +1483,7 @@ impl StatefulElement {
                     key,
                     state_any: SyncStateAny(UnsafeCell::new(live.state_any)),
                     #[cfg(debug_assertions)]
-            inspect_state: inspect_state::<W, S>,
+                    inspect_state: inspect_state::<W, S>,
                     state_sender: SyncStateAny(UnsafeCell::new(live.state_sender)),
                     state_storage: RefCell::new(live.state_storage),
                     adopt_config_fn: SyncAdoptConfigFn(UnsafeCell::new(live.adopt_config_fn)),
@@ -1594,17 +1575,16 @@ impl StatefulElement {
                 }
             }
             // Drain all pending mutations before rebuilding.
-            let mutation_result =
-                recover_operation(debug_name, BuildPhase::ApplyStateMutation, || {
-                    let s = unsafe {
-                        (&mut *state_for_build.0.get())
-                            .as_mut()
-                            .expect("State has already been consumed during reconciliation")
-                    };
-                    mutations_for_rebuild.drain_into(s, || {
-                        revision_for_rebuild.fetch_add(1);
-                    });
+            let mutation_result = recover_operation(debug_name, BuildPhase::ApplyStateMutation, || {
+                let s = unsafe {
+                    (&mut *state_for_build.0.get())
+                        .as_mut()
+                        .expect("State has already been consumed during reconciliation")
+                };
+                mutations_for_rebuild.drain_into(s, || {
+                    revision_for_rebuild.fetch_add(1);
                 });
+            });
             if let Err(diagnostic) = mutation_result {
                 return recover_failure(
                     &failure_for_rebuild,
@@ -1615,22 +1595,20 @@ impl StatefulElement {
             }
             ctx.with_build_consumer(consumer_for_rebuild.clone(), |ctx| {
                 let view = StateView::new(init_updater);
-                let child_widget =
-                    match recover_operation(debug_name, BuildPhase::Build, || S::build(view, ctx)) {
-                        Ok(widget) => widget,
-                        Err(diagnostic) => {
-                            return recover_failure(
-                                &failure_for_rebuild,
-                                &failed_for_rebuild,
-                                &dirty_source_for_rebuild,
-                                diagnostic,
-                            )
-                        }
-                    };
+                let child_widget = match recover_operation(debug_name, BuildPhase::Build, || S::build(view, ctx)) {
+                    Ok(widget) => widget,
+                    Err(diagnostic) => {
+                        return recover_failure(
+                            &failure_for_rebuild,
+                            &failed_for_rebuild,
+                            &dirty_source_for_rebuild,
+                            diagnostic,
+                        );
+                    }
+                };
                 match recover_operation(debug_name, BuildPhase::ToElement, || {
                     Widget::to_element(child_widget, ctx)
-                })
-                {
+                }) {
                     Ok(element) => element,
                     Err(diagnostic) => recover_failure(
                         &failure_for_rebuild,
@@ -1647,8 +1625,7 @@ impl StatefulElement {
         } else {
             let view = StateView::new(init_updater);
             ctx.with_build_consumer(build_consumer, |ctx| {
-                let child_widget =
-                    recover_operation(debug_name, BuildPhase::Build, || S::build(view, ctx))?;
+                let child_widget = recover_operation(debug_name, BuildPhase::Build, || S::build(view, ctx))?;
                 recover_operation(debug_name, BuildPhase::ToElement, || {
                     Widget::to_element(child_widget, ctx)
                 })
@@ -1669,14 +1646,9 @@ impl StatefulElement {
                 // Safety: single-threaded reconciliation; the live state is not
                 // otherwise borrowed while we move the fresh config into it.
                 let old_state = unsafe {
-                    (&mut *state_for_config.0.get())
-                        .as_mut()
-                        .unwrap_or_else(|| {
-                            panic!(
-                                "{}",
-                                consumed_state_panic_message(debug_name, key_for_config.as_ref())
-                            )
-                        })
+                    (&mut *state_for_config.0.get()).as_mut().unwrap_or_else(|| {
+                        panic!("{}", consumed_state_panic_message(debug_name, key_for_config.as_ref()))
+                    })
                 };
                 let new_state = unsafe { (&mut *new_cell.0.get()).take() };
                 if let Some(new_state) = new_state {
@@ -1760,16 +1732,12 @@ impl StatefulElement {
         }
         #[cfg(feature = "frame-stats")]
         crate::rebuild_stats::record_stateful_check();
-        let invalidation_generation =
-            crate::components::element::rebuild_invalidation_generation();
+        let invalidation_generation = crate::components::element::rebuild_invalidation_generation();
         let dirty = self.dirty.borrow().get();
-        if !dirty
-            && self.rebuild_invalidation_generation.get() == invalidation_generation
-        {
+        if !dirty && self.rebuild_invalidation_generation.get() == invalidation_generation {
             return;
         }
-        self.rebuild_invalidation_generation
-            .set(invalidation_generation);
+        self.rebuild_invalidation_generation.set(invalidation_generation);
 
         if self.failed.get() {
             self.dirty_source.borrow().clear();
@@ -1844,44 +1812,31 @@ impl StatefulElement {
         // Carry live state from nested StatefulElements in the old tree into the
         // freshly-built new tree before replacing. This preserves runtime state
         // (e.g. selected tab index, scroll position) across the rebuild.
-        let child_reconciliation = recover_operation(
-            self.debug_name.get(),
-            BuildPhase::ReconcileChildren,
-            || {
-                let old_child = unsafe { &*self.child.0.get() };
-                // Only the subtree below this element is replaced, and it is
-                // registered again below, so the index of dirty paths outside
-                // it stays valid: the next pass then walks the path to what
-                // changed and not the whole tree.
-                crate::components::element::preserving_dirty_paths(|| {
-                    if keyed_in_new {
-                        crate::components::element::reconcile_carried_tree(
-                            old_child.as_ref(),
-                            new_child.as_ref(),
-                            ctx,
-                        );
-                    } else {
-                        crate::components::element::reconcile_carried_tree_skipping_keyed(
-                            old_child.as_ref(),
-                            new_child.as_ref(),
-                            ctx,
-                        );
-                    }
-                });
-            },
-        );
+        let child_reconciliation = recover_operation(self.debug_name.get(), BuildPhase::ReconcileChildren, || {
+            let old_child = unsafe { &*self.child.0.get() };
+            // Only the subtree below this element is replaced, and it is
+            // registered again below, so the index of dirty paths outside
+            // it stays valid: the next pass then walks the path to what
+            // changed and not the whole tree.
+            crate::components::element::preserving_dirty_paths(|| {
+                if keyed_in_new {
+                    crate::components::element::reconcile_carried_tree(old_child.as_ref(), new_child.as_ref(), ctx);
+                } else {
+                    crate::components::element::reconcile_carried_tree_skipping_keyed(
+                        old_child.as_ref(),
+                        new_child.as_ref(),
+                        ctx,
+                    );
+                }
+            });
+        });
         if let Err(diagnostic) = child_reconciliation {
             // The reconciliation stopped half way, so what it left in the index
             // cannot be trusted.
             crate::components::element::invalidate_dirty_paths();
             let error = {
                 let dirty_source = self.dirty_source.borrow();
-                recover_failure(
-                    &self.failure,
-                    &self.failed,
-                    &dirty_source,
-                    diagnostic,
-                )
+                recover_failure(&self.failure, &self.failed, &dirty_source, diagnostic)
             };
             unsafe {
                 *self.child.0.get() = error;
@@ -1898,8 +1853,7 @@ impl StatefulElement {
 
         self.dirty_source.borrow().clear();
         self.rebuild_generation.fetch_add(1);
-        self.last_rebuilt_generation
-            .set(self.rebuild_generation.get());
+        self.last_rebuilt_generation.set(self.rebuild_generation.get());
 
         // Whatever the carry left unbuilt is built before this returns.
         let installed = unsafe { &*self.child.0.get() };
@@ -1956,11 +1910,7 @@ impl StatefulElement {
         if std::ptr::eq(self, old) {
             return;
         }
-        if self.failed.get()
-            || old.failed.get()
-            || self.failure.is_failed()
-            || old.failure.is_failed()
-        {
+        if self.failed.get() || old.failed.get() || self.failure.is_failed() || old.failure.is_failed() {
             if let Some(message) = self.failure.message().or_else(|| old.failure.message()) {
                 self.failure.record_message(message.clone());
                 old.failure.record_message(message);
@@ -2036,11 +1986,9 @@ impl StatefulElement {
             // Safety: single-threaded reconciliation.
             let fresh_state: &dyn Any = unsafe { &*self.state_any.0.get() }.as_ref();
             let old_adopt = unsafe { &*old.adopt_config_fn.0.get() };
-            if let Err(diagnostic) = recover_operation(
-                self.debug_name.get(),
-                BuildPhase::AdoptConfig,
-                || old_adopt(fresh_state),
-            ) {
+            if let Err(diagnostic) = recover_operation(self.debug_name.get(), BuildPhase::AdoptConfig, || {
+                old_adopt(fresh_state)
+            }) {
                 let diagnostic = match self.key.as_ref().or(old.key.as_ref()) {
                     Some(key) => diagnostic.with_site(key.diagnostic_site()),
                     None => diagnostic,
@@ -2126,37 +2074,33 @@ impl StatefulElement {
         // If the first build was deferred there is no such child, and the old child
         // takes its place: the keyed states below it are found by key, and the
         // positional pairs are left to the caller's walk as before.
-        let child_reconciliation = recover_operation(
-            self.debug_name.get(),
-            BuildPhase::ReconcileChildren,
-            || {
-                if was_pending {
-                    if keyed_in_new {
-                        let old_child = unsafe { &*old.child.0.get() };
-                        crate::components::element::carry_candidate_keyed_state(
-                            old_child.as_ref(),
-                            new_child.as_ref(),
-                            ctx,
-                        );
-                    }
-                } else {
-                    let old_child = unsafe { &*self.child.0.get() };
-                    if keyed_in_new {
-                        crate::components::element::reconcile_carried_candidate_tree(
-                            old_child.as_ref(),
-                            new_child.as_ref(),
-                            ctx,
-                        );
-                    } else {
-                        crate::components::element::reconcile_carried_candidate_tree_skipping_keyed(
-                            old_child.as_ref(),
-                            new_child.as_ref(),
-                            ctx,
-                        );
-                    }
+        let child_reconciliation = recover_operation(self.debug_name.get(), BuildPhase::ReconcileChildren, || {
+            if was_pending {
+                if keyed_in_new {
+                    let old_child = unsafe { &*old.child.0.get() };
+                    crate::components::element::carry_candidate_keyed_state(
+                        old_child.as_ref(),
+                        new_child.as_ref(),
+                        ctx,
+                    );
                 }
-            },
-        );
+            } else {
+                let old_child = unsafe { &*self.child.0.get() };
+                if keyed_in_new {
+                    crate::components::element::reconcile_carried_candidate_tree(
+                        old_child.as_ref(),
+                        new_child.as_ref(),
+                        ctx,
+                    );
+                } else {
+                    crate::components::element::reconcile_carried_candidate_tree_skipping_keyed(
+                        old_child.as_ref(),
+                        new_child.as_ref(),
+                        ctx,
+                    );
+                }
+            }
+        });
         if let Err(diagnostic) = child_reconciliation {
             let diagnostic = match self.key.as_ref().or(old.key.as_ref()) {
                 Some(key) => diagnostic.with_site(key.diagnostic_site()),
@@ -2250,9 +2194,9 @@ fn register_keyed_state(element: &StatefulElement) {
             .is_some_and(|failed| failed.get());
         if !existing_failed
             && registry
-            .get(&(key.clone(), element.debug_name.get()))
-            .and_then(|entry| entry.state_revision.upgrade())
-            .is_some_and(|revision| revision.get() >= element.state_revision.borrow().get())
+                .get(&(key.clone(), element.debug_name.get()))
+                .and_then(|entry| entry.state_revision.upgrade())
+                .is_some_and(|revision| revision.get() >= element.state_revision.borrow().get())
         {
             return;
         }
@@ -2360,10 +2304,7 @@ impl Drawable for StatefulElement {
         &self,
         ctx: &BuildContext,
         child: &dyn aimer_widget::Element,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         unsafe { &*self.child.0.get() }.child_geometry(ctx, child)
     }
 
@@ -2373,12 +2314,8 @@ impl Drawable for StatefulElement {
         ctx: &BuildContext,
         child: &dyn aimer_widget::Element,
         child_index: usize,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
-        unsafe { &*self.child.0.get() }
-            .child_geometry_at(ctx, child, child_index)
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
+        unsafe { &*self.child.0.get() }.child_geometry_at(ctx, child, child_index)
     }
 
     #[inline]
@@ -2388,8 +2325,7 @@ impl Drawable for StatefulElement {
         child: &dyn aimer_widget::Element,
         child_index: usize,
     ) -> Option<aimer_widget::base::BuildContext<'a>> {
-        unsafe { &*self.child.0.get() }
-            .child_context_at(ctx, child, child_index)
+        unsafe { &*self.child.0.get() }.child_context_at(ctx, child, child_index)
     }
 
     #[inline]
@@ -2397,7 +2333,6 @@ impl Drawable for StatefulElement {
         let child = unsafe { &*self.child.0.get() };
         child.forward_paint_geometry(ctx);
     }
-
 }
 
 impl VisitorElement for StatefulElement {
@@ -2406,7 +2341,6 @@ impl VisitorElement for StatefulElement {
         let child = unsafe { &*self.child.0.get() };
         visitor(child.as_ref());
     }
-
 
     fn element_type_id(&self) -> std::any::TypeId {
         std::any::TypeId::of::<StatefulElement>()
@@ -2591,9 +2525,7 @@ impl Rebuildable for StatefulElement {
                 let source = self.dirty_source.borrow();
                 // A placement only needs to reach builds that observed inherited
                 // context; this one read none, so it cannot differ from last time.
-                if !(crate::components::element::placement_mark_active()
-                    && !source.reads_context())
-                {
+                if !(crate::components::element::placement_mark_active() && !source.reads_context()) {
                     source.mark();
                 }
             }
@@ -2742,7 +2674,10 @@ mod tests {
         }
 
         fn init_state(&mut self) {
-            assert!(BuildContext::try_current().is_ok(), "init_state needs the current context");
+            assert!(
+                BuildContext::try_current().is_ok(),
+                "init_state needs the current context"
+            );
             if self.plan.panics_on_init {
                 panic!("state initialization failed");
             }
@@ -2813,7 +2748,12 @@ mod tests {
 
         fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
             if this.shows_child {
-                Hooked { journal: this.journal.clone(), label: this.label, plan: this.plan }.boxed()
+                Hooked {
+                    journal: this.journal.clone(),
+                    label: this.label,
+                    plan: this.plan,
+                }
+                .boxed()
             } else {
                 TestLeafWidget.boxed()
             }
@@ -2827,7 +2767,11 @@ mod tests {
     ) -> (Rc<RefCell<HookJournal>>, StatefulElement, StateUpdater<HookParentState>) {
         let journal = Rc::new(RefCell::new(HookJournal::default()));
         let (element, updater) = StatefulElement::new_with_name::<HookParent, HookParentState>(
-            HookParent { journal: journal.clone(), shows_child, plan },
+            HookParent {
+                journal: journal.clone(),
+                shows_child,
+                plan,
+            },
             ctx,
             "HookParent",
             None,
@@ -2856,8 +2800,12 @@ mod tests {
         assert_eq!(
             HookJournal::take(&journal),
             [
-                "create 2", "adopt 1 from 2", "build 1 count=5 label=2",
-                "create 3", "adopt 1 from 3", "build 1 count=5 label=3",
+                "create 2",
+                "adopt 1 from 2",
+                "build 1 count=5 label=2",
+                "create 3",
+                "adopt 1 from 3",
+                "build 1 count=5 label=3",
             ]
         );
         assert_eq!(journal.borrow().updaters.len(), 1);
@@ -2871,7 +2819,12 @@ mod tests {
         let hooked = {
             let journal = journal.clone();
             move |ctx: &BuildContext| {
-                Hooked { journal: journal.clone(), label: 1, plan: HookPlan::default() }.to_element(ctx)
+                Hooked {
+                    journal: journal.clone(),
+                    label: 1,
+                    plan: HookPlan::default(),
+                }
+                .to_element(ctx)
             }
         };
         // The first mount is inside a build, as it is in an application.
@@ -2884,7 +2837,9 @@ mod tests {
 
         let lines = HookJournal::take(&journal);
         assert!(
-            !lines.iter().any(|line| line.starts_with("init") || line.starts_with("mount")),
+            !lines
+                .iter()
+                .any(|line| line.starts_with("init") || line.starts_with("mount")),
             "{lines:?}"
         );
         assert!(lines.iter().any(|line| line.starts_with("adopt 1 from")), "{lines:?}");
@@ -2913,7 +2868,10 @@ mod tests {
     #[test]
     fn a_mutation_queued_while_mounting_in_a_rebuild_is_in_the_first_build() {
         let ctx = dummy_build_context();
-        let plan = HookPlan { bumps_on_mount: true, ..HookPlan::default() };
+        let plan = HookPlan {
+            bumps_on_mount: true,
+            ..HookPlan::default()
+        };
         let (journal, parent, updater) = mount_hook_parent(&ctx, false, plan);
 
         updater.set_state(|state| state.shows_child = true);
@@ -2928,7 +2886,10 @@ mod tests {
     #[test]
     fn a_panic_while_mounting_in_a_rebuild_is_contained() {
         let ctx = dummy_build_context();
-        let plan = HookPlan { panics_on_init: true, ..HookPlan::default() };
+        let plan = HookPlan {
+            panics_on_init: true,
+            ..HookPlan::default()
+        };
         let (journal, parent, updater) = mount_hook_parent(&ctx, false, plan);
 
         updater.set_state(|state| state.shows_child = true);
@@ -2978,7 +2939,6 @@ mod tests {
         fn update(&self, _ctx: &BuildContext) {
             self.draws.set(self.draws.get() + 1);
         }
-
     }
 
     impl LayoutElement for PaintCountElement {
@@ -3065,9 +3025,7 @@ mod tests {
 
     impl State<DirtyStateWidget> for DirtyState {
         fn create(widget: DirtyStateWidget) -> Self {
-            DirtyState {
-                builds: widget.builds,
-            }
+            DirtyState { builds: widget.builds }
         }
 
         fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
@@ -3260,9 +3218,7 @@ mod tests {
     fn stateful_generated_child_receives_each_routed_event_once() {
         let events = Rc::new(Cell::new(0));
         let element = StatefulElement::from_widget::<EventProbeWidget, EventProbeState>(
-            EventProbeWidget {
-                events: events.clone(),
-            },
+            EventProbeWidget { events: events.clone() },
             &dummy_build_context(),
             "EventProbeWidget",
             None,
@@ -3272,10 +3228,7 @@ mod tests {
         let _ = EventDispatcher::new().dispatch(
             &element,
             Vec2d::default(),
-            &ElementEvent::PointerMove(PointerInfo::mouse(
-                Vec2d::default(),
-                PointerButton::Primary,
-            )),
+            &ElementEvent::PointerMove(PointerInfo::mouse(Vec2d::default(), PointerButton::Primary)),
         );
 
         assert_eq!(events.get(), 1);
@@ -3321,11 +3274,7 @@ mod tests {
         }
     }
 
-    fn traversal_element(
-        id: usize,
-        children: Vec<AnyElement>,
-        visits: &Rc<RefCell<Vec<usize>>>,
-    ) -> AnyElement {
+    fn traversal_element(id: usize, children: Vec<AnyElement>, visits: &Rc<RefCell<Vec<usize>>>) -> AnyElement {
         TraversalElement {
             id,
             children,
@@ -3339,9 +3288,7 @@ mod tests {
         let context = dummy_build_context();
         let builds = Rc::new(Cell::new(0));
         let (stateful, updater) = StatefulElement::new_with_name::<DirtyStateWidget, DirtyState>(
-            DirtyStateWidget {
-                builds: builds.clone(),
-            },
+            DirtyStateWidget { builds: builds.clone() },
             &context,
             "DirtyStateWidget",
             None,
@@ -3568,7 +3515,8 @@ mod tests {
         let context = dummy_build_context();
         let widget = lifecycle_widget(PanicPhase::None);
         let updater_slot = widget.updater.clone();
-        let element = StatefulElement::from_widget::<LifecycleWidget, LifecycleState>(widget, &context, "LifecycleWidget", None);
+        let element =
+            StatefulElement::from_widget::<LifecycleWidget, LifecycleState>(widget, &context, "LifecycleWidget", None);
         let updater = updater_slot.borrow().as_ref().unwrap().clone();
         updater.set_state(|state| state.phase = PanicPhase::ChildRuntimeAdoption);
 
@@ -3590,7 +3538,8 @@ mod tests {
         let updater_slot = widget.updater.clone();
         let mutation_attempts = Rc::new(Cell::new(0));
         let observed_attempts = mutation_attempts.clone();
-        let element = StatefulElement::from_widget::<LifecycleWidget, LifecycleState>(widget, &context, "LifecycleWidget", None);
+        let element =
+            StatefulElement::from_widget::<LifecycleWidget, LifecycleState>(widget, &context, "LifecycleWidget", None);
         let updater = updater_slot.borrow().as_ref().unwrap().clone();
         updater.set_state(move |_| {
             observed_attempts.set(observed_attempts.get() + 1);
@@ -3600,11 +3549,7 @@ mod tests {
         element.rebuild_if_dirty(&context);
         assert!(has_error_child(element.as_ref()));
         element.rebuild_if_dirty(&context);
-        assert_eq!(
-            mutation_attempts.get(),
-            1,
-            "recovered mutation must not be retried"
-        );
+        assert_eq!(mutation_attempts.get(), 1, "recovered mutation must not be retried");
     }
 
     #[test]
@@ -3612,7 +3557,8 @@ mod tests {
         let context = dummy_build_context();
         let widget = lifecycle_widget(PanicPhase::None);
         let updater_slot = widget.updater.clone();
-        let element = StatefulElement::from_widget::<LifecycleWidget, LifecycleState>(widget, &context, "LifecycleWidget", None);
+        let element =
+            StatefulElement::from_widget::<LifecycleWidget, LifecycleState>(widget, &context, "LifecycleWidget", None);
         let stateful = element
             .option_any()
             .and_then(|value| value.downcast_ref::<StatefulElement>())
@@ -3638,7 +3584,8 @@ mod tests {
         let widget = lifecycle_widget(PanicPhase::None);
         let updater_slot = widget.updater.clone();
         let builds = widget.builds.clone();
-        let element = StatefulElement::from_widget::<LifecycleWidget, LifecycleState>(widget, &context, "LifecycleWidget", None);
+        let element =
+            StatefulElement::from_widget::<LifecycleWidget, LifecycleState>(widget, &context, "LifecycleWidget", None);
         updater_slot
             .borrow()
             .as_ref()
@@ -3648,11 +3595,7 @@ mod tests {
         element.rebuild_if_dirty(&context);
         assert!(has_error_child(element.as_ref()));
         element.rebuild_if_dirty(&context);
-        assert_eq!(
-            builds.get(),
-            2,
-            "recovered build must not be retried while clean"
-        );
+        assert_eq!(builds.get(), 2, "recovered build must not be retried while clean");
     }
 
     #[test]
@@ -4201,16 +4144,13 @@ mod tests {
         let copied = updater;
 
         assert_eq!(copied.try_read(|state| state.value.clone()), Some(String::from("live")));
-        assert_eq!(
-            copied.try_set_state(|state| state.value.push_str("-updated")),
-            Some(()),
-        );
-        assert_eq!(
-            copied.try_set_state(|state| state.value.push_str("-again")),
-            Some(()),
-        );
+        assert_eq!(copied.try_set_state(|state| state.value.push_str("-updated")), Some(()),);
+        assert_eq!(copied.try_set_state(|state| state.value.push_str("-again")), Some(()),);
         element.rebuild_if_dirty(&context);
-        assert_eq!(updater.try_read(|state| state.value.clone()), Some(String::from("live-updated-again")));
+        assert_eq!(
+            updater.try_read(|state| state.value.clone()),
+            Some(String::from("live-updated-again"))
+        );
 
         let guard = copied.try_read_state().expect("live state should be readable");
 
@@ -4291,15 +4231,19 @@ mod tests {
         }
 
         fn on_mount(&mut self, updater: StateUpdater<Self>) {
-            self.seen
-                .borrow_mut()
-                .push(if updater.mounted() { "on_mount: mounted" } else { "on_mount: not mounted" });
+            self.seen.borrow_mut().push(if updater.mounted() {
+                "on_mount: mounted"
+            } else {
+                "on_mount: not mounted"
+            });
         }
 
         fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
-            this.seen
-                .borrow_mut()
-                .push(if this.mounted() { "build: mounted" } else { "build: not mounted" });
+            this.seen.borrow_mut().push(if this.mounted() {
+                "build: mounted"
+            } else {
+                "build: not mounted"
+            });
             LeafProbe
         }
     }
@@ -4396,7 +4340,11 @@ mod tests {
     impl State<ChainWidget> for ChainState {
         fn create(widget: ChainWidget) -> Self {
             widget.counts.creates.set(widget.counts.creates.get() + 1);
-            Self { depth: widget.depth, mark: 0, counts: widget.counts }
+            Self {
+                depth: widget.depth,
+                mark: 0,
+                counts: widget.counts,
+            }
         }
 
         fn adopt_config_from(&mut self, new: Self) {
@@ -4413,7 +4361,11 @@ mod tests {
                 updaters[this.depth - 1] = Some(this.updater());
             }
             if this.depth > 1 {
-                ChainWidget { depth: this.depth - 1, counts: this.counts.clone() }.boxed()
+                ChainWidget {
+                    depth: this.depth - 1,
+                    counts: this.counts.clone(),
+                }
+                .boxed()
             } else {
                 LeafProbe.boxed()
             }
@@ -4421,7 +4373,11 @@ mod tests {
     }
 
     fn chain(depth: usize, counts: &Rc<ChainCounts>, context: &BuildContext) -> AnyElement {
-        ChainWidget { depth, counts: counts.clone() }.to_element(context)
+        ChainWidget {
+            depth,
+            counts: counts.clone(),
+        }
+        .to_element(context)
     }
 
     /// Rebuilding the outermost level of a nested chain builds each level exactly
@@ -4542,7 +4498,10 @@ mod tests {
     impl State<KeyedChainWidget> for KeyedChainState {
         fn create(widget: KeyedChainWidget) -> Self {
             widget.counts.creates.set(widget.counts.creates.get() + 1);
-            Self { depth: widget.depth, counts: widget.counts }
+            Self {
+                depth: widget.depth,
+                counts: widget.counts,
+            }
         }
 
         fn adopt_config_from(&mut self, new: Self) {
@@ -4552,7 +4511,11 @@ mod tests {
         fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
             this.counts.builds.set(this.counts.builds.get() + 1);
             if this.depth > 1 {
-                KeyedChainWidget { depth: this.depth - 1, counts: this.counts.clone() }.boxed()
+                KeyedChainWidget {
+                    depth: this.depth - 1,
+                    counts: this.counts.clone(),
+                }
+                .boxed()
             } else {
                 LeafProbe.boxed()
             }
@@ -4570,12 +4533,19 @@ mod tests {
         for depth in 1..=8u32 {
             let counts = Rc::new(ChainCounts::default());
             let (element, updater) = StatefulElement::new_with_name::<KeyedChainWidget, KeyedChainState>(
-                KeyedChainWidget { depth: depth as usize, counts: counts.clone() },
+                KeyedChainWidget {
+                    depth: depth as usize,
+                    counts: counts.clone(),
+                },
                 &context,
                 "KeyedChainWidget",
                 Some(crate::Key::Value(format!("chain-{depth}"))),
             );
-            assert_eq!((counts.creates.take(), counts.builds.take()), (depth, depth), "depth {depth}: first build");
+            assert_eq!(
+                (counts.creates.take(), counts.builds.take()),
+                (depth, depth),
+                "depth {depth}: first build"
+            );
 
             updater.set_state(|_| {});
             element.rebuild_if_dirty(&context);
@@ -4603,7 +4573,10 @@ mod tests {
             updater.set_state_unchecked(|state| state.value.push_str("-unchecked"));
         }
         element.rebuild_if_dirty(&context);
-        assert_eq!(updater.try_read(|state| state.value.clone()), Some(String::from("live-unchecked")));
+        assert_eq!(
+            updater.try_read(|state| state.value.clone()),
+            Some(String::from("live-unchecked"))
+        );
         let unchecked_guard = unsafe { updater.read_state_unchecked() };
         assert_eq!(unchecked_guard.value, "live-unchecked");
 
@@ -4684,7 +4657,10 @@ mod tests {
 
         // The four mutations queued from `build` run, in order, before the next one.
         element.rebuild_if_dirty(&context);
-        assert_eq!(updater.try_read(|state| state.value.clone()), Some(String::from("abcde")));
+        assert_eq!(
+            updater.try_read(|state| state.value.clone()),
+            Some(String::from("abcde"))
+        );
         assert_eq!(log.borrow().len(), 3, "one coalesced rebuild, not one per mutation");
         assert_eq!(
             log.borrow()[2],
@@ -4730,7 +4706,10 @@ mod tests {
 
     impl State<EscapingViewWidget> for EscapingViewState {
         fn create(widget: EscapingViewWidget) -> Self {
-            Self { count: 1, slot: widget.slot }
+            Self {
+                count: 1,
+                slot: widget.slot,
+            }
         }
 
         fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {

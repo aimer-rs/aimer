@@ -38,10 +38,7 @@ impl State<CounterWidget> for CounterState {
     }
 }
 
-fn counter(
-    context: &BuildContext,
-    start: i32,
-) -> (StatefulElement, StateUpdater<CounterState>, Views) {
+fn counter(context: &BuildContext, start: i32) -> (StatefulElement, StateUpdater<CounterState>, Views) {
     let views = Views::default();
     let (element, updater) = StatefulElement::new_with_name::<CounterWidget, CounterState>(
         CounterWidget {
@@ -197,7 +194,11 @@ fn a_view_stays_usable_when_reconciliation_hands_its_state_to_a_new_element() {
     // The live state keeps `old`'s widget configuration, so its builds log into
     // `old_views`, and the candidate's own, never-adopted view stays on its slot.
     let candidate_view = new_views.borrow()[0];
-    assert_eq!(candidate_view.try_read(|state| state.count), None, "the candidate's state was consumed");
+    assert_eq!(
+        candidate_view.try_read(|state| state.count),
+        None,
+        "the candidate's state was consumed"
+    );
     assert!(std::panic::catch_unwind(AssertUnwindSafe(|| candidate_view.count)).is_err());
 
     // Dropping the element that merely lost its state must not kill the live one.
@@ -275,7 +276,11 @@ fn copies_of_a_detached_view_read_the_same_state_and_are_not_mounted() {
 
     assert_eq!((view.0.get(), copy.0.get()), (3, 3));
     state.0.set(8);
-    assert_eq!((view.0.get(), copy.0.get()), (8, 8), "a detached view reads the live caller state");
+    assert_eq!(
+        (view.0.get(), copy.0.get()),
+        (8, 8),
+        "a detached view reads the live caller state"
+    );
     assert!(!view.mounted() && !copy.mounted());
     assert!(!copy.has_state());
     assert_eq!(copy.try_read(|plain| plain.0.get()), None);
@@ -291,7 +296,9 @@ struct AlphaViews;
 
 impl AlphaViews {
     fn take() -> StateView<AlphaState> {
-        ALPHA_VIEW.with(|slot| slot.take()).expect("the state's build stores its view")
+        ALPHA_VIEW
+            .with(|slot| slot.take())
+            .expect("the state's build stores its view")
     }
 }
 

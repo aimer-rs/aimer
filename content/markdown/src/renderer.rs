@@ -1,19 +1,19 @@
 use std::rc::Rc;
 
 use aimer_animation::SharedElement;
-use aimer_image::Image;
-use aimer_color::prelude::Color;
 use aimer_collapsible::{CollapsibleList, ListBody, ListHeader};
+use aimer_color::prelude::Color;
 use aimer_container::{Container, SizedBox};
 use aimer_flex::{BoxAlignment, Column, Expanded, OverflowBehavior, Row};
 use aimer_grid::{Grid, GridItem, GridTrack};
+use aimer_image::Image;
 use aimer_input::button::Button;
 use aimer_rubick::ShareRef;
 use aimer_scroll::{ScrollAxis, Scrollable};
 use aimer_std::case;
 use aimer_style::{
-    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontStyle, FontWeight, LayoutSpacing,
-    TextAlign, TextDecoration, TextDecorationLine, TextOverflow, TextStyle,
+    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontStyle, FontWeight, LayoutSpacing, TextAlign,
+    TextDecoration, TextDecorationLine, TextOverflow, TextStyle,
 };
 use aimer_svg::{Svg, SvgDocument, SvgStyle};
 use aimer_text::{RichText, SelectionArea, SpanStyle, Text, TextSpan};
@@ -24,10 +24,7 @@ use crate::custom::{TypedCustomBlockBuilder, TypedCustomInlineBuilder};
 use crate::document::share_ref_range;
 pub(crate) use crate::markdown_theme::MarkdownTheme;
 use crate::syntax::highlight_cached;
-use crate::{
-    Alignment, Block, CaptureSpan, CustomBlockBuilder, CustomInlineBuilder, Document, Inline,
-    TableRow,
-};
+use crate::{Alignment, Block, CaptureSpan, CustomBlockBuilder, CustomInlineBuilder, Document, Inline, TableRow};
 
 const TICK_SVG_DATA: &[u8] = include_bytes!("../tick-checkbox-svgrepo-com.svg");
 const COPY_SVG_DATA: &[u8] = include_bytes!("../copy-2-svgrepo-com.svg");
@@ -74,11 +71,7 @@ fn copy_code_with<E>(source: &str, copy: impl FnOnce(&str) -> Result<(), E>) -> 
     copy(source)
 }
 
-fn build_code_header(
-    value: &ShareRef<str>,
-    language: Option<&ShareRef<str>>,
-    theme: &MarkdownTheme,
-) -> AnyWidget {
+fn build_code_header(value: &ShareRef<str>, language: Option<&ShareRef<str>>, theme: &MarkdownTheme) -> AnyWidget {
     let language = match code_block_language_label(language) {
         Some(language) => Text::new(language.clone()),
         None => Text::new("text"),
@@ -101,9 +94,7 @@ fn build_code_header(
                     .decoration(decoration.clone())
                     .hover_decoration(decoration.background_color(theme.icon_color.with_alpha(0.3)))
                     .on_press(move || {
-                        if let Err(error) =
-                            copy_code_with(&source, aimer_clipboard::clipboard::set_text)
-                        {
+                        if let Err(error) = copy_code_with(&source, aimer_clipboard::clipboard::set_text) {
                             eprintln!("Failed to copy Markdown code block: {error}");
                         }
                     })
@@ -111,10 +102,10 @@ fn build_code_header(
                         Row::new()
                             .vertical_alignment(BoxAlignment::Center)
                             .horizontal_alignment(BoxAlignment::Center)
-                            .children([Svg::new(document).width(20.0).height(20.0).style(
-                                "path",
-                                SvgStyle::new().stroke(theme.code_background.invert()),
-                            )]),
+                            .children([Svg::new(document)
+                                .width(20.0)
+                                .height(20.0)
+                                .style("path", SvgStyle::new().stroke(theme.code_background.invert()))]),
                     ),
             )
             .boxed(),
@@ -151,10 +142,7 @@ pub fn default_image_resolver(image: &MarkdownImage) -> AnyWidget {
     }
 }
 
-pub(crate) fn inline_spans<'a>(
-    inlines: impl IntoIterator<Item = &'a Inline>,
-    theme: &MarkdownTheme,
-) -> TextSpan {
+pub(crate) fn inline_spans<'a>(inlines: impl IntoIterator<Item = &'a Inline>, theme: &MarkdownTheme) -> TextSpan {
     TextSpan::root(inlines.into_iter().map(|inline| inline_span(inline, theme)))
 }
 
@@ -170,10 +158,7 @@ fn inline_span(inline: &Inline, theme: &MarkdownTheme) -> TextSpan {
             .style(SpanStyle::new().font_weight(FontWeight::Bold))
             .children(children.iter().map(|inline| inline_span(inline, theme))),
         Inline::Delete(children) => TextSpan::new("")
-            .style(
-                SpanStyle::new()
-                    .text_decoration(TextDecoration::new().line(TextDecorationLine::LINE_THROUGH)),
-            )
+            .style(SpanStyle::new().text_decoration(TextDecoration::new().line(TextDecorationLine::LINE_THROUGH)))
             .children(children.iter().map(|inline| inline_span(inline, theme))),
         Inline::Code(code) => TextSpan::new_shared(code.clone()).style(theme.inline_code),
         Inline::Link { url, content, .. } => TextSpan::new("")
@@ -325,15 +310,8 @@ fn render_table(
         .enumerate()
         .flat_map(|(row_index, row)| {
             (0..column_count).map(move |column_index| {
-                let content = row
-                    .cells
-                    .get(column_index)
-                    .map(Vec::as_slice)
-                    .unwrap_or_default();
-                let alignment = alignments
-                    .get(column_index)
-                    .copied()
-                    .unwrap_or(Alignment::None);
+                let content = row.cells.get(column_index).map(Vec::as_slice).unwrap_or_default();
+                let alignment = alignments.get(column_index).copied().unwrap_or(Alignment::None);
                 let content = render_inline_flow(
                     content,
                     theme.body,
@@ -378,18 +356,15 @@ fn render_table(
         })
         .collect::<Vec<_>>();
     Container::new()
-        .box_decoration(BoxDecoration::new().border(BoxBorder::all(
-            BorderSlice::new()
-                .stroke(1)
-                .color(theme.rule_color)
-                .style(BorderStyle::Solid),
-        )))
-        .child(
-            Grid::new()
-                .columns(table_tracks(column_count))
-                .gap(0.0)
-                .children(cells),
+        .box_decoration(
+            BoxDecoration::new().border(BoxBorder::all(
+                BorderSlice::new()
+                    .stroke(1)
+                    .color(theme.rule_color)
+                    .style(BorderStyle::Solid),
+            )),
         )
+        .child(Grid::new().columns(table_tracks(column_count)).gap(0.0).children(cells))
         .boxed()
 }
 
@@ -430,16 +405,14 @@ fn render_block(
         Block::Blockquote(blocks) => Container::new()
             .padding(LayoutSpacing::all(8_u32))
             .box_decoration(
-                BoxDecoration::new()
-                    .background_color(theme.quote_background)
-                    .border(
-                        BoxBorder::new().left(
-                            BorderSlice::new()
-                                .stroke(4)
-                                .color(theme.rule_color)
-                                .style(BorderStyle::Solid),
-                        ),
+                BoxDecoration::new().background_color(theme.quote_background).border(
+                    BoxBorder::new().left(
+                        BorderSlice::new()
+                            .stroke(4)
+                            .color(theme.rule_color)
+                            .style(BorderStyle::Solid),
                     ),
+                ),
             )
             .box_child(render_blocks_with_style(
                 blocks,
@@ -453,11 +426,7 @@ fn render_block(
                 typed_custom_inlines,
                 ctx,
             )),
-        Block::List {
-            ordered,
-            start,
-            items,
-        } => {
+        Block::List { ordered, start, items } => {
             let start = start.unwrap_or(1);
             let rows = items
                 .iter()
@@ -505,9 +474,7 @@ fn render_block(
                 .children(rows)
                 .boxed()
         }
-        Block::Code {
-            value, language, ..
-        } => {
+        Block::Code { value, language, .. } => {
             let spans = highlighted_code_spans(value, language.as_deref());
             Container::new()
                 .box_decoration(
@@ -516,34 +483,35 @@ fn render_block(
                         .border_radius(8),
                 )
                 .box_child(
-                    Column::new()
-                        .horizontal_alignment(BoxAlignment::Start)
-                        .children([
-                            // The header names the language and has the button that copies the code: a theme may go without it.
-                            if theme.code_header {
-                                build_code_header(value, language.as_ref(), theme)
-                            } else {
-                                SizedBox::new().height(0).boxed()
-                            },
-                            Container::new()
-                                .padding(theme.code_padding.unwrap_or_else(|| {
-                                    LayoutSpacing::new().left(16).right(16).top(if theme.code_header { 0 } else { 12 }).bottom(16)
-                                }))
-                                .box_child(
-                                    Scrollable::new()
-                                        .axis(ScrollAxis::Horizontal)
-                                        .vertical_scroll_bar(None)
-                                        .horizontal_scroll_bar(None)
-                                        .child(
-                                            SizedBox::new().child(
-                                                SelectionArea::new().child(
-                                                    RichText::new(TextSpan::root(spans))
-                                                        .text_style(theme.code_block),
-                                                ),
+                    Column::new().horizontal_alignment(BoxAlignment::Start).children([
+                        // The header names the language and has the button that copies the code: a theme may go without it.
+                        if theme.code_header {
+                            build_code_header(value, language.as_ref(), theme)
+                        } else {
+                            SizedBox::new().height(0).boxed()
+                        },
+                        Container::new()
+                            .padding(theme.code_padding.unwrap_or_else(|| {
+                                LayoutSpacing::new()
+                                    .left(16)
+                                    .right(16)
+                                    .top(if theme.code_header { 0 } else { 12 })
+                                    .bottom(16)
+                            }))
+                            .box_child(
+                                Scrollable::new()
+                                    .axis(ScrollAxis::Horizontal)
+                                    .vertical_scroll_bar(None)
+                                    .horizontal_scroll_bar(None)
+                                    .child(
+                                        SizedBox::new().child(
+                                            SelectionArea::new().child(
+                                                RichText::new(TextSpan::root(spans)).text_style(theme.code_block),
                                             ),
                                         ),
-                                ),
-                        ]),
+                                    ),
+                            ),
+                    ]),
                 )
         }
         Block::Aligned { alignment, blocks } => {
@@ -643,35 +611,40 @@ fn render_block(
             typed_custom_inlines,
             ctx,
         ),
-        Block::FootnoteDefinition { identifier, blocks, tag, returns } => {
+        Block::FootnoteDefinition {
+            identifier,
+            blocks,
+            tag,
+            returns,
+        } => {
             let note = with_way_back(blocks, identifier, *returns);
             let row = Row::new()
-            .gaps(LayoutSpacing::all(6_u32))
-            .children(vec![
-                RichText::new(
-                    TextSpan::new("")
-                        .style(SpanStyle::new().font_weight(FontWeight::Bold))
-                        .children([
-                            TextSpan::new("["),
-                            TextSpan::new_shared(identifier.clone()),
-                            TextSpan::new("]"),
-                        ]),
-                )
-                .text_style(theme.body)
-                .boxed(),
-                Expanded::new().box_child(render_blocks(
-                    &note,
-                    theme,
-                    link_handler,
-                    image_resolver,
-                    custom_blocks,
-                    custom_inlines,
-                    typed_custom_blocks,
-                    typed_custom_inlines,
-                    ctx,
-                )),
-            ])
-            .boxed();
+                .gaps(LayoutSpacing::all(6_u32))
+                .children(vec![
+                    RichText::new(
+                        TextSpan::new("")
+                            .style(SpanStyle::new().font_weight(FontWeight::Bold))
+                            .children([
+                                TextSpan::new("["),
+                                TextSpan::new_shared(identifier.clone()),
+                                TextSpan::new("]"),
+                            ]),
+                    )
+                    .text_style(theme.body)
+                    .boxed(),
+                    Expanded::new().box_child(render_blocks(
+                        &note,
+                        theme,
+                        link_handler,
+                        image_resolver,
+                        custom_blocks,
+                        custom_inlines,
+                        typed_custom_blocks,
+                        typed_custom_inlines,
+                        ctx,
+                    )),
+                ])
+                .boxed();
             match tag {
                 Some(tag) => SharedElement::new().tag(tag.clone()).box_child(row),
                 None => row,
@@ -718,11 +691,7 @@ fn highlighted_code_spans(value: &ShareRef<str>, language: Option<&str>) -> Vec<
         offset = end;
     }
     if offset < value.len() {
-        spans.push(TextSpan::new_shared(share_ref_range(
-            value,
-            offset,
-            value.len(),
-        )));
+        spans.push(TextSpan::new_shared(share_ref_range(value, offset, value.len())));
     }
     spans
 }
@@ -975,21 +944,9 @@ fn rich_text_for_inline_flow(
     has_custom_inline: bool,
 ) -> AnyWidget {
     if has_custom_inline {
-        rich_text_aligned_wrappable(
-            inlines.iter().copied(),
-            style,
-            alignment,
-            theme,
-            link_handler,
-        )
+        rich_text_aligned_wrappable(inlines.iter().copied(), style, alignment, theme, link_handler)
     } else {
-        rich_text_aligned(
-            inlines.iter().copied(),
-            style,
-            alignment,
-            theme,
-            link_handler,
-        )
+        rich_text_aligned(inlines.iter().copied(), style, alignment, theme, link_handler)
     }
 }
 
@@ -1003,7 +960,11 @@ fn rich_text_aligned_wrappable<'a>(
     let rich = RichText::new(inline_spans(inlines, theme))
         .text_style(style.text_overflow(TextOverflow::Wrap))
         .link_hover_color(theme.link_hover_color);
-    let rich = if theme.link_decoration_on_hover { rich.link_decoration_on_hover() } else { rich };
+    let rich = if theme.link_decoration_on_hover {
+        rich.link_decoration_on_hover()
+    } else {
+        rich
+    };
     let rich = match alignment {
         Some(alignment) => rich.text_align(alignment),
         None => rich,
@@ -1028,7 +989,11 @@ fn rich_text_aligned<'a>(
         .text_style(style)
         .wrapped()
         .link_hover_color(theme.link_hover_color);
-    let rich = if theme.link_decoration_on_hover { rich.link_decoration_on_hover() } else { rich };
+    let rich = if theme.link_decoration_on_hover {
+        rich.link_decoration_on_hover()
+    } else {
+        rich
+    };
     let rich = match alignment {
         Some(alignment) => rich.text_align(alignment),
         None => rich,
@@ -1083,10 +1048,7 @@ mod tests {
             1.0,
             Default::default(),
             Default::default(),
-            WindowHandle::headless(
-                winit::dpi::PhysicalSize::new(width as u32, height as u32),
-                1.0,
-            ),
+            WindowHandle::headless(winit::dpi::PhysicalSize::new(width as u32, height as u32), 1.0),
             #[cfg(not(target_arch = "wasm32"))]
             dummy_async_handle(),
         );
@@ -1103,12 +1065,9 @@ mod tests {
     fn single_line_blockquote_uses_bounded_width_and_natural_height() {
         let resolver: ImageResolver = Rc::new(default_image_resolver);
         let quote = Document::parse("> one line").unwrap();
-        let quote_widget =
-            render_document(&quote, &MarkdownTheme::default(), None, &resolver, &[], &[]);
+        let quote_widget = render_document(&quote, &MarkdownTheme::default(), None, &resolver, &[], &[]);
         let quote_ctx = layout_context(320.0, 200.0);
-        let quote_size = quote_widget
-            .to_element(&quote_ctx)
-            .computed_size(&quote_ctx);
+        let quote_size = quote_widget.to_element(&quote_ctx).computed_size(&quote_ctx);
 
         assert!(
             quote_size.height < 100.0,
@@ -1117,30 +1076,15 @@ mod tests {
         );
 
         let document = Document::parse("> one line\n\nafter").unwrap();
-        let widget = render_document(
-            &document,
-            &MarkdownTheme::default(),
-            None,
-            &resolver,
-            &[],
-            &[],
-        );
+        let widget = render_document(&document, &MarkdownTheme::default(), None, &resolver, &[], &[]);
         let ctx = layout_context(320.0, 200.0);
 
         let size = widget.to_element(&ctx).computed_size(&ctx);
 
         assert!(size.width.is_finite());
         assert!(size.height.is_finite());
-        assert!(
-            size.width <= 320.0,
-            "blockquote document width was {}",
-            size.width
-        );
-        assert!(
-            size.height < 100.0,
-            "blockquote document height was {}",
-            size.height
-        );
+        assert!(size.width <= 320.0, "blockquote document width was {}", size.width);
+        assert!(size.height < 100.0, "blockquote document height was {}", size.height);
     }
 
     /// A rule is a line across the document. In a column that lays its children out from the start, a box that is given a height and no
@@ -1163,7 +1107,10 @@ mod tests {
             let drawn = rules(width);
             assert_eq!(drawn.len(), 1, "one rule is drawn at {width}: {drawn:?}");
             let (rule_width, rule_height) = drawn[0];
-            assert!((rule_width - width).abs() < 0.5, "the rule is {rule_width} long where the room is {width}");
+            assert!(
+                (rule_width - width).abs() < 0.5,
+                "the rule is {rule_width} long where the room is {width}"
+            );
             assert_eq!(rule_height, 1.0, "a line");
         }
     }
@@ -1175,28 +1122,14 @@ mod tests {
         let single_quote = Document::parse("> outer").unwrap();
         let nested_quote = Document::parse("> outer\n>> inner").unwrap();
 
-        let single_height = render_document(
-            &single_quote,
-            &MarkdownTheme::default(),
-            None,
-            &resolver,
-            &[],
-            &[],
-        )
-        .to_element(&ctx)
-        .computed_size(&ctx)
-        .height;
-        let nested_height = render_document(
-            &nested_quote,
-            &MarkdownTheme::default(),
-            None,
-            &resolver,
-            &[],
-            &[],
-        )
-        .to_element(&ctx)
-        .computed_size(&ctx)
-        .height;
+        let single_height = render_document(&single_quote, &MarkdownTheme::default(), None, &resolver, &[], &[])
+            .to_element(&ctx)
+            .computed_size(&ctx)
+            .height;
+        let nested_height = render_document(&nested_quote, &MarkdownTheme::default(), None, &resolver, &[], &[])
+            .to_element(&ctx)
+            .computed_size(&ctx)
+            .height;
 
         assert!(
             nested_height > single_height + 30.0,
@@ -1253,10 +1186,7 @@ mod tests {
 
     #[test]
     fn table_columns_share_the_available_width() {
-        assert_eq!(
-            table_tracks(2),
-            vec![GridTrack::Fr(1.0), GridTrack::Fr(1.0)]
-        );
+        assert_eq!(table_tracks(2), vec![GridTrack::Fr(1.0), GridTrack::Fr(1.0)]);
     }
 
     #[test]
@@ -1270,22 +1200,10 @@ mod tests {
 
     #[test]
     fn table_alignment_maps_to_rich_text_alignment() {
-        assert!(matches!(
-            table_text_align(Alignment::Left),
-            TextAlign::TopLeft
-        ));
-        assert!(matches!(
-            table_text_align(Alignment::Center),
-            TextAlign::TopCenter
-        ));
-        assert!(matches!(
-            table_text_align(Alignment::Right),
-            TextAlign::TopRight
-        ));
-        assert!(matches!(
-            table_text_align(Alignment::None),
-            TextAlign::TopLeft
-        ));
+        assert!(matches!(table_text_align(Alignment::Left), TextAlign::TopLeft));
+        assert!(matches!(table_text_align(Alignment::Center), TextAlign::TopCenter));
+        assert!(matches!(table_text_align(Alignment::Right), TextAlign::TopRight));
+        assert!(matches!(table_text_align(Alignment::None), TextAlign::TopLeft));
     }
 
     #[test]
@@ -1330,14 +1248,22 @@ mod tests {
                 .iter()
                 .flat_map(|command| match command {
                     aimer_cupid::draw_cmd::DrawCommand::DrawText { text, .. } => vec![text.as_ref()],
-                    aimer_cupid::draw_cmd::DrawCommand::DrawRichText { spans, .. } => spans.iter().map(|span| span.text.as_ref()).collect(),
+                    aimer_cupid::draw_cmd::DrawCommand::DrawRichText { spans, .. } => {
+                        spans.iter().map(|span| span.text.as_ref()).collect()
+                    }
                     _ => Vec::new(),
                 })
                 .collect::<String>()
         };
         let with = drawn(MarkdownTheme::default());
-        assert!(with.contains("rust"), "the default has the header, which names the language");
-        let without = drawn(MarkdownTheme { code_header: false, ..MarkdownTheme::default() });
+        assert!(
+            with.contains("rust"),
+            "the default has the header, which names the language"
+        );
+        let without = drawn(MarkdownTheme {
+            code_header: false,
+            ..MarkdownTheme::default()
+        });
         assert!(!without.contains("rust"), "{without:?}");
         assert!(without.contains("fn main() {}"));
     }
@@ -1358,7 +1284,10 @@ mod tests {
     fn a_code_block_has_the_room_round_its_code_that_the_theme_gives_it() {
         let block = "```rust\nfn main() {}\n```";
         let near = |a: f32, b: f32, what: &str| assert!((a - b).abs() < 0.5, "{what}: {a} against {b}");
-        let base = MarkdownTheme { code_header: false, ..MarkdownTheme::default() };
+        let base = MarkdownTheme {
+            code_header: false,
+            ..MarkdownTheme::default()
+        };
         let flush = height_of(block, &base.code_padding(LayoutSpacing::all(0_u32)));
         // The usual is 12 at the top and 16 at the bottom, which is what it was before the theme could say.
         near(height_of(block, &base) - flush, 28.0, "usual");
@@ -1368,8 +1297,16 @@ mod tests {
         // With the header there is none above the code unless the theme says so, and then it is as said.
         let with_header = MarkdownTheme::default();
         let header_flush = height_of(block, &with_header.code_padding(LayoutSpacing::all(0_u32)));
-        near(height_of(block, &with_header) - header_flush, 16.0, "with a header only the bottom is left");
-        near(height_of(block, &with_header.code_padding(LayoutSpacing::new().top(10))) - header_flush, 10.0, "top said");
+        near(
+            height_of(block, &with_header) - header_flush,
+            16.0,
+            "with a header only the bottom is left",
+        );
+        near(
+            height_of(block, &with_header.code_padding(LayoutSpacing::new().top(10))) - header_flush,
+            10.0,
+            "top said",
+        );
     }
 
     #[test]
@@ -1395,15 +1332,7 @@ mod tests {
         let resolver: ImageResolver = Rc::new(default_image_resolver);
         let document = Document::parse("```rust\nfn main() {}\n```").unwrap();
         let (ctx, _canvas) = layout_context_with_canvas(320.0, 200.0);
-        let element = render_document(
-            &document,
-            &MarkdownTheme::default(),
-            None,
-            &resolver,
-            &[],
-            &[],
-        )
-        .to_element(&ctx);
+        let element = render_document(&document, &MarkdownTheme::default(), None, &resolver, &[], &[]).to_element(&ctx);
         element.layout(&ctx);
         element.update(&ctx);
         let mut commands = Vec::new();
@@ -1435,21 +1364,13 @@ mod tests {
         if element.can_paint(&node_ctx) {
             let tree = aimer_cupid::draw_cmd::RenderTree::new();
             let root = tree
-                .add_root(aimer_cupid::draw_cmd::Rect::new(
-                    0.0, 0.0, 1_000.0, 1_000.0,
-                ))
+                .add_root(aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, 1_000.0, 1_000.0))
                 .unwrap();
             let retained = tree.context(root).unwrap();
             node_ctx.with_local_v2_paint_context(retained, |node_ctx| {
                 element.paint(node_ctx);
             });
-            commands.extend(
-                tree.draw_list_snapshot(root)
-                    .unwrap()
-                    .commands
-                    .iter()
-                    .cloned(),
-            );
+            commands.extend(tree.draw_list_snapshot(root).unwrap().commands.iter().cloned());
         }
         element.visit_children(&mut |child| recorded_commands(child, ctx, commands));
     }
@@ -1470,7 +1391,9 @@ mod tests {
     /// How the text `wanted` is aligned in what is drawn, as the name of the alignment.
     fn alignment_of_drawn(commands: &[aimer_cupid::draw_cmd::DrawCommand], wanted: &str) -> Option<String> {
         commands.iter().find_map(|command| match command {
-            aimer_cupid::draw_cmd::DrawCommand::DrawText { text, horizontal_align, .. } if text.as_ref() == wanted => Some(format!("{horizontal_align:?}")),
+            aimer_cupid::draw_cmd::DrawCommand::DrawText {
+                text, horizontal_align, ..
+            } if text.as_ref() == wanted => Some(format!("{horizontal_align:?}")),
             _ => None,
         })
     }
@@ -1480,7 +1403,9 @@ mod tests {
             .iter()
             .flat_map(|command| match command {
                 aimer_cupid::draw_cmd::DrawCommand::DrawText { text, .. } => vec![text.as_ref()],
-                aimer_cupid::draw_cmd::DrawCommand::DrawRichText { spans, .. } => spans.iter().map(|span| span.text.as_ref()).collect(),
+                aimer_cupid::draw_cmd::DrawCommand::DrawRichText { spans, .. } => {
+                    spans.iter().map(|span| span.text.as_ref()).collect()
+                }
                 _ => Vec::new(),
             })
             .collect::<Vec<_>>()
@@ -1489,21 +1414,43 @@ mod tests {
 
     #[test]
     fn a_paragraph_and_a_heading_that_html_centers_are_drawn_centered_and_the_others_are_not() {
-        let centered = drawn_commands("<div align=\"center\">\n\n# Title\n\nCentered words\n\n</div>\n\nPlain words", 400.0);
-        assert_eq!(alignment_of_drawn(&centered, "Centered words").as_deref(), Some("Center"));
+        let centered = drawn_commands(
+            "<div align=\"center\">\n\n# Title\n\nCentered words\n\n</div>\n\nPlain words",
+            400.0,
+        );
+        assert_eq!(
+            alignment_of_drawn(&centered, "Centered words").as_deref(),
+            Some("Center")
+        );
         assert_eq!(alignment_of_drawn(&centered, "Title").as_deref(), Some("Center"));
-        assert_eq!(alignment_of_drawn(&centered, "Plain words").as_deref(), Some("Left"), "what is outside is as it was");
+        assert_eq!(
+            alignment_of_drawn(&centered, "Plain words").as_deref(),
+            Some("Left"),
+            "what is outside is as it was"
+        );
         let right = drawn_commands("<p align=\"right\">Right words</p>", 400.0);
         assert_eq!(alignment_of_drawn(&right, "Right words").as_deref(), Some("Right"));
     }
 
     #[test]
     fn details_show_their_summary_and_show_their_blocks_only_where_they_are_open() {
-        let shut = drawn_text(&drawn_commands("<details>\n<summary>The summary</summary>\n\nThe hidden body\n\n</details>", 400.0));
+        let shut = drawn_text(&drawn_commands(
+            "<details>\n<summary>The summary</summary>\n\nThe hidden body\n\n</details>",
+            400.0,
+        ));
         assert!(shut.contains("The summary"), "{shut}");
-        assert!(!shut.contains("The hidden body"), "a shut one has not made its body: {shut}");
-        let open = drawn_text(&drawn_commands("<details open>\n<summary>The summary</summary>\n\nThe shown body\n\n</details>", 400.0));
-        assert!(open.contains("The summary") && open.contains("The shown body"), "{open}");
+        assert!(
+            !shut.contains("The hidden body"),
+            "a shut one has not made its body: {shut}"
+        );
+        let open = drawn_text(&drawn_commands(
+            "<details open>\n<summary>The summary</summary>\n\nThe shown body\n\n</details>",
+            400.0,
+        ));
+        assert!(
+            open.contains("The summary") && open.contains("The shown body"),
+            "{open}"
+        );
     }
 
     #[test]
@@ -1511,15 +1458,7 @@ mod tests {
         let resolver: ImageResolver = Rc::new(default_image_resolver);
         let document = Document::parse("A plain Markdown paragraph").unwrap();
         let (ctx, _canvas) = layout_context_with_canvas(320.0, 200.0);
-        let element = render_document(
-            &document,
-            &MarkdownTheme::default(),
-            None,
-            &resolver,
-            &[],
-            &[],
-        )
-        .to_element(&ctx);
+        let element = render_document(&document, &MarkdownTheme::default(), None, &resolver, &[], &[]).to_element(&ctx);
 
         element.layout(&ctx);
 
@@ -1532,10 +1471,11 @@ mod tests {
                     if text.as_ref() == "A plain Markdown paragraph"
             )
         }));
-        assert!(!commands.iter().any(|command| matches!(
-            command,
-            aimer_cupid::draw_cmd::DrawCommand::DrawRichText { .. }
-        )));
+        assert!(
+            !commands
+                .iter()
+                .any(|command| matches!(command, aimer_cupid::draw_cmd::DrawCommand::DrawRichText { .. }))
+        );
     }
 
     #[test]
@@ -1616,15 +1556,7 @@ mod tests {
         let document = Document::parse("```rust\nfn main() {}\n```").unwrap();
         let (mut ctx, canvas) = layout_context_with_canvas(1700.0, 200.0);
         ctx.device_scale = 2.0;
-        let element = render_document(
-            &document,
-            &MarkdownTheme::default(),
-            None,
-            &resolver,
-            &[],
-            &[],
-        )
-        .to_element(&ctx);
+        let element = render_document(&document, &MarkdownTheme::default(), None, &resolver, &[], &[]).to_element(&ctx);
 
         element.layout(&ctx);
         element.update(&ctx);
@@ -1643,36 +1575,18 @@ mod tests {
         let document = Document::parse(
             "```rust\nlet message = \"this line is deliberately wider than the narrow viewport\";\n```",
         )
-            .unwrap();
+        .unwrap();
 
         let narrow_ctx = layout_context(180.0, 200.0);
-        let narrow_size = render_document(
-            &document,
-            &MarkdownTheme::default(),
-            None,
-            &resolver,
-            &[],
-            &[],
-        )
-        .to_element(&narrow_ctx)
-        .computed_size(&narrow_ctx);
+        let narrow_size = render_document(&document, &MarkdownTheme::default(), None, &resolver, &[], &[])
+            .to_element(&narrow_ctx)
+            .computed_size(&narrow_ctx);
         let wide_ctx = layout_context(800.0, 200.0);
-        let wide_size = render_document(
-            &document,
-            &MarkdownTheme::default(),
-            None,
-            &resolver,
-            &[],
-            &[],
-        )
-        .to_element(&wide_ctx)
-        .computed_size(&wide_ctx);
+        let wide_size = render_document(&document, &MarkdownTheme::default(), None, &resolver, &[], &[])
+            .to_element(&wide_ctx)
+            .computed_size(&wide_ctx);
 
-        assert!(
-            narrow_size.width <= 180.0,
-            "code block width was {}",
-            narrow_size.width
-        );
+        assert!(narrow_size.width <= 180.0, "code block width was {}", narrow_size.width);
         assert!(
             narrow_size.height < 100.0,
             "code block height should follow its content, but was {}",
@@ -1704,22 +1618,13 @@ mod tests {
         let resolved = inline_spans(&inlines, &theme).flatten(&TextStyle::default());
 
         assert_eq!(
-            resolved
-                .iter()
-                .map(|span| span.text.as_ref())
-                .collect::<String>(),
+            resolved.iter().map(|span| span.text.as_ref()).collect::<String>(),
             "plain both gone codelink[note]"
         );
-        let both = resolved
-            .iter()
-            .find(|span| span.text.as_ref() == "both")
-            .unwrap();
+        let both = resolved.iter().find(|span| span.text.as_ref() == "both").unwrap();
         assert_eq!(both.style.font_style, FontStyle::Italic);
         assert_eq!(both.style.font_weight, FontWeight::Bold);
-        let gone = resolved
-            .iter()
-            .find(|span| span.text.as_ref() == "gone")
-            .unwrap();
+        let gone = resolved.iter().find(|span| span.text.as_ref() == "gone").unwrap();
         assert!(
             gone.style
                 .text_decoration
@@ -1785,22 +1690,13 @@ mod tests {
             SizedBox::new().boxed()
         });
 
-        let _widget = render_document(
-            &document,
-            &MarkdownTheme::default(),
-            None,
-            &resolver,
-            &[],
-            &[],
-        );
+        let _widget = render_document(&document, &MarkdownTheme::default(), None, &resolver, &[], &[]);
         assert_eq!(calls.get(), 1);
     }
 
     #[test]
     fn document_rendering_invokes_custom_block_and_inline_builders() {
-        use crate::{
-            BlockRule, BlockSyntax, CustomBlockData, CustomInlineData, InlineRule, InlineSyntax,
-        };
+        use crate::{BlockRule, BlockSyntax, CustomBlockData, CustomInlineData, InlineRule, InlineSyntax};
 
         let document = Document::parse_with_rules(
             ":::alert\nblock body\n:::\n\nClick {{button:continue}}.",
@@ -1854,14 +1750,7 @@ mod tests {
         )];
         let resolver: ImageResolver = Rc::new(default_image_resolver);
 
-        let _widget = render_document(
-            &document,
-            &MarkdownTheme::default(),
-            None,
-            &resolver,
-            &blocks,
-            &inlines,
-        );
+        let _widget = render_document(&document, &MarkdownTheme::default(), None, &resolver, &blocks, &inlines);
 
         assert_eq!(block_calls.get(), 1);
         assert_eq!(inline_calls.get(), 1);
@@ -1881,9 +1770,16 @@ mod tests {
 
         assert_eq!(with_way_back(&blocks, &ShareRef::from("1"), false), blocks);
 
-        let code = [Block::Code { value: "x".into(), language: None, meta: None }];
+        let code = [Block::Code {
+            value: "x".into(),
+            language: None,
+            meta: None,
+        }];
         let after_code = with_way_back(&code, &ShareRef::from("2"), true);
-        assert!(matches!(after_code.last(), Some(Block::Paragraph(_))), "the arrow gets a line of its own");
+        assert!(
+            matches!(after_code.last(), Some(Block::Paragraph(_))),
+            "the arrow gets a line of its own"
+        );
     }
 
     #[test]
@@ -1891,9 +1787,18 @@ mod tests {
         let tag: Key = ("a", 1_u64).into();
         let other: Key = ("b", 2_u64).into();
         let inlines = [
-            Inline::FootnoteReference { identifier: "1".into(), tag: Some(tag.clone()) },
-            Inline::Emphasis(vec![Inline::FootnoteReference { identifier: "2".into(), tag: Some(other.clone()) }]),
-            Inline::FootnoteReference { identifier: "1".into(), tag: None },
+            Inline::FootnoteReference {
+                identifier: "1".into(),
+                tag: Some(tag.clone()),
+            },
+            Inline::Emphasis(vec![Inline::FootnoteReference {
+                identifier: "2".into(),
+                tag: Some(other.clone()),
+            }]),
+            Inline::FootnoteReference {
+                identifier: "1".into(),
+                tag: None,
+            },
         ];
         let mut tags = Vec::new();
         collect_tags(&inlines, &mut tags);

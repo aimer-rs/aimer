@@ -19,9 +19,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
-use aimer_accessibility::{
-    ActionRequest, CheckedState, NodeId, SemanticAction, SemanticNode, SemanticSnapshot,
-};
+use aimer_accessibility::{ActionRequest, CheckedState, NodeId, SemanticAction, SemanticNode, SemanticSnapshot};
 use objc::declare::ClassDecl;
 use objc::rc::StrongPtr;
 use objc::runtime::{BOOL, Class, NO, Object, Sel, YES};
@@ -208,9 +206,7 @@ const ACTION_CANCEL: u32 = 1 << 3;
 fn actions_mask(actions: &[SemanticAction]) -> u32 {
     actions.iter().fold(0, |mask, action| {
         mask | match action {
-            SemanticAction::Activate | SemanticAction::Expand | SemanticAction::Collapse => {
-                ACTION_PRESS
-            }
+            SemanticAction::Activate | SemanticAction::Expand | SemanticAction::Collapse => ACTION_PRESS,
             SemanticAction::Increment => ACTION_INCREMENT,
             SemanticAction::Decrement => ACTION_DECREMENT,
             SemanticAction::Dismiss => ACTION_CANCEL,
@@ -232,9 +228,7 @@ extern "C" fn element_responds(this: &Object, _cmd: Sel, selector: Sel) -> BOOL 
         ACTION_CANCEL
     } else {
         // SAFETY: forwards the same message to the superclass implementation.
-        return unsafe {
-            msg_send![super(this, class!(NSAccessibilityElement)), respondsToSelector: selector]
-        };
+        return unsafe { msg_send![super(this, class!(NSAccessibilityElement)), respondsToSelector: selector] };
     };
     // SAFETY: `aimerActions` is declared on this class.
     let mask = unsafe { *this.get_ivar::<u32>("aimerActions") };
@@ -249,8 +243,14 @@ extern "C" fn element_frame(this: &Object, _cmd: Sel) -> Rect {
     unsafe {
         let overlay = *this.get_ivar::<usize>("aimerOverlay") as *mut Object;
         let local = Rect {
-            origin: Point { x: *this.get_ivar("aimerX"), y: *this.get_ivar("aimerY") },
-            size: Size { width: *this.get_ivar("aimerW"), height: *this.get_ivar("aimerH") },
+            origin: Point {
+                x: *this.get_ivar("aimerX"),
+                y: *this.get_ivar("aimerY"),
+            },
+            size: Size {
+                width: *this.get_ivar("aimerW"),
+                height: *this.get_ivar("aimerH"),
+            },
         };
         if overlay.is_null() {
             return Rect::default();
@@ -407,14 +407,11 @@ fn sync_node(
     let id = node.id().get();
     seen.insert(id);
     shape.push(id);
-    let element: *mut Object = **overlay
-        .elements
-        .entry(id)
-        .or_insert_with(|| unsafe {
-            let object: *mut Object = msg_send![class, alloc];
-            let object: *mut Object = msg_send![object, init];
-            StrongPtr::new(object)
-        });
+    let element: *mut Object = **overlay.elements.entry(id).or_insert_with(|| unsafe {
+        let object: *mut Object = msg_send![class, alloc];
+        let object: *mut Object = msg_send![object, init];
+        StrongPtr::new(object)
+    });
     let mut children = Vec::with_capacity(node.children().len());
     for child in node.children() {
         children.push(sync_node(overlay, class, overlay_view, element, child, seen, shape));

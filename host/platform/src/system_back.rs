@@ -27,7 +27,11 @@ pub fn classify(key: &Key, state: ElementState, repeat: bool) -> BackKey {
     if !matches!(key, Key::Named(NamedKey::BrowserBack)) {
         return BackKey::NotBack;
     }
-    if state == ElementState::Pressed && !repeat { BackKey::Request } else { BackKey::Swallow }
+    if state == ElementState::Pressed && !repeat {
+        BackKey::Request
+    } else {
+        BackKey::Swallow
+    }
 }
 
 /// Whether a back request nothing answered leaves the app.
@@ -118,7 +122,10 @@ mod tests {
 
     #[test]
     fn a_back_key_going_down_is_a_request() {
-        assert_eq!(classify(&Key::Named(NamedKey::BrowserBack), ElementState::Pressed, false), BackKey::Request);
+        assert_eq!(
+            classify(&Key::Named(NamedKey::BrowserBack), ElementState::Pressed, false),
+            BackKey::Request
+        );
     }
 
     #[test]
@@ -130,8 +137,16 @@ mod tests {
 
     #[test]
     fn other_keys_are_not_back() {
-        for key in [Key::Named(NamedKey::Escape), Key::Named(NamedKey::BrowserForward), Key::Character("b".into())] {
-            assert_eq!(classify(&key, ElementState::Pressed, false), BackKey::NotBack, "{key:?}");
+        for key in [
+            Key::Named(NamedKey::Escape),
+            Key::Named(NamedKey::BrowserForward),
+            Key::Character("b".into()),
+        ] {
+            assert_eq!(
+                classify(&key, ElementState::Pressed, false),
+                BackKey::NotBack,
+                "{key:?}"
+            );
         }
     }
 
@@ -156,19 +171,30 @@ mod tests {
                 self.handles
             }
             fn on_back_started(&self) -> Option<Box<dyn BackGesture>> {
-                self.gesture.then(|| Box::new(Gesture(self.log.clone())) as Box<dyn BackGesture>)
+                self.gesture
+                    .then(|| Box::new(Gesture(self.log.clone())) as Box<dyn BackGesture>)
             }
         }
         struct Gesture(Log);
         impl BackGesture for Gesture {
-            fn progress(&self, progress: f32) { self.0.borrow_mut().push(format!("progress {progress}")); }
-            fn commit(self: Box<Self>) { self.0.borrow_mut().push("commit".into()); }
-            fn cancel(self: Box<Self>) { self.0.borrow_mut().push("cancel".into()); }
+            fn progress(&self, progress: f32) {
+                self.0.borrow_mut().push(format!("progress {progress}"));
+            }
+            fn commit(self: Box<Self>) {
+                self.0.borrow_mut().push("commit".into());
+            }
+            fn cancel(self: Box<Self>) {
+                self.0.borrow_mut().push("cancel".into());
+            }
         }
 
         fn page(gesture: bool, handles: bool) -> (Log, aimer_events::back::BackGuard) {
             let log = Log::default();
-            let guard = register(Page { log: log.clone(), gesture, handles });
+            let guard = register(Page {
+                log: log.clone(),
+                gesture,
+                handles,
+            });
             (log, guard)
         }
 
@@ -220,7 +246,11 @@ mod tests {
             let mut driver = BackDriver::default();
             driver.handle(BackSignal::Started);
             driver.handle(BackSignal::Started);
-            assert_eq!(*log.borrow(), ["cancel"], "the stale gesture is released, the new one is live");
+            assert_eq!(
+                *log.borrow(),
+                ["cancel"],
+                "the stale gesture is released, the new one is live"
+            );
             driver.handle(BackSignal::Invoked);
             assert_eq!(log.borrow().last().map(String::as_str), Some("commit"));
         }

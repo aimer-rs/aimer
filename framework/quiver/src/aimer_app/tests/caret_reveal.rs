@@ -25,15 +25,11 @@ fn report(insets: KeyboardInsets) {
 }
 
 fn page(controller: ScrollController) -> impl Widget + 'static {
-    KeyboardAvoiding::new().child(
-        Scrollable::new().controller(controller).child(
-            Column::new().children([
-                SizedBox::new().height(FIELD_TOP).boxed(),
-                TextField::new().auto_focus(true).boxed(),
-                SizedBox::new().height(500.0).boxed(),
-            ]),
-        ),
-    )
+    KeyboardAvoiding::new().child(Scrollable::new().controller(controller).child(Column::new().children([
+        SizedBox::new().height(FIELD_TOP).boxed(),
+        TextField::new().auto_focus(true).boxed(),
+        SizedBox::new().height(500.0).boxed(),
+    ])))
 }
 
 fn start(controller: ScrollController) -> HeadlessAimerApp<impl Widget + 'static> {
@@ -88,11 +84,13 @@ fn a_scrollable_that_runs_under_the_keyboard_still_keeps_the_caret_above_it() {
     let controller = ScrollController::new();
     // Nothing here gives up the keyboard's strip, so the viewport stays 400 tall.
     let mut app = AimerApp::start_headless_with(
-        Scrollable::new().controller(controller.clone()).child(Column::new().children([
-            SizedBox::new().height(FIELD_TOP).boxed(),
-            TextField::new().auto_focus(true).boxed(),
-            SizedBox::new().height(500.0).boxed(),
-        ])),
+        Scrollable::new()
+            .controller(controller.clone())
+            .child(Column::new().children([
+                SizedBox::new().height(FIELD_TOP).boxed(),
+                TextField::new().auto_focus(true).boxed(),
+                SizedBox::new().height(500.0).boxed(),
+            ])),
         HeadlessOptions {
             size: PhysicalSize::new(300, WINDOW_HEIGHT),
             scale_factor: 1.0,
@@ -192,11 +190,13 @@ fn a_field_that_takes_focus_with_the_keyboard_already_up_is_scrolled_clear() {
     report(KeyboardInsets::new(200.0, Duration::ZERO));
     let controller = ScrollController::new();
     let mut app = AimerApp::start_headless_with(
-        Scrollable::new().controller(controller.clone()).child(Column::new().children([
-            SizedBox::new().height(FIELD_TOP).boxed(),
-            TextField::new().auto_focus(true).boxed(),
-            SizedBox::new().height(500.0).boxed(),
-        ])),
+        Scrollable::new()
+            .controller(controller.clone())
+            .child(Column::new().children([
+                SizedBox::new().height(FIELD_TOP).boxed(),
+                TextField::new().auto_focus(true).boxed(),
+                SizedBox::new().height(500.0).boxed(),
+            ])),
         HeadlessOptions {
             size: PhysicalSize::new(300, WINDOW_HEIGHT),
             scale_factor: 1.0,

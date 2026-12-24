@@ -66,14 +66,7 @@ impl CanvasRendering for CupidCanvas {
         font_style: FontStyle,
         font_weight: u16,
     ) -> f32 {
-        CupidCanvas::measure_text_styled(
-            self,
-            text,
-            font_size,
-            font_family,
-            font_style,
-            font_weight,
-        )
+        CupidCanvas::measure_text_styled(self, text, font_size, font_family, font_style, font_weight)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -86,24 +79,11 @@ impl CanvasRendering for CupidCanvas {
         font_style: FontStyle,
         font_weight: u16,
     ) -> crate::canvas::TextInteractionLayout {
-        CupidCanvas::layout_text_styled(
-            self,
-            text,
-            font_size,
-            max_width,
-            font_family,
-            font_style,
-            font_weight,
-        )
+        CupidCanvas::layout_text_styled(self, text, font_size, max_width, font_family, font_style, font_weight)
     }
 
     #[inline]
-    fn measure_text_metrics(
-        &self,
-        text: &str,
-        font_size: f32,
-        max_width: f32,
-    ) -> crate::canvas::TextMetrics {
+    fn measure_text_metrics(&self, text: &str, font_size: f32, max_width: f32) -> crate::canvas::TextMetrics {
         CupidCanvas::measure_text_metrics(self, text, font_size, max_width)
     }
 
@@ -117,15 +97,7 @@ impl CanvasRendering for CupidCanvas {
         font_style: FontStyle,
         font_weight: u16,
     ) -> crate::canvas::TextMetrics {
-        CupidCanvas::measure_text_metrics_styled(
-            self,
-            text,
-            font_size,
-            max_width,
-            font_family,
-            font_style,
-            font_weight,
-        )
+        CupidCanvas::measure_text_metrics_styled(self, text, font_size, max_width, font_family, font_style, font_weight)
     }
 
     #[inline]

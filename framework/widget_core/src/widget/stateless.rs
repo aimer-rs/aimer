@@ -1,19 +1,19 @@
-use std::cell::{Cell, UnsafeCell};
 use crate::inspect::InspectProperties;
+use std::cell::{Cell, UnsafeCell};
 use std::rc::Rc;
 
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
 
 use crate::base::*;
-use std::hash::Hash;
-use crate::{ContentHash, ContentHasher};
 use crate::widget::recovery::{BuildPhase, build_or_error};
 use crate::widget::stateful::{RebuildCallBack, SyncChild};
 use crate::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement,
-    Rebuildable, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, VisitorElement,
+    Widget,
 };
+use crate::{ContentHash, ContentHasher};
+use std::hash::Hash;
 /// A widget that describes its UI purely from its own fields and the
 /// [`BuildContext`], and owns no mutable state of its own.
 ///
@@ -274,7 +274,12 @@ impl StatelessElement {
             element
         }
         #[cfg(not(debug_assertions))]
-        Self::from_builder(ctx, move |ctx| Widget::to_element(widget.build(ctx), ctx), key, debug_name)
+        Self::from_builder(
+            ctx,
+            move |ctx| Widget::to_element(widget.build(ctx), ctx),
+            key,
+            debug_name,
+        )
     }
 
     /// Create a self-rebuildable stateless element. `rebuild_fn` re-invokes the
@@ -303,11 +308,7 @@ impl StatelessElement {
 
     /// Create a non-rebuildable wrapper. It never re-runs a `build()` of its
     /// own but still propagates dirty marking and rebuilds to its child.
-    pub fn wrapper(
-        child: AnyElement,
-        key: Option<crate::key::Key>,
-        debug_name: &'static str,
-    ) -> Self {
+    pub fn wrapper(child: AnyElement, key: Option<crate::key::Key>, debug_name: &'static str) -> Self {
         let dirty = Rc::new(Cell::new(false));
         Self {
             child: SyncChild(UnsafeCell::new(child)),
@@ -327,15 +328,11 @@ impl StatelessElement {
     pub fn rebuild_if_dirty(&self, ctx: &BuildContext) {
         #[cfg(feature = "frame-stats")]
         crate::rebuild_stats::record_stateless_check();
-        let invalidation_generation =
-            crate::components::element::rebuild_invalidation_generation();
-        if !self.dirty.get()
-            && self.rebuild_invalidation_generation.get() == invalidation_generation
-        {
+        let invalidation_generation = crate::components::element::rebuild_invalidation_generation();
+        if !self.dirty.get() && self.rebuild_invalidation_generation.get() == invalidation_generation {
             return;
         }
-        self.rebuild_invalidation_generation
-            .set(invalidation_generation);
+        self.rebuild_invalidation_generation.set(invalidation_generation);
 
         let Some(rebuild_fn) = self.rebuild_fn.clone() else {
             // Pure wrapper: cannot rebuild itself, only propagate.
@@ -373,11 +370,7 @@ impl StatelessElement {
             // stays valid and the next pass walks the path to what changed.
             crate::components::element::preserving_dirty_paths(|| {
                 if keyed_in_new {
-                    crate::components::element::reconcile_carried_tree(
-                        old_child.as_ref(),
-                        new_child.as_ref(),
-                        ctx,
-                    );
+                    crate::components::element::reconcile_carried_tree(old_child.as_ref(), new_child.as_ref(), ctx);
                 } else {
                     crate::components::element::reconcile_carried_tree_skipping_keyed(
                         old_child.as_ref(),
@@ -459,8 +452,7 @@ impl Drawable for StatelessElement {
         child: &dyn Element,
         child_index: usize,
     ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
-        unsafe { &*self.child.0.get() }
-            .child_geometry_at(ctx, child, child_index)
+        unsafe { &*self.child.0.get() }.child_geometry_at(ctx, child, child_index)
     }
 
     #[inline]
@@ -470,8 +462,7 @@ impl Drawable for StatelessElement {
         child: &dyn Element,
         child_index: usize,
     ) -> Option<BuildContext<'a>> {
-        unsafe { &*self.child.0.get() }
-            .child_context_at(ctx, child, child_index)
+        unsafe { &*self.child.0.get() }.child_context_at(ctx, child, child_index)
     }
 
     #[inline]
@@ -479,14 +470,12 @@ impl Drawable for StatelessElement {
         let child = unsafe { &*self.child.0.get() };
         child.forward_paint_geometry(ctx);
     }
-
 }
 
 impl LayoutElement for StatelessElement {
     #[inline]
     fn is_layout_stable(&self) -> bool {
-        self.rebuild_fn.is_none()
-            && unsafe { &*self.child.0.get() }.is_layout_stable()
+        self.rebuild_fn.is_none() && unsafe { &*self.child.0.get() }.is_layout_stable()
     }
 
     fn pos(&self) -> Option<Vec2d> {
@@ -526,7 +515,6 @@ impl VisitorElement for StatelessElement {
         let child = unsafe { &*self.child.0.get() };
         visitor(child.as_ref());
     }
-
 
     fn reconciliation_key(&self) -> Option<&crate::Key> {
         self.key.as_ref()
@@ -774,10 +762,7 @@ mod tests {
         outer.mark_needs_rebuild();
 
         assert!(outer.dirty.get(), "wrapper itself is marked");
-        assert!(
-            inner_dirty.get(),
-            "mark reached the nested rebuildable child"
-        );
+        assert!(inner_dirty.get(), "mark reached the nested rebuildable child");
     }
 
     #[test]
@@ -1155,11 +1140,7 @@ mod tests {
         assert!(!element.dirty.get());
 
         element.rebuild_if_dirty(&context);
-        assert_eq!(
-            builds.get(),
-            2,
-            "recovered subtree must not retry while clean"
-        );
+        assert_eq!(builds.get(), 2, "recovered subtree must not retry while clean");
     }
 
     #[test]
@@ -1183,5 +1164,4 @@ mod tests {
 
         assert_eq!(builds_with_consumer.get(), 2);
     }
-
 }

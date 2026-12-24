@@ -91,7 +91,11 @@ struct Drag {
 
 impl Inner {
     fn lift_target(&self) -> f32 {
-        if (!self.arrived || self.pressed) && !self.reduced_motion { 1.0 } else { 0.0 }
+        if (!self.arrived || self.pressed) && !self.reduced_motion {
+            1.0
+        } else {
+            0.0
+        }
     }
 
     /// Runs `change`, and restarts the clock if it woke an idle indicator.
@@ -293,7 +297,10 @@ impl IndicatorController {
         {
             let mut inner = self.inner.borrow_mut();
             inner.waking(|inner| {
-                inner.drag = Some(Drag { origin: position, anchor: pointer });
+                inner.drag = Some(Drag {
+                    origin: position,
+                    anchor: pointer,
+                });
                 inner.pressed = true;
                 // Pressed, the indicator comes under the pointer even if it was
                 // hidden: there is something to choose.
@@ -468,7 +475,14 @@ mod tests {
         assert!(controller.is_animating());
         let trace = run(&controller, 3.0);
         let last = *trace.last().unwrap();
-        assert_eq!(last, IndicatorSample { position: 2.0, lift: 0.0, presence: 1.0 });
+        assert_eq!(
+            last,
+            IndicatorSample {
+                position: 2.0,
+                lift: 0.0,
+                presence: 1.0
+            }
+        );
         assert!(!controller.is_animating());
     }
 
@@ -488,7 +502,10 @@ mod tests {
     fn a_bouncy_move_passes_its_target_before_settling() {
         let controller = IndicatorController::new(0.0);
         controller.select(2.0);
-        let peak = run(&controller, 3.0).iter().map(|s| s.position).fold(f32::MIN, f32::max);
+        let peak = run(&controller, 3.0)
+            .iter()
+            .map(|s| s.position)
+            .fold(f32::MIN, f32::max);
         assert!(peak > 2.0 && peak < 2.3, "peak {peak}");
     }
 
@@ -500,7 +517,10 @@ mod tests {
         controller.select(0.0);
         let after = controller.advance(FRAME);
         // One frame later the position moved by about a frame of its old speed.
-        assert!((after.position - before.position).abs() < 0.2, "{before:?} -> {after:?}");
+        assert!(
+            (after.position - before.position).abs() < 0.2,
+            "{before:?} -> {after:?}"
+        );
         assert!(after.position > 0.0 && after.position < 2.0);
     }
 
@@ -536,7 +556,14 @@ mod tests {
         controller.set_pressed(true);
         assert!(controller.is_animating());
         let held = run(&controller, 1.0).pop().unwrap();
-        assert_eq!(held, IndicatorSample { position: 1.0, lift: 1.0, presence: 1.0 });
+        assert_eq!(
+            held,
+            IndicatorSample {
+                position: 1.0,
+                lift: 1.0,
+                presence: 1.0
+            }
+        );
         // Fully lifted and still held: nothing is changing, so no frames.
         assert!(!controller.is_animating());
         controller.set_pressed(false);
@@ -551,7 +578,14 @@ mod tests {
         assert_eq!(controller.position(), 2.0);
         controller.set_pressed(true);
         let sample = run(&controller, 0.5).pop().unwrap();
-        assert_eq!(sample, IndicatorSample { position: 2.0, lift: 0.0, presence: 1.0 });
+        assert_eq!(
+            sample,
+            IndicatorSample {
+                position: 2.0,
+                lift: 0.0,
+                presence: 1.0
+            }
+        );
     }
 
     #[test]
@@ -643,7 +677,14 @@ mod tests {
         controller.drag_to((180.0, 20.0), &track);
         run(&controller, 0.5);
         assert_eq!(controller.end_drag(&track), 1);
-        assert_eq!(run(&controller, 3.0).pop().unwrap(), IndicatorSample { position: 1.0, lift: 0.0, presence: 1.0 });
+        assert_eq!(
+            run(&controller, 3.0).pop().unwrap(),
+            IndicatorSample {
+                position: 1.0,
+                lift: 0.0,
+                presence: 1.0
+            }
+        );
     }
 
     #[test]
@@ -835,7 +876,14 @@ mod tests {
         let controller = IndicatorController::new(2.0);
         controller.set_hidden(true);
         let hidden = run(&controller, 1.0).pop().unwrap();
-        assert_eq!(hidden, IndicatorSample { position: 2.0, lift: 0.0, presence: 0.0 });
+        assert_eq!(
+            hidden,
+            IndicatorSample {
+                position: 2.0,
+                lift: 0.0,
+                presence: 0.0
+            }
+        );
     }
 
     #[test]

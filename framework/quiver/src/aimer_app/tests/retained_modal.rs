@@ -12,10 +12,7 @@ use aimer_style::{BorderSlice, BorderStyle, BoxBorder, BoxDecoration, BoxOutline
 
 use super::*;
 
-fn retained_element_ids_named<W: Widget + 'static>(
-    app: &HeadlessAimerApp<W>,
-    name: &str,
-) -> Vec<ElementId> {
+fn retained_element_ids_named<W: Widget + 'static>(app: &HeadlessAimerApp<W>, name: &str) -> Vec<ElementId> {
     let root = app
         .app
         .widget_root
@@ -61,8 +58,8 @@ fn animated_modal_keeps_its_child_list_and_uses_compositor_properties() {
         .show();
     let (_, packet) = direct_headless_frame_packet(&mut app);
 
-    let content_id = retained_element_id_named(&app, "Container")
-        .expect("the hosted modal content remains a framework element");
+    let content_id =
+        retained_element_id_named(&app, "Container").expect("the hosted modal content remains a framework element");
     let content_node = app
         .app
         .render_node_for_element(content_id)
@@ -124,11 +121,7 @@ fn animated_floating_menu_keeps_styled_panel_and_rows_as_local_lists() {
             .border(BoxBorder::all(border))
             .outline(BoxOutline::all(outline))
             .box_shadow([
-                BoxShadow::new()
-                    .offset_x(3.0)
-                    .offset_y(4.0)
-                    .blur(5.0)
-                    .spread(2.0),
+                BoxShadow::new().offset_x(3.0).offset_y(4.0).blur(5.0).spread(2.0),
                 BoxShadow::new().inset(true).blur(1.0),
             ]),
     );
@@ -141,10 +134,8 @@ fn animated_floating_menu_keeps_styled_panel_and_rows_as_local_lists() {
         .show();
     let (_, packet) = direct_headless_frame_packet(&mut app);
 
-    let panel_id = retained_element_id_named(&app, "ContextMenu")
-        .expect("the custom panel remains a hosted element");
-    let rows_id = retained_element_id_named(&app, "ContextMenuRows")
-        .expect("the row list remains a hosted element");
+    let panel_id = retained_element_id_named(&app, "ContextMenu").expect("the custom panel remains a hosted element");
+    let rows_id = retained_element_id_named(&app, "ContextMenuRows").expect("the row list remains a hosted element");
     let panel_node = app.app.render_node_for_element(panel_id).unwrap();
     let rows_node = app.app.render_node_for_element(rows_id).unwrap();
     let plan = packet.render_plan().expect("complete retained frame plan");
@@ -155,12 +146,7 @@ fn animated_floating_menu_keeps_styled_panel_and_rows_as_local_lists() {
     let row_node = app.app.render_node_for_element(row_ids[0]).unwrap();
     assert!(plan.local_v2_revision(row_node).is_some());
 
-    let panel_commands = app
-        .app
-        .render_tree()
-        .draw_list_snapshot(panel_node)
-        .unwrap()
-        .commands;
+    let panel_commands = app.app.render_tree().draw_list_snapshot(panel_node).unwrap().commands;
     assert!(matches!(
         panel_commands.first(),
         Some(V2DrawCommand::DrawShadowRect { inset: false, .. })
@@ -178,12 +164,7 @@ fn animated_floating_menu_keeps_styled_panel_and_rows_as_local_lists() {
         Some(V2DrawCommand::DrawShadowRect { inset: true, .. })
     ));
     assert!(
-        app.app
-            .render_tree()
-            .element_bounds(panel_node)
-            .unwrap()
-            .width
-            > 150.0,
+        app.app.render_tree().element_bounds(panel_node).unwrap().width > 150.0,
         "shadow and outline outsets expand the retained panel bounds"
     );
 }
@@ -222,12 +203,7 @@ fn retained_context_menu_decoration_renders_at_one_and_two_x_under_opacity() {
     };
     let adapter = gpu_runtime
         .block_on(request_adapter(true, wgpu::PowerPreference::LowPower))
-        .or_else(|_| {
-            gpu_runtime.block_on(request_adapter(
-                false,
-                wgpu::PowerPreference::HighPerformance,
-            ))
-        })
+        .or_else(|_| gpu_runtime.block_on(request_adapter(false, wgpu::PowerPreference::HighPerformance)))
         .ok();
     let Some(adapter) = adapter else {
         if require_gpu {
@@ -283,15 +259,8 @@ fn retained_context_menu_decoration_renders_at_one_and_two_x_under_opacity() {
                 .border(BoxBorder::all(border))
                 .outline(BoxOutline::all(outline))
                 .box_shadow([
-                    BoxShadow::new()
-                        .offset_x(3.0)
-                        .offset_y(4.0)
-                        .blur(5.0)
-                        .spread(2.0),
-                    BoxShadow::new()
-                        .inset(true)
-                        .side(ShadowSide::Bottom)
-                        .spread(-2.0),
+                    BoxShadow::new().offset_x(3.0).offset_y(4.0).blur(5.0).spread(2.0),
+                    BoxShadow::new().inset(true).side(ShadowSide::Bottom).spread(-2.0),
                 ]),
         );
         let _handle = ContextMenu::new()
@@ -306,23 +275,20 @@ fn retained_context_menu_decoration_renders_at_one_and_two_x_under_opacity() {
             )
             .show();
         let (_, initial_packet) = direct_headless_frame_packet(&mut app);
-        assert!(
-            initial_packet
-                .render_plan()
-                .is_some_and(|plan| plan.is_complete())
-        );
+        assert!(initial_packet.render_plan().is_some_and(|plan| plan.is_complete()));
 
-        let panel_id = retained_element_id_named(&app, "ContextMenu")
-            .expect("the custom context-menu panel is present");
+        let panel_id =
+            retained_element_id_named(&app, "ContextMenu").expect("the custom context-menu panel is present");
         let panel_node = app.app.render_node_for_element(panel_id).unwrap();
         let tree = app.app.render_tree();
         let initial_operations = tree.render_all();
         let mut cursor = panel_node;
         let mut opacity_node = None;
         while let Some(parent) = tree.parent_of(cursor).unwrap() {
-            if initial_operations.iter().any(|operation| {
-                matches!(operation, RenderOp::BeginOpacityGroup { element, .. } if *element == parent)
-            }) {
+            if initial_operations
+                .iter()
+                .any(|operation| matches!(operation, RenderOp::BeginOpacityGroup { element, .. } if *element == parent))
+            {
                 opacity_node = Some(parent);
                 break;
             }
@@ -361,21 +327,14 @@ fn retained_context_menu_decoration_renders_at_one_and_two_x_under_opacity() {
         let (origin, transform) = operations
             .iter()
             .find_map(|operation| match operation {
-                RenderOp::Draw(item) if item.element == panel_node => {
-                    Some((item.origin, item.transform))
-                }
+                RenderOp::Draw(item) if item.element == panel_node => Some((item.origin, item.transform)),
                 _ => None,
             })
             .expect("retained panel is in the GPU render plan");
 
         let packet = FramePacket::from_v2_direct_with_frame(
             RenderFrame {
-                damage: vec![Rect::new(
-                    0.0,
-                    0.0,
-                    LOGICAL_WIDTH as f32,
-                    LOGICAL_HEIGHT as f32,
-                )],
+                damage: vec![Rect::new(0.0, 0.0, LOGICAL_WIDTH as f32, LOGICAL_HEIGHT as f32)],
                 operations,
             },
             FrameRenderMetadata::new(scale, 1, 1, 1, 1, DamageSet::full(width, height)),
@@ -441,23 +400,19 @@ fn retained_context_menu_decoration_renders_at_one_and_two_x_under_opacity() {
         device
             .poll(wgpu::PollType::wait_indefinitely())
             .expect("wait for retained context-menu pixels");
-        let mapped = slice
-            .get_mapped_range()
-            .expect("map retained context-menu pixel range");
+        let mapped = slice.get_mapped_range().expect("map retained context-menu pixel range");
         let mut pixels = vec![0; (unpadded_bytes_per_row * height) as usize];
         for row in 0..height as usize {
             let source_start = row * bytes_per_row as usize;
             let target_start = row * unpadded_bytes_per_row as usize;
-            pixels[target_start..target_start + unpadded_bytes_per_row as usize].copy_from_slice(
-                &mapped[source_start..source_start + unpadded_bytes_per_row as usize],
-            );
+            pixels[target_start..target_start + unpadded_bytes_per_row as usize]
+                .copy_from_slice(&mapped[source_start..source_start + unpadded_bytes_per_row as usize]);
         }
         drop(mapped);
         readback.unmap();
 
         let pixel_at = |local_x: f32, local_y: f32| {
-            let (x, y) =
-                transform.transform_point(origin.0 + rect.x + local_x, origin.1 + rect.y + local_y);
+            let (x, y) = transform.transform_point(origin.0 + rect.x + local_x, origin.1 + rect.y + local_y);
             let x = (x * scale).floor() as u32;
             let y = (y * scale).floor() as u32;
             let offset = ((y * width + x) * 4) as usize;
@@ -471,16 +426,8 @@ fn retained_context_menu_decoration_renders_at_one_and_two_x_under_opacity() {
                 );
             }
         };
-        assert_near(
-            pixel_at(rect.width * 0.5, 0.5),
-            [10, 15, 20, 128],
-            "top border",
-        );
-        assert_near(
-            pixel_at(rect.width * 0.5, -1.0),
-            [25, 30, 35, 128],
-            "top outline",
-        );
+        assert_near(pixel_at(rect.width * 0.5, 0.5), [10, 15, 20, 128], "top border");
+        assert_near(pixel_at(rect.width * 0.5, -1.0), [25, 30, 35, 128], "top outline");
         assert_near(
             pixel_at(rect.width - 5.0, rect.height * 0.5),
             [40, 45, 50, 128],
@@ -551,9 +498,7 @@ fn context_menu_row_choice_runs_and_dismisses_through_the_retained_overlay() {
     // canvas laid it out.
     let audit = app.app.bounds_audit().expect("the visible menu has a root");
     assert!(
-        audit
-            .interaction_adopted_by_type
-            .contains_key("ContextMenuRows"),
+        audit.interaction_adopted_by_type.contains_key("ContextMenuRows"),
         "the rows take their hit area from the render tree: {:?}",
         audit.interaction_adopted_by_type
     );
@@ -582,26 +527,16 @@ fn context_menu_row_choice_runs_and_dismisses_through_the_retained_overlay() {
         click,
         &ElementEvent::PointerUp(PointerInfo::mouse(click, PointerButton::Primary)),
     );
-    assert!(
-        app.window.take_redraw_request(),
-        "choosing a row schedules dismissal"
-    );
+    assert!(app.window.take_redraw_request(), "choosing a row schedules dismissal");
 
     let (_, dismissed_packet) = direct_headless_frame_packet(&mut app);
     assert!(selected.get(), "the menu row action runs on release");
-    assert!(
-        !handle.is_showing(),
-        "choosing a row dismisses the hosted menu"
-    );
+    assert!(!handle.is_showing(), "choosing a row dismisses the hosted menu");
     assert!(
         retained_element_id_named(&app, "ContextMenu").is_none(),
         "the dismissed panel leaves the retained tree"
     );
-    assert!(
-        dismissed_packet
-            .render_plan()
-            .is_some_and(|plan| plan.is_complete())
-    );
+    assert!(dismissed_packet.render_plan().is_some_and(|plan| plan.is_complete()));
 }
 
 #[test]
@@ -640,11 +575,7 @@ fn context_menu_hover_invalidates_only_the_old_and_new_row_nodes() {
     let panel_node = app.app.render_node_for_element(panel_id).unwrap();
     let rows_node = app.app.render_node_for_element(rows_id).unwrap();
     let row_ids = retained_element_ids_named(&app, "ContextMenuRow");
-    assert_eq!(
-        row_ids.len(),
-        3,
-        "each menu item owns a retained row element"
-    );
+    assert_eq!(row_ids.len(), 3, "each menu item owns a retained row element");
     let tree = app.app.render_tree().clone();
     let panel_revision = initial_plan.local_v2_revision(panel_node).unwrap();
     let rows_revision = initial_plan.local_v2_revision(rows_node);
@@ -676,10 +607,7 @@ fn context_menu_hover_invalidates_only_the_old_and_new_row_nodes() {
             pointer,
             &ElementEvent::PointerMove(PointerInfo::mouse(pointer, PointerButton::Primary)),
         );
-        assert!(
-            app.window.take_redraw_request(),
-            "row hover schedules a frame"
-        );
+        assert!(app.window.take_redraw_request(), "row hover schedules a frame");
         let rebuild_before_frame = aimer_widget::rebuild_invalidation_generation();
         let layout_before_frame = aimer_widget::layout_invalidation_generation();
         let (_, hover_packet) = direct_headless_frame_packet(&mut app);
@@ -703,15 +631,10 @@ fn context_menu_hover_invalidates_only_the_old_and_new_row_nodes() {
         }
 
         let damage = hover_packet.metadata().damage();
-        let concurrent_global_invalidation = rebuild_before_frame
-            != aimer_widget::rebuild_invalidation_generation()
+        let concurrent_global_invalidation = rebuild_before_frame != aimer_widget::rebuild_invalidation_generation()
             || layout_before_frame != aimer_widget::layout_invalidation_generation();
         if !concurrent_global_invalidation {
-            assert!(
-                !damage.is_full(),
-                "row hover stayed partial: {:?}",
-                damage.regions()
-            );
+            assert!(!damage.is_full(), "row hover stayed partial: {:?}", damage.regions());
             let first = row_nodes[0].1;
             let last_index = if row_index == 0 { 0 } else { 1 };
             let last = row_nodes[last_index].1;
@@ -761,12 +684,7 @@ fn context_menu_gpu_device() -> Option<(wgpu::Device, wgpu::Queue)> {
     };
     let adapter = runtime
         .block_on(request_adapter(true, wgpu::PowerPreference::LowPower))
-        .or_else(|_| {
-            runtime.block_on(request_adapter(
-                false,
-                wgpu::PowerPreference::HighPerformance,
-            ))
-        })
+        .or_else(|_| runtime.block_on(request_adapter(false, wgpu::PowerPreference::HighPerformance)))
         .ok()?;
     runtime
         .block_on(adapter.request_device(&wgpu::DeviceDescriptor {
@@ -824,9 +742,7 @@ fn read_context_menu_pixels(
     device
         .poll(wgpu::PollType::wait_indefinitely())
         .expect("wait for context-menu pixel readback");
-    let mapped = slice
-        .get_mapped_range()
-        .expect("map context-menu pixel range");
+    let mapped = slice.get_mapped_range().expect("map context-menu pixel range");
     let mut pixels = vec![0; (unpadded_bytes_per_row * height) as usize];
     for row in 0..height as usize {
         let source_start = row * bytes_per_row as usize;
@@ -844,9 +760,7 @@ fn context_menu_pixel(pixels: &[u8], width: u32, x: f32, y: f32, scale: f32) -> 
     let x = (x * scale).floor() as u32;
     let y = (y * scale).floor() as u32;
     let offset = ((y * width + x) * 4) as usize;
-    pixels[offset..offset + 4]
-        .try_into()
-        .expect("context-menu pixel")
+    pixels[offset..offset + 4].try_into().expect("context-menu pixel")
 }
 
 #[cfg(feature = "wgpu")]
@@ -909,10 +823,7 @@ fn retained_context_menu_hover_updates_only_its_rows_layer() {
             .style(style)
             .barrier_color(Color::Rgba(0, 0, 0, 64))
             .at(Vec2d { x: 48.0, y: 40.0 })
-            .items(vec![
-                ContextMenuItem::new("Copy"),
-                ContextMenuItem::new("Paste"),
-            ])
+            .items(vec![ContextMenuItem::new("Copy"), ContextMenuItem::new("Paste")])
             .animation(
                 ModalAnimation::new()
                     .enter_duration(Duration::ZERO)
@@ -970,15 +881,9 @@ fn retained_context_menu_hover_updates_only_its_rows_layer() {
         let mut renderer = Renderer::new(&backend, FORMAT);
         renderer.render_packet(&backend, &view, &first_packet, false);
         let initial_pixels = read_context_menu_pixels(&device, &queue, &target, width, height);
-        let initial_first_row =
-            context_menu_pixel(&initial_pixels, width, probe_x, first_row_y, scale);
-        let initial_outside_rows = context_menu_pixel(
-            &initial_pixels,
-            width,
-            untouched_point.0,
-            untouched_point.1,
-            scale,
-        );
+        let initial_first_row = context_menu_pixel(&initial_pixels, width, probe_x, first_row_y, scale);
+        let initial_outside_rows =
+            context_menu_pixel(&initial_pixels, width, untouched_point.0, untouched_point.1, scale);
         let _ = app.window.take_redraw_request();
 
         dispatch_headless_event(
@@ -995,18 +900,12 @@ fn retained_context_menu_hover_updates_only_its_rows_layer() {
                 PointerButton::Primary,
             )),
         );
-        assert!(
-            app.window.take_redraw_request(),
-            "row hover schedules a frame"
-        );
+        assert!(app.window.take_redraw_request(), "row hover schedules a frame");
         let rebuild_before_first_hover = aimer_widget::rebuild_invalidation_generation();
         let layout_before_first_hover = aimer_widget::layout_invalidation_generation();
         let (_, first_hover_packet) = direct_headless_frame_packet(&mut app);
         let first_hover_plan = first_hover_packet.render_plan().unwrap();
-        assert_eq!(
-            first_hover_plan.local_v2_revision(panel_node),
-            Some(panel_revision)
-        );
+        assert_eq!(first_hover_plan.local_v2_revision(panel_node), Some(panel_revision));
         assert_eq!(first_hover_plan.local_v2_revision(rows_node), None);
         for (index, (row_node, _, revision)) in row_nodes.iter().enumerate() {
             assert_eq!(
@@ -1029,10 +928,8 @@ fn retained_context_menu_hover_updates_only_its_rows_layer() {
                 first_hover_damage.regions().iter().all(|region| {
                     region.x as f32 >= rows_bounds.x * scale - 1.0
                         && region.y as f32 >= rows_bounds.y * scale - 1.0
-                        && (region.x + region.width) as f32
-                            <= (rows_bounds.x + rows_bounds.width) * scale + 1.0
-                        && (region.y + region.height) as f32
-                            <= (rows_bounds.y + rows_bounds.height) * scale + 1.0
+                        && (region.x + region.width) as f32 <= (rows_bounds.x + rows_bounds.width) * scale + 1.0
+                        && (region.y + region.height) as f32 <= (rows_bounds.y + rows_bounds.height) * scale + 1.0
                 }),
                 "hover damage escaped the rows bounds: {:?}",
                 first_hover_damage.regions()
@@ -1046,13 +943,7 @@ fn retained_context_menu_hover_updates_only_its_rows_layer() {
             "hovered first row",
         );
         assert_eq!(
-            context_menu_pixel(
-                &first_hover_pixels,
-                width,
-                untouched_point.0,
-                untouched_point.1,
-                scale,
-            ),
+            context_menu_pixel(&first_hover_pixels, width, untouched_point.0, untouched_point.1, scale,),
             initial_outside_rows,
             "hover damage preserves the panel outside the rows"
         );
@@ -1075,18 +966,12 @@ fn retained_context_menu_hover_updates_only_its_rows_layer() {
                 PointerButton::Primary,
             )),
         );
-        assert!(
-            app.window.take_redraw_request(),
-            "moving the hover schedules a frame"
-        );
+        assert!(app.window.take_redraw_request(), "moving the hover schedules a frame");
         let rebuild_before_second_hover = aimer_widget::rebuild_invalidation_generation();
         let layout_before_second_hover = aimer_widget::layout_invalidation_generation();
         let (_, second_hover_packet) = direct_headless_frame_packet(&mut app);
         let second_hover_plan = second_hover_packet.render_plan().unwrap();
-        assert_eq!(
-            second_hover_plan.local_v2_revision(panel_node),
-            Some(panel_revision)
-        );
+        assert_eq!(second_hover_plan.local_v2_revision(panel_node), Some(panel_revision));
         assert_eq!(second_hover_plan.local_v2_revision(rows_node), None);
         for (index, (row_node, _, revision)) in row_nodes.iter().enumerate() {
             assert_eq!(
@@ -1105,10 +990,8 @@ fn retained_context_menu_hover_updates_only_its_rows_layer() {
                 second_hover_damage.regions().iter().all(|region| {
                     region.x as f32 >= rows_bounds.x * scale - 1.0
                         && region.y as f32 >= rows_bounds.y * scale - 1.0
-                        && (region.x + region.width) as f32
-                            <= (rows_bounds.x + rows_bounds.width) * scale + 1.0
-                        && (region.y + region.height) as f32
-                            <= (rows_bounds.y + rows_bounds.height) * scale + 1.0
+                        && (region.x + region.width) as f32 <= (rows_bounds.x + rows_bounds.width) * scale + 1.0
+                        && (region.y + region.height) as f32 <= (rows_bounds.y + rows_bounds.height) * scale + 1.0
                 }),
                 "row-transfer damage escaped the rows bounds: {:?}",
                 second_hover_damage.regions()
@@ -1127,13 +1010,7 @@ fn retained_context_menu_hover_updates_only_its_rows_layer() {
             "hovered second row",
         );
         assert_eq!(
-            context_menu_pixel(
-                &second_hover_pixels,
-                width,
-                untouched_point.0,
-                untouched_point.1,
-                scale,
-            ),
+            context_menu_pixel(&second_hover_pixels, width, untouched_point.0, untouched_point.1, scale,),
             initial_outside_rows,
             "row highlight transfer preserves panel pixels"
         );
@@ -1182,11 +1059,7 @@ fn replacing_a_retained_context_menu_clears_its_old_shadow_and_panel_pixels() {
             BoxDecoration::new()
                 .background_color(Color::Rgba(50, 20, 30, 255))
                 .border_radius(8.0)
-                .box_shadow([BoxShadow::new()
-                    .offset_x(3.0)
-                    .offset_y(4.0)
-                    .blur(5.0)
-                    .spread(2.0)]),
+                .box_shadow([BoxShadow::new().offset_x(3.0).offset_y(4.0).blur(5.0).spread(2.0)]),
         );
         let first_handle = ContextMenu::new()
             .shape(ContextMenuShape::List)
@@ -1203,14 +1076,10 @@ fn replacing_a_retained_context_menu_clears_its_old_shadow_and_panel_pixels() {
             .iter()
             .find_map(|operation| match operation {
                 RenderOp::Draw(item) if item.element == first_panel_node => {
-                    let rect =
-                        item.snapshot()
-                            .commands
-                            .iter()
-                            .find_map(|command| match command {
-                                V2DrawCommand::FillRect { rect, .. } => Some(*rect),
-                                _ => None,
-                            })?;
+                    let rect = item.snapshot().commands.iter().find_map(|command| match command {
+                        V2DrawCommand::FillRect { rect, .. } => Some(*rect),
+                        _ => None,
+                    })?;
                     Some((item.origin, item.transform, rect))
                 }
                 _ => None,
@@ -1223,12 +1092,8 @@ fn replacing_a_retained_context_menu_clears_its_old_shadow_and_panel_pixels() {
             );
             (x, y)
         };
-        let old_fill_point =
-            panel_point(first_geometry.2.width - 6.0, first_geometry.2.height * 0.5);
-        let old_shadow_point = panel_point(
-            first_geometry.2.width * 0.5,
-            first_geometry.2.height + 4.0 / scale,
-        );
+        let old_fill_point = panel_point(first_geometry.2.width - 6.0, first_geometry.2.height * 0.5);
+        let old_shadow_point = panel_point(first_geometry.2.width * 0.5, first_geometry.2.height + 4.0 / scale);
 
         let target = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Aimer context-menu replacement target"),
@@ -1248,48 +1113,20 @@ fn replacing_a_retained_context_menu_clears_its_old_shadow_and_panel_pixels() {
         let mut renderer = Renderer::new(&backend, FORMAT);
         renderer.render_packet(&backend, &view, &first_packet, false);
         let first_pixels = read_context_menu_pixels(&device, &queue, &target, width, height);
-        assert!(
-            context_menu_pixel(
-                &first_pixels,
-                width,
-                old_fill_point.0,
-                old_fill_point.1,
-                scale
-            )[3] > 240
-        );
-        assert!(
-            context_menu_pixel(
-                &first_pixels,
-                width,
-                old_shadow_point.0,
-                old_shadow_point.1,
-                scale
-            )[3] > 0
-        );
+        assert!(context_menu_pixel(&first_pixels, width, old_fill_point.0, old_fill_point.1, scale)[3] > 240);
+        assert!(context_menu_pixel(&first_pixels, width, old_shadow_point.0, old_shadow_point.1, scale)[3] > 0);
 
         assert!(first_handle.dismiss());
         let (_, close_packet) = direct_headless_frame_packet(&mut app);
         renderer.render_packet(&backend, &view, &close_packet, false);
         let closed_pixels = read_context_menu_pixels(&device, &queue, &target, width, height);
         assert_eq!(
-            context_menu_pixel(
-                &closed_pixels,
-                width,
-                old_fill_point.0,
-                old_fill_point.1,
-                scale
-            ),
+            context_menu_pixel(&closed_pixels, width, old_fill_point.0, old_fill_point.1, scale),
             [0, 0, 0, 0],
             "dismissal clears the old panel at scale {scale}"
         );
         assert_eq!(
-            context_menu_pixel(
-                &closed_pixels,
-                width,
-                old_shadow_point.0,
-                old_shadow_point.1,
-                scale
-            ),
+            context_menu_pixel(&closed_pixels, width, old_shadow_point.0, old_shadow_point.1, scale),
             [0, 0, 0, 0],
             "dismissal clears the old shadow at scale {scale}"
         );
@@ -1316,14 +1153,10 @@ fn replacing_a_retained_context_menu_clears_its_old_shadow_and_panel_pixels() {
             .iter()
             .find_map(|operation| match operation {
                 RenderOp::Draw(item) if item.element == second_panel_node => {
-                    let rect =
-                        item.snapshot()
-                            .commands
-                            .iter()
-                            .find_map(|command| match command {
-                                V2DrawCommand::FillRect { rect, .. } => Some(*rect),
-                                _ => None,
-                            })?;
+                    let rect = item.snapshot().commands.iter().find_map(|command| match command {
+                        V2DrawCommand::FillRect { rect, .. } => Some(*rect),
+                        _ => None,
+                    })?;
                     Some((item.origin, item.transform, rect))
                 }
                 _ => None,
@@ -1341,24 +1174,12 @@ fn replacing_a_retained_context_menu_clears_its_old_shadow_and_panel_pixels() {
             "replacement panel fill",
         );
         assert_eq!(
-            context_menu_pixel(
-                &second_pixels,
-                width,
-                old_fill_point.0,
-                old_fill_point.1,
-                scale
-            ),
+            context_menu_pixel(&second_pixels, width, old_fill_point.0, old_fill_point.1, scale),
             [0, 0, 0, 0],
             "the replaced menu leaves its previous panel area clear at scale {scale}"
         );
         assert_eq!(
-            context_menu_pixel(
-                &second_pixels,
-                width,
-                old_shadow_point.0,
-                old_shadow_point.1,
-                scale
-            ),
+            context_menu_pixel(&second_pixels, width, old_shadow_point.0, old_shadow_point.1, scale),
             [0, 0, 0, 0],
             "the replaced menu leaves its previous shadow area clear at scale {scale}"
         );
@@ -1457,9 +1278,7 @@ fn retained_pill_menu_records_separator_and_hover_pixels_at_one_and_two_x() {
             .render_all()
             .iter()
             .find_map(|operation| match operation {
-                RenderOp::Draw(item) if item.element == separator_node => {
-                    Some((item.origin, item.transform))
-                }
+                RenderOp::Draw(item) if item.element == separator_node => Some((item.origin, item.transform)),
                 _ => None,
             })
             .expect("the second pill row has a retained draw operation");
@@ -1498,8 +1317,7 @@ fn retained_pill_menu_records_separator_and_hover_pixels_at_one_and_two_x() {
             origin.0 + separator_rect.x + separator_rect.width * 0.5,
             origin.1 + separator_rect.y + separator_rect.height * 0.5,
         );
-        let initial_separator =
-            context_menu_pixel(&initial_pixels, width, separator_x, separator_y, scale);
+        let initial_separator = context_menu_pixel(&initial_pixels, width, separator_x, separator_y, scale);
         assert!(
             initial_separator[0] > 180
                 && initial_separator[1] < 90
@@ -1517,18 +1335,12 @@ fn retained_pill_menu_records_separator_and_hover_pixels_at_one_and_two_x() {
                 aimer_events::pointer::PointerButton::Primary,
             )),
         );
-        assert!(
-            app.window.take_redraw_request(),
-            "pill-row hover schedules a frame"
-        );
+        assert!(app.window.take_redraw_request(), "pill-row hover schedules a frame");
         let rebuild_before_hover = aimer_widget::rebuild_invalidation_generation();
         let layout_before_hover = aimer_widget::layout_invalidation_generation();
         let (_, hover_packet) = direct_headless_frame_packet(&mut app);
         let hover_plan = hover_packet.render_plan().unwrap();
-        assert_eq!(
-            hover_plan.local_v2_revision(panel_node),
-            Some(panel_revision)
-        );
+        assert_eq!(hover_plan.local_v2_revision(panel_node), Some(panel_revision));
         assert_eq!(hover_plan.local_v2_revision(rows_node), None);
         assert_eq!(
             hover_plan.local_v2_revision(row_nodes[0].0),
@@ -1545,8 +1357,7 @@ fn retained_pill_menu_records_separator_and_hover_pixels_at_one_and_two_x() {
             Some(row_nodes[2].2),
             "the third row stays retained"
         );
-        let concurrent_global_invalidation = rebuild_before_hover
-            != aimer_widget::rebuild_invalidation_generation()
+        let concurrent_global_invalidation = rebuild_before_hover != aimer_widget::rebuild_invalidation_generation()
             || layout_before_hover != aimer_widget::layout_invalidation_generation();
         if !concurrent_global_invalidation {
             let damage = hover_packet.metadata().damage();
@@ -1556,10 +1367,8 @@ fn retained_pill_menu_records_separator_and_hover_pixels_at_one_and_two_x() {
                 damage.regions().iter().all(|region| {
                     region.x as f32 >= bounds.x * scale - 1.0
                         && region.y as f32 >= bounds.y * scale - 1.0
-                        && (region.x + region.width) as f32
-                            <= (bounds.x + bounds.width) * scale + 1.0
-                        && (region.y + region.height) as f32
-                            <= (bounds.y + bounds.height) * scale + 1.0
+                        && (region.x + region.width) as f32 <= (bounds.x + bounds.width) * scale + 1.0
+                        && (region.y + region.height) as f32 <= (bounds.y + bounds.height) * scale + 1.0
                 }),
                 "first pill hover escaped its row bounds: {:?}",
                 damage.regions()
@@ -1572,8 +1381,7 @@ fn retained_pill_menu_records_separator_and_hover_pixels_at_one_and_two_x() {
             [20, 220, 40, 255],
             "pill first-row hover",
         );
-        let hovered_separator =
-            context_menu_pixel(&hovered_pixels, width, separator_x, separator_y, scale);
+        let hovered_separator = context_menu_pixel(&hovered_pixels, width, separator_x, separator_y, scale);
         assert!(
             hovered_separator[0] > 180
                 && hovered_separator[1] < 90
@@ -1591,18 +1399,12 @@ fn retained_pill_menu_records_separator_and_hover_pixels_at_one_and_two_x() {
                 aimer_events::pointer::PointerButton::Primary,
             )),
         );
-        assert!(
-            app.window.take_redraw_request(),
-            "moving pill hover schedules a frame"
-        );
+        assert!(app.window.take_redraw_request(), "moving pill hover schedules a frame");
         let rebuild_before_transfer = aimer_widget::rebuild_invalidation_generation();
         let layout_before_transfer = aimer_widget::layout_invalidation_generation();
         let (_, transfer_packet) = direct_headless_frame_packet(&mut app);
         let transfer_plan = transfer_packet.render_plan().unwrap();
-        assert_eq!(
-            transfer_plan.local_v2_revision(panel_node),
-            Some(panel_revision)
-        );
+        assert_eq!(transfer_plan.local_v2_revision(panel_node), Some(panel_revision));
         assert_eq!(transfer_plan.local_v2_revision(rows_node), None);
         assert_eq!(
             transfer_plan.local_v2_revision(row_nodes[0].0),
@@ -1658,8 +1460,7 @@ fn retained_pill_menu_records_separator_and_hover_pixels_at_one_and_two_x() {
             initial_row_pixels[2],
             "moving between pill rows leaves the third row unchanged"
         );
-        let transfer_separator =
-            context_menu_pixel(&transfer_pixels, width, separator_x, separator_y, scale);
+        let transfer_separator = context_menu_pixel(&transfer_pixels, width, separator_x, separator_y, scale);
         assert!(
             transfer_separator[0] > 180
                 && transfer_separator[1] < 90

@@ -79,10 +79,7 @@ impl DateSelection {
     pub const fn empty(mode: DateSelectionMode) -> Self {
         match mode {
             DateSelectionMode::Single => Self::Single(None),
-            DateSelectionMode::Range(_) => Self::Range {
-                start: None,
-                end: None,
-            },
+            DateSelectionMode::Range(_) => Self::Range { start: None, end: None },
         }
     }
 
@@ -113,8 +110,7 @@ impl DateSelection {
             Self::Single(Some(selected)) => selected == date,
             Self::Single(None) => false,
             Self::Range { start, end } => {
-                matches!(start, Some(start) if start == date)
-                    || matches!(end, Some(end) if end == date)
+                matches!(start, Some(start) if start == date) || matches!(end, Some(end) if end == date)
             }
         }
     }
@@ -277,11 +273,7 @@ impl Calendar {
     }
 
     /// Creates a calendar with explicit bounds and single/range policy.
-    pub fn try_new(
-        focused: Date,
-        bounds: DateBounds,
-        mode: DateSelectionMode,
-    ) -> Result<Self, CalendarError> {
+    pub fn try_new(focused: Date, bounds: DateBounds, mode: DateSelectionMode) -> Result<Self, CalendarError> {
         if !bounds.contains(focused) {
             return Err(CalendarError::OutOfBounds(focused));
         }
@@ -373,7 +365,9 @@ impl Calendar {
     /// At the supported year-range edges, cells outside years `1..=9999` are
     /// omitted because the date model cannot represent them.
     pub fn cells(&self) -> Vec<CalendarCell> {
-        (0..42).filter_map(|index| self.cell_at(index, Weekday::Monday)).collect()
+        (0..42)
+            .filter_map(|index| self.cell_at(index, Weekday::Monday))
+            .collect()
     }
 
     /// Returns the cell at `index` of the six weeks that are shown, in rows that begin with `first_weekday`.
@@ -414,7 +408,10 @@ impl Calendar {
         let selection = self.checked_selection(selection)?;
         if let DateSelection::Single(Some(last))
         | DateSelection::Range { end: Some(last), .. }
-        | DateSelection::Range { start: Some(last), end: None } = selection
+        | DateSelection::Range {
+            start: Some(last),
+            end: None,
+        } = selection
         {
             self.focus(last)?;
         }
@@ -436,8 +433,14 @@ impl Calendar {
                     (Some(start), Some(end)) if start == end && !policy.allow_same_day() => {
                         Err(CalendarError::SameDayRangeNotAllowed(start))
                     }
-                    (Some(start), Some(end)) => Ok(DateSelection::Range { start: Some(start.min(end)), end: Some(start.max(end)) }),
-                    (start, end) => Ok(DateSelection::Range { start: start.or(end), end: None }),
+                    (Some(start), Some(end)) => Ok(DateSelection::Range {
+                        start: Some(start.min(end)),
+                        end: Some(start.max(end)),
+                    }),
+                    (start, end) => Ok(DateSelection::Range {
+                        start: start.or(end),
+                        end: None,
+                    }),
                 }
             }
             _ => Err(CalendarError::ModeMismatch),
@@ -479,8 +482,7 @@ impl Calendar {
         let Some(candidate) = candidate else {
             return false;
         };
-        let Some(candidate) = self.enabled_navigation_target(candidate, navigation, direction)
-        else {
+        let Some(candidate) = self.enabled_navigation_target(candidate, navigation, direction) else {
             return false;
         };
         self.focused = candidate;
@@ -505,9 +507,7 @@ impl Calendar {
             CalendarNavigation::PreviousMonth
             | CalendarNavigation::NextMonth
             | CalendarNavigation::PreviousYear
-            | CalendarNavigation::NextYear => {
-                self.find_enabled_in_month(candidate.month_key(), candidate, direction)
-            }
+            | CalendarNavigation::NextYear => self.find_enabled_in_month(candidate.month_key(), candidate, direction),
             CalendarNavigation::PreviousDay
             | CalendarNavigation::NextDay
             | CalendarNavigation::PreviousWeek
@@ -573,9 +573,7 @@ impl Calendar {
         )
         .ok()?;
 
-        if self.bounds.min().is_some_and(|min| min > last)
-            || self.bounds.max().is_some_and(|max| max < first)
-        {
+        if self.bounds.min().is_some_and(|min| min > last) || self.bounds.max().is_some_and(|max| max < first) {
             return None;
         }
 
@@ -606,13 +604,7 @@ impl Calendar {
 
         let next = match (self.mode, self.selection) {
             (DateSelectionMode::Single, _) => DateSelection::Single(Some(date)),
-            (
-                DateSelectionMode::Range(_),
-                DateSelection::Range {
-                    start: None,
-                    end: _,
-                },
-            ) => DateSelection::Range {
+            (DateSelectionMode::Range(_), DateSelection::Range { start: None, end: _ }) => DateSelection::Range {
                 start: Some(date),
                 end: None,
             },
@@ -690,13 +682,23 @@ mod tests {
                 let cells: Vec<_> = (0..42).map(|index| calendar.cell_at(index, first)).collect();
                 for (index, cell) in cells.iter().enumerate() {
                     let Some(cell) = cell else { continue };
-                    assert_eq!(usize::from(cell.date().weekday().index()), (usize::from(first.index()) + index) % 7);
+                    assert_eq!(
+                        usize::from(cell.date().weekday().index()),
+                        (usize::from(first.index()) + index) % 7
+                    );
                 }
                 let shown = cells.iter().flatten().filter(|cell| cell.in_visible_month()).count();
-                assert_eq!(shown, usize::from(Date::days_in_month(year_month.0, year_month.1).unwrap()));
+                assert_eq!(
+                    shown,
+                    usize::from(Date::days_in_month(year_month.0, year_month.1).unwrap())
+                );
             }
         }
-        assert!(bounded(DateSelectionMode::Single).cell_at(42, Weekday::Monday).is_none());
+        assert!(
+            bounded(DateSelectionMode::Single)
+                .cell_at(42, Weekday::Monday)
+                .is_none()
+        );
     }
 
     #[test]
@@ -715,18 +717,37 @@ mod tests {
     fn a_whole_selection_is_taken_only_if_every_date_could_be_selected() {
         let range = |start, end| DateSelection::Range { start, end };
         let (first, last) = (date(2024, 5, 12), date(2024, 5, 20));
-        let mut calendar = bounded(DateSelectionMode::Range(DateRangePolicy::new(false, RangeOrderPolicy::Swap)));
+        let mut calendar = bounded(DateSelectionMode::Range(DateRangePolicy::new(
+            false,
+            RangeOrderPolicy::Swap,
+        )));
         calendar.set_disabled_dates([date(2024, 5, 25)]);
-        assert_eq!(calendar.set_selection(range(Some(last), Some(first))), Ok(range(Some(first), Some(last))));
+        assert_eq!(
+            calendar.set_selection(range(Some(last), Some(first))),
+            Ok(range(Some(first), Some(last)))
+        );
         assert_eq!(calendar.focused_date(), last);
         for (refused, error) in [
             (DateSelection::Single(Some(first)), CalendarError::ModeMismatch),
-            (range(Some(first), Some(first)), CalendarError::SameDayRangeNotAllowed(first)),
-            (range(Some(first), Some(date(2024, 5, 25))), CalendarError::DisabledDate(date(2024, 5, 25))),
-            (range(Some(date(2024, 5, 9)), Some(last)), CalendarError::OutOfBounds(date(2024, 5, 9))),
+            (
+                range(Some(first), Some(first)),
+                CalendarError::SameDayRangeNotAllowed(first),
+            ),
+            (
+                range(Some(first), Some(date(2024, 5, 25))),
+                CalendarError::DisabledDate(date(2024, 5, 25)),
+            ),
+            (
+                range(Some(date(2024, 5, 9)), Some(last)),
+                CalendarError::OutOfBounds(date(2024, 5, 9)),
+            ),
         ] {
             assert_eq!(calendar.set_selection(refused), Err(error));
-            assert_eq!(calendar.selection(), range(Some(first), Some(last)), "it is left as it was");
+            assert_eq!(
+                calendar.selection(),
+                range(Some(first), Some(last)),
+                "it is left as it was"
+            );
         }
     }
 }

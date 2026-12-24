@@ -7,9 +7,7 @@
 
 use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer::quiver::{AimerApp, HeadlessAimerApp, HeadlessOptions};
-use aimer::{
-    Color, Column, Container, ScrollController, Scrollable, StickyBox, Vec2d, Widget, ZeroSizedBox,
-};
+use aimer::{Color, Column, Container, ScrollController, Scrollable, StickyBox, Vec2d, Widget, ZeroSizedBox};
 use aimer_cupid::draw_cmd::RenderOp;
 
 const WIDTH: f32 = 400.0;
@@ -28,21 +26,20 @@ fn block(height: f32, color: Color) -> impl Widget {
         .child(ZeroSizedBox)
 }
 
-fn app_with(
-    controller: &ScrollController,
-    header: impl Widget + 'static,
-) -> HeadlessAimerApp<impl Widget + 'static> {
+fn app_with(controller: &ScrollController, header: impl Widget + 'static) -> HeadlessAimerApp<impl Widget + 'static> {
     let section = Column::new().children(vec![
         header.boxed(),
         block(ROW, Color::Rgba(40, 160, 40, 255)).boxed(),
         block(ROW, Color::Rgba(40, 170, 40, 255)).boxed(),
         block(ROW, Color::Rgba(40, 180, 40, 255)).boxed(),
     ]);
-    let page = Scrollable::new().controller(controller.clone()).child(Column::new().children(vec![
-        block(BANNER, Color::Rgba(200, 40, 40, 255)).boxed(),
-        section.boxed(),
-        block(900.0, Color::Rgba(120, 120, 120, 255)).boxed(),
-    ]));
+    let page = Scrollable::new()
+        .controller(controller.clone())
+        .child(Column::new().children(vec![
+            block(BANNER, Color::Rgba(200, 40, 40, 255)).boxed(),
+            section.boxed(),
+            block(900.0, Color::Rgba(120, 120, 120, 255)).boxed(),
+        ]));
     let mut app = AimerApp::start_headless_with(
         page,
         HeadlessOptions {
@@ -64,13 +61,15 @@ fn sticky_header() -> impl Widget {
 
 /// Scrolls to `offset` and reports where the header's retained draw sits in the
 /// window, or `None` when nothing of that size is drawn.
-fn header_top(app: &mut HeadlessAimerApp<impl Widget + 'static>, controller: &ScrollController, offset: f32) -> Option<f32> {
+fn header_top(
+    app: &mut HeadlessAimerApp<impl Widget + 'static>,
+    controller: &ScrollController,
+    offset: f32,
+) -> Option<f32> {
     controller.jump_to(Vec2d { x: 0.0, y: offset });
     app.pump_frames(6);
     app.render_ops().into_iter().find_map(|operation| match operation {
-        RenderOp::Draw(item) if item.bounds.width == WIDTH && item.bounds.height == HEADER => {
-            Some(item.bounds.y)
-        }
+        RenderOp::Draw(item) if item.bounds.width == WIDTH && item.bounds.height == HEADER => Some(item.bounds.y),
         _ => None,
     })
 }
@@ -136,26 +135,40 @@ fn the_rows_under_the_header_do_not_follow_it() {
         .render_ops()
         .into_iter()
         .filter_map(|operation| match operation {
-            RenderOp::Draw(item) if item.bounds.width == WIDTH && item.bounds.height == ROW && item.bounds.y < 200.0 => {
+            RenderOp::Draw(item)
+                if item.bounds.width == WIDTH && item.bounds.height == ROW && item.bounds.y < 200.0 =>
+            {
                 Some(item.bounds.y)
             }
             _ => None,
         })
         .collect();
     // Rows sit at 140, 190 and 240 in the page: 150 up, they are -10, 40 and 90.
-    assert!(rows.contains(&-10.0) && rows.contains(&40.0) && rows.contains(&90.0), "{rows:?}");
+    assert!(
+        rows.contains(&-10.0) && rows.contains(&40.0) && rows.contains(&90.0),
+        "{rows:?}"
+    );
 }
 
 /// A footer under six rows, so it starts below the viewport and has to be held at
 /// its bottom edge.
 fn footer_app(controller: &ScrollController) -> HeadlessAimerApp<impl Widget + 'static> {
-    let mut rows: Vec<aimer::AnyWidget> = (0..6).map(|_| block(ROW, Color::Rgba(40, 160, 40, 255)).boxed()).collect();
-    rows.push(StickyBox::new().bottom(0.0).child(block(HEADER, header_color())).boxed());
-    let page = Scrollable::new().controller(controller.clone()).child(Column::new().children(vec![
-        block(BANNER, Color::Rgba(200, 40, 40, 255)).boxed(),
-        Column::new().children(rows).boxed(),
-        block(900.0, Color::Rgba(120, 120, 120, 255)).boxed(),
-    ]));
+    let mut rows: Vec<aimer::AnyWidget> = (0..6)
+        .map(|_| block(ROW, Color::Rgba(40, 160, 40, 255)).boxed())
+        .collect();
+    rows.push(
+        StickyBox::new()
+            .bottom(0.0)
+            .child(block(HEADER, header_color()))
+            .boxed(),
+    );
+    let page = Scrollable::new()
+        .controller(controller.clone())
+        .child(Column::new().children(vec![
+            block(BANNER, Color::Rgba(200, 40, 40, 255)).boxed(),
+            Column::new().children(rows).boxed(),
+            block(900.0, Color::Rgba(120, 120, 120, 255)).boxed(),
+        ]));
     let mut app = AimerApp::start_headless_with(
         page,
         HeadlessOptions {
@@ -187,7 +200,6 @@ fn the_inset_keeps_the_header_clear_of_the_edge() {
     assert_eq!(header_top(&mut app, &controller, 150.0), Some(12.0));
 }
 
-
 /// The rectangle the sticky element answers hit tests with, `[x, y, w, h]`.
 fn sticky_hit_rect(app: &HeadlessAimerApp<impl Widget + 'static>) -> Option<[f32; 4]> {
     app.interaction_rects()
@@ -217,7 +229,11 @@ fn a_left_inset_holds_a_column_at_the_left_edge_of_a_horizontal_scroll_view() {
 
     let controller = ScrollController::new();
     let tall = |width: f32, color: Color| {
-        Container::new().width(width).height(VIEWPORT).color(color).child(ZeroSizedBox)
+        Container::new()
+            .width(width)
+            .height(VIEWPORT)
+            .color(color)
+            .child(ZeroSizedBox)
     };
     let sticky = StickyBox::new().left(0.0).child(tall(HEADER, header_color()));
     let page = Scrollable::new()
@@ -280,8 +296,8 @@ fn click(app: &mut HeadlessAimerApp<impl Widget + 'static>, x: f64, y: f64) {
 
 #[test]
 fn a_press_on_the_stuck_header_reaches_the_header_and_not_the_row_under_it() {
-    use aimer::input::button::Button;
     use aimer::SizedBox;
+    use aimer::input::button::Button;
     use std::cell::Cell;
     use std::rc::Rc;
 
@@ -305,11 +321,13 @@ fn a_press_on_the_stuck_header_reaches_the_header_and_not_the_row_under_it() {
                 .boxed()
         }))
         .collect();
-    let page = Scrollable::new().controller(controller.clone()).child(Column::new().children(vec![
-        block(BANNER, Color::Rgba(200, 40, 40, 255)).boxed(),
-        Column::new().children(rows).boxed(),
-        block(900.0, Color::Rgba(120, 120, 120, 255)).boxed(),
-    ]));
+    let page = Scrollable::new()
+        .controller(controller.clone())
+        .child(Column::new().children(vec![
+            block(BANNER, Color::Rgba(200, 40, 40, 255)).boxed(),
+            Column::new().children(rows).boxed(),
+            block(900.0, Color::Rgba(120, 120, 120, 255)).boxed(),
+        ]));
     let mut app = AimerApp::start_headless_with(
         page,
         HeadlessOptions {
@@ -343,7 +361,16 @@ fn the_header_paints_after_the_rows_that_pass_under_it() {
             _ => None,
         })
         .collect();
-    let header = order.iter().find(|(_, height)| *height == HEADER).expect("the header is drawn").0;
-    let last_row = order.iter().filter(|(_, height)| *height == ROW).map(|(at, _)| *at).max().expect("rows are drawn");
+    let header = order
+        .iter()
+        .find(|(_, height)| *height == HEADER)
+        .expect("the header is drawn")
+        .0;
+    let last_row = order
+        .iter()
+        .filter(|(_, height)| *height == ROW)
+        .map(|(at, _)| *at)
+        .max()
+        .expect("rows are drawn");
     assert!(header > last_row, "the header paints last: {order:?}");
 }

@@ -87,10 +87,7 @@ async fn decoration_box_moves_shadow_storage_without_allocating_after_warmup() {
     );
     let building = ALLOCATIONS.with(Cell::get) - before_build;
 
-    assert_eq!(
-        describing, 1,
-        "the counter must observe the shadow vector allocation"
-    );
+    assert_eq!(describing, 1, "the counter must observe the shadow vector allocation");
     assert_eq!(
         building, 0,
         "warm conversion must move the decoration into pooled element storage"
@@ -120,9 +117,7 @@ async fn decoration_box_unchanged_paint_checks_allocate_nothing() {
     let root = tree
         .add_root(aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, 24.0, 12.0))
         .unwrap();
-    ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| {
-        element.paint(ctx)
-    });
+    ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| element.paint(ctx));
     assert!(!element.paint_needs_recording(&ctx));
 
     let before = ALLOCATIONS.with(Cell::get);
@@ -155,19 +150,14 @@ async fn backdrop_filter_reuses_its_recording_without_allocating() {
     let root = tree
         .add_root(aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, 24.0, 12.0))
         .unwrap();
-    ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| {
-        element.paint(ctx)
-    });
+    ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| element.paint(ctx));
     let revision = tree.draw_list_revision(root).unwrap();
     let before = ALLOCATIONS.with(Cell::get);
     let unchanged = (0..1_024).all(|_| !element.paint_needs_recording(&ctx));
     let checking = ALLOCATIONS.with(Cell::get) - before;
     assert!(unchanged);
     assert_eq!(tree.draw_list_revision(root).unwrap(), revision);
-    assert_eq!(
-        checking, 0,
-        "unchanged filter traversal must reuse the encoded request"
-    );
+    assert_eq!(checking, 0, "unchanged filter traversal must reuse the encoded request");
 }
 
 #[tokio::test]
@@ -193,19 +183,14 @@ async fn magnification_reuses_its_recording_without_allocating() {
     let root = tree
         .add_root(aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, 24.0, 12.0))
         .unwrap();
-    ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| {
-        element.paint(ctx)
-    });
+    ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| element.paint(ctx));
     let revision = tree.draw_list_revision(root).unwrap();
     let before = ALLOCATIONS.with(Cell::get);
     let unchanged = (0..1_024).all(|_| !element.paint_needs_recording(&ctx));
     let checking = ALLOCATIONS.with(Cell::get) - before;
     assert!(unchanged);
     assert_eq!(tree.draw_list_revision(root).unwrap(), revision);
-    assert_eq!(
-        checking, 0,
-        "unchanged lens traversal must reuse the encoded request"
-    );
+    assert_eq!(checking, 0, "unchanged lens traversal must reuse the encoded request");
 }
 
 #[tokio::test]
@@ -231,9 +216,7 @@ async fn light_edge_reuses_its_recording_without_allocating() {
     let root = tree
         .add_root(aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, 24.0, 12.0))
         .unwrap();
-    ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| {
-        element.paint(ctx)
-    });
+    ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| element.paint(ctx));
     let revision = tree.draw_list_revision(root).unwrap();
     let before = ALLOCATIONS.with(Cell::get);
     let unchanged = (0..1_024).all(|_| !element.paint_needs_recording(&ctx));
@@ -270,9 +253,7 @@ async fn light_edge_auto_color_reuses_inherited_background_without_allocating() 
     let root = tree
         .add_root(aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, 40.0, 20.0))
         .unwrap();
-    ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| {
-        element.paint(ctx)
-    });
+    ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| element.paint(ctx));
     let before = ALLOCATIONS.with(Cell::get);
     let unchanged = (0..1_024).all(|_| !element.paint_needs_recording(&ctx));
     let checking = ALLOCATIONS.with(Cell::get) - before;
@@ -319,9 +300,7 @@ async fn multi_decoration_typed_and_runtime_stacks_reuse_recording_without_alloc
         let root = tree
             .add_root(aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, 40.0, 20.0))
             .unwrap();
-        ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| {
-            element.paint(ctx)
-        });
+        ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| element.paint(ctx));
         let revision = tree.draw_list_revision(root).unwrap();
         let before = ALLOCATIONS.with(Cell::get);
         let unchanged = (0..1_024).all(|_| !element.paint_needs_recording(&ctx));
@@ -336,22 +315,39 @@ async fn multi_decoration_typed_and_runtime_stacks_reuse_recording_without_alloc
 async fn standalone_style_components_reuse_recording_and_geometry_without_allocating() {
     use aimer_decoration::{BorderRadius, BorderSlice, BorderStyle, BoxBorder, BoxOutline, Decoration};
     let inner = InnerCanvas::new();
-    let size = ResolvedSize { width: 80.0, height: 40.0 };
+    let size = ResolvedSize {
+        width: 80.0,
+        height: 40.0,
+    };
     let ctx = BuildContext::new(
-        FrameCanvas::new(&inner), size, 2.0, Vec2d::default(), Vec2d::default(),
-        WindowHandle::headless(Default::default(), 1.0), tokio::runtime::Handle::current(),
+        FrameCanvas::new(&inner),
+        size,
+        2.0,
+        Vec2d::default(),
+        Vec2d::default(),
+        WindowHandle::headless(Default::default(), 1.0),
+        tokio::runtime::Handle::current(),
     );
-    let stroke = BorderSlice::new().style(BorderStyle::Solid).stroke(2).color(Color::BLUE);
+    let stroke = BorderSlice::new()
+        .style(BorderStyle::Solid)
+        .stroke(2)
+        .color(Color::BLUE);
     let decorations: [std::rc::Rc<dyn Decoration>; 5] = [
-        std::rc::Rc::new(BoxBorder::all(stroke)), std::rc::Rc::new(BoxOutline::all(stroke)),
-        std::rc::Rc::new(BoxShadow::new().blur(3.0)), std::rc::Rc::new(BorderRadius::from(8)),
+        std::rc::Rc::new(BoxBorder::all(stroke)),
+        std::rc::Rc::new(BoxOutline::all(stroke)),
+        std::rc::Rc::new(BoxShadow::new().blur(3.0)),
+        std::rc::Rc::new(BorderRadius::from(8)),
         std::rc::Rc::new(Color::BLUE),
     ];
     for decoration in decorations {
-        let element = DecorationBox::new().decoration(decoration.clone())
-            .child(SizedBox::new().width(40).height(20)).to_element(&ctx);
+        let element = DecorationBox::new()
+            .decoration(decoration.clone())
+            .child(SizedBox::new().width(40).height(20))
+            .to_element(&ctx);
         let tree = aimer_cupid::draw_cmd::RenderTree::new();
-        let node = tree.add_root(aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, 80.0, 40.0)).unwrap();
+        let node = tree
+            .add_root(aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, 80.0, 40.0))
+            .unwrap();
         ctx.with_local_v2_paint_context(tree.context(node).unwrap(), |ctx| element.paint(ctx));
         let before = ALLOCATIONS.with(Cell::get);
         for _ in 0..1_024 {

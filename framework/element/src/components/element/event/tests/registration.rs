@@ -106,7 +106,10 @@ fn an_element_that_handles_nothing_is_not_an_event_target() {
 
     let result = press_at(&mut dispatcher, root.as_ref(), 5.0, 5.0);
 
-    assert!(result.is_consumed(), "the handler below the wrappers still gets the press");
+    assert!(
+        result.is_consumed(),
+        "the handler below the wrappers still gets the press"
+    );
     assert_eq!(events.get(), 1);
     assert_eq!(
         dispatcher.event_tree.elements().len(),

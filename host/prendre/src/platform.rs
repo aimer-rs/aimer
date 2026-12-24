@@ -9,16 +9,23 @@ use aimer_platform::menu::MenuShortcut;
 use aimer_platform::system_back::BackSignal;
 use aimer_platform::window_drag::WindowDragPhase;
 
-use crate::command::{BackStep, EditShortcut};
-use crate::model::{KeyAction, Modifiers, NamedKey, PointerButton, PressureStage, ScrollDeltaKind, TouchPhase, WindowAction, WindowEdge};
 use crate::Command;
+use crate::command::{BackStep, EditShortcut};
+use crate::model::{
+    KeyAction, Modifiers, NamedKey, PointerButton, PressureStage, ScrollDeltaKind, TouchPhase, WindowAction, WindowEdge,
+};
 
 // Every match below lists each variant, so a variant added to either side is a
 // compile error here instead of an input that is quietly mistranslated.
 
 impl From<Modifiers> for ev::Modifiers {
     fn from(m: Modifiers) -> Self {
-        Self { ctrl: m.ctrl, shift: m.shift, alt: m.alt, meta: m.meta }
+        Self {
+            ctrl: m.ctrl,
+            shift: m.shift,
+            alt: m.alt,
+            meta: m.meta,
+        }
     }
 }
 
@@ -177,17 +184,30 @@ impl Command {
         };
         Some(match self {
             // Delivered whole there is no time to glide in: it is the move to the end.
-            Self::PointerMove { x, y, modifiers } | Self::PointerGlide { x, y, modifiers, .. } => {
-                native(ev::ElementEvent::PointerMove(pointer(x, y, PointerButton::Primary)), modifiers)
-            }
-            Self::PointerDown { x, y, button, modifiers } => {
-                native(ev::ElementEvent::PointerDown(pointer(x, y, button)), modifiers)
-            }
-            Self::PointerUp { x, y, button, modifiers } => {
-                native(ev::ElementEvent::PointerUp(pointer(x, y, button)), modifiers)
-            }
+            Self::PointerMove { x, y, modifiers } | Self::PointerGlide { x, y, modifiers, .. } => native(
+                ev::ElementEvent::PointerMove(pointer(x, y, PointerButton::Primary)),
+                modifiers,
+            ),
+            Self::PointerDown {
+                x,
+                y,
+                button,
+                modifiers,
+            } => native(ev::ElementEvent::PointerDown(pointer(x, y, button)), modifiers),
+            Self::PointerUp {
+                x,
+                y,
+                button,
+                modifiers,
+            } => native(ev::ElementEvent::PointerUp(pointer(x, y, button)), modifiers),
             Self::PointerLeave => plain(ev::ElementEvent::PointerExited(ptr::PointerSource::Mouse, 0)),
-            Self::Scroll { dx, dy, kind, phase, modifiers } => native(
+            Self::Scroll {
+                dx,
+                dy,
+                kind,
+                phase,
+                modifiers,
+            } => native(
                 ev::ElementEvent::Scroll {
                     delta: at(dx, dy),
                     phase: phase.into(),
@@ -221,19 +241,27 @@ impl Command {
                 })
             }
             Self::TouchCancel => plain(ev::ElementEvent::Cancel),
-            Self::Pinch { x, y, delta, phase } => {
-                plain(ev::ElementEvent::Pinch { pos: at(x, y), delta, phase: phase.into() })
-            }
-            Self::Rotate { x, y, delta, phase } => {
-                plain(ev::ElementEvent::Rotate { pos: at(x, y), delta, phase: phase.into() })
-            }
-            Self::Pan { x, y, dx, dy, phase } => {
-                plain(ev::ElementEvent::Pan { pos: at(x, y), delta: at(dx, dy), phase: phase.into() })
-            }
+            Self::Pinch { x, y, delta, phase } => plain(ev::ElementEvent::Pinch {
+                pos: at(x, y),
+                delta,
+                phase: phase.into(),
+            }),
+            Self::Rotate { x, y, delta, phase } => plain(ev::ElementEvent::Rotate {
+                pos: at(x, y),
+                delta,
+                phase: phase.into(),
+            }),
+            Self::Pan { x, y, dx, dy, phase } => plain(ev::ElementEvent::Pan {
+                pos: at(x, y),
+                delta: at(dx, dy),
+                phase: phase.into(),
+            }),
             Self::SmartZoom { x, y } => plain(ev::ElementEvent::SmartZoom { pos: at(x, y) }),
-            Self::Pressure { x, y, pressure, stage } => {
-                plain(ev::ElementEvent::Pressure { pos: at(x, y), pressure, stage: stage.into() })
-            }
+            Self::Pressure { x, y, pressure, stage } => plain(ev::ElementEvent::Pressure {
+                pos: at(x, y),
+                pressure,
+                stage: stage.into(),
+            }),
             Self::Key { key, action, modifiers } => AimerNativePlatformEvent::NativeInput {
                 event: ev::ElementEvent::KeyInput {
                     key: key.into(),
@@ -266,7 +294,14 @@ impl Command {
     /// A touch cancel names no finger, because the framework cancels every
     /// press: it is reported as a `Left` touch and clears them all.
     pub fn synthetic_pointer(&self) -> Option<SyntheticPointer> {
-        let at = |touch, id, phase, x, y| Some(SyntheticPointer { touch, id, phase, pos: Vec2d { x, y } });
+        let at = |touch, id, phase, x, y| {
+            Some(SyntheticPointer {
+                touch,
+                id,
+                phase,
+                pos: Vec2d { x, y },
+            })
+        };
         match *self {
             Self::PointerMove { x, y, .. } | Self::PointerGlide { x, y, .. } => at(false, 0, MarkerPhase::Moved, x, y),
             Self::PointerDown { x, y, .. } => at(false, 0, MarkerPhase::Pressed, x, y),
@@ -315,7 +350,9 @@ impl Command {
                 true
             }
             other => {
-                let event = other.into_platform_event().expect("only a link, a file, a settle and a screenshot have no event");
+                let event = other
+                    .into_platform_event()
+                    .expect("only a link, a file, a settle and a screenshot have no event");
                 proxy.send_event(event).is_ok()
             }
         }
@@ -355,13 +392,25 @@ mod tests {
             button: PointerButton::Secondary,
             modifiers: none(),
         });
-        let ev::ElementEvent::PointerDown(info) = down else { panic!("not a press: {down:?}") };
+        let ev::ElementEvent::PointerDown(info) = down else {
+            panic!("not a press: {down:?}")
+        };
         assert_eq!((info.pos.x, info.pos.y), (3.0, 4.0));
-        assert_eq!((info.source, info.id, info.button), (ptr::PointerSource::Mouse, 0, ptr::PointerButton::Secondary));
+        assert_eq!(
+            (info.source, info.id, info.button),
+            (ptr::PointerSource::Mouse, 0, ptr::PointerButton::Secondary)
+        );
 
-        let (moved, _) = native(Command::PointerMove { x: 1.0, y: 2.0, modifiers: none() });
+        let (moved, _) = native(Command::PointerMove {
+            x: 1.0,
+            y: 2.0,
+            modifiers: none(),
+        });
         assert!(matches!(moved, ev::ElementEvent::PointerMove(i) if i.button == ptr::PointerButton::Primary));
-        assert!(matches!(native(Command::PointerLeave).0, ev::ElementEvent::PointerExited(ptr::PointerSource::Mouse, 0)));
+        assert!(matches!(
+            native(Command::PointerLeave).0,
+            ev::ElementEvent::PointerExited(ptr::PointerSource::Mouse, 0)
+        ));
     }
 
     #[test]
@@ -385,7 +434,13 @@ mod tests {
             phase: TouchPhase::Ended,
             modifiers: none(),
         });
-        let ev::ElementEvent::Scroll { delta, kind, phase, is_direct_manipulation } = event else {
+        let ev::ElementEvent::Scroll {
+            delta,
+            kind,
+            phase,
+            is_direct_manipulation,
+        } = event
+        else {
             panic!("not a scroll: {event:?}")
         };
         assert_eq!((delta.x, delta.y), (1.0, -9.0));
@@ -395,14 +450,17 @@ mod tests {
 
     #[test]
     fn a_touch_is_a_finger_with_its_own_id() {
-        for (phase, check) in [
-            (TouchPhase::Started, 0),
-            (TouchPhase::Moved, 1),
-            (TouchPhase::Ended, 2),
-        ] {
-            let (event, _) = native(Command::Touch { phase, id: 5, x: 8.0, y: 9.0 });
+        for (phase, check) in [(TouchPhase::Started, 0), (TouchPhase::Moved, 1), (TouchPhase::Ended, 2)] {
+            let (event, _) = native(Command::Touch {
+                phase,
+                id: 5,
+                x: 8.0,
+                y: 9.0,
+            });
             let info = match (check, event) {
-                (0, ev::ElementEvent::PointerDown(i)) | (1, ev::ElementEvent::PointerMove(i)) | (2, ev::ElementEvent::PointerUp(i)) => i,
+                (0, ev::ElementEvent::PointerDown(i))
+                | (1, ev::ElementEvent::PointerMove(i))
+                | (2, ev::ElementEvent::PointerUp(i)) => i,
                 (_, other) => panic!("wrong event for {phase:?}: {other:?}"),
             };
             assert_eq!((info.source, info.id), (ptr::PointerSource::Touch, 5));
@@ -413,33 +471,65 @@ mod tests {
 
     #[test]
     fn gestures_keep_their_anchor_delta_and_phase() {
-        let (pressure, _) = native(Command::Pressure { x: 5.0, y: 6.0, pressure: 0.8, stage: PressureStage::Force });
+        let (pressure, _) = native(Command::Pressure {
+            x: 5.0,
+            y: 6.0,
+            pressure: 0.8,
+            stage: PressureStage::Force,
+        });
         assert!(matches!(
             pressure,
             ev::ElementEvent::Pressure { pos, pressure, stage: ev::PressureStage::Force } if pos == (Vec2d { x: 5.0, y: 6.0 }) && pressure == 0.8
         ));
-        let (pinch, _) = native(Command::Pinch { x: 1.0, y: 2.0, delta: 0.25, phase: TouchPhase::Moved });
-        assert!(matches!(pinch, ev::ElementEvent::Pinch { pos, delta, phase: ev::TouchPhase::Moved }
-            if (pos.x, pos.y, delta) == (1.0, 2.0, 0.25)));
-        let (rotate, _) = native(Command::Rotate { x: 1.0, y: 2.0, delta: -1.0, phase: TouchPhase::Started });
-        assert!(matches!(rotate, ev::ElementEvent::Rotate { delta, phase: ev::TouchPhase::Started, .. } if delta == -1.0));
-        let (pan, _) = native(Command::Pan { x: 1.0, y: 2.0, dx: 3.0, dy: 4.0, phase: TouchPhase::Ended });
-        assert!(matches!(pan, ev::ElementEvent::Pan { delta, phase: ev::TouchPhase::Ended, .. }
-            if (delta.x, delta.y) == (3.0, 4.0)));
+        let (pinch, _) = native(Command::Pinch {
+            x: 1.0,
+            y: 2.0,
+            delta: 0.25,
+            phase: TouchPhase::Moved,
+        });
+        assert!(
+            matches!(pinch, ev::ElementEvent::Pinch { pos, delta, phase: ev::TouchPhase::Moved }
+            if (pos.x, pos.y, delta) == (1.0, 2.0, 0.25))
+        );
+        let (rotate, _) = native(Command::Rotate {
+            x: 1.0,
+            y: 2.0,
+            delta: -1.0,
+            phase: TouchPhase::Started,
+        });
+        assert!(
+            matches!(rotate, ev::ElementEvent::Rotate { delta, phase: ev::TouchPhase::Started, .. } if delta == -1.0)
+        );
+        let (pan, _) = native(Command::Pan {
+            x: 1.0,
+            y: 2.0,
+            dx: 3.0,
+            dy: 4.0,
+            phase: TouchPhase::Ended,
+        });
+        assert!(
+            matches!(pan, ev::ElementEvent::Pan { delta, phase: ev::TouchPhase::Ended, .. }
+            if (delta.x, delta.y) == (3.0, 4.0))
+        );
         let (zoom, _) = native(Command::SmartZoom { x: 6.0, y: 7.0 });
         assert!(matches!(zoom, ev::ElementEvent::SmartZoom { pos } if (pos.x, pos.y) == (6.0, 7.0)));
     }
 
     #[test]
     fn key_modifiers_travel_with_the_event_and_beside_it() {
-        let modifiers = Modifiers { ctrl: true, ..Modifiers::default() };
+        let modifiers = Modifiers {
+            ctrl: true,
+            ..Modifiers::default()
+        };
         let (event, outer) = native(Command::Key {
             key: NamedKey::Enter,
             action: KeyAction::Pressed,
             modifiers: modifiers.clone(),
         });
         assert_eq!(outer, ev::Modifiers::from(modifiers));
-        assert!(matches!(event, ev::ElementEvent::KeyInput { modifiers: m, .. } if m == ev::Modifiers::from(modifiers)));
+        assert!(
+            matches!(event, ev::ElementEvent::KeyInput { modifiers: m, .. } if m == ev::Modifiers::from(modifiers))
+        );
     }
 
     #[test]
@@ -450,9 +540,15 @@ mod tests {
 
     #[test]
     fn preedit_and_soft_backspace_use_the_soft_keyboard_events() {
-        let preedit = event(Command::Preedit { text: "ni".into(), cursor: Some((0, 2)) });
+        let preedit = event(Command::Preedit {
+            text: "ni".into(),
+            cursor: Some((0, 2)),
+        });
         assert!(matches!(preedit, AimerNativePlatformEvent::SetPreedit { text, cursor: Some((0, 2)) } if text == "ni"));
-        assert!(matches!(event(Command::SoftBackspace), AimerNativePlatformEvent::ForceBackspace));
+        assert!(matches!(
+            event(Command::SoftBackspace),
+            AimerNativePlatformEvent::ForceBackspace
+        ));
     }
 
     #[test]
@@ -465,7 +561,10 @@ mod tests {
         assert!(matches!(redo, AimerNativePlatformEvent::MenuShortcut(s) if s.letter == "z" && s.shift));
         let copy = event(Command::Menu(EditShortcut::Copy));
         assert!(matches!(copy, AimerNativePlatformEvent::MenuShortcut(s) if s.letter == "c" && !s.shift));
-        assert!(matches!(event(Command::Quit), AimerNativePlatformEvent::ShutdownRequested));
+        assert!(matches!(
+            event(Command::Quit),
+            AimerNativePlatformEvent::ShutdownRequested
+        ));
     }
 
     #[test]
@@ -475,7 +574,10 @@ mod tests {
         assert!(matches!(hover, ev::ElementEvent::HoveredFile { path: p, pos: None } if p == path));
         let (drop, _) = native(Command::FileDrop(path.clone()));
         assert!(matches!(drop, ev::ElementEvent::DroppedFile { path: p, pos: None } if p == path));
-        assert!(matches!(native(Command::FileHoverCancel).0, ev::ElementEvent::HoveredFileCancelled));
+        assert!(matches!(
+            native(Command::FileHoverCancel).0,
+            ev::ElementEvent::HoveredFileCancelled
+        ));
     }
 
     fn marker(command: Command) -> Option<SyntheticPointer> {
@@ -485,14 +587,32 @@ mod tests {
     #[test]
     fn pointer_commands_say_where_the_mouse_is_and_what_it_did() {
         let held = Modifiers::default();
-        let moved = marker(Command::PointerMove { x: 3.0, y: 4.0, modifiers: held }).expect("a marker");
+        let moved = marker(Command::PointerMove {
+            x: 3.0,
+            y: 4.0,
+            modifiers: held,
+        })
+        .expect("a marker");
         assert_eq!((moved.touch, moved.id, moved.phase), (false, 0, MarkerPhase::Moved));
         assert_eq!((moved.pos.x, moved.pos.y), (3.0, 4.0));
-        let down = marker(Command::PointerDown { x: 1.0, y: 2.0, button: PointerButton::Secondary, modifiers: held });
+        let down = marker(Command::PointerDown {
+            x: 1.0,
+            y: 2.0,
+            button: PointerButton::Secondary,
+            modifiers: held,
+        });
         assert_eq!(down.map(|m| m.phase), Some(MarkerPhase::Pressed));
-        let up = marker(Command::PointerUp { x: 1.0, y: 2.0, button: PointerButton::Primary, modifiers: held });
+        let up = marker(Command::PointerUp {
+            x: 1.0,
+            y: 2.0,
+            button: PointerButton::Primary,
+            modifiers: held,
+        });
         assert_eq!(up.map(|m| m.phase), Some(MarkerPhase::Released));
-        assert_eq!(marker(Command::PointerLeave).map(|m| (m.touch, m.phase)), Some((false, MarkerPhase::Left)));
+        assert_eq!(
+            marker(Command::PointerLeave).map(|m| (m.touch, m.phase)),
+            Some((false, MarkerPhase::Left))
+        );
     }
 
     #[test]
@@ -502,16 +622,30 @@ mod tests {
             (TouchPhase::Moved, MarkerPhase::Moved),
             (TouchPhase::Ended, MarkerPhase::Released),
         ] {
-            let m = marker(Command::Touch { phase, id: 7, x: 5.0, y: 6.0 }).expect("a marker");
+            let m = marker(Command::Touch {
+                phase,
+                id: 7,
+                x: 5.0,
+                y: 6.0,
+            })
+            .expect("a marker");
             assert_eq!((m.touch, m.id, m.phase), (true, 7, expected));
             assert_eq!((m.pos.x, m.pos.y), (5.0, 6.0));
         }
-        assert_eq!(marker(Command::TouchCancel).map(|m| (m.touch, m.phase)), Some((true, MarkerPhase::Left)));
+        assert_eq!(
+            marker(Command::TouchCancel).map(|m| (m.touch, m.phase)),
+            Some((true, MarkerPhase::Left))
+        );
     }
 
     #[test]
     fn a_glide_arrives_as_a_move_to_its_target_when_delivered_whole() {
-        let glide = Command::PointerGlide { x: 7.0, y: 8.0, millis: Some(200), modifiers: Modifiers::default() };
+        let glide = Command::PointerGlide {
+            x: 7.0,
+            y: 8.0,
+            millis: Some(200),
+            modifiers: Modifiers::default(),
+        };
         let m = marker(glide.clone()).expect("a marker at the target");
         assert_eq!((m.phase, m.pos.x, m.pos.y), (MarkerPhase::Moved, 7.0, 8.0));
         // `deliver` has no time to spend, so a glide handed to it jumps.
@@ -542,35 +676,64 @@ mod tests {
 
     #[test]
     fn a_trackpad_scroll_delivered_whole_is_one_pixel_scroll_and_places_no_pointer() {
-        let swipe = Command::TrackpadScroll { dx: 0.0, dy: -90.0, millis: Some(500), every: None, modifiers: Modifiers::default() };
+        let swipe = Command::TrackpadScroll {
+            dx: 0.0,
+            dy: -90.0,
+            millis: Some(500),
+            every: None,
+            modifiers: Modifiers::default(),
+        };
         assert_eq!(swipe.synthetic_pointer(), None);
         let (event, _) = native(swipe);
-        let ev::ElementEvent::Scroll { delta, kind, .. } = event else { panic!("{event:?}") };
+        let ev::ElementEvent::Scroll { delta, kind, .. } = event else {
+            panic!("{event:?}")
+        };
         assert_eq!((delta.x, delta.y), (0.0, -90.0));
         assert_eq!(kind, ev::ScrollDeltaKind::Pixel);
     }
 
     #[test]
     fn typing_delivered_whole_is_one_commit_of_all_the_text_and_places_no_pointer() {
-        let typing = Command::Typing { text: "hello".into(), millis: Some(500) };
+        let typing = Command::Typing {
+            text: "hello".into(),
+            millis: Some(500),
+        };
         assert_eq!(typing.synthetic_pointer(), None);
-        assert!(matches!(typing.into_platform_event(), Some(AimerNativePlatformEvent::InsertText(text)) if text == "hello"));
+        assert!(
+            matches!(typing.into_platform_event(), Some(AimerNativePlatformEvent::InsertText(text)) if text == "hello")
+        );
     }
 
     #[test]
     fn a_press_without_a_point_is_resolved_by_the_server_not_delivered_to_the_app() {
-        let down = Command::PointerDownHere { button: PointerButton::Primary, modifiers: Modifiers::default() };
-        assert!(down.clone().into_platform_event().is_none(), "nothing here knows where the mouse is");
+        let down = Command::PointerDownHere {
+            button: PointerButton::Primary,
+            modifiers: Modifiers::default(),
+        };
+        assert!(
+            down.clone().into_platform_event().is_none(),
+            "nothing here knows where the mouse is"
+        );
         assert_eq!(down.synthetic_pointer(), None);
         assert!(!down.deliver(), "there is no event to send");
     }
 
     #[test]
     fn a_screenshot_is_answered_by_the_server_not_delivered_to_the_app() {
-        let shot = Command::Screenshot { width: None, jpeg: None };
+        let shot = Command::Screenshot {
+            width: None,
+            jpeg: None,
+        };
         assert!(shot.clone().into_platform_event().is_none());
         assert_eq!(shot.synthetic_pointer(), None);
-        assert!(!Command::Screenshot { width: None, jpeg: None }.deliver(), "there is no one to send the picture to");
+        assert!(
+            !Command::Screenshot {
+                width: None,
+                jpeg: None
+            }
+            .deliver(),
+            "there is no one to send the picture to"
+        );
     }
 
     #[test]
@@ -606,11 +769,19 @@ mod tests {
     #[test]
     fn a_resize_delivered_whole_is_one_release_at_the_full_distance() {
         use aimer_platform::window_drag::{WindowDragPhase, WindowEdge as Edge};
-        let whole = Command::ResizeWindow { edge: WindowEdge::NorthWest, dx: -30.0, dy: 12.0, millis: Some(500) };
+        let whole = Command::ResizeWindow {
+            edge: WindowEdge::NorthWest,
+            dx: -30.0,
+            dy: 12.0,
+            millis: Some(500),
+        };
         let AimerNativePlatformEvent::WindowEdgeDrag { edge, dx, dy, phase } = event(whole) else {
             panic!("not an edge drag")
         };
-        assert_eq!((edge, dx, dy, phase), (Edge::NorthWest, -30.0, 12.0, WindowDragPhase::Ended));
+        assert_eq!(
+            (edge, dx, dy, phase),
+            (Edge::NorthWest, -30.0, 12.0, WindowDragPhase::Ended)
+        );
     }
 
     #[test]
@@ -622,8 +793,15 @@ mod tests {
             (TouchPhase::Ended, WindowDragPhase::Ended),
             (TouchPhase::Cancelled, WindowDragPhase::Ended),
         ] {
-            let step = Command::ResizeStep { edge: WindowEdge::East, dx: 4.0, dy: 0.0, phase };
-            let AimerNativePlatformEvent::WindowEdgeDrag { phase, .. } = event(step) else { panic!("not an edge drag") };
+            let step = Command::ResizeStep {
+                edge: WindowEdge::East,
+                dx: 4.0,
+                dy: 0.0,
+                phase,
+            };
+            let AimerNativePlatformEvent::WindowEdgeDrag { phase, .. } = event(step) else {
+                panic!("not an edge drag")
+            };
             assert_eq!(phase, expected);
         }
     }
@@ -676,8 +854,14 @@ mod mapping_tests {
         ] {
             assert_eq!(ev::KeyAction::from(ours), theirs);
         }
-        assert_eq!(ev::ScrollDeltaKind::from(ScrollDeltaKind::Pixel), ev::ScrollDeltaKind::Pixel);
-        assert_eq!(ev::ScrollDeltaKind::from(ScrollDeltaKind::Line), ev::ScrollDeltaKind::Line);
+        assert_eq!(
+            ev::ScrollDeltaKind::from(ScrollDeltaKind::Pixel),
+            ev::ScrollDeltaKind::Pixel
+        );
+        assert_eq!(
+            ev::ScrollDeltaKind::from(ScrollDeltaKind::Line),
+            ev::ScrollDeltaKind::Line
+        );
         for (ours, theirs) in [
             (TouchPhase::Started, ev::TouchPhase::Started),
             (TouchPhase::Moved, ev::TouchPhase::Moved),
@@ -691,10 +875,46 @@ mod mapping_tests {
     #[test]
     fn each_modifier_lands_on_its_own_flag() {
         for (ours, theirs) in [
-            (Modifiers { ctrl: true, ..Default::default() }, ev::Modifiers { ctrl: true, ..Default::default() }),
-            (Modifiers { shift: true, ..Default::default() }, ev::Modifiers { shift: true, ..Default::default() }),
-            (Modifiers { alt: true, ..Default::default() }, ev::Modifiers { alt: true, ..Default::default() }),
-            (Modifiers { meta: true, ..Default::default() }, ev::Modifiers { meta: true, ..Default::default() }),
+            (
+                Modifiers {
+                    ctrl: true,
+                    ..Default::default()
+                },
+                ev::Modifiers {
+                    ctrl: true,
+                    ..Default::default()
+                },
+            ),
+            (
+                Modifiers {
+                    shift: true,
+                    ..Default::default()
+                },
+                ev::Modifiers {
+                    shift: true,
+                    ..Default::default()
+                },
+            ),
+            (
+                Modifiers {
+                    alt: true,
+                    ..Default::default()
+                },
+                ev::Modifiers {
+                    alt: true,
+                    ..Default::default()
+                },
+            ),
+            (
+                Modifiers {
+                    meta: true,
+                    ..Default::default()
+                },
+                ev::Modifiers {
+                    meta: true,
+                    ..Default::default()
+                },
+            ),
             (Modifiers::default(), ev::Modifiers::default()),
         ] {
             assert_eq!(ev::Modifiers::from(ours), theirs);

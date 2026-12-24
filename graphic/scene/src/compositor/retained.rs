@@ -3,8 +3,8 @@ use aimer_alloc::{HashMap, HashSet};
 use crate::damage_region::DamageSet;
 
 use super::{
-    CompositorScene, SceneChange, SceneChangeKind, SceneDiff, SceneNode, SceneNodeId,
-    ScenePresence, push_scene_change, scene_change_kind,
+    CompositorScene, SceneChange, SceneChangeKind, SceneDiff, SceneNode, SceneNodeId, ScenePresence, push_scene_change,
+    scene_change_kind,
 };
 
 /// The result of committing one immutable frame scene into a retained scene
@@ -178,9 +178,7 @@ impl RetainedSceneTree {
             removed_nodes = self
                 .nodes
                 .iter()
-                .filter(|node| {
-                    !current_ids.contains(&node.id()) && node.presence() != ScenePresence::Culled
-                })
+                .filter(|node| !current_ids.contains(&node.id()) && node.presence() != ScenePresence::Culled)
                 .count();
         }
 

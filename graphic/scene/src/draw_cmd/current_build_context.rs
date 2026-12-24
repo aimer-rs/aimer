@@ -22,12 +22,7 @@ impl CurrentBuildContext {
     /// Updates one direct child's retained presentation without re-recording
     /// either command list.
     #[doc(hidden)]
-    pub fn set_child_presentation_at(
-        &self,
-        child_index: usize,
-        transform: Mat3,
-        opacity: f32,
-    ) -> bool {
+    pub fn set_child_presentation_at(&self, child_index: usize, transform: Mat3, opacity: f32) -> bool {
         let child = self
             .draw_cmd
             .borrow()
@@ -46,12 +41,7 @@ impl CurrentBuildContext {
     /// Updates one direct child's own rounded clip without re-recording either
     /// command list. See [`RenderTree::set_clip_with_radius`].
     #[doc(hidden)]
-    pub fn set_child_clip_at(
-        &self,
-        child_index: usize,
-        clip: Option<Rect>,
-        radius: [f32; 4],
-    ) -> bool {
+    pub fn set_child_clip_at(&self, child_index: usize, clip: Option<Rect>, radius: [f32; 4]) -> bool {
         let child = self
             .draw_cmd
             .borrow()
@@ -92,4 +82,3 @@ impl CurrentBuildContext {
         })
     }
 }
-

@@ -62,13 +62,12 @@ impl PaintVariant {
         // incidental width out of the paint identity. Center/right alignment
         // still needs it because the line offset is patched into the cached
         // glyph positions.
-        let bounds_width = if request.writing_mode.is_vertical()
-            || request.horizontal_align != TextHorizontalAlign::Left
-        {
-            request.bounds_width.to_bits()
-        } else {
-            0
-        };
+        let bounds_width =
+            if request.writing_mode.is_vertical() || request.horizontal_align != TextHorizontalAlign::Left {
+                request.bounds_width.to_bits()
+            } else {
+                0
+            };
         let bounds_height = if request.writing_mode.is_vertical() {
             request.bounds_height.to_bits()
         } else {
@@ -100,12 +99,7 @@ pub(super) struct TextPaintCacheKey {
 
 impl TextPaintCacheKey {
     #[inline]
-    pub(super) fn new(
-        keys: &SpanLayoutKeys,
-        request: &TextDrawRequest,
-        font_weight: u16,
-        italic: bool,
-    ) -> Self {
+    pub(super) fn new(keys: &SpanLayoutKeys, request: &TextDrawRequest, font_weight: u16, italic: bool) -> Self {
         Self {
             primary: keys.primary.clone(),
             fallback: keys.fallback.clone(),
@@ -219,13 +213,10 @@ impl TextPaintCache {
         }
         self.clock = self.clock.wrapping_add(1);
         if let Some(previous) = self.entries.remove(&key) {
-            self.glyph_records = self
-                .glyph_records
-                .saturating_sub(previous.paint.glyph_record_count());
+            self.glyph_records = self.glyph_records.saturating_sub(previous.paint.glyph_record_count());
         }
         while !self.entries.is_empty()
-            && (self.entries.len() >= MAX_ENTRIES
-                || self.glyph_records.saturating_add(cost) > MAX_GLYPH_RECORDS)
+            && (self.entries.len() >= MAX_ENTRIES || self.glyph_records.saturating_add(cost) > MAX_GLYPH_RECORDS)
         {
             self.evict_cold_quarter();
         }
@@ -267,9 +258,7 @@ impl TextPaintCache {
         cold.sort_unstable_by_key(|(used, _)| *used);
         for (_, key) in cold.into_iter().take(target) {
             if let Some(entry) = self.entries.remove(&key) {
-                self.glyph_records = self
-                    .glyph_records
-                    .saturating_sub(entry.paint.glyph_record_count());
+                self.glyph_records = self.glyph_records.saturating_sub(entry.paint.glyph_record_count());
             }
         }
     }
@@ -283,21 +272,9 @@ pub(super) fn sanitize_shadow(shadow: Option<TextShadowRequest>) -> Option<TextS
         return None;
     }
     Some(TextShadowRequest {
-        offset_x: shadow
-            .offset_x
-            .is_finite()
-            .then_some(shadow.offset_x)
-            .unwrap_or(0.0),
-        offset_y: shadow
-            .offset_y
-            .is_finite()
-            .then_some(shadow.offset_y)
-            .unwrap_or(0.0),
-        blur: shadow
-            .blur
-            .is_finite()
-            .then_some(shadow.blur.max(0.0))
-            .unwrap_or(0.0),
+        offset_x: shadow.offset_x.is_finite().then_some(shadow.offset_x).unwrap_or(0.0),
+        offset_y: shadow.offset_y.is_finite().then_some(shadow.offset_y).unwrap_or(0.0),
+        blur: shadow.blur.is_finite().then_some(shadow.blur.max(0.0)).unwrap_or(0.0),
         color: shadow.color,
     })
 }
@@ -306,9 +283,8 @@ pub(super) fn sanitize_shadow(shadow: Option<TextShadowRequest>) -> Option<TextS
 mod tests {
     use std::sync::Arc;
 
-
-    use crate::font::{FontFamily, FontStyle, FontWeight};
     use crate::cache_key::span_layout_keys_with_writing_mode;
+    use crate::font::{FontFamily, FontStyle, FontWeight};
     use crate::text_layout::{TextHorizontalAlign, TextWritingMode};
     use crate::utilities::Rgba8;
 
@@ -419,7 +395,12 @@ mod tests {
         // What it holds, each of them, changes it, and changes the key with it.
         let changes: Vec<(&str, TextDrawRequest, u16, bool)> = {
             let mut shadowed = base.clone();
-            shadowed.shadow = Some(crate::TextShadowRequest { offset_x: 1.0, offset_y: 2.0, blur: 3.0, color: Rgba8::new(0, 0, 0, 128) });
+            shadowed.shadow = Some(crate::TextShadowRequest {
+                offset_x: 1.0,
+                offset_y: 2.0,
+                blur: 3.0,
+                color: Rgba8::new(0, 0, 0, 128),
+            });
             let mut lined = base.clone();
             lined.line_height = Some(30.0);
             let mut celled = base.clone();
@@ -451,7 +432,11 @@ mod tests {
         let mut cache = TextPaintCache::default();
         let start = cache.epoch();
         cache.ensure_generations(0, 0, 0);
-        assert_eq!(cache.epoch(), start, "the generations it was made for: nothing is cleared");
+        assert_eq!(
+            cache.epoch(),
+            start,
+            "the generations it was made for: nothing is cleared"
+        );
 
         cache.ensure_generations(1, 0, 0);
         let after_atlas = cache.epoch();

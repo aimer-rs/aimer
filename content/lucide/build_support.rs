@@ -6,7 +6,8 @@ use aimer_cupid::svg::*;
 
 fn identifier(name: &str) -> Result<String, String> {
     let result = name.replace('-', "_").to_ascii_uppercase();
-    if result.is_empty() || result.starts_with(|c: char| c.is_ascii_digit())
+    if result.is_empty()
+        || result.starts_with(|c: char| c.is_ascii_digit())
         || !result.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
     {
         return Err(format!("invalid icon filename: {name}"));
@@ -16,34 +17,49 @@ fn identifier(name: &str) -> Result<String, String> {
 
 fn names<'a>(names: impl IntoIterator<Item = &'a str>) -> Result<Vec<(&'a str, String)>, String> {
     let mut seen = BTreeSet::new();
-    names.into_iter().map(|name| {
-        let id = identifier(name)?;
-        if !seen.insert(id.clone()) || id == "ALL" {
-            return Err(format!("icon constant collision: {name} becomes {id}"));
-        }
-        Ok((name, id))
-    }).collect()
+    names
+        .into_iter()
+        .map(|name| {
+            let id = identifier(name)?;
+            if !seen.insert(id.clone()) || id == "ALL" {
+                return Err(format!("icon constant collision: {name} becomes {id}"));
+            }
+            Ok((name, id))
+        })
+        .collect()
 }
 
 fn parse(source: &str) -> Result<SvgParsedDocument, String> {
     let parsed = parse_svg_document(source).map_err(|error| error.to_string())?;
     let resources = &parsed.resources;
-    if !parsed.unsupported_elements.is_empty() || !parsed.gradients.is_empty()
-        || !resources.clip_paths.is_empty() || !resources.masks.is_empty()
-        || !resources.filters.is_empty() || !resources.patterns.is_empty()
+    if !parsed.unsupported_elements.is_empty()
+        || !parsed.gradients.is_empty()
+        || !resources.clip_paths.is_empty()
+        || !resources.masks.is_empty()
+        || !resources.filters.is_empty()
+        || !resources.patterns.is_empty()
         || !resources.gradients.is_empty()
     {
         return Err("precompiled icons require solid shapes without resources or skipped elements".into());
     }
     for node in parsed.scene.nodes.iter() {
-        if node.element != SvgElementKind::Path || node.geometry.is_none()
-            || node.parent.is_some() || !node.children.is_empty()
-            || node.svg_id.is_some() || !node.classes.is_empty() || node.is_definition
-            || node.definition_owner.is_some() || node.clip_path.is_some()
-            || node.mask.is_some() || node.filter.is_some()
+        if node.element != SvgElementKind::Path
+            || node.geometry.is_none()
+            || node.parent.is_some()
+            || !node.children.is_empty()
+            || node.svg_id.is_some()
+            || !node.classes.is_empty()
+            || node.is_definition
+            || node.definition_owner.is_some()
+            || node.clip_path.is_some()
+            || node.mask.is_some()
+            || node.filter.is_some()
             || node.paint_order != SvgPaintOrder::FillAndStroke
             || node.stroke.as_ref().is_some_and(|stroke| !stroke.dash_array.is_empty())
-            || node.fill_paint.iter().chain(node.stroke_paint.iter())
+            || node
+                .fill_paint
+                .iter()
+                .chain(node.stroke_paint.iter())
                 .any(|paint| !matches!(paint, SvgPaint::Solid(_)))
         {
             return Err("precompiled icons require flat, unnamed solid paths".into());
@@ -61,8 +77,7 @@ fn stroke(stroke: &Option<SvgStroke>) -> String {
         None => "None".into(),
         Some(stroke) => format!(
             "Some(SvgStroke {{ color: {:?}, width: {:?}, line_cap: SvgLineCap::{:?}, line_join: SvgLineJoin::{:?}, miter_limit: {:?}, dash_array: Arc::from([]), dash_offset: {:?} }})",
-            stroke.color, stroke.width, stroke.line_cap, stroke.line_join,
-            stroke.miter_limit, stroke.dash_offset,
+            stroke.color, stroke.width, stroke.line_cap, stroke.line_join, stroke.miter_limit, stroke.dash_offset,
         ),
     }
 }
@@ -78,7 +93,10 @@ fn paint(paint: &Option<SvgPaint>) -> String {
 fn fill(fill: &Option<SvgFill>) -> String {
     match fill {
         None => "None".into(),
-        Some(fill) => format!("Some(SvgFill {{ color: {:?}, rule: SvgFillRule::{:?} }})", fill.color, fill.rule),
+        Some(fill) => format!(
+            "Some(SvgFill {{ color: {:?}, rule: SvgFillRule::{:?} }})",
+            fill.color, fill.rule
+        ),
     }
 }
 
@@ -97,11 +115,34 @@ fn emit_factory(parsed: &SvgParsedDocument) -> String {
     }
     output.push_str("].into();\nlet nodes: Arc<[SvgNode]> = vec![\n");
     for node in parsed.scene.nodes.iter() {
-        writeln!(output, "SvgNode {{ node_id: SvgNodeId({}), geometry: {:?},", node.node_id.0, node.geometry).unwrap();
+        writeln!(
+            output,
+            "SvgNode {{ node_id: SvgNodeId({}), geometry: {:?},",
+            node.node_id.0, node.geometry
+        )
+        .unwrap();
         output.push_str("svg_id: None, classes: Arc::from([]), element: SvgElementKind::Path,\nis_definition: false, definition_owner: None, clip_path: None, mask: None, filter: None,\nparent: None, children: Arc::from([]),\n");
-        writeln!(output, "transform: {:?}, opacity: {:?}, visible: {:?},", node.transform, node.opacity, node.visible).unwrap();
-        writeln!(output, "fill_rule: SvgFillRule::{:?}, fill: {}, stroke: {},", node.fill_rule, fill(&node.fill), stroke(&node.stroke)).unwrap();
-        writeln!(output, "fill_paint: {}, stroke_paint: {}, paint_order: SvgPaintOrder::FillAndStroke }},", paint(&node.fill_paint), paint(&node.stroke_paint)).unwrap();
+        writeln!(
+            output,
+            "transform: {:?}, opacity: {:?}, visible: {:?},",
+            node.transform, node.opacity, node.visible
+        )
+        .unwrap();
+        writeln!(
+            output,
+            "fill_rule: SvgFillRule::{:?}, fill: {}, stroke: {},",
+            node.fill_rule,
+            fill(&node.fill),
+            stroke(&node.stroke)
+        )
+        .unwrap();
+        writeln!(
+            output,
+            "fill_paint: {}, stroke_paint: {}, paint_order: SvgPaintOrder::FillAndStroke }},",
+            paint(&node.fill_paint),
+            paint(&node.stroke_paint)
+        )
+        .unwrap();
     }
     output.push_str("].into();\ncrate::precompiled::document(source, nodes, geometries,\n");
     writeln!(output, "{:?}, {:?}, SvgPreserveAspectRatio {{ align: SvgAspectAlign::{:?}, mode: SvgAspectMode::{:?} }}, {}, {:?})\n}}",
@@ -111,13 +152,20 @@ fn emit_factory(parsed: &SvgParsedDocument) -> String {
 }
 
 pub fn generate(directory: &Path, output: &Path, release: bool) -> Result<(), String> {
-    let mut files = std::fs::read_dir(directory).map_err(|error| error.to_string())?
-        .map(|entry| entry.map(|entry| entry.path())).collect::<Result<Vec<_>, _>>()
+    let mut files = std::fs::read_dir(directory)
+        .map_err(|error| error.to_string())?
+        .map(|entry| entry.map(|entry| entry.path()))
+        .collect::<Result<Vec<_>, _>>()
         .map_err(|error| error.to_string())?;
     files.retain(|path| path.extension().is_some_and(|extension| extension == "svg"));
     files.sort_by(|left, right| left.file_stem().cmp(&right.file_stem()));
-    let stems = files.iter().map(|path| path.file_stem().and_then(|stem| stem.to_str())
-        .ok_or_else(|| format!("invalid icon filename: {}", path.display())))
+    let stems = files
+        .iter()
+        .map(|path| {
+            path.file_stem()
+                .and_then(|stem| stem.to_str())
+                .ok_or_else(|| format!("invalid icon filename: {}", path.display()))
+        })
         .collect::<Result<Vec<_>, _>>()?;
     let names = names(stems.iter().copied())?;
     let mut facade = String::new();
@@ -163,7 +211,12 @@ pub fn generate(directory: &Path, output: &Path, release: bool) -> Result<(), St
 
 fn write_shard(output: &Path, facade: &mut String, index: usize, source: &str) -> Result<(), String> {
     let path = output.join(format!("icons_{index}.rs"));
-    writeln!(facade, "#[allow(non_snake_case)]\nmod shard_{index} {{ include!({:?}); }}", path.to_str().unwrap()).unwrap();
+    writeln!(
+        facade,
+        "#[allow(non_snake_case)]\nmod shard_{index} {{ include!({:?}); }}",
+        path.to_str().unwrap()
+    )
+    .unwrap();
     std::fs::write(path, source).map_err(|error| error.to_string())
 }
 
@@ -184,11 +237,15 @@ mod tests {
 
     #[test]
     fn malformed_and_unrepresentable_icons_are_rejected() {
-        for source in ["", "<svg>", "<svg><path d='M NaN 0'/></svg>",
+        for source in [
+            "",
+            "<svg>",
+            "<svg><path d='M NaN 0'/></svg>",
             "<svg><image href='https://example.com/icon.png'/></svg>",
             "<svg><g><path d='M0 0h1'/></g></svg>",
             "<svg><path id='named' d='M0 0h1'/></svg>",
-            "<svg><path d='M0 0h1' stroke-dasharray='2 1'/></svg>"] {
+            "<svg><path d='M0 0h1' stroke-dasharray='2 1'/></svg>",
+        ] {
             assert!(parse(source).is_err(), "{source}");
         }
     }

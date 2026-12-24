@@ -22,9 +22,7 @@ pub(crate) enum BatchOp {
 impl BatchOp {
     fn target(&self) -> (&str, &str) {
         match self {
-            Self::Write { namespace, key, .. } | Self::Remove { namespace, key } => {
-                (namespace, key)
-            }
+            Self::Write { namespace, key, .. } | Self::Remove { namespace, key } => (namespace, key),
         }
     }
 }
@@ -132,11 +130,7 @@ impl StorageBatch {
                 Some(&at) => finals[at].value = value,
                 None => {
                     index.insert((namespace, key), finals.len());
-                    finals.push(FinalOp {
-                        namespace,
-                        key,
-                        value,
-                    });
+                    finals.push(FinalOp { namespace, key, value });
                 }
             }
         }

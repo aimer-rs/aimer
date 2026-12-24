@@ -63,11 +63,7 @@ fn start(calls: Rc<Cell<usize>>) -> HeadlessAimerApp<impl Widget + 'static> {
 
 fn next_frame<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>) {
     std::thread::sleep(Duration::from_millis(12));
-    assert_eq!(
-        app.pump_frames(1),
-        1,
-        "the animation keeps asking for frames"
-    );
+    assert_eq!(app.pump_frames(1), 1, "the animation keeps asking for frames");
     app.last_frame_result.take().expect("a frame was drawn");
 }
 
@@ -98,9 +94,7 @@ fn descents_per_frame() -> (Vec<u64>, Vec<u64>, usize) {
 
 #[test]
 fn an_animating_builder_descends_only_its_own_path_in_the_rebuild_prepass() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (descents, visits, runs) = descents_per_frame();
 
     assert!(
@@ -125,9 +119,7 @@ fn an_animating_builder_descends_only_its_own_path_in_the_rebuild_prepass() {
 /// should reach only the children that lead to the builder.
 #[test]
 fn an_animating_builder_does_not_enter_its_clean_siblings() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (_, visits, _) = descents_per_frame();
 
     let worst = visits.iter().copied().max().unwrap_or(0);
@@ -141,9 +133,7 @@ fn an_animating_builder_does_not_enter_its_clean_siblings() {
 
 #[test]
 fn a_builder_in_deep_rows_keeps_animating_while_the_prepass_stays_pruned() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let calls = Rc::new(Cell::new(0usize));
     let mut app = start(calls.clone());
     let before = calls.get();
@@ -164,9 +154,7 @@ fn a_builder_in_deep_rows_keeps_animating_while_the_prepass_stays_pruned() {
 /// animator would be pruned and stop as soon as the outer one finished.
 #[test]
 fn an_animator_inside_a_finished_builder_keeps_animating() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let inner_runs = Rc::new(Cell::new(0usize));
     let outer = AnimationController::new(Duration::from_millis(40), curves::LINEAR);
     outer.forward_from_first_tick();
@@ -201,10 +189,7 @@ fn an_animator_inside_a_finished_builder_keeps_animating() {
     for _ in 0..8 {
         next_frame(&mut app);
     }
-    assert!(
-        !outer.is_animating(),
-        "the outer animation must have finished"
-    );
+    assert!(!outer.is_animating(), "the outer animation must have finished");
 
     let before = inner_runs.get();
     for _ in 0..FRAMES {
@@ -300,9 +285,7 @@ mod moved_state {
     /// builder keeps going.
     #[test]
     fn a_dirty_sibling_is_rebuilt_while_a_builder_animates_beside_it() {
-        let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let tagged = Tagged {
             builds: Rc::new(Cell::new(0)),
             updater: Rc::default(),
@@ -347,14 +330,8 @@ mod moved_state {
             next_frame(&mut app);
         }
 
-        assert!(
-            builds.get() > builds_before,
-            "the dirty sibling was skipped"
-        );
-        assert!(
-            calls.get() >= calls_before + 3,
-            "the builder stopped animating"
-        );
+        assert!(builds.get() > builds_before, "the dirty sibling was skipped");
+        assert!(calls.get() >= calls_before + 3, "the builder stopped animating");
     }
 
     /// A keyed stateful element carries its dirty source, and with it the path
@@ -364,9 +341,7 @@ mod moved_state {
     /// its new place.
     #[test]
     fn a_stateful_element_moved_by_a_builder_still_rebuilds_when_its_state_changes() {
-        let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let tagged = Tagged {
             builds: Rc::new(Cell::new(0)),
             updater: Rc::default(),
@@ -376,9 +351,7 @@ mod moved_state {
         let outer = AnimationController::new(Duration::from_millis(40), curves::LINEAR);
         outer.forward_from_first_tick();
         let animated = AnimatedBuilder::new(outer.clone(), move |progress| {
-            let holder = aimer_container::Container::new()
-                .child(tagged.clone())
-                .boxed();
+            let holder = aimer_container::Container::new().child(tagged.clone()).boxed();
             if progress < 0.5 {
                 Column::new().children(vec![holder, spacer()]).boxed()
             } else {

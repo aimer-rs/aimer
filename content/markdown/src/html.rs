@@ -18,7 +18,11 @@ pub(crate) enum Token {
     /// Text, with its entities decoded.
     Text(String),
     /// A start tag, with its name in lower case. A void element such as `<br>` is `self_closing`, as is `<x/>`.
-    Open { name: String, attributes: Vec<(String, String)>, self_closing: bool },
+    Open {
+        name: String,
+        attributes: Vec<(String, String)>,
+        self_closing: bool,
+    },
     /// An end tag, with its name in lower case.
     Close { name: String },
 }
@@ -73,7 +77,9 @@ fn read_markup(source: &str, start: usize) -> Option<(Option<Token>, usize)> {
     let bytes = rest.as_bytes();
     if rest.starts_with("<!--") {
         // A comment that is not ended takes the rest of the text.
-        let end = rest[4..].find("-->").map_or(source.len(), |close| start + 4 + close + 3);
+        let end = rest[4..]
+            .find("-->")
+            .map_or(source.len(), |close| start + 4 + close + 3);
         return Some((None, end));
     }
     if rest.starts_with("<!") || rest.starts_with("<?") {
@@ -97,7 +103,10 @@ fn read_markup(source: &str, start: usize) -> Option<(Option<Token>, usize)> {
     let mut at = name_end;
     let mut self_closing = VOID_ELEMENTS.contains(&name.as_str());
     loop {
-        at += bytes[at.min(bytes.len())..].iter().take_while(|byte| byte.is_ascii_whitespace()).count();
+        at += bytes[at.min(bytes.len())..]
+            .iter()
+            .take_while(|byte| byte.is_ascii_whitespace())
+            .count();
         match *bytes.get(at)? {
             b'>' => {
                 at += 1;
@@ -127,7 +136,10 @@ fn read_markup(source: &str, start: usize) -> Option<(Option<Token>, usize)> {
                 let mut value = String::new();
                 if bytes.get(at) == Some(&b'=') {
                     at += 1;
-                    at += bytes[at.min(bytes.len())..].iter().take_while(|byte| byte.is_ascii_whitespace()).count();
+                    at += bytes[at.min(bytes.len())..]
+                        .iter()
+                        .take_while(|byte| byte.is_ascii_whitespace())
+                        .count();
                     match *bytes.get(at)? {
                         quote @ (b'"' | b'\'') => {
                             let length = bytes[at + 1..].iter().position(|byte| *byte == quote)?;
@@ -148,7 +160,14 @@ fn read_markup(source: &str, start: usize) -> Option<(Option<Token>, usize)> {
             }
         }
     }
-    Some((Some(Token::Open { name, attributes, self_closing }), start + at))
+    Some((
+        Some(Token::Open {
+            name,
+            attributes,
+            self_closing,
+        }),
+        start + at,
+    ))
 }
 
 fn is_name_byte(byte: u8) -> bool {
@@ -235,7 +254,10 @@ mod tests {
     fn open(name: &str, attributes: &[(&str, &str)], self_closing: bool) -> Token {
         Token::Open {
             name: name.to_owned(),
-            attributes: attributes.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect(),
+            attributes: attributes
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+                .collect(),
             self_closing,
         }
     }
@@ -262,9 +284,17 @@ mod tests {
     fn attributes_are_read_quoted_bare_and_without_a_value() {
         assert_eq!(
             tokenize(r#"<img src="a b.png" alt='x "y"' width=40 hidden>"#),
-            [open("img", &[("src", "a b.png"), ("alt", "x \"y\""), ("width", "40"), ("hidden", "")], true)]
+            [open(
+                "img",
+                &[("src", "a b.png"), ("alt", "x \"y\""), ("width", "40"), ("hidden", "")],
+                true
+            )]
         );
-        assert_eq!(tokenize(r#"<P ALIGN="Center">"#), [open("p", &[("align", "Center")], false)], "names are lower case, values as written");
+        assert_eq!(
+            tokenize(r#"<P ALIGN="Center">"#),
+            [open("p", &[("align", "Center")], false)],
+            "names are lower case, values as written"
+        );
         assert_eq!(Token::attribute(&[("a".into(), "1".into())], "a"), Some("1"));
         assert_eq!(Token::attribute(&[], "a"), None);
     }
@@ -283,28 +313,49 @@ mod tests {
     fn a_less_than_sign_that_starts_no_tag_is_text_and_so_is_a_tag_that_never_ends() {
         assert_eq!(tokenize("1 < 2"), [text("1 < 2")]);
         assert_eq!(tokenize("a <3 b"), [text("a <3 b")]);
-        assert_eq!(tokenize("x <b"), [text("x <b")], "the end of the text is in a tag: it was not one");
+        assert_eq!(
+            tokenize("x <b"),
+            [text("x <b")],
+            "the end of the text is in a tag: it was not one"
+        );
         assert_eq!(tokenize(r#"<a href="x"#), [text(r#"<a href="x"#)]);
         assert_eq!(tokenize("</ >"), [text("</ >")]);
     }
 
     #[test]
     fn comments_declarations_and_processing_instructions_are_dropped() {
-        assert_eq!(tokenize("a<!-- <b> -->b"), [text("ab")], "the text on both sides of it is one text");
+        assert_eq!(
+            tokenize("a<!-- <b> -->b"),
+            [text("ab")],
+            "the text on both sides of it is one text"
+        );
         assert_eq!(tokenize("<!DOCTYPE html>x"), [text("x")]);
         assert_eq!(tokenize("<?xml version=\"1.0\"?>x"), [text("x")]);
-        assert_eq!(tokenize("a<!-- never ends"), [text("a")], "a comment that is not ended takes the rest");
+        assert_eq!(
+            tokenize("a<!-- never ends"),
+            [text("a")],
+            "a comment that is not ended takes the rest"
+        );
     }
 
     #[test]
     fn a_greater_than_sign_inside_a_quoted_value_does_not_end_the_tag() {
-        assert_eq!(tokenize(r#"<a title="a>b" href="x">"#), [open("a", &[("title", "a>b"), ("href", "x")], false)]);
+        assert_eq!(
+            tokenize(r#"<a title="a>b" href="x">"#),
+            [open("a", &[("title", "a>b"), ("href", "x")], false)]
+        );
     }
 
     #[test]
     fn entities_are_decoded_in_text_and_in_values() {
-        assert_eq!(tokenize("a &amp; b &lt;c&gt; &quot;d&quot; &#39;e&#39; &nbsp;"), [text("a & b <c> \"d\" 'e' \u{a0}")]);
-        assert_eq!(tokenize(r#"<a title="&lt;x&gt;" href="a?b=1&amp;c=2">"#), [open("a", &[("title", "<x>"), ("href", "a?b=1&c=2")], false)]);
+        assert_eq!(
+            tokenize("a &amp; b &lt;c&gt; &quot;d&quot; &#39;e&#39; &nbsp;"),
+            [text("a & b <c> \"d\" 'e' \u{a0}")]
+        );
+        assert_eq!(
+            tokenize(r#"<a title="&lt;x&gt;" href="a?b=1&amp;c=2">"#),
+            [open("a", &[("title", "<x>"), ("href", "a?b=1&c=2")], false)]
+        );
         assert_eq!(decode_entities("&#x1F600;&#128512;"), "\u{1F600}\u{1F600}");
         assert_eq!(decode_entities("&copy; &mdash; &hellip;"), "\u{a9} \u{2014} \u{2026}");
     }
@@ -312,15 +363,29 @@ mod tests {
     #[test]
     fn what_is_not_a_known_or_a_whole_entity_is_left_as_written() {
         assert_eq!(decode_entities("&unknown; & &amp"), "&unknown; & &amp");
-        assert_eq!(decode_entities("&#xZZ; &#; &#99999999999;"), "&#xZZ; &#; &#99999999999;");
+        assert_eq!(
+            decode_entities("&#xZZ; &#; &#99999999999;"),
+            "&#xZZ; &#; &#99999999999;"
+        );
         assert_eq!(decode_entities("&#0;"), "&#0;", "no character for it");
         assert_eq!(decode_entities("no entity"), "no entity");
-        assert!(matches!(decode_entities("no entity"), Cow::Borrowed(_)), "and nothing is copied for it");
+        assert!(
+            matches!(decode_entities("no entity"), Cow::Borrowed(_)),
+            "and nothing is copied for it"
+        );
     }
 
     #[test]
     fn many_bytes_and_combining_marks_are_kept_whole() {
-        assert_eq!(tokenize("\u{e9}\u{301}<b>\u{1F600}</b>"), [text("\u{e9}\u{301}"), open("b", &[], false), text("\u{1F600}"), close("b")]);
+        assert_eq!(
+            tokenize("\u{e9}\u{301}<b>\u{1F600}</b>"),
+            [
+                text("\u{e9}\u{301}"),
+                open("b", &[], false),
+                text("\u{1F600}"),
+                close("b")
+            ]
+        );
     }
 
     #[test]

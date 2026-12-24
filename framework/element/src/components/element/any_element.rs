@@ -52,10 +52,7 @@ impl AnyElement {
 
     /// Wraps an already identified node, with heap storage from `allocator`.
     #[inline]
-    pub(super) fn from_node_in<E: Element + 'static>(
-        node: ElementNode<E>,
-        allocator: &UiAllocator,
-    ) -> Self {
+    pub(super) fn from_node_in<E: Element + 'static>(node: ElementNode<E>, allocator: &UiAllocator) -> Self {
         Self(Rubick::erase_in(node, allocator))
     }
 

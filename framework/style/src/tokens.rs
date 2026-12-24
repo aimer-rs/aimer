@@ -240,14 +240,8 @@ impl ThemeTokens {
         } else {
             Self::light()
         };
-        tokens.colors = ColorTokens::from_core_colors(
-            primary,
-            on_primary,
-            background,
-            on_background,
-            surface,
-            on_surface,
-        );
+        tokens.colors =
+            ColorTokens::from_core_colors(primary, on_primary, background, on_background, surface, on_surface);
         tokens.focus.ring_color = primary;
         tokens.control.focus_ring.ring_color = primary;
         tokens.state.hover.color = primary;
@@ -491,12 +485,7 @@ impl TypographyStyle {
     ///
     /// Values are normalized when the containing [`ThemeTokens`] is
     /// interpolated or explicitly normalized.
-    pub const fn new(
-        font_size: f32,
-        line_height: f32,
-        font_weight: f32,
-        letter_spacing: f32,
-    ) -> Self {
+    pub const fn new(font_size: f32, line_height: f32, font_weight: f32, letter_spacing: f32) -> Self {
         Self {
             font_size,
             line_height,
@@ -694,10 +683,7 @@ impl DensityTokens {
     }
 
     fn is_finite(&self) -> bool {
-        self.scale.is_finite()
-            && self.minimum_target.is_finite()
-            && self.scale >= 0.0
-            && self.minimum_target >= 0.0
+        self.scale.is_finite() && self.minimum_target.is_finite() && self.scale >= 0.0 && self.minimum_target >= 0.0
     }
 
     fn normalized(&self) -> Self {
@@ -712,11 +698,7 @@ impl DensityTokens {
     /// interactive target. Invalid content sizes are treated as zero.
     #[inline]
     pub fn target_size(self, content: f32) -> f32 {
-        let content = if content.is_finite() {
-            content.max(0.0)
-        } else {
-            0.0
-        };
+        let content = if content.is_finite() { content.max(0.0) } else { 0.0 };
         let scale = if self.scale.is_finite() {
             self.scale.max(0.0)
         } else {
@@ -943,12 +925,7 @@ impl FocusTokens {
             ring_color: self.ring_color,
             ring_width: finite_non_negative(self.ring_width, defaults.ring_width),
             ring_offset: finite_non_negative(self.ring_offset, defaults.ring_offset),
-            minimum_contrast: finite_clamped(
-                self.minimum_contrast,
-                defaults.minimum_contrast,
-                1.0,
-                21.0,
-            ),
+            minimum_contrast: finite_clamped(self.minimum_contrast, defaults.minimum_contrast, 1.0, 21.0),
         }
     }
 }
@@ -1240,11 +1217,7 @@ impl MotionTokens {
             0.0
         } else {
             let duration = self.duration_ms(speed);
-            if duration.is_finite() {
-                duration.max(0.0)
-            } else {
-                0.0
-            }
+            if duration.is_finite() { duration.max(0.0) } else { 0.0 }
         }
     }
 
@@ -1373,10 +1346,7 @@ impl_fieldwise_animatable!(ShapeTokens {
     large,
     pill,
 });
-impl_fieldwise_animatable!(DensityTokens {
-    scale,
-    minimum_target,
-});
+impl_fieldwise_animatable!(DensityTokens { scale, minimum_target });
 impl_fieldwise_animatable!(Elevation {
     offset_y,
     blur,
@@ -1481,9 +1451,7 @@ pub fn contrast_ratio(foreground: Color, background: Color) -> f32 {
 /// Invalid thresholds are rejected instead of silently weakening an
 /// accessibility requirement.
 pub fn meets_contrast(foreground: Color, background: Color, minimum_ratio: f32) -> bool {
-    minimum_ratio.is_finite()
-        && minimum_ratio >= 1.0
-        && contrast_ratio(foreground, background) >= minimum_ratio
+    minimum_ratio.is_finite() && minimum_ratio >= 1.0 && contrast_ratio(foreground, background) >= minimum_ratio
 }
 
 /// Applies a component state layer over a base color using source-over alpha
@@ -1502,8 +1470,7 @@ pub fn apply_state_layer(base: Color, state: ComponentState) -> Color {
     }
 
     let channel = |state: u8, base: u8| {
-        ((state as f32 * state_alpha + base as f32 * base_alpha * (1.0 - state_alpha))
-            / output_alpha)
+        ((state as f32 * state_alpha + base as f32 * base_alpha * (1.0 - state_alpha)) / output_alpha)
             .round()
             .clamp(0.0, 255.0) as u8
     };
@@ -1517,10 +1484,8 @@ pub fn apply_state_layer(base: Color, state: ComponentState) -> Color {
 }
 
 fn composite(foreground: Color, background: Color) -> Color {
-    let (foreground_red, foreground_green, foreground_blue, foreground_alpha) =
-        foreground.to_rgba();
-    let (background_red, background_green, background_blue, background_alpha) =
-        background.to_rgba();
+    let (foreground_red, foreground_green, foreground_blue, foreground_alpha) = foreground.to_rgba();
+    let (background_red, background_green, background_blue, background_alpha) = background.to_rgba();
     let foreground_alpha = foreground_alpha as f32 / 255.0;
     let background_alpha = background_alpha as f32 / 255.0;
     let output_alpha = foreground_alpha + background_alpha * (1.0 - foreground_alpha);
@@ -1530,8 +1495,7 @@ fn composite(foreground: Color, background: Color) -> Color {
     }
 
     let channel = |foreground: u8, background: u8| {
-        ((foreground as f32 * foreground_alpha
-            + background as f32 * background_alpha * (1.0 - foreground_alpha))
+        ((foreground as f32 * foreground_alpha + background as f32 * background_alpha * (1.0 - foreground_alpha))
             / output_alpha)
             .round()
             .clamp(0.0, 255.0) as u8
@@ -1572,9 +1536,7 @@ mod tests {
         let light = ThemeTokens::light();
         let dark = ThemeTokens::dark();
         let high_contrast = ThemeTokens::high_contrast();
-        let variants = ThemeTokenVariants::new(light)
-            .dark(dark)
-            .high_contrast(high_contrast);
+        let variants = ThemeTokenVariants::new(light).dark(dark).high_contrast(high_contrast);
 
         assert_eq!(variants.resolve(ThemeVariant::Light), light);
         assert_eq!(variants.resolve(ThemeVariant::Dark), dark);
@@ -1617,10 +1579,7 @@ mod tests {
         assert!(!meets_contrast(Color::GRAY, Color::WHITE, 4.5));
 
         let base = Color::WHITE;
-        assert_eq!(
-            apply_state_layer(base, ComponentState::new(Color::BLACK, 0.0)),
-            base
-        );
+        assert_eq!(apply_state_layer(base, ComponentState::new(Color::BLACK, 0.0)), base);
         assert_eq!(
             apply_state_layer(base, ComponentState::new(Color::BLACK, 1.0)),
             Color::BLACK
@@ -1655,10 +1614,7 @@ mod tests {
         let standard = MotionTokens::standard();
         let reduced = MotionTokens::reduced();
 
-        assert_eq!(
-            standard.effective_duration_ms(MotionDuration::Standard),
-            200.0
-        );
+        assert_eq!(standard.effective_duration_ms(MotionDuration::Standard), 200.0);
         assert_eq!(reduced.duration_ms(MotionDuration::Standard), 200.0);
         assert_eq!(reduced.effective_duration_ms(MotionDuration::Standard), 0.0);
     }

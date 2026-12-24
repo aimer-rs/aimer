@@ -78,7 +78,11 @@ pub(crate) fn give_back_spare_room(blocks: &mut Vec<Block>) {
 fn trim_inlines(inlines: &mut Vec<Inline>) {
     inlines.shrink_to_fit();
     for inline in inlines {
-        if let Inline::Emphasis(content) | Inline::Strong(content) | Inline::Delete(content) | Inline::Link { content, .. } = inline {
+        if let Inline::Emphasis(content)
+        | Inline::Strong(content)
+        | Inline::Delete(content)
+        | Inline::Link { content, .. } = inline
+        {
             trim_inlines(content);
         }
     }
@@ -173,24 +177,40 @@ mod tests {
     fn every_further_block_adds_to_the_size() {
         let one = "- **bold** [link](https://example.com)\n";
         let ten = one.repeat(10);
-        assert!(bytes_of(&ten) > 8 * bytes_of(one) / 2, "{} against {}", bytes_of(&ten), bytes_of(one));
+        assert!(
+            bytes_of(&ten) > 8 * bytes_of(one) / 2,
+            "{} against {}",
+            bytes_of(&ten),
+            bytes_of(one)
+        );
     }
 
     #[test]
     fn what_is_nested_is_counted() {
         let plain = "> text\n";
         let nested = "> | a | b |\n> |---|---|\n> | `c` | *d* |\n>\n> - item\n>   - inner **item**\n";
-        assert!(bytes_of(nested) > 4 * bytes_of(plain), "{} against {}", bytes_of(nested), bytes_of(plain));
+        assert!(
+            bytes_of(nested) > 4 * bytes_of(plain),
+            "{} against {}",
+            bytes_of(nested),
+            bytes_of(plain)
+        );
     }
 
     fn piece_of(source: &str) -> usize {
-        piece_bytes(&markdown::to_mdast(source, &markdown::ParseOptions::gfm()).expect("markdown parses"), source)
+        piece_bytes(
+            &markdown::to_mdast(source, &markdown::ParseOptions::gfm()).expect("markdown parses"),
+            source,
+        )
     }
 
     #[test]
     fn a_piece_takes_its_text_its_tree_and_its_painting() {
         let plain = "a paragraph of words";
-        assert!(piece_of(plain) >= plain.len() + 3 * size_of::<Node>(), "a root, a paragraph and its text");
+        assert!(
+            piece_of(plain) >= plain.len() + 3 * size_of::<Node>(),
+            "a root, a paragraph and its text"
+        );
         let styled = "*a* **b** `c` ".repeat(20);
         assert!(piece_of(&styled) > 100 * (size_of::<Node>() + size_of::<aimer_text::StyledRange>()));
     }
@@ -201,9 +221,9 @@ mod tests {
         for block in blocks {
             match block {
                 Block::Heading { content, .. } | Block::Paragraph(content) => assert_inlines_are_tight(content),
-                Block::Blockquote(blocks) | Block::Aligned { blocks, .. } | Block::FootnoteDefinition { blocks, .. } => {
-                    assert_blocks_are_tight(blocks)
-                }
+                Block::Blockquote(blocks)
+                | Block::Aligned { blocks, .. }
+                | Block::FootnoteDefinition { blocks, .. } => assert_blocks_are_tight(blocks),
                 Block::List { items, .. } => {
                     assert_eq!(items.capacity(), items.len(), "items {items:?}");
                     items.iter().for_each(|item| assert_blocks_are_tight(&item.blocks));
@@ -228,7 +248,11 @@ mod tests {
     fn assert_inlines_are_tight(inlines: &Vec<Inline>) {
         assert_eq!(inlines.capacity(), inlines.len(), "inlines {inlines:?}");
         for inline in inlines {
-            if let Inline::Emphasis(content) | Inline::Strong(content) | Inline::Delete(content) | Inline::Link { content, .. } = inline {
+            if let Inline::Emphasis(content)
+            | Inline::Strong(content)
+            | Inline::Delete(content)
+            | Inline::Link { content, .. } = inline
+            {
                 assert_inlines_are_tight(content);
             }
         }

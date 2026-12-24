@@ -159,7 +159,11 @@ fn a_loading_image_paints_nothing_and_shows_its_loading_element() {
     image.error_element = Some(ZeroSizedBox.to_element(&ctx));
     let loading = image.loading_element.as_ref().unwrap().as_ref() as *const dyn Element as *const ();
 
-    assert_eq!(children(&image), vec![loading], "an unrequested image counts as loading");
+    assert_eq!(
+        children(&image),
+        vec![loading],
+        "an unrequested image counts as loading"
+    );
     image.sync_paint_state(&ctx);
     assert_eq!(image.core.phase.get(), Phase::Loading);
     assert_eq!(children(&image), vec![loading]);
@@ -265,34 +269,13 @@ fn an_evicted_image_loads_again_in_place() {
 fn the_decode_target_follows_the_box_and_the_scale() {
     let ctx = context();
     let mut image = element(red_rgba(1, 1), BoxFit::Fill);
-    assert_eq!(
-        image.desired_target(&ctx),
-        Target {
-            width: 32,
-            height: 32
-        }
-    );
+    assert_eq!(image.desired_target(&ctx), Target { width: 32, height: 32 });
     image.core.scale = 4.0;
-    assert_eq!(
-        image.desired_target(&ctx),
-        Target {
-            width: 64,
-            height: 64
-        }
-    );
+    assert_eq!(image.desired_target(&ctx), Target { width: 64, height: 64 });
     image.core.decode_size = DecodeSize::Original;
     assert_eq!(image.desired_target(&ctx), Target::UNBOUNDED);
-    image.core.decode_size = DecodeSize::Max {
-        width: 0,
-        height: 300,
-    };
-    assert_eq!(
-        image.desired_target(&ctx),
-        Target {
-            width: 1,
-            height: 300
-        }
-    );
+    image.core.decode_size = DecodeSize::Max { width: 0, height: 300 };
+    assert_eq!(image.desired_target(&ctx), Target { width: 1, height: 300 });
 }
 
 #[test]
@@ -338,9 +321,7 @@ fn two_frame_gif() -> Arc<[u8]> {
         for color in [[255, 0, 0, 255], [0, 255, 0, 255]] {
             let image = RgbaImage::from_pixel(4, 4, Rgba(color));
             let delay = Delay::from_numer_denom_ms(100, 1);
-            encoder
-                .encode_frame(Frame::from_parts(image, 0, 0, delay))
-                .unwrap();
+            encoder.encode_frame(Frame::from_parts(image, 0, 0, delay)).unwrap();
         }
     }
     Arc::from(bytes)

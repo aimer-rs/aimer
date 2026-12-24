@@ -147,7 +147,10 @@ fn assert_matches_a_fresh_walk(dispatcher: &EventDispatcher, root: &dyn Element)
     let (kept, walked) = (&dispatcher.focus_candidates, &fresh.focus_candidates);
     assert_eq!(kept.len(), walked.len(), "candidate count");
     for (index, (kept, walked)) in kept.iter().zip(walked.iter()).enumerate() {
-        assert!(kept.is_attached_to(walked.id, &walked.node), "candidate {index} is another attachment");
+        assert!(
+            kept.is_attached_to(walked.id, &walked.node),
+            "candidate {index} is another attachment"
+        );
         assert_eq!(kept.autofocus, walked.autofocus, "candidate {index} autofocus");
     }
 }
@@ -183,7 +186,12 @@ fn a_replacement_with_another_focus_node_walks_again() {
     assert_eq!(dispatcher.path_index_work(), (1, 1));
     assert_eq!(dispatcher.focus_walks(), 2);
     assert_matches_a_fresh_walk(&dispatcher, tree.root.as_ref());
-    assert!(dispatcher.focus_candidates.iter().any(|candidate| candidate.node.ptr_eq(&replacement)));
+    assert!(
+        dispatcher
+            .focus_candidates
+            .iter()
+            .any(|candidate| candidate.node.ptr_eq(&replacement))
+    );
 }
 
 #[test]
@@ -289,7 +297,12 @@ fn a_change_in_an_earlier_patch_is_not_hidden_by_a_later_one() {
     assert_eq!(dispatcher.path_index_work(), (1, 2), "both replacements were patches");
     assert_eq!(dispatcher.focus_walks(), 2);
     assert_matches_a_fresh_walk(&dispatcher, tree.root.as_ref());
-    assert!(dispatcher.focus_candidates.iter().any(|candidate| candidate.node.ptr_eq(&replacement)));
+    assert!(
+        dispatcher
+            .focus_candidates
+            .iter()
+            .any(|candidate| candidate.node.ptr_eq(&replacement))
+    );
 }
 
 /// A frame that replaces nothing leaves the gate shut, as before.

@@ -51,7 +51,8 @@ impl InspectProperties {
     /// Adds `name` set to `value`, written as it displays itself.
     pub fn add(&mut self, name: &str, value: impl Display) -> &mut Self {
         if self.entries.len() < PROPERTY_LIMIT {
-            self.entries.push((name.to_owned(), cut(&value.to_string(), TEXT_LIMIT)));
+            self.entries
+                .push((name.to_owned(), cut(&value.to_string(), TEXT_LIMIT)));
         }
         self
     }
@@ -145,7 +146,10 @@ pub fn inspect_box(
 }
 
 /// The rectangle of `element`, or else what its descendants cover.
-fn covered(element: &dyn Element, bounds_of: &mut dyn FnMut(ElementId, (f32, f32)) -> Option<Bounds>) -> Option<Bounds> {
+fn covered(
+    element: &dyn Element,
+    bounds_of: &mut dyn FnMut(ElementId, (f32, f32)) -> Option<Bounds>,
+) -> Option<Bounds> {
     if let Some(own) = drawn_bounds(element, bounds_of) {
         return Some(own);
     }
@@ -155,7 +159,10 @@ fn covered(element: &dyn Element, bounds_of: &mut dyn FnMut(ElementId, (f32, f32
 }
 
 /// Where `element` itself draws, if it has a rectangle of its own.
-fn drawn_bounds(element: &dyn Element, bounds_of: &mut dyn FnMut(ElementId, (f32, f32)) -> Option<Bounds>) -> Option<Bounds> {
+fn drawn_bounds(
+    element: &dyn Element,
+    bounds_of: &mut dyn FnMut(ElementId, (f32, f32)) -> Option<Bounds>,
+) -> Option<Bounds> {
     bounds_of(element.element_id()?, element.painted_offset())
 }
 
@@ -163,7 +170,11 @@ fn drawn_bounds(element: &dyn Element, bounds_of: &mut dyn FnMut(ElementId, (f32
 /// something there, so a transparent layer above it is looked through.
 ///
 /// Where nothing draws, it is the deepest, topmost element the point is in.
-pub fn pick_element(root: &dyn Element, point: (f32, f32), hit: &mut dyn FnMut(ElementId, (f32, f32)) -> Option<Hit>) -> Option<u64> {
+pub fn pick_element(
+    root: &dyn Element,
+    point: (f32, f32),
+    hit: &mut dyn FnMut(ElementId, (f32, f32)) -> Option<Hit>,
+) -> Option<u64> {
     let found = pick(root, point, hit);
     found.painted.or(found.bare)
 }
@@ -227,8 +238,14 @@ fn collect(
         // Some widgets name themselves with their full type path.
         name: short_type_name(element.name()),
         type_name: short_type_name(element.type_name()),
-        label: semantic.as_ref().and_then(|node| node.name()).map(|text| cut(text, TEXT_LIMIT)),
-        value: semantic.as_ref().and_then(|node| node.value()).map(|text| cut(text, TEXT_LIMIT)),
+        label: semantic
+            .as_ref()
+            .and_then(|node| node.name())
+            .map(|text| cut(text, TEXT_LIMIT)),
+        value: semantic
+            .as_ref()
+            .and_then(|node| node.value())
+            .map(|text| cut(text, TEXT_LIMIT)),
         bounds: None,
         properties: properties.into_entries(),
     });
@@ -299,11 +316,21 @@ mod tests {
 
     impl Probe {
         fn new(name: &'static str, children: Vec<AnyElement>) -> AnyElement {
-            Self { name, text: None, children }.boxed()
+            Self {
+                name,
+                text: None,
+                children,
+            }
+            .boxed()
         }
 
         fn text(text: impl Into<String>) -> AnyElement {
-            Self { name: "Text", text: Some(text.into()), children: vec![] }.boxed()
+            Self {
+                name: "Text",
+                text: Some(text.into()),
+                children: vec![],
+            }
+            .boxed()
         }
     }
 
@@ -342,7 +369,10 @@ mod tests {
     fn every_element_is_listed_parents_first_with_its_identity() {
         let text = Probe::text("Hello");
         let text_id = text.id();
-        let root = Probe::new("Column", vec![Probe::new("Padding", vec![text]), Probe::new("Footer", vec![])]);
+        let root = Probe::new(
+            "Column",
+            vec![Probe::new("Padding", vec![text]), Probe::new("Footer", vec![])],
+        );
 
         let tree = collect_inspect_tree(&*root, &mut |_, _| None);
 
@@ -395,7 +425,12 @@ mod tests {
             inspect_box(&*root, placed_id.get(), &mut bounds_of),
             Some(("Placed".to_owned(), rect(5.0, 6.0, 7.0, 8.0))),
         );
-        let hit = |id, _| (id == text_id).then(|| Hit { bounds: rect(5.0, 6.0, 7.0, 8.0), paints: true });
+        let hit = |id, _| {
+            (id == text_id).then(|| Hit {
+                bounds: rect(5.0, 6.0, 7.0, 8.0),
+                paints: true,
+            })
+        };
         assert_eq!(pick_element(&*root, (6.0, 7.0), &mut { hit }), Some(text_id.get()));
     }
 
@@ -438,7 +473,11 @@ mod tests {
         let row_box = inspect_box(&*root, row_id.get(), &mut bounds_of);
         assert_eq!(row_box, Some(("Row".to_owned(), rect(5.0, 6.0, 7.0, 8.0))));
         assert_eq!(inspect_box(&*root, u64::MAX, &mut bounds_of), None);
-        assert_eq!(inspect_box(&*root, root.id().get(), &mut |_, _| None), None, "nothing is drawn");
+        assert_eq!(
+            inspect_box(&*root, root.id().get(), &mut |_, _| None),
+            None,
+            "nothing is drawn"
+        );
     }
 
     /// The names of what is picked at each point of a screen with a card holding
@@ -466,7 +505,10 @@ mod tests {
             } else if Some(id) == layer_id {
                 hit(rect(0.0, 0.0, 100.0, 100.0), above == Some(true))
             } else {
-                (id == root_id).then(|| Hit { bounds: rect(0.0, 0.0, 200.0, 200.0), paints: false })
+                (id == root_id).then(|| Hit {
+                    bounds: rect(0.0, 0.0, 200.0, 200.0),
+                    paints: false,
+                })
             }
         })?;
         [(text_id, "Text"), (card_id, "Card"), (root_id, "App")]
@@ -480,8 +522,16 @@ mod tests {
     fn the_topmost_thing_drawn_under_a_point_is_picked() {
         assert_eq!(picked(None, (15.0, 15.0)), Some("Text"));
         assert_eq!(picked(None, (50.0, 50.0)), Some("Card"));
-        assert_eq!(picked(Some(true), (15.0, 15.0)), Some("Layer"), "a painted layer covers");
-        assert_eq!(picked(Some(false), (15.0, 15.0)), Some("Text"), "a clear one is looked through");
+        assert_eq!(
+            picked(Some(true), (15.0, 15.0)),
+            Some("Layer"),
+            "a painted layer covers"
+        );
+        assert_eq!(
+            picked(Some(false), (15.0, 15.0)),
+            Some("Text"),
+            "a clear one is looked through"
+        );
     }
 
     #[test]
@@ -524,7 +574,10 @@ mod tests {
     }
 
     fn pairs(properties: &[(String, String)]) -> Vec<(&str, &str)> {
-        properties.iter().map(|(name, value)| (name.as_str(), value.as_str())).collect()
+        properties
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_str()))
+            .collect()
     }
 
     #[cfg(debug_assertions)]
@@ -550,7 +603,15 @@ mod tests {
             .length("tall", Dimension::Px(16.5))
             .length("free", Dimension::Auto)
             .sides("even", [Dimension::Px(4.0); 4])
-            .sides("odd", [Dimension::Px(1.0), Dimension::Px(2.0), Dimension::Px(3.0), Dimension::Percent(4.0)]);
+            .sides(
+                "odd",
+                [
+                    Dimension::Px(1.0),
+                    Dimension::Px(2.0),
+                    Dimension::Px(3.0),
+                    Dimension::Percent(4.0),
+                ],
+            );
         assert_eq!(
             pairs(properties.entries()),
             [
@@ -580,7 +641,10 @@ mod tests {
 
     #[test]
     fn module_paths_are_dropped_inside_generics_too() {
-        assert_eq!(short_type_name("a::b::Outer<c::Inner<'_>, (d::E, u8)>"), "Outer<Inner<'_>, (E, u8)>");
+        assert_eq!(
+            short_type_name("a::b::Outer<c::Inner<'_>, (d::E, u8)>"),
+            "Outer<Inner<'_>, (E, u8)>"
+        );
         assert_eq!(short_type_name("Plain"), "Plain");
         assert!(short_type_name(&"x".repeat(1000)).chars().count() <= TYPE_LIMIT + 1);
     }

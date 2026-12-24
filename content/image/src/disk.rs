@@ -325,10 +325,7 @@ mod tests {
     }
 
     fn temp_config(name: &str) -> DiskCacheConfig {
-        let dir = std::env::temp_dir().join(format!(
-            "aimer-image-disk-{name}-{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("aimer-image-disk-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         DiskCacheConfig::new(dir)
     }
@@ -348,10 +345,7 @@ mod tests {
         let config = temp_config("headers");
         let secret = request("https://example.invalid/a.png", &[("Authorization", "secret-token")]);
         write_in(&config, &secret, b"private");
-        assert_eq!(
-            read_in(&config, &request("https://example.invalid/a.png", &[])),
-            None
-        );
+        assert_eq!(read_in(&config, &request("https://example.invalid/a.png", &[])), None);
         assert_eq!(read_in(&config, &secret).as_deref(), Some(&b"private"[..]));
         for entry in fs::read_dir(config.dir()).expect("the dir exists") {
             let contents = fs::read(entry.expect("an entry").path()).expect("readable");
@@ -370,11 +364,7 @@ mod tests {
         let b = request("https://example.invalid/b.png", &[]);
         write_in(&config, &a, b"a");
         // Simulate a hash collision: b's file holds a's response.
-        fs::rename(
-            config.dir().join(file_name(&a)),
-            config.dir().join(file_name(&b)),
-        )
-        .expect("renamed");
+        fs::rename(config.dir().join(file_name(&a)), config.dir().join(file_name(&b))).expect("renamed");
         assert_eq!(read_in(&config, &b), None);
         let _ = fs::remove_dir_all(config.dir());
     }

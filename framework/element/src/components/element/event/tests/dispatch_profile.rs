@@ -100,7 +100,13 @@ type Offset = Rc<Cell<f32>>;
 
 fn row_bounds(index: usize, offset: f32) -> (Vec2d, Vec2d) {
     let top = index as f32 * ROW_HEIGHT + offset;
-    (Vec2d { x: 0.0, y: top }, Vec2d { x: WIDTH, y: top + ROW_HEIGHT })
+    (
+        Vec2d { x: 0.0, y: top },
+        Vec2d {
+            x: WIDTH,
+            y: top + ROW_HEIGHT,
+        },
+    )
 }
 
 /// The scroll container's content: a hit-test boundary over the rows that
@@ -118,9 +124,10 @@ impl VisitorElement for ListBoundary {
         }
     }
 
-
     fn hit_test_children_at<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
-        self.counters.boundary_queries.set(self.counters.boundary_queries.get() + 1);
+        self.counters
+            .boundary_queries
+            .set(self.counters.boundary_queries.get() + 1);
         let row = ((pos.y - self.offset.get()) / ROW_HEIGHT).floor();
         if row >= 0.0
             && let Some(row) = self.rows.get(row as usize)
@@ -154,7 +161,10 @@ impl LayoutElement for ListBoundary {
     fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> {
         Some((
             Vec2d { x: 0.0, y: 0.0 },
-            Vec2d { x: WIDTH, y: VIEWPORT_ROWS as f32 * ROW_HEIGHT },
+            Vec2d {
+                x: WIDTH,
+                y: VIEWPORT_ROWS as f32 * ROW_HEIGHT,
+            },
         ))
     }
 }
@@ -335,9 +345,18 @@ fn fixture(rows: usize, consume_moves: bool, bounded: bool) -> Fixture {
             .boxed()
         })
         .collect();
-    let root = ListBoundary { rows: children, offset: offset.clone(), counters: counters.clone() }
-        .boxed();
-    Fixture { root, offset, counters, rows }
+    let root = ListBoundary {
+        rows: children,
+        offset: offset.clone(),
+        counters: counters.clone(),
+    }
+    .boxed();
+    Fixture {
+        root,
+        offset,
+        counters,
+        rows,
+    }
 }
 
 fn mouse_move(pos: Vec2d) -> ElementEvent {
@@ -355,7 +374,10 @@ fn wheel() -> ElementEvent {
 
 /// A point over the middle of visible row `visible`.
 fn over_row(visible: usize) -> Vec2d {
-    Vec2d { x: WIDTH * 0.5, y: (visible % VIEWPORT_ROWS) as f32 * ROW_HEIGHT + ROW_HEIGHT * 0.5 }
+    Vec2d {
+        x: WIDTH * 0.5,
+        y: (visible % VIEWPORT_ROWS) as f32 * ROW_HEIGHT + ROW_HEIGHT * 0.5,
+    }
 }
 
 /// The median of the per-round mean times of `body`, in microseconds.
@@ -381,12 +403,7 @@ fn row_line(label: &str, micros: f64) {
 }
 
 /// What one event of a kind touched, from a single run after the tree is warm.
-fn touched(
-    fixture: &Fixture,
-    dispatcher: &mut EventDispatcher,
-    event: &ElementEvent,
-    pos: Vec2d,
-) -> (u64, u64, u64) {
+fn touched(fixture: &Fixture, dispatcher: &mut EventDispatcher, event: &ElementEvent, pos: Vec2d) -> (u64, u64, u64) {
     fixture.counters.reset();
     let _ = dispatcher.dispatch(fixture.root.as_ref(), pos, event);
     (
@@ -458,12 +475,7 @@ fn profile_rows(rows: usize, rounds: usize, iters: usize) {
 
     let scroll = wheel();
     let routed_scroll = measure(rounds, iters, |step| {
-        let outcome = dispatch_routed_event(
-            &mut dispatcher,
-            plain.root.as_ref(),
-            over_row(step),
-            &scroll,
-        );
+        let outcome = dispatch_routed_event(&mut dispatcher, plain.root.as_ref(), over_row(step), &scroll);
         assert!(outcome.result.is_consumed(), "the boundary takes the wheel");
     });
     row_line("routed Scroll", routed_scroll);
@@ -486,12 +498,7 @@ fn profile_rows(rows: usize, rounds: usize, iters: usize) {
         row_line(&format!("dispatch PointerMove ({name})"), moved);
         let routed = measure(rounds, iters, |step| {
             let pos = over_row(step % 2);
-            let _ = dispatch_routed_event(
-                &mut dispatcher,
-                fixture.root.as_ref(),
-                pos,
-                &mouse_move(pos),
-            );
+            let _ = dispatch_routed_event(&mut dispatcher, fixture.root.as_ref(), pos, &mouse_move(pos));
         });
         row_line(&format!("  routed only ({name})"), routed);
     }
@@ -516,7 +523,11 @@ fn profile_rows(rows: usize, rounds: usize, iters: usize) {
         crate::components::element::layout_invalidation_generation(),
         "a scroll must not advance the layout generation",
     );
-    assert_eq!(rebuilds_before, dispatcher.path_index_work(), "a scroll must not rebuild");
+    assert_eq!(
+        rebuilds_before,
+        dispatcher.path_index_work(),
+        "a scroll must not rebuild"
+    );
     row_line("scroll frame (Scroll + PointerMove)", frame);
 
     // What a walk touches per event.
@@ -524,13 +535,11 @@ fn profile_rows(rows: usize, rounds: usize, iters: usize) {
     let pos = over_row(3);
     let (calls, ignored, queries) = touched(&hovering, &mut dispatcher, &wheel(), pos);
     eprintln!("  Scroll:      {calls} handler calls, {ignored} ignored, {queries} boundary queries");
-    let (calls, ignored, queries) =
-        touched(&hovering, &mut dispatcher, &mouse_move(pos), pos);
+    let (calls, ignored, queries) = touched(&hovering, &mut dispatcher, &mouse_move(pos), pos);
     eprintln!("  PointerMove: {calls} handler calls, {ignored} ignored, {queries} boundary queries");
     assert!(calls > 0, "a move over a row must reach a handler");
     assert_eq!(hovering.rows, rows);
 }
-
 
 /// Prints the cost of each phase of routing for lists of increasing size.
 #[test]

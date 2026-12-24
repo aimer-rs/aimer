@@ -13,8 +13,8 @@
 use std::path::{Path, PathBuf};
 
 use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 use crate::theme;

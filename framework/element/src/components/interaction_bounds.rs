@@ -189,19 +189,14 @@ impl InteractionBounds {
     /// [`measure`](Self::measure) for a rectangle that starts `offset` (in the
     /// canvas's units) from the current place, a margin say.
     #[inline]
-    pub fn measure_offset(
-        &self,
-        canvas: &aimer_canvas::FrameCanvas<'_>,
-        offset: (f32, f32),
-        width: f32,
-        height: f32,
-    ) {
+    pub fn measure_offset(&self, canvas: &aimer_canvas::FrameCanvas<'_>, offset: (f32, f32), width: f32, height: f32) {
         let (x, y) = if self.is_adopted() {
             canvas.get_transform_translation_unobserved()
         } else {
             canvas.get_transform_translation()
         };
-        self.measured_in.set(crate::components::element::traversal_counts().0 as u32);
+        self.measured_in
+            .set(crate::components::element::traversal_counts().0 as u32);
         self.canvas.save(x + offset.0, y + offset.1, width, height);
     }
 
@@ -287,10 +282,7 @@ impl InteractionBounds {
     #[inline]
     pub fn is_inside(&self, x: f32, y: f32) -> bool {
         self.current().is_some_and(|bound| {
-            bound.x <= x
-                && x <= bound.x + bound.width
-                && bound.y <= y
-                && y <= bound.y + bound.height
+            bound.x <= x && x <= bound.x + bound.width && bound.y <= y && y <= bound.y + bound.height
         })
     }
 
@@ -299,10 +291,7 @@ impl InteractionBounds {
     pub fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> {
         self.current().map(|bound| {
             (
-                Vec2d {
-                    x: bound.x,
-                    y: bound.y,
-                },
+                Vec2d { x: bound.x, y: bound.y },
                 Vec2d {
                     x: bound.x + bound.width,
                     y: bound.y + bound.height,
@@ -592,7 +581,10 @@ mod tests {
 
         begin_traversal();
         bounds.measure(&canvas, 10.0, 10.0);
-        assert!(bounds.disagreement("test").is_some(), "measured now, 50 pixels from the tree");
+        assert!(
+            bounds.disagreement("test").is_some(),
+            "measured now, 50 pixels from the tree"
+        );
 
         begin_traversal();
         assert!(bounds.disagreement("test").is_none(), "measured a traversal ago");

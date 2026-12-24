@@ -7,8 +7,8 @@ use aimer_canvas::Canvas;
 use aimer_cupid::draw_cmd::Rect;
 use aimer_widget::base::{BuildContext, Color};
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable, State, StateView,
-    StateUpdater, StatefulElement, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable, State, StateUpdater, StateView,
+    StatefulElement, VisitorElement, Widget,
 };
 
 /// The local logical rectangle occupied by a caret.
@@ -483,12 +483,7 @@ impl Drawable for DefaultCaretElement {
         if self.context.is_focused() && self.context.is_visible() {
             let (red, green, blue, alpha) = self.color.get().to_rgba();
             canvas.fill_rect(
-                Rect::new(
-                    0.0,
-                    0.0,
-                    ctx.parent_size.width,
-                    ctx.parent_size.height,
-                ),
+                Rect::new(0.0, 0.0, ctx.parent_size.width, ctx.parent_size.height),
                 [red, green, blue, alpha],
             );
         }
@@ -625,8 +620,7 @@ impl CaretBlink {
             }
         };
         let period = self.period.as_nanos();
-        let visible = period == 0
-            || now.duration_since(origin).as_nanos() % period < period / 2;
+        let visible = period == 0 || now.duration_since(origin).as_nanos() % period < period / 2;
         self.state.visible.set(visible);
         was_visible != visible
     }
@@ -719,7 +713,18 @@ mod tests {
     /// field it covers x from 110 to 310 and y from 70 to 150.
     fn context_with_popup() -> CaretContext {
         let context = CaretContext::new(CaretBlink::new());
-        context.publish(CaretGeometry { x: 100.0, y: 50.0, width: 1.0, height: 16.0 }, 0, true, true, false);
+        context.publish(
+            CaretGeometry {
+                x: 100.0,
+                y: 50.0,
+                width: 1.0,
+                height: 16.0,
+            },
+            0,
+            true,
+            true,
+            false,
+        );
         context.set_popup(Some((10.0, 20.0, 200.0, 80.0)));
         context
     }
@@ -737,7 +742,10 @@ mod tests {
         assert!(context.scroll_popup(120.0, 80.0, -30.0), "over it");
         assert!(!context.scroll_popup(109.0, 80.0, -30.0), "just left of it");
         assert!(!context.scroll_popup(120.0, 150.0, -30.0), "just under it");
-        assert!(!context.scroll_popup(120.0, 80.0, 0.0), "a scroll of nothing is not one");
+        assert!(
+            !context.scroll_popup(120.0, 80.0, 0.0),
+            "a scroll of nothing is not one"
+        );
         assert_eq!(*seen.borrow(), [-30.0]);
     }
 
@@ -906,10 +914,7 @@ mod tests {
         fn assert_widget<W: Widget>(_: W) {}
 
         let context = CaretContext::new(CaretBlink::new());
-        assert_widget(DefaultCaret::new(
-            context,
-            aimer_widget::base::Colors::default(),
-        ));
+        assert_widget(DefaultCaret::new(context, aimer_widget::base::Colors::default()));
     }
 
     struct CaretHost(CaretContext);
@@ -917,7 +922,9 @@ mod tests {
 
     impl Widget for CaretHost {
         fn to_element(self, ctx: &BuildContext) -> AnyElement {
-            StatefulElement::new_with_name::<Self, CaretHostState>(self, ctx, "CaretHost", None).0.boxed()
+            StatefulElement::new_with_name::<Self, CaretHostState>(self, ctx, "CaretHost", None)
+                .0
+                .boxed()
         }
     }
 
@@ -1007,13 +1014,24 @@ mod tests {
         let (counted_own, counted_hanging) = (Rc::clone(&own), Rc::clone(&hanging));
         context.set_repaint_callback(Rc::new(move || counted_own.set(counted_own.get() + 1)));
         context.on_repaint(Rc::new(move || counted_hanging.set(counted_hanging.get() + 1)));
-        let geometry = CaretGeometry { width: 1.5, height: 16.0, ..CaretGeometry::default() };
+        let geometry = CaretGeometry {
+            width: 1.5,
+            height: 16.0,
+            ..CaretGeometry::default()
+        };
 
         context.publish(geometry, 0, true, true, false);
-        assert!(own.get() > 0 && hanging.get() > 0, "both are told when the caret first shows");
+        assert!(
+            own.get() > 0 && hanging.get() > 0,
+            "both are told when the caret first shows"
+        );
         let (own_settled, hanging_settled) = (own.get(), hanging.get());
         context.publish(geometry, 0, true, true, false);
-        assert_eq!((own.get(), hanging.get()), (own_settled, hanging_settled), "and neither when nothing changed");
+        assert_eq!(
+            (own.get(), hanging.get()),
+            (own_settled, hanging_settled),
+            "and neither when nothing changed"
+        );
 
         // The blink goes to its hidden half, and then back: each is a change both are told of.
         let start = AnimInstant::now();
@@ -1085,8 +1103,7 @@ mod tests {
 
         let ctx = dummy_build_context(100.0, 40.0);
         let context = CaretContext::new(CaretBlink::new());
-        let caret = DefaultCaret::new(context.clone(), aimer_widget::base::Colors::default())
-            .to_element(&ctx);
+        let caret = DefaultCaret::new(context.clone(), aimer_widget::base::Colors::default()).to_element(&ctx);
         drop(caret);
 
         context.publish(
@@ -1216,7 +1233,7 @@ mod native_scheduling_tests {
         scope.cancel();
         Venus::uninstall();
     }
-    
+
     #[test]
     fn a_host_without_a_timer_hands_the_blink_back_to_the_frame_loop() {
         let venus = Venus::new();
@@ -1230,7 +1247,10 @@ mod native_scheduling_tests {
         blink.run_toggle_ticker(scope.id());
         venus.run_microtasks();
 
-        assert!(blink.timer_unavailable(), "the field must keep asking for frames itself");
+        assert!(
+            blink.timer_unavailable(),
+            "the field must keep asking for frames itself"
+        );
         venus.run_microtasks();
         assert_eq!(redraws.get(), 0, "and the failed ticker does not spin");
 

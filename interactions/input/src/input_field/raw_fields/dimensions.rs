@@ -18,8 +18,7 @@ impl RawTextField {
         // everything drawn relative to it — the caret above all — lands
         // outside the field. Such a field falls through and reports the
         // intrinsic height of its lines instead.
-        if (self.max_lines == Some(1)
-            || matches!(self.expand, ExpandDirection::Vertical | ExpandDirection::Both))
+        if (self.max_lines == Some(1) || matches!(self.expand, ExpandDirection::Vertical | ExpandDirection::Both))
             && constraint.max_height < UNBOUNDED_HEIGHT
         {
             return (constraint.max_width, constraint.max_height);
@@ -101,10 +100,7 @@ mod dimensions_tests {
         let mut ctx = dummy_build_context(400.0, 600.0);
         ctx.box_constraint.max_height = f32::MAX;
         let font_size = field.scaled_font_size(&field.text_style);
-        let line_height = ctx
-            .canvas
-            .measure_text_metrics("", font_size, 0.0)
-            .line_height;
+        let line_height = ctx.canvas.measure_text_metrics("", font_size, 0.0).line_height;
 
         let height = field.computed_size(&ctx).height;
 

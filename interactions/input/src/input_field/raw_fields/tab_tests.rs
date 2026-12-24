@@ -51,7 +51,10 @@ fn shift_tab_is_not_taken() {
     let shifted = ElementEvent::KeyInput {
         key: NamedKey::Tab,
         action: KeyAction::Pressed,
-        modifiers: Modifiers { shift: true, ..Modifiers::default() },
+        modifiers: Modifiers {
+            shift: true,
+            ..Modifiers::default()
+        },
     };
 
     assert!(!field.on_event(&shifted).is_consumed());

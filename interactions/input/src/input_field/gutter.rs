@@ -132,7 +132,11 @@ pub struct GutterMarker {
 impl GutterMarker {
     /// A marker drawn as `scene`, which calls `on_press` when pressed.
     pub fn new(scene: Arc<SvgScene>, on_press: impl Fn() + 'static) -> Self {
-        Self { scene, on_press: Rc::new(on_press), hover_lines: None }
+        Self {
+            scene,
+            on_press: Rc::new(on_press),
+            hover_lines: None,
+        }
     }
 
     /// Shows the marker only while the pointer is hovering over any line in `lines` (inclusive,
@@ -181,17 +185,29 @@ impl GutterRule {
 
     /// A rule that comes from the line above and goes on to the line below.
     pub fn through(color: impl Into<Color>) -> Self {
-        Self { color: color.into(), above: true, below: true }
+        Self {
+            color: color.into(),
+            above: true,
+            below: true,
+        }
     }
 
     /// A rule that starts under the marker of its line.
     pub fn starting(color: impl Into<Color>) -> Self {
-        Self { color: color.into(), above: false, below: true }
+        Self {
+            color: color.into(),
+            above: false,
+            below: true,
+        }
     }
 
     /// A rule that ends over the marker of its line.
     pub fn ending(color: impl Into<Color>) -> Self {
-        Self { color: color.into(), above: true, below: false }
+        Self {
+            color: color.into(),
+            above: true,
+            below: false,
+        }
     }
 }
 
@@ -222,7 +238,10 @@ impl GutterSwatch {
 
     /// A square of `colors`, which does nothing when pressed. Without a color there is no square.
     pub fn new(colors: impl IntoIterator<Item = Color>) -> Self {
-        Self { colors: colors.into_iter().take(Self::MOST).collect(), on_press: None }
+        Self {
+            colors: colors.into_iter().take(Self::MOST).collect(),
+            on_press: None,
+        }
     }
 
     /// Makes the square a button, which calls `on_press` with where it is in the text area. The caret does not move.
@@ -262,7 +281,12 @@ impl GutterMarkers {
     /// A column of markers `size` logical pixels wide, in which `of_line` says what each line, counted
     /// from zero, has, if anything.
     pub fn new(size: u32, of_line: impl Fn(usize) -> Option<GutterMarker> + 'static) -> Self {
-        Self { of_line: Rc::new(of_line), rule_of_line: None, swatch_of_line: None, size: size as f32 }
+        Self {
+            of_line: Rc::new(of_line),
+            rule_of_line: None,
+            swatch_of_line: None,
+            size: size as f32,
+        }
     }
 
     /// The same column, with the [`GutterRule`] `of_line` gives each line, counted from zero. As the markers are, it is asked
@@ -324,7 +348,11 @@ pub struct LineBar {
 impl LineBar {
     /// A bar of `color`, `offset` logical pixels in from the left of the text.
     pub fn new(color: impl Into<Color>, offset: u32) -> Self {
-        Self { color: color.into(), offset: offset as f32, width: None }
+        Self {
+            color: color.into(),
+            offset: offset as f32,
+            width: None,
+        }
     }
 
     /// The same bar, `width` logical pixels wide and not as wide as the bars of the text area are.
@@ -361,7 +389,11 @@ impl LineBars {
     /// # let _ = guides;
     /// ```
     pub fn many(width: u32, of_line: impl Fn(usize, &HighlightContext, &mut Vec<LineBar>) + 'static) -> Self {
-        Self { of_line: Rc::new(of_line), steady: None, width: width as f32 }
+        Self {
+            of_line: Rc::new(of_line),
+            steady: None,
+            width: width as f32,
+        }
     }
 
     /// The same bars, and under them those `of_line` puts in the list for each line, whose answers are kept: a line is asked
@@ -417,6 +449,9 @@ mod tests {
     #[test]
     fn the_builder_keeps_what_it_is_given_and_never_asks_for_no_digits() {
         let numbers = LineNumbers::new().gaps(4, 8).min_digits(0);
-        assert_eq!((numbers.gap_before, numbers.gap_after, numbers.min_digits), (4.0, 8.0, 1));
+        assert_eq!(
+            (numbers.gap_before, numbers.gap_after, numbers.min_digits),
+            (4.0, 8.0, 1)
+        );
     }
 }

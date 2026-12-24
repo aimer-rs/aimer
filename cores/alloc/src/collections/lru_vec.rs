@@ -43,7 +43,10 @@ impl<T, A: Allocator> LruVec<T, A> {
     /// As [`new`](LruVec::new), with memory from `allocator`.
     #[inline]
     pub fn new_in(capacity: usize, allocator: A) -> Self {
-        Self { list: SentinelList::new_in(allocator), capacity: capacity.max(1) }
+        Self {
+            list: SentinelList::new_in(allocator),
+            capacity: capacity.max(1),
+        }
     }
 
     /// How many values there are.
@@ -67,7 +70,11 @@ impl<T, A: Allocator> LruVec<T, A> {
     /// Adds `value` as the most recently used, and gives back its id and, if it was full, the value
     /// evicted to make room.
     pub fn push(&mut self, value: T) -> (NodeId, Option<T>) {
-        let evicted = if self.list.len() >= self.capacity { self.list.pop_back() } else { None };
+        let evicted = if self.list.len() >= self.capacity {
+            self.list.pop_back()
+        } else {
+            None
+        };
         (self.list.push_front(value), evicted)
     }
 
@@ -148,7 +155,10 @@ impl<T, A: Allocator> LruVec<T, A> {
 impl<T: Clone, A: Allocator + Clone> Clone for LruVec<T, A> {
     /// The copy answers to the same ids.
     fn clone(&self) -> Self {
-        Self { list: self.list.clone(), capacity: self.capacity }
+        Self {
+            list: self.list.clone(),
+            capacity: self.capacity,
+        }
     }
 }
 
@@ -180,7 +190,10 @@ mod tests {
         assert_eq!(lru.get(a), Some(&1));
         let (c, evicted) = lru.push(3);
         assert_eq!(evicted, Some(2));
-        assert_eq!((lru.peek(b), lru.peek(a), lru.peek(c), lru.len()), (None, Some(&1), Some(&3), 2));
+        assert_eq!(
+            (lru.peek(b), lru.peek(a), lru.peek(c), lru.len()),
+            (None, Some(&1), Some(&3), 2)
+        );
         assert_eq!(newest_first(&lru), [3, 1]);
     }
 
@@ -193,12 +206,18 @@ mod tests {
         lru.peek(a);
         assert_eq!(lru.peek_lru(), Some(&1));
         assert!(lru.touch(a));
-        assert_eq!((lru.peek_lru(), lru.lru_id().and_then(|id| lru.peek(id))), (Some(&2), Some(&2)));
+        assert_eq!(
+            (lru.peek_lru(), lru.lru_id().and_then(|id| lru.peek(id))),
+            (Some(&2), Some(&2))
+        );
         if let Some(value) = lru.get_mut(a) {
             *value = 10;
         }
         assert_eq!(newest_first(&lru), [10, 3, 2]);
-        assert_eq!((lru.pop_lru(), lru.remove(a), lru.touch(a), lru.len()), (Some(2), Some(10), false, 1));
+        assert_eq!(
+            (lru.pop_lru(), lru.remove(a), lru.touch(a), lru.len()),
+            (Some(2), Some(10), false, 1)
+        );
     }
 
     #[test]
@@ -217,7 +236,10 @@ mod tests {
         }
         let mut evicted = Vec::new();
         lru.set_capacity(2, |value| evicted.push(value));
-        assert_eq!((evicted, newest_first(&lru), lru.capacity()), (vec![1, 2], vec![4, 3], 2));
+        assert_eq!(
+            (evicted, newest_first(&lru), lru.capacity()),
+            (vec![1, 2], vec![4, 3], 2)
+        );
     }
 
     #[test]

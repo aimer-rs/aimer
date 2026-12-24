@@ -3,8 +3,8 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use super::{FrameWorker, WorkerEvent, WorkerPresenter};
-use aimer_cupid::render_list::DrawList;
 use aimer_cupid::frame::{Frame, FramePacket};
+use aimer_cupid::render_list::DrawList;
 use winit::dpi::PhysicalSize;
 
 struct LocalPresenter {
@@ -61,10 +61,7 @@ fn constructs_uses_and_destroys_a_non_send_presenter_on_the_worker() {
     assert_ne!(rendered, ui);
     worker.stop();
     worker.join();
-    assert_eq!(
-        destruction.recv_timeout(Duration::from_secs(5)).unwrap(),
-        rendered
-    );
+    assert_eq!(destruction.recv_timeout(Duration::from_secs(5)).unwrap(), rendered);
 }
 
 struct StalledPresenter {
@@ -89,12 +86,7 @@ fn a_stalled_presenter_bounds_admission_and_returns_rejected_packets_unchanged()
     let (started, rendering) = mpsc::channel();
     let (wake, wakes) = mpsc::channel();
     let mut worker = FrameWorker::spawn(
-        move || {
-            Ok(StalledPresenter {
-                release: gate,
-                started,
-            })
-        },
+        move || Ok(StalledPresenter { release: gate, started }),
         move || {
             let _ = wake.send(());
         },
@@ -135,12 +127,7 @@ fn stopping_cancels_the_queued_frame_before_destroying_the_worker_owner() {
     let (started, rendering) = mpsc::channel();
     let (wake, wakes) = mpsc::channel();
     let mut worker = FrameWorker::spawn(
-        move || {
-            Ok(StalledPresenter {
-                release: gate,
-                started,
-            })
-        },
+        move || Ok(StalledPresenter { release: gate, started }),
         move || {
             let _ = wake.send(());
         },
@@ -187,9 +174,7 @@ fn an_initialization_failure_is_reported_and_never_admits_frames() {
     );
     wakes.recv_timeout(Duration::from_secs(5)).unwrap();
     assert!(!worker.can_submit());
-    assert!(
-        matches!(worker.poll(), Some(WorkerEvent::Failed(error)) if error == "device unavailable")
-    );
+    assert!(matches!(worker.poll(), Some(WorkerEvent::Failed(error)) if error == "device unavailable"));
     worker.join();
     assert!(matches!(worker.poll(), Some(WorkerEvent::Stopped)));
     assert!(worker.try_submit(packet()).is_err());

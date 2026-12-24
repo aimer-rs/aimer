@@ -103,7 +103,11 @@ pub fn simple_grapheme_count(text: &[u8]) -> Option<usize> {
         let byte = text[at];
         if byte < 0x80 {
             // A carriage return and the line feed after it are one grapheme.
-            at += if byte == b'\r' && text.get(at + 1) == Some(&b'\n') { 2 } else { 1 };
+            at += if byte == b'\r' && text.get(at + 1) == Some(&b'\n') {
+                2
+            } else {
+                1
+            };
         } else if byte < 0xE0 {
             let second = *text.get(at + 1)?;
             if !is_simple((u32::from(byte & 0x1F) << 6) | u32::from(second & 0x3F)) {

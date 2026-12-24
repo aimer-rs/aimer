@@ -7,11 +7,11 @@
 
 use std::time::Duration;
 
-use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::macros::{StatefulWidget, StatelessWidget};
+use aimer::quiver::AimerApp;
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 pub fn start_system_theme_example() {
@@ -51,8 +51,7 @@ impl State<SystemThemeExample> for SystemThemeExampleState {
     }
 }
 
-#[derive(Clone)]
-#[derive(StatelessWidget)]
+#[derive(Clone, StatelessWidget)]
 struct SystemThemePanel {
     mode: ThemeMode,
     updater: StateUpdater<SystemThemeExampleState>,

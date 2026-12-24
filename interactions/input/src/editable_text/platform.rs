@@ -3,15 +3,10 @@ use aimer_text::TextSelection;
 
 use super::{TextEditingValue, TextRange};
 
-pub(crate) fn adapt_native_delta(
-    value: &TextEditingValue,
-    delta: &TextEditingDelta,
-) -> Option<TextEditingValue> {
+pub(crate) fn adapt_native_delta(value: &TextEditingValue, delta: &TextEditingDelta) -> Option<TextEditingValue> {
     let replace_start = utf16_to_byte(&value.text(), delta.replacement.start)?;
     let replace_end = utf16_to_byte(&value.text(), delta.replacement.end)?;
-    let mut text = String::with_capacity(
-        value.len() - (replace_end - replace_start) + delta.replacement_text.len(),
-    );
+    let mut text = String::with_capacity(value.len() - (replace_end - replace_start) + delta.replacement_text.len());
     text.push_str(&value.text()[..replace_start]);
     text.push_str(&delta.replacement_text);
     text.push_str(&value.text()[replace_end..]);
@@ -84,9 +79,7 @@ mod tests {
         assert_eq!(adapted.text(), value.text());
         assert_eq!(adapted.selection(), TextSelection::collapsed(1));
         assert_eq!(
-            adapted
-                .composing()
-                .map(|range| (range.start(), range.end())),
+            adapted.composing().map(|range| (range.start(), range.end())),
             Some((1, 12))
         );
     }

@@ -52,9 +52,7 @@ pub fn request_mouse_region_hover_reconciliation() {
 /// nested scope requested reconciliation. The scope restores its thread-local
 /// state if `callback` unwinds.
 #[doc(hidden)]
-pub fn with_deferred_mouse_region_hover_reconciliation<R>(
-    callback: impl FnOnce() -> R,
-) -> (R, bool) {
+pub fn with_deferred_mouse_region_hover_reconciliation<R>(callback: impl FnOnce() -> R) -> (R, bool) {
     let mut scope = DeferredHoverScope::enter();
     let result = callback();
     let needs_reconciliation = scope.finish();
@@ -83,8 +81,8 @@ impl DeferredHoverScope {
     }
 
     fn finish(&mut self) -> bool {
-        let needs_reconciliation = self.outermost
-            && HOVER_RECONCILIATION_PENDING.with(|pending| pending.replace(false));
+        let needs_reconciliation =
+            self.outermost && HOVER_RECONCILIATION_PENDING.with(|pending| pending.replace(false));
         self.leave();
         needs_reconciliation
     }
@@ -129,8 +127,7 @@ mod tests {
 
     #[test]
     fn a_deferred_scope_without_scrolling_does_not_reconcile() {
-        let ((), should_reconcile) =
-            with_deferred_mouse_region_hover_reconciliation(|| {});
+        let ((), should_reconcile) = with_deferred_mouse_region_hover_reconciliation(|| {});
 
         assert!(!should_reconcile);
         assert!(!mouse_region_hover_reconciliation_deferred());

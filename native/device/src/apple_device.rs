@@ -12,24 +12,12 @@ pub(crate) fn sysctl_string(name: &CStr) -> Option<String> {
     let mut len = 0usize;
     // SAFETY: a null output buffer asks `sysctlbyname` only for the size, and
     // `name` is a valid NUL-terminated string.
-    if unsafe { libc::sysctlbyname(name.as_ptr(), ptr::null_mut(), &mut len, ptr::null_mut(), 0) }
-        != 0
-        || len == 0
-    {
+    if unsafe { libc::sysctlbyname(name.as_ptr(), ptr::null_mut(), &mut len, ptr::null_mut(), 0) } != 0 || len == 0 {
         return None;
     }
     let mut buffer = vec![0u8; len];
     // SAFETY: `buffer` is `len` writable bytes, which is what is passed.
-    if unsafe {
-        libc::sysctlbyname(
-            name.as_ptr(),
-            buffer.as_mut_ptr().cast(),
-            &mut len,
-            ptr::null_mut(),
-            0,
-        )
-    } != 0
-    {
+    if unsafe { libc::sysctlbyname(name.as_ptr(), buffer.as_mut_ptr().cast(), &mut len, ptr::null_mut(), 0) } != 0 {
         return None;
     }
     buffer.truncate(len);
@@ -53,15 +41,7 @@ unsafe fn sysctl_integer<T: Copy>(name: &CStr) -> Option<T> {
     let mut value = MaybeUninit::<T>::zeroed();
     let mut len = size_of::<T>();
     // SAFETY: `value` is `len` writable bytes, and `name` is NUL-terminated.
-    let status = unsafe {
-        libc::sysctlbyname(
-            name.as_ptr(),
-            value.as_mut_ptr().cast(),
-            &mut len,
-            ptr::null_mut(),
-            0,
-        )
-    };
+    let status = unsafe { libc::sysctlbyname(name.as_ptr(), value.as_mut_ptr().cast(), &mut len, ptr::null_mut(), 0) };
     // SAFETY: the buffer was zeroed and, on success, filled with `len` bytes of
     // the value; the caller guarantees any bit pattern is a valid `T`.
     (status == 0 && len == size_of::<T>()).then(|| unsafe { value.assume_init() })

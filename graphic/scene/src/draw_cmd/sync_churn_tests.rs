@@ -15,8 +15,17 @@ fn bounds(y: f32) -> Rect {
 
 /// The specs of rows `first..first + count` under a list under a root, a row having a node and three
 /// leaves, each existing as `known` says (the ids of the nodes of each row the tree has).
-fn window(first: usize, count: usize, known: &HashMap<usize, Vec<RenderNodeId>>, root: Option<RenderNodeId>, list: Option<RenderNodeId>) -> Vec<RenderNodeSpec> {
-    let mut specs = vec![RenderNodeSpec::new(root, None, bounds(0.0)), RenderNodeSpec::new(list, Some(0), bounds(0.0))];
+fn window(
+    first: usize,
+    count: usize,
+    known: &HashMap<usize, Vec<RenderNodeId>>,
+    root: Option<RenderNodeId>,
+    list: Option<RenderNodeId>,
+) -> Vec<RenderNodeSpec> {
+    let mut specs = vec![
+        RenderNodeSpec::new(root, None, bounds(0.0)),
+        RenderNodeSpec::new(list, Some(0), bounds(0.0)),
+    ];
     for row in first..first + count {
         let ids = known.get(&row);
         let at = specs.len();
@@ -30,7 +39,9 @@ fn window(first: usize, count: usize, known: &HashMap<usize, Vec<RenderNodeId>>,
 }
 
 fn remember(first: usize, count: usize, ids: &[RenderNodeId]) -> HashMap<usize, Vec<RenderNodeId>> {
-    (0..count).map(|row| (first + row, ids[2 + row * PER_ROW..2 + (row + 1) * PER_ROW].to_vec())).collect()
+    (0..count)
+        .map(|row| (first + row, ids[2 + row * PER_ROW..2 + (row + 1) * PER_ROW].to_vec()))
+        .collect()
 }
 
 #[test]
@@ -41,10 +52,20 @@ fn rows_that_stay_keep_their_nodes_and_rows_that_leave_or_enter_are_gone_or_new(
     let (root, list) = (ids[0], ids[1]);
     let known = remember(0, 6, &ids);
     // The list scrolls by two rows: rows 0 and 1 leave, 6 and 7 enter.
-    let next = tree.sync_structure(&window(2, 6, &known, Some(root), Some(list))).unwrap();
-    assert_eq!(&next[..2], &[root, list], "the root and the list are the nodes they were");
+    let next = tree
+        .sync_structure(&window(2, 6, &known, Some(root), Some(list)))
+        .unwrap();
+    assert_eq!(
+        &next[..2],
+        &[root, list],
+        "the root and the list are the nodes they were"
+    );
     for (at, row) in (2..6).enumerate() {
-        assert_eq!(next[2 + at * PER_ROW..2 + (at + 1) * PER_ROW], known[&row][..], "row {row} kept its four nodes");
+        assert_eq!(
+            next[2 + at * PER_ROW..2 + (at + 1) * PER_ROW],
+            known[&row][..],
+            "row {row} kept its four nodes"
+        );
     }
     for gone in [0, 1] {
         for id in &known[&gone] {
@@ -59,14 +80,27 @@ fn rows_that_stay_keep_their_nodes_and_rows_that_leave_or_enter_are_gone_or_new(
     }
     // Parents are what the specs said, for kept nodes and new ones.
     assert_eq!(tree.parent_of(next[2 + 3 * PER_ROW]).unwrap(), Some(list));
-    assert_eq!(tree.parent_of(next[2 + 3 * PER_ROW + 1]).unwrap(), Some(next[2 + 3 * PER_ROW]));
+    assert_eq!(
+        tree.parent_of(next[2 + 3 * PER_ROW + 1]).unwrap(),
+        Some(next[2 + 3 * PER_ROW])
+    );
     assert_eq!(tree.parent_of(root).unwrap(), None);
     // A node's paint survives being kept: a list recorded on a row that stays is still there.
     let kept = known[&3][0];
     let before = tree.draw_list_snapshot(kept).unwrap().revision;
-    let again = tree.sync_structure(&window(3, 6, &remember(2, 6, &next), Some(root), Some(list))).unwrap();
-    assert_eq!(again[2 + PER_ROW..2 + 2 * PER_ROW][0], next[2 + 2 * PER_ROW], "row 4 is the fourth node it was");
-    assert_eq!(tree.draw_list_snapshot(kept).unwrap().revision, before, "the retained list is untouched");
+    let again = tree
+        .sync_structure(&window(3, 6, &remember(2, 6, &next), Some(root), Some(list)))
+        .unwrap();
+    assert_eq!(
+        again[2 + PER_ROW..2 + 2 * PER_ROW][0],
+        next[2 + 2 * PER_ROW],
+        "row 4 is the fourth node it was"
+    );
+    assert_eq!(
+        tree.draw_list_snapshot(kept).unwrap().revision,
+        before,
+        "the retained list is untouched"
+    );
 }
 
 #[test]
@@ -93,7 +127,10 @@ fn timing_of_a_window_of_rows_that_scrolls() {
         known = remember(first, ROWS, &ids);
         let _ = tree.take_damage();
     }
-    println!("sync_structure, {ROWS} rows of {PER_ROW} nodes, {STEP} rows replaced: {:?} per frame (with the first read of the links)", elapsed / FRAMES as u32);
+    println!(
+        "sync_structure, {ROWS} rows of {PER_ROW} nodes, {STEP} rows replaced: {:?} per frame (with the first read of the links)",
+        elapsed / FRAMES as u32
+    );
 }
 
 /// A synchronization that changes the structure leaves the links of every node resolved, as resolving
@@ -106,9 +143,15 @@ fn the_links_are_resolved_by_the_synchronization_that_changed_them() {
     let (root, list) = (ids[0], ids[1]);
     let known = remember(0, 5, &ids);
     // Rows leave and enter: the structure changes.
-    let _ = tree.sync_structure(&window(2, 5, &known, Some(root), Some(list))).unwrap();
+    let _ = tree
+        .sync_structure(&window(2, 5, &known, Some(root), Some(list)))
+        .unwrap();
     let inner = tree.draw_cmd.borrow();
-    assert_eq!(inner.topology.borrow().matches_fresh(&inner), Some(true), "resolved, and as resolving would");
+    assert_eq!(
+        inner.topology.borrow().matches_fresh(&inner),
+        Some(true),
+        "resolved, and as resolving would"
+    );
     drop(inner);
     // Several roots, and a node that is the only child, and an empty list of nodes.
     let forest = vec![
@@ -123,5 +166,9 @@ fn the_links_are_resolved_by_the_synchronization_that_changed_them() {
     drop(inner);
     other.sync_structure(&[]).unwrap();
     let inner = other.draw_cmd.borrow();
-    assert_eq!(inner.topology.borrow().matches_fresh(&inner), Some(true), "an empty tree");
+    assert_eq!(
+        inner.topology.borrow().matches_fresh(&inner),
+        Some(true),
+        "an empty tree"
+    );
 }

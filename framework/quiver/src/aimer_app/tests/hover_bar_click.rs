@@ -13,7 +13,7 @@ use super::*;
 use std::cell::RefCell;
 use std::time::Duration;
 
-use aimer_animation::{curves, ImplicitAnimatedBuilder};
+use aimer_animation::{ImplicitAnimatedBuilder, curves};
 use aimer_input::button::Button;
 use aimer_input::mouse_region::MouseRegion;
 use aimer_widget::StateUpdater;
@@ -44,7 +44,6 @@ impl State<Screen> for ScreenState {
         }
     }
 
-
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         *this.updater.borrow_mut() = Some(this.updater());
         this.counters.builds.set(this.counters.builds.get() + 1);
@@ -64,8 +63,7 @@ impl State<Screen> for ScreenState {
                     aimer_container::Container::new()
                         .height(60)
                         .color(Color::Rgb(60, 40, 40))
-                        .child(
-                            Row::new().children(vec![
+                        .child(Row::new().children(vec![
                                 Button::new()
                                     .on_press(move || counters.taps.set(counters.taps.get() + 1))
                                     .decoration(
@@ -86,8 +84,7 @@ impl State<Screen> for ScreenState {
                                     .width(Dimension::Px(100.0))
                                     .height(Dimension::Px(10.0))
                                     .boxed(),
-                            ]),
-                        )
+                            ]))
                 },
             ));
 
@@ -101,13 +98,8 @@ impl State<Screen> for ScreenState {
             })
             .collect();
         aimer_space::Stack::new().children(vec![
-            aimer_space::Positioned::new()
-                .layer(3)
-                .top(0)
-                .box_child(bar),
-            Scrollable::new()
-                .child(Column::new().children(rows))
-                .boxed(),
+            aimer_space::Positioned::new().layer(3).top(0).box_child(bar),
+            Scrollable::new().child(Column::new().children(rows)).boxed(),
         ])
     }
 }
@@ -172,9 +164,7 @@ fn run_for<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, millis: u64) {
 
 #[test]
 fn resting_on_the_back_button_lets_the_window_go_idle() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, counters) = start();
 
     move_to(&mut app, 30.0, 25.0);
@@ -183,26 +173,14 @@ fn resting_on_the_back_button_lets_the_window_go_idle() {
     // The fade is over. A window with nothing to do asks for no more frames.
     let builds = counters.builds.get();
     let frames = app.pump_frames(10);
-    assert_eq!(
-        frames, 0,
-        "the window is still drawing frames with nothing changing"
-    );
-    assert_eq!(
-        counters.builds.get(),
-        builds,
-        "the screen is still rebuilding"
-    );
-    assert!(
-        builds < 10,
-        "the screen was built {builds} times for one hover"
-    );
+    assert_eq!(frames, 0, "the window is still drawing frames with nothing changing");
+    assert_eq!(counters.builds.get(), builds, "the screen is still rebuilding");
+    assert!(builds < 10, "the screen was built {builds} times for one hover");
 }
 
 #[test]
 fn the_back_button_can_be_clicked_while_the_bar_fades_in() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, counters) = start();
 
     move_to(&mut app, 30.0, 25.0);
@@ -218,18 +196,12 @@ fn the_back_button_can_be_clicked_while_the_bar_fades_in() {
 
 #[test]
 fn the_back_button_can_be_clicked_once_the_bar_has_settled() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, counters) = start();
 
     move_to(&mut app, 30.0, 25.0);
     run_for(&mut app, 600);
     click(&mut app);
 
-    assert_eq!(
-        counters.taps.get(),
-        1,
-        "a click on the settled button did nothing"
-    );
+    assert_eq!(counters.taps.get(), 1, "a click on the settled button did nothing");
 }

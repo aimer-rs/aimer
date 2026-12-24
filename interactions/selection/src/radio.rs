@@ -2,7 +2,7 @@ use aimer_widget::CreatedAt;
 use std::rc::Rc;
 
 use aimer_widget::base::BuildContext;
-use aimer_widget::{AnyElement, State, StateView, StateUpdater, StatefulElement, Widget};
+use aimer_widget::{AnyElement, State, StateUpdater, StateView, StatefulElement, Widget};
 
 use crate::binary::{Binary, ChangeCallback, VisualBuilder};
 use crate::common::{Common, common_setters};
@@ -135,4 +135,3 @@ impl<T: Clone + 'static> Widget for Radio<T> {
         "Radio"
     }
 }
-

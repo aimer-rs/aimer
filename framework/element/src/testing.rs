@@ -12,8 +12,8 @@ use aimer_attribute::BoxConstraint;
 use aimer_attribute::position::Vec2d;
 use aimer_cupid::draw_cmd::{DrawCommand, Rect, RenderTree};
 
-use crate::base::BuildContext;
 use crate::Element;
+use crate::base::BuildContext;
 
 /// The retained list one element recorded.
 #[derive(Clone, Debug)]
@@ -48,16 +48,11 @@ pub fn record_retained_paint(root: &dyn Element, ctx: &BuildContext<'_>) -> Vec<
 /// Every command in `recorded`, flattened in paint order.
 #[doc(hidden)]
 pub fn all_commands(recorded: &[RecordedPaint]) -> Vec<&DrawCommand> {
-    recorded
-        .iter()
-        .flat_map(|paint| paint.commands.iter())
-        .collect()
+    recorded.iter().flat_map(|paint| paint.commands.iter()).collect()
 }
 
 fn record(element: &dyn Element, ctx: &BuildContext<'_>, recorded: &mut Vec<RecordedPaint>) {
-    let size = element
-        .paint_bounds(ctx)
-        .unwrap_or_else(|| element.content_size(ctx));
+    let size = element.paint_bounds(ctx).unwrap_or_else(|| element.content_size(ctx));
     let position = element.pos().unwrap_or_default();
 
     if element.can_paint(ctx) {
@@ -116,10 +111,7 @@ fn record(element: &dyn Element, ctx: &BuildContext<'_>, recorded: &mut Vec<Reco
 /// For tests of `Widget::hash` implementations: each variant changes exactly one
 /// thing the widget is built from, and each of those must show in the hash.
 #[track_caller]
-pub fn assert_hashes_distinct(
-    base: Option<crate::ContentHash>,
-    variants: &[Option<crate::ContentHash>],
-) {
+pub fn assert_hashes_distinct(base: Option<crate::ContentHash>, variants: &[Option<crate::ContentHash>]) {
     assert!(base.is_some(), "the base widget has no hash");
     for (index, hash) in variants.iter().enumerate() {
         assert!(hash.is_some(), "variant {index} has no hash");

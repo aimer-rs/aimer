@@ -93,10 +93,8 @@ impl ExpandSpec {
     /// viewport's top-left corner. Returns `None` if either has no positive,
     /// finite area.
     pub fn new(source: ElementBounds, viewport: ResolvedSize) -> Option<Self> {
-        let viewport_ok = viewport.width.is_finite()
-            && viewport.height.is_finite()
-            && viewport.width > 0.0
-            && viewport.height > 0.0;
+        let viewport_ok =
+            viewport.width.is_finite() && viewport.height.is_finite() && viewport.width > 0.0 && viewport.height > 0.0;
         (source.is_valid() && viewport_ok).then_some(Self {
             source,
             viewport,
@@ -323,7 +321,11 @@ impl ExpandSpec {
     /// [held](Self::blur_held) at its peak). Progress is of the expansion, so
     /// collapsing asks with reversed progress.
     pub fn blur(&self, progress: f32) -> f32 {
-        let p = if progress.is_finite() { progress.clamp(0.0, 1.0) } else { 1.0 };
+        let p = if progress.is_finite() {
+            progress.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
         blur_swell(Self::through(self.dissolve, p), self.blur_hold)
     }
 
@@ -340,7 +342,11 @@ impl ExpandSpec {
     /// Progress outside that range is clamped, and one that is not a number
     /// counts as done.
     pub fn sample(&self, progress: f32) -> ContainerTransformFrame {
-        let p = if progress.is_finite() { progress.clamp(0.0, 1.0) } else { 1.0 };
+        let p = if progress.is_finite() {
+            progress.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
 
         // The window grows on its own span and curve; the page behind darkens
         // with it, so it is shaded exactly as fast as it is covered.
@@ -375,7 +381,12 @@ impl ExpandSpec {
                     (window.height / zoom_scale).min(self.viewport.height),
                 )
             } else if pinned {
-                ElementBounds::new(lerp(self.source.x, 0.0), lerp(self.source.y, 0.0), window.width, window.height)
+                ElementBounds::new(
+                    lerp(self.source.x, 0.0),
+                    lerp(self.source.y, 0.0),
+                    window.width,
+                    window.height,
+                )
             } else {
                 window
             }
@@ -392,7 +403,10 @@ impl ExpandSpec {
             ..PaintPresentation::IDENTITY_OPAQUE
         };
 
-        let dissolved = self.dissolve_curve.transform(Self::through(self.dissolve, p)).clamp(0.0, 1.0);
+        let dissolved = self
+            .dissolve_curve
+            .transform(Self::through(self.dissolve, p))
+            .clamp(0.0, 1.0);
         // With a copy the page is opaque from the first frame, so what is behind
         // never shows through the window and the copy fades out over it, unless
         // the two cross, with the page rising as the copy falls. Without a copy
@@ -469,15 +483,23 @@ mod tests {
     use crate::primitives::curve::curves;
     use crate::widgets::container_transform::ElementBounds;
 
-    const VIEWPORT: ResolvedSize = ResolvedSize { width: 400.0, height: 640.0 };
+    const VIEWPORT: ResolvedSize = ResolvedSize {
+        width: 400.0,
+        height: 640.0,
+    };
 
     /// A row as wide as the viewport, a little way down it, with a copy of it.
     fn spec() -> ExpandSpec {
-        ExpandSpec::new(ElementBounds::new(0.0, 260.0, 400.0, 160.0), VIEWPORT).unwrap().anchored(true)
+        ExpandSpec::new(ElementBounds::new(0.0, 260.0, 400.0, 160.0), VIEWPORT)
+            .unwrap()
+            .anchored(true)
     }
 
     fn height(spec: &ExpandSpec, p: f32) -> f32 {
-        spec.sample(p).page.reveal.map_or(VIEWPORT.height, |window| window.height)
+        spec.sample(p)
+            .page
+            .reveal
+            .map_or(VIEWPORT.height, |window| window.height)
     }
 
     #[test]
@@ -508,14 +530,19 @@ mod tests {
             assert!(overshoot.sample(step as f32 / 20.0).page.is_finite(), "{step}");
         }
         // It survives being pointed at other geometry.
-        let moved = own.retargeted(ElementBounds::new(0.0, 0.0, 100.0, 100.0), VIEWPORT).unwrap();
+        let moved = own
+            .retargeted(ElementBounds::new(0.0, 0.0, 100.0, 100.0), VIEWPORT)
+            .unwrap();
         assert!((moved.sample(0.5).page.corner_radius - 8.0).abs() < 1e-3);
     }
 
     #[test]
     fn a_zoomed_page_can_hold_back_its_leading_inset_so_its_content_starts_where_the_items_does() {
         let spec = ExpandSpec::new(ElementBounds::new(50.0, 100.0, 200.0, 80.0), VIEWPORT)
-            .unwrap().anchored(true).zoom(true).zoom_inset(100.0);
+            .unwrap()
+            .anchored(true)
+            .zoom(true)
+            .zoom_inset(100.0);
 
         // On the item, the page's own left edge is 100 before the content: the
         // content, not that, is what is at the window's corner, and the part before
@@ -525,7 +552,10 @@ mod tests {
         // the content, with no empty strip beside it.
         let scale = 200.0 / 300.0;
         assert_eq!(start.transform.transform_point(100.0, 0.0), (50.0, 100.0));
-        assert!((start.transform.transform_point(400.0, 0.0).0 - 250.0).abs() < 1e-3, "content reaches the window's right edge");
+        assert!(
+            (start.transform.transform_point(400.0, 0.0).0 - 250.0).abs() < 1e-3,
+            "content reaches the window's right edge"
+        );
         let reveal = start.reveal.unwrap();
         assert_eq!((reveal.x, reveal.width), (100.0, 300.0));
         assert!((reveal.height - 80.0 / scale).abs() < 1e-3);
@@ -537,12 +567,23 @@ mod tests {
         let end = spec.sample(1.0).page;
         assert_eq!((end.transform, end.reveal), (Mat3::identity(), None));
         // Without a zoom, or with an inset that is nothing, there is none.
-        let plain = ExpandSpec::new(ElementBounds::new(50.0, 100.0, 200.0, 80.0), VIEWPORT).unwrap().anchored(true).zoom(true);
+        let plain = ExpandSpec::new(ElementBounds::new(50.0, 100.0, 200.0, 80.0), VIEWPORT)
+            .unwrap()
+            .anchored(true)
+            .zoom(true);
         assert_eq!(plain.clone().zoom_inset(-5.0).sample(0.3).page, plain.sample(0.3).page);
-        assert_eq!(spec.clone().zoom_inset(f32::NAN).sample(0.3).page, spec.clone().zoom_inset(0.0).sample(0.3).page);
-        assert_eq!(spec.clone().zoom(false).sample(0.3).page, spec.clone().zoom(false).zoom_inset(0.0).sample(0.3).page);
+        assert_eq!(
+            spec.clone().zoom_inset(f32::NAN).sample(0.3).page,
+            spec.clone().zoom_inset(0.0).sample(0.3).page
+        );
+        assert_eq!(
+            spec.clone().zoom(false).sample(0.3).page,
+            spec.clone().zoom(false).zoom_inset(0.0).sample(0.3).page
+        );
         // It survives being pointed at other geometry.
-        let moved = spec.retargeted(ElementBounds::new(0.0, 0.0, 200.0, 100.0), VIEWPORT).unwrap();
+        let moved = spec
+            .retargeted(ElementBounds::new(0.0, 0.0, 200.0, 100.0), VIEWPORT)
+            .unwrap();
         assert_eq!(moved.sample(0.0).page.reveal.unwrap().x, 100.0);
         for step in 0..=20 {
             assert!(spec.sample(step as f32 / 20.0).page.is_finite(), "{step}");
@@ -551,7 +592,10 @@ mod tests {
 
     #[test]
     fn a_zoomed_item_is_scaled_evenly_with_the_page_and_clipped_to_the_window() {
-        let narrow = ExpandSpec::new(ElementBounds::new(50.0, 100.0, 200.0, 80.0), VIEWPORT).unwrap().anchored(true).zoom(true);
+        let narrow = ExpandSpec::new(ElementBounds::new(50.0, 100.0, 200.0, 80.0), VIEWPORT)
+            .unwrap()
+            .anchored(true)
+            .zoom(true);
 
         // On the item it is the item, as large as it was.
         let start = narrow.sample(0.0).anchor;
@@ -562,16 +606,27 @@ mod tests {
         // too, so the two grow together and what is drawn on one stays over what
         // is drawn on the other.
         let middle = narrow.sample(0.5);
-        assert_eq!(middle.anchor.transform.transform_point(200.0, 0.0), (25.0 + 300.0, 50.0));
+        assert_eq!(
+            middle.anchor.transform.transform_point(200.0, 0.0),
+            (25.0 + 300.0, 50.0)
+        );
         assert_eq!(middle.anchor.transform.transform_point(0.0, 80.0), (25.0, 50.0 + 120.0));
-        let page_scale = middle.page.transform.transform_point(1.0, 0.0).0 - middle.page.transform.transform_point(0.0, 0.0).0;
-        let copy_scale = middle.anchor.transform.transform_point(1.0, 0.0).0 - middle.anchor.transform.transform_point(0.0, 0.0).0;
-        assert!((copy_scale / page_scale - 2.0 / 1.0).abs() < 1e-4, "{copy_scale} {page_scale}");
+        let page_scale =
+            middle.page.transform.transform_point(1.0, 0.0).0 - middle.page.transform.transform_point(0.0, 0.0).0;
+        let copy_scale =
+            middle.anchor.transform.transform_point(1.0, 0.0).0 - middle.anchor.transform.transform_point(0.0, 0.0).0;
+        assert!(
+            (copy_scale / page_scale - 2.0 / 1.0).abs() < 1e-4,
+            "{copy_scale} {page_scale}"
+        );
         // It shows what is in the window and no more, and is as rounded.
         let reveal = middle.anchor.reveal.unwrap();
         assert!((reveal.width - 200.0).abs() < 1e-3 && (reveal.height - 360.0 / 1.5).abs() < 1e-3);
         assert_eq!(middle.anchor.corner_radius, middle.page.corner_radius);
-        assert_eq!(middle.anchor.opacity, narrow.clone().zoom(false).sample(0.5).anchor.opacity);
+        assert_eq!(
+            middle.anchor.opacity,
+            narrow.clone().zoom(false).sample(0.5).anchor.opacity
+        );
         // Unzoomed, the copy is stretched to the window, as it always was.
         assert_eq!(narrow.clone().zoom(false).sample(0.5).anchor.reveal, None);
         // Finite throughout, and clipped to nothing once the window is the host.
@@ -582,14 +637,21 @@ mod tests {
 
     #[test]
     fn a_zoomed_page_is_scaled_to_the_windows_width_and_clipped_to_the_window() {
-        let narrow = ExpandSpec::new(ElementBounds::new(50.0, 100.0, 200.0, 80.0), VIEWPORT).unwrap().anchored(true).zoom(true);
+        let narrow = ExpandSpec::new(ElementBounds::new(50.0, 100.0, 200.0, 80.0), VIEWPORT)
+            .unwrap()
+            .anchored(true)
+            .zoom(true);
 
         // The window is half the host's width, so the page is shown at half size,
         // from the window's corner, and only as much of it as the window holds.
         let start = narrow.sample(0.0);
         assert_eq!(start.page.transform.transform_point(0.0, 0.0), (50.0, 100.0));
         assert_eq!(start.page.transform.transform_point(400.0, 0.0), (250.0, 100.0));
-        assert_eq!(start.page.transform.transform_point(0.0, 100.0), (50.0, 150.0), "the same scale on both axes");
+        assert_eq!(
+            start.page.transform.transform_point(0.0, 100.0),
+            (50.0, 150.0),
+            "the same scale on both axes"
+        );
         assert_eq!(start.page.reveal, Some(ElementBounds::new(0.0, 0.0, 400.0, 160.0)));
         // Half way the window is three quarters of the host's width.
         let middle = narrow.sample(0.5);
@@ -601,7 +663,10 @@ mod tests {
         assert_eq!((end.page.transform, end.page.reveal), (Mat3::identity(), None));
         // The corner is rounded as it is shown, and the copy fades as it always did.
         assert!((middle.page.corner_radius - 6.0).abs() < 1e-5);
-        assert_eq!(middle.anchor.opacity, narrow.clone().zoom(false).sample(0.5).anchor.opacity);
+        assert_eq!(
+            middle.anchor.opacity,
+            narrow.clone().zoom(false).sample(0.5).anchor.opacity
+        );
         // The window cannot show more of the page than there is.
         for step in 0..=20 {
             let frame = narrow.sample(step as f32 / 20.0);
@@ -611,11 +676,19 @@ mod tests {
             }
         }
         // Stretching wins over zooming, and zooming over pinning.
-        assert_eq!(narrow.clone().stretch(true).sample(0.5).page, narrow.clone().zoom(false).stretch(true).sample(0.5).page);
+        assert_eq!(
+            narrow.clone().stretch(true).sample(0.5).page,
+            narrow.clone().zoom(false).stretch(true).sample(0.5).page
+        );
         assert_eq!(narrow.clone().pinned(true).sample(0.5).page, narrow.sample(0.5).page);
         // It survives being pointed at other geometry.
-        let moved = narrow.retargeted(ElementBounds::new(0.0, 0.0, 100.0, 100.0), VIEWPORT).unwrap();
-        assert_eq!(moved.sample(0.0).page.transform.transform_point(400.0, 0.0), (100.0, 0.0));
+        let moved = narrow
+            .retargeted(ElementBounds::new(0.0, 0.0, 100.0, 100.0), VIEWPORT)
+            .unwrap();
+        assert_eq!(
+            moved.sample(0.0).page.transform.transform_point(400.0, 0.0),
+            (100.0, 0.0)
+        );
     }
 
     #[test]
@@ -641,9 +714,14 @@ mod tests {
         assert_eq!(middle.backdrop, free.backdrop);
         assert_eq!(middle.page.corner_radius, free.page.corner_radius);
         // Stretching the page takes it away from where it rests, which wins.
-        assert_eq!(spec().pinned(true).stretch(true).sample(0.5).page, spec().stretch(true).sample(0.5).page);
+        assert_eq!(
+            spec().pinned(true).stretch(true).sample(0.5).page,
+            spec().stretch(true).sample(0.5).page
+        );
         // It survives being pointed at other geometry.
-        let moved = pinned.retargeted(ElementBounds::new(10.0, 40.0, 300.0, 100.0), VIEWPORT).unwrap();
+        let moved = pinned
+            .retargeted(ElementBounds::new(10.0, 40.0, 300.0, 100.0), VIEWPORT)
+            .unwrap();
         assert_eq!(moved.sample(0.0).page.transform, Mat3::identity());
     }
 
@@ -707,20 +785,32 @@ mod tests {
         for step in 0..=20 {
             let p = step as f32 / 20.0;
             let frame = spec.sample(p);
-            let window = frame.page.reveal.unwrap_or(ElementBounds::new(0.0, 0.0, VIEWPORT.width, VIEWPORT.height));
+            let window = frame
+                .page
+                .reveal
+                .unwrap_or(ElementBounds::new(0.0, 0.0, VIEWPORT.width, VIEWPORT.height));
             // The copy is laid out at the item's size with its corner at the
             // origin. Wherever the window is, the copy's corners are its corners.
             let (left, top) = frame.page.transform.transform_point(0.0, 0.0);
             let (right, bottom) = frame.anchor.transform.transform_point(400.0, 160.0);
             let (x, y) = frame.anchor.transform.transform_point(0.0, 0.0);
-            assert!((x - left).abs() < 1e-3 && (y - top).abs() < 1e-3, "{p}: {x},{y} vs {left},{top}");
+            assert!(
+                (x - left).abs() < 1e-3 && (y - top).abs() < 1e-3,
+                "{p}: {x},{y} vs {left},{top}"
+            );
             assert!((right - (left + window.width)).abs() < 1e-3, "{p}: {right}");
             assert!((bottom - (top + window.height)).abs() < 1e-3, "{p}: {bottom}");
         }
         // It starts as the item, and halfway it is half way to the host.
-        assert_eq!(spec.sample(0.0).anchor.transform.transform_point(400.0, 160.0), (400.0, 420.0));
+        assert_eq!(
+            spec.sample(0.0).anchor.transform.transform_point(400.0, 160.0),
+            (400.0, 420.0)
+        );
         let (right, bottom) = spec.sample(0.5).anchor.transform.transform_point(400.0, 160.0);
-        assert!((right - 400.0).abs() < 1e-3 && (bottom - 530.0).abs() < 1e-3, "{right},{bottom}");
+        assert!(
+            (right - 400.0).abs() < 1e-3 && (bottom - 530.0).abs() < 1e-3,
+            "{right},{bottom}"
+        );
     }
 
     #[test]
@@ -736,8 +826,14 @@ mod tests {
 
         // The page is not there until the dissolve starts, and is whole when it
         // ends; the item is the other way about.
-        assert_eq!((spec.sample(0.0).page.opacity, spec.sample(0.2).page.opacity), (0.0, 0.0));
-        assert_eq!((spec.sample(0.7).page.opacity, spec.sample(1.0).page.opacity), (1.0, 1.0));
+        assert_eq!(
+            (spec.sample(0.0).page.opacity, spec.sample(0.2).page.opacity),
+            (0.0, 0.0)
+        );
+        assert_eq!(
+            (spec.sample(0.7).page.opacity, spec.sample(1.0).page.opacity),
+            (1.0, 1.0)
+        );
         assert!((spec.sample(0.45).page.opacity - 0.5).abs() < 1e-5);
         // At every moment one is what the other is not.
         for step in 0..=40 {
@@ -838,12 +934,21 @@ mod tests {
         // The window's curve moves the item's box with the window, and leaves the
         // item's dissolve alone.
         let only_grow = spec().grow_curve(curves::EASE_OUT);
-        assert_ne!(only_grow.sample(0.45).anchor.transform, linear.sample(0.45).anchor.transform);
-        assert_eq!(only_grow.sample(0.45).anchor.opacity, linear.sample(0.45).anchor.opacity);
+        assert_ne!(
+            only_grow.sample(0.45).anchor.transform,
+            linear.sample(0.45).anchor.transform
+        );
+        assert_eq!(
+            only_grow.sample(0.45).anchor.opacity,
+            linear.sample(0.45).anchor.opacity
+        );
         // The dissolve's curve leaves the page and the item's box alone.
         let only_dissolve = spec().dissolve_curve(curves::EASE_IN);
         assert_eq!(only_dissolve.sample(0.3).page, linear.sample(0.3).page);
-        assert_eq!(only_dissolve.sample(0.3).anchor.transform, linear.sample(0.3).anchor.transform);
+        assert_eq!(
+            only_dissolve.sample(0.3).anchor.transform,
+            linear.sample(0.3).anchor.transform
+        );
     }
 
     #[test]
@@ -867,35 +972,81 @@ mod tests {
     #[test]
     fn it_ends_exactly_and_every_frame_can_be_shown() {
         for anchored in [false, true] {
-            let spec = spec().anchored(anchored).grow(0.1..0.9).dissolve(0.3..0.6).blur_held(0.4);
+            let spec = spec()
+                .anchored(anchored)
+                .grow(0.1..0.9)
+                .dissolve(0.3..0.6)
+                .blur_held(0.4);
             let end = spec.sample(1.0);
 
-            assert_eq!((end.page.reveal, end.page.corner_radius, end.anchor.opacity), (None, 0.0, 0.0));
+            assert_eq!(
+                (end.page.reveal, end.page.corner_radius, end.anchor.opacity),
+                (None, 0.0, 0.0)
+            );
             assert_eq!(end.page.transform, Mat3::identity());
             assert_eq!(end.page.opacity, 1.0);
             for step in 0..=60 {
                 let frame = spec.sample(step as f32 / 60.0);
-                assert!(frame.page.is_finite() && frame.anchor.is_finite() && frame.backdrop.is_finite(), "{step}");
+                assert!(
+                    frame.page.is_finite() && frame.anchor.is_finite() && frame.backdrop.is_finite(),
+                    "{step}"
+                );
             }
         }
     }
 
     #[test]
     fn the_same_motion_can_be_pointed_at_other_geometry() {
-        let tuned = spec().scrim(0.6).grow(0.1..0.9).dissolve(0.3..0.5).blur_held(0.4).source_radius(20.0).crossfade(true);
+        let tuned = spec()
+            .scrim(0.6)
+            .grow(0.1..0.9)
+            .dissolve(0.3..0.5)
+            .blur_held(0.4)
+            .source_radius(20.0)
+            .crossfade(true);
         let moved = ElementBounds::new(10.0, 40.0, 300.0, 100.0);
-        let other = ResolvedSize { width: 320.0, height: 500.0 };
+        let other = ResolvedSize {
+            width: 320.0,
+            height: 500.0,
+        };
 
         let retargeted = tuned.retargeted(moved, other).unwrap();
 
         // Everything about the motion is kept; only where it happens changes.
-        assert_eq!(retargeted, ExpandSpec::new(moved, other).unwrap().scrim(0.6).grow(0.1..0.9).dissolve(0.3..0.5)
-            .blur_held(0.4).source_radius(20.0).crossfade(true).anchored(true));
-        assert_eq!(retargeted.sample(0.0).page.reveal, Some(ElementBounds::new(0.0, 0.0, 300.0, 100.0)));
+        assert_eq!(
+            retargeted,
+            ExpandSpec::new(moved, other)
+                .unwrap()
+                .scrim(0.6)
+                .grow(0.1..0.9)
+                .dissolve(0.3..0.5)
+                .blur_held(0.4)
+                .source_radius(20.0)
+                .crossfade(true)
+                .anchored(true)
+        );
+        assert_eq!(
+            retargeted.sample(0.0).page.reveal,
+            Some(ElementBounds::new(0.0, 0.0, 300.0, 100.0))
+        );
         assert_eq!(retargeted.sample(1.0).page.reveal, None);
         // An item or a viewport with no area is still nothing to describe.
-        assert!(tuned.retargeted(ElementBounds::new(0.0, 0.0, 0.0, 5.0), other).is_none());
-        assert!(tuned.retargeted(moved, ResolvedSize { width: 0.0, height: 5.0 }).is_none());
+        assert!(
+            tuned
+                .retargeted(ElementBounds::new(0.0, 0.0, 0.0, 5.0), other)
+                .is_none()
+        );
+        assert!(
+            tuned
+                .retargeted(
+                    moved,
+                    ResolvedSize {
+                        width: 0.0,
+                        height: 5.0
+                    }
+                )
+                .is_none()
+        );
     }
 
     #[test]
@@ -904,19 +1055,45 @@ mod tests {
 
         // No item or no viewport to speak of: nothing to describe.
         assert!(ExpandSpec::new(ElementBounds::new(0.0, 0.0, 0.0, 10.0), VIEWPORT).is_none());
-        assert!(ExpandSpec::new(valid, ResolvedSize { width: 0.0, height: 100.0 }).is_none());
-        assert!(ExpandSpec::new(valid, ResolvedSize { width: f32::NAN, height: 100.0 }).is_none());
+        assert!(
+            ExpandSpec::new(
+                valid,
+                ResolvedSize {
+                    width: 0.0,
+                    height: 100.0
+                }
+            )
+            .is_none()
+        );
+        assert!(
+            ExpandSpec::new(
+                valid,
+                ResolvedSize {
+                    width: f32::NAN,
+                    height: 100.0
+                }
+            )
+            .is_none()
+        );
         // Spans that are reversed, empty or not numbers still give a frame.
         let nan = f32::NAN;
         for spec in [
             spec().grow(0.5..0.5).dissolve(0.9..0.1),
             spec().grow(nan..nan).dissolve(f32::INFINITY..0.0),
-            spec().grow(-3.0..9.0).dissolve(0.0..0.0).scrim(nan).source_radius(-5.0).page_radius(nan),
+            spec()
+                .grow(-3.0..9.0)
+                .dissolve(0.0..0.0)
+                .scrim(nan)
+                .source_radius(-5.0)
+                .page_radius(nan),
         ] {
             for step in 0..=40 {
                 let p = step as f32 / 40.0;
                 let frame = spec.sample(p);
-                assert!(frame.page.is_finite() && frame.anchor.is_finite() && frame.backdrop.is_finite(), "{p}");
+                assert!(
+                    frame.page.is_finite() && frame.anchor.is_finite() && frame.backdrop.is_finite(),
+                    "{p}"
+                );
                 assert!(spec.blur(p).is_finite());
             }
             assert_eq!(spec.sample(1.0).page.reveal, None);
@@ -943,13 +1120,19 @@ mod tests {
         // onto it, with nothing clipped away but its corners.
         let start = spec.sample(0.0).page;
         assert_eq!(start.reveal, None);
-        close(start.transform, Mat3::translate(0.0, 260.0).mul(&Mat3::scale(1.0, 160.0 / 640.0)));
+        close(
+            start.transform,
+            Mat3::translate(0.0, 260.0).mul(&Mat3::scale(1.0, 160.0 / 640.0)),
+        );
         assert_eq!(start.corner_radius, 12.0);
 
         // Halfway the window is halfway between the row and the viewport.
         let middle = spec.sample(0.5).page;
         assert_eq!(middle.reveal, None);
-        close(middle.transform, Mat3::translate(0.0, 130.0).mul(&Mat3::scale(1.0, 0.625)));
+        close(
+            middle.transform,
+            Mat3::translate(0.0, 130.0).mul(&Mat3::scale(1.0, 0.625)),
+        );
 
         // Filling the host it is the page as it is: no scale, no offset.
         let end = spec.sample(1.0).page;
@@ -960,7 +1143,10 @@ mod tests {
 
     #[test]
     fn a_page_is_revealed_unless_it_is_asked_to_stretch() {
-        assert_eq!(ExpandSpec::new(ElementBounds::new(0.0, 0.0, 1.0, 1.0), VIEWPORT), ExpandSpec::new(ElementBounds::new(0.0, 0.0, 1.0, 1.0), VIEWPORT).map(|spec| spec.stretch(false)));
+        assert_eq!(
+            ExpandSpec::new(ElementBounds::new(0.0, 0.0, 1.0, 1.0), VIEWPORT),
+            ExpandSpec::new(ElementBounds::new(0.0, 0.0, 1.0, 1.0), VIEWPORT).map(|spec| spec.stretch(false))
+        );
         let revealed = spec().sample(0.0).page;
         assert_eq!(revealed.reveal, Some(ElementBounds::new(0.0, 0.0, 400.0, 160.0)));
         close(revealed.transform, Mat3::translate(0.0, 260.0));
@@ -985,12 +1171,18 @@ mod tests {
             .unwrap()
             .stretch(true);
         let start = spec.sample(0.0).page;
-        close(start.transform, Mat3::translate(50.0, 100.0).mul(&Mat3::scale(0.25, 80.0 / 640.0)));
+        close(
+            start.transform,
+            Mat3::translate(50.0, 100.0).mul(&Mat3::scale(0.25, 80.0 / 640.0)),
+        );
         // A curve that overshoots must not turn the page inside out.
         let overshoot = spec.grow_curve(curves::cubic_bezier(0.34, 1.56, 0.64, 1.0));
         for p in [0.0, 0.2, 0.5, 0.9, 1.0] {
             let transform = overshoot.sample(p).page.transform;
-            assert!(transform.cols.iter().flatten().all(|value| value.is_finite()), "finite at {p}");
+            assert!(
+                transform.cols.iter().flatten().all(|value| value.is_finite()),
+                "finite at {p}"
+            );
         }
     }
 
@@ -1001,6 +1193,9 @@ mod tests {
             .retargeted(ElementBounds::new(0.0, 100.0, 400.0, 160.0), VIEWPORT)
             .unwrap();
         assert_eq!(moved.sample(0.0).page.reveal, None);
-        close(moved.sample(0.0).page.transform, Mat3::translate(0.0, 100.0).mul(&Mat3::scale(1.0, 0.25)));
+        close(
+            moved.sample(0.0).page.transform,
+            Mat3::translate(0.0, 100.0).mul(&Mat3::scale(1.0, 0.25)),
+        );
     }
 }

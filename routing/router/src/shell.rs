@@ -4,17 +4,19 @@ use std::rc::Rc;
 
 use aimer_widget::base::{BuildContext, ResolvedSize, Size, Vec2d};
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement,
-    Rebuildable, State, StateView, StateUpdater, StatefulElement, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable, State, StateUpdater, StateView,
+    StatefulElement, VisitorElement, Widget,
 };
 
 use aimer_events::back::{self, BackGesture, BackGuard, BackHandler};
 
-use crate::{Route, Router, NavigationAction, NavigationTransition, RoutedShell, SwipeBack, SwipeBackArea, TransitionChoice};
+use crate::outlet::{OutletChildBuilder, OutletSlot, RouteChildContext};
+use crate::routed_shell::{RouteOutlet, route_outlet_builder};
 use crate::swipe_back::SwipeLink;
 use crate::transition_host::SwipeDrive;
-use crate::routed_shell::{RouteOutlet, route_outlet_builder};
-use crate::outlet::{OutletChildBuilder, OutletSlot, RouteChildContext};
+use crate::{
+    NavigationAction, NavigationTransition, Route, RoutedShell, Router, SwipeBack, SwipeBackArea, TransitionChoice,
+};
 
 /// A persistent layout frame (nav bar, drawer, header, ...) that stays mounted
 /// while only its inner [`crate::outlet::Outlet`] swaps between child routes.
@@ -44,10 +46,7 @@ impl Shell {
     /// The frame is the shell's child and remains the stable outer subtree;
     /// the closure supplies the content requested by its descendant outlet.
     #[track_caller]
-    pub fn new(
-        frame: impl Widget + 'static,
-        child_builder: impl Fn(&BuildContext) -> AnyWidget + 'static,
-    ) -> Self {
+    pub fn new(frame: impl Widget + 'static, child_builder: impl Fn(&BuildContext) -> AnyWidget + 'static) -> Self {
         Self {
             created_at: CreatedAt::here(),
             frame: frame.boxed(),
@@ -129,11 +128,7 @@ impl Drawable for ShellElement {
 
     fn paint(&self, _ctx: &BuildContext) {}
 
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        _child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, _child: &dyn Element) -> Option<BuildContext<'a>> {
         self.route_context
             .with(ctx, |ctx| Some(ctx.fork_with_state(self.slot.clone())))
     }
@@ -255,11 +250,7 @@ impl<R: Route> StatefulShell<R> {
     /// Branch zero is active initially. `initial_routes` must not be empty, and
     /// every branch created by this constructor has a non-empty history stack.
     #[track_caller]
-    pub fn new(
-        initial_routes: Vec<R>,
-        frame: fn(&BuildContext) -> AnyWidget,
-        routes: fn(R) -> AnyWidget,
-    ) -> Self {
+    pub fn new(initial_routes: Vec<R>, frame: fn(&BuildContext) -> AnyWidget, routes: fn(R) -> AnyWidget) -> Self {
         let branches = initial_routes.into_iter().map(|r| vec![r]).collect();
         Self {
             created_at: CreatedAt::here(),
@@ -312,7 +303,9 @@ impl<R: Route> StatefulShellState<R> {
     /// Whether the active branch has a page to go back to and an effect for a
     /// finger to drive.
     fn can_swipe_back(&self) -> bool {
-        let Some([.., _, top]) = self.branches.get(self.active).map(Vec::as_slice) else { return false };
+        let Some([.., _, top]) = self.branches.get(self.active).map(Vec::as_slice) else {
+            return false;
+        };
         match top.navigation_transition() {
             TransitionChoice::Disabled => false,
             TransitionChoice::Custom(_) => true,
@@ -322,13 +315,16 @@ impl<R: Route> StatefulShellState<R> {
 
     /// Asks for a swipe back in the active branch, which the next build starts.
     fn begin_swipe_back(&self) -> Option<SwipeBack> {
-        if !self.can_swipe_back() { return None; }
+        if !self.can_swipe_back() {
+            return None;
+        }
         let updater = self.updater;
         let drive = SwipeDrive::new(move || {
             updater.read(|state| state.pop_active());
         });
         let request = drive.clone();
-        self.updater.set_state(move |state| *state.swipe_request.borrow_mut() = Some(request));
+        self.updater
+            .set_state(move |state| *state.swipe_request.borrow_mut() = Some(request));
         Some(SwipeBack(drive))
     }
 
@@ -357,7 +353,9 @@ impl<R: Route> BackHandler for StatefulShellBack<R> {
     }
 
     fn on_back_started(&self) -> Option<Box<dyn BackGesture>> {
-        self.updater.read(|state| state.begin_swipe_back()).map(|swipe| Box::new(swipe) as Box<dyn BackGesture>)
+        self.updater
+            .read(|state| state.begin_swipe_back())
+            .map(|swipe| Box::new(swipe) as Box<dyn BackGesture>)
     }
 }
 
@@ -391,7 +389,8 @@ impl<R: Route> State<StatefulShell<R>> for StatefulShellState<R> {
 
     fn on_mount(&mut self, updater: StateUpdater<Self>) {
         self.updater = updater;
-        self.swipe_link.install(move || updater.read(|state| state.begin_swipe_back()));
+        self.swipe_link
+            .install(move || updater.read(|state| state.begin_swipe_back()));
         self.back_guard = Some(back::register(StatefulShellBack { updater }));
     }
 
@@ -414,7 +413,9 @@ impl<R: Route> State<StatefulShell<R>> for StatefulShellState<R> {
                 Rc::new(move |index: usize, route: R| {
                     updater.set_state(move |state| {
                         branch_push(&mut state.branches, index, route);
-                        if index == state.active { state.action = NavigationAction::Push; }
+                        if index == state.active {
+                            state.action = NavigationAction::Push;
+                        }
                     });
                 })
             },
@@ -423,7 +424,9 @@ impl<R: Route> State<StatefulShell<R>> for StatefulShellState<R> {
                 Rc::new(move |index: usize| {
                     updater.set_state(move |state| {
                         branch_pop(&mut state.branches, index);
-                        if index == state.active { state.action = NavigationAction::Pop; }
+                        if index == state.active {
+                            state.action = NavigationAction::Pop;
+                        }
                     });
                 })
             },
@@ -433,7 +436,9 @@ impl<R: Route> State<StatefulShell<R>> for StatefulShellState<R> {
             },
             branch_len_fn: {
                 let updater = this.updater();
-                Rc::new(move |index: usize| updater.read(|state| state.branches.get(index).map(|b| b.len()).unwrap_or(0)))
+                Rc::new(move |index: usize| {
+                    updater.read(|state| state.branches.get(index).map(|b| b.len()).unwrap_or(0))
+                })
             },
             begin_swipe_back_fn: {
                 let updater = this.updater();
@@ -444,14 +449,22 @@ impl<R: Route> State<StatefulShell<R>> for StatefulShellState<R> {
         // Feed only the active branch's top route into the `Outlet`.
         let top = active_top(&this.branches, this.active).expect("StatefulShell branch stack must not be empty");
         let routes = this.routes;
-        this.outlet.borrow_mut().configure(top, this.action, this.transition.clone(),
-            Rc::new(move |route, _| routes(route)));
+        this.outlet.borrow_mut().configure(
+            top,
+            this.action,
+            this.transition.clone(),
+            Rc::new(move |route, _| routes(route)),
+        );
         // A swipe back to the page beneath the active branch's top, if one was
         // asked for and there still is one.
         this.swipe_link.set_enabled(this.can_swipe_back());
         this.swipe_link.set_anywhere(this.swipe_area == SwipeBackArea::Anywhere);
         if let Some(drive) = this.swipe_request.borrow_mut().take() {
-            match this.branches.get(this.active).and_then(|branch| branch.len().checked_sub(2).map(|index| branch[index].clone())) {
+            match this
+                .branches
+                .get(this.active)
+                .and_then(|branch| branch.len().checked_sub(2).map(|index| branch[index].clone()))
+            {
                 Some(previous) => this.outlet.borrow_mut().swipe = Some((previous, drive)),
                 None => drive.cancel_if_unsettled(),
             }
@@ -464,8 +477,11 @@ impl<R: Route> State<StatefulShell<R>> for StatefulShellState<R> {
             crate::navigator::browser_replace_state(&route.format());
         }
 
-        let frame = this.retained_frame.borrow_mut().get_or_insert_with(||
-            aimer_widget::ChildBuilder::from_widget((this.frame)(ctx))).clone();
+        let frame = this
+            .retained_frame
+            .borrow_mut()
+            .get_or_insert_with(|| aimer_widget::ChildBuilder::from_widget((this.frame)(ctx)))
+            .clone();
         Shell::new(frame, move |ctx| child_builder(ctx))
     }
 }
@@ -545,8 +561,7 @@ impl<R: Route> Widget for StatefulShell<R> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let created_at = self.created_at;
         let (el, _) = StatefulElement::new::<Self, StatefulShellState<R>>(self, ctx);
-        el.boxed()
-        .created_at(created_at)
+        el.boxed().created_at(created_at)
     }
 }
 
@@ -679,8 +694,7 @@ mod tests {
             },
             |_| ShellRouteContextProbe.boxed(),
         );
-        let element =
-            initial_context.with_state(AncestorShellProvider, |ctx| shell.to_element(ctx));
+        let element = initial_context.with_state(AncestorShellProvider, |ctx| shell.to_element(ctx));
 
         let rebuild_context = context();
         element.rebuild_if_dirty(&rebuild_context);
@@ -691,9 +705,7 @@ mod tests {
             "a shell route child lost an ancestor provider during delayed Outlet construction"
         );
         assert!(
-            rebuild_context
-                .get_state::<AncestorShellProvider>()
-                .is_none(),
+            rebuild_context.get_state::<AncestorShellProvider>().is_none(),
             "the captured provider must not leak outside the shell boundary"
         );
     }
@@ -756,5 +768,4 @@ mod tests {
         assert_eq!(active_top(&branches, 5), None);
         assert_eq!(branches[0].len(), 1);
     }
-
 }

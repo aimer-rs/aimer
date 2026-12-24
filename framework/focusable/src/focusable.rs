@@ -6,18 +6,16 @@
 //! wrapper that grants that to any subtree, and the rest of this module is the
 //! element it retains.
 
-use aimer_widget::CreatedAt;
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_events::element::ElementEvent;
 use aimer_focus::{FocusBehavior, FocusCallback, FocusGate, FocusNode};
 use aimer_utils::callback::{CallbackExecutor, VoidCallback};
+use aimer_widget::CreatedAt;
 use std::marker::PhantomData;
 use std::panic::Location;
 
 use aimer_widget_core::base::BuildContext;
-use aimer_widget_core::{ContentHash, ContentHasher};
-use std::hash::Hash;
 use aimer_widget_core::components::drawable::Drawable;
 use aimer_widget_core::components::element::{Element, dispatch_focused_event};
 use aimer_widget_core::components::event_element::{EventElement, EventResult, EventTreeRole};
@@ -26,8 +24,10 @@ use aimer_widget_core::components::rebuildable::Rebuildable;
 use aimer_widget_core::components::visitor_element::VisitorElement;
 use aimer_widget_core::key::Key;
 use aimer_widget_core::widget::child_builder::ChildBuilder;
-use aimer_widget_core::widget::stateful::{State, StateView, StateUpdater, StatefulElement};
+use aimer_widget_core::widget::stateful::{State, StateUpdater, StateView, StatefulElement};
 use aimer_widget_core::{AnyElement, AnyWidget, RequiredChild, Widget};
+use aimer_widget_core::{ContentHash, ContentHasher};
+use std::hash::Hash;
 
 /// Makes its child a keyboard focus target.
 ///
@@ -589,7 +589,6 @@ impl Drawable for RawFocusable {
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
         self.child.forward_paint_geometry(ctx);
     }
-
 }
 
 impl LayoutElement for RawFocusable {
@@ -659,7 +658,6 @@ impl VisitorElement for RawFocusable {
         visitor(self.child.as_ref());
     }
 
-
     /// This wrapper exposes one child through both structural views.
     #[inline]
     fn structural_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
@@ -679,8 +677,8 @@ impl Element for RawFocusable {
 
 #[cfg(test)]
 mod tests {
-    use crate::aimer_widget::widget::stateful::BuildElement;
     use super::FocusableState;
+    use crate::aimer_widget::widget::stateful::BuildElement;
     use crate::aimer_widget::widget::stateful::CreateState;
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;
@@ -696,8 +694,8 @@ mod tests {
     use aimer_widget_core::components::element::EventDispatcher;
     use aimer_widget_core::components::event_element::EventResult;
     use aimer_widget_core::{
-        AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, State, StateView,
-        VisitorElement, Widget,
+        AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, State, StateView, VisitorElement,
+        Widget,
     };
 
     /// How far the test child extends from the origin.
@@ -725,7 +723,6 @@ mod tests {
 
     impl Drawable for Bounded {
         fn update(&self, _ctx: &BuildContext) {}
-
     }
 
     impl LayoutElement for Bounded {
@@ -834,11 +831,7 @@ mod tests {
             true
         }
 
-        fn with_rebuild_context(
-            &self,
-            ctx: &BuildContext,
-            callback: &mut dyn FnMut(&BuildContext),
-        ) {
+        fn with_rebuild_context(&self, ctx: &BuildContext, callback: &mut dyn FnMut(&BuildContext)) {
             self.published.set(true);
             callback(ctx);
         }
@@ -903,11 +896,7 @@ mod tests {
                 _ => return EventResult::ignored(),
             };
             self.seen.borrow_mut().push(name);
-            matches!(
-                event,
-                ElementEvent::KeyInput { .. } | ElementEvent::TextInput { .. }
-            )
-            .into()
+            matches!(event, ElementEvent::KeyInput { .. } | ElementEvent::TextInput { .. }).into()
         }
     }
 
@@ -1006,10 +995,7 @@ mod tests {
     async fn a_press_focuses_the_region_it_lands_on() {
         let node = FocusNode::new();
         let ctx = context();
-        let root = Focusable::new()
-            .node(node.clone())
-            .child(child())
-            .to_element(&ctx);
+        let root = Focusable::new().node(node.clone()).child(child()).to_element(&ctx);
         let mut dispatcher = EventDispatcher::new();
 
         press(&mut dispatcher, &root, INSIDE);
@@ -1024,19 +1010,13 @@ mod tests {
     async fn a_press_that_missed_the_region_takes_focus_away() {
         let node = FocusNode::new();
         let ctx = context();
-        let root = Focusable::new()
-            .node(node.clone())
-            .child(child())
-            .to_element(&ctx);
+        let root = Focusable::new().node(node.clone()).child(child()).to_element(&ctx);
         let mut dispatcher = EventDispatcher::new();
 
         press(&mut dispatcher, &root, INSIDE);
         press(&mut dispatcher, &root, OUTSIDE);
 
-        assert!(
-            !node.has_focus(),
-            "a press on nothing focusable must clear the owner"
-        );
+        assert!(!node.has_focus(), "a press on nothing focusable must clear the owner");
     }
 
     /// An ignored region is never a target, however precisely it is pressed.
@@ -1090,10 +1070,7 @@ mod tests {
 
         hover(&mut dispatcher, &root, OUTSIDE);
 
-        assert!(
-            node.has_focus(),
-            "an automatic region asks for focus itself"
-        );
+        assert!(node.has_focus(), "an automatic region asks for focus itself");
     }
 
     /// The reason this widget has state at all.
@@ -1113,10 +1090,7 @@ mod tests {
         let (Some(first), Some(second)) = (first.focus_node(), second.focus_node()) else {
             panic!("a focusable region must offer a node");
         };
-        assert!(
-            first.ptr_eq(second),
-            "a rebuild must not replace the focus target"
-        );
+        assert!(first.ptr_eq(second), "a rebuild must not replace the focus target");
     }
 
     /// A region that makes its own node keeps it when the widget describing it
@@ -1136,10 +1110,7 @@ mod tests {
 
         live.adopt_config_from(replacement);
 
-        assert!(
-            live.node.ptr_eq(&node),
-            "the focus target must not be swapped"
-        );
+        assert!(live.node.ptr_eq(&node), "the focus target must not be swapped");
         assert_eq!(live.behavior, FocusBehavior::Ignore);
     }
 
@@ -1184,7 +1155,8 @@ mod tests {
         let ctx = context();
         let element = Focusable::new()
             .child(child())
-            .create_state::<FocusableState<_>>().build_element(&ctx);
+            .create_state::<FocusableState<_>>()
+            .build_element(&ctx);
 
         assert_eq!(
             element.pos_start_end(),
@@ -1220,21 +1192,16 @@ mod tests {
                 move |focused| changes.set(Some(focused))
             })
             .child(child())
-            .create_state::<FocusableState<_>>().build_element(&ctx);
+            .create_state::<FocusableState<_>>()
+            .build_element(&ctx);
 
         let gain = element.on_event(&ElementEvent::FocusGained);
-        assert_eq!(
-            (gained.get(), lost.get(), changes.get()),
-            (1, 0, Some(true))
-        );
+        assert_eq!((gained.get(), lost.get(), changes.get()), (1, 0, Some(true)));
         assert!(!gain.is_consumed(), "a notification is news, not a request");
         assert!(gain.needs_redraw(), "the region is painted differently now");
 
         let loss = element.on_event(&ElementEvent::FocusLost);
-        assert_eq!(
-            (gained.get(), lost.get(), changes.get()),
-            (1, 1, Some(false))
-        );
+        assert_eq!((gained.get(), lost.get(), changes.get()), (1, 1, Some(false)));
         assert!(!loss.is_consumed());
     }
 
@@ -1252,10 +1219,7 @@ mod tests {
         let result = type_text(&mut dispatcher, &root, "hi");
 
         assert_eq!(seen.borrow().as_slice(), ["focus", "text"]);
-        assert!(
-            result.is_consumed(),
-            "the child's answer has to travel back out"
-        );
+        assert!(result.is_consumed(), "the child's answer has to travel back out");
     }
 
     /// Named keys are offered to the focus owner before anything else, so an
@@ -1329,10 +1293,7 @@ mod tests {
 
         open.set(true);
         press(&mut dispatcher, &root, INSIDE);
-        assert!(
-            node.has_focus(),
-            "the gate is asked again, never remembered"
-        );
+        assert!(node.has_focus(), "the gate is asked again, never remembered");
     }
 
     /// Laying a region out lays its child out.
@@ -1349,15 +1310,12 @@ mod tests {
                 seen: Rc::new(RefCell::new(Vec::new())),
                 layouts: Rc::clone(&layouts),
             })
-            .create_state::<FocusableState<_>>().build_element(&ctx);
+            .create_state::<FocusableState<_>>()
+            .build_element(&ctx);
 
         element.layout(&ctx);
 
-        assert_eq!(
-            layouts.get(),
-            1,
-            "the child has to be laid out, not measured"
-        );
+        assert_eq!(layouts.get(), 1, "the child has to be laid out, not measured");
     }
 
     /// The region sits exactly where its child sits.
@@ -1434,10 +1392,7 @@ mod tests {
     async fn a_supplied_node_can_claim_focus_imperatively() {
         let node = FocusNode::new();
         let ctx = context();
-        let root = Focusable::new()
-            .node(node.clone())
-            .child(child())
-            .to_element(&ctx);
+        let root = Focusable::new().node(node.clone()).child(child()).to_element(&ctx);
         let mut dispatcher = EventDispatcher::new();
 
         node.request_focus();
@@ -1453,10 +1408,7 @@ mod tests {
     async fn a_press_reports_whether_it_landed_on_a_focus_target() {
         let node = FocusNode::new();
         let ctx = context();
-        let root = Focusable::new()
-            .node(node.clone())
-            .child(child())
-            .to_element(&ctx);
+        let root = Focusable::new().node(node.clone()).child(child()).to_element(&ctx);
         let mut dispatcher = EventDispatcher::new();
         assert!(!dispatcher.last_press_hit_focus_target());
 
@@ -1515,10 +1467,7 @@ mod tests {
     async fn a_region_that_never_asked_leaves_nothing_to_settle() {
         let ctx = context();
         let node = FocusNode::new();
-        let root = Focusable::new()
-            .node(node.clone())
-            .child(child())
-            .to_element(&ctx);
+        let root = Focusable::new().node(node.clone()).child(child()).to_element(&ctx);
         let mut dispatcher = EventDispatcher::new();
 
         assert!(!dispatcher.has_pending_focus_work());
@@ -1534,10 +1483,7 @@ mod tests {
     async fn a_focus_request_made_outside_an_event_is_settled() {
         let node = FocusNode::new();
         let ctx = context();
-        let root = Focusable::new()
-            .node(node.clone())
-            .child(child())
-            .to_element(&ctx);
+        let root = Focusable::new().node(node.clone()).child(child()).to_element(&ctx);
         let mut dispatcher = EventDispatcher::new();
         let _ = dispatcher.settle_focus(root.as_ref());
         assert!(!node.has_focus());
@@ -1549,4 +1495,3 @@ mod tests {
         assert!(node.has_focus());
     }
 }
-

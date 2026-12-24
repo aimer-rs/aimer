@@ -89,10 +89,7 @@ impl<E: Element> RawScrollableContainer<E> {
             // the bar's now, so whatever the content was making of it (a tap,
             // a long press of its own) is over, and nothing waiting to read it
             // as a swipe may.
-            let _ = self
-                .event_dispatcher
-                .borrow_mut()
-                .cancel_pointer(&self.child, finger);
+            let _ = self.event_dispatcher.borrow_mut().cancel_pointer(&self.child, finger);
             aimer_widget::claim_pointer(finger);
         }
         // The one confirmation that the thumb is held: the finger has not moved

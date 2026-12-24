@@ -36,7 +36,10 @@ pub(crate) struct Source {
 /// What [`Source::next`] produced.
 enum Next {
     /// One packet's audio, interleaved, at `rate` with `channels`.
-    Audio { rate: u32, channels: usize },
+    Audio {
+        rate: u32,
+        channels: usize,
+    },
     End,
 }
 
@@ -49,10 +52,7 @@ fn decode_error(error: Error) -> AudioError {
 
 /// Opens `media` and finds its audio track. `extension` (such as `mp3`)
 /// speeds up probing and helps with formats that have no magic bytes.
-pub(crate) fn probe(
-    media: Box<dyn MediaSource>,
-    extension: Option<&str>,
-) -> Result<Source, AudioError> {
+pub(crate) fn probe(media: Box<dyn MediaSource>, extension: Option<&str>) -> Result<Source, AudioError> {
     let mut hint = Hint::new();
     if let Some(extension) = extension {
         hint.with_extension(extension);
@@ -142,10 +142,13 @@ impl Source {
     /// or the source cannot seek.
     fn seek(&mut self, seconds: f64) -> Result<bool, AudioError> {
         let time = Time::try_from_secs_f64(seconds.max(0.0)).unwrap_or_default();
-        let seeked = match self.reader.seek(SeekMode::Accurate, SeekTo::Time {
-            time,
-            track_id: Some(self.track_id),
-        }) {
+        let seeked = match self.reader.seek(
+            SeekMode::Accurate,
+            SeekTo::Time {
+                time,
+                track_id: Some(self.track_id),
+            },
+        ) {
             Ok(seeked) => seeked,
             Err(Error::SeekError(SeekErrorKind::OutOfRange | SeekErrorKind::Unseekable)) => {
                 return Ok(false);
@@ -278,10 +281,7 @@ fn wait(voice: &VoiceShared) -> Wake {
         } else {
             return Wake::Released;
         }
-        body = voice
-            .wake
-            .wait(body)
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        body = voice.wake.wait(body).unwrap_or_else(std::sync::PoisonError::into_inner);
     }
 }
 

@@ -13,9 +13,9 @@
 //! cargo run -p aimer_cupid --example text_scroll_chunks_benchmark
 //! ```
 
+use aimer_time::{Duration, Instant};
 use std::hint::black_box;
 use std::sync::Arc;
-use aimer_time::{Duration, Instant};
 
 use aimer_cupid::AntiAlias;
 use aimer_cupid::backend::wgpu::WgpuBackend;
@@ -39,9 +39,15 @@ const SAMPLE: &str = "A simple note app built with Aimer. Start typing to edit t
 
 fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
     let instance = wgpu::Instance::default();
-    let adapter = instance.request_adapter(&wgpu::RequestAdapterOptions::default()).block().ok()?;
+    let adapter = instance
+        .request_adapter(&wgpu::RequestAdapterOptions::default())
+        .block()
+        .ok()?;
     adapter
-        .request_device(&wgpu::DeviceDescriptor { label: Some("text scroll chunks device"), ..Default::default() })
+        .request_device(&wgpu::DeviceDescriptor {
+            label: Some("text scroll chunks device"),
+            ..Default::default()
+        })
         .block()
         .ok()
 }
@@ -92,7 +98,10 @@ fn main() {
         return;
     };
     let lines = lines();
-    println!("{LINES} hard lines, {} bytes, scrolled {SCROLL_STEP} px a frame for {MEASURED_FRAMES} frames", lines.iter().map(String::len).sum::<usize>());
+    println!(
+        "{LINES} hard lines, {} bytes, scrolled {SCROLL_STEP} px a frame for {MEASURED_FRAMES} frames",
+        lines.iter().map(String::len).sum::<usize>()
+    );
     // Each shape in turn, on a pipeline of its own so that nothing one learned helps the next.
     for per_request in [LINES, 64, 32, 24, 16, 12, 8, 4, 1] {
         let backend = WgpuBackend::new(device.clone(), queue.clone());

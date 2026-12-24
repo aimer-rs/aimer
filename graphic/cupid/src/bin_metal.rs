@@ -49,11 +49,9 @@ impl MetalDemo {
     }
 
     fn draw(&mut self) {
-        let (Some(backend), Some(surface), Some(renderer)) = (
-            self.backend.as_ref(),
-            self.surface.as_ref(),
-            self.renderer.as_mut(),
-        ) else {
+        let (Some(backend), Some(surface), Some(renderer)) =
+            (self.backend.as_ref(), self.surface.as_ref(), self.renderer.as_mut())
+        else {
             return;
         };
         let Some(frame) = surface.next_drawable() else {
@@ -65,14 +63,7 @@ impl MetalDemo {
         }
 
         record_demo_frame(&self.canvas, width as f32, height as f32);
-        renderer.render(
-            backend,
-            frame.view(),
-            width,
-            height,
-            true,
-            &self.canvas.draw_list(),
-        );
+        renderer.render(backend, frame.view(), width, height, true, &self.canvas.draw_list());
         frame.present(backend);
     }
 }
@@ -91,10 +82,7 @@ impl ApplicationHandler for MetalDemo {
             )
             .expect("create Metal demo window");
         let backend = MetalBackend::new().expect("create the system Metal device and queue");
-        let raw_handle = window
-            .window_handle()
-            .expect("get the macOS window handle")
-            .as_raw();
+        let raw_handle = window.window_handle().expect("get the macOS window handle").as_raw();
         let RawWindowHandle::AppKit(appkit_handle) = raw_handle else {
             panic!("winit returned a non-AppKit window handle on macOS");
         };
@@ -121,12 +109,7 @@ impl ApplicationHandler for MetalDemo {
         }
     }
 
-    fn window_event(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-        _window_id: WindowId,
-        event: WindowEvent,
-    ) {
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _window_id: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {

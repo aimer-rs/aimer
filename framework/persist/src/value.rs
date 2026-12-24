@@ -123,10 +123,7 @@ impl<'a> Decoder<'a> {
     /// Takes the next `len` raw bytes.
     #[inline]
     pub fn raw(&mut self, len: usize) -> Result<&'a [u8], DecodeError> {
-        let (head, rest) = self
-            .bytes
-            .split_at_checked(len)
-            .ok_or(DecodeError::UnexpectedEnd)?;
+        let (head, rest) = self.bytes.split_at_checked(len).ok_or(DecodeError::UnexpectedEnd)?;
         self.bytes = rest;
         Ok(head)
     }
@@ -144,8 +141,7 @@ impl<'a> Decoder<'a> {
     /// Every encoded item must therefore take at least one byte.
     #[inline]
     pub fn len_prefix(&mut self) -> Result<usize, DecodeError> {
-        let len = usize::try_from(u32::from_le_bytes(self.array()?))
-            .map_err(|_| DecodeError::InvalidLength)?;
+        let len = usize::try_from(u32::from_le_bytes(self.array()?)).map_err(|_| DecodeError::InvalidLength)?;
         if len > self.bytes.len() {
             return Err(DecodeError::InvalidLength);
         }
@@ -466,10 +462,7 @@ mod tests {
         assert_eq!(from_bytes::<T>(&bytes).as_ref(), Ok(&value), "{bytes:?}");
         // Every strict prefix is an error, never a different valid value.
         for len in 0..bytes.len() {
-            assert!(
-                from_bytes::<T>(&bytes[..len]).is_err(),
-                "prefix of {len} decoded"
-            );
+            assert!(from_bytes::<T>(&bytes[..len]).is_err(), "prefix of {len} decoded");
         }
     }
 
@@ -511,10 +504,7 @@ mod tests {
         round_trip(Some(7i32));
         round_trip(None::<i32>);
         round_trip(Some(Some("x".to_owned())));
-        round_trip(BTreeMap::from([
-            ("a".to_owned(), 1u32),
-            ("b".to_owned(), 2),
-        ]));
+        round_trip(BTreeMap::from([("a".to_owned(), 1u32), ("b".to_owned(), 2)]));
         round_trip((1u8, "two".to_owned(), 3.0f64));
         round_trip((true, 2u16, 3u32, 4u64, -5i8));
     }
@@ -535,14 +525,8 @@ mod tests {
     #[test]
     fn invalid_bytes_are_errors() {
         assert_eq!(from_bytes::<bool>(&[2]), Err(DecodeError::InvalidBool(2)));
-        assert_eq!(
-            from_bytes::<Option<u8>>(&[2, 0]),
-            Err(DecodeError::InvalidTag(2))
-        );
-        assert_eq!(
-            from_bytes::<String>(&[1, 0, 0, 0, 0xff]),
-            Err(DecodeError::InvalidUtf8)
-        );
+        assert_eq!(from_bytes::<Option<u8>>(&[2, 0]), Err(DecodeError::InvalidTag(2)));
+        assert_eq!(from_bytes::<String>(&[1, 0, 0, 0, 0xff]), Err(DecodeError::InvalidUtf8));
         assert_eq!(from_bytes::<u8>(&[1, 2]), Err(DecodeError::TrailingBytes));
         assert_eq!(from_bytes::<u32>(&[1]), Err(DecodeError::UnexpectedEnd));
     }

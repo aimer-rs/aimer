@@ -67,7 +67,11 @@ impl<T, A: Allocator> RingBuffer<T, A> {
     /// The slot that is `offset` slots into the buffer, which is less than twice its length.
     #[inline]
     fn wrap(&self, offset: usize) -> usize {
-        if offset >= self.slots.len() { offset - self.slots.len() } else { offset }
+        if offset >= self.slots.len() {
+            offset - self.slots.len()
+        } else {
+            offset
+        }
     }
 
     /// Adds `value` at the back. If it was full the front value is given back; if it holds no value
@@ -152,7 +156,11 @@ impl<T, A: Allocator> RingBuffer<T, A> {
     /// The values from the oldest to the newest.
     #[inline]
     pub fn iter(&self) -> RingIter<'_, T, A> {
-        RingIter { ring: self, front: 0, back: self.len }
+        RingIter {
+            ring: self,
+            front: 0,
+            back: self.len,
+        }
     }
 }
 
@@ -197,7 +205,11 @@ impl<T, A: Allocator> ExactSizeIterator for RingIter<'_, T, A> {}
 
 impl<T: Clone, A: Allocator + Clone> Clone for RingBuffer<T, A> {
     fn clone(&self) -> Self {
-        Self { slots: self.slots.clone(), head: self.head, len: self.len }
+        Self {
+            slots: self.slots.clone(),
+            head: self.head,
+            len: self.len,
+        }
     }
 }
 
@@ -218,19 +230,28 @@ mod tests {
     #[test]
     fn a_full_one_gives_back_the_oldest() {
         let mut ring = RingBuffer::new(3);
-        assert_eq!((ring.push_back(1), ring.push_back(2), ring.push_back(3)), (None, None, None));
+        assert_eq!(
+            (ring.push_back(1), ring.push_back(2), ring.push_back(3)),
+            (None, None, None)
+        );
         assert!(ring.is_full());
         assert_eq!(ring.push_back(4), Some(1));
         assert_eq!(ring.iter().copied().collect::<Vec<_>>(), [2, 3, 4]);
         assert_eq!(ring.iter().rev().copied().collect::<Vec<_>>(), [4, 3, 2]);
-        assert_eq!((ring.front(), ring.back(), ring.get(1), ring.get(3)), (Some(&2), Some(&4), Some(&3), None));
+        assert_eq!(
+            (ring.front(), ring.back(), ring.get(1), ring.get(3)),
+            (Some(&2), Some(&4), Some(&3), None)
+        );
     }
 
     #[test]
     fn one_of_no_capacity_keeps_nothing() {
         let mut ring = RingBuffer::new(0);
         assert_eq!(ring.push_back(1), Some(1));
-        assert_eq!((ring.len(), ring.pop_front(), ring.pop_back(), ring.front()), (0, None, None, None));
+        assert_eq!(
+            (ring.len(), ring.pop_front(), ring.pop_back(), ring.front()),
+            (0, None, None, None)
+        );
         assert!(ring.is_full() && ring.is_empty());
     }
 

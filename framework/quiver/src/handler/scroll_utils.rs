@@ -129,10 +129,7 @@ impl MomentumScroller {
         let first = self.tick_with_dt(dt);
         let follow_up = self.tick_with_dt(FOLLOW_UP_DT);
         match (first, follow_up) {
-            (Some(first), Some(follow_up)) => Some(PhysicalPosition::new(
-                first.x + follow_up.x,
-                first.y + follow_up.y,
-            )),
+            (Some(first), Some(follow_up)) => Some(PhysicalPosition::new(first.x + follow_up.x, first.y + follow_up.y)),
             (step, None) | (None, step) => step,
         }
     }
@@ -178,10 +175,7 @@ impl MomentumScroller {
         if magnitude <= self.min_velocity {
             let final_step = self.remaining;
             self.remaining = Vec2d::ZERO;
-            return Some(PhysicalPosition::new(
-                final_step.x as f64,
-                final_step.y as f64,
-            ));
+            return Some(PhysicalPosition::new(final_step.x as f64, final_step.y as f64));
         }
 
         let frame_ratio = dt.clamp(1.0 / 120.0, 1.0 / 30.0) * 60.0;
@@ -275,9 +269,7 @@ mod tests {
                     let second = former.tick_with_dt(FOLLOW_UP_DT);
                     let step = now.frame_step(dt);
 
-                    let case = format!(
-                        "friction {friction}, cap {max_velocity}, dt {dt}, remaining {remaining}"
-                    );
+                    let case = format!("friction {friction}, cap {max_velocity}, dt {dt}, remaining {remaining}");
                     assert_eq!(step, sum(first, second), "step, {case}");
                     assert_eq!(now.remaining, former.remaining, "left behind, {case}");
                 }
@@ -292,10 +284,7 @@ mod tests {
         let moved = (step.x * step.x + step.y * step.y).sqrt();
 
         assert!(moved <= 2.0 * 60.0 + 1e-9, "moved {moved}");
-        assert!(
-            moved > 60.0,
-            "the second sub-step still contributes: {moved}"
-        );
+        assert!(moved > 60.0, "the second sub-step still contributes: {moved}");
     }
 
     #[test]
@@ -454,5 +443,4 @@ mod tests {
         let first = scroller.tick().expect("distance is owed");
         assert!(-first.y < 90.0 * 0.5, "first step moved {}", -first.y);
     }
-
 }

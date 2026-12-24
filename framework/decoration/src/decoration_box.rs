@@ -6,38 +6,38 @@
 //! ([`Gradient`], [`OpacityGradient`]) live in child modules and are re-exported
 //! from here.
 
-use aimer_widget::CreatedAt;
 use aimer_cupid::utilities::{clamp_radius, clamp_radius_to_box};
+use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
 use std::cell::Cell;
 
 mod backdrop_filter;
+mod clip_shape;
 mod gradient;
 mod light_edge;
 mod magnification;
 mod opacity_gradient;
 mod sdf_shape;
-mod shape_decoration;
-mod clip_shape;
 mod shader_effect;
+mod shape_decoration;
 pub use backdrop_filter::BackdropFilter;
+pub use clip_shape::ClipShape;
 pub use gradient::Gradient;
 pub use light_edge::LightEdge;
 pub use magnification::{Magnification, MagnificationStyle};
-pub use clip_shape::ClipShape;
 pub use opacity_gradient::OpacityGradient;
 pub use sdf_shape::SdfShapeDecoration;
-pub use shape_decoration::ShapeDecoration;
 pub use shader_effect::ShaderEffectDecoration;
+pub use shape_decoration::ShapeDecoration;
 
-use crate::{BoxDecoration, Decoration};
+use crate::{BoxDecoration, Decoration, narrowed_clip_radii};
 use aimer_attribute::{ResolvedSize, Size, Vec2d};
 use aimer_canvas::Canvas;
 use aimer_cupid::draw_cmd::Rect;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement,
-    Rebuildable, RequiredChild, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, RequiredChild,
+    VisitorElement, Widget,
 };
 
 /// Paints one child's background while preserving its layout and interaction.
@@ -129,8 +129,7 @@ impl<D: Decoration + 'static, W: Widget> Widget for DecorationBox<D, W> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        decoration_element(self.decoration, self.child, ctx, "DecorationBox")
-        .created_at(self.created_at)
+        decoration_element(self.decoration, self.child, ctx, "DecorationBox").created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -151,24 +150,17 @@ pub(crate) fn declared_corner_radii(canvas: &Canvas, max: f32) -> [f32; 4] {
 /// [`declared_corner_radii`] bounded to what a box of `size` can show.
 #[inline]
 pub(crate) fn fitted_corner_radii(canvas: &Canvas, size: ResolvedSize) -> [f32; 4] {
-    canvas.corner_radii().map(|radius| clamp_radius_to_box(radius, size.width, size.height))
+    canvas
+        .corner_radii()
+        .map(|radius| clamp_radius_to_box(radius, size.width, size.height))
 }
 
 /// Returns `decoration`'s declared outsets with nonfinite and negative values
 /// treated as zero.
-pub(crate) fn sanitized_outsets<D: Decoration + ?Sized>(
-    decoration: &D,
-    geometry: PaintGeometry,
-) -> [f32; 4] {
+pub(crate) fn sanitized_outsets<D: Decoration + ?Sized>(decoration: &D, geometry: PaintGeometry) -> [f32; 4] {
     decoration
         .paint_outsets(geometry.size, geometry.device_scale)
-        .map(|outset| {
-            if outset.is_finite() {
-                outset.max(0.0)
-            } else {
-                0.0
-            }
-        })
+        .map(|outset| if outset.is_finite() { outset.max(0.0) } else { 0.0 })
 }
 
 pub(super) fn decoration_element<D: Decoration + 'static, W: Widget>(
@@ -256,15 +248,8 @@ impl PaintGeometry {
 
 impl<D: Decoration> RawDecorationBox<D> {
     #[inline]
-    fn with_child_paint_context<R>(
-        &self,
-        ctx: &BuildContext,
-        callback: impl FnOnce(&BuildContext) -> R,
-    ) -> R {
-        let background = aimer_canvas::composite_background(
-            self.decoration.background_color(),
-            ctx.paint_background(),
-        );
+    fn with_child_paint_context<R>(&self, ctx: &BuildContext, callback: impl FnOnce(&BuildContext) -> R) -> R {
+        let background = aimer_canvas::composite_background(self.decoration.background_color(), ctx.paint_background());
         if background == ctx.paint_background() {
             return callback(ctx);
         }
@@ -285,8 +270,7 @@ impl<D: Decoration> RawDecorationBox<D> {
             return None;
         }
         let geometry = self.paint_geometry(ctx)?;
-        self.decoration
-            .child_clip_radius(geometry.size, geometry.device_scale)
+        self.decoration.child_clip_radius(geometry.size, geometry.device_scale)
     }
 
     fn paint_outsets(&self, geometry: PaintGeometry) -> [f32; 4] {
@@ -366,11 +350,7 @@ impl<D: Decoration> Drawable for RawDecorationBox<D> {
         )
     }
 
-    fn child_geometry(
-        &self,
-        ctx: &BuildContext,
-        child: &dyn Element,
-    ) -> Option<(Rect, Option<Rect>)> {
+    fn child_geometry(&self, ctx: &BuildContext, child: &dyn Element) -> Option<(Rect, Option<Rect>)> {
         if !std::ptr::eq(child, self.child.as_ref()) || self.round_clip(ctx).is_none() {
             return None;
         }
@@ -380,12 +360,7 @@ impl<D: Decoration> Drawable for RawDecorationBox<D> {
         let size = child
             .paint_bounds(&child_ctx)
             .unwrap_or_else(|| child.content_size(&child_ctx));
-        let bounds = Rect::new(
-            position.x,
-            position.y,
-            size.width,
-            size.height,
-        );
+        let bounds = Rect::new(position.x, position.y, size.width, size.height);
         if !(bounds.x.is_finite()
             && bounds.y.is_finite()
             && bounds.width.is_finite()
@@ -413,14 +388,22 @@ impl<D: Decoration> Drawable for RawDecorationBox<D> {
         if !std::ptr::eq(child, self.child.as_ref()) {
             return [0.0; 4];
         }
-        self.round_clip(ctx).unwrap_or([0.0; 4])
+        let Some(radii) = self.round_clip(ctx) else {
+            return [0.0; 4];
+        };
+        // A clip of its own that the child has narrows this one, and may leave its corners behind.
+        let (Some((_, Some(clip))), Some(geometry)) = (self.child_geometry(ctx, child), self.paint_geometry(ctx))
+        else {
+            return radii;
+        };
+        narrowed_clip_radii(
+            Rect::new(0.0, 0.0, geometry.size.width, geometry.size.height),
+            clip,
+            radii,
+        )
     }
 
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, child: &dyn Element) -> Option<BuildContext<'a>> {
         // Paint bounds can be larger than content size, but must never feed
         // back into the child's constraints or parent size.
         std::ptr::eq(child, self.child.as_ref()).then(|| {
@@ -446,7 +429,6 @@ impl<D: Decoration> VisitorElement for RawDecorationBox<D> {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     #[inline]
     fn structural_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {

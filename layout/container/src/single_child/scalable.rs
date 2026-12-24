@@ -1,12 +1,10 @@
-use aimer_widget::CreatedAt;
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::ResolvedSize;
 use aimer_macro::{EventElement, Rebuildable};
+use aimer_widget::CreatedAt;
 use aimer_widget::base::BuildContext;
+use aimer_widget::{AnyElement, AnyWidget, Drawable, Element, LayoutElement, RequiredChild, VisitorElement, Widget};
 use aimer_widget::{ContentHash, ContentHasher};
-use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, LayoutElement, RequiredChild, VisitorElement, Widget,
-};
 
 /// Scales a child's rendering without changing its layout size.
 ///
@@ -89,11 +87,7 @@ impl<W: Widget + 'static> Widget for Scalable<W> {
 
 #[inline]
 fn normalized_scale(scale: f32) -> f32 {
-    if scale.is_finite() && scale > 0.0 {
-        scale
-    } else {
-        1.0
-    }
+    if scale.is_finite() && scale > 0.0 { scale } else { 1.0 }
 }
 
 #[derive(EventElement, Rebuildable)]
@@ -147,10 +141,7 @@ impl Drawable for RawScalable {
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.device_scale.is_finite()
-            && ctx.device_scale > 0.0
-            && self.scale.is_finite()
-            && self.scale > 0.0
+        ctx.device_scale.is_finite() && ctx.device_scale > 0.0 && self.scale.is_finite() && self.scale > 0.0
     }
 
     fn paint(&self, ctx: &BuildContext) {
@@ -160,7 +151,9 @@ impl Drawable for RawScalable {
     fn sync_paint_state(&self, ctx: &BuildContext) -> bool {
         let offset = self.scale_offset(ctx);
         let position = self.child.pos().unwrap_or_default();
-        let [left, top, _, _] = self.child.paint_outsets(ctx)
+        let [left, top, _, _] = self
+            .child
+            .paint_outsets(ctx)
             .filter(|outsets| outsets.iter().all(|outset| outset.is_finite() && *outset >= 0.0))
             .unwrap_or([0.0; 4]);
         let factor = 1.0 - self.scale;
@@ -173,11 +166,7 @@ impl Drawable for RawScalable {
             return false;
         }
         self.sync_child_geometry(ctx, offset);
-        ctx.set_local_v2_clip_escape(true) && ctx.set_local_v2_child_presentation_at(
-            0,
-            transform,
-            1.0,
-        )
+        ctx.set_local_v2_clip_escape(true) && ctx.set_local_v2_child_presentation_at(0, transform, 1.0)
     }
 
     fn child_context_at<'a>(
@@ -186,8 +175,7 @@ impl Drawable for RawScalable {
         child: &dyn Element,
         child_index: usize,
     ) -> Option<BuildContext<'a>> {
-        (child_index == 0 && std::ptr::eq(child, self.child.as_ref()))
-            .then(|| self.child_context(ctx))
+        (child_index == 0 && std::ptr::eq(child, self.child.as_ref())).then(|| self.child_context(ctx))
     }
 
     fn child_geometry_at(
@@ -195,10 +183,7 @@ impl Drawable for RawScalable {
         ctx: &BuildContext,
         child: &dyn Element,
         child_index: usize,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         if child_index != 0 || !std::ptr::eq(child, self.child.as_ref()) {
             return None;
         }
@@ -208,12 +193,7 @@ impl Drawable for RawScalable {
             .unwrap_or_else(|| child.content_size(&child_ctx));
         let position = child.pos().unwrap_or_default();
         Some((
-            aimer_cupid::draw_cmd::Rect::new(
-                position.x,
-                position.y,
-                size.width,
-                size.height,
-            ),
+            aimer_cupid::draw_cmd::Rect::new(position.x, position.y, size.width, size.height),
             child.retained_clip(&child_ctx),
         ))
     }
@@ -257,4 +237,3 @@ impl Element for RawScalable {
 
 #[cfg(test)]
 mod tests;
-

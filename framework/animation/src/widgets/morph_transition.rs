@@ -1,7 +1,7 @@
 use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
-use std::hash::Hash;
 use std::cell::{Cell, UnsafeCell};
+use std::hash::Hash;
 use std::marker::PhantomData;
 use std::panic::Location;
 use std::time::Duration;
@@ -12,9 +12,8 @@ use aimer_canvas::MorphParams;
 use aimer_events::element::ElementEvent;
 use aimer_widget::base::*;
 use aimer_widget::{
-    AnyElement, ChildBuilder, Drawable, Element, EventElement, EventResult, Key, LayoutElement,
-    Rebuildable, State, StateView, StateUpdater, StatefulElement, StatelessElement,
-    VisitorElement, Widget,
+    AnyElement, ChildBuilder, Drawable, Element, EventElement, EventResult, Key, LayoutElement, Rebuildable, State,
+    StateUpdater, StateView, StatefulElement, StatelessElement, VisitorElement, Widget,
 };
 
 pub use aimer_canvas::MorphStyle;
@@ -376,16 +375,8 @@ impl<T: Widget + 'static> State<MorphTransition<T>> for MorphTransitionState<T> 
         MorphTransitionFrame {
             current_child: this.current_child.clone(),
             current_child_key: this.child_key.clone(),
-            old_child: if morphing {
-                this.old_child.clone()
-            } else {
-                None
-            },
-            old_child_key: if morphing {
-                this.old_child_key.clone()
-            } else {
-                None
-            },
+            old_child: if morphing { this.old_child.clone() } else { None },
+            old_child_key: if morphing { this.old_child_key.clone() } else { None },
             look: this.look,
             controller: this.controller.clone(),
         }
@@ -501,8 +492,7 @@ unsafe impl Sync for MorphTransitionElement {}
 impl MorphTransitionElement {
     /// The marker this node should hold now, or `None` while it is idle.
     fn marker(&self) -> Option<MorphParams> {
-        (self.morph_state.get() == MorphState::Morphing)
-            .then(|| self.look.params(self.progress.get()))
+        (self.morph_state.get() == MorphState::Morphing).then(|| self.look.params(self.progress.get()))
     }
 
     fn signature(params: &MorphParams) -> MarkerSignature {
@@ -623,7 +613,6 @@ impl VisitorElement for MorphTransitionElement {
         }
     }
 
-
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         unsafe {
             if let Some(child) = self.current_child.get() {
@@ -701,11 +690,7 @@ impl LayoutElement for MorphTransitionElement {
     }
 
     fn get_size_from_child(&self) -> Option<Size> {
-        unsafe {
-            self.current_child
-                .get()
-                .and_then(|c| c.get_size_from_child())
-        }
+        unsafe { self.current_child.get().and_then(|c| c.get_size_from_child()) }
     }
 
     fn invalidate_layout(&self) {
@@ -719,9 +704,9 @@ impl LayoutElement for MorphTransitionElement {
 
 #[cfg(test)]
 mod tests {
-    use aimer_widget::CreateState;
     use super::*;
     use crate::primitives::curve::curves;
+    use aimer_widget::CreateState;
 
     struct TestWidget(&'static str);
 
@@ -765,14 +750,10 @@ mod tests {
     #[test]
     fn a_new_look_applies_without_starting_a_morph() {
         let mut current = state("card");
-        let restyled = MorphTransition::new(
-            Duration::from_millis(100),
-            curves::LINEAR,
-            TestWidget("card"),
-        )
-        .style(MorphStyle::Liquid)
-        .amplitude(0.2)
-        .create_state::<MorphTransitionState<_>>();
+        let restyled = MorphTransition::new(Duration::from_millis(100), curves::LINEAR, TestWidget("card"))
+            .style(MorphStyle::Liquid)
+            .amplitude(0.2)
+            .create_state::<MorphTransitionState<_>>();
 
         current.adopt_config_from(restyled);
 
@@ -784,19 +765,15 @@ mod tests {
 
     #[test]
     fn the_look_maps_onto_the_shader_parameters() {
-        let look = MorphTransition::new(
-            Duration::from_millis(100),
-            curves::LINEAR,
-            TestWidget("card"),
-        )
-        .style(MorphStyle::Wipe)
-        .direction(0.0, 1.0)
-        .softness(0.5)
-        .amplitude(0.1)
-        .frequency(9.0)
-        .seed(3.0)
-        .blur(4.0)
-        .look;
+        let look = MorphTransition::new(Duration::from_millis(100), curves::LINEAR, TestWidget("card"))
+            .style(MorphStyle::Wipe)
+            .direction(0.0, 1.0)
+            .softness(0.5)
+            .amplitude(0.1)
+            .frequency(9.0)
+            .seed(3.0)
+            .blur(4.0)
+            .look;
 
         let params = look.params(0.4);
 

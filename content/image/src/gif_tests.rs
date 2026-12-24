@@ -53,9 +53,7 @@ fn indices(frames: &[DecodedFrame]) -> Vec<usize> {
 }
 
 fn player(bytes: &Arc<[u8]>, controller: &GifController, loops: GifLoops) -> GifPlayer {
-    let options = GifOptions::new()
-        .controller(controller.clone())
-        .loops(loops);
+    let options = GifOptions::new().controller(controller.clone()).loops(loops);
     GifPlayer::new(
         Arc::clone(bytes),
         &options,
@@ -97,10 +95,7 @@ fn frames_arrive_in_order_with_their_delays() {
     let frames = drain(&mut source);
 
     assert_eq!(indices(&frames), [0, 1, 2]);
-    assert_eq!(
-        frames.iter().map(dominant).collect::<Vec<_>>(),
-        [0, 1, 2]
-    );
+    assert_eq!(frames.iter().map(dominant).collect::<Vec<_>>(), [0, 1, 2]);
     assert_eq!(
         frames.iter().map(|frame| frame.delay).collect::<Vec<_>>(),
         [
@@ -202,8 +197,8 @@ fn a_loaded_gif_keeps_its_bytes_for_playback_and_a_still_image_does_not() {
     RgbaImage::from_pixel(2, 2, Rgba(RED))
         .write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png)
         .expect("png encodes");
-    let still = crate::load::load_blocking(&ImageSource::memory(png), Target::UNBOUNDED, u32::MAX)
-        .expect("png decodes");
+    let still =
+        crate::load::load_blocking(&ImageSource::memory(png), Target::UNBOUNDED, u32::MAX).expect("png decodes");
     assert!(still.animation.is_none());
 }
 
@@ -211,10 +206,7 @@ fn a_loaded_gif_keeps_its_bytes_for_playback_and_a_still_image_does_not() {
 fn zero_and_tiny_delays_become_the_browser_default() {
     assert_eq!(effective_delay(Duration::ZERO), DEFAULT_FRAME_DELAY);
     assert_eq!(effective_delay(Duration::from_millis(10)), DEFAULT_FRAME_DELAY);
-    assert_eq!(
-        effective_delay(Duration::from_millis(20)),
-        Duration::from_millis(20)
-    );
+    assert_eq!(effective_delay(Duration::from_millis(20)), Duration::from_millis(20));
 }
 
 #[test]
@@ -472,8 +464,7 @@ fn clones_of_a_controller_share_state() {
 fn the_decoder_thread_delivers_every_frame_and_then_ends() {
     let bytes = rgb_gif(Repeat::Infinite);
     let state = Arc::new(ControllerState::new(true));
-    let Some(Feed::Thread(receiver)) = spawn_feed(bytes, GifLoops::ONCE, u32::MAX, state, 0)
-    else {
+    let Some(Feed::Thread(receiver)) = spawn_feed(bytes, GifLoops::ONCE, u32::MAX, state, 0) else {
         panic!("the decoder thread starts");
     };
 
@@ -491,13 +482,7 @@ fn the_decoder_thread_stops_decoding_ahead_of_a_full_window() {
     let frames: Vec<_> = (0..FRAME_WINDOW + 4).map(|_| (RED, 100)).collect();
     let bytes = gif(&frames, Repeat::Infinite);
     let state = Arc::new(ControllerState::new(true));
-    let Some(Feed::Thread(receiver)) = spawn_feed(
-        bytes,
-        GifLoops::Infinite,
-        u32::MAX,
-        Arc::clone(&state),
-        0,
-    ) else {
+    let Some(Feed::Thread(receiver)) = spawn_feed(bytes, GifLoops::Infinite, u32::MAX, Arc::clone(&state), 0) else {
         panic!("the decoder thread starts");
     };
 
@@ -519,13 +504,7 @@ fn the_decoder_thread_stops_decoding_ahead_of_a_full_window() {
 fn dropping_the_feed_lets_the_decoder_thread_end() {
     let bytes = rgb_gif(Repeat::Infinite);
     let state = Arc::new(ControllerState::new(true));
-    let feed = spawn_feed(
-        bytes,
-        GifLoops::Infinite,
-        u32::MAX,
-        Arc::clone(&state),
-        0,
-    );
+    let feed = spawn_feed(bytes, GifLoops::Infinite, u32::MAX, Arc::clone(&state), 0);
     // The thread holds one clone of the state; it ends, and releases it, once
     // the receiver is gone and its blocked send fails.
     assert!(Arc::strong_count(&state) >= 2);

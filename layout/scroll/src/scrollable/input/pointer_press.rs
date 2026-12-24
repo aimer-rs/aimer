@@ -29,9 +29,11 @@ impl<E: Element> RawScrollableContainer<E> {
         if let Some(prev_id) = self.ctrl.active_touch_id.get()
             && prev_id != pointer.id
         {
-            let stale = self.ctrl.last_event_time.get().is_none_or(|t| {
-                AnimInstant::now().duration_since(t).as_millis() > STALE_TOUCH_THRESHOLD_MS
-            });
+            let stale = self
+                .ctrl
+                .last_event_time
+                .get()
+                .is_none_or(|t| AnimInstant::now().duration_since(t).as_millis() > STALE_TOUCH_THRESHOLD_MS);
             if stale {
                 // info!("[scroll] DOWN stale touch cleared prev_id={}", prev_id);
                 self.ctrl.active_touch_id.set(None);
@@ -47,8 +49,7 @@ impl<E: Element> RawScrollableContainer<E> {
         // A touch contact or mouse scrollbar interaction takes over from
         // any wheel/trackpad gesture, so it must not inherit that
         // gesture's recovery state nor be judged by its input source.
-        self.ctrl
-            .set_overscroll_source(drag_overscroll_source(pointer.source));
+        self.ctrl.set_overscroll_source(drag_overscroll_source(pointer.source));
         self.ctrl.release_overscroll_recovery();
         self.ctrl.begin_device_contact(false);
         self.ctrl.reset_overscroll_peak();
@@ -56,9 +57,7 @@ impl<E: Element> RawScrollableContainer<E> {
 
         // Whatever grab the last finger had is over.
         self.ctrl.end_thumb_grab();
-        let on_thumb = self
-            .ctrl
-            .thumb_at(*p, pointer.source != PointerSource::Mouse);
+        let on_thumb = self.ctrl.thumb_at(*p, pointer.source != PointerSource::Mouse);
         // thumb_log!(
         //     "press id={} at ({:.1}, {:.1}) bar opacity {:.2} (needed to take the thumb: {:.2}) thumb v={:?} h={:?} -> {}",
         //     pointer.id,

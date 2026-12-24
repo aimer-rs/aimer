@@ -3,18 +3,18 @@ use std::rc::Rc;
 
 use super::controller::*;
 use super::scroll_controller::ScrollController;
-use aimer_animation::Curve;
-use aimer_attribute::position::Vec2d;
-use aimer_attribute::size::ResolvedSize;
-use aimer_utils::AnimInstant;
-use aimer_utils::callback::Callback;
 use crate::scrollable::constants::*;
 use crate::scrollable::overscroll_source::{OverscrollSource, OverscrollSources};
 use crate::scrollable::scroll_behavior::ScrollBehavior;
 use crate::scrollable::{ScrollAxis, ScrollBarPlacement};
+use aimer_animation::Curve;
+use aimer_animation::curves;
+use aimer_attribute::position::Vec2d;
+use aimer_attribute::size::ResolvedSize;
+use aimer_utils::AnimInstant;
+use aimer_utils::callback::Callback;
 use std::cell::RefCell;
 use std::time::Duration;
-use aimer_animation::curves;
 
 fn ctrl_with_offset(offset: Vec2d) -> ScrollState {
     ScrollState::for_test_at(offset)
@@ -91,11 +91,7 @@ fn adopt_scroll_state_preserves_offset() {
     prev.cached_content_size_valid.set(true);
 
     let fresh = ctrl_with_offset(Vec2d { x: 0.0, y: 0.0 });
-    assert_eq!(
-        fresh.scroll_offset.get().y,
-        0.0,
-        "fresh element starts at the top"
-    );
+    assert_eq!(fresh.scroll_offset.get().y, 0.0, "fresh element starts at the top");
 
     fresh.adopt_scroll_state(&prev);
 
@@ -139,10 +135,7 @@ fn overscroll_recovery_waits_during_the_initial_grace_period() {
 
     let (offset, needs_redraw) = ctrl.update_momentum(ctrl.scroll_offset.get());
 
-    assert_eq!(
-        offset.y, 40.0,
-        "the first overscroll frame keeps its complete stretch"
-    );
+    assert_eq!(offset.y, 40.0, "the first overscroll frame keeps its complete stretch");
     assert!(
         needs_redraw,
         "a held stretch keeps frames coming so recovery can start on its own"
@@ -156,8 +149,7 @@ fn direct_manipulation_holds_overscroll_past_the_grace_period() {
     ctrl.hold_overscroll_recovery_at(held_at);
     ctrl.hold_overscroll_for_direct_manipulation();
 
-    let well_past_grace =
-        held_at + Duration::from_millis(OVERSCROLL_HOLD_IDLE_MS as u64 + 1_000);
+    let well_past_grace = held_at + Duration::from_millis(OVERSCROLL_HOLD_IDLE_MS as u64 + 1_000);
 
     assert!(ctrl.overscroll_recovery_held_at(well_past_grace));
     ctrl.release_overscroll_recovery();
@@ -260,10 +252,7 @@ fn outward_resistance_grows_with_the_stretch() {
     ctrl.scroll_offset.set(Vec2d { x: 0.0, y: 1.0 });
     let near_edge = ctrl.resisted_overscroll_delta(Vec2d { x: 0.0, y: 30.0 }).y;
 
-    ctrl.scroll_offset.set(Vec2d {
-        x: 0.0,
-        y: limit * 0.5,
-    });
+    ctrl.scroll_offset.set(Vec2d { x: 0.0, y: limit * 0.5 });
     let half_way = ctrl.resisted_overscroll_delta(Vec2d { x: 0.0, y: 30.0 }).y;
 
     ctrl.scroll_offset.set(Vec2d { x: 0.0, y: limit });
@@ -549,10 +538,7 @@ fn controller_reattach_preserves_in_flight_scroll_state() {
     assert!(rebuilt.session.active.get());
 
     let (_, needs_redraw) = rebuilt.update_momentum(rebuilt.scroll_offset.get());
-    assert!(
-        needs_redraw,
-        "the rebuilt engine continues the remaining fling"
-    );
+    assert!(needs_redraw, "the rebuilt engine continues the remaining fling");
 }
 
 #[test]
@@ -749,10 +735,7 @@ fn wheel_delta_moves_non_bouncy_from_midrange() {
 
     // Scroll further down (offset grows more negative).
     let next = c.apply_wheel_delta(Vec2d { x: 0.0, y: -100.0 }, Vec2d { x: 0.0, y: -20.0 });
-    assert_eq!(
-        next.y, -120.0,
-        "wheel delta must move an in-range non-bouncy offset"
-    );
+    assert_eq!(next.y, -120.0, "wheel delta must move an in-range non-bouncy offset");
 
     // Scroll back up.
     let up = c.apply_wheel_delta(Vec2d { x: 0.0, y: -100.0 }, Vec2d { x: 0.0, y: 15.0 });
@@ -769,10 +752,7 @@ fn wheel_delta_clamps_non_bouncy_at_boundary() {
 
     // Overshoot the bottom edge (-1000): must clamp, not exceed.
     let next = c.apply_wheel_delta(Vec2d { x: 0.0, y: -990.0 }, Vec2d { x: 0.0, y: -50.0 });
-    assert_eq!(
-        next.y, -1000.0,
-        "non-bouncy offset clamps at the bottom edge"
-    );
+    assert_eq!(next.y, -1000.0, "non-bouncy offset clamps at the bottom edge");
 
     // Overshoot the top edge (0): must clamp to 0.
     let top = c.apply_wheel_delta(Vec2d { x: 0.0, y: -10.0 }, Vec2d { x: 0.0, y: 40.0 });
@@ -789,10 +769,7 @@ fn wheel_delta_allows_overscroll_when_bouncy() {
 
     // Overscroll past the top edge (0) is preserved, not clamped.
     let next = c.apply_wheel_delta(Vec2d { x: 0.0, y: 0.0 }, Vec2d { x: 0.0, y: 30.0 });
-    assert_eq!(
-        next.y, 30.0,
-        "bouncy offset keeps the overscroll for the rubber-band"
-    );
+    assert_eq!(next.y, 30.0, "bouncy offset keeps the overscroll for the rubber-band");
 
     // A normal in-range scroll still moves.
     let down = c.apply_wheel_delta(Vec2d { x: 0.0, y: 0.0 }, Vec2d { x: 0.0, y: -30.0 });
@@ -827,16 +804,8 @@ fn controller_jump_to_converts_and_reads_back() {
     let (ctrl, state) = attached(1000.0);
 
     ctrl.jump_to(Vec2d { x: 0.0, y: 120.0 });
-    assert_eq!(
-        state.scroll_offset.get().y,
-        -120.0,
-        "internal offset is negated"
-    );
-    assert_eq!(
-        ctrl.offset().y,
-        120.0,
-        "public offset reads back the logical position"
-    );
+    assert_eq!(state.scroll_offset.get().y, -120.0, "internal offset is negated");
+    assert_eq!(ctrl.offset().y, 120.0, "public offset reads back the logical position");
 }
 
 // `jump_to` clamps to the valid range (never past the bottom edge).
@@ -844,11 +813,7 @@ fn controller_jump_to_converts_and_reads_back() {
 fn controller_jump_to_clamps_to_range() {
     let (ctrl, _state) = attached(1000.0);
     ctrl.jump_to(Vec2d { x: 0.0, y: 5000.0 });
-    assert_eq!(
-        ctrl.offset().y,
-        1000.0,
-        "over-scroll target clamps to max extent"
-    );
+    assert_eq!(ctrl.offset().y, 1000.0, "over-scroll target clamps to max extent");
 }
 
 // A position requested before the controller is attached is remembered and
@@ -862,11 +827,7 @@ fn controller_jump_to_before_attach_is_pending_then_applied() {
 
     let state = Rc::new(ctrl_with_offset(Vec2d { x: 0.0, y: 0.0 }));
     ctrl.attach(state.clone());
-    assert_eq!(
-        state.scroll_offset.get().y,
-        -75.0,
-        "pending position applied on attach"
-    );
+    assert_eq!(state.scroll_offset.get().y, -75.0, "pending position applied on attach");
 }
 
 // `max_extent` reports the scrollable range in logical pixels.
@@ -882,11 +843,7 @@ fn controller_max_extent_reports_logical() {
 fn controller_animate_to_arms_curve_driven_fling() {
     let (ctrl, state) = attached(1000.0);
 
-    ctrl.animate_to(
-        Vec2d { x: 0.0, y: 200.0 },
-        Duration::from_millis(300),
-        curves::LINEAR,
-    );
+    ctrl.animate_to(Vec2d { x: 0.0, y: 200.0 }, Duration::from_millis(300), curves::LINEAR);
 
     assert!(
         state.fling.start_time.get().is_some(),
@@ -915,10 +872,7 @@ fn controller_animate_to_zero_duration_jumps_immediately() {
     let (ctrl, state) = attached(1000.0);
     ctrl.animate_to(Vec2d { x: 0.0, y: 300.0 }, Duration::ZERO, curves::EASE_IN_OUT);
     assert_eq!(ctrl.offset().y, 300.0);
-    assert!(
-        state.fling.start_time.get().is_none(),
-        "no fling is left running"
-    );
+    assert!(state.fling.start_time.get().is_none(), "no fling is left running");
 }
 
 // Once the animation's duration has elapsed, the draw-phase `update_momentum`
@@ -926,15 +880,12 @@ fn controller_animate_to_zero_duration_jumps_immediately() {
 #[test]
 fn controller_animate_to_reaches_target_after_duration() {
     let (ctrl, state) = attached(1000.0);
-    ctrl.animate_to(
-        Vec2d { x: 0.0, y: 250.0 },
-        Duration::from_millis(300),
-        curves::LINEAR,
-    );
+    ctrl.animate_to(Vec2d { x: 0.0, y: 250.0 }, Duration::from_millis(300), curves::LINEAR);
 
     // Pretend the whole duration has already passed.
     state
-        .fling.start_time
+        .fling
+        .start_time
         .set(Some(AnimInstant::now() - Duration::from_millis(400)));
     let (offset, _redraw) = state.update_momentum(state.scroll_offset.get());
 
@@ -1004,20 +955,12 @@ fn scroll_callbacks_are_edge_triggered() {
 
     state.begin_scroll();
     state.begin_scroll(); // already scrolling → ignored
-    assert_eq!(
-        starts.borrow().len(),
-        1,
-        "start fires once on the idle→scrolling edge"
-    );
+    assert_eq!(starts.borrow().len(), 1, "start fires once on the idle→scrolling edge");
     assert_eq!(ends.borrow().len(), 0, "end has not fired yet");
 
     state.end_scroll();
     state.end_scroll(); // already idle → ignored
-    assert_eq!(
-        ends.borrow().len(),
-        1,
-        "end fires once on the scrolling→idle edge"
-    );
+    assert_eq!(ends.borrow().len(), 1, "end fires once on the scrolling→idle edge");
 
     // A brand-new session fires start again.
     state.begin_scroll();
@@ -1068,17 +1011,9 @@ fn animate_to_fires_start_but_not_end_until_settled() {
     ctrl.on_scroll_start(start_cb);
     ctrl.on_scroll_end(end_cb);
 
-    ctrl.animate_to(
-        Vec2d { x: 0.0, y: 200.0 },
-        Duration::from_millis(300),
-        curves::LINEAR,
-    );
+    ctrl.animate_to(Vec2d { x: 0.0, y: 200.0 }, Duration::from_millis(300), curves::LINEAR);
     assert_eq!(starts.borrow().len(), 1, "animation fires start when armed");
-    assert_eq!(
-        ends.borrow().len(),
-        0,
-        "end waits for the animation to settle"
-    );
+    assert_eq!(ends.borrow().len(), 0, "end waits for the animation to settle");
 
     // Simulate the draw loop reporting the motion as fully settled.
     state.end_scroll();
@@ -1160,11 +1095,7 @@ fn on_scroll_is_level_triggered_after_baseline() {
     // Another distinct move fires again (fires per frame, not per session).
     state.scroll_offset.set(Vec2d { x: 0.0, y: -90.0 });
     state.notify_scroll();
-    assert_eq!(
-        log.borrow().len(),
-        2,
-        "each frame with movement fires again"
-    );
+    assert_eq!(log.borrow().len(), 2, "each frame with movement fires again");
     assert_eq!(log.borrow()[1].y, 90.0);
 }
 
@@ -1204,11 +1135,7 @@ fn on_scroll_fires_after_jump_on_next_frame() {
     ctrl.jump_to(Vec2d { x: 0.0, y: 150.0 });
     // The draw loop calls `notify_scroll` once per frame; simulate that.
     state.notify_scroll();
-    assert_eq!(
-        log.borrow().len(),
-        1,
-        "the jump is reported on the next frame"
-    );
+    assert_eq!(log.borrow().len(), 1, "the jump is reported on the next frame");
     assert_eq!(log.borrow()[0].y, 150.0);
 }
 

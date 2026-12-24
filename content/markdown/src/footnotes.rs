@@ -108,16 +108,26 @@ pub(crate) fn mark(document: &mut Document, identifier: &str, side: FootnoteSide
 fn mark_note(blocks: &mut [Block], identifier: &str, emphasis: &Emphasis) {
     for block in blocks {
         match block {
-            Block::FootnoteDefinition { identifier: name, blocks, .. } if name.as_ref() == identifier => {
+            Block::FootnoteDefinition {
+                identifier: name,
+                blocks,
+                ..
+            } if name.as_ref() == identifier => {
                 for_each_run(blocks, &mut |run| {
                     let words = std::mem::take(run);
-                    run.push(Inline::Highlight { emphasis: emphasis.clone(), tag: None, content: words });
+                    run.push(Inline::Highlight {
+                        emphasis: emphasis.clone(),
+                        tag: None,
+                        content: words,
+                    });
                 });
             }
             Block::Blockquote(blocks) | Block::Aligned { blocks, .. } | Block::Details { blocks, .. } => {
                 mark_note(blocks, identifier, emphasis);
             }
-            Block::List { items, .. } => items.iter_mut().for_each(|item| mark_note(&mut item.blocks, identifier, emphasis)),
+            Block::List { items, .. } => items
+                .iter_mut()
+                .for_each(|item| mark_note(&mut item.blocks, identifier, emphasis)),
             _ => {}
         }
     }
@@ -129,7 +139,11 @@ fn mark_first_reference(run: &mut [Inline], identifier: &str, emphasis: &Emphasi
         match inline {
             Inline::FootnoteReference { identifier: name, .. } if name.as_ref() == identifier => {
                 let reference = std::mem::replace(inline, Inline::SoftBreak);
-                *inline = Inline::Highlight { emphasis: emphasis.clone(), tag: None, content: vec![reference] };
+                *inline = Inline::Highlight {
+                    emphasis: emphasis.clone(),
+                    tag: None,
+                    content: vec![reference],
+                };
                 return true;
             }
             Inline::Emphasis(content)
@@ -159,7 +173,9 @@ fn tag_references(inline: &mut Inline, scope: u64, seen: &mut HashSet<ShareRef<s
         | Inline::Delete(content)
         | Inline::Link { content, .. }
         | Inline::Highlight { content, .. } => {
-            content.iter_mut().for_each(|inline| tag_references(inline, scope, seen));
+            content
+                .iter_mut()
+                .for_each(|inline| tag_references(inline, scope, seen));
         }
         _ => {}
     }
@@ -168,7 +184,12 @@ fn tag_references(inline: &mut Inline, scope: u64, seen: &mut HashSet<ShareRef<s
 fn tag_notes(blocks: &mut [Block], scope: u64, referred_to: &HashSet<ShareRef<str>>) {
     for block in blocks {
         match block {
-            Block::FootnoteDefinition { identifier, blocks, tag, returns } => {
+            Block::FootnoteDefinition {
+                identifier,
+                blocks,
+                tag,
+                returns,
+            } => {
                 *tag = Some(footnote_tag(scope, identifier, FootnoteSide::Note));
                 *returns = referred_to.contains(identifier);
                 tag_notes(blocks, scope, referred_to);
@@ -177,7 +198,9 @@ fn tag_notes(blocks: &mut [Block], scope: u64, referred_to: &HashSet<ShareRef<st
                 tag_notes(blocks, scope, referred_to);
             }
             Block::List { items, .. } => {
-                items.iter_mut().for_each(|item| tag_notes(&mut item.blocks, scope, referred_to));
+                items
+                    .iter_mut()
+                    .for_each(|item| tag_notes(&mut item.blocks, scope, referred_to));
             }
             _ => {}
         }
@@ -190,9 +213,9 @@ fn for_each_run(blocks: &mut [Block], visit: &mut dyn FnMut(&mut Vec<Inline>)) {
     for block in blocks {
         match block {
             Block::Heading { content, .. } | Block::Paragraph(content) => visit(content),
-            Block::Blockquote(blocks)
-            | Block::FootnoteDefinition { blocks, .. }
-            | Block::Aligned { blocks, .. } => for_each_run(blocks, visit),
+            Block::Blockquote(blocks) | Block::FootnoteDefinition { blocks, .. } | Block::Aligned { blocks, .. } => {
+                for_each_run(blocks, visit)
+            }
             Block::Details { summary, blocks, .. } => {
                 visit(summary);
                 for_each_run(blocks, visit);
@@ -235,7 +258,12 @@ mod tests {
 
         assert_eq!(
             reference_tags(&mut document),
-            [("a".to_owned(), true), ("b".to_owned(), true), ("a".to_owned(), false), ("a".to_owned(), false)]
+            [
+                ("a".to_owned(), true),
+                ("b".to_owned(), true),
+                ("a".to_owned(), false),
+                ("a".to_owned(), false)
+            ]
         );
     }
 
@@ -248,7 +276,12 @@ mod tests {
             .blocks
             .iter()
             .filter_map(|block| match block {
-                Block::FootnoteDefinition { identifier, tag, returns, .. } => Some((identifier.to_string(), tag.clone(), *returns)),
+                Block::FootnoteDefinition {
+                    identifier,
+                    tag,
+                    returns,
+                    ..
+                } => Some((identifier.to_string(), tag.clone(), *returns)),
                 _ => None,
             })
             .collect();
@@ -263,7 +296,8 @@ mod tests {
 
     #[test]
     fn a_reference_in_a_list_a_quote_or_a_table_is_found() {
-        let mut document = parse("- item[^a]\n\n> quoted[^b]\n\n| h |\n|---|\n| cell[^c] |\n\n[^a]: A\n\n[^b]: B\n\n[^c]: C");
+        let mut document =
+            parse("- item[^a]\n\n> quoted[^b]\n\n| h |\n|---|\n| cell[^c] |\n\n[^a]: A\n\n[^b]: B\n\n[^c]: C");
         tag(&mut document, 1);
 
         let tagged = reference_tags(&mut document);
@@ -276,9 +310,10 @@ mod tests {
             .iter()
             .map(|inline| match inline {
                 Inline::Highlight { content, .. } => 1 + marks(content),
-                Inline::Emphasis(content) | Inline::Strong(content) | Inline::Delete(content) | Inline::Link { content, .. } => {
-                    marks(content)
-                }
+                Inline::Emphasis(content)
+                | Inline::Strong(content)
+                | Inline::Delete(content)
+                | Inline::Link { content, .. } => marks(content),
                 _ => 0,
             })
             .sum()
@@ -292,10 +327,13 @@ mod tests {
 
     #[test]
     fn the_note_or_the_first_reference_to_it_is_marked_and_nothing_else() {
-        let emphasis = Emphasis::new(aimer_color::prelude::Color::Rgb(1, 2, 3), aimer_animation::AnimationController::new(
-            std::time::Duration::from_millis(10),
-            aimer_animation::curves::LINEAR,
-        ));
+        let emphasis = Emphasis::new(
+            aimer_color::prelude::Color::Rgb(1, 2, 3),
+            aimer_animation::AnimationController::new(
+                std::time::Duration::from_millis(10),
+                aimer_animation::curves::LINEAR,
+            ),
+        );
         let source = "One[^a] and[^b] again[^a].\n\n[^a]: First note.\n\n[^b]: Second.";
 
         let mut note = parse(source);

@@ -87,7 +87,9 @@ pub(super) fn buckets_for(entries: usize) -> usize {
 fn layout<E>(buckets: usize) -> (Layout, usize, usize) {
     const TOO_LARGE: &str = "a hash table is at most isize::MAX bytes";
     let slots = Layout::array::<E>(buckets).expect(TOO_LARGE);
-    let (with_hashes, hashes_at) = slots.extend(Layout::array::<u32>(buckets).expect(TOO_LARGE)).expect(TOO_LARGE);
+    let (with_hashes, hashes_at) = slots
+        .extend(Layout::array::<u32>(buckets).expect(TOO_LARGE))
+        .expect(TOO_LARGE);
     let ctrl = Layout::array::<u8>(buckets + GROUP).expect(TOO_LARGE);
     let (all, ctrl_at) = with_hashes.extend(ctrl).expect(TOO_LARGE);
     (all, hashes_at, ctrl_at)
@@ -275,7 +277,11 @@ impl<E, A: Allocator> Table<E, A> {
     #[inline]
     pub(super) fn end_for(&self, hash: u32) -> usize {
         // With no room, `add` grows and finds the slot itself, and there may be no slots to search.
-        if self.growth_left == 0 { 0 } else { self.first_empty(hash) }
+        if self.growth_left == 0 {
+            0
+        } else {
+            self.first_empty(hash)
+        }
     }
 
     /// Takes the entry at `index` out, moving back the entries after it that may move.
@@ -356,7 +362,10 @@ impl<E, A: Allocator> Table<E, A> {
     /// Makes room for `additional` entries more.
     pub(super) fn reserve(&mut self, additional: usize) {
         if additional > self.growth_left {
-            let entries = self.len.checked_add(additional).expect("a hash table cannot be that large");
+            let entries = self
+                .len
+                .checked_add(additional)
+                .expect("a hash table cannot be that large");
             self.resize(buckets_for(entries));
         }
     }
@@ -366,7 +375,9 @@ impl<E, A: Allocator> Table<E, A> {
     fn resize(&mut self, buckets: usize) {
         assert!(buckets <= 1 << 31, "a hash table cannot be that large");
         let (new, hashes_at, ctrl_at) = layout::<E>(buckets);
-        let Ok(block) = self.allocator.allocate(new) else { handle_alloc_error(new) };
+        let Ok(block) = self.allocator.allocate(new) else {
+            handle_alloc_error(new)
+        };
         let block = block.cast::<u8>();
         let (old_slots, old_hashes, old_ctrl, old_buckets) = (self.slots, self.hashes, self.ctrl, self.buckets());
         // SAFETY: the offsets are those of the layout the block was allocated with.
@@ -528,7 +539,12 @@ pub(crate) struct FullSlots {
 impl FullSlots {
     /// The walk borrows nothing: whoever holds it keeps the table alive and does not move entries.
     pub(super) fn of<E, A: Allocator>(table: &Table<E, A>) -> Self {
-        Self { ctrl: table.ctrl(), next: 0, found: 0, left: table.len() }
+        Self {
+            ctrl: table.ctrl(),
+            next: 0,
+            found: 0,
+            left: table.len(),
+        }
     }
 
     #[inline]

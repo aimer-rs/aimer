@@ -33,7 +33,6 @@ pub struct MenuShortcut {
     pub shift: bool,
 }
 
-
 impl MenuShortcut {
     /// The event this shortcut delivers to the widget tree.
     ///
@@ -60,7 +59,6 @@ impl MenuShortcut {
         }
     }
 }
-
 
 /// The shortcut an activated menu item stands for, or `None` for an item this
 /// module does not own.
@@ -164,7 +162,13 @@ fn build_macos_menu() -> muda::Menu {
     // The application's own items sit in this menu, after `About` and set apart by lines, where `Settings…` is
     // on a Mac: `About`, the application's items, then the items of the system.
     let application_items = aimer_shortcut::menu::with_app_menu(|app_menu| {
-        app_menu.map_or_else(Vec::new, |app_menu| app_menu.application_entries().iter().map(native_entry).collect::<Vec<_>>())
+        app_menu.map_or_else(Vec::new, |app_menu| {
+            app_menu
+                .application_entries()
+                .iter()
+                .map(native_entry)
+                .collect::<Vec<_>>()
+        })
     });
     let app_menu = Submenu::new("Aimer", true);
     app_menu.append(&PredefinedMenuItem::about(None, None)).unwrap();
@@ -203,20 +207,12 @@ fn build_macos_menu() -> muda::Menu {
     edit_menu
         .append_items(&[
             &edit_item("undo", "Undo", Accelerator::new(CMD, Code::KeyZ)),
-            &edit_item(
-                "redo",
-                "Redo",
-                Accelerator::new(CMD | Accel::SHIFT, Code::KeyZ),
-            ),
+            &edit_item("redo", "Redo", Accelerator::new(CMD | Accel::SHIFT, Code::KeyZ)),
             &PredefinedMenuItem::separator(),
             &edit_item("cut", "Cut", Accelerator::new(CMD, Code::KeyX)),
             &edit_item("copy", "Copy", Accelerator::new(CMD, Code::KeyC)),
             &edit_item("paste", "Paste", Accelerator::new(CMD, Code::KeyV)),
-            &edit_item(
-                "select_all",
-                "Select All",
-                Accelerator::new(CMD, Code::KeyA),
-            ),
+            &edit_item("select_all", "Select All", Accelerator::new(CMD, Code::KeyA)),
         ])
         .unwrap();
 
@@ -244,7 +240,11 @@ fn build_macos_menu() -> muda::Menu {
     // built-in one, since two would be a duplicate; the rest follow `Edit`.
     let user_menus = aimer_shortcut::menu::with_app_menu(|app_menu| {
         app_menu.map_or_else(Vec::new, |app_menu| {
-            app_menu.menus().iter().map(|menu| (menu.title() == "File", user_submenu(menu))).collect()
+            app_menu
+                .menus()
+                .iter()
+                .map(|menu| (menu.title() == "File", user_submenu(menu)))
+                .collect()
         })
     });
     let replaces_file = user_menus.iter().any(|(is_file, _)| *is_file);
@@ -286,24 +286,20 @@ fn native_entry(entry: &aimer_shortcut::menu::MenuEntry) -> Box<dyn muda::IsMenu
         MenuEntry::Separator => Box::new(muda::PredefinedMenuItem::separator()),
         MenuEntry::Item(item) => {
             let accelerator = item.chord().as_ref().and_then(crate::menu_accelerator::accelerator_for);
-            Box::new(muda::MenuItem::with_id(native_id_for_user_item(item.id()), item.title(), true, accelerator))
+            Box::new(muda::MenuItem::with_id(
+                native_id_for_user_item(item.id()),
+                item.title(),
+                true,
+                accelerator,
+            ))
         }
     }
 }
 
 /// One `Edit` item, owned by Aimer and reachable by both click and shortcut.
 #[cfg(target_os = "macos")]
-fn edit_item(
-    action: &str,
-    title: &str,
-    accelerator: muda::accelerator::Accelerator,
-) -> muda::MenuItem {
-    muda::MenuItem::with_id(
-        format!("{EDIT_PREFIX}{action}"),
-        title,
-        true,
-        Some(accelerator),
-    )
+fn edit_item(action: &str, title: &str, accelerator: muda::accelerator::Accelerator) -> muda::MenuItem {
+    muda::MenuItem::with_id(format!("{EDIT_PREFIX}{action}"), title, true, Some(accelerator))
 }
 
 #[cfg(test)]
@@ -350,11 +346,7 @@ mod tests {
         }
         .to_event();
         match event {
-            ElementEvent::KeyInput {
-                key,
-                action,
-                modifiers,
-            } => {
+            ElementEvent::KeyInput { key, action, modifiers } => {
                 assert_eq!(key, NamedKey::Other("a".into()));
                 assert_eq!(action, KeyAction::Pressed);
                 assert!(modifiers.meta);

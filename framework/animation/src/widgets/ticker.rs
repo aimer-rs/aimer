@@ -8,8 +8,8 @@ use aimer_events::window::request_animation_frame;
 use aimer_widget::CreatedAt;
 use aimer_widget::base::{BuildContext, ResolvedSize as BaseResolvedSize};
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventResult, KeepReachable, LayoutElement,
-    Rebuildable, VisitorElement, Widget, request_isolated_animation_frame,
+    AnyElement, Drawable, Element, EventElement, EventResult, KeepReachable, LayoutElement, Rebuildable,
+    VisitorElement, Widget, request_isolated_animation_frame,
 };
 
 use crate::control::ticker::{TickerController, TickerFrame};

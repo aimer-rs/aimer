@@ -95,7 +95,9 @@ pub(crate) fn route_path(url: &str) -> Option<String> {
 
 fn is_scheme(scheme: &str) -> bool {
     scheme.starts_with(|c: char| c.is_ascii_alphabetic())
-        && scheme.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'-' | b'.'))
+        && scheme
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'-' | b'.'))
 }
 
 /// The host of `[user[:password]@]host[:port]`, or `None` when the authority is
@@ -149,7 +151,12 @@ fn is_web_host(host: &str) -> bool {
                 first
             }
         };
-        if decoded <= b' ' || matches!(decoded, 0x7F | b'#' | b'%' | b'/' | b':' | b'<' | b'>' | b'?' | b'@' | b'[' | b'\\' | b']' | b'^' | b'|') {
+        if decoded <= b' '
+            || matches!(
+                decoded,
+                0x7F | b'#' | b'%' | b'/' | b':' | b'<' | b'>' | b'?' | b'@' | b'[' | b'\\' | b']' | b'^' | b'|'
+            )
+        {
             return false;
         }
     }
@@ -182,7 +189,10 @@ fn push_segments(path: &mut String, rest: &str, separator: impl Fn(char) -> bool
                 path.push('/');
                 encode(path, segment, |byte| {
                     !is_control(byte)
-                        && !matches!(byte, b' ' | b'"' | b'#' | b'<' | b'>' | b'?' | b'`' | b'{' | b'}' | b'^')
+                        && !matches!(
+                            byte,
+                            b' ' | b'"' | b'#' | b'<' | b'>' | b'?' | b'`' | b'{' | b'}' | b'^'
+                        )
                 });
             }
         }
@@ -235,7 +245,11 @@ mod tests {
     fn a_custom_scheme_makes_its_host_the_first_segment() {
         assert_eq!(route_path("myapp://topic/42").as_deref(), Some("/topic/42"));
         assert_eq!(route_path("myapp://topic").as_deref(), Some("/topic"));
-        assert_eq!(route_path("myapp:///topic/42").as_deref(), Some("/topic/42"), "an empty host is the same address");
+        assert_eq!(
+            route_path("myapp:///topic/42").as_deref(),
+            Some("/topic/42"),
+            "an empty host is the same address"
+        );
     }
 
     #[test]
@@ -247,8 +261,14 @@ mod tests {
 
     #[test]
     fn the_query_is_kept_and_the_fragment_is_dropped() {
-        assert_eq!(route_path("myapp://topic/42?ref=a&b=c#top").as_deref(), Some("/topic/42?ref=a&b=c"));
-        assert_eq!(route_path("https://example.com/search?q=x#r").as_deref(), Some("/search?q=x"));
+        assert_eq!(
+            route_path("myapp://topic/42?ref=a&b=c#top").as_deref(),
+            Some("/topic/42?ref=a&b=c")
+        );
+        assert_eq!(
+            route_path("https://example.com/search?q=x#r").as_deref(),
+            Some("/search?q=x")
+        );
         assert_eq!(route_path("/topic/42?x=1#frag").as_deref(), Some("/topic/42?x=1"));
     }
 
@@ -265,7 +285,10 @@ mod tests {
 
     #[test]
     fn percent_encoding_is_left_for_the_route_to_decode() {
-        assert_eq!(route_path("myapp://tag/rust%20lang").as_deref(), Some("/tag/rust%20lang"));
+        assert_eq!(
+            route_path("myapp://tag/rust%20lang").as_deref(),
+            Some("/tag/rust%20lang")
+        );
     }
 
     #[test]
@@ -321,7 +344,10 @@ mod tests {
             ("https://e.com/x?a='b'", Some("/x?a=%27b%27")),
             ("myapp://a/\u{1}b\u{7f}", Some("/a/%01b%7F")),
             ("myapp://topic/%zz%", Some("/topic/%zz%")),
-            ("com.example.app://callback?code=a%2Fb&s=1+2", Some("/callback?code=a%2Fb&s=1+2")),
+            (
+                "com.example.app://callback?code=a%2Fb&s=1+2",
+                Some("/callback?code=a%2Fb&s=1+2"),
+            ),
             // dot segments
             ("myapp://a/b/../c", Some("/a/c")),
             ("https://e.com/a/./b/..", Some("/a/")),

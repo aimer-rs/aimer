@@ -1,6 +1,6 @@
 use core::arch::aarch64::{
-    float32x4_t, uint32x4_t, vaddvq_u32, vandq_u32, vbslq_f32, vcgeq_f32, vcgtq_f32, vcleq_f32, vdivq_f32,
-    vdupq_n_f32, vld1q_f32, vld1q_u32, vmulq_f32, vsubq_f32,
+    float32x4_t, uint32x4_t, vaddvq_u32, vandq_u32, vbslq_f32, vcgeq_f32, vcgtq_f32, vcleq_f32, vdivq_f32, vdupq_n_f32,
+    vld1q_f32, vld1q_u32, vmulq_f32, vsubq_f32,
 };
 use core::arch::asm;
 

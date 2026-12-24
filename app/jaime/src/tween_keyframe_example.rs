@@ -1,15 +1,16 @@
 use std::time::Duration;
 
 use aimer::animation::{
-    AnimatedBuilder, curves, KeyframeTimeline, KeyframeTrack, TimedKeyframeAnimation,
-    TweenAnimation,
+    AnimatedBuilder, KeyframeTimeline, KeyframeTrack, TimedKeyframeAnimation, TweenAnimation,
+    curves,
 };
 use aimer::input::button::Button;
-use aimer::style::{
-    BoxDecoration, FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData,
-};
-use aimer::{BuildContext, Column, Container, Dimension, SizedBox, State, StateView, StateUpdater, StatefulWidget, Widget, ZeroSizedBox};
+use aimer::style::{BoxDecoration, FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData};
 use aimer::text::Text;
+use aimer::{
+    BuildContext, Column, Container, Dimension, SizedBox, State, StateUpdater, StateView,
+    StatefulWidget, Widget, ZeroSizedBox,
+};
 
 use crate::theme;
 
@@ -89,9 +90,15 @@ impl State<TweenKeyframeExample> for TweenKeyframeState {
         };
         // Play once on first paint; the clock starts on the first frame so
         // building the page does not use up part of the animation.
-        state.tween.forward_from_first_tick();
-        state.stretch.forward_from_first_tick();
-        state.timeline.forward_from_first_tick();
+        state
+            .tween
+            .forward_from_first_tick();
+        state
+            .stretch
+            .forward_from_first_tick();
+        state
+            .timeline
+            .forward_from_first_tick();
         state
     }
 
@@ -135,19 +142,24 @@ impl State<TweenKeyframeExample> for TweenKeyframeState {
         });
 
         let (fade, width) = (this.fade.clone(), this.width.clone());
-        let timeline = AnimatedBuilder::timeline(this.timeline.clone(), move |frame| {
-            Container::new()
-                .width(Dimension::Px(frame.sample(&width)))
-                .height(Dimension::Px(BAR_HEIGHT))
-                .color(accent.with_alpha(frame.sample(&fade)))
-                .child(ZeroSizedBox)
-        });
+        let timeline = AnimatedBuilder::timeline(
+            this.timeline
+                .clone(),
+            move |frame| {
+                Container::new()
+                    .width(Dimension::Px(frame.sample(&width)))
+                    .height(Dimension::Px(BAR_HEIGHT))
+                    .color(accent.with_alpha(frame.sample(&fade)))
+                    .child(ZeroSizedBox)
+            },
+        );
 
         let replay = {
             let this = (
                 this.tween.clone(),
                 this.stretch.clone(),
-                this.timeline.clone(),
+                this.timeline
+                    .clone(),
             );
             Button::new()
                 .on_press(move || {
@@ -168,12 +180,11 @@ impl State<TweenKeyframeExample> for TweenKeyframeState {
                     Container::new()
                         .padding(LayoutSpacing::all(10))
                         .child(
-                            Text::new("Replay")
-                                .text_style(
-                                    TextStyle::new()
-                                        .font_size(15)
-                                        .color(theme.on_primary_color),
-                                ),
+                            Text::new("Replay").text_style(
+                                TextStyle::new()
+                                    .font_size(15)
+                                    .color(theme.on_primary_color),
+                            ),
                         ),
                 )
         };
@@ -243,6 +254,11 @@ mod tests {
 
     #[test]
     fn the_tween_ends_at_the_full_track_width() {
-        assert_eq!(growing_bar().tween().end, TRACK_WIDTH);
+        assert_eq!(
+            growing_bar()
+                .tween()
+                .end,
+            TRACK_WIDTH
+        );
     }
 }

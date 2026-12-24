@@ -1,8 +1,8 @@
 //! Benchmark: compiler-generated vtable (`Box<dyn Trait>`) vs manual vtables.
 //! Run with `cargo bench`.
 
-use std::hint::black_box;
 use aimer_time::Instant;
+use std::hint::black_box;
 
 // ---------- the trait under test ----------
 pub trait NonDyn: Sized {
@@ -842,7 +842,7 @@ fn main() {
         let rs = bench("NEW inline payload (SBO)", &sbo, |o| o.work(), iters);
         let rai = bench("NEW asm call (24B)", &ai, |o| o.work(), iters);
         let rat = bench("NEW asm thin (8B)", &at, |o| o.work(), iters);
-        let rb =bench_buckets("NEW bucketed vtable", &bk, n, iters);
+        let rb = bench_buckets("NEW bucketed vtable", &bk, n, iters);
         let ra = bench_pass("NEW packed arena", n, iters, || black_box(&ar).run_all());
         let rl = bench_pass("NEW tagged slabs", n, iters, || black_box(&sl).run_all());
         println!("  -- order-preserving map into out[i] --");

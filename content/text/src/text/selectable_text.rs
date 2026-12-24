@@ -8,9 +8,7 @@ use aimer_events::pointer::{PointerButton, PointerSource};
 use aimer_style::{LineHeight, TextAlign, TextStyle};
 use aimer_utils::AnimInstant;
 use aimer_widget::base::{BuildContext, Color};
-use aimer_widget::{
-    Drawable, Element, EventElement, EventResult, LayoutElement, PointerKey, VisitorElement,
-};
+use aimer_widget::{Drawable, Element, EventElement, EventResult, LayoutElement, PointerKey, VisitorElement};
 
 use crate::paragraph::{Paragraph, PreparedLayout, geometry};
 use crate::selection::SelectionPoint;
@@ -98,9 +96,7 @@ impl RawSelectableText {
     /// when the frame supplied an invalid affine transform.
     pub fn accessibility_snapshot(&self) -> Option<crate::TextAccessibilitySnapshot> {
         let binding = self.binding.borrow();
-        binding
-            .geometry
-            .accessibility_snapshot(binding.slot.selected_range())
+        binding.geometry.accessibility_snapshot(binding.slot.selected_range())
     }
 
     fn local_v2_paint_data(&self, ctx: &BuildContext) -> Option<LocalV2SelectableTextPaint> {
@@ -139,11 +135,7 @@ impl RawSelectableText {
         {
             return None;
         }
-        Some(LocalV2SelectableTextPaint {
-            layout,
-            width,
-            height,
-        })
+        Some(LocalV2SelectableTextPaint { layout, width, height })
     }
 }
 
@@ -163,10 +155,7 @@ impl aimer_widget::Rebuildable for RawSelectableText {
 
     /// Keeps a selection covering this text alive across a rebuild.
     fn adopt_runtime_state_from(&self, old: &dyn Element) {
-        let Some(old) = old
-            .option_any()
-            .and_then(|value| value.downcast_ref::<Self>())
-        else {
+        let Some(old) = old.option_any().and_then(|value| value.downcast_ref::<Self>()) else {
             return;
         };
         let adopted = old.binding.borrow().adopt(self.text.clone());
@@ -214,9 +203,7 @@ impl Drawable for RawSelectableText {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.geometry().bounds.disagreement("RawSelectableText")
     }
 
@@ -225,8 +212,7 @@ impl Drawable for RawSelectableText {
         self.sync_paint_geometry(ctx);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let origin = self.geometry().origin(abs_x, abs_y);
-        if let Some((pointer, offset)) = self.touch_hold.poll_stationary(AnimInstant::now(), origin)
-        {
+        if let Some((pointer, offset)) = self.touch_hold.poll_stationary(AnimInstant::now(), origin) {
             enter_hold(&self.session(), &self.slot(), offset, pointer);
         }
         true
@@ -242,13 +228,8 @@ impl Drawable for RawSelectableText {
 
     fn paint_outsets(&self, ctx: &BuildContext) -> Option<[f32; 4]> {
         let data = self.local_v2_paint_data(ctx)?;
-        let outsets = self
-            .paragraph
-            .paint_outsets(&data.layout);
-        outsets
-            .iter()
-            .any(|outset| *outset > 0.0)
-            .then_some(outsets)
+        let outsets = self.paragraph.paint_outsets(&data.layout);
+        outsets.iter().any(|outset| *outset > 0.0).then_some(outsets)
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
@@ -260,9 +241,7 @@ impl Drawable for RawSelectableText {
             .local_v2_paint_data(ctx)
             .expect("RawSelectableText v2 support must be checked before painting");
         let selected_range = self.slot().selected_range().unwrap_or(0..0);
-        let outsets = self
-            .paragraph
-            .paint_outsets(&data.layout);
+        let outsets = self.paragraph.paint_outsets(&data.layout);
         let origin_offset = aimer_attribute::Vec2d {
             x: outsets[0],
             y: outsets[1],
@@ -270,20 +249,12 @@ impl Drawable for RawSelectableText {
         let canvas = aimer_canvas::Canvas::of(ctx);
         if self.paragraph.needs_clip() {
             canvas.push_clip(
-                aimer_cupid::utilities::Rect::new(
-                    origin_offset.x,
-                    origin_offset.y,
-                    data.width,
-                    data.height,
-                ),
+                aimer_cupid::utilities::Rect::new(origin_offset.x, origin_offset.y, data.width, data.height),
                 [0.0; 4],
             );
         }
-        self.paragraph.record_retained_v2_backgrounds(
-            &canvas,
-            &data.layout,
-            origin_offset,
-        );
+        self.paragraph
+            .record_retained_v2_backgrounds(&canvas, &data.layout, origin_offset);
         let (red, green, blue, alpha) = self.selection_color.to_rgba();
         if let Some(layout) = data.layout.aimer_interaction.as_ref() {
             for rect in layout.selection_rects(selected_range.clone()) {
@@ -298,9 +269,12 @@ impl Drawable for RawSelectableText {
                 );
             }
         } else {
-            for rect in
-                geometry::selection_runs(&data.layout, selected_range.clone(), ctx.visible_rect(), ctx.device_scale)
-            {
+            for rect in geometry::selection_runs(
+                &data.layout,
+                selected_range.clone(),
+                ctx.visible_rect(),
+                ctx.device_scale,
+            ) {
                 canvas.fill_rect(
                     aimer_cupid::utilities::Rect::new(
                         rect.x + origin_offset.x,
@@ -342,16 +316,9 @@ impl Drawable for RawSelectableText {
         };
         let transform = ctx.canvas.get_transform();
         let geometry_state = self.geometry();
-        geometry_state.save_painted_bounds(
-            transform,
-            data.layout.size.width,
-            data.layout.size.height,
-        );
+        geometry_state.save_painted_bounds(transform, data.layout.size.width, data.layout.size.height);
         geometry_state.regions.borrow_mut().clear();
-        geometry_state.set_shared_interaction_layout(
-            data.layout.aimer_interaction.clone(),
-            transform,
-        );
+        geometry_state.set_shared_interaction_layout(data.layout.aimer_interaction.clone(), transform);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         if let Some(shared) = data.layout.aimer_interaction.as_ref() {
             let mut regions = geometry_state.regions.borrow_mut();
@@ -407,14 +374,13 @@ impl EventElement for RawSelectableText {
         let geometry = self.geometry();
         // A press is a finger resting on a glyph, so one whose paragraph has
         // since slid is no longer a hold and must not be judged as one below.
-        self.touch_hold
-            .forget_if_content_moved(geometry.painted_origin());
+        self.touch_hold.forget_if_content_moved(geometry.painted_origin());
         let over_glyphs = event
             .pointer()
             .is_some_and(|info| geometry.hits_glyph(info.x(), info.y()));
-        let cursor_claimed =
-            self.hover_cursor
-                .apply(geometry.window(), event, true, false, over_glyphs);
+        let cursor_claimed = self
+            .hover_cursor
+            .apply(geometry.window(), event, true, false, over_glyphs);
 
         match event {
             ElementEvent::PointerDown(info) => {
@@ -422,14 +388,7 @@ impl EventElement for RawSelectableText {
                 let geometry = self.geometry();
                 let pointer = PointerKey::new(info.source, info.id);
                 if info.button == PointerButton::Secondary {
-                    return ui::open_context_menu(
-                        &self.session(),
-                        &self.slot(),
-                        &geometry,
-                        pos,
-                        pointer,
-                    )
-                    .into();
+                    return ui::open_context_menu(&self.session(), &self.slot(), &geometry, pos, pointer).into();
                 }
                 // The offset lookup snaps to the nearest glyph, so a press that
                 // never touched this text — the tree broadcasts the presses
@@ -459,8 +418,7 @@ impl EventElement for RawSelectableText {
                         geometry.painted_origin(),
                     );
                 }
-                self.session()
-                    .begin(SelectionPoint::new(self.slot(), offset), pointer);
+                self.session().begin(SelectionPoint::new(self.slot(), offset), pointer);
                 EventResult::consumed().with_pointer_capture(pointer)
             }
             ElementEvent::PointerMove(info) => {
@@ -490,9 +448,7 @@ impl EventElement for RawSelectableText {
                     ui::offer_menu_after_gesture(&session, info.source);
                     return EventResult::consumed();
                 }
-                if let TouchHold::Entered(offset) =
-                    self.touch_hold.poll(pointer, info.pos, AnimInstant::now())
-                {
+                if let TouchHold::Entered(offset) = self.touch_hold.poll(pointer, info.pos, AnimInstant::now()) {
                     // Held still and let go: the word under the finger stays
                     // selected.
                     let session = self.session();
@@ -537,15 +493,10 @@ impl RawSelectableText {
         let slot = session.register(text.clone(), Rc::downgrade(&geometry) as _);
         slot.stamp();
         *geometry.regions.borrow_mut() = regions;
-        geometry
-            .bounds
-            .save(bounds.x, bounds.y, bounds.width, bounds.height);
+        geometry.bounds.save(bounds.x, bounds.y, bounds.width, bounds.height);
         Self {
             paragraph: Paragraph::new(
-                vec![ResolvedTextSpan::plain_source(
-                    text.clone(),
-                    TextStyle::default(),
-                )],
+                vec![ResolvedTextSpan::plain_source(text.clone(), TextStyle::default())],
                 TextAlign::TopLeft,
                 aimer_style::TextOverflow::Clip,
             ),

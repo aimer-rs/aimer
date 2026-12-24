@@ -59,11 +59,7 @@ pub trait BuildContextRetain {
     ///
     /// Outside a stateful or stateless widget's build there is no scope to keep
     /// a part in, so nothing is retained and `build` runs on every call.
-    fn retain<W: Widget + 'static>(
-        &self,
-        key: impl Into<Key>,
-        build: impl FnOnce() -> W,
-    ) -> ChildBuilder;
+    fn retain<W: Widget + 'static>(&self, key: impl Into<Key>, build: impl FnOnce() -> W) -> ChildBuilder;
 
     /// Keeps a part of the widget being built alive for as long as its content
     /// hash does not change.
@@ -128,11 +124,7 @@ pub trait BuildContextRetain {
 }
 
 impl BuildContextRetain for BuildContext<'_> {
-    fn retain<W: Widget + 'static>(
-        &self,
-        key: impl Into<Key>,
-        build: impl FnOnce() -> W,
-    ) -> ChildBuilder {
+    fn retain<W: Widget + 'static>(&self, key: impl Into<Key>, build: impl FnOnce() -> W) -> ChildBuilder {
         let Some(consumer) = self.current_build_consumer() else {
             return ChildBuilder::from_widget(build());
         };

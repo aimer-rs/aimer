@@ -26,10 +26,7 @@ fn light_edge_needs_no_backdrop_or_intermediate_budget() {
             3 => edge.opacity = 0.0,
             _ => edge.bounds[2] = 0.0,
         }
-        assert_eq!(
-            plan_material(edge, capabilities).path,
-            MaterialRenderPath::Skip
-        );
+        assert_eq!(plan_material(edge, capabilities).path, MaterialRenderPath::Skip);
     }
 }
 
@@ -49,10 +46,7 @@ fn light_angle_packets_round_trip_normalize_and_preserve_legacy_decoding() {
     ] {
         let mut invalid = bytes.clone();
         invalid[252..256].copy_from_slice(&value.to_le_bytes());
-        assert_eq!(
-            MaterialRequest::decode(&invalid).unwrap().light_angle,
-            expected
-        );
+        assert_eq!(MaterialRequest::decode(&invalid).unwrap().light_angle, expected);
     }
     for kind in [
         MaterialKind::Glass,
@@ -80,8 +74,7 @@ fn magnification_style_packet_v2_is_accepted() {
     bytes[4] = 2;
     bytes.extend_from_slice(&43u32.to_le_bytes());
     bytes.extend_from_slice(&0.6f32.to_le_bytes());
-    let decoded = MaterialRequest::decode(&bytes)
-        .expect("version 2 carries magnification styles and bulge strength");
+    let decoded = MaterialRequest::decode(&bytes).expect("version 2 carries magnification styles and bulge strength");
     assert_eq!(decoded.bounds, [3.0, 4.0, 80.0, 40.0]);
     assert_eq!(
         decoded.magnification_style,
@@ -178,17 +171,9 @@ fn magnification_style_packets_preserve_legacy_and_reject_unknown_bits() {
         Err(MaterialDecodeError::InvalidMagnificationStyle)
     );
     bytes[244..248].copy_from_slice(&MagnificationStyle::ALL.bits().to_le_bytes());
-    for (value, expected) in [
-        (f32::NAN, 0.25),
-        (f32::INFINITY, 0.25),
-        (-1.0, 0.0),
-        (2.0, 1.0),
-    ] {
+    for (value, expected) in [(f32::NAN, 0.25), (f32::INFINITY, 0.25), (-1.0, 0.0), (2.0, 1.0)] {
         bytes[248..252].copy_from_slice(&value.to_le_bytes());
-        assert_eq!(
-            MaterialRequest::decode(&bytes).unwrap().bulge_strength,
-            expected
-        );
+        assert_eq!(MaterialRequest::decode(&bytes).unwrap().bulge_strength, expected);
     }
     bytes[13] = 1;
     assert_eq!(
@@ -252,10 +237,7 @@ fn decoder_rejects_wrong_schema_headers() {
     let request = MaterialRequest::new(MaterialKind::Glass, [0.0, 0.0, 10.0, 10.0]);
     let mut bytes = packet(request);
     bytes[0] = b'X';
-    assert_eq!(
-        MaterialRequest::decode(&bytes),
-        Err(MaterialDecodeError::InvalidMagic)
-    );
+    assert_eq!(MaterialRequest::decode(&bytes), Err(MaterialDecodeError::InvalidMagic));
     bytes[0] = b'A';
     bytes[4] = 99;
     assert_eq!(
@@ -277,10 +259,7 @@ fn planning_skips_zero_size_and_falls_back_without_backdrop_sampling() {
         backdrop_sampling: false,
         ..MaterialCapabilities::default()
     };
-    assert_eq!(
-        plan_material(request, capabilities).path,
-        MaterialRenderPath::Fallback
-    );
+    assert_eq!(plan_material(request, capabilities).path, MaterialRenderPath::Fallback);
 }
 
 #[test]
@@ -308,15 +287,9 @@ fn liquid_distortion_requires_capability_but_glass_does_not() {
         ..MaterialCapabilities::default()
     };
     let liquid = MaterialRequest::new(MaterialKind::Liquid, [0.0, 0.0, 20.0, 20.0]);
-    assert_eq!(
-        plan_material(liquid, capabilities).path,
-        MaterialRenderPath::Fallback
-    );
+    assert_eq!(plan_material(liquid, capabilities).path, MaterialRenderPath::Fallback);
     let glass = MaterialRequest::new(MaterialKind::Glass, [0.0, 0.0, 20.0, 20.0]);
-    assert_eq!(
-        plan_material(glass, capabilities).path,
-        MaterialRenderPath::Gpu
-    );
+    assert_eq!(plan_material(glass, capabilities).path, MaterialRenderPath::Gpu);
 }
 
 #[test]
@@ -435,10 +408,7 @@ fn glass_shader_uses_a_bounded_nine_tap_frosted_kernel() {
         .nth(1)
         .and_then(|source| source.split("fn backdrop_to_material_rgb").next())
         .expect("frosted backdrop function");
-    let frosted_path = kernel
-        .split("let reed")
-        .nth(1)
-        .expect("non-zero frosted path");
+    let frosted_path = kernel.split("let reed").nth(1).expect("non-zero frosted path");
     assert_eq!(frosted_path.matches("sample_backdrop(").count(), 9);
     assert!(kernel.contains("reed"));
     assert!(kernel.contains("ripple"));
@@ -452,18 +422,11 @@ fn glass_shader_skips_unneeded_backdrop_reads() {
         .nth(1)
         .and_then(|source| source.split("fn backdrop_to_material_rgb").next())
         .expect("frosted backdrop function");
-    let fragment = source
-        .split("fn fs_main")
-        .nth(1)
-        .expect("fragment function");
+    let fragment = source.split("fn fs_main").nth(1).expect("fragment function");
 
     assert!(kernel.contains("if radius <= 0.0"));
-    let liquid_branch = fragment
-        .find("if material.effect.x > 0.5")
-        .expect("liquid-only branch");
-    let refracted_sample = fragment
-        .find("let refracted")
-        .expect("liquid refraction sample");
+    let liquid_branch = fragment.find("if material.effect.x > 0.5").expect("liquid-only branch");
+    let refracted_sample = fragment.find("let refracted").expect("liquid refraction sample");
     assert!(liquid_branch < refracted_sample);
 }
 
@@ -545,7 +508,10 @@ fn only_a_lens_may_use_the_lens_packet_version() {
     short.truncate(MATERIAL_PACKET_LEN);
     assert!(matches!(
         MaterialRequest::decode(&short),
-        Err(MaterialDecodeError::InvalidLength { expected: MATERIAL_MAGNIFICATION_PACKET_LEN, .. })
+        Err(MaterialDecodeError::InvalidLength {
+            expected: MATERIAL_MAGNIFICATION_PACKET_LEN,
+            ..
+        })
     ));
 }
 

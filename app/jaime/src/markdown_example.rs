@@ -1,12 +1,16 @@
 use std::rc::Rc;
 
-use aimer::markdown::{MarkdownBlockRule, MarkdownBlockSyntax, MarkdownCustomBlock, MarkdownCustomBlockInput, MarkdownCustomInline, MarkdownDocument, MarkdownError, MarkdownInlineRule, MarkdownInlineSyntax, MarkdownViewer};
-use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::input::button::Button;
+use aimer::markdown::{
+    MarkdownBlockRule, MarkdownBlockSyntax, MarkdownCustomBlock, MarkdownCustomBlockInput,
+    MarkdownCustomInline, MarkdownDocument, MarkdownError, MarkdownInlineRule,
+    MarkdownInlineSyntax, MarkdownViewer,
+};
+use aimer::quiver::AimerApp;
 use aimer::style::{
     BoxDecoration, FontWeight, LayoutSpacing, TextAlign, TextStyle, Theme, ThemeData,
 };
+use aimer::text::Text;
 use aimer::*;
 
 const JAIME_MARKDOWN: &str = include_str!("../assets/JAIME.md");

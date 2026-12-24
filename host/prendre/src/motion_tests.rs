@@ -26,14 +26,22 @@ fn placed(at: (f32, f32)) -> Motion {
 
 fn gliding(from: (f32, f32), to: (f32, f32), millis: Option<u32>) -> Motion {
     let mut motion = placed(from);
-    assert_eq!(motion.glide(to, millis), None, "a glide from a known place is a motion, not a move");
+    assert_eq!(
+        motion.glide(to, millis),
+        None,
+        "a glide from a known place is a motion, not a move"
+    );
     motion
 }
 
 #[test]
 fn with_nowhere_to_glide_from_the_pointer_just_arrives() {
     let mut motion = Motion::default();
-    assert_eq!(motion.glide((100.0, 50.0), None), Some((100.0, 50.0)), "the caller emits this one move");
+    assert_eq!(
+        motion.glide((100.0, 50.0), None),
+        Some((100.0, 50.0)),
+        "the caller emits this one move"
+    );
     assert!(!motion.is_moving());
     assert_eq!(motion.position(), Some((100.0, 50.0)));
 }
@@ -73,9 +81,18 @@ fn undisturbed_it_stays_near_the_straight_line_and_never_goes_backwards() {
 fn it_eases_out_of_the_start_and_into_the_end() {
     let mut motion = gliding((0.0, 0.0), (800.0, 0.0), None);
     let (path, _) = run(&mut motion);
-    let steps: Vec<f32> = std::iter::once(0.0).chain(path.iter().map(|p| p.0)).collect::<Vec<_>>().windows(2).map(|w| w[1] - w[0]).collect();
+    let steps: Vec<f32> = std::iter::once(0.0)
+        .chain(path.iter().map(|p| p.0))
+        .collect::<Vec<_>>()
+        .windows(2)
+        .map(|w| w[1] - w[0])
+        .collect();
     let fastest = steps.iter().cloned().fold(0.0, f32::max);
-    assert!(steps[0] < fastest / 2.0, "slow out of the start: {} vs {fastest}", steps[0]);
+    assert!(
+        steps[0] < fastest / 2.0,
+        "slow out of the start: {} vs {fastest}",
+        steps[0]
+    );
     assert!(*steps.last().unwrap() < fastest / 2.0, "slow into the end");
 }
 
@@ -111,7 +128,11 @@ fn a_second_target_mid_flight_is_turned_toward_at_a_limited_rate() {
         path.push(at);
         assert!(path.len() < 600);
     }
-    let headings: Vec<f32> = path.windows(2).filter(|w| dist(w[0], w[1]) > 1.0).map(|w| (w[1].1 - w[0].1).atan2(w[1].0 - w[0].0)).collect();
+    let headings: Vec<f32> = path
+        .windows(2)
+        .filter(|w| dist(w[0], w[1]) > 1.0)
+        .map(|w| (w[1].1 - w[0].1).atan2(w[1].0 - w[0].0))
+        .collect();
     let mut turned = 0.0f32;
     for pair in headings.windows(2) {
         let change = (pair[1] - pair[0]).abs();
@@ -119,7 +140,10 @@ fn a_second_target_mid_flight_is_turned_toward_at_a_limited_rate() {
         turned += change;
     }
     assert!(turned > 1.0, "it did turn, through an arc: {turned}");
-    assert_eq!(path.last().map(|p| (p.0.round(), p.1.round())), Some((motion.position().unwrap().0.round(), 600.0)));
+    assert_eq!(
+        path.last().map(|p| (p.0.round(), p.1.round())),
+        Some((motion.position().unwrap().0.round(), 600.0))
+    );
 }
 
 #[test]
@@ -134,7 +158,11 @@ fn a_target_behind_it_is_not_a_reversal_on_the_spot() {
     while let Some(p) = motion.step(DT) {
         furthest = furthest.max(p.0);
     }
-    assert!(furthest > at.0 + 5.0, "it carries on a little before coming round: {furthest} vs {}", at.0);
+    assert!(
+        furthest > at.0 + 5.0,
+        "it carries on a little before coming round: {furthest} vs {}",
+        at.0
+    );
     assert_eq!(motion.position(), Some((at.0 - 300.0, 0.0)));
 }
 
@@ -152,7 +180,10 @@ fn the_velocity_never_jumps_not_even_when_the_target_changes() {
         let v = motion.velocity();
         let dv = dist(v, last);
         let bound = DECEL.max(ACCEL) * DT + dist(v, (0.0, 0.0)).max(dist(last, (0.0, 0.0))) * MAX_TURN * DT + 1.0;
-        assert!(dv <= bound, "the velocity jumped by {dv} (bound {bound}) at step {moved}");
+        assert!(
+            dv <= bound,
+            "the velocity jumped by {dv} (bound {bound}) at step {moved}"
+        );
         last = v;
         assert!(moved < 600);
     }
@@ -169,7 +200,6 @@ fn placing_the_pointer_cancels_any_glide() {
     assert_eq!(motion.position(), None);
 }
 
-
 #[test]
 fn the_braking_curve_never_asks_for_more_than_the_pointer_can_do() {
     // Between two close distances the speed may fall by no more than DECEL allows.
@@ -179,10 +209,17 @@ fn the_braking_curve_never_asks_for_more_than_the_pointer_can_do() {
         let (fast, slow) = (brake_speed(next), brake_speed(d));
         // Falling from `fast` to `slow` over the gap takes (next-d)/mean-speed seconds.
         let seconds = (next - d) / ((fast + slow) / 2.0);
-        assert!((fast - slow) / seconds <= DECEL * 1.02, "at {d}: {} px/s²", (fast - slow) / seconds);
+        assert!(
+            (fast - slow) / seconds <= DECEL * 1.02,
+            "at {d}: {} px/s²",
+            (fast - slow) / seconds
+        );
         d = next;
     }
-    assert!(brake_speed(0.0) == 0.0 && brake_speed(0.4) < 10.0, "it settles into the target");
+    assert!(
+        brake_speed(0.0) == 0.0 && brake_speed(0.4) < 10.0,
+        "it settles into the target"
+    );
 }
 
 /// The speed at every step of a glide, in pixels a second.
@@ -207,10 +244,15 @@ fn a_hand_does_not_hold_one_speed_while_it_cruises() {
     let mut motion = gliding((0.0, 0.0), (1600.0, 0.0), Some(1200));
     let all = speeds(&mut motion);
     let cruise = cruise_of(&all);
-    let (low, high) = cruise.iter().fold((f32::MAX, 0.0f32), |(l, h), &s| (l.min(s), h.max(s)));
+    let (low, high) = cruise
+        .iter()
+        .fold((f32::MAX, 0.0f32), |(l, h), &s| (l.min(s), h.max(s)));
     let mean = cruise.iter().sum::<f32>() / cruise.len() as f32;
     assert!((high - low) / mean > 0.1, "cruise speed is flat: {low}..{high}");
-    assert!(low > mean * 0.6 && high < mean * 1.4, "uneven, not erratic: {low}..{high} around {mean}");
+    assert!(
+        low > mean * 0.6 && high < mean * 1.4,
+        "uneven, not erratic: {low}..{high} around {mean}"
+    );
 }
 
 #[test]
@@ -228,7 +270,10 @@ fn the_speed_changes_gradually_not_in_jerks() {
 fn every_glide_has_its_own_pace_but_the_same_run_repeats_exactly() {
     let path_of = |motion: &mut Motion| run(motion).0;
     // The same history gives the same paths: nothing here is left to chance.
-    let (mut a, mut b) = (gliding((0.0, 0.0), (900.0, 0.0), None), gliding((0.0, 0.0), (900.0, 0.0), None));
+    let (mut a, mut b) = (
+        gliding((0.0, 0.0), (900.0, 0.0), None),
+        gliding((0.0, 0.0), (900.0, 0.0), None),
+    );
     let (first, again) = (path_of(&mut a), path_of(&mut b));
     assert_eq!(first, again, "repeatable");
     // The next glide over the same ground is not a copy of the last.
@@ -249,13 +294,21 @@ fn the_wobble_does_not_change_how_long_a_glide_takes_by_much() {
         motion.glide((1000.0, 0.0), Some(1000));
         let seconds = run(&mut motion).1;
         assert!((0.75..=1.45).contains(&seconds), "glide {glide} took {seconds}s");
-        assert_eq!(motion.position(), Some((1000.0, 0.0)), "and it still lands on the target");
+        assert_eq!(
+            motion.position(),
+            Some((1000.0, 0.0)),
+            "and it still lands on the target"
+        );
     }
 }
 
 /// The furthest the path strays from the x axis, signed, over a glide along it.
 fn bow_of(motion: &mut Motion) -> f32 {
-    run(motion).0.iter().map(|p| p.1).fold(0.0, |far: f32, y| if y.abs() > far.abs() { y } else { far })
+    run(motion)
+        .0
+        .iter()
+        .map(|p| p.1)
+        .fold(0.0, |far: f32, y| if y.abs() > far.abs() { y } else { far })
 }
 
 #[test]
@@ -263,10 +316,16 @@ fn a_hand_bows_a_little_on_the_way_and_comes_back_to_the_target() {
     let mut motion = gliding((0.0, 0.0), (1000.0, 0.0), None);
     let (path, _) = run(&mut motion);
     let far = path.iter().map(|p| p.1.abs()).fold(0.0, f32::max);
-    assert!((6.0..=MAX_BOW + 1.0).contains(&far), "a slight curve, not a line and not a swerve: {far}");
+    assert!(
+        (6.0..=MAX_BOW + 1.0).contains(&far),
+        "a slight curve, not a line and not a swerve: {far}"
+    );
     assert_eq!(path.last(), Some(&(1000.0, 0.0)), "it still lands on the target");
     let start = path[..path.len() / 8].iter().map(|p| p.1.abs()).fold(0.0, f32::max);
-    assert!(start < far * 0.6, "it leaves along the line and bends later: {start} vs {far}");
+    assert!(
+        start < far * 0.6,
+        "it leaves along the line and bends later: {start} vs {far}"
+    );
     let end = path[path.len() * 7 / 8..].iter().map(|p| p.1.abs()).fold(0.0, f32::max);
     assert!(end < far * 0.6, "and comes back onto it: {end} vs {far}");
 }
@@ -275,8 +334,15 @@ fn a_hand_bows_a_little_on_the_way_and_comes_back_to_the_target() {
 fn the_curve_bends_one_way_and_does_not_wiggle() {
     let mut motion = gliding((0.0, 0.0), (1000.0, 0.0), None);
     let (path, _) = run(&mut motion);
-    let side = path.iter().map(|p| p.1).fold(0.0, |far: f32, y| if y.abs() > far.abs() { y } else { far }).signum();
-    assert!(path.iter().all(|p| p.1 * side >= -0.5), "it never crosses to the other side of the line");
+    let side = path
+        .iter()
+        .map(|p| p.1)
+        .fold(0.0, |far: f32, y| if y.abs() > far.abs() { y } else { far })
+        .signum();
+    assert!(
+        path.iter().all(|p| p.1 * side >= -0.5),
+        "it never crosses to the other side of the line"
+    );
 }
 
 #[test]
@@ -288,10 +354,16 @@ fn glides_bow_to_either_side_by_different_amounts() {
         motion.glide((1000.0, 0.0), None);
         bows.push(bow_of(&mut motion));
     }
-    assert!(bows.iter().any(|b| *b > 3.0) && bows.iter().any(|b| *b < -3.0), "both sides: {bows:?}");
+    assert!(
+        bows.iter().any(|b| *b > 3.0) && bows.iter().any(|b| *b < -3.0),
+        "both sides: {bows:?}"
+    );
     assert!(bows.iter().all(|b| b.abs() <= MAX_BOW + 1.0), "{bows:?}");
     let first = bows[0];
-    assert!(bows.iter().any(|b| (b - first).abs() > 2.0), "not all the same size: {bows:?}");
+    assert!(
+        bows.iter().any(|b| (b - first).abs() > 2.0),
+        "not all the same size: {bows:?}"
+    );
 }
 
 #[test]

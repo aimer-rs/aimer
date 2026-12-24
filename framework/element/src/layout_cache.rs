@@ -5,8 +5,8 @@ use aimer_attribute::BoxConstraint;
 use aimer_attribute::size::ResolvedSize;
 
 use crate::components::element::{
-    element_tree_generation, layout_invalidation_generation, layout_reset_generation,
-    layout_tree_generation, layout_tree_generation_to_store,
+    element_tree_generation, layout_invalidation_generation, layout_reset_generation, layout_tree_generation,
+    layout_tree_generation_to_store,
 };
 
 /// TEMPORARY diagnostic counters for the layout-cache hit rate.
@@ -192,14 +192,9 @@ impl LayoutCache {
     /// the helper, while the helper can invalidate its own derived state. One
     /// cache owns at most one auxiliary type; changing the requested type
     /// replaces the previous value.
-    pub fn with_extra<T: 'static, R>(
-        &self,
-        callback: impl FnOnce(&mut Option<T>) -> R,
-    ) -> R {
+    pub fn with_extra<T: 'static, R>(&self, callback: impl FnOnce(&mut Option<T>) -> R) -> R {
         let mut extra = self.extra.borrow_mut();
-        let replace = extra
-            .as_ref()
-            .is_none_or(|value| !(***value).is::<Option<T>>());
+        let replace = extra.as_ref().is_none_or(|value| !(***value).is::<Option<T>>());
         if replace {
             *extra = Some(Box::new(Box::new(None::<T>)));
         }
@@ -273,12 +268,7 @@ impl LayoutCache {
     }
 
     #[inline]
-    fn measurement(
-        scoped: bool,
-        constraint: BoxConstraint,
-        scale_bits: u32,
-        size: ResolvedSize,
-    ) -> Measurement {
+    fn measurement(scoped: bool, constraint: BoxConstraint, scale_bits: u32, size: ResolvedSize) -> Measurement {
         Measurement {
             constraint,
             scale_bits,
@@ -295,11 +285,7 @@ impl LayoutCache {
     }
 
     #[inline]
-    fn read(
-        measurement: &Measurement,
-        constraint: BoxConstraint,
-        scale_bits: u32,
-    ) -> Option<ResolvedSize> {
+    fn read(measurement: &Measurement, constraint: BoxConstraint, scale_bits: u32) -> Option<ResolvedSize> {
         if !measurement.valid {
             probe::miss();
             return None;
@@ -332,7 +318,7 @@ mod tests {
     use super::*;
     use crate::base::BuildContext;
     use crate::components::element::reconcile_generated_tree;
-    use crate::{Drawable, EventElement, LayoutElement, Rebuildable, Element, VisitorElement};
+    use crate::{Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
 
     struct Leaf;
 
@@ -353,10 +339,7 @@ mod tests {
     impl Rebuildable for Leaf {}
 
     fn size(height: f32) -> ResolvedSize {
-        ResolvedSize {
-            width: 100.0,
-            height,
-        }
+        ResolvedSize { width: 100.0, height }
     }
 
     /// Every container, text, flex and sized-box element embeds one of these, so

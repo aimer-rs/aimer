@@ -28,23 +28,41 @@ impl<const N: usize> Decoration for Probe<N> {
     }
 
     fn paint_with_background(
-        &self, canvas: &Canvas, origin: Vec2d, size: ResolvedSize, _scale: f32,
+        &self,
+        canvas: &Canvas,
+        origin: Vec2d,
+        size: ResolvedSize,
+        _scale: f32,
         background: Option<Color>,
     ) {
         self.calls.set(self.calls.get() | 4);
         canvas.fill_color_rect(origin, size, background.unwrap_or(Color::RED));
     }
 
-    fn paint_outsets(&self, _size: ResolvedSize, _scale: f32) -> [f32; 4] { [1.0, 2.0, 3.0, 4.0] }
-    fn content_insets(&self, _size: ResolvedSize, _scale: f32) -> [f32; 4] { [5.0, 6.0, 7.0, 8.0] }
-    fn child_clip_radius(&self, _size: ResolvedSize, _scale: f32) -> Option<[f32; 4]> { Some([9.0; 4]) }
-    fn background_color(&self) -> Option<Color> { Some(Color::BLUE) }
-    fn is_empty(&self) -> bool { self.payload.first() == Some(&1) }
-    fn revision(&self) -> u64 { self.revision.get() }
+    fn paint_outsets(&self, _size: ResolvedSize, _scale: f32) -> [f32; 4] {
+        [1.0, 2.0, 3.0, 4.0]
+    }
+    fn content_insets(&self, _size: ResolvedSize, _scale: f32) -> [f32; 4] {
+        [5.0, 6.0, 7.0, 8.0]
+    }
+    fn child_clip_radius(&self, _size: ResolvedSize, _scale: f32) -> Option<[f32; 4]> {
+        Some([9.0; 4])
+    }
+    fn background_color(&self) -> Option<Color> {
+        Some(Color::BLUE)
+    }
+    fn is_empty(&self) -> bool {
+        self.payload.first() == Some(&1)
+    }
+    fn revision(&self) -> u64 {
+        self.revision.get()
+    }
 }
 
 impl<const N: usize> Drop for Probe<N> {
-    fn drop(&mut self) { self.drops.set(self.drops.get() + 1); }
+    fn drop(&mut self) {
+        self.drops.set(self.drops.get() + 1);
+    }
 }
 
 fn check_erasure<const N: usize>(inline: bool) {
@@ -52,12 +70,19 @@ fn check_erasure<const N: usize>(inline: bool) {
     let revision = Rc::new(Cell::new(12));
     let calls = Rc::new(Cell::new(0));
     let erased: AnyDecor = Probe {
-        drops: drops.clone(), revision: revision.clone(), calls: calls.clone(), payload: [1; N],
-    }.notype();
+        drops: drops.clone(),
+        revision: revision.clone(),
+        calls: calls.clone(),
+        payload: [1; N],
+    }
+    .notype();
     assert_eq!(erased.is_inline(), inline);
     assert!(erased.is_direct());
     assert_eq!(drops.get(), 0);
-    let size = ResolvedSize { width: 80.0, height: 40.0 };
+    let size = ResolvedSize {
+        width: 80.0,
+        height: 40.0,
+    };
     let origin = Vec2d { x: 3.0, y: 5.0 };
     // A generic trait bound exercises AnyDecor's forwarding impl, rather than Deref alone.
     fn check_geometry<D: Decoration>(decoration: &D, size: ResolvedSize, empty: bool) {
@@ -90,9 +115,16 @@ fn check_erasure<const N: usize>(inline: bool) {
 
     let original_pointer = erased.as_ref() as *const dyn Decoration as *const ();
     let erased_again = erased.notype();
-    assert_eq!(erased_again.is_inline(), inline, "re-erasure must not wrap another owner");
+    assert_eq!(
+        erased_again.is_inline(),
+        inline,
+        "re-erasure must not wrap another owner"
+    );
     if !inline {
-        assert_eq!(erased_again.as_ref() as *const dyn Decoration as *const (), original_pointer);
+        assert_eq!(
+            erased_again.as_ref() as *const dyn Decoration as *const (),
+            original_pointer
+        );
     }
     drop(erased_again);
     assert_eq!(drops.get(), 1);
@@ -113,11 +145,16 @@ fn notype_preserves_overaligned_payloads() {
     struct Aligned(Cell<u64>);
     impl Decoration for Aligned {
         fn paint(&self, _canvas: &Canvas, _origin: Vec2d, _size: ResolvedSize, _scale: f32) {}
-        fn revision(&self) -> u64 { self.0.get() }
+        fn revision(&self) -> u64 {
+            self.0.get()
+        }
     }
     let erased = Aligned(Cell::new(12)).notype();
     assert!(erased.is_heap());
-    assert_eq!((erased.as_ref() as *const dyn Decoration as *const () as usize) % 128, 0);
+    assert_eq!(
+        (erased.as_ref() as *const dyn Decoration as *const () as usize) % 128,
+        0
+    );
     assert_eq!(erased.revision(), 12);
 }
 
@@ -126,10 +163,15 @@ fn notype_uses_the_active_ui_allocator_and_keeps_its_heap_payload_alive() {
     let memory = UiMemory::new(2 * 1024 * 1024);
     let allocator = memory.allocator();
     let drops = Rc::new(Cell::new(0));
-    let decoration = allocator.scope(|| Probe {
-        drops: drops.clone(), revision: Rc::new(Cell::new(12)),
-        calls: Rc::new(Cell::new(0)), payload: [1; 128],
-    }.notype());
+    let decoration = allocator.scope(|| {
+        Probe {
+            drops: drops.clone(),
+            revision: Rc::new(Cell::new(12)),
+            calls: Rc::new(Cell::new(0)),
+            payload: [1; 128],
+        }
+        .notype()
+    });
     assert!(decoration.is_heap());
     assert!(allocator.committed_bytes() > 0);
     drop(memory);
@@ -141,10 +183,9 @@ fn notype_uses_the_active_ui_allocator_and_keeps_its_heap_payload_alive() {
 
 #[test]
 fn notype_supports_mixed_decoration_collections_and_widgets() {
-    let layers: Vec<AnyDecor> = vec![
-        BorderRadius::from(8).notype(), BoxShadow::new().blur(3.0).notype(),
-    ];
-    let widget = MultiDecorationBox::new().decorations(layers)
+    let layers: Vec<AnyDecor> = vec![BorderRadius::from(8).notype(), BoxShadow::new().blur(3.0).notype()];
+    let widget = MultiDecorationBox::new()
+        .decorations(layers)
         .child(aimer_container::SizedBox::new().width(80).height(40));
     fn accepts_widget(_widget: impl aimer_widget::Widget) {}
     accepts_widget(widget);

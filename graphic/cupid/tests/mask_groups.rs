@@ -1,9 +1,7 @@
 //! A node whose list opens with the coverage-mask marker is planned as a group
 //! whose descendants provide the coverage its own commands show through.
 
-use aimer_cupid::draw_cmd::{
-    COVERAGE_MASK_PIPELINE_NAME, DrawCommand, Rect, RenderNodeId, RenderOp, RenderTree,
-};
+use aimer_cupid::draw_cmd::{COVERAGE_MASK_PIPELINE_NAME, DrawCommand, Rect, RenderNodeId, RenderOp, RenderTree};
 use aimer_cupid::utilities::Color;
 use std::sync::Arc;
 
@@ -41,9 +39,9 @@ fn plan(tree: &RenderTree) -> Vec<String> {
     tree.render_all()
         .into_iter()
         .map(|operation| match operation {
-            RenderOp::BeginOpacityGroup {
-                element, masked, ..
-            } => format!("[{}{}", element.get(), if masked { "*" } else { "" }),
+            RenderOp::BeginOpacityGroup { element, masked, .. } => {
+                format!("[{}{}", element.get(), if masked { "*" } else { "" })
+            }
             RenderOp::Draw(item) => format!("d{}", item.element.get()),
             RenderOp::EndOpacityGroup { element } => format!("]{}", element.get()),
         })
@@ -82,10 +80,7 @@ fn a_marked_node_with_children_is_planned_as_a_masked_group() {
 fn an_unmarked_node_plans_exactly_as_before() {
     let (tree, root, masked, coverage) = sample();
     record(&tree, masked, vec![fill(60.0, 30.0)]);
-    assert_eq!(
-        plan(&tree),
-        [root, masked, coverage].map(|id| format!("d{}", id.get()))
-    );
+    assert_eq!(plan(&tree), [root, masked, coverage].map(|id| format!("d{}", id.get())));
 }
 
 #[test]

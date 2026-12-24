@@ -105,11 +105,7 @@ impl Sampler {
     /// Returns `None` while there is nothing to report: on the opening call,
     /// and before the interval has elapsed. `read` is only called when a window
     /// opens or closes.
-    pub(crate) fn advance(
-        &mut self,
-        now: AnimInstant,
-        read: impl FnOnce() -> Readings,
-    ) -> Option<Metrics> {
+    pub(crate) fn advance(&mut self, now: AnimInstant, read: impl FnOnce() -> Readings) -> Option<Metrics> {
         let Some(window) = self.window else {
             let readings = read();
             self.open(now, &readings);
@@ -128,9 +124,7 @@ impl Sampler {
         // Frames that reached the screen, minus the ones the overlay asked for
         // itself. The debt is paid as presents arrive, so a present that lands
         // a window after its draw still cancels out.
-        let presented = readings
-            .presented_frames
-            .saturating_sub(window.presented_at_start);
+        let presented = readings.presented_frames.saturating_sub(window.presented_at_start);
         self.owed_presents += self.overlay_only_frames;
         let paid = self.owed_presents.min(presented);
         self.owed_presents -= paid;
@@ -138,12 +132,8 @@ impl Sampler {
         let metrics = Metrics {
             draw_fps: self.app_frames as f64 / seconds,
             present_fps: (presented - paid) as f64 / seconds,
-            ui_ms: (self.app_frames > 0)
-                .then(|| self.ui_time.as_secs_f64() * 1000.0 / self.app_frames as f64),
-            gpu_ms: readings
-                .gpu
-                .average()
-                .map(|average| average.as_secs_f64() * 1000.0),
+            ui_ms: (self.app_frames > 0).then(|| self.ui_time.as_secs_f64() * 1000.0 / self.app_frames as f64),
+            gpu_ms: readings.gpu.average().map(|average| average.as_secs_f64() * 1000.0),
             cpu_percent: self.cpu.update(now, readings.process.cpu_time),
             resident_bytes: readings.process.resident_bytes,
         };

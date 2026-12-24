@@ -19,10 +19,10 @@
 use std::future::Future;
 use std::pin::Pin;
 
-use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::input::button::Button;
+use aimer::quiver::AimerApp;
 use aimer::style::{FontWeight, LayoutSpacing, TextAlign, TextStyle, Theme, ThemeData};
+use aimer::text::Text;
 use aimer::*;
 
 /// The URL the button asks for: small, stable, and made for exactly this.

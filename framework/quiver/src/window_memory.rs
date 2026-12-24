@@ -80,7 +80,13 @@ impl WindowGeometry {
         if fields.next().is_some() || width == 0 || height == 0 {
             return None;
         }
-        Some(Self { x, y, width, height, fullscreen })
+        Some(Self {
+            x,
+            y,
+            width,
+            height,
+            fullscreen,
+        })
     }
 
     /// What a window looks like now. A window that is maximized, full screen
@@ -94,11 +100,15 @@ impl WindowGeometry {
         previous: Option<Self>,
     ) -> Self {
         let (x, y, width, height) = current;
-        let normal = Self { x, y, width, height, fullscreen };
+        let normal = Self {
+            x,
+            y,
+            width,
+            height,
+            fullscreen,
+        };
         match previous {
-            Some(previous) if maximized || fullscreen || minimized => {
-                Self { fullscreen, ..previous }
-            }
+            Some(previous) if maximized || fullscreen || minimized => Self { fullscreen, ..previous },
             // With nothing before it there is no better rectangle to keep.
             _ => normal,
         }
@@ -132,7 +142,10 @@ struct Memory {
 
 impl Memory {
     fn get(&self, name: &str) -> Option<WindowGeometry> {
-        self.entries.iter().find(|(key, _)| key == name).map(|(_, geometry)| *geometry)
+        self.entries
+            .iter()
+            .find(|(key, _)| key == name)
+            .map(|(_, geometry)| *geometry)
     }
 
     fn wants_fullscreen(&self, name: &str) -> bool {
@@ -197,7 +210,11 @@ fn storable(name: &str) -> Cow<'_, str> {
     if !name.chars().any(|c| c == '\t' || c.is_control()) {
         return Cow::Borrowed(name);
     }
-    Cow::Owned(name.chars().map(|c| if c == '\t' || c.is_control() { '_' } else { c }).collect())
+    Cow::Owned(
+        name.chars()
+            .map(|c| if c == '\t' || c.is_control() { '_' } else { c })
+            .collect(),
+    )
 }
 
 /// The file the state of this application is kept in. `None` where the
@@ -209,7 +226,9 @@ fn state_path() -> Option<PathBuf> {
 }
 
 fn load(path: &Path) -> Memory {
-    std::fs::read_to_string(path).map(|text| Memory::parse(&text)).unwrap_or_default()
+    std::fs::read_to_string(path)
+        .map(|text| Memory::parse(&text))
+        .unwrap_or_default()
 }
 
 /// Writes through a sibling file and a rename, so a crash cannot leave half a
@@ -306,7 +325,13 @@ fn note_window(memory: &mut Memory, name: &str, window: &Window) -> bool {
     if width == 0 || height == 0 {
         return false;
     }
-    memory.note(name, (position.x, position.y, width, height), maximized, fullscreen, minimized);
+    memory.note(
+        name,
+        (position.x, position.y, width, height),
+        maximized,
+        fullscreen,
+        minimized,
+    );
     true
 }
 
@@ -349,14 +374,26 @@ mod tests {
     use super::*;
 
     fn geometry(x: i32, y: i32, width: u32, height: u32) -> WindowGeometry {
-        WindowGeometry { x, y, width, height, fullscreen: false }
+        WindowGeometry {
+            x,
+            y,
+            width,
+            height,
+            fullscreen: false,
+        }
     }
 
     const SCREEN: (i32, i32, u32, u32) = (0, 0, 2560, 1440);
 
     #[test]
     fn a_geometry_survives_being_written_and_read() {
-        let original = WindowGeometry { x: -120, y: 48, width: 1280, height: 800, fullscreen: true };
+        let original = WindowGeometry {
+            x: -120,
+            y: 48,
+            width: 1280,
+            height: 800,
+            fullscreen: true,
+        };
         assert_eq!(WindowGeometry::decode(&original.encode()), Some(original));
     }
 
@@ -365,7 +402,11 @@ mod tests {
         assert_eq!(WindowGeometry::decode(""), None);
         assert_eq!(WindowGeometry::decode("1 2 3"), None);
         assert_eq!(WindowGeometry::decode("1 2 3 4 5 0"), None, "a flag is 0 or 1");
-        assert_eq!(WindowGeometry::decode("1 2 3 4 0 0 9"), None, "nothing follows the flags");
+        assert_eq!(
+            WindowGeometry::decode("1 2 3 4 0 0 9"),
+            None,
+            "nothing follows the flags"
+        );
         assert_eq!(WindowGeometry::decode("1 2 0 4 0 0"), None, "a window has an area");
         assert_eq!(WindowGeometry::decode("a 2 3 4 0 0"), None);
     }
@@ -421,7 +462,13 @@ mod tests {
         let full = WindowGeometry::observe((0, 0, 2560, 1440), false, true, false, Some(before));
         let parked = WindowGeometry::observe((-32000, -32000, 160, 28), false, false, true, Some(before));
 
-        assert_eq!(full, WindowGeometry { fullscreen: true, ..before });
+        assert_eq!(
+            full,
+            WindowGeometry {
+                fullscreen: true,
+                ..before
+            }
+        );
         assert_eq!(parked, before);
     }
 
@@ -437,7 +484,13 @@ mod tests {
         memory.note("main", (300, 200, 900, 600), false, false, false);
         memory.note("main", (0, 0, 2560, 1440), false, true, false);
 
-        assert_eq!(memory.get("main"), Some(WindowGeometry { fullscreen: true, ..normal }));
+        assert_eq!(
+            memory.get("main"),
+            Some(WindowGeometry {
+                fullscreen: true,
+                ..normal
+            })
+        );
     }
 
     #[test]
@@ -448,19 +501,34 @@ mod tests {
 
         let seen = WindowGeometry::observe((0, 0, 2560, 1440), true, true, false, Some(before));
 
-        assert_eq!(seen, WindowGeometry { fullscreen: true, ..before });
+        assert_eq!(
+            seen,
+            WindowGeometry {
+                fullscreen: true,
+                ..before
+            }
+        );
     }
 
     #[test]
     fn a_state_written_with_a_maximized_flag_still_loads_without_it() {
-        assert_eq!(WindowGeometry::decode("758 422 1082 756 1 0"), Some(geometry(758, 422, 1082, 756)));
+        assert_eq!(
+            WindowGeometry::decode("758 422 1082 756 1 0"),
+            Some(geometry(758, 422, 1082, 756))
+        );
         assert_eq!(
             WindowGeometry::decode("758 422 1082 756 1 1"),
-            Some(WindowGeometry { fullscreen: true, ..geometry(758, 422, 1082, 756) })
+            Some(WindowGeometry {
+                fullscreen: true,
+                ..geometry(758, 422, 1082, 756)
+            })
         );
         assert_eq!(
             WindowGeometry::decode("758 422 1082 756 1"),
-            Some(WindowGeometry { fullscreen: true, ..geometry(758, 422, 1082, 756) })
+            Some(WindowGeometry {
+                fullscreen: true,
+                ..geometry(758, 422, 1082, 756)
+            })
         );
     }
 
@@ -473,7 +541,10 @@ mod tests {
 
         assert_eq!(
             memory.get("main"),
-            Some(WindowGeometry { fullscreen: true, ..geometry(40, 60, 1100, 700) })
+            Some(WindowGeometry {
+                fullscreen: true,
+                ..geometry(40, 60, 1100, 700)
+            })
         );
     }
 
@@ -520,7 +591,10 @@ mod tests {
         // Regression: winit's macOS window created full screen is zoomed when
         // it leaves it, whatever size was saved. It is made at its remembered
         // rectangle and sent to full screen after, which returns it there.
-        let saved = WindowGeometry { fullscreen: true, ..geometry(40, 50, 1000, 700) };
+        let saved = WindowGeometry {
+            fullscreen: true,
+            ..geometry(40, 50, 1000, 700)
+        };
 
         let attributes = apply(WindowAttributes::default(), &saved, true, &[SCREEN]);
 
@@ -531,7 +605,13 @@ mod tests {
     #[test]
     fn full_screen_is_asked_for_only_by_a_window_remembered_that_way() {
         let mut memory = Memory::default();
-        memory.set("a", WindowGeometry { fullscreen: true, ..geometry(0, 0, 800, 600) });
+        memory.set(
+            "a",
+            WindowGeometry {
+                fullscreen: true,
+                ..geometry(0, 0, 800, 600)
+            },
+        );
         memory.set("b", geometry(0, 0, 800, 600));
 
         assert!(memory.wants_fullscreen("a"));
@@ -541,7 +621,12 @@ mod tests {
 
     #[test]
     fn restoring_drops_an_unreachable_position_but_keeps_the_size() {
-        let attributes = apply(WindowAttributes::default(), &geometry(9000, 50, 1000, 700), true, &[SCREEN]);
+        let attributes = apply(
+            WindowAttributes::default(),
+            &geometry(9000, 50, 1000, 700),
+            true,
+            &[SCREEN],
+        );
 
         assert_eq!(attributes.position, None);
         assert_eq!(attributes.inner_size, Some(LogicalSize::new(1000, 700).into()));
@@ -551,7 +636,10 @@ mod tests {
     fn restoring_never_makes_a_window_too_small_to_grab() {
         let attributes = apply(WindowAttributes::default(), &geometry(0, 0, 10, 10), true, &[SCREEN]);
 
-        assert_eq!(attributes.inner_size, Some(LogicalSize::new(MIN_SIZE.0, MIN_SIZE.1).into()));
+        assert_eq!(
+            attributes.inner_size,
+            Some(LogicalSize::new(MIN_SIZE.0, MIN_SIZE.1).into())
+        );
     }
 
     #[test]

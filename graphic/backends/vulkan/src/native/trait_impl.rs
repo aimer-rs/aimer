@@ -37,11 +37,7 @@ impl Drop for VulkanSamplerInner {
 
 impl Drop for VulkanBindGroupLayoutInner {
     fn drop(&mut self) {
-        unsafe {
-            self.core
-                .device
-                .destroy_descriptor_set_layout(self.raw, None)
-        };
+        unsafe { self.core.device.destroy_descriptor_set_layout(self.raw, None) };
     }
 }
 
@@ -137,32 +133,22 @@ impl GpuBackend for VulkanBackend {
             .unwrap_or_else(|error| panic!("{error}"))
     }
 
-    fn try_create_shader_module(
-        &self,
-        source: &[u8],
-        label: &str,
-    ) -> Result<Self::ShaderModule, BackendError> {
+    fn try_create_shader_module(&self, source: &[u8], label: &str) -> Result<Self::ShaderModule, BackendError> {
         // Built-ins arrive as SPIR-V; a run-time shader arrives as WGSL.
-        let spirv = crate::wgsl_spirv::resolve_spirv(source, label).map_err(|message| {
-            BackendError {
-                operation: "create_shader_module",
-                message,
-            }
+        let spirv = crate::wgsl_spirv::resolve_spirv(source, label).map_err(|message| BackendError {
+            operation: "create_shader_module",
+            message,
         })?;
         let words: Vec<u32> = spirv
             .chunks_exact(4)
             .map(|word| u32::from_le_bytes([word[0], word[1], word[2], word[3]]))
             .collect();
         let create_info = vk::ShaderModuleCreateInfo::default().code(&words);
-        let raw = unsafe {
-            self.shared
-                .core
-                .device
-                .create_shader_module(&create_info, None)
-        }
-        .map_err(|error| BackendError {
-            operation: "create_shader_module",
-            message: format!("{label}: {error:?}"),
+        let raw = unsafe { self.shared.core.device.create_shader_module(&create_info, None) }.map_err(|error| {
+            BackendError {
+                operation: "create_shader_module",
+                message: format!("{label}: {error:?}"),
+            }
         })?;
         Ok(VulkanShaderModule(Arc::new(VulkanShaderModuleInner {
             core: self.shared.core.clone(),
@@ -218,7 +204,14 @@ impl GpuBackend for VulkanBackend {
     unsafe fn import_native_texture(&self, handle: NativeTextureHandle) -> Option<Self::TextureView> {
         match handle {
             #[cfg(target_os = "android")]
-            NativeTextureHandle::AndroidHardwareBuffer { pool, slot, buffer, serial, width, height } => {
+            NativeTextureHandle::AndroidHardwareBuffer {
+                pool,
+                slot,
+                buffer,
+                serial,
+                width,
+                height,
+            } => {
                 // SAFETY: the caller guarantees the buffer's validity.
                 unsafe { self.import_hardware_buffer(pool, slot, buffer, serial, (width, height)) }
             }
@@ -240,11 +233,7 @@ impl GpuBackend for VulkanBackend {
         pipeline::create_bind_group_layout(&self.shared.core, entries)
     }
 
-    fn create_bind_group(
-        &self,
-        layout: &Self::BindGroupLayout,
-        entries: &[BindGroupEntry<Self>],
-    ) -> Self::BindGroup {
+    fn create_bind_group(&self, layout: &Self::BindGroupLayout, entries: &[BindGroupEntry<Self>]) -> Self::BindGroup {
         pipeline::create_bind_group(&self.shared.core, layout, entries)
     }
 
@@ -252,10 +241,7 @@ impl GpuBackend for VulkanBackend {
         pipeline::create_pipeline_layout(&self.shared.core, layouts)
     }
 
-    fn create_render_pipeline(
-        &self,
-        desc: &RenderPipelineDescriptor<Self>,
-    ) -> Self::RenderPipeline {
+    fn create_render_pipeline(&self, desc: &RenderPipelineDescriptor<Self>) -> Self::RenderPipeline {
         self.try_create_render_pipeline(desc)
             .unwrap_or_else(|error| panic!("{error}"))
     }
@@ -287,10 +273,7 @@ impl GpuBackend for VulkanBackend {
     }
 
     fn write_texture(&self, desc: &WriteTextureDescriptor<Self>) {
-        if desc.extent.width == 0
-            || desc.extent.height == 0
-            || desc.extent.depth_or_array_layers == 0
-        {
+        if desc.extent.width == 0 || desc.extent.height == 0 || desc.extent.depth_or_array_layers == 0 {
             return;
         }
         let texel_size = texel_size(desc.texture.0.format);
@@ -315,13 +298,11 @@ impl GpuBackend for VulkanBackend {
         );
         let row_stride = align_up(source_stride as u64, texel_size.max(4) as u64) as usize;
         let image_stride = row_stride.saturating_mul(input_rows);
-        let mut bytes =
-            vec![0; image_stride.saturating_mul(desc.extent.depth_or_array_layers as usize)];
+        let mut bytes = vec![0; image_stride.saturating_mul(desc.extent.depth_or_array_layers as usize)];
         for layer in 0..desc.extent.depth_or_array_layers as usize {
             for row in 0..desc.extent.height as usize {
-                let src_offset = desc.buffer_layout.offset as usize
-                    + layer * input_rows * source_stride
-                    + row * source_stride;
+                let src_offset =
+                    desc.buffer_layout.offset as usize + layer * input_rows * source_stride + row * source_stride;
                 let dst_offset = layer * image_stride + row * row_stride;
                 let src = desc
                     .data
@@ -331,8 +312,7 @@ impl GpuBackend for VulkanBackend {
             }
         }
         let staging = self.create_upload_buffer(&bytes);
-        let row_length =
-            u32::try_from(row_stride / texel_size).expect("Vulkan texture row length fits u32");
+        let row_length = u32::try_from(row_stride / texel_size).expect("Vulkan texture row length fits u32");
         self.pending_textures
             .lock()
             .expect("Vulkan pending upload mutex is not poisoned")
@@ -431,12 +411,8 @@ impl GpuBackend for VulkanBackend {
         if buffers.is_empty() && textures.is_empty() {
             encoder.submit();
         } else {
-            let upload_encoder = VulkanCommandEncoder::new(
-                self.shared.clone(),
-                "Cupid Vulkan late uploads",
-                buffers,
-                textures,
-            );
+            let upload_encoder =
+                VulkanCommandEncoder::new(self.shared.clone(), "Cupid Vulkan late uploads", buffers, textures);
             encoder.submit_with_uploads(upload_encoder);
         }
     }
@@ -444,12 +420,7 @@ impl GpuBackend for VulkanBackend {
     fn limits(&self) -> GpuLimits {
         GpuLimits {
             max_texture_dimension_2d: self.shared.core.properties.limits.max_image_dimension2_d,
-            min_uniform_buffer_offset_alignment: self
-                .shared
-                .core
-                .properties
-                .limits
-                .min_uniform_buffer_offset_alignment
+            min_uniform_buffer_offset_alignment: self.shared.core.properties.limits.min_uniform_buffer_offset_alignment
                 as u32,
         }
     }
@@ -476,13 +447,7 @@ impl VulkanBackend {
         if buffers.is_empty() && textures.is_empty() {
             return;
         }
-        VulkanCommandEncoder::new(
-            self.shared.clone(),
-            "Cupid Vulkan readback uploads",
-            buffers,
-            textures,
-        )
-        .submit();
+        VulkanCommandEncoder::new(self.shared.clone(), "Cupid Vulkan readback uploads", buffers, textures).submit();
     }
 }
 

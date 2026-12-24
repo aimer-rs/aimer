@@ -13,8 +13,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use crate::{
-    DeviceOrientation, DisplayFeature, HingeState, KeyboardInsets, set_device_orientation,
-    set_display_features, set_hinge, set_keyboard_insets,
+    DeviceOrientation, DisplayFeature, HingeState, KeyboardInsets, set_device_orientation, set_display_features,
+    set_hinge, set_keyboard_insets,
 };
 
 #[derive(Default)]
@@ -274,7 +274,11 @@ mod tests {
         std::thread::scope(|scope| {
             scope.spawn(|| inbox.post_keyboard(shown));
         });
-        assert_eq!(aimer_widget::keyboard_insets(), KeyboardInsets::HIDDEN, "nothing applies before apply");
+        assert_eq!(
+            aimer_widget::keyboard_insets(),
+            KeyboardInsets::HIDDEN,
+            "nothing applies before apply"
+        );
 
         inbox.apply();
 

@@ -107,9 +107,7 @@ fn card_left_edge(app: &HeadlessAimerApp<impl Widget + 'static>) -> Option<f32> 
 
 #[test]
 fn the_pane_beside_a_dragged_panel_follows_it_on_every_frame() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = AimerApp::start_headless_with(
         Layout,
         HeadlessOptions {

@@ -144,7 +144,10 @@ impl GraphemeIndex {
                     let moved = grapheme as isize - mark_grapheme as isize;
                     marks.push((byte, grapheme));
                     marks.extend(self.marks[old_mark + 1..].iter().map(|&(mark_byte, mark_grapheme)| {
-                        ((mark_byte as isize + delta) as usize, (mark_grapheme as isize + moved) as usize)
+                        (
+                            (mark_byte as isize + delta) as usize,
+                            (mark_grapheme as isize + moved) as usize,
+                        )
                     }));
                     let total = (self.total as isize + moved) as usize;
                     marks.dedup_by_key(|mark| mark.0);
@@ -174,7 +177,9 @@ pub(crate) fn floor_boundary(text: &str, offset: usize) -> usize {
     }
     let bytes = text.as_bytes();
     // Two ASCII neighbours are a boundary, unless they are a carriage return and a line feed.
-    if offset == 0 || (bytes[offset - 1] < 0x80 && bytes[offset] < 0x80 && !(bytes[offset - 1] == b'\r' && bytes[offset] == b'\n')) {
+    if offset == 0
+        || (bytes[offset - 1] < 0x80 && bytes[offset] < 0x80 && !(bytes[offset - 1] == b'\r' && bytes[offset] == b'\n'))
+    {
         return offset;
     }
     let line = text[..offset].rfind('\n').map_or(0, |newline| newline + 1);
@@ -219,8 +224,26 @@ mod tests {
     /// Pieces that make graphemes hard: more than one scalar, joined by what comes before, and
     /// whose boundaries move when a neighbour does.
     const PIECES: [&str; 20] = [
-        "a", "b", " ", "\n", "\r\n", "\r", "e", "\u{301}", "\u{e9}", "\u{4f60}", "\u{1f468}", "\u{200d}",
-        "\u{1f469}", "\u{1f1e6}", "\u{1f1e7}", "\u{1f1e8}", "\u{1780}\u{17d2}\u{1794}", "\u{17bb}", "\u{1100}", "\u{1161}",
+        "a",
+        "b",
+        " ",
+        "\n",
+        "\r\n",
+        "\r",
+        "e",
+        "\u{301}",
+        "\u{e9}",
+        "\u{4f60}",
+        "\u{1f468}",
+        "\u{200d}",
+        "\u{1f469}",
+        "\u{1f1e6}",
+        "\u{1f1e7}",
+        "\u{1f1e8}",
+        "\u{1780}\u{17d2}\u{1794}",
+        "\u{17bb}",
+        "\u{1100}",
+        "\u{1161}",
     ];
 
     fn random_text(random: &mut Random, pieces: usize) -> String {
@@ -228,7 +251,10 @@ mod tests {
     }
 
     fn boundaries(text: &str) -> Vec<usize> {
-        text.grapheme_indices(true).map(|(at, _)| at).chain([text.len()]).collect()
+        text.grapheme_indices(true)
+            .map(|(at, _)| at)
+            .chain([text.len()])
+            .collect()
     }
 
     /// Every question the index answers, against the walk it stands for.
@@ -236,8 +262,16 @@ mod tests {
         let boundaries = boundaries(text);
         assert_eq!(index.count(), boundaries.len() - 1, "{what}: count");
         for (grapheme, &byte) in boundaries.iter().enumerate() {
-            assert_eq!(index.byte_of(text, grapheme), byte, "{what}: byte of grapheme {grapheme}");
-            assert_eq!(index.grapheme_of(text, byte), grapheme, "{what}: grapheme of byte {byte}");
+            assert_eq!(
+                index.byte_of(text, grapheme),
+                byte,
+                "{what}: byte of grapheme {grapheme}"
+            );
+            assert_eq!(
+                index.grapheme_of(text, byte),
+                grapheme,
+                "{what}: grapheme of byte {byte}"
+            );
         }
         for byte in (0..=text.len()).filter(|&byte| text.is_char_boundary(byte)) {
             let floor = boundaries.iter().copied().take_while(|&b| b <= byte).last().unwrap();
@@ -277,7 +311,12 @@ mod tests {
                 let to = if random.next(3) == 0 {
                     far
                 } else {
-                    spots.iter().copied().find(|&b| b >= (from + span).min(text.len())).unwrap_or(text.len()).max(from)
+                    spots
+                        .iter()
+                        .copied()
+                        .find(|&b| b >= (from + span).min(text.len()))
+                        .unwrap_or(text.len())
+                        .max(from)
                 };
                 let count = random.next(5);
                 let inserted = random_text(&mut random, count);
@@ -287,7 +326,11 @@ mod tests {
                 edited.push_str(&text[to..]);
 
                 let spliced = index.spliced(&edited, from..to, inserted.len());
-                assert_agrees(&spliced, &edited, &format!("round {round} edit {edit}: {from}..{to} for {inserted:?}"));
+                assert_agrees(
+                    &spliced,
+                    &edited,
+                    &format!("round {round} edit {edit}: {from}..{to} for {inserted:?}"),
+                );
                 text = edited;
                 index = spliced;
             }
@@ -304,7 +347,10 @@ mod tests {
             index = index.spliced(&text, at..at, 1);
         }
         let widest = index.marks.windows(2).map(|pair| pair[1].1 - pair[0].1).max().unwrap();
-        assert!(widest <= 2 * STRIDE, "the marks drifted apart: {widest} graphemes between two");
+        assert!(
+            widest <= 2 * STRIDE,
+            "the marks drifted apart: {widest} graphemes between two"
+        );
         assert_agrees(&index, &text, "after typing in one place");
     }
 }

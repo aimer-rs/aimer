@@ -15,14 +15,14 @@
 
 use aimer_time::{Duration, Instant};
 
-use aimer::animation::{AnimatedBuilder, AnimationController, curves, RotationTransition};
+use aimer::animation::{AnimatedBuilder, AnimationController, RotationTransition, curves};
 use aimer::quiver::winit::dpi::PhysicalSize;
-use aimer::style::{FontWeight, TextAlign, TextStyle};
-use aimer::{BoxAlignment, Color, Column, Container, Dimension, SizedBox, Widget};
 use aimer::quiver::{AimerApp, HeadlessOptions};
+use aimer::style::{FontWeight, TextAlign, TextStyle};
 use aimer::svg::{Svg, SvgDocument};
 use aimer::text::Text;
-use aimer::{AnyElement, BuildContext, State, StateView, StateUpdater, StatefulElement};
+use aimer::{AnyElement, BuildContext, State, StateUpdater, StateView, StatefulElement};
+use aimer::{BoxAlignment, Color, Column, Container, Dimension, SizedBox, Widget};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -42,10 +42,8 @@ fn page() -> impl Widget {
     controller.set_curve(curves::EASE_IN_OUT);
     controller.forward_from_first_tick();
     let icon = Svg::new(
-        SvgDocument::from_svg(include_bytes!(
-            "../../../app/jaime/assets/loading-1-svgrepo-com.svg"
-        ))
-        .expect("the bundled loading icon SVG should be valid"),
+        SvgDocument::from_svg(include_bytes!("../../../app/jaime/assets/loading-1-svgrepo-com.svg"))
+            .expect("the bundled loading icon SVG should be valid"),
     )
     .bounded()
     .width(Dimension::Px(96.0))
@@ -100,9 +98,7 @@ fn builder_page(calls: Rc<std::cell::Cell<usize>>) -> impl Widget {
             })
             .boxed()
     }));
-    Container::new()
-        .color(Color::WHITE)
-        .child(Column::new().children(rows))
+    Container::new().color(Color::WHITE).child(Column::new().children(rows))
 }
 
 /// A stateful root above the same few hundred rows: every `set_state` rebuilds
@@ -123,7 +119,6 @@ impl State<StatePage> for StatePageState {
             handle: widget.handle,
         }
     }
-
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         *this.handle.borrow_mut() = Some(this.updater());
@@ -148,9 +143,7 @@ fn state_page(handle: Rc<RefCell<Option<StateUpdater<StatePageState>>>>) -> impl
             })
             .boxed()
     }));
-    Container::new()
-        .color(Color::WHITE)
-        .child(Column::new().children(rows))
+    Container::new().color(Color::WHITE).child(Column::new().children(rows))
 }
 
 impl Widget for StatePage {
@@ -223,10 +216,7 @@ fn main() {
             calls.get()
         );
         println!("syncs (full, scoped): {:?}", app.sync_counts());
-        println!(
-            "tree walks, animation-only passes: {:?}",
-            aimer::traversal_counts()
-        );
+        println!("tree walks, animation-only passes: {:?}", aimer::traversal_counts());
         return;
     }
     // `LOADING_WINDOW=1` opens a real window, so the native encode and present

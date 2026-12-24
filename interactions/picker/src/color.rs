@@ -7,8 +7,8 @@ use aimer_widget::base::Color;
 use crate::notation::hue_of;
 
 use super::{
-    CancelReason, FocusRestorer, FocusTarget, OverlayConsumer, OverlayRequest, PickerOutcome,
-    PickerOverlay, PickerSession, PickerSessionError,
+    CancelReason, FocusRestorer, FocusTarget, OverlayConsumer, OverlayRequest, PickerOutcome, PickerOverlay,
+    PickerSession, PickerSessionError,
 };
 
 /// A hue/saturation/value/alpha color, exact enough that every [`Color`] comes back from it as it was.
@@ -142,7 +142,12 @@ impl Hsva {
         // A hair is added so that a channel that is halfway between two bytes is not rounded down for what a float left out.
         let byte = |channel: f32| (channel * 255.0 + 1e-4).round() as u8;
         let minimum = value - chroma;
-        Color::Rgba(byte(red + minimum), byte(green + minimum), byte(blue + minimum), byte(self.alpha / 100.0))
+        Color::Rgba(
+            byte(red + minimum),
+            byte(green + minimum),
+            byte(blue + minimum),
+            byte(self.alpha / 100.0),
+        )
     }
 }
 
@@ -224,11 +229,7 @@ pub struct Swatch {
 impl Swatch {
     /// Creates a swatch with an explicit disabled state.
     pub const fn new(id: SwatchId, color: Hsva, disabled: bool) -> Self {
-        Self {
-            id,
-            color,
-            disabled,
-        }
+        Self { id, color, disabled }
     }
 
     /// Returns the stable swatch identifier.
@@ -301,10 +302,7 @@ impl fmt::Display for ColorError {
             Self::MissingHost => formatter.write_str("picker overlay host is missing"),
             Self::UnsupportedHost => formatter.write_str("picker overlay host is unsupported"),
             Self::DismissalNotAllowed(reason) => {
-                write!(
-                    formatter,
-                    "picker overlay dismissal is disabled for {reason:?}"
-                )
+                write!(formatter, "picker overlay dismissal is disabled for {reason:?}")
             }
         }
     }
@@ -400,11 +398,7 @@ impl ColorPicker {
 
     /// Registers a caller-owned swatch, rejecting duplicate identifiers.
     pub fn add_swatch(&mut self, swatch: Swatch) -> Result<(), ColorError> {
-        if self
-            .swatches
-            .iter()
-            .any(|existing| existing.id() == swatch.id())
-        {
+        if self.swatches.iter().any(|existing| existing.id() == swatch.id()) {
             return Err(ColorError::DuplicateSwatch(swatch.id()));
         }
         self.swatches.push(swatch);
@@ -428,18 +422,12 @@ impl ColorPicker {
         if swatch.is_disabled() {
             return Err(ColorError::DisabledSwatch(id));
         }
-        self.session
-            .set_draft(swatch.color())
-            .map_err(|_| ColorError::Closed)
+        self.session.set_draft(swatch.color()).map_err(|_| ColorError::Closed)
     }
 
     /// Sets one channel on the open draft from a pointer or other continuous
     /// input source.
-    pub fn set_channel_value(
-        &mut self,
-        channel: ColorChannel,
-        value: u16,
-    ) -> Result<(), ColorError> {
+    pub fn set_channel_value(&mut self, channel: ColorChannel, value: u16) -> Result<(), ColorError> {
         if !self.is_open() {
             return Err(ColorError::Closed);
         }
@@ -469,9 +457,7 @@ impl ColorPicker {
         }
         let step = match channel {
             ColorChannel::Hue => f32::from(self.hue_step),
-            ColorChannel::Saturation | ColorChannel::Value | ColorChannel::Alpha => {
-                f32::from(self.channel_step)
-            }
+            ColorChannel::Saturation | ColorChannel::Value | ColorChannel::Alpha => f32::from(self.channel_step),
         };
         let current = self.draft();
         let next = match key {

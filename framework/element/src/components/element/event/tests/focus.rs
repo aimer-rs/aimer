@@ -159,11 +159,7 @@ fn replacing_a_tree_while_focus_lives_elsewhere_blurs_nothing() {
     let elsewhere_lifecycle = Rc::new(RefCell::new(Vec::new()));
     let focused_tree = focus_leaf(&elsewhere, &elsewhere_lifecycle);
     elsewhere.request_focus();
-    let _ = EventDispatcher::new().dispatch(
-        focused_tree.as_ref(),
-        Vec2d::default(),
-        &ElementEvent::Cancel,
-    );
+    let _ = EventDispatcher::new().dispatch(focused_tree.as_ref(), Vec2d::default(), &ElementEvent::Cancel);
 
     let idle_node = FocusNode::new();
     let idle_lifecycle = Rc::new(RefCell::new(Vec::new()));
@@ -198,11 +194,7 @@ fn first_autofocus_node_in_tree_order_wins_conflicts() {
     ])
     .boxed();
 
-    let _ = EventDispatcher::new().dispatch(
-        root.as_ref(),
-        Vec2d::default(),
-        &ElementEvent::Cancel,
-    );
+    let _ = EventDispatcher::new().dispatch(root.as_ref(), Vec2d::default(), &ElementEvent::Cancel);
 
     assert!(first_node.has_focus());
     assert!(!second_node.has_focus());
@@ -223,10 +215,7 @@ fn pointer_down_outside_focusable_elements_blurs_the_owner_once() {
         }
         .boxed(),
         routed_leaf(
-            (
-                Vec2d { x: 20.0, y: 20.0 },
-                Vec2d { x: 30.0, y: 30.0 },
-            ),
+            (Vec2d { x: 20.0, y: 20.0 }, Vec2d { x: 30.0, y: 30.0 }),
             outside_events,
             false,
             false,
@@ -240,10 +229,7 @@ fn pointer_down_outside_focusable_elements_blurs_the_owner_once() {
     let _ = dispatcher.dispatch(
         root.as_ref(),
         Vec2d { x: 25.0, y: 25.0 },
-        &ElementEvent::PointerDown(PointerInfo::mouse(
-            Vec2d { x: 25.0, y: 25.0 },
-            PointerButton::Primary,
-        )),
+        &ElementEvent::PointerDown(PointerInfo::mouse(Vec2d { x: 25.0, y: 25.0 }, PointerButton::Primary)),
     );
 
     assert!(!node.has_focus());
@@ -337,7 +323,10 @@ fn a_focus_owner_that_claims_tab_receives_it_and_keeps_focus() {
         &ElementEvent::KeyInput {
             key: NamedKey::Tab,
             action: KeyAction::Pressed,
-            modifiers: Modifiers { shift: true, ..Modifiers::default() },
+            modifiers: Modifiers {
+                shift: true,
+                ..Modifiers::default()
+            },
         },
     );
     assert!(second_node.has_focus(), "Shift+Tab moves focus on");
@@ -348,7 +337,10 @@ fn a_focus_owner_that_claims_tab_receives_it_and_keeps_focus() {
     let _ = dispatcher.dispatch(root.as_ref(), Vec2d::default(), &ElementEvent::Cancel);
     first_node.set_claims_tab(false);
     let _ = tab(&mut dispatcher, root.as_ref());
-    assert!(second_node.has_focus() && !first_node.has_focus(), "Tab traverses when not claimed");
+    assert!(
+        second_node.has_focus() && !first_node.has_focus(),
+        "Tab traverses when not claimed"
+    );
 }
 
 #[test]
@@ -374,16 +366,25 @@ fn a_focus_owner_that_holds_tab_keeps_focus_for_tab_and_shift_tab_whatever_it_cl
     // claim, made each time it is built, would take back.
     first_node.set_holds_tab(true);
     first_node.set_claims_tab(false);
-    assert!(first_node.claims_tab(), "holding is claiming, and is not undone by the field's own setting");
+    assert!(
+        first_node.claims_tab(),
+        "holding is claiming, and is not undone by the field's own setting"
+    );
     let _ = tab(&mut dispatcher, root.as_ref());
-    assert!(first_node.has_focus() && !second_node.has_focus(), "Tab did not move focus");
+    assert!(
+        first_node.has_focus() && !second_node.has_focus(),
+        "Tab did not move focus"
+    );
     let _ = dispatcher.dispatch(
         root.as_ref(),
         Vec2d::default(),
         &ElementEvent::KeyInput {
             key: NamedKey::Tab,
             action: KeyAction::Pressed,
-            modifiers: Modifiers { shift: true, ..Modifiers::default() },
+            modifiers: Modifiers {
+                shift: true,
+                ..Modifiers::default()
+            },
         },
     );
     assert!(first_node.has_focus() && !second_node.has_focus(), "nor did Shift+Tab");
@@ -802,10 +803,7 @@ fn named_keys_target_focus_first_then_fall_back_when_ignored() {
         .boxed(),
         FocusKeyElement {
             node: FocusNode::new(),
-            bounds: (
-                Vec2d { x: 20.0, y: 20.0 },
-                Vec2d { x: 30.0, y: 30.0 },
-            ),
+            bounds: (Vec2d { x: 20.0, y: 20.0 }, Vec2d { x: 30.0, y: 30.0 }),
             key_events: second_events.clone(),
             consume_keys: Rc::new(Cell::new(true)),
         }
@@ -821,17 +819,9 @@ fn named_keys_target_focus_first_then_fall_back_when_ignored() {
         modifiers: Modifiers::default(),
     };
 
-    let consumed_by_focus = dispatcher.dispatch(
-        root.as_ref(),
-        Vec2d { x: 25.0, y: 25.0 },
-        &arrow,
-    );
+    let consumed_by_focus = dispatcher.dispatch(root.as_ref(), Vec2d { x: 25.0, y: 25.0 }, &arrow);
     consume_first.set(false);
-    let consumed_by_fallback = dispatcher.dispatch(
-        root.as_ref(),
-        Vec2d { x: 25.0, y: 25.0 },
-        &arrow,
-    );
+    let consumed_by_fallback = dispatcher.dispatch(root.as_ref(), Vec2d { x: 25.0, y: 25.0 }, &arrow);
 
     assert!(consumed_by_focus.is_consumed());
     assert!(consumed_by_fallback.is_consumed());

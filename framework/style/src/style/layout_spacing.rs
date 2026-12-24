@@ -90,7 +90,7 @@ impl LayoutSpacing {
             bottom: space,
         }
     }
-    
+
     #[inline]
     pub fn only_left(space: impl Into<Dimension>) -> Self {
         Self {
@@ -98,24 +98,24 @@ impl LayoutSpacing {
             ..Default::default()
         }
     }
-    
-     #[inline]
+
+    #[inline]
     pub fn only_right(space: impl Into<Dimension>) -> Self {
         Self {
             right: space.into(),
             ..Default::default()
         }
     }
-    
-     #[inline]
+
+    #[inline]
     pub fn only_top(space: impl Into<Dimension>) -> Self {
         Self {
             top: space.into(),
             ..Default::default()
         }
     }
-    
-     #[inline]
+
+    #[inline]
     pub fn only_bot(space: impl Into<Dimension>) -> Self {
         Self {
             bottom: space.into(),
@@ -160,7 +160,10 @@ impl From<[Dimension; 2]> for LayoutSpacing {
     #[inline]
     fn from([vertical, horizontal]: [Dimension; 2]) -> Self {
         LayoutSpacing {
-            top: vertical, bottom: vertical, left: horizontal, right: horizontal
+            top: vertical,
+            bottom: vertical,
+            left: horizontal,
+            right: horizontal,
         }
     }
 }
@@ -170,7 +173,10 @@ impl From<[Dimension; 4]> for LayoutSpacing {
     #[inline]
     fn from([top, right, bottom, left]: [Dimension; 4]) -> Self {
         LayoutSpacing {
-            top, bottom, left, right
+            top,
+            bottom,
+            left,
+            right,
         }
     }
 }

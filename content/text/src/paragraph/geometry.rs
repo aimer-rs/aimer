@@ -101,11 +101,7 @@ pub(crate) fn prepare_decoration_paint(
 /// Reports whether a vertical band intersects the visible rectangle.
 ///
 /// A missing rectangle means nothing is clipped, so every band is visible.
-pub(crate) fn vertical_span_is_visible(
-    y: f32,
-    height: f32,
-    visible_rect: Option<(f32, f32, f32, f32)>,
-) -> bool {
+pub(crate) fn vertical_span_is_visible(y: f32, height: f32, visible_rect: Option<(f32, f32, f32, f32)>) -> bool {
     let Some((_, visible_y, _, visible_height)) = visible_rect else {
         return true;
     };
@@ -158,36 +154,20 @@ pub(crate) fn prepare_background_runs(
             .background_color
             .filter(|c| c.as_u32() >> 24 != 0)
             .unwrap_or(aimer_widget::base::Color::Transparent);
-        let border_width = span
-            .border_width
-            .filter(|width| *width > 0.0)
-            .unwrap_or(0.0);
+        let border_width = span.border_width.filter(|width| *width > 0.0).unwrap_or(0.0);
         let border_color = (border_width > 0.0)
             .then_some(span.border_color)
             .flatten()
             .filter(|c| c.as_u32() >> 24 != 0);
-        let border_width = if border_color.is_some() {
-            border_width
-        } else {
-            0.0
-        };
+        let border_width = if border_color.is_some() { border_width } else { 0.0 };
         if color.as_u32() >> 24 == 0 && border_color.is_none() {
             continue;
         }
 
         let y = fragment.baseline - fragment.ascent;
-        let radius = span
-            .background_radius
-            .filter(|radius| *radius > 0.0)
-            .unwrap_or(0.0);
-        let inset = span
-            .background_inset
-            .filter(|inset| *inset > 0.0)
-            .unwrap_or(0.0);
-        let outset = span
-            .background_outset
-            .filter(|outset| *outset > 0.0)
-            .unwrap_or(0.0);
+        let radius = span.background_radius.filter(|radius| *radius > 0.0).unwrap_or(0.0);
+        let inset = span.background_inset.filter(|inset| *inset > 0.0).unwrap_or(0.0);
+        let outset = span.background_outset.filter(|outset| *outset > 0.0).unwrap_or(0.0);
         if let Some(previous) = runs.last_mut()
             && previous.line == fragment.line
             && previous.color == color
@@ -258,12 +238,7 @@ pub(crate) fn hit_regions(
         }
         regions.push(TextHitRegion::new(
             grapheme.source_range.clone(),
-            Bounds::new(
-                abs_x + grapheme.x,
-                abs_y + top,
-                grapheme.width,
-                fragment.height,
-            ),
+            Bounds::new(abs_x + grapheme.x, abs_y + top, grapheme.width, fragment.height),
         ));
     }
     for line_break in &layout.line_breaks {
@@ -311,9 +286,7 @@ pub(crate) fn selection_runs(
         ) {
             continue;
         }
-        if grapheme.source_range.start < selection.end
-            && selection.start < grapheme.source_range.end
-        {
+        if grapheme.source_range.start < selection.end && selection.start < grapheme.source_range.end {
             start.get_or_insert(grapheme.x);
             end = grapheme.x + grapheme.width;
         }
@@ -324,9 +297,7 @@ pub(crate) fn selection_runs(
         if !vertical_span_is_visible(line_break.y, line_break.height, visible_rect) {
             continue;
         }
-        if line_break.source_range.start < selection.end
-            && selection.start < line_break.source_range.end
-        {
+        if line_break.source_range.start < selection.end && selection.start < line_break.source_range.end {
             runs.push(PreparedSelection {
                 line: line_break.line,
                 x: line_break.x,
@@ -337,11 +308,7 @@ pub(crate) fn selection_runs(
         }
     }
 
-    runs.sort_by(|left, right| {
-        left.line
-            .cmp(&right.line)
-            .then_with(|| left.x.total_cmp(&right.x))
-    });
+    runs.sort_by(|left, right| left.line.cmp(&right.line).then_with(|| left.x.total_cmp(&right.x)));
     let mut merged = Vec::with_capacity(runs.len());
     for run in runs {
         push_selection_run(&mut merged, run);
@@ -395,11 +362,7 @@ mod tests {
     fn decoration_paint_resolves_stroke_geometry_in_logical_pixels() {
         let paint = prepare_decoration_paint(
             TextDecoration::new()
-                .line(
-                    TextDecorationLine::UNDERLINE
-                        | TextDecorationLine::LINE_THROUGH
-                        | TextDecorationLine::OVERLINE,
-                )
+                .line(TextDecorationLine::UNDERLINE | TextDecorationLine::LINE_THROUGH | TextDecorationLine::OVERLINE)
                 .style(TextDecorationStyle::Wavy)
                 .thickness(2.0)
                 .offset(3.0),
@@ -420,26 +383,29 @@ mod tests {
     fn a_thin_line_is_never_thinner_than_a_device_pixel() {
         for device_scale in [1.0, 1.5, 2.0, 3.0] {
             let paint = prepare_decoration_paint(
-                TextDecoration::new().line(TextDecorationLine::UNDERLINE).style(TextDecorationStyle::Dotted),
+                TextDecoration::new()
+                    .line(TextDecorationLine::UNDERLINE)
+                    .style(TextDecorationStyle::Dotted),
                 1.0,
                 device_scale,
             )
             .expect("an underline is painted");
-            assert!((paint.thickness * device_scale - 1.0).abs() < 1e-4, "at {device_scale}: {}", paint.thickness);
-            assert!((paint.period * device_scale - 2.0).abs() < 1e-4, "at {device_scale}: {}", paint.period);
+            assert!(
+                (paint.thickness * device_scale - 1.0).abs() < 1e-4,
+                "at {device_scale}: {}",
+                paint.thickness
+            );
+            assert!(
+                (paint.period * device_scale - 2.0).abs() < 1e-4,
+                "at {device_scale}: {}",
+                paint.period
+            );
         }
     }
 
     #[test]
     fn italic_only_decoration_has_no_stroke_geometry() {
-        assert!(
-            prepare_decoration_paint(
-                TextDecoration::new().line(TextDecorationLine::ITALIC),
-                16.0,
-                1.0,
-            )
-            .is_none()
-        );
+        assert!(prepare_decoration_paint(TextDecoration::new().line(TextDecorationLine::ITALIC), 16.0, 1.0,).is_none());
     }
 
     #[test]
@@ -574,8 +540,7 @@ mod tests {
     fn a_background_keeps_the_radius_of_its_span_and_only_merges_with_the_same_one() {
         let red = aimer_widget::base::Color::RED;
         let rounded = |text: &str, radius: Option<f32>| {
-            let mut span =
-                ResolvedTextSpan::plain(Rc::from(text), TextStyle::new().background_color(red));
+            let mut span = ResolvedTextSpan::plain(Rc::from(text), TextStyle::new().background_color(red));
             span.background_radius = radius;
             span
         };
@@ -598,13 +563,26 @@ mod tests {
             ascent: 8.0,
             descent: 4.0,
         };
-        let fragments = vec![fragment(0, 0.0), fragment(1, 10.0), fragment(2, 20.0), fragment(3, 30.0)];
+        let fragments = vec![
+            fragment(0, 0.0),
+            fragment(1, 10.0),
+            fragment(2, 20.0),
+            fragment(3, 30.0),
+        ];
 
         let runs = prepare_background_runs(&fragments, &spans);
 
-        assert_eq!(runs.len(), 2, "the two rounded spans merge, and the square and negative ones merge as both are square");
+        assert_eq!(
+            runs.len(),
+            2,
+            "the two rounded spans merge, and the square and negative ones merge as both are square"
+        );
         assert_eq!((runs[0].x, runs[0].width, runs[0].radius), (0.0, 20.0, 3.0));
-        assert_eq!((runs[1].x, runs[1].width, runs[1].radius), (20.0, 20.0, 0.0), "a negative radius is square");
+        assert_eq!(
+            (runs[1].x, runs[1].width, runs[1].radius),
+            (20.0, 20.0, 0.0),
+            "a negative radius is square"
+        );
     }
 
     #[test]
@@ -683,8 +661,7 @@ mod tests {
     fn a_background_keeps_the_inset_of_its_span_and_only_merges_with_the_same_one() {
         let red = aimer_widget::base::Color::RED;
         let trimmed = |text: &str, inset: Option<f32>| {
-            let mut span =
-                ResolvedTextSpan::plain(Rc::from(text), TextStyle::new().background_color(red));
+            let mut span = ResolvedTextSpan::plain(Rc::from(text), TextStyle::new().background_color(red));
             span.background_inset = inset;
             span
         };
@@ -699,7 +676,11 @@ mod tests {
 
         let runs = prepare_background_runs(&fragments, &spans);
 
-        assert_eq!(runs.len(), 2, "the two trimmed spans merge, and the untrimmed, negative and NaN ones merge as all are untrimmed");
+        assert_eq!(
+            runs.len(),
+            2,
+            "the two trimmed spans merge, and the untrimmed, negative and NaN ones merge as all are untrimmed"
+        );
         assert_eq!((runs[0].x, runs[0].width, runs[0].inset), (0.0, 20.0, 2.0));
         assert_eq!((runs[1].x, runs[1].width, runs[1].inset), (20.0, 30.0, 0.0));
     }
@@ -730,8 +711,7 @@ mod tests {
     fn a_background_keeps_the_outset_of_its_span_and_only_merges_with_the_same_one() {
         let red = aimer_widget::base::Color::RED;
         let wide = |text: &str, outset: Option<f32>| {
-            let mut span =
-                ResolvedTextSpan::plain(Rc::from(text), TextStyle::new().background_color(red));
+            let mut span = ResolvedTextSpan::plain(Rc::from(text), TextStyle::new().background_color(red));
             span.background_outset = outset;
             span
         };
@@ -746,7 +726,11 @@ mod tests {
 
         let runs = prepare_background_runs(&fragments, &spans);
 
-        assert_eq!(runs.len(), 2, "the two wide spans merge, and the plain, negative and NaN ones merge as all are plain");
+        assert_eq!(
+            runs.len(),
+            2,
+            "the two wide spans merge, and the plain, negative and NaN ones merge as all are plain"
+        );
         assert_eq!((runs[0].x, runs[0].width, runs[0].outset), (0.0, 20.0, 3.0));
         assert_eq!((runs[1].x, runs[1].width, runs[1].outset), (20.0, 30.0, 0.0));
     }

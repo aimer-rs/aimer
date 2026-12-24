@@ -90,7 +90,11 @@ impl ContextMenuItem {
     /// ```
     pub fn widget<W: Widget + 'static>(height: f32, build: impl Fn(ContextMenuDismiss) -> W + 'static) -> Self {
         Self {
-            widget: Some(WidgetRow { height, min_width: 0.0, build: Rc::new(move |dismiss| build(dismiss).boxed()) }),
+            widget: Some(WidgetRow {
+                height,
+                min_width: 0.0,
+                build: Rc::new(move |dismiss| build(dismiss).boxed()),
+            }),
             ..Self::new("")
         }
     }
@@ -279,29 +283,51 @@ mod parts_tests {
         let item = ContextMenuItem::new("Paste").hint("\u{2318}V");
         assert_eq!(item.hint_text(), Some("\u{2318}V"));
         let owned = ContextMenuItem::new("Paste").hint(String::from("Ctrl+V"));
-        assert_eq!(owned.hint_text(), Some("Ctrl+V"), "a text that is built is as good as one that is written");
-        assert_eq!(ContextMenuItem::new("Paste").hint("").hint_text(), None, "no words is no hint, and leaves no room for one");
+        assert_eq!(
+            owned.hint_text(),
+            Some("Ctrl+V"),
+            "a text that is built is as good as one that is written"
+        );
+        assert_eq!(
+            ContextMenuItem::new("Paste").hint("").hint_text(),
+            None,
+            "no words is no hint, and leaves no room for one"
+        );
     }
 
     #[test]
     fn a_separator_is_a_line_before_the_row_that_sets_it_apart_from_those_above() {
         let item = ContextMenuItem::new("Rename").separated();
         assert!(item.has_separator());
-        assert!(!item.separator_before(false).has_separator(), "and it can be taken away");
+        assert!(
+            !item.separator_before(false).has_separator(),
+            "and it can be taken away"
+        );
     }
 
     #[test]
     fn an_icon_is_a_scene_that_is_drawn_before_the_label() {
-        let scene = Arc::new(aimer_cupid::svg::parse_svg(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>"#).expect("a scene"));
+        let scene = Arc::new(
+            aimer_cupid::svg::parse_svg(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>"#,
+            )
+            .expect("a scene"),
+        );
         let item = ContextMenuItem::new("Rename").icon(Arc::clone(&scene));
         assert!(Arc::ptr_eq(item.icon_scene().expect("an icon"), &scene));
     }
 
     #[test]
     fn the_new_parts_are_kept_when_an_item_is_copied_and_do_not_change_what_it_does() {
-        let item = ContextMenuItem::new("Copy").hint("\u{2318}C").separated().enabled(false);
+        let item = ContextMenuItem::new("Copy")
+            .hint("\u{2318}C")
+            .separated()
+            .enabled(false);
         let copy = item.clone();
-        assert_eq!((copy.label(), copy.hint_text(), copy.has_separator(), copy.is_enabled()), ("Copy", Some("\u{2318}C"), true, false));
+        assert_eq!(
+            (copy.label(), copy.hint_text(), copy.has_separator(), copy.is_enabled()),
+            ("Copy", Some("\u{2318}C"), true, false)
+        );
     }
 
     #[test]
@@ -317,7 +343,9 @@ mod parts_tests {
 
     #[test]
     fn a_widget_row_can_ask_for_a_width_and_be_set_apart_like_any_row() {
-        let item = ContextMenuItem::widget(24.0, |_| aimer_container::ZeroSizedBox).min_width(180.0).separated();
+        let item = ContextMenuItem::widget(24.0, |_| aimer_container::ZeroSizedBox)
+            .min_width(180.0)
+            .separated();
         assert_eq!(item.widget_min_width(), 180.0);
         assert!(item.has_separator());
     }
@@ -335,17 +363,31 @@ mod parts_tests {
         });
         let dismiss = ContextMenuDismiss::new();
         assert!(item.build_widget(dismiss.clone()).is_some());
-        assert!(dismiss.was_asked_to_dismiss(), "the widget was given this menu's handle");
+        assert!(
+            dismiss.was_asked_to_dismiss(),
+            "the widget was given this menu's handle"
+        );
         let copy = item.clone();
         assert!(copy.build_widget(ContextMenuDismiss::new()).is_some());
-        assert_eq!(made.get(), 2, "a row that is built again makes its widget again: a widget is not shared between two menus");
-        assert!(ContextMenuItem::new("Copy").build_widget(ContextMenuDismiss::new()).is_none());
+        assert_eq!(
+            made.get(),
+            2,
+            "a row that is built again makes its widget again: a widget is not shared between two menus"
+        );
+        assert!(
+            ContextMenuItem::new("Copy")
+                .build_widget(ContextMenuDismiss::new())
+                .is_none()
+        );
     }
 
     #[test]
     fn what_a_widget_row_does_not_have_is_not_there_to_be_asked() {
         let item = ContextMenuItem::widget(24.0, |_| aimer_container::ZeroSizedBox);
-        assert!(!item.has_action(), "it is not a row that is chosen: its widget takes the press");
+        assert!(
+            !item.has_action(),
+            "it is not a row that is chosen: its widget takes the press"
+        );
         assert_eq!((item.hint_text(), item.icon_scene().is_none()), (None, true));
     }
 }

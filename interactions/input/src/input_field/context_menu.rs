@@ -151,7 +151,11 @@ pub(crate) fn items(actions: &[FieldAction], mac: bool) -> Vec<ContextMenuItem> 
 
 /// The rows of a menu as its three groups: what an app adds before the verbs, the verbs, and what the app adds after them. A line sets each group
 /// apart from the one above it, where there is one; what an app asked for inside its own group is left as it is.
-pub(crate) fn in_groups(before: Vec<ContextMenuItem>, verbs: Vec<ContextMenuItem>, after: Vec<ContextMenuItem>) -> Vec<ContextMenuItem> {
+pub(crate) fn in_groups(
+    before: Vec<ContextMenuItem>,
+    verbs: Vec<ContextMenuItem>,
+    after: Vec<ContextMenuItem>,
+) -> Vec<ContextMenuItem> {
     let mut listed: Vec<ContextMenuItem> = Vec::with_capacity(before.len() + verbs.len() + after.len());
     for group in [before, verbs, after] {
         let above = !listed.is_empty();
@@ -305,10 +309,7 @@ mod tests {
 
     #[test]
     fn a_field_with_no_selection_offers_paste_and_select_all() {
-        assert_eq!(
-            actions_for(state()),
-            vec![FieldAction::Paste, FieldAction::SelectAll]
-        );
+        assert_eq!(actions_for(state()), vec![FieldAction::Paste, FieldAction::SelectAll]);
     }
 
     #[test]
@@ -392,13 +393,20 @@ mod tests {
         assert_eq!(FieldAction::Cut.hint(false), Some("Ctrl+X"));
         assert_eq!(FieldAction::Paste.hint(false), Some("Ctrl+V"));
         assert_eq!(FieldAction::SelectAll.hint(false), Some("Ctrl+A"));
-        assert_eq!(FieldAction::Dismiss.hint(true), None, "a verb that is not on the menu has no key");
+        assert_eq!(
+            FieldAction::Dismiss.hint(true),
+            None,
+            "a verb that is not on the menu has no key"
+        );
     }
 
     #[test]
     fn the_rows_of_the_verbs_carry_their_hints() {
         let rows = items(&[FieldAction::Copy, FieldAction::Paste], false);
-        assert_eq!(rows.iter().map(|row| row.hint_text()).collect::<Vec<_>>(), [Some("Ctrl+C"), Some("Ctrl+V")]);
+        assert_eq!(
+            rows.iter().map(|row| row.hint_text()).collect::<Vec<_>>(),
+            [Some("Ctrl+C"), Some("Ctrl+V")]
+        );
     }
 
     fn labelled(labels: &[&'static str]) -> Vec<ContextMenuItem> {
@@ -411,8 +419,21 @@ mod tests {
 
     #[test]
     fn the_groups_of_a_menu_are_set_apart_by_a_line_where_there_is_a_group_above() {
-        let listed = in_groups(labelled(&["Actions"]), labelled(&["Copy", "Paste"]), labelled(&["Usages", "Rename"]));
-        assert_eq!(lines(&listed), [("Actions", false), ("Copy", true), ("Paste", false), ("Usages", true), ("Rename", false)]);
+        let listed = in_groups(
+            labelled(&["Actions"]),
+            labelled(&["Copy", "Paste"]),
+            labelled(&["Usages", "Rename"]),
+        );
+        assert_eq!(
+            lines(&listed),
+            [
+                ("Actions", false),
+                ("Copy", true),
+                ("Paste", false),
+                ("Usages", true),
+                ("Rename", false)
+            ]
+        );
     }
 
     #[test]
@@ -430,7 +451,11 @@ mod tests {
     fn a_line_that_the_app_asked_for_is_kept_where_the_menu_would_not_make_one() {
         let own = vec![ContextMenuItem::new("A"), ContextMenuItem::new("B").separated()];
         let listed = in_groups(own, Vec::new(), Vec::new());
-        assert_eq!(lines(&listed), [("A", false), ("B", true)], "the app's own lines inside its group are its own");
+        assert_eq!(
+            lines(&listed),
+            [("A", false), ("B", true)],
+            "the app's own lines inside its group are its own"
+        );
     }
 
     #[test]

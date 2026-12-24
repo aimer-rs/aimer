@@ -161,7 +161,10 @@ impl Debounce {
     /// Creates an idle debounce with the given quiet period.
     #[inline]
     pub fn new(delay: Duration) -> Self {
-        Self { delay, last_trigger: None }
+        Self {
+            delay,
+            last_trigger: None,
+        }
     }
 
     /// Records an event as of the real now, restarting the quiet period.
@@ -218,7 +221,10 @@ impl Throttle {
     /// Creates a throttle whose first event always passes.
     #[inline]
     pub fn new(interval: Duration) -> Self {
-        Self { interval, last_fire: None }
+        Self {
+            interval,
+            last_fire: None,
+        }
     }
 
     /// Returns `true` if an event may run as of the real now.
@@ -287,7 +293,10 @@ mod tests {
         assert_eq!(countdown.progress_at(clock.now()), 1.0);
         countdown.restart_at(clock.now());
         assert!(!countdown.is_expired_at(clock.now()));
-        assert_eq!(Countdown::new_at(clock.now(), Duration::ZERO).progress_at(clock.now()), 1.0);
+        assert_eq!(
+            Countdown::new_at(clock.now(), Duration::ZERO).progress_at(clock.now()),
+            1.0
+        );
     }
 
     #[test]

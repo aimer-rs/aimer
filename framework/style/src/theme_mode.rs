@@ -169,14 +169,8 @@ mod tests {
     fn an_explicit_mode_ignores_the_system() {
         let selection = ThemeSelection::adaptive("light", "dark");
 
-        assert_eq!(
-            selection.mode(ThemeMode::Light).resolve(Brightness::Dark),
-            "light"
-        );
-        assert_eq!(
-            selection.mode(ThemeMode::Dark).resolve(Brightness::Light),
-            "dark"
-        );
+        assert_eq!(selection.mode(ThemeMode::Light).resolve(Brightness::Dark), "light");
+        assert_eq!(selection.mode(ThemeMode::Dark).resolve(Brightness::Light), "dark");
     }
 
     #[test]
@@ -184,10 +178,7 @@ mod tests {
         let selection = ThemeSelection::fixed("only");
 
         assert_eq!(selection.resolve(Brightness::Dark), "only");
-        assert_eq!(
-            selection.mode(ThemeMode::Dark).resolve(Brightness::Light),
-            "only"
-        );
+        assert_eq!(selection.mode(ThemeMode::Dark).resolve(Brightness::Light), "only");
     }
 
     #[test]

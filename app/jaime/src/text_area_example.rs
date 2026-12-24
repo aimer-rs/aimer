@@ -1,10 +1,10 @@
 //! A focused showcase for Aimer's multiline text editor.
 
-use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::input::input::{SpanStyle, StyledRange, TextHighlighter};
 use aimer::input::{TextArea, TextEditingController};
+use aimer::quiver::AimerApp;
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 use crate::theme;
@@ -26,7 +26,9 @@ pub struct TextAreaExample {
 
 /// Colours Rust-like tokens: keywords, strings, numbers and line comments.
 fn code_ranges(text: &str) -> Vec<StyledRange> {
-    const KEYWORDS: [&str; 9] = ["fn", "let", "mut", "pub", "struct", "impl", "if", "else", "return"];
+    const KEYWORDS: [&str; 9] = [
+        "fn", "let", "mut", "pub", "struct", "impl", "if", "else", "return",
+    ];
     let keyword = SpanStyle::new().color(Color::Rgba(198, 120, 221, 255));
     let string = SpanStyle::new().color(Color::Rgba(152, 195, 121, 255));
     let number = SpanStyle::new().color(Color::Rgba(209, 154, 102, 255));
@@ -36,17 +38,26 @@ fn code_ranges(text: &str) -> Vec<StyledRange> {
     let mut index = 0;
     while index < bytes.len() {
         let rest = &text[index..];
-        let character = rest.chars().next().unwrap_or(' ');
+        let character = rest
+            .chars()
+            .next()
+            .unwrap_or(' ');
         if rest.starts_with("//") {
-            let end = rest.find('\n').map_or(text.len(), |line| index + line);
+            let end = rest
+                .find('\n')
+                .map_or(text.len(), |line| index + line);
             ranges.push(StyledRange::new(index..end, comment));
             index = end;
         } else if character == '"' {
-            let end = rest[1..].find('"').map_or(text.len(), |close| index + close + 2);
+            let end = rest[1..]
+                .find('"')
+                .map_or(text.len(), |close| index + close + 2);
             ranges.push(StyledRange::new(index..end, string));
             index = end;
         } else if character.is_ascii_digit() {
-            let length = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+            let length = rest
+                .find(|c: char| !c.is_ascii_digit())
+                .unwrap_or(rest.len());
             ranges.push(StyledRange::new(index..index + length, number));
             index += length;
         } else if character.is_alphabetic() || character == '_' {
@@ -122,7 +133,11 @@ impl StatelessWidget for TextAreaExample {
             // scroll cannot be brought above the keyboard, so the form scrolls. The padding is
             // inside the scrollable: outside it, it would be a dead band the content is clipped
             // at, short of the keyboard.
-            .child(Scrollable::new().child(Container::new().padding(LayoutSpacing::all(32)).child(Column::new().children(vec![
+            .child(
+                Scrollable::new().child(
+                    Container::new()
+                        .padding(LayoutSpacing::all(32))
+                        .child(Column::new().children(vec![
                     Text::new("TextArea")
                         .text_style(
                             TextStyle::new()
@@ -179,6 +194,8 @@ impl StatelessWidget for TextAreaExample {
                         .selection_color(theme.primary_color.with_alpha(0.28))
                         .padding(LayoutSpacing::all(12))
                         .boxed(),
-                ]))))
+                ])),
+                ),
+            )
     }
 }

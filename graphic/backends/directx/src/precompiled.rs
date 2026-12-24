@@ -11,11 +11,7 @@ include!(concat!(env!("OUT_DIR"), "/precompiled_shaders.rs"));
 ///
 /// Custom HLSL passed to `create_shader_module` never matches and is compiled
 /// at runtime as before.
-pub(crate) fn precompiled_bytecode(
-    source: &str,
-    entry_point: &str,
-    target: &str,
-) -> Option<&'static [u8]> {
+pub(crate) fn precompiled_bytecode(source: &str, entry_point: &str, target: &str) -> Option<&'static [u8]> {
     let key = hash_source(source);
     PRECOMPILED
         .iter()

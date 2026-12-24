@@ -30,8 +30,8 @@ mod tests {
     use aimer_text::Text;
     use aimer_widget::base::{BuildContext, ResolvedSize, Vec2d, WindowHandle};
     use aimer_widget::{
-        AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, State, StateView,
-        VisitorElement, Widget, broadcast_event,
+        AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, State, StateView, VisitorElement,
+        Widget, broadcast_event,
     };
 
     fn context() -> BuildContext<'static> {
@@ -68,10 +68,7 @@ mod tests {
 
     impl Widget for EventProbe {
         fn to_element(self, _ctx: &BuildContext) -> AnyElement {
-            EventProbeElement {
-                events: self.events,
-            }
-            .boxed()
+            EventProbeElement { events: self.events }.boxed()
         }
     }
 
@@ -162,11 +159,11 @@ mod tests {
         let ctx = context();
         let widget = CollapsibleList::new()
             .expanded(false)
-            .header(ListHeader::new().child(EventProbe {
-                events: events.clone(),
-            }))
+            .header(ListHeader::new().child(EventProbe { events: events.clone() }))
             .body(ListBody::new().child(Text::new("Body")));
-        let element = widget.create_state::<crate::widgets::CollapsibleListState<_, _>>().build_element(&ctx);
+        let element = widget
+            .create_state::<crate::widgets::CollapsibleListState<_, _>>()
+            .build_element(&ctx);
 
         let _ = broadcast_event(element.as_ref(), &ElementEvent::FocusGained);
 
@@ -195,9 +192,7 @@ mod tests {
         let widget = CollapsibleList::new()
             .expanded(false)
             .header(ListHeader::new().child(Text::new("Tags")))
-            .body(ListBody::new().child(Probe {
-                builds: builds.clone(),
-            }));
+            .body(ListBody::new().child(Probe { builds: builds.clone() }));
         let mut state = widget.create_state::<crate::widgets::CollapsibleListState<_, _>>();
         let ctx = context();
 
@@ -237,7 +232,10 @@ mod tests {
             .header(ListHeader::new().child(Text::new("Tags")))
             .body(ListBody::new().child(Text::new("Red")));
         let ctx = context();
-        let (element, updater) = StatefulElement::new_with_name::<CollapsibleList<_, _>, crate::widgets::CollapsibleListState<_, _>>(widget, &ctx, "TestList", None);
+        let (element, updater) = StatefulElement::new_with_name::<
+            CollapsibleList<_, _>,
+            crate::widgets::CollapsibleListState<_, _>,
+        >(widget, &ctx, "TestList", None);
         let root = element.boxed();
 
         let _ = dispatch_focused_event(
@@ -269,7 +267,10 @@ mod tests {
         };
         ctx.box_constraint.max_width = 300.0;
         ctx.box_constraint.max_height = 300.0;
-        let (element, updater) = StatefulElement::new_with_name::<CollapsibleList<_, _>, crate::widgets::CollapsibleListState<_, _>>(widget, &ctx, "TestList", None);
+        let (element, updater) = StatefulElement::new_with_name::<
+            CollapsibleList<_, _>,
+            crate::widgets::CollapsibleListState<_, _>,
+        >(widget, &ctx, "TestList", None);
         let root = element.boxed();
         root.layout(&ctx);
         ctx.canvas.begin_frame();
@@ -280,10 +281,7 @@ mod tests {
             root.as_ref(),
             &aimer_events::element::ElementEvent::PointerDown(pointer),
         );
-        let _ = broadcast_event(
-            root.as_ref(),
-            &aimer_events::element::ElementEvent::PointerUp(pointer),
-        );
+        let _ = broadcast_event(root.as_ref(), &aimer_events::element::ElementEvent::PointerUp(pointer));
         root.rebuild_if_dirty(&ctx);
 
         assert_eq!(updater.try_read(|state| state.is_expanded()), Some(true));
@@ -305,7 +303,10 @@ mod tests {
         };
         ctx.box_constraint.max_width = 300.0;
         ctx.box_constraint.max_height = 300.0;
-        let (element, updater) = StatefulElement::new_with_name::<CollapsibleList<_, _>, crate::widgets::CollapsibleListState<_, _>>(widget, &ctx, "TestList", None);
+        let (element, updater) = StatefulElement::new_with_name::<
+            CollapsibleList<_, _>,
+            crate::widgets::CollapsibleListState<_, _>,
+        >(widget, &ctx, "TestList", None);
         let root = element.boxed();
         root.layout(&ctx);
         ctx.canvas.begin_frame();
@@ -316,10 +317,7 @@ mod tests {
             root.as_ref(),
             &aimer_events::element::ElementEvent::PointerDown(pointer),
         );
-        let _ = broadcast_event(
-            root.as_ref(),
-            &aimer_events::element::ElementEvent::PointerUp(pointer),
-        );
+        let _ = broadcast_event(root.as_ref(), &aimer_events::element::ElementEvent::PointerUp(pointer));
         root.rebuild_if_dirty(&ctx);
 
         assert_eq!(updater.try_read(|state| state.is_expanded()), Some(true));

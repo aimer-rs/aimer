@@ -21,12 +21,18 @@ enum Page {
 }
 
 impl Route for Page {
-    fn parse(_: &str) -> Option<Self> { None }
-    fn format(&self) -> String { format!("/{self:?}") }
+    fn parse(_: &str) -> Option<Self> {
+        None
+    }
+    fn format(&self) -> String {
+        format!("/{self:?}")
+    }
 }
 
 impl Router for Page {
-    fn build(&self, _: &BuildContext) -> AnyWidget { routes(*self) }
+    fn build(&self, _: &BuildContext) -> AnyWidget {
+        routes(*self)
+    }
 }
 
 aimer_tls::thread_local! {
@@ -48,15 +54,25 @@ impl Widget for Home {
                 CONTROLLER.with(|slot| *slot.borrow_mut() = Some(NavigatorController::<Page>::of(ctx)));
                 Column::new()
                     .children(vec![
-                        SizedBox::new().width(Dimension::Px(300.0)).height(Dimension::Px(60.0)).color(Color::Rgb(30, 30, 30)).boxed(),
+                        SizedBox::new()
+                            .width(Dimension::Px(300.0))
+                            .height(Dimension::Px(60.0))
+                            .color(Color::Rgb(30, 30, 30))
+                            .boxed(),
                         aimer_animation::SharedElement::new()
                             .tag("expand-card")
                             .child_with(|| {
-                                SizedBox::new().width(Dimension::Px(300.0)).height(Dimension::Px(120.0))
+                                SizedBox::new()
+                                    .width(Dimension::Px(300.0))
+                                    .height(Dimension::Px(120.0))
                                     .color(Color::Rgb(CARD.0, CARD.1, CARD.2))
                             })
                             .boxed(),
-                        SizedBox::new().width(Dimension::Px(300.0)).height(Dimension::Px(200.0)).color(Color::Rgb(60, 60, 200)).boxed(),
+                        SizedBox::new()
+                            .width(Dimension::Px(300.0))
+                            .height(Dimension::Px(200.0))
+                            .color(Color::Rgb(60, 60, 200))
+                            .boxed(),
                     ])
                     .to_element(ctx)
             },
@@ -81,31 +97,40 @@ fn routes(page: Page) -> AnyWidget {
 /// The rectangles the backing shows in this frame, in the window: what it records, as the
 /// node that carries it is presented.
 fn backing_rects<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<Rect> {
-    app.app.render_tree().render_all().into_iter().filter_map(|operation| match operation {
-        RenderOp::Draw(item) if item.opacity > 0.0 => {
-            item.snapshot().commands.iter().find_map(|command| match command {
-                LocalCommand::FillRect { rect, color, .. } if (color.r, color.g, color.b) == BACKING => {
-                    let (left, top) = item.transform.transform_point(item.origin.0 + rect.x, item.origin.1 + rect.y);
-                    let (right, bottom) = item.transform.transform_point(
-                        item.origin.0 + rect.x + rect.width, item.origin.1 + rect.y + rect.height);
-                    // The window is the part of the host the renderer lets through: a backing with
-                    // rounded corners is clipped to the window, so what is shown is the clip's overlap.
-                    let (left, top, right, bottom) = match item.clip {
-                        Some(clip) => (
-                            left.max(clip.x),
-                            top.max(clip.y),
-                            right.min(clip.x + clip.width),
-                            bottom.min(clip.y + clip.height),
-                        ),
-                        None => (left, top, right, bottom),
-                    };
-                    Some(Rect::new(left, top, right - left, bottom - top))
-                }
-                _ => None,
-            })
-        }
-        _ => None,
-    }).collect()
+    app.app
+        .render_tree()
+        .render_all()
+        .into_iter()
+        .filter_map(|operation| match operation {
+            RenderOp::Draw(item) if item.opacity > 0.0 => {
+                item.snapshot().commands.iter().find_map(|command| match command {
+                    LocalCommand::FillRect { rect, color, .. } if (color.r, color.g, color.b) == BACKING => {
+                        let (left, top) = item
+                            .transform
+                            .transform_point(item.origin.0 + rect.x, item.origin.1 + rect.y);
+                        let (right, bottom) = item.transform.transform_point(
+                            item.origin.0 + rect.x + rect.width,
+                            item.origin.1 + rect.y + rect.height,
+                        );
+                        // The window is the part of the host the renderer lets through: a backing with
+                        // rounded corners is clipped to the window, so what is shown is the clip's overlap.
+                        let (left, top, right, bottom) = match item.clip {
+                            Some(clip) => (
+                                left.max(clip.x),
+                                top.max(clip.y),
+                                right.min(clip.x + clip.width),
+                                bottom.min(clip.y + clip.height),
+                            ),
+                            None => (left, top, right, bottom),
+                        };
+                        Some(Rect::new(left, top, right - left, bottom - top))
+                    }
+                    _ => None,
+                })
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 #[test]
@@ -119,12 +144,17 @@ fn the_backing_of_an_expanding_push_is_only_the_window_in_every_frame() {
         .blur(8.0);
     let mut app = AimerApp::start_headless_with(
         Navigator::new(Page::Home, routes).transition(transition),
-        HeadlessOptions { size: PhysicalSize::new(300, 400), scale_factor: 1.0 },
+        HeadlessOptions {
+            size: PhysicalSize::new(300, 400),
+            scale_factor: 1.0,
+        },
     );
     app.pump_frames(4);
     assert!(backing_rects(&app).is_empty(), "nothing is backed before the push");
 
-    CONTROLLER.with(|slot| slot.borrow().clone().expect("the home screen was built")).push(Page::Post);
+    CONTROLLER
+        .with(|slot| slot.borrow().clone().expect("the home screen was built"))
+        .push(Page::Post);
 
     let mut windows = Vec::new();
     for frame in 0..40 {
@@ -132,18 +162,32 @@ fn the_backing_of_an_expanding_push_is_only_the_window_in_every_frame() {
         std::thread::sleep(Duration::from_millis(8));
         let rects = backing_rects(&app);
         assert!(rects.len() <= 1, "frame {frame}: one backing, not {rects:?}");
-        if let Some(rect) = rects.first() { windows.push((frame, *rect)); }
+        if let Some(rect) = rects.first() {
+            windows.push((frame, *rect));
+        }
     }
     assert!(!windows.is_empty(), "the backing is drawn while the window grows");
     let (first, start) = windows[0];
     // It starts where the card is (60 down, 300 wide, 120 high), a little way into its growth:
     // never the whole host, which is what a layer that had lost its clip would be.
-    assert!(start.height < 200.0 && start.width <= 300.5, "frame {first}: the backing starts as the card, not the host: {start:?}");
-    assert!((start.y - 60.0).abs() < 12.0, "frame {first}: at the card's top: {start:?}");
+    assert!(
+        start.height < 200.0 && start.width <= 300.5,
+        "frame {first}: the backing starts as the card, not the host: {start:?}"
+    );
+    assert!(
+        (start.y - 60.0).abs() < 12.0,
+        "frame {first}: at the card's top: {start:?}"
+    );
     let mut last_height = 0.0;
     for (frame, rect) in &windows {
-        assert!(rect.height + 0.01 >= last_height, "frame {frame}: the window only grows: {rect:?}");
-        assert!(rect.y >= -0.01 && rect.y + rect.height <= 400.5, "frame {frame}: inside the host: {rect:?}");
+        assert!(
+            rect.height + 0.01 >= last_height,
+            "frame {frame}: the window only grows: {rect:?}"
+        );
+        assert!(
+            rect.y >= -0.01 && rect.y + rect.height <= 400.5,
+            "frame {frame}: inside the host: {rect:?}"
+        );
         last_height = rect.height;
     }
 }

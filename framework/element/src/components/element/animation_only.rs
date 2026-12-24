@@ -202,10 +202,7 @@ impl StaleRoots {
 /// animators nor drop the contexts it reaches only in its own walk. With no
 /// window entered, every registration counts, as for a single window.
 #[inline]
-fn in_frame_window(
-    registration: &Registration,
-    window: Option<aimer_events::window::WindowKey>,
-) -> bool {
+fn in_frame_window(registration: &Registration, window: Option<aimer_events::window::WindowKey>) -> bool {
     window.is_none_or(|window| registration.window == window)
 }
 
@@ -259,11 +256,7 @@ pub(crate) fn is_animation_only_pass() -> bool {
 /// alone: its ancestors left something other than a plain translation on the
 /// canvas, which the pass does not reproduce. The caller must then keep the
 /// next frame a full one.
-pub(crate) fn register_animating_element(
-    element: ElementId,
-    ctx: &BuildContext,
-    walk_subtree: bool,
-) -> bool {
+pub(crate) fn register_animating_element(element: ElementId, ctx: &BuildContext, walk_subtree: bool) -> bool {
     note_frame_requested();
     let in_pass = is_animation_only_pass();
     REGISTRY.with(|registry| {
@@ -308,8 +301,7 @@ pub(crate) fn register_animating_element(
 fn reproducible_translation(ctx: &BuildContext) -> Option<(f32, f32)> {
     // The framework's own check: it is not the subtree asking where it is drawn.
     let translation = ctx.canvas.get_transform_translation_unobserved();
-    (ctx.canvas.get_transform_unobserved() == Mat3::translate(translation.0, translation.1))
-        .then_some(translation)
+    (ctx.canvas.get_transform_unobserved() == Mat3::translate(translation.0, translation.1)).then_some(translation)
 }
 
 /// Lets go of every context the registry keeps.
@@ -444,8 +436,7 @@ fn capture(element: ElementId, ctx: &BuildContext, rebuilt: bool) {
                             .min_by_key(|(_, registration)| registration.serial)
                             .map(|(id, _)| *id)
                     {
-                        waiting_changed |=
-                            registry.remove(&oldest).is_some_and(|dropped| dropped.stale);
+                        waiting_changed |= registry.remove(&oldest).is_some_and(|dropped| dropped.stale);
                     }
                     targets_changed();
                     registry.insert(
@@ -804,10 +795,7 @@ pub fn animation_only_targets<'a>(
 
 /// The elements to revisit, in creation order: every animator, every woken waiter and the
 /// rebuilt roots. `None` when a rebuilt root has no recorded context.
-fn scan_targets(
-    rebuilt: &[ElementId],
-    window: Option<aimer_events::window::WindowKey>,
-) -> Option<Vec<ElementId>> {
+fn scan_targets(rebuilt: &[ElementId], window: Option<aimer_events::window::WindowKey>) -> Option<Vec<ElementId>> {
     let mut ids: Vec<ElementId> = REGISTRY.with(|registry| {
         let registry = registry.borrow();
         if rebuilt.iter().any(|root| !registry.contains_key(root)) {
@@ -834,10 +822,7 @@ fn scan_targets(
 /// Lends out the ids scanned at `shape` for `window`, if the cache holds them. They are given
 /// back with [`store_cached_targets`]; until then the cache serves nobody, so a caller that
 /// returns early leaves it to be filled by the next scan.
-fn take_cached_targets(
-    shape: u64,
-    window: Option<aimer_events::window::WindowKey>,
-) -> Option<Vec<ElementId>> {
+fn take_cached_targets(shape: u64, window: Option<aimer_events::window::WindowKey>) -> Option<Vec<ElementId>> {
     TARGET_CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
         if !(cache.valid && cache.shape == shape && cache.window == window) {
@@ -848,11 +833,7 @@ fn take_cached_targets(
     })
 }
 
-fn store_cached_targets(
-    shape: u64,
-    window: Option<aimer_events::window::WindowKey>,
-    ids: Vec<ElementId>,
-) {
+fn store_cached_targets(shape: u64, window: Option<aimer_events::window::WindowKey>, ids: Vec<ElementId>) {
     TARGET_CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
         cache.shape = shape;
@@ -923,12 +904,10 @@ pub fn run_animation_only_pass(targets: &[(ElementId, &dyn Element)], canvas: &F
         // The registry is released before the element runs: it registers itself
         // again from inside `update`.
         let revisit = REGISTRY.with(|registry| {
-            registry.borrow().get(id).map(|registration| {
-                (
-                    registration.snapshot.restore(canvas.clone()),
-                    registration.translation,
-                )
-            })
+            registry
+                .borrow()
+                .get(id)
+                .map(|registration| (registration.snapshot.restore(canvas.clone()), registration.translation))
         });
         if let Some((ctx, (x, y))) = revisit {
             ctx.canvas.save();
@@ -982,7 +961,10 @@ mod tests {
     fn an_empty_registry_is_a_pass_with_nothing_to_do() {
         begin_full_traversal();
         finish_full_traversal(|_| false);
-        assert_eq!(animation_only_targets(&[], |_| None).map(|targets| targets.len()), Some(0));
+        assert_eq!(
+            animation_only_targets(&[], |_| None).map(|targets| targets.len()),
+            Some(0)
+        );
     }
 
     #[test]
@@ -1210,8 +1192,14 @@ mod tests {
 
         finish_full_traversal(|root| root == left_alone);
 
-        assert!(is_remembered(left_alone), "its context is what it was: nothing was walked to change it");
-        assert!(!is_remembered(elsewhere), "a root nothing reached and nothing covered has left the tree");
+        assert!(
+            is_remembered(left_alone),
+            "its context is what it was: nothing was walked to change it"
+        );
+        assert!(
+            !is_remembered(elsewhere),
+            "a root nothing reached and nothing covered has left the tree"
+        );
         assert!(!walk_is_waiting_for_roots());
         // And it is not still counted stale, which would send the next pass to a full walk.
         begin_full_traversal();
@@ -1229,7 +1217,10 @@ mod tests {
         capture_rebuilt_root(root, &ctx);
 
         let remembered = REGISTRY.with(|registry| {
-            registry.borrow()[&root].snapshot.restore(ctx.canvas.clone()).paint_background()
+            registry.borrow()[&root]
+                .snapshot
+                .restore(ctx.canvas.clone())
+                .paint_background()
         });
         assert_eq!(remembered, Color::WHITE);
     }
@@ -1308,7 +1299,6 @@ mod tests {
     impl Rebuildable for EmptyElement {}
     impl LayoutElement for EmptyElement {}
     impl Drawable for EmptyElement {}
-
 
     fn target_scans() -> usize {
         TARGET_SCANS.with(Cell::get)
@@ -1431,8 +1421,8 @@ mod tests {
 
         // A rebuilt root is a target only on the frame that rebuilds it, and does not
         // leave the cached answer for the frames that do not.
-        let with_root = animation_only_targets(&[root], |_| Some(&EmptyElement as &dyn Element))
-            .expect("the root is remembered");
+        let with_root =
+            animation_only_targets(&[root], |_| Some(&EmptyElement as &dyn Element)).expect("the root is remembered");
         assert_eq!(with_root.len(), 2);
         assert_eq!(targets(), [animator]);
         release_window_contexts();
@@ -1545,7 +1535,10 @@ mod tests {
 
         assert!(!walk_is_waiting_for_roots());
         let remembered = REGISTRY.with(|registry| {
-            registry.borrow()[&image].snapshot.restore(ctx.canvas.clone()).paint_background()
+            registry.borrow()[&image]
+                .snapshot
+                .restore(ctx.canvas.clone())
+                .paint_background()
         });
         assert_eq!(remembered, Color::WHITE);
         release_window_contexts();

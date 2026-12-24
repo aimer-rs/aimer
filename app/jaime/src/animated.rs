@@ -1,10 +1,10 @@
 use std::time::Duration;
 
-use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::animation::{AnimInstant, Animated, AnimationController};
 use aimer::input::button::Button;
+use aimer::quiver::AimerApp;
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 use uuid::Uuid;
 

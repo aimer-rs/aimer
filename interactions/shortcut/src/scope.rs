@@ -84,7 +84,13 @@ impl ShortcutScope {
     /// Creates an empty, focus-scoped scope that ignores auto-repeat.
     #[inline]
     pub fn new() -> Self {
-        Self { keymap: Keymap::new(), window: false, repeat: false, modifiers: None, _live: LiveToken::new() }
+        Self {
+            keymap: Keymap::new(),
+            window: false,
+            repeat: false,
+            modifiers: None,
+            _live: LiveToken::new(),
+        }
     }
 
     /// Binds `chord` to `action`; a later binding of the same chord wins.

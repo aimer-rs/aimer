@@ -14,9 +14,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::{Context, Poll, Wake, Waker};
 
-use aimer_vault::{
-    MAX_SECRET_BYTES, PlatformVault, Vault, VaultAccess, VaultCapability, VaultError,
-};
+use aimer_vault::{MAX_SECRET_BYTES, PlatformVault, Vault, VaultAccess, VaultCapability, VaultError};
 use aimer_venus::Venus;
 
 fn block_on<F: Future>(future: F) -> F::Output {

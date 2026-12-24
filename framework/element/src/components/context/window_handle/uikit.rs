@@ -29,9 +29,12 @@ fn drawable_size(
     projected_size: impl FnOnce() -> PhysicalSize<u32>,
 ) -> PhysicalSize<u32> {
     if let Some((bounds, scale)) = local
-        && bounds.width.is_finite() && bounds.width >= 0.0
-        && bounds.height.is_finite() && bounds.height >= 0.0
-        && scale.is_finite() && scale > 0.0
+        && bounds.width.is_finite()
+        && bounds.width >= 0.0
+        && bounds.height.is_finite()
+        && bounds.height >= 0.0
+        && scale.is_finite()
+        && scale > 0.0
     {
         // The drawable lives in the view's local coordinate system. Screen
         // conversion includes UIKit's window transforms during live resize;
@@ -58,7 +61,10 @@ mod tests {
             // changing the view's local coordinate system or content scale.
             let local = LogicalSize::new(width, height);
             let projected = LogicalSize::new(width * 0.8, height * 1.1).to_physical(scale);
-            assert_eq!(drawable_size(Some((local, scale)), || projected), local.to_physical(scale));
+            assert_eq!(
+                drawable_size(Some((local, scale)), || projected),
+                local.to_physical(scale)
+            );
         }
     }
 
@@ -74,7 +80,11 @@ mod tests {
 
     #[test]
     fn zero_local_bounds_do_not_fall_back_to_a_visible_window() {
-        for size in [LogicalSize::new(0.0, 0.0), LogicalSize::new(0.0, 600.0), LogicalSize::new(800.0, 0.0)] {
+        for size in [
+            LogicalSize::new(0.0, 0.0),
+            LogicalSize::new(0.0, 600.0),
+            LogicalSize::new(800.0, 0.0),
+        ] {
             assert_eq!(
                 drawable_size(Some((size, 2.0)), || PhysicalSize::new(1600, 1200)),
                 size.to_physical(2.0),

@@ -5,9 +5,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use crate::backend::{self, Backend};
-use crate::{
-    Notification, NotificationEvent, NotificationHandler, NotificationId, PermissionCallback, push,
-};
+use crate::{Notification, NotificationEvent, NotificationHandler, NotificationId, PermissionCallback, push};
 
 /// Why a notification operation failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,7 +62,11 @@ impl NotifierBuilder {
         let handler = self.handler.unwrap_or_else(|| Arc::new(|_| {}));
         let backend = backend::create(Arc::clone(&handler))?;
         push::attach(&handler);
-        Ok(Notifier { backend, handler, _not_send: PhantomData })
+        Ok(Notifier {
+            backend,
+            handler,
+            _not_send: PhantomData,
+        })
     }
 }
 
@@ -223,7 +225,9 @@ mod tests {
         let sink = Arc::clone(&events);
         let handler: NotificationHandler = Arc::new(move |event| sink.lock().unwrap().push(event));
         let notifier = Notifier {
-            backend: Box::new(Fake { shown: Arc::clone(&shown) }),
+            backend: Box::new(Fake {
+                shown: Arc::clone(&shown),
+            }),
             handler,
             _not_send: PhantomData,
         };

@@ -16,9 +16,8 @@ use aimer_style::{LayoutSpacing, ThemeData};
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::{BuildContext, ResolvedSize, Vec2d};
 use aimer_widget::{
-    AnyElement, AnyWidget, ChildBuilder, Drawable, Element, EventElement, EventResult,
-    EventTreeRole, LayoutElement, Rebuildable, RequiredChild, State, StateView, StateUpdater, StatefulElement,
-    VisitorElement, Widget,
+    AnyElement, AnyWidget, ChildBuilder, Drawable, Element, EventElement, EventResult, EventTreeRole, LayoutElement,
+    Rebuildable, RequiredChild, State, StateUpdater, StateView, StatefulElement, VisitorElement, Widget,
 };
 
 use crate::key_relay::KeyRelay;
@@ -75,24 +74,18 @@ fn chevron(theme: ThemeData, controller: AnimationController) -> AnyWidget {
         // .color(Color::WHITE)
         .width(24.0)
         .height(24.0)
-        .box_child(
-            RotationTransition::new(controller, chevron_icon(theme)).turn_range(0.0, -0.25),
-        )
+        .box_child(RotationTransition::new(controller, chevron_icon(theme)).turn_range(0.0, -0.25))
 }
 
 fn chevron_icon(theme: ThemeData) -> impl Widget {
-    CustomPaint::new()
-        .width(24.0)
-        .height(24.0)
-        .painter(ChevronPainter { color: theme.primary_color.into() })
+    CustomPaint::new().width(24.0).height(24.0).painter(ChevronPainter {
+        color: theme.primary_color.into(),
+    })
 }
 
 #[inline]
 fn animation_progress(value: f32) -> f32 {
-    value
-        .is_finite()
-        .then_some(value.clamp(0.0, 1.0))
-        .unwrap_or(0.0)
+    value.is_finite().then_some(value.clamp(0.0, 1.0)).unwrap_or(0.0)
 }
 
 #[inline]
@@ -123,7 +116,11 @@ impl<T: Widget> AnimatedCollapse<T> {
     #[inline]
     #[track_caller]
     pub fn new(controller: AnimationController, child: T) -> Self {
-        Self { created_at: CreatedAt::here(), controller, child }
+        Self {
+            created_at: CreatedAt::here(),
+            controller,
+            child,
+        }
     }
 }
 
@@ -257,9 +254,7 @@ impl Drawable for AnimatedCollapseElement {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("AnimatedCollapse")
     }
 
@@ -300,8 +295,7 @@ impl Drawable for AnimatedCollapseElement {
             height: collapsed_height(natural.height, progress),
         };
         self.update_bounds(ctx, size);
-        self.child
-            .sync_paint_geometry(&self.child_context(ctx, natural));
+        self.child.sync_paint_geometry(&self.child_context(ctx, natural));
         true
     }
 
@@ -326,12 +320,7 @@ impl Drawable for AnimatedCollapseElement {
             width: nonnegative_extent(natural.width),
             height: collapsed_height(natural.height, self.progress()),
         };
-        Some(aimer_cupid::draw_cmd::Rect::new(
-            0.0,
-            0.0,
-            size.width,
-            size.height,
-        ))
+        Some(aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, size.width, size.height))
     }
 
     fn paint_bounds(&self, ctx: &BuildContext) -> Option<ResolvedSize> {
@@ -342,13 +331,8 @@ impl Drawable for AnimatedCollapseElement {
         })
     }
 
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
-        std::ptr::eq(child, self.child.as_ref())
-            .then(|| self.child_context(ctx, self.natural_size(ctx)))
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, child: &dyn Element) -> Option<BuildContext<'a>> {
+        std::ptr::eq(child, self.child.as_ref()).then(|| self.child_context(ctx, self.natural_size(ctx)))
     }
 
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
@@ -359,8 +343,7 @@ impl Drawable for AnimatedCollapseElement {
             height: collapsed_height(natural.height, progress),
         };
         self.update_bounds(ctx, size);
-        self.child
-            .sync_paint_geometry(&self.child_context(ctx, natural));
+        self.child.sync_paint_geometry(&self.child_context(ctx, natural));
     }
 }
 
@@ -368,7 +351,6 @@ impl VisitorElement for AnimatedCollapseElement {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     fn structural_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
@@ -663,10 +645,7 @@ impl<H, B> CollapsibleList<H, B> {
     /// Attaches the always-visible header slot.
     #[inline]
     #[track_caller]
-    pub fn header<C: Widget + 'static>(
-        self,
-        header: ListHeader<C>,
-    ) -> CollapsibleList<ListHeader<C>, B> {
+    pub fn header<C: Widget + 'static>(self, header: ListHeader<C>) -> CollapsibleList<ListHeader<C>, B> {
         CollapsibleList {
             created_at: self.created_at,
             expanded: self.expanded,
@@ -769,9 +748,7 @@ impl<H: Widget + 'static, B: Widget + 'static> Widget for CollapsibleList<H, B> 
     }
 }
 
-impl<H: Widget + 'static, B: Widget + 'static> State<CollapsibleList<H, B>>
-    for CollapsibleListState<H, B>
-{
+impl<H: Widget + 'static, B: Widget + 'static> State<CollapsibleList<H, B>> for CollapsibleListState<H, B> {
     fn create(widget: CollapsibleList<H, B>) -> Self {
         let chevron_controller = AnimationController::new(widget.duration, widget.curve.clone());
         if !widget.expanded {
@@ -813,14 +790,10 @@ impl<H: Widget + 'static, B: Widget + 'static> State<CollapsibleList<H, B>>
         let updater = this.updater();
         let header = Container::new()
             .padding(list_edge_padding())
-            .child(
-                Row::new()
-                    .vertical_alignment(BoxAlignment::Center)
-                    .children([
-                        Expanded::new().child(this.header.clone()).boxed(),
-                        chevron(theme, this.chevron_controller.clone()),
-                    ]),
-            )
+            .child(Row::new().vertical_alignment(BoxAlignment::Center).children([
+                Expanded::new().child(this.header.clone()).boxed(),
+                chevron(theme, this.chevron_controller.clone()),
+            ]))
             .boxed();
         // The toggle owns the whole header hit region, so an interactive
         // descendant cannot intercept its pointer or focus events.
@@ -842,9 +815,7 @@ impl<H: Widget + 'static, B: Widget + 'static> State<CollapsibleList<H, B>>
             children.push(
                 AnimatedCollapse::new(
                     this.body_controller.clone(),
-                    Container::new()
-                        .padding(list_edge_padding())
-                        .child(this.body.clone()),
+                    Container::new().padding(list_edge_padding()).child(this.body.clone()),
                 )
                 .boxed(),
             );
@@ -866,7 +837,10 @@ mod chevron_tests {
         let inner = Box::leak(Box::new(InnerCanvas::new()));
         let mut ctx = BuildContext::new(
             FrameCanvas::new(inner),
-            ResolvedSize { width: 24.0, height: 24.0 },
+            ResolvedSize {
+                width: 24.0,
+                height: 24.0,
+            },
             scale,
             Vec2d::ZERO,
             Vec2d::ZERO,
@@ -887,7 +861,11 @@ mod chevron_tests {
             let element = chevron_icon(theme).to_element(&ctx);
             let tree = RenderTree::new();
             let node = tree.add_root(Rect::new(0.0, 0.0, 24.0, 24.0)).unwrap();
-            let nodes = std::rc::Rc::new([(element.id(), node)].into_iter().collect::<aimer_widget::ElementNodeMap>());
+            let nodes = std::rc::Rc::new(
+                [(element.id(), node)]
+                    .into_iter()
+                    .collect::<aimer_widget::ElementNodeMap>(),
+            );
             ctx.canvas.begin_frame();
             aimer_widget::begin_paint_frame(100, 80);
             aimer_widget::with_v2_render_tree_context(tree.clone(), nodes, Some(element.id()), || element.update(&ctx));
@@ -897,7 +875,11 @@ mod chevron_tests {
                 .commands
                 .iter()
                 .find_map(|command| match command {
-                    DrawCommand::Svg { scene, destination, overrides } => Some((scene, destination, overrides)),
+                    DrawCommand::Svg {
+                        scene,
+                        destination,
+                        overrides,
+                    } => Some((scene, destination, overrides)),
                     _ => None,
                 })
                 .expect("the chevron is drawn");
@@ -913,18 +895,30 @@ mod chevron_tests {
             assert!(path.fill.is_none());
             let painted = overrides.iter().find(|value| value.node_id == path.node_id).unwrap();
             assert_eq!(painted.stroke, Some(Some(SvgColor::from(theme.primary_color))));
-            assert_eq!((painted.fill, painted.stroke_width, painted.opacity), (None, None, None));
+            assert_eq!(
+                (painted.fill, painted.stroke_width, painted.opacity),
+                (None, None, None)
+            );
             assert_eq!(
                 format!("{:?}", scene.geometry(path).unwrap().commands),
-                format!("{:?}", [
-                    SvgPathCommand::MoveTo { x: 6.0, y: 9.0 },
-                    SvgPathCommand::LineTo { x: 12.0, y: 15.0 },
-                    SvgPathCommand::LineTo { x: 18.0, y: 9.0 },
-                ]),
+                format!(
+                    "{:?}",
+                    [
+                        SvgPathCommand::MoveTo { x: 6.0, y: 9.0 },
+                        SvgPathCommand::LineTo { x: 12.0, y: 15.0 },
+                        SvgPathCommand::LineTo { x: 18.0, y: 9.0 },
+                    ]
+                ),
             );
             let view_box = 800.0 / 24.0;
-            assert_eq!(path.transform, SvgTransform { sx: view_box, sy: view_box, ..SvgTransform::default() });
+            assert_eq!(
+                path.transform,
+                SvgTransform {
+                    sx: view_box,
+                    sy: view_box,
+                    ..SvgTransform::default()
+                }
+            );
         }
     }
 }
-

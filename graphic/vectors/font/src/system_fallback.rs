@@ -38,8 +38,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
 
 use crate::font::TextLanguage;
-use crate::text_layout::FontId;
 use crate::font_resolver::{FontRecord, REGULAR_WEIGHT};
+use crate::text_layout::FontId;
 
 /// First font id handed out to a dynamically resolved system face.
 ///
@@ -67,10 +67,7 @@ const COVERAGE_INDEX_SCRIPT_CAPACITY: usize = 512;
 /// A face hiding its `OS/2` table is read as regular: that is the weight a
 /// face without a declared one is drawn at everywhere else in the pipeline.
 fn weight_distance(record: &FontRecord, requested: u16) -> u16 {
-    record
-        .design_weight()
-        .unwrap_or(REGULAR_WEIGHT)
-        .abs_diff(requested)
+    record.design_weight().unwrap_or(REGULAR_WEIGHT).abs_diff(requested)
 }
 
 /// Where a resolved face's bytes come from.
@@ -81,10 +78,7 @@ enum FaceSource {
     /// A face reassembled from the platform's font tables, for fonts that no
     /// readable file backs, identified by its PostScript name.
     #[cfg_attr(not(any(target_os = "ios", target_os = "macos")), allow(dead_code))]
-    Memory {
-        postscript_name: String,
-        bytes: Arc<[u8]>,
-    },
+    Memory { postscript_name: String, bytes: Arc<[u8]> },
 }
 
 /// A face discovered on demand, described by where its bytes come from.
@@ -120,8 +114,7 @@ struct FallbackStore {
 
 impl FallbackStore {
     fn record_by_id(&self, font_id: FontId) -> Option<&FontRecord> {
-        self.records
-            .get(font_id.checked_sub(SYSTEM_FALLBACK_ID_BASE)? as usize)
+        self.records.get(font_id.checked_sub(SYSTEM_FALLBACK_ID_BASE)? as usize)
     }
 
     /// Returns the id of `face`, registering it when it is seen the first time.
@@ -142,10 +135,7 @@ impl FallbackStore {
                 });
                 self.ids_by_source.insert(source, next_id);
             }
-            FaceSource::Memory {
-                postscript_name,
-                bytes,
-            } => {
+            FaceSource::Memory { postscript_name, bytes } => {
                 if let Some(font_id) = self.ids_by_name.get(&postscript_name) {
                     return *font_id;
                 }
@@ -163,8 +153,7 @@ impl FallbackStore {
     }
 }
 
-static STORE: LazyLock<RwLock<FallbackStore>> =
-    LazyLock::new(|| RwLock::new(FallbackStore::default()));
+static STORE: LazyLock<RwLock<FallbackStore>> = LazyLock::new(|| RwLock::new(FallbackStore::default()));
 
 /// Serializes cold platform resolutions.
 ///
@@ -325,9 +314,7 @@ pub(crate) fn fallback_glyph_for_codepoint(
     }
 
     let record = fallback_for_codepoint(codepoint, requirement, weight)?;
-    let glyph_id = record
-        .glyph_index(codepoint)
-        .filter(|glyph_id| *glyph_id != 0);
+    let glyph_id = record.glyph_index(codepoint).filter(|glyph_id| *glyph_id != 0);
     if let Ok(mut store) = STORE.write() {
         store.glyphs_by_codepoint.insert(cache_key, glyph_id);
     }
@@ -345,10 +332,7 @@ pub(crate) fn fallback_glyph_for_codepoint(
 /// character in different faces, which is exactly the split a run must never
 /// show. The first answer therefore stands and the loser adopts it; the
 /// duplicated work is wasted but never observable.
-fn settle(
-    cache_key: (char, ScriptRequirement, u16),
-    font_id: Option<FontId>,
-) -> Option<FontRecord> {
+fn settle(cache_key: (char, ScriptRequirement, u16), font_id: Option<FontId>) -> Option<FontRecord> {
     let mut store = STORE.write().ok()?;
     let settled = *store.ids_by_codepoint.entry(cache_key).or_insert(font_id);
     store.record_by_id(settled?).cloned()
@@ -369,24 +353,13 @@ pub(crate) fn fallback_by_id(font_id: FontId) -> Option<FontRecord> {
 /// the existing on-disk font discovery path, which maps only the selected face
 /// and keeps the mapping shared with later fallback lookups.
 pub(crate) fn system_primary_font() -> Option<FontRecord> {
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     {
-        return fallback_for_codepoint('A', ScriptRequirement::EMPTY, REGULAR_WEIGHT).filter(
-            |record| {
-                record
-                    .glyph_index('A')
-                    .is_some_and(|glyph_id| glyph_id != 0)
-            },
-        );
+        return fallback_for_codepoint('A', ScriptRequirement::EMPTY, REGULAR_WEIGHT)
+            .filter(|record| record.glyph_index('A').is_some_and(|glyph_id| glyph_id != 0));
     }
 
-    #[cfg(not(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    )))]
+    #[cfg(not(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text")))]
     {
         crate::font_resolver::system_primary_font()
     }
@@ -394,10 +367,7 @@ pub(crate) fn system_primary_font() -> Option<FontRecord> {
 
 /// Resolves the generic monospace face from the host font catalogue.
 pub(crate) fn system_monospace_font(font_id: FontId) -> Option<FontRecord> {
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     {
         use crate::apple_fonts::system_font_path;
 
@@ -417,10 +387,7 @@ pub(crate) fn system_monospace_font(font_id: FontId) -> Option<FontRecord> {
         None
     }
 
-    #[cfg(not(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    )))]
+    #[cfg(not(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text")))]
     {
         crate::font_resolver::system_monospace_font(font_id)
     }
@@ -549,10 +516,7 @@ impl ScriptRequirement {
     pub(crate) fn from_run(run: &str, language: Option<TextLanguage>) -> Self {
         #[cfg(test)]
         FROM_RUN_CALLS.with(|calls| calls.set(calls.get() + 1));
-        let ideographs = || {
-            run.chars()
-                .filter(|codepoint| !script_probes(*codepoint).is_empty())
-        };
+        let ideographs = || run.chars().filter(|codepoint| !script_probes(*codepoint).is_empty());
         let Some(first) = ideographs().next() else {
             return Self::EMPTY;
         };
@@ -648,9 +612,7 @@ fn written_language(run: &str) -> Option<TextLanguage> {
         // katakana.
         0x3040..=0x30FF | 0x31F0..=0x31FF | 0xFF66..=0xFF9D => Some(TextLanguage::Japanese),
         // Hangul syllables, jamo, and the compatibility jamo block.
-        0x1100..=0x11FF | 0x3130..=0x318F | 0xA960..=0xA97F | 0xAC00..=0xD7FF => {
-            Some(TextLanguage::Korean)
-        }
+        0x1100..=0x11FF | 0x3130..=0x318F | 0xA960..=0xA97F | 0xAC00..=0xD7FF => Some(TextLanguage::Korean),
         _ => None,
     })
 }
@@ -768,21 +730,15 @@ fn record_decodes_codepoint(record: &FontRecord, codepoint: char) -> bool {
 /// outlines, `emjc` strikes — so "no readable outline" does not mean "no
 /// glyph": the platform rasterizer draws these, and rejecting the face would
 /// leave the codepoint with no face at all.
-#[cfg(all(
-    any(target_os = "ios", target_os = "macos"),
-    feature = "apple-core-text"
-))]
+#[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
 fn platform_draws_glyph(record: &FontRecord, glyph_id: u16) -> bool {
-    record.path().is_some_and(|path| {
-        crate::core_text_raster::draws_glyph(path, record.collection_index, glyph_id)
-    })
+    record
+        .path()
+        .is_some_and(|path| crate::core_text_raster::draws_glyph(path, record.collection_index, glyph_id))
 }
 
 /// Platforms whose fonts this crate decodes itself.
-#[cfg(not(all(
-    any(target_os = "ios", target_os = "macos"),
-    feature = "apple-core-text"
-)))]
+#[cfg(not(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text")))]
 fn platform_draws_glyph(_record: &FontRecord, _glyph_id: u16) -> bool {
     false
 }
@@ -802,18 +758,10 @@ fn platform_draws_glyph(_record: &FontRecord, _glyph_id: u16) -> bool {
 /// platform layer renders with different antialiasing and its private CJK
 /// faces do not match the stroke weight of the faces Cupid draws in the same
 /// line, so it is a last resort, never a preference.
-#[cfg(all(
-    any(target_os = "ios", target_os = "macos"),
-    feature = "apple-core-text"
-))]
-fn resolve_face_for_codepoint(
-    codepoint: char,
-    requirement: ScriptRequirement,
-    weight: u16,
-) -> Option<ResolvedFace> {
+#[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
+fn resolve_face_for_codepoint(codepoint: char, requirement: ScriptRequirement, weight: u16) -> Option<ResolvedFace> {
     use crate::apple_fonts::{
-        SystemFaceSource, fallback_font_path_for_probes, font_paths_for_codepoint,
-        language_fallback_sources,
+        SystemFaceSource, fallback_font_path_for_probes, font_paths_for_codepoint, language_fallback_sources,
     };
 
     let required: Vec<char> = std::iter::once(codepoint)
@@ -837,10 +785,7 @@ fn resolve_face_for_codepoint(
     for source in language_fallback_sources(&required, requirement.language(), weight) {
         match source {
             SystemFaceSource::File(path) => push_path(&mut candidates, path),
-            SystemFaceSource::Data {
-                postscript_name,
-                bytes,
-            } => candidates.push(FaceSource::Memory {
+            SystemFaceSource::Data { postscript_name, bytes } => candidates.push(FaceSource::Memory {
                 postscript_name,
                 bytes: Arc::from(bytes),
             }),
@@ -865,9 +810,10 @@ fn resolve_face_for_codepoint(
     if !probes.is_empty() {
         for strict_weight in [true, false] {
             for accept_platform in [false, true] {
-                if let Some(face) = candidates.iter().find_map(|source| {
-                    face_drawing(source, &required, weight, accept_platform, strict_weight)
-                }) {
+                if let Some(face) = candidates
+                    .iter()
+                    .find_map(|source| face_drawing(source, &required, weight, accept_platform, strict_weight))
+                {
                     return Some(face);
                 }
             }
@@ -876,9 +822,10 @@ fn resolve_face_for_codepoint(
 
     for strict_weight in [true, false] {
         for accept_platform in [false, true] {
-            if let Some(face) = candidates.iter().find_map(|source| {
-                face_drawing(source, &[codepoint], weight, accept_platform, strict_weight)
-            }) {
+            if let Some(face) = candidates
+                .iter()
+                .find_map(|source| face_drawing(source, &[codepoint], weight, accept_platform, strict_weight))
+            {
                 return Some(face);
             }
         }
@@ -895,10 +842,7 @@ fn resolve_face_for_codepoint(
 /// with `accept_platform` may a file-backed glyph that solely the platform
 /// rasterizer draws qualify; reassembled bytes have no file the platform could
 /// raster from, so they qualify on decodable data alone.
-#[cfg(all(
-    any(target_os = "ios", target_os = "macos"),
-    feature = "apple-core-text"
-))]
+#[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
 fn face_drawing(
     source: &FaceSource,
     required: &[char],
@@ -919,12 +863,7 @@ fn face_drawing(
                 weight,
                 strict_weight,
                 |collection_index, glyph_id| {
-                    accept_platform
-                        && crate::core_text_raster::draws_glyph(
-                            path,
-                            collection_index,
-                            glyph_id,
-                        )
+                    accept_platform && crate::core_text_raster::draws_glyph(path, collection_index, glyph_id)
                 },
             )?;
             Some(ResolvedFace {
@@ -935,9 +874,7 @@ fn face_drawing(
         }
         FaceSource::Memory { bytes, .. } => {
             let (collection_index, is_color) =
-                face_in_data_drawing(bytes.as_ref(), required, weight, strict_weight, |_, _| {
-                    false
-                })?;
+                face_in_data_drawing(bytes.as_ref(), required, weight, strict_weight, |_, _| false)?;
             Some(ResolvedFace {
                 source: source.clone(),
                 collection_index,
@@ -959,10 +896,7 @@ fn face_drawing(
 /// A glyph qualifies through a color strike, an outline with a non-empty
 /// bounding box, or — for glyph data this crate cannot decode — through
 /// `platform_draws`, which the caller scopes to what its candidate allows.
-#[cfg(all(
-    any(target_os = "ios", target_os = "macos"),
-    feature = "apple-core-text"
-))]
+#[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
 fn face_in_data_drawing(
     data: &[u8],
     required: &[char],
@@ -972,9 +906,7 @@ fn face_in_data_drawing(
 ) -> Option<(u32, bool)> {
     let mut candidates = Vec::new();
     for collection_index in 0..64 {
-        let Ok(face) =
-            crate::aimer_font::SfntFace::from_bytes(data, collection_index)
-        else {
+        let Ok(face) = crate::aimer_font::SfntFace::from_bytes(data, collection_index) else {
             break;
         };
         let is_color = face.has_color_tables() || face.has_apple_private_color_tables();
@@ -985,8 +917,8 @@ fn face_in_data_drawing(
             if glyph_id == 0 {
                 return false;
             }
-            let has_outline = face.outline(glyph_id).ok().flatten().is_some()
-                || face.cff_outline(glyph_id).ok().flatten().is_some();
+            let has_outline =
+                face.outline(glyph_id).ok().flatten().is_some() || face.cff_outline(glyph_id).ok().flatten().is_some();
             is_color || has_outline || platform_draws(collection_index, glyph_id)
         };
         if required.iter().all(draws) {
@@ -1005,15 +937,8 @@ fn face_in_data_drawing(
 }
 
 /// Platforms without per-codepoint font matching keep the pre-built chain.
-#[cfg(not(all(
-    any(target_os = "ios", target_os = "macos"),
-    feature = "apple-core-text"
-)))]
-fn resolve_face_for_codepoint(
-    _codepoint: char,
-    _requirement: ScriptRequirement,
-    _weight: u16,
-) -> Option<ResolvedFace> {
+#[cfg(not(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text")))]
+fn resolve_face_for_codepoint(_codepoint: char, _requirement: ScriptRequirement, _weight: u16) -> Option<ResolvedFace> {
     None
 }
 
@@ -1105,29 +1030,17 @@ mod tests {
         assert_eq!(*asked.borrow(), vec![1]);
     }
 
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        not(feature = "apple-core-text")
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), not(feature = "apple-core-text")))]
     #[test]
     fn portable_profile_does_not_resolve_apple_system_faces() {
-        assert!(
-            resolve_face_for_codepoint('吗', ScriptRequirement::probes('吗'), REGULAR_WEIGHT,)
-                .is_none()
-        );
+        assert!(resolve_face_for_codepoint('吗', ScriptRequirement::probes('吗'), REGULAR_WEIGHT,).is_none());
     }
 
     /// The `wght` value an emphasized run asks its faces to be designed at.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     const BOLD_WEIGHT: u16 = 700;
 
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn resolves_a_codepoint_no_probe_group_covers() {
         let record = fallback_for_codepoint('！', ScriptRequirement::probes('！'), REGULAR_WEIGHT)
@@ -1136,31 +1049,23 @@ mod tests {
         assert!(matches!(record.glyph_index('！'), Some(glyph_id) if glyph_id != 0));
     }
 
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn assigns_one_stable_id_per_face() {
         let requirement = ScriptRequirement::probes('你');
-        let first = fallback_for_codepoint('你', requirement, REGULAR_WEIGHT)
-            .expect("han characters must resolve");
-        let again = fallback_for_codepoint('你', requirement, REGULAR_WEIGHT)
-            .expect("cached lookups must resolve too");
+        let first = fallback_for_codepoint('你', requirement, REGULAR_WEIGHT).expect("han characters must resolve");
+        let again = fallback_for_codepoint('你', requirement, REGULAR_WEIGHT).expect("cached lookups must resolve too");
         assert_eq!(first.id, again.id);
 
-        let shared_face = fallback_for_codepoint('好', requirement, REGULAR_WEIGHT)
-            .expect("han characters must resolve");
+        let shared_face =
+            fallback_for_codepoint('好', requirement, REGULAR_WEIGHT).expect("han characters must resolve");
         assert_eq!(
             shared_face.id, first.id,
             "codepoints served by the same file must share one id"
         );
     }
 
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn caches_the_selected_glyph_with_the_stable_face_answer() {
         let requirement = ScriptRequirement::probes('你');
@@ -1174,14 +1079,11 @@ mod tests {
         assert_eq!(store.glyphs_by_codepoint.get(&key), Some(&Some(glyph_id)));
     }
 
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn exposes_resolved_faces_by_id_for_rasterizing_workers() {
-        let record = fallback_for_codepoint('한', ScriptRequirement::probes('한'), REGULAR_WEIGHT)
-            .expect("hangul must resolve");
+        let record =
+            fallback_for_codepoint('한', ScriptRequirement::probes('한'), REGULAR_WEIGHT).expect("hangul must resolve");
         let by_id = fallback_by_id(record.id).expect("a resolved face must be addressable by id");
         assert_eq!(by_id.id, record.id);
         assert_eq!(by_id.collection_index, record.collection_index);
@@ -1282,11 +1184,8 @@ mod tests {
     #[test]
     fn fallback_coverage_index_memoizes_decodability_per_face() {
         let font_id = 0x3fff_ff00;
-        let record = FontRecord::from_bytes(
-            font_id,
-            include_bytes!("../fonts/GoogleSans-Regular.ttf").to_vec(),
-        )
-        .expect("the bundled test face should be readable");
+        let record = FontRecord::from_bytes(font_id, include_bytes!("../fonts/GoogleSans-Regular.ttf").to_vec())
+            .expect("the bundled test face should be readable");
         let requirement = ScriptRequirement::probes('你');
 
         assert!(cached_record_decodes_codepoint(&record, 'A'));
@@ -1384,15 +1283,11 @@ mod tests {
 
         assert_eq!(store.ids_by_codepoint.len(), 2);
         assert_eq!(
-            store
-                .ids_by_codepoint
-                .get(&(codepoint, japanese, REGULAR_WEIGHT)),
+            store.ids_by_codepoint.get(&(codepoint, japanese, REGULAR_WEIGHT)),
             Some(&Some(1))
         );
         assert_eq!(
-            store
-                .ids_by_codepoint
-                .get(&(codepoint, chinese, REGULAR_WEIGHT)),
+            store.ids_by_codepoint.get(&(codepoint, chinese, REGULAR_WEIGHT)),
             Some(&Some(2))
         );
     }
@@ -1418,22 +1313,15 @@ mod tests {
     // Japanese face happens to carry are served by it and the simplified-only
     // ones fall through to a Chinese face — one word, two typefaces, two
     // stroke weights.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn one_word_of_han_is_served_by_one_face() {
         let faces: Vec<_> = "你好吗？顶多就"
             .chars()
             .filter(|codepoint| !script_probes(*codepoint).is_empty())
             .map(|codepoint| {
-                let record = fallback_for_codepoint(
-                    codepoint,
-                    ScriptRequirement::probes(codepoint),
-                    REGULAR_WEIGHT,
-                )
-                .expect("han must resolve");
+                let record = fallback_for_codepoint(codepoint, ScriptRequirement::probes(codepoint), REGULAR_WEIGHT)
+                    .expect("han must resolve");
                 (codepoint, record.id, record.collection_index)
             })
             .collect();
@@ -1449,10 +1337,7 @@ mod tests {
     // the rule cannot be asserted through the cascade on a developer machine.
     // It can be asserted where it acts: a face carrying only the Japanese half
     // of Han must be rejected for `你` even though it draws `你` perfectly.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn a_face_covering_only_half_of_han_is_not_chosen_for_it() {
         use crate::apple_fonts::font_paths_for_codepoint;
@@ -1474,9 +1359,8 @@ mod tests {
             "apple systems always ship a japanese face carrying 你 but not 吗"
         );
 
-        let chosen =
-            resolve_face_for_codepoint('你', ScriptRequirement::probes('你'), REGULAR_WEIGHT)
-                .expect("han must resolve");
+        let chosen = resolve_face_for_codepoint('你', ScriptRequirement::probes('你'), REGULAR_WEIGHT)
+            .expect("han must resolve");
         let FaceSource::File(chosen_path) = &chosen.source else {
             return; // A reassembled face is never one of the partial files.
         };
@@ -1493,17 +1377,13 @@ mod tests {
     // of every CJK language with faces Cupid decodes itself (Hiragino Sans GB
     // for simplified Han on a Japanese system), so whenever such a face covers
     // the requirement it must win over a platform-only face.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn han_resolves_to_a_face_cupid_decodes_itself() {
         for run in ["你好吗", "あの時は你好吗"] {
             let requirement = ScriptRequirement::from_run(run, None);
             for codepoint in run.chars().filter(|cp| !script_probes(*cp).is_empty()) {
-                let record = fallback_for_codepoint(codepoint, requirement, REGULAR_WEIGHT)
-                    .expect("han must resolve");
+                let record = fallback_for_codepoint(codepoint, requirement, REGULAR_WEIGHT).expect("han must resolve");
                 assert!(
                     record_decodes_codepoint(&record, codepoint),
                     "{codepoint:?} of {run:?} resolved to a face only the platform \
@@ -1514,42 +1394,32 @@ mod tests {
         }
     }
 
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn the_han_face_draws_the_probes_it_was_chosen_for() {
-        let record = fallback_for_codepoint('你', ScriptRequirement::probes('你'), REGULAR_WEIGHT)
-            .expect("han must resolve");
+        let record =
+            fallback_for_codepoint('你', ScriptRequirement::probes('你'), REGULAR_WEIGHT).expect("han must resolve");
 
         assert!(record_draws_all(&record, script_probes('你')));
     }
 
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn detects_color_faces_for_emoji() {
-        let record = fallback_for_codepoint('😀', ScriptRequirement::EMPTY, REGULAR_WEIGHT)
-            .expect("emoji must resolve");
+        let record =
+            fallback_for_codepoint('😀', ScriptRequirement::EMPTY, REGULAR_WEIGHT).expect("emoji must resolve");
         assert!(record.is_color, "emoji faces carry color glyph tables");
     }
 
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn color_emoji_face_in_store_does_not_hijack_text_presentation_symbol() {
-        let emoji = fallback_for_codepoint('😀', ScriptRequirement::EMPTY, REGULAR_WEIGHT)
-            .expect("emoji must resolve");
+        let emoji = fallback_for_codepoint('😀', ScriptRequirement::EMPTY, REGULAR_WEIGHT).expect("emoji must resolve");
         assert!(emoji.is_color);
 
         for weight in [REGULAR_WEIGHT, BOLD_WEIGHT] {
-            let record = fallback_for_codepoint('\u{23FA}', ScriptRequirement::EMPTY, weight)
-                .expect("U+23FA must resolve");
+            let record =
+                fallback_for_codepoint('\u{23FA}', ScriptRequirement::EMPTY, weight).expect("U+23FA must resolve");
             assert!(
                 !record.is_color,
                 "U+23FA defaults to text presentation and must not reuse Apple Color Emoji (weight={weight}): {:?}",
@@ -1558,19 +1428,12 @@ mod tests {
         }
     }
 
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn resolved_faces_can_actually_be_rasterized() {
         for codepoint in ['你', '好', '！', '，'] {
-            let record = fallback_for_codepoint(
-                codepoint,
-                ScriptRequirement::probes(codepoint),
-                REGULAR_WEIGHT,
-            )
-            .expect("must resolve");
+            let record = fallback_for_codepoint(codepoint, ScriptRequirement::probes(codepoint), REGULAR_WEIGHT)
+                .expect("must resolve");
             let glyph_id = record
                 .glyph_index(codepoint)
                 .expect("a resolved face maps the codepoint");
@@ -1586,17 +1449,13 @@ mod tests {
     // reached the resolver — it only ever asked the platform about coverage.
     // Apple pairs every CJK UI face with a bolder sibling, so a bold request
     // must land on that one instead.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn a_bold_run_of_han_resolves_to_a_bolder_face() {
         let requirement = ScriptRequirement::from_run("你好", Some(TextLanguage::Chinese));
-        let regular = fallback_for_codepoint('你', requirement, REGULAR_WEIGHT)
-            .expect("han must resolve at the regular weight");
-        let bold = fallback_for_codepoint('你', requirement, BOLD_WEIGHT)
-            .expect("han must resolve at the bold weight");
+        let regular =
+            fallback_for_codepoint('你', requirement, REGULAR_WEIGHT).expect("han must resolve at the regular weight");
+        let bold = fallback_for_codepoint('你', requirement, BOLD_WEIGHT).expect("han must resolve at the bold weight");
 
         let regular_weight = regular.design_weight().unwrap_or(REGULAR_WEIGHT);
         let bold_weight = bold.design_weight().unwrap_or(REGULAR_WEIGHT);
@@ -1610,10 +1469,7 @@ mod tests {
     // Choosing by weight may not undo the rule it sits on top of: the bolder
     // face still has to draw the whole script standing beside the character,
     // or a bold word arrives split across two typefaces again.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn a_bolder_face_still_covers_the_script_it_was_chosen_for() {
         let requirement = ScriptRequirement::from_run("你好吗", None);
@@ -1630,28 +1486,21 @@ mod tests {
 
     // One cached answer may not serve two weights, or the first run to ask
     // decides the stroke of every run after it.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn answers_are_cached_per_requested_weight() {
         let requirement = ScriptRequirement::probes('你');
-        let regular = fallback_for_codepoint('你', requirement, REGULAR_WEIGHT)
-            .expect("han must resolve at the regular weight");
-        let bold = fallback_for_codepoint('你', requirement, BOLD_WEIGHT)
-            .expect("han must resolve at the bold weight");
-        let again = fallback_for_codepoint('你', requirement, REGULAR_WEIGHT)
-            .expect("a repeated request must resolve too");
+        let regular =
+            fallback_for_codepoint('你', requirement, REGULAR_WEIGHT).expect("han must resolve at the regular weight");
+        let bold = fallback_for_codepoint('你', requirement, BOLD_WEIGHT).expect("han must resolve at the bold weight");
+        let again =
+            fallback_for_codepoint('你', requirement, REGULAR_WEIGHT).expect("a repeated request must resolve too");
 
         assert_eq!(
             regular.id, again.id,
             "a repeated request must hit its own cached answer"
         );
-        assert_ne!(
-            regular.id, bold.id,
-            "one cache entry may not answer for two weights"
-        );
+        assert_ne!(regular.id, bold.id, "one cache entry may not answer for two weights");
     }
 
     #[test]

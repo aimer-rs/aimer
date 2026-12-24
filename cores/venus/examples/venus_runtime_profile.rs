@@ -6,6 +6,7 @@
 //! cargo run -p aimer_venus --example venus_runtime_profile --release
 //! ```
 
+use aimer_time::{Duration, Instant};
 use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::hint::black_box;
@@ -15,7 +16,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll, Waker};
 use std::thread;
-use aimer_time::{Duration, Instant};
 
 use aimer_venus::{LocalScheduler, PollContext, Venus, yield_now};
 
@@ -63,10 +63,7 @@ fn report(name: &str, samples: &mut [f64], unit: &str) {
     samples.sort_by(f64::total_cmp);
     let p50 = samples[((samples.len() - 1) as f64 * 0.50).round() as usize];
     let p95 = samples[((samples.len() - 1) as f64 * 0.95).round() as usize];
-    println!(
-        "{name:<43} p50 {:>9.2} {unit}/op  p95 {:>9.2} {unit}/op",
-        p50, p95
-    );
+    println!("{name:<43} p50 {:>9.2} {unit}/op  p95 {:>9.2} {unit}/op", p50, p95);
 }
 
 fn collect_samples(mut operation: impl FnMut() -> f64) -> Vec<f64> {
@@ -178,10 +175,7 @@ fn cross_thread_wake_batch() -> f64 {
     });
     assert_eq!(scheduler.run_microtasks(), 1);
 
-    let waker = slot
-        .borrow()
-        .clone()
-        .expect("the parked task to publish a waker");
+    let waker = slot.borrow().clone().expect("the parked task to publish a waker");
     let start = Instant::now();
     thread::spawn(move || {
         for _ in 0..WAKE_COUNT {
@@ -274,11 +268,7 @@ fn offload_burst_batch(venus: &Rc<Venus>) -> f64 {
 }
 
 fn main() {
-    let profile = if cfg!(debug_assertions) {
-        "debug"
-    } else {
-        "release"
-    };
+    let profile = if cfg!(debug_assertions) { "debug" } else { "release" };
     println!("Venus runtime profile ({profile}, {MEASURED_ROUNDS} measured rounds)");
     println!("scenario                                      p50        p95");
 

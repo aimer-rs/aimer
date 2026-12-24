@@ -395,8 +395,7 @@ impl RawFieldConfig {
     /// where a fixed colour disappears on one of them.
     #[inline]
     pub fn caret_color(&self) -> Color {
-        self.cursor_color
-            .map_or(self.text_style.color, Into::into)
+        self.cursor_color.map_or(self.text_style.color, Into::into)
     }
 }
 
@@ -410,10 +409,8 @@ impl Widget for RawTextFieldWidget {
             cursor_color,
             ctx,
         );
-        let selection = SelectionParticipant::from_context(
-            ctx,
-            crate::editable_text::selection_source(&self.config.controller),
-        );
+        let selection =
+            SelectionParticipant::from_context(ctx, crate::editable_text::selection_source(&self.config.controller));
         let field = RawTextField::with_caret_context(
             self.config,
             self.caret,
@@ -489,7 +486,10 @@ pub(super) fn with_embed_boxes(
         if !cut {
             merged.push(styled.clone());
         } else if from < styled.range.end {
-            merged.push(aimer_text::StyledRange::new(from..styled.range.end, styled.style.clone()));
+            merged.push(aimer_text::StyledRange::new(
+                from..styled.range.end,
+                styled.style.clone(),
+            ));
         }
     }
     for embed in boxes {
@@ -866,10 +866,7 @@ impl Rebuildable for RawTextField {
     ///
     /// [`ElementEvent::FocusGained`]: aimer_events::element::ElementEvent::FocusGained
     fn adopt_runtime_state_from(&self, old: &dyn Element) {
-        let Some(old) = old
-            .option_any()
-            .and_then(|value| value.downcast_ref::<Self>())
-        else {
+        let Some(old) = old.option_any().and_then(|value| value.downcast_ref::<Self>()) else {
             return;
         };
 
@@ -921,13 +918,14 @@ impl Rebuildable for RawTextField {
         self.reveal_caret.set(old.reveal_caret.get());
         self.ime_enabled.set(old.ime_enabled.get());
         #[cfg(target_os = "ios")]
-        self.keyboard_pending
-            .replace(Rc::clone(&old.keyboard_pending.borrow()));
+        self.keyboard_pending.replace(Rc::clone(&old.keyboard_pending.borrow()));
         self.preedit_cursor.set(old.preedit_cursor.get());
         self.ime_cursor_area.set(old.ime_cursor_area.get());
-        let selection = old.selection.borrow().as_ref().map(|selection| {
-            selection.adopt(crate::editable_text::selection_source(&self.controller))
-        });
+        let selection = old
+            .selection
+            .borrow()
+            .as_ref()
+            .map(|selection| selection.adopt(crate::editable_text::selection_source(&self.controller)));
         *self.selection.borrow_mut() = selection;
 
         // `String` is not `Copy`, so this one field is moved rather than
@@ -976,11 +974,7 @@ impl RawTextField {
     /// its first frame.
     ///
     /// [`ElementEvent::FocusGained`]: aimer_events::element::ElementEvent::FocusGained
-    pub(crate) fn new(
-        config: RawFieldConfig,
-        caret: CaretBlink,
-        focus_node: FocusNode,
-    ) -> Self {
+    pub(crate) fn new(config: RawFieldConfig, caret: CaretBlink, focus_node: FocusNode) -> Self {
         let caret_context = CaretContext::new(caret.clone());
         Self::with_caret_context(config, caret, caret_context, focus_node, None, None)
     }
@@ -999,9 +993,7 @@ impl RawTextField {
     ) -> Self {
         // A field that indents with Tab takes the key from focus traversal while it has focus.
         // Only a multiline, editable one: a single line has nothing to indent.
-        focus_node.set_claims_tab(
-            config.tab_spaces.is_some() && config.max_lines != Some(1) && !config.read_only,
-        );
+        focus_node.set_claims_tab(config.tab_spaces.is_some() && config.max_lines != Some(1) && !config.read_only);
         let controller_attachment = config
             .controller
             .attach(|_, _| aimer_events::window::request_animation_frame());
@@ -1185,7 +1177,8 @@ impl RawTextField {
         let (Some(pos), Some(origin)) = (self.pointer_pos.get(), self.cached_bounds.get_bounds()) else {
             return false;
         };
-        self.caret_context.scroll_popup(pos.x - origin.x, pos.y - origin.y, delta_y)
+        self.caret_context
+            .scroll_popup(pos.x - origin.x, pos.y - origin.y, delta_y)
     }
 
     /// Whether `pos`, in the coordinates of the window, is on what hangs from the caret.
@@ -1194,7 +1187,9 @@ impl RawTextField {
             return false;
         };
         let (x, y) = (pos.x - bounds.x, pos.y - bounds.y);
-        holes(bounds.width, bounds.height).into_iter().any(|(left, top, width, height)| x >= left && x < left + width && y >= top && y < top + height)
+        holes(bounds.width, bounds.height)
+            .into_iter()
+            .any(|(left, top, width, height)| x >= left && x < left + width && y >= top && y < top + height)
     }
 
     /// Whether `pos`, in the coordinates of the window, is on what hangs from the caret.
@@ -1231,13 +1226,22 @@ impl RawTextField {
         let Some(geometry) = self.geometry_cache.latest() else {
             return false;
         };
-        let Some(range) = geometry.embeds.iter().find(|b| b.key == embed.key).map(|b| b.range.clone()) else {
+        let Some(range) = geometry
+            .embeds
+            .iter()
+            .find(|b| b.key == embed.key)
+            .map(|b| b.range.clone())
+        else {
             return false;
         };
         let source = &geometry.display[range.clone()];
         let mut lines = vec![range.start];
         lines.extend(source.match_indices('\n').map(|(newline, _)| range.start + newline + 1));
-        let fraction = if embed.height > 0.0 { ((y - embed.y) / embed.height).clamp(0.0, 0.999) } else { 0.0 };
+        let fraction = if embed.height > 0.0 {
+            ((y - embed.y) / embed.height).clamp(0.0, 0.999)
+        } else {
+            0.0
+        };
         let byte = lines[(fraction * lines.len() as f32) as usize];
         let grapheme = geometry.window.as_ref().map_or(0, |window| window.grapheme_base)
             + geometry.display[..byte].graphemes(true).count();
@@ -1278,7 +1282,8 @@ impl RawTextField {
                     // lockstep with code fragments in `Paragraph` when the field moves by a
                     // fraction of a pixel (e.g. during sidebar resize).
                     x: origin_x + aimer_widget::snap_to_device_pixel(rect.x, self.device_scale.get()) - scroll_x,
-                    y: origin_y + base_y + aimer_widget::snap_to_device_pixel(rect.top, self.device_scale.get()) - scroll_y,
+                    y: origin_y + base_y + aimer_widget::snap_to_device_pixel(rect.top, self.device_scale.get())
+                        - scroll_y,
                     width: rect.width,
                     height: rect.height,
                     clip,
@@ -1303,13 +1308,7 @@ impl RawTextField {
 
     /// Publishes the field-local caret rectangle in logical pixels.
     #[inline]
-    pub(crate) fn publish_caret(
-        &self,
-        x: f32,
-        y: f32,
-        width: f32,
-        height: f32,
-    ) {
+    pub(crate) fn publish_caret(&self, x: f32, y: f32, width: f32, height: f32) {
         let (origin_x, origin_y) = self.caret_origin.get();
         // A caret on a line the field has scrolled away from is not on the field: the caret
         // is drawn by a child that is not clipped to the text's box, so clamp its vertical band
@@ -1323,9 +1322,10 @@ impl RawTextField {
             None => (y, height),
         };
         let in_view = draw_height > 0.0
-            && self.caret_viewport.get().is_none_or(|(view_width, _)| {
-                x + width > 0.0 && x < view_width
-            });
+            && self
+                .caret_viewport
+                .get()
+                .is_none_or(|(view_width, _)| x + width > 0.0 && x < view_width);
         self.caret_context.publish(
             CaretGeometry {
                 x: origin_x + x,
@@ -1340,19 +1340,15 @@ impl RawTextField {
         );
         // Where the text ends on the field, which is where what hangs from the caret has to stay inside.
         self.caret_context.set_extent(
-            self.caret_viewport.get().map(|(view_width, view_height)| ((origin_x + view_width), (origin_y + view_height))),
+            self.caret_viewport
+                .get()
+                .map(|(view_width, view_height)| ((origin_x + view_width), (origin_y + view_height))),
         );
     }
 
     /// Publishes the insertion point inside an active IME composition.
     #[inline]
-    pub(crate) fn publish_composition_caret(
-        &self,
-        x: f32,
-        y: f32,
-        width: f32,
-        height: f32,
-    ) {
+    pub(crate) fn publish_composition_caret(&self, x: f32, y: f32, width: f32, height: f32) {
         let (origin_x, origin_y) = self.caret_origin.get();
         self.caret_context.publish(
             CaretGeometry {
@@ -1450,9 +1446,7 @@ impl RawTextField {
     #[cfg(target_os = "ios")]
     fn raise_ios_keyboard(&self) {
         let delay = keyboard_delay(aimer_widget::focus_is_settling_between_events());
-        let (Some(delay), Some(scope), Some(venus)) =
-            (delay, self.caret_scope, aimer_venus::Venus::current())
-        else {
+        let (Some(delay), Some(scope), Some(venus)) = (delay, self.caret_scope, aimer_venus::Venus::current()) else {
             ios_keyboard::show_keyboard();
             return;
         };
@@ -1536,13 +1530,7 @@ impl RawTextField {
 
     /// Converts a caret drawn at content-local canvas coordinates into the
     /// logical window rectangle the platform expects and reports it.
-    pub(super) fn publish_ime_caret(
-        &self,
-        local_x: f32,
-        local_y: f32,
-        height: f32,
-        content_origin: (f32, f32),
-    ) {
+    pub(super) fn publish_ime_caret(&self, local_x: f32, local_y: f32, height: f32, content_origin: (f32, f32)) {
         if !self.is_focused() {
             return;
         }
@@ -1560,7 +1548,9 @@ impl RawTextField {
         let moved = self
             .last_caret_local
             .replace(Some((local_x, local_y)))
-            .is_some_and(|(x, y)| (x - local_x).abs() > Self::CARET_MOVE_EPSILON || (y - local_y).abs() > Self::CARET_MOVE_EPSILON);
+            .is_some_and(|(x, y)| {
+                (x - local_x).abs() > Self::CARET_MOVE_EPSILON || (y - local_y).abs() > Self::CARET_MOVE_EPSILON
+            });
         aimer_widget::caret_reveal::publish_caret(aimer_widget::caret_reveal::CaretRegion::new(
             area.x,
             area.y,
@@ -1582,8 +1572,7 @@ impl RawTextField {
     pub(super) fn sync_cursor_presentation(&self) {
         let (anchor, focus) = self.controller.selection_graphemes();
         self.cursor.set_offset(focus);
-        self.cursor
-            .set_selection_anchor((anchor != focus).then_some(anchor));
+        self.cursor.set_selection_anchor((anchor != focus).then_some(anchor));
         self.reveal_caret.set(true);
         // Whatever moved the caret may have put it under the keyboard or below the fold of
         // a scrollable around the field.
@@ -1726,7 +1715,6 @@ impl RawTextField {
         true
     }
 
-
     pub(super) fn delete_backward(&self) -> bool {
         let (anchor, focus) = self.cursor_selection();
         if !self.controller.delete_backward_graphemes(anchor, focus) {
@@ -1749,24 +1737,17 @@ impl RawTextField {
 
     pub(super) fn move_left(&self, extend: bool) {
         let (anchor, focus) = self.cursor_selection();
-        if self
-            .controller
-            .move_left_graphemes(anchor, focus, extend)
-        {
+        if self.controller.move_left_graphemes(anchor, focus, extend) {
             self.sync_cursor_from_controller();
         }
     }
 
     pub(super) fn move_right(&self, extend: bool) {
         let (anchor, focus) = self.cursor_selection();
-        if self
-            .controller
-            .move_right_graphemes(anchor, focus, extend)
-        {
+        if self.controller.move_right_graphemes(anchor, focus, extend) {
             self.sync_cursor_from_controller();
         }
     }
-
 
     /// Inserts `text` at the cursor as a single edit.
     ///
@@ -1802,7 +1783,10 @@ impl RawTextField {
         }
         let snapshot = TextSnapshot::from_shared(std::sync::Arc::clone(text));
         let (anchor, focus) = self.cursor_selection();
-        if !self.controller.replace_selection_graphemes_snapshot(anchor, focus, &snapshot) {
+        if !self
+            .controller
+            .replace_selection_graphemes_snapshot(anchor, focus, &snapshot)
+        {
             return false;
         }
         self.sync_cursor_from_controller();
@@ -1866,11 +1850,7 @@ impl RawTextField {
     #[inline]
     fn sync_visual(&self) {
         if let Some(visual) = &self.visual {
-            visual.sync(
-                self.is_hovered(),
-                self.is_focused(),
-                self.controller.value().is_empty(),
-            );
+            visual.sync(self.is_hovered(), self.is_focused(), self.controller.value().is_empty());
         }
     }
 
@@ -1896,21 +1876,15 @@ impl RawTextField {
         &self.decoration
     }
 
-
     pub(super) fn outline_strokes(&self, box_width: f32, box_height: f32) -> (f32, f32, f32, f32) {
-        self.active_decoration()
-            .outline
-            .strokes(box_width, box_height)
+        self.active_decoration().outline.strokes(box_width, box_height)
     }
-
 
     /// The highlighter that applies to what the field displays: none for a
     /// secure field, whose bullets are not the text a highlighter was written for.
     #[inline]
     pub(super) fn effective_highlighter(&self) -> Option<&TextHighlighter> {
-        self.highlighter
-            .as_ref()
-            .filter(|_| !self.input_type.is_obscured())
+        self.highlighter.as_ref().filter(|_| !self.input_type.is_obscured())
     }
 
     /// Builds the widget that lays out and paints the field's displayed text,
@@ -1940,12 +1914,7 @@ impl RawTextField {
         self.display_widget.resolve(geometry, style, align, build)
     }
 
-    pub(super) fn build_text_widget(
-        &'_ self,
-        text: &str,
-        style: &TextStyle,
-        align: TextAlign,
-    ) -> RawTextWidget {
+    pub(super) fn build_text_widget(&'_ self, text: &str, style: &TextStyle, align: TextAlign) -> RawTextWidget {
         RawTextWidget {
             text: TextSource::Shared(Rc::from(text)),
             text_style: *style,
@@ -2041,7 +2010,8 @@ impl RawTextField {
                 line.end -= 1;
             }
         }
-        self.cursor.set_selection_anchor(Some(value.grapheme_of_byte(line.start)));
+        self.cursor
+            .set_selection_anchor(Some(value.grapheme_of_byte(line.start)));
         self.cursor.set_offset(value.grapheme_of_byte(line.end));
     }
 
@@ -2108,9 +2078,7 @@ impl RawTextField {
             if !obscure && crate::editable_text::is_one_byte_graphemes(segment) {
                 // Every byte is a grapheme: no need to walk the text to find them.
                 display.push_str(segment);
-                source_ranges.extend(
-                    (source_start..source_start + segment.len()).map(|byte| byte..byte + 1),
-                );
+                source_ranges.extend((source_start..source_start + segment.len()).map(|byte| byte..byte + 1));
                 return;
             }
             for (offset, grapheme) in segment.grapheme_indices(true) {
@@ -2119,19 +2087,12 @@ impl RawTextField {
                 } else {
                     display.push_str(grapheme);
                 }
-                source_ranges.push(
-                    source_start + offset..source_start + offset + grapheme.len(),
-                );
+                source_ranges.push(source_start + offset..source_start + offset + grapheme.len());
             }
         };
 
         if let Some(composing) = value.composing() {
-            append(
-                &mut display,
-                &mut source_ranges,
-                &source[..composing.start()],
-                0,
-            );
+            append(&mut display, &mut source_ranges, &source[..composing.start()], 0);
             append(
                 &mut display,
                 &mut source_ranges,
@@ -2185,7 +2146,11 @@ impl RawTextField {
     /// How far the text is scrolled sideways, in logical pixels: none for a field that wraps.
     #[inline]
     pub(super) fn scroll_x_offset(&self) -> f32 {
-        if self.scrolls_horizontally() { self.scroll_x.get() } else { 0.0 }
+        if self.scrolls_horizontally() {
+            self.scroll_x.get()
+        } else {
+            0.0
+        }
     }
 
     /// Makes the text style used by the committed field painter. Alignment is
@@ -2207,12 +2172,8 @@ impl RawTextField {
     pub(super) fn horizontal_text_align(&self) -> TextAlign {
         match self.text_align {
             TextAlign::TopLeft | TextAlign::MidLeft | TextAlign::BotLeft => TextAlign::TopLeft,
-            TextAlign::TopCenter | TextAlign::MidCenter | TextAlign::BotCenter => {
-                TextAlign::TopCenter
-            }
-            TextAlign::TopRight | TextAlign::MidRight | TextAlign::BotRight => {
-                TextAlign::TopRight
-            }
+            TextAlign::TopCenter | TextAlign::MidCenter | TextAlign::BotCenter => TextAlign::TopCenter,
+            TextAlign::TopRight | TextAlign::MidRight | TextAlign::BotRight => TextAlign::TopRight,
         }
     }
 
@@ -2223,8 +2184,7 @@ impl RawTextField {
     pub(super) fn queue_drag_position(&self, position: Vec2d) {
         if self.drag_origin.get().is_none() && self.pending_press.borrow().is_none() {
             if let Some(press) = self.pending_click.get() {
-                *self.pending_press.borrow_mut() =
-                    Some((press, self.pending_click_geometry.borrow().clone()));
+                *self.pending_press.borrow_mut() = Some((press, self.pending_click_geometry.borrow().clone()));
             }
         }
         self.queue_click(position);
@@ -2311,7 +2271,9 @@ impl RawTextField {
         let x = pos.x - abs_x - pad_left + self.scroll_x_offset();
         let y = pos.y - abs_y - pad_top - base_y + if is_multiline { self.painted_scroll_y() } else { 0.0 };
         // What is below the last line says nothing of the text, and a pointer there is not on it.
-        let byte = geometry.hit_test(x, y).map(|grapheme| self.controller.value().byte_of_grapheme(grapheme));
+        let byte = geometry
+            .hit_test(x, y)
+            .map(|grapheme| self.controller.value().byte_of_grapheme(grapheme));
         self.menu_hit.set(byte);
     }
 
@@ -2395,7 +2357,11 @@ impl RawTextField {
             // The press, not the cursor's anchor: a selection area reports a
             // backwards drag as an ordered range, which leaves the anchor at the
             // head, inside the embed the drag is passing over.
-            let origin = self.drag_origin.get().or(self.cursor.selection_anchor()).unwrap_or(offset);
+            let origin = self
+                .drag_origin
+                .get()
+                .or(self.cursor.selection_anchor())
+                .unwrap_or(offset);
             (origin, origin)
         } else {
             self.cursor.selection_range().unwrap_or((offset, offset))
@@ -2403,7 +2369,10 @@ impl RawTextField {
         // The index finds a grapheme's byte without a walk over the text from its start, and the
         // lines the cursor is on from its line counts: the text is not read, nor copied.
         if let Some(index) = index {
-            return HighlightContext::in_snapshot(index.text(), index.byte_of_grapheme(from)..index.byte_of_grapheme(to));
+            return HighlightContext::in_snapshot(
+                index.text(),
+                index.byte_of_grapheme(from)..index.byte_of_grapheme(to),
+            );
         }
         let display = display();
         let byte = |grapheme: usize| match index {
@@ -2417,11 +2386,7 @@ impl RawTextField {
     }
 
     /// Finds the geometry of the text anew; see [`RawTextField::editable_geometry`], which remembers it.
-    pub(super) fn compute_editable_geometry(
-        &self,
-        ctx: &BuildContext,
-        content_width: f32,
-    ) -> Rc<EditableGeometry> {
+    pub(super) fn compute_editable_geometry(&self, ctx: &BuildContext, content_width: f32) -> Rc<EditableGeometry> {
         if let Some(text) = self.windowed_display() {
             return self.windowed_geometry(ctx, content_width, text);
         }
@@ -2442,7 +2407,12 @@ impl RawTextField {
             Some(highlighter) if highlighter.tracks_exact_selection() => context.selection(),
             _ => context.active_lines(),
         };
-        let embed_boxes = self.embed_boxes(&|| std::borrow::Cow::Borrowed(&*display.display), &context, content_width, ctx);
+        let embed_boxes = self.embed_boxes(
+            &|| std::borrow::Cow::Borrowed(&*display.display),
+            &context,
+            content_width,
+            ctx,
+        );
         let embed_signature = embed_signature(embedder, &embed_boxes) ^ self.inlay_signature();
         let outer_language = ctx.canvas.text_language();
         ctx.canvas.set_text_language(language);
@@ -2478,19 +2448,13 @@ impl RawTextField {
                     max_width: content_width,
                     max_height: ctx.box_constraint.max_height,
                 };
-                let ranges = self.highlights.resolve_in(
-                    self.effective_highlighter(),
-                    &display.display,
-                    &context,
-                );
+                let ranges = self
+                    .highlights
+                    .resolve_in(self.effective_highlighter(), &display.display, &context);
                 let ranges = with_embed_boxes(ranges, &embed_boxes);
                 let placed = self.placed_inlays(ctx, &display.display, 0, &embed_boxes);
                 let ranges = inlay::with_gaps(ranges, &placed, 0);
-                let mut text_widget = self.build_text_widget(
-                    display.display.as_ref(),
-                    &style,
-                    TextAlign::TopLeft,
-                );
+                let mut text_widget = self.build_text_widget(display.display.as_ref(), &style, TextAlign::TopLeft);
                 text_widget.ranges = ranges.clone();
                 let text_widget = Rc::new(text_widget);
                 let interaction = text_widget.interaction_layout(&layout_ctx);
@@ -2605,12 +2569,7 @@ impl RawTextField {
 
     /// Count the number of lines in the text (newlines + 1).
     fn line_count(&self) -> usize {
-        self.controller
-            .text()
-            .chars()
-            .filter(|&c| c == '\n')
-            .count()
-            + 1
+        self.controller.text().chars().filter(|&c| c == '\n').count() + 1
     }
 }
 
@@ -2784,7 +2743,11 @@ mod grapheme_tests {
     }
 
     fn typed(ch: char) -> ElementEvent {
-        ElementEvent::CharInput { ch, action: KeyAction::Pressed, modifiers: Modifiers::default() }
+        ElementEvent::CharInput {
+            ch,
+            action: KeyAction::Pressed,
+            modifiers: Modifiers::default(),
+        }
     }
 
     #[test]
@@ -2807,7 +2770,11 @@ mod grapheme_tests {
 
         assert!(field.on_event(&typed('(')).is_consumed());
         assert_eq!(controller.text(), "a()b", "the pair, and not the key as well");
-        assert_eq!(field.cursor.offset(), 2, "the caret is where the filter put it, between the two");
+        assert_eq!(
+            field.cursor.offset(),
+            2,
+            "the caret is where the filter put it, between the two"
+        );
 
         // One undo takes the pair back.
         assert!(controller.undo());
@@ -2825,7 +2792,11 @@ mod grapheme_tests {
         }));
 
         let _ = field.on_event(&typed('x'));
-        let _ = field.on_event(&ElementEvent::TextInput { text: "\u{4f60}\u{597d}".to_owned(), action: KeyAction::Pressed, modifiers: Modifiers::default() });
+        let _ = field.on_event(&ElementEvent::TextInput {
+            text: "\u{4f60}\u{597d}".to_owned(),
+            action: KeyAction::Pressed,
+            modifiers: Modifiers::default(),
+        });
         assert_eq!(field.controller.text(), "x\u{4f60}\u{597d}");
         assert_eq!(*seen.borrow(), ["x", "\u{4f60}\u{597d}"]);
     }
@@ -2840,7 +2811,11 @@ mod grapheme_tests {
             true
         }));
 
-        let _ = field.on_event(&ElementEvent::CharInput { ch: 'x', action: KeyAction::Released, modifiers: Modifiers::default() });
+        let _ = field.on_event(&ElementEvent::CharInput {
+            ch: 'x',
+            action: KeyAction::Released,
+            modifiers: Modifiers::default(),
+        });
         assert_eq!(seen.get(), 0, "a release types nothing");
         field.read_only = true;
         let _ = field.on_event(&typed('x'));
@@ -2952,7 +2927,14 @@ mod grapheme_tests {
     fn ascii_display_text_maps_each_grapheme_to_its_source_range() {
         // Plain ASCII is a grapheme per byte, which the builder does not walk the text
         // to find out; a carriage return before a line feed is the exception.
-        for text in ["", "hello", "tab\there\nline two\n\nend", "crlf\r\nline\r\n", "\r\n", "lone\rcr"] {
+        for text in [
+            "",
+            "hello",
+            "tab\there\nline two\n\nend",
+            "crlf\r\nline\r\n",
+            "\r\n",
+            "lone\rcr",
+        ] {
             let field = focused_field(TextFieldController::with_initial(text));
             let display = field.display_text_with_sources();
             assert_eq!(&*display.display, text);
@@ -2964,7 +2946,10 @@ mod grapheme_tests {
     fn ascii_display_text_around_a_composition_keeps_source_offsets() {
         let controller = crate::TextEditingController::with_text("abcd\r\nef");
         assert!(controller.update_composing_graphemes(2, 2, "XY"));
-        assert_eq!(controller.value().composing().map(|range| (range.start(), range.end())), Some((2, 4)));
+        assert_eq!(
+            controller.value().composing().map(|range| (range.start(), range.end())),
+            Some((2, 4))
+        );
         let field = focused_field(controller);
         let display = field.display_text_with_sources();
 
@@ -3004,11 +2989,8 @@ mod grapheme_tests {
     fn obscure_preedit_masks_each_composing_grapheme_and_remaps_its_clause() {
         let preedit = format!("{FAMILY}a");
 
-        let (display, cursor) = super::presentation_preedit(
-            InputType::Obscure,
-            &preedit,
-            Some((FAMILY.len(), preedit.len())),
-        );
+        let (display, cursor) =
+            super::presentation_preedit(InputType::Obscure, &preedit, Some((FAMILY.len(), preedit.len())));
 
         assert_eq!(display, "••");
         assert_eq!(cursor, Some((3, 6)));
@@ -3020,10 +3002,7 @@ mod grapheme_tests {
         assert_eq!(super::truncate_graphemes("你好", 9), "你好");
         assert_eq!(super::truncate_graphemes("你好", 0), "");
         // Never splits a cluster: one unit of room takes the whole family.
-        assert_eq!(
-            super::truncate_graphemes(&format!("{FAMILY}{FAMILY}"), 1),
-            FAMILY
-        );
+        assert_eq!(super::truncate_graphemes(&format!("{FAMILY}{FAMILY}"), 1), FAMILY);
     }
 }
 

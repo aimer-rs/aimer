@@ -132,7 +132,11 @@ fn a_subtree_wholly_inside_the_visible_rectangle_does_not_depend_on_its_edges() 
     with_v2_render_tree_context(RenderTree::new(), Rc::new(ElementNodeMap::default()), None, || {
         walk(element, &a);
         walk(element, &b);
-        assert_eq!(records(), 1, "a window that only moved was taken for a different context");
+        assert_eq!(
+            records(),
+            1,
+            "a window that only moved was taken for a different context"
+        );
     });
 }
 
@@ -142,11 +146,16 @@ fn a_subtree_near_the_edge_of_the_visible_rectangle_does_depend_on_it() {
 
     assert!(!ContextKey::of(&inside, Reads::NONE).matches(&at_the_edge, Reads::NONE));
     assert!(!ContextKey::of(&at_the_edge, Reads::NONE).matches(&inside, Reads::NONE));
-    assert_ne!(context_hash(&inside, Reads::NONE), context_hash(&at_the_edge, Reads::NONE));
+    assert_ne!(
+        context_hash(&inside, Reads::NONE),
+        context_hash(&at_the_edge, Reads::NONE)
+    );
 
     // Two windows that both cut across the subtree differ when their edges do.
-    let (cut, cut_elsewhere) =
-        (with_visible(100.0, (10.0, 0.0, 50.0, 40.0)), with_visible(100.0, (20.0, 0.0, 50.0, 40.0)));
+    let (cut, cut_elsewhere) = (
+        with_visible(100.0, (10.0, 0.0, 50.0, 40.0)),
+        with_visible(100.0, (20.0, 0.0, 50.0, 40.0)),
+    );
     assert!(!ContextKey::of(&cut, Reads::NONE).matches(&cut_elsewhere, Reads::NONE));
 }
 
@@ -184,7 +193,8 @@ fn the_axes_are_told_apart() {
 
 fn moved(width: f32, by: (f32, f32)) -> BuildContext<'static> {
     let ctx = context(width);
-    ctx.canvas.translate(aimer_attribute::position::Vec2d { x: by.0, y: by.1 });
+    ctx.canvas
+        .translate(aimer_attribute::position::Vec2d { x: by.0, y: by.1 });
     ctx
 }
 
@@ -200,7 +210,12 @@ fn a_subtree_that_never_reads_the_canvas_transform_may_move() {
 
 #[test]
 fn a_subtree_that_reads_the_canvas_transform_may_not() {
-    let reads = Reads { cursor: false, region: None, transform: true, window: false };
+    let reads = Reads {
+        cursor: false,
+        region: None,
+        transform: true,
+        window: false,
+    };
     let (here, there) = (moved(100.0, (0.0, 0.0)), moved(100.0, (0.0, 240.0)));
     assert!(!ContextKey::of(&here, reads).matches(&there, reads));
     assert_ne!(context_hash(&here, reads), context_hash(&there, reads));
@@ -215,7 +230,12 @@ fn a_subtree_that_reads_the_canvas_transform_may_not() {
 fn building_a_key_does_not_read_the_transform() {
     let ctx = moved(100.0, (3.0, 4.0));
     let before = aimer_canvas::transform_reads();
-    let reads = Reads { cursor: false, region: None, transform: true, window: false };
+    let reads = Reads {
+        cursor: false,
+        region: None,
+        transform: true,
+        window: false,
+    };
     let key = ContextKey::of(&ctx, reads);
     let _ = key.matches(&ctx, reads);
     let _ = context_hash(&ctx, reads);
@@ -273,7 +293,10 @@ fn a_pointer_outside_both_places_does_not_tell_them_apart() {
 #[test]
 fn a_pointer_inside_either_place_does_tell_them_apart() {
     let (before, after) = (rect(0.0, 100.0, 80.0, 40.0), rect(0.0, 60.0, 80.0, 40.0));
-    assert!(!same_for_the_pointer(before, after, (40.0, 120.0)), "inside where it was");
+    assert!(
+        !same_for_the_pointer(before, after, (40.0, 120.0)),
+        "inside where it was"
+    );
     assert!(!same_for_the_pointer(before, after, (40.0, 70.0)), "inside where it is");
     // The edges count as inside, as they do for a hit test.
     assert!(!same_for_the_pointer(before, after, (80.0, 140.0)));
@@ -307,8 +330,15 @@ fn leaving_a_subtree_alone_counts_as_reading_what_its_last_walk_read() {
         crate::components::element::animation_only::begin_full_traversal();
 
         let (transform, cursor) = (aimer_canvas::transform_reads(), CURSOR_READS.with(Cell::get));
-        assert!(matches!(try_skip(element, &ctx), Decision::Skip), "the subtree was not left alone");
-        assert_eq!(aimer_canvas::transform_reads(), transform + 1, "its place was not counted");
+        assert!(
+            matches!(try_skip(element, &ctx), Decision::Skip),
+            "the subtree was not left alone"
+        );
+        assert_eq!(
+            aimer_canvas::transform_reads(),
+            transform + 1,
+            "its place was not counted"
+        );
         assert_eq!(CURSOR_READS.with(Cell::get), cursor + 1, "the pointer was not counted");
     });
 }
@@ -318,7 +348,13 @@ fn leaving_a_subtree_alone_counts_as_reading_what_its_last_walk_read() {
 fn forked_tree(
     branches: usize,
     depth: usize,
-) -> (RenderTree, ElementNodeMap, ElementId, Vec<ElementId>, Vec<Vec<ElementId>>) {
+) -> (
+    RenderTree,
+    ElementNodeMap,
+    ElementId,
+    Vec<ElementId>,
+    Vec<Vec<ElementId>>,
+) {
     let tree = RenderTree::new();
     let mut map = ElementNodeMap::default();
     let bounds = aimer_cupid::draw_cmd::Rect::default();
@@ -357,7 +393,10 @@ fn asking_whether_a_subtree_is_invalidated_does_not_walk_every_pending_invalidat
             .iter()
             .flat_map(|chain| chain.iter().map(|element| invalidated_within(*element)))
             .collect();
-        assert!(answers.iter().all(|answer| *answer), "each chain has its leaf pending below it");
+        assert!(
+            answers.iter().all(|answer| *answer),
+            "each chain has its leaf pending below it"
+        );
         assert!(invalidated_within(root), "and so does the root");
         let visits = pending_visits() - before;
         assert!(
@@ -400,7 +439,10 @@ fn an_invalidated_element_without_a_node_and_an_empty_set_are_not_invalidation()
         assert!(!invalidated_within(root), "nothing is pending");
         let unmapped = ElementId::next();
         mark_paint_element_invalidated(unmapped);
-        assert!(!invalidated_within(chains[0][0]), "an element with no node has no paint to be stale");
+        assert!(
+            !invalidated_within(chains[0][0]),
+            "an element with no node has no paint to be stale"
+        );
         assert!(!invalidated_within(root));
         take_local_paint_invalidated(unmapped);
     });
@@ -415,7 +457,11 @@ fn a_change_of_the_trees_structure_makes_the_ancestors_be_collected_again() {
         assert!(invalidated_within(chains[0][1]));
         let collected = pending_visits();
         assert!(invalidated_within(root));
-        assert_eq!(pending_visits(), collected, "nothing changed, so nothing is collected again");
+        assert_eq!(
+            pending_visits(),
+            collected,
+            "nothing changed, so nothing is collected again"
+        );
         // A node added to the tree moves its topology, so what was collected from the parents is no
         // longer trusted, whatever the new node is.
         handle
@@ -496,7 +542,11 @@ fn what_was_collected_stands_through_the_next_frames_scope() {
         assert!(invalidated_within(chains[7][1]), "still pending below");
         assert!(invalidated_within(chains[49][3]));
     });
-    assert_eq!(pending_visits(), collected, "the next frame asked, and nothing was collected again");
+    assert_eq!(
+        pending_visits(),
+        collected,
+        "the next frame asked, and nothing was collected again"
+    );
     for leaf in &leaves {
         take_local_paint_invalidated(*leaf);
     }
@@ -516,12 +566,19 @@ fn an_invalidation_that_is_resolved_stops_holding_its_ancestors_at_once() {
     assert!(take_local_paint_invalidated(leaves[0]));
     let collected = pending_visits();
     with_v2_render_tree_context(tree.clone(), map.clone(), None, || {
-        assert!(!invalidated_within(chains[0][0]), "nothing is pending below it any more");
+        assert!(
+            !invalidated_within(chains[0][0]),
+            "nothing is pending below it any more"
+        );
         assert!(!invalidated_within(chains[0][2]));
         assert!(invalidated_within(chains[1][0]), "the other branch still is");
         assert!(invalidated_within(root), "and so is what they share");
     });
-    assert_eq!(pending_visits() - collected, 1, "one resolution was read, not everything pending");
+    assert_eq!(
+        pending_visits() - collected,
+        1,
+        "one resolution was read, not everything pending"
+    );
     assert!(take_local_paint_invalidated(leaves[1]));
     with_v2_render_tree_context(tree, map, None, || {
         assert!(!invalidated_within(root), "nothing pending is nothing invalidated");
@@ -539,7 +596,10 @@ fn an_element_pending_in_both_sets_holds_until_it_is_out_of_both() {
     });
     assert!(take_local_paint_invalidated(leaves[0]));
     with_v2_render_tree_context(tree.clone(), map.clone(), None, || {
-        assert!(invalidated_within(chains[0][1]), "the event invalidation is still pending");
+        assert!(
+            invalidated_within(chains[0][1]),
+            "the event invalidation is still pending"
+        );
         assert!(invalidated_within(root));
     });
     assert!(take_event_paint_invalidated(leaves[0]));
@@ -764,7 +824,11 @@ fn a_pointer_that_only_moves_outside_the_region_read_keeps_a_subtree_steady() {
         }
         // The pointer moved every walk. What looked at where it is was never the same walk twice; what
         // only asked whether it was in the row was, from the second walk on.
-        assert_eq!(records(), 2, "the region reader is recorded from its second and third walk, the other never");
+        assert_eq!(
+            records(),
+            2,
+            "the region reader is recorded from its second and third walk, the other never"
+        );
     });
 }
 
@@ -778,11 +842,20 @@ fn a_record_made_with_the_pointer_outside_is_left_alone_for_any_pointer_outside_
             walk_reading_region(element, &ctx, ROW);
         }
         traversal();
-        assert!(matches!(try_skip(element, &pointer_at(300.0, 900.0)), Decision::Skip), "elsewhere outside");
+        assert!(
+            matches!(try_skip(element, &pointer_at(300.0, 900.0)), Decision::Skip),
+            "elsewhere outside"
+        );
         traversal();
-        assert!(matches!(try_skip(element, &pointer_at(50.0, 20.0)), Decision::Walk), "inside it now");
+        assert!(
+            matches!(try_skip(element, &pointer_at(50.0, 20.0)), Decision::Walk),
+            "inside it now"
+        );
         traversal();
-        assert!(matches!(try_skip(element, &pointer_at(100.0, 40.0)), Decision::Walk), "on its edge, which is inside");
+        assert!(
+            matches!(try_skip(element, &pointer_at(100.0, 40.0)), Decision::Walk),
+            "on its edge, which is inside"
+        );
     });
 }
 
@@ -796,11 +869,20 @@ fn a_record_made_with_the_pointer_inside_is_only_left_alone_for_that_pointer() {
             walk_reading_region(element, &inside, ROW);
         }
         traversal();
-        assert!(matches!(try_skip(element, &pointer_at(50.0, 20.0)), Decision::Skip), "where it was");
+        assert!(
+            matches!(try_skip(element, &pointer_at(50.0, 20.0)), Decision::Skip),
+            "where it was"
+        );
         traversal();
-        assert!(matches!(try_skip(element, &pointer_at(51.0, 20.0)), Decision::Walk), "elsewhere inside");
+        assert!(
+            matches!(try_skip(element, &pointer_at(51.0, 20.0)), Decision::Walk),
+            "elsewhere inside"
+        );
         traversal();
-        assert!(matches!(try_skip(element, &pointer_at(500.0, 500.0)), Decision::Walk), "it left");
+        assert!(
+            matches!(try_skip(element, &pointer_at(500.0, 500.0)), Decision::Walk),
+            "it left"
+        );
     });
 }
 
@@ -840,13 +922,22 @@ fn the_regions_of_everything_below_are_what_a_subtree_compares_the_pointer_with(
         // A record is only left alone in the traversal after the one that last walked or skipped it, so
         // what is left alone comes first.
         traversal();
-        assert!(matches!(try_skip(element, &pointer_at(600.0, 700.0)), Decision::Skip), "beyond both");
+        assert!(
+            matches!(try_skip(element, &pointer_at(600.0, 700.0)), Decision::Skip),
+            "beyond both"
+        );
         traversal();
-        assert!(matches!(try_skip(element, &pointer_at(50.0, 120.0)), Decision::Walk), "in the second only");
+        assert!(
+            matches!(try_skip(element, &pointer_at(50.0, 120.0)), Decision::Walk),
+            "in the second only"
+        );
         // The regions are held as the one rectangle that contains them, so the gap between two of them
         // counts as inside: it is walked where it did not have to be, and never the other way round.
         traversal();
-        assert!(matches!(try_skip(element, &pointer_at(50.0, 70.0)), Decision::Walk), "in the gap between them");
+        assert!(
+            matches!(try_skip(element, &pointer_at(50.0, 70.0)), Decision::Walk),
+            "in the gap between them"
+        );
     });
 }
 
@@ -893,6 +984,10 @@ fn more_region_reads_than_the_log_keeps_are_read_as_the_pointer_itself() {
             }
             leave(element, &ctx, entry);
         }
-        assert_eq!(records(), 0, "the regions were not all kept, so the pointer's position is what was read");
+        assert_eq!(
+            records(),
+            0,
+            "the regions were not all kept, so the pointer's position is what was read"
+        );
     });
 }

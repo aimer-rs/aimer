@@ -150,11 +150,8 @@ impl Vault for SecretServiceVault {
         let (attributes, link) = (self.attributes(namespace, key), Arc::clone(&self.link));
         // The worker needs an owned copy; it is wiped when the job finishes.
         let secret = SecretBytes::from_slice(secret);
-        self.lane.submit(move || {
-            with_link(&link, |link| {
-                write_item(link, &label, &attributes, secret.expose())
-            })
-        })
+        self.lane
+            .submit(move || with_link(&link, |link| write_item(link, &label, &attributes, secret.expose())))
     }
 
     fn remove(&self, namespace: &str, key: &str) -> VaultFuture<bool> {
@@ -174,9 +171,8 @@ impl Vault for SecretServiceVault {
             return ready(Err(error));
         }
         let (attributes, link) = (self.namespace_attributes(namespace), Arc::clone(&self.link));
-        self.lane.submit(move || {
-            with_link(&link, |link| delete_matching(link, &attributes).map(drop))
-        })
+        self.lane
+            .submit(move || with_link(&link, |link| delete_matching(link, &attributes).map(drop)))
     }
 }
 
@@ -249,10 +245,7 @@ fn connect() -> Step<Link> {
             service.call("OpenSession", &("plain", Value::from("")))?;
         session
     };
-    Ok(Link {
-        connection,
-        session,
-    })
+    Ok(Link { connection, session })
 }
 
 fn unavailable() -> Failure {
@@ -275,17 +268,11 @@ fn read_item(link: &Link, attributes: &Attributes) -> Step<Option<SecretBytes>> 
         return Ok(None);
     };
     let item = proxy(&link.connection, item.as_str(), ITEM_INTERFACE)?;
-    let (_session, _parameters, value, _content_type): SecretStruct =
-        item.call("GetSecret", &(&link.session,))?;
+    let (_session, _parameters, value, _content_type): SecretStruct = item.call("GetSecret", &(&link.session,))?;
     Ok(Some(SecretBytes::new(value)))
 }
 
-fn write_item(
-    link: &Link,
-    label: &str,
-    attributes: &Attributes,
-    secret: &[u8],
-) -> Step<()> {
+fn write_item(link: &Link, label: &str, attributes: &Attributes, secret: &[u8]) -> Step<()> {
     let collection_path = default_collection(link)?;
     unlock(link, std::slice::from_ref(&collection_path))?;
 
@@ -365,8 +352,7 @@ fn unlock(link: &Link, objects: &[OwnedObjectPath]) -> Step<()> {
         return Ok(());
     }
     let service = service_proxy(&link.connection)?;
-    let (_unlocked, prompt): (Vec<OwnedObjectPath>, OwnedObjectPath) =
-        service.call("Unlock", &(objects.to_vec(),))?;
+    let (_unlocked, prompt): (Vec<OwnedObjectPath>, OwnedObjectPath) = service.call("Unlock", &(objects.to_vec(),))?;
     run_prompt(link, &prompt)
 }
 
@@ -396,9 +382,7 @@ fn classify(error: &zbus::Error) -> Failure {
     match error {
         zbus::Error::MethodError(name, ..) => classify_name(name.as_str()),
         zbus::Error::FDO(error) => match &**error {
-            zbus::fdo::Error::ServiceUnknown(_) | zbus::fdo::Error::NameHasNoOwner(_) => {
-                unavailable()
-            }
+            zbus::fdo::Error::ServiceUnknown(_) | zbus::fdo::Error::NameHasNoOwner(_) => unavailable(),
             zbus::fdo::Error::AccessDenied(_) => VaultError::Denied.into(),
             _ => VaultError::Failed.into(),
         },
@@ -455,7 +439,10 @@ mod tests {
             Failure::Vault(error) => Some(error),
         };
         assert_eq!(kind("org.freedesktop.Secret.Error.IsLocked"), Some(VaultError::Locked));
-        assert_eq!(kind("org.freedesktop.DBus.Error.AccessDenied"), Some(VaultError::Denied));
+        assert_eq!(
+            kind("org.freedesktop.DBus.Error.AccessDenied"),
+            Some(VaultError::Denied)
+        );
         assert_eq!(
             kind("org.freedesktop.DBus.Error.ServiceUnknown"),
             Some(VaultError::Unavailable {

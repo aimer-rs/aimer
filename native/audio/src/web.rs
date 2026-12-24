@@ -84,8 +84,7 @@ struct WebVoice {
 
 impl WebVoice {
     fn new(url: &str) -> Result<Self, AudioError> {
-        let element = HtmlAudioElement::new_with_src(url)
-            .map_err(|error| AudioError::Playback(describe(&error)))?;
+        let element = HtmlAudioElement::new_with_src(url).map_err(|error| AudioError::Playback(describe(&error)))?;
         // Start fetching at once, so the first `play` has less to wait for.
         element.set_preload("auto");
         Ok(Self {
@@ -187,7 +186,11 @@ impl Voice for WebVoice {
         }
         let error = self.element.error()?;
         let message = error.message();
-        let message = if message.is_empty() { format!("media error {}", error.code()) } else { message };
+        let message = if message.is_empty() {
+            format!("media error {}", error.code())
+        } else {
+            message
+        };
         Some(if error.code() == MEDIA_ERR_NETWORK {
             AudioError::Network(message)
         } else {

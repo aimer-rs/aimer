@@ -58,7 +58,10 @@ pub(crate) struct SwipePort {
 
 impl SwipePort {
     pub(crate) fn new(link: Rc<SwipeLink>) -> Self {
-        Self { outlet: Rc::default(), link }
+        Self {
+            outlet: Rc::default(),
+            link,
+        }
     }
 
     pub(crate) fn attach(&self, outlet: &Rc<dyn OutletSwipe>) {
@@ -84,7 +87,9 @@ mod tests {
     struct Recorder(RefCell<Vec<String>>, bool);
     impl OutletSwipe for Recorder {
         fn begin(&self, previous: &dyn Any, _: Rc<SwipeDrive>) -> bool {
-            let Some(name) = previous.downcast_ref::<&'static str>() else { return false };
+            let Some(name) = previous.downcast_ref::<&'static str>() else {
+                return false;
+            };
             self.0.borrow_mut().push((*name).to_owned());
             self.1
         }
@@ -123,6 +128,9 @@ mod tests {
             port.attach(&outlet);
             assert!(!port.begin(&42u32, drive()), "not the outlet's route type");
         }
-        assert!(!port.begin(&"home", drive()), "the outlet was dropped; the port holds it weakly");
+        assert!(
+            !port.begin(&"home", drive()),
+            "the outlet was dropped; the port holds it weakly"
+        );
     }
 }

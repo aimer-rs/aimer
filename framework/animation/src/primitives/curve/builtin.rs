@@ -153,8 +153,7 @@ pub const fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32) -> CubicBezier {
     CubicBezier { x1, y1, x2, y2 }
 }
 
-impl CubicBezier {
-}
+impl CubicBezier {}
 
 impl Curve for CubicBezier {
     fn transform(&self, t: f32) -> f32 {

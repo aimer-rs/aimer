@@ -15,7 +15,10 @@ fn shaped_and_laid_out_text_is_counted_until_it_is_dropped() {
 
     let shaped = shape_text(&mut rasterizer, &text, 14.0);
     let clusters = shaped.clusters.capacity() * size_of_val(&shaped.clusters[0]);
-    assert!(usage::<ShapingMemory>().bytes >= shaping.bytes + clusters, "the clusters and their glyphs");
+    assert!(
+        usage::<ShapingMemory>().bytes >= shaping.bytes + clusters,
+        "the clusters and their glyphs"
+    );
 
     let laid_out = layout_shaped_text_with_interaction(&shaped, 0.0, 0.0, 400.0);
     let clusters = laid_out.clusters.capacity() * size_of_val(&laid_out.clusters[0]);

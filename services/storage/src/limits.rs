@@ -38,8 +38,7 @@ impl StorageLimits {
         max_entries: usize,
         max_list_entries: usize,
     ) -> StorageResult<Self> {
-        if max_value_bytes == 0 || max_total_bytes == 0 || max_entries == 0 || max_list_entries == 0
-        {
+        if max_value_bytes == 0 || max_total_bytes == 0 || max_entries == 0 || max_list_entries == 0 {
             return Err(StorageError::InvalidLimits);
         }
         Ok(Self {
@@ -103,12 +102,7 @@ impl StorageLimits {
     /// Returns the usage after the write. Every adapter funnels through here,
     /// so they reject the same writes in the same order: total bytes first,
     /// then entry count.
-    pub(crate) fn admit_write(
-        self,
-        usage: Usage,
-        old_len: Option<usize>,
-        new_len: usize,
-    ) -> StorageResult<Usage> {
+    pub(crate) fn admit_write(self, usage: Usage, old_len: Option<usize>, new_len: usize) -> StorageResult<Usage> {
         let total_bytes = usage
             .total_bytes
             .checked_sub(old_len.unwrap_or(0))

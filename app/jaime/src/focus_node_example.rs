@@ -26,10 +26,10 @@
 //! survive those rebuilds. Cloning a node yields another handle to the same
 //! target, not a second target, which is exactly what a rebuild needs.
 
-use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::input::button::Button;
+use aimer::quiver::AimerApp;
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 /// Starts the focus showcase.

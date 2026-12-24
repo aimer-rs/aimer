@@ -6,8 +6,7 @@ use std::sync::{Arc, Weak};
 use aimer_platform::window_backdrop::set_window_material;
 use aimer_widget::base::{BuildContext, WindowHandle};
 use aimer_widget::{
-    AnyElement, AnyWidget, ChildBuilder, RequiredChild, State, StateView, StateUpdater, StatefulElement,
-    Widget,
+    AnyElement, AnyWidget, ChildBuilder, RequiredChild, State, StateUpdater, StateView, StatefulElement, Widget,
 };
 
 use crate::WindowMaterial;
@@ -231,14 +230,16 @@ impl<W: Widget + 'static> Drop for WindowBackdropState<W> {
 
 #[cfg(test)]
 mod tests {
-    use aimer_widget::CreateState;
     use aimer_container::SizedBox;
+    use aimer_widget::CreateState;
 
     use super::*;
 
     #[test]
     fn a_backdrop_is_enabled_and_sidebar_by_default() {
-        let state = WindowBackdrop::new().child(SizedBox::new()).create_state::<WindowBackdropState<_>>();
+        let state = WindowBackdrop::new()
+            .child(SizedBox::new())
+            .create_state::<WindowBackdropState<_>>();
 
         assert_eq!(state.material, WindowMaterial::Sidebar);
         assert!(state.enabled);
@@ -259,7 +260,9 @@ mod tests {
 
     #[test]
     fn a_headless_window_is_left_alone() {
-        let state = WindowBackdrop::new().child(SizedBox::new()).create_state::<WindowBackdropState<_>>();
+        let state = WindowBackdrop::new()
+            .child(SizedBox::new())
+            .create_state::<WindowBackdropState<_>>();
         let window = WindowHandle::headless(winit::dpi::PhysicalSize::new(800, 600), 1.0);
 
         state.sync(&window);

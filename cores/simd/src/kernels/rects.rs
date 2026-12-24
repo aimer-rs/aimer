@@ -76,7 +76,11 @@ fn rfind_by_four(min_x: &[f32], min_y: &[f32], max_x: &[f32], max_y: &[f32], x: 
     let (_, min_y_blocks) = min_y.as_rchunks::<4>();
     let (_, max_x_blocks) = max_x.as_rchunks::<4>();
     let (_, max_y_blocks) = max_y.as_rchunks::<4>();
-    let blocks = min_x_blocks.iter().zip(min_y_blocks).zip(max_x_blocks).zip(max_y_blocks);
+    let blocks = min_x_blocks
+        .iter()
+        .zip(min_y_blocks)
+        .zip(max_x_blocks)
+        .zip(max_y_blocks);
 
     for (block, (((min_x, min_y), max_x), max_y)) in blocks.enumerate().rev() {
         let lanes = Backend::rects_containing(min_x, min_y, max_x, max_y, x, y);
@@ -217,10 +221,7 @@ mod tests {
 
     #[test]
     fn a_rectangle_of_the_whole_plane_contains_the_farthest_points() {
-        let columns = Columns::of(&[
-            [f32::NEG_INFINITY, f32::NEG_INFINITY, f32::INFINITY, f32::INFINITY];
-            5
-        ]);
+        let columns = Columns::of(&[[f32::NEG_INFINITY, f32::NEG_INFINITY, f32::INFINITY, f32::INFINITY]; 5]);
 
         for point in [f32::MIN, 0.0, f32::MAX, f32::INFINITY, f32::NEG_INFINITY] {
             assert_eq!(columns.find(point, point), Some(4), "{point}");

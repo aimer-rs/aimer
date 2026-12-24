@@ -26,14 +26,12 @@ use block2::RcBlock;
 use objc2::rc::{Allocated, Retained};
 use objc2::runtime::ProtocolObject;
 use objc2::{
-    DefinedClass, MainThreadMarker, MainThreadOnly, define_class, extern_class, extern_methods,
-    extern_protocol, msg_send,
+    DefinedClass, MainThreadMarker, MainThreadOnly, define_class, extern_class, extern_methods, extern_protocol,
+    msg_send,
 };
 use objc2_foundation::{NSArray, NSError, NSInteger, NSObject, NSObjectProtocol, NSString, NSURL};
 use objc2_photos_ui::{PHPickerConfiguration, PHPickerFilter, PHPickerResult};
-use objc2_ui_kit::{
-    UIApplication, UIResponder, UISceneActivationState, UIViewController, UIWindowScene,
-};
+use objc2_ui_kit::{UIApplication, UIResponder, UISceneActivationState, UIViewController, UIWindowScene};
 
 use crate::picker::ImagePicker;
 
@@ -188,7 +186,8 @@ define_class!(
                 remaining: AtomicUsize::new(providers.len()),
             });
             for (index, provider) in providers.iter().enumerate() {
-                let type_identifier = if provider.hasItemConformingToTypeIdentifier(&NSString::from_str("public.image")) {
+                let type_identifier = if provider.hasItemConformingToTypeIdentifier(&NSString::from_str("public.image"))
+                {
                     "public.image"
                 } else {
                     "public.movie"

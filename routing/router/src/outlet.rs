@@ -27,7 +27,9 @@ pub(crate) struct RouteChildContext {
 impl RouteChildContext {
     pub(crate) fn capture_page(ctx: &BuildContext, key: aimer_widget::Key) -> Self {
         let mut context = Self::capture(ctx);
-        context.states.insert(TypeId::of::<RouteBoundary>(), Rc::new(RouteBoundary(key)));
+        context
+            .states
+            .insert(TypeId::of::<RouteBoundary>(), Rc::new(RouteBoundary(key)));
         context
     }
 
@@ -37,11 +39,7 @@ impl RouteChildContext {
         }
     }
 
-    pub(crate) fn with<'a, R>(
-        &self,
-        ctx: &BuildContext<'a>,
-        callback: impl FnOnce(&BuildContext<'a>) -> R,
-    ) -> R {
+    pub(crate) fn with<'a, R>(&self, ctx: &BuildContext<'a>, callback: impl FnOnce(&BuildContext<'a>) -> R) -> R {
         self.apply(ctx, false, callback)
     }
 
@@ -49,12 +47,18 @@ impl RouteChildContext {
         self.apply(ctx, true, callback)
     }
 
-    pub(crate) fn with_shared_state<'a, T: Any, R>(&self, ctx: &BuildContext<'a>, state: Rc<T>, callback: impl FnOnce(&BuildContext<'a>) -> R) -> R {
+    pub(crate) fn with_shared_state<'a, T: Any, R>(
+        &self,
+        ctx: &BuildContext<'a>,
+        state: Rc<T>,
+        callback: impl FnOnce(&BuildContext<'a>) -> R,
+    ) -> R {
         self.with(ctx, |ctx| {
             let type_id = TypeId::of::<T>();
             let old = ctx.inherited_states().borrow_mut().insert(type_id, state);
             let _guard = RouteChildContextGuard {
-                states: ctx.inherited_states().clone(), previous: vec![(type_id, old)],
+                states: ctx.inherited_states().clone(),
+                previous: vec![(type_id, old)],
             };
             callback(ctx)
         })
@@ -65,8 +69,12 @@ impl RouteChildContext {
         {
             let mut states = ctx.inherited_states().borrow_mut();
             for (type_id, state) in &self.states {
-                let metadata = page && (*type_id == TypeId::of::<RouteBoundary>() || *type_id == TypeId::of::<NavigationRequest>());
-                if states.get(type_id).is_none_or(|current| metadata && !Rc::ptr_eq(current, state)) {
+                let metadata = page
+                    && (*type_id == TypeId::of::<RouteBoundary>() || *type_id == TypeId::of::<NavigationRequest>());
+                if states
+                    .get(type_id)
+                    .is_none_or(|current| metadata && !Rc::ptr_eq(current, state))
+                {
                     let old = states.insert(*type_id, state.clone());
                     previous.push((*type_id, old));
                 }
@@ -92,8 +100,11 @@ impl Drop for RouteChildContextGuard {
     fn drop(&mut self) {
         let mut states = self.states.borrow_mut();
         for (type_id, old) in self.previous.drain(..).rev() {
-            if let Some(old) = old { states.insert(type_id, old); }
-            else { states.remove(&type_id); }
+            if let Some(old) = old {
+                states.insert(type_id, old);
+            } else {
+                states.remove(&type_id);
+            }
         }
     }
 }
@@ -140,8 +151,13 @@ impl Widget for Outlet {
         let Some(slot) = ctx.get_state::<OutletSlot>() else {
             panic!("No Shell found in context. An `Outlet` must be rendered inside a `Shell`.")
         };
-        aimer_widget::StatelessElement::from_builder(ctx,
-            move |ctx| slot.build_child(ctx).to_element(ctx), None, "Outlet").boxed()
+        aimer_widget::StatelessElement::from_builder(
+            ctx,
+            move |ctx| slot.build_child(ctx).to_element(ctx),
+            None,
+            "Outlet",
+        )
+        .boxed()
     }
 
     fn name(&self) -> &'static str {
@@ -236,14 +252,9 @@ mod tests {
 
         assert!(rendered.starts_with("at "), "{rendered}");
         assert!(rendered.contains(file!()), "{rendered}");
+        assert!(rendered.contains("Outlet.to_element(&context())"), "{rendered}");
         assert!(
-            rendered.contains("Outlet.to_element(&context())"),
-            "{rendered}"
-        );
-        assert!(
-            rendered
-                .lines()
-                .any(|line| line.trim_start().starts_with("^^^^")),
+            rendered.lines().any(|line| line.trim_start().starts_with("^^^^")),
             "{rendered}"
         );
     }

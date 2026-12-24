@@ -39,10 +39,7 @@ fn context() -> BuildContext<'static> {
 }
 
 fn height(height: f32) -> ResolvedSize {
-    ResolvedSize {
-        width: 100.0,
-        height,
-    }
+    ResolvedSize { width: 100.0, height }
 }
 
 /// The smallest element a reconciliation can replace.
@@ -173,11 +170,7 @@ impl LayoutElement for Holder {
         self.measured.set(self.measured.get() + 1);
         let total = match self.fixed {
             Some(fixed) => fixed,
-            None => self
-                .children
-                .iter()
-                .map(|child| child.computed_size(ctx).height)
-                .sum(),
+            None => self.children.iter().map(|child| child.computed_size(ctx).height).sum(),
         };
         let size = height(total);
         self.cache.set_computed(ctx.box_constraint, scale_bits, size);
@@ -237,10 +230,18 @@ fn a_replacement_in_a_layout_root_pass_retires_only_its_ancestors() {
     tree.switch.set_height(45.0);
     rebuild_layout_root(tree.root.as_ref(), &ctx);
 
-    assert_eq!(tree.root.computed_size(&ctx).height, 65.0, "the root reads the new size");
+    assert_eq!(
+        tree.root.computed_size(&ctx).height,
+        65.0,
+        "the root reads the new size"
+    );
     assert_eq!(tree.root_measured.get(), 2);
     assert_eq!(tree.changing_measured.get(), 2);
-    assert_eq!(tree.steady_measured.get(), 1, "the untouched sibling keeps its measurement");
+    assert_eq!(
+        tree.steady_measured.get(),
+        1,
+        "the untouched sibling keeps its measurement"
+    );
 }
 
 #[test]
@@ -514,10 +515,18 @@ fn a_layout_mark_retires_only_the_ancestors_of_its_owner() {
     tree.sizer.resize(45.0);
     rebuild_layout_root(tree.root.as_ref(), &ctx);
 
-    assert_eq!(tree.root.computed_size(&ctx).height, 65.0, "the root reads the new size");
+    assert_eq!(
+        tree.root.computed_size(&ctx).height,
+        65.0,
+        "the root reads the new size"
+    );
     assert_eq!(tree.root_measured.get(), 2);
     assert_eq!(tree.changing_measured.get(), 2);
-    assert_eq!(tree.steady_measured.get(), 1, "the untouched sibling keeps its measurement");
+    assert_eq!(
+        tree.steady_measured.get(),
+        1,
+        "the untouched sibling keeps its measurement"
+    );
 }
 
 #[test]

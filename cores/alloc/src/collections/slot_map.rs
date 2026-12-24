@@ -76,13 +76,21 @@ impl<T, A: Allocator> SlotMap<T, A> {
     /// An empty map whose memory will come from `allocator`.
     #[inline]
     pub const fn new_in(allocator: A) -> Self {
-        Self { slots: Vector::new_in(allocator), free: NONE, len: 0 }
+        Self {
+            slots: Vector::new_in(allocator),
+            free: NONE,
+            len: 0,
+        }
     }
 
     /// An empty map with room for `capacity` values from `allocator`.
     #[inline]
     pub fn with_capacity_in(capacity: usize, allocator: A) -> Self {
-        Self { slots: Vector::with_capacity_in(capacity, allocator), free: NONE, len: 0 }
+        Self {
+            slots: Vector::with_capacity_in(capacity, allocator),
+            free: NONE,
+            len: 0,
+        }
     }
 
     /// How many values there are.
@@ -113,13 +121,24 @@ impl<T, A: Allocator> SlotMap<T, A> {
         self.len += 1;
         if index != NONE {
             let slot = &mut self.slots[index as usize];
-            let State::Free(next) = slot.state else { unreachable!("the free list holds free slots only") };
+            let State::Free(next) = slot.state else {
+                unreachable!("the free list holds free slots only")
+            };
             self.free = next;
             slot.state = State::Full(value);
-            return SlotKey { index, generation: slot.generation };
+            return SlotKey {
+                index,
+                generation: slot.generation,
+            };
         }
-        let index = u32::try_from(self.slots.len()).ok().filter(|index| *index != NONE).expect("a slot number fits in a u32");
-        self.slots.push(Slot { generation: 0, state: State::Full(value) });
+        let index = u32::try_from(self.slots.len())
+            .ok()
+            .filter(|index| *index != NONE)
+            .expect("a slot number fits in a u32");
+        self.slots.push(Slot {
+            generation: 0,
+            state: State::Full(value),
+        });
         SlotKey { index, generation: 0 }
     }
 
@@ -127,7 +146,10 @@ impl<T, A: Allocator> SlotMap<T, A> {
     #[inline]
     pub fn get(&self, key: SlotKey) -> Option<&T> {
         match self.slots.as_slice().get(key.index as usize) {
-            Some(Slot { generation, state: State::Full(value) }) if *generation == key.generation => Some(value),
+            Some(Slot {
+                generation,
+                state: State::Full(value),
+            }) if *generation == key.generation => Some(value),
             _ => None,
         }
     }
@@ -136,7 +158,10 @@ impl<T, A: Allocator> SlotMap<T, A> {
     #[inline]
     pub fn get_mut(&mut self, key: SlotKey) -> Option<&mut T> {
         match self.slots.as_mut_slice().get_mut(key.index as usize) {
-            Some(Slot { generation, state: State::Full(value) }) if *generation == key.generation => Some(value),
+            Some(Slot {
+                generation,
+                state: State::Full(value),
+            }) if *generation == key.generation => Some(value),
             _ => None,
         }
     }
@@ -166,20 +191,29 @@ impl<T, A: Allocator> SlotMap<T, A> {
     pub fn clear(&mut self) {
         for index in 0..self.slots.len() {
             let generation = self.slots[index].generation;
-            drop(self.remove(SlotKey { index: index as u32, generation }));
+            drop(self.remove(SlotKey {
+                index: index as u32,
+                generation,
+            }));
         }
     }
 
     /// The keys and values, in the order of the slots.
     #[inline]
     pub fn iter(&self) -> SlotIter<'_, T> {
-        SlotIter { slots: self.slots.as_slice().iter(), index: 0 }
+        SlotIter {
+            slots: self.slots.as_slice().iter(),
+            index: 0,
+        }
     }
 
     /// The keys and values, with the values mutable.
     #[inline]
     pub fn iter_mut(&mut self) -> SlotIterMut<'_, T> {
-        SlotIterMut { slots: self.slots.as_mut_slice().iter_mut(), index: 0 }
+        SlotIterMut {
+            slots: self.slots.as_mut_slice().iter_mut(),
+            index: 0,
+        }
     }
 
     /// The values, in the order of the slots.
@@ -209,7 +243,10 @@ impl<T, A: Allocator> SlotMap<T, A> {
     /// The key of what is in the slot `index` now.
     #[inline]
     pub(super) fn key_at(&self, index: u32) -> SlotKey {
-        SlotKey { index, generation: self.slots.as_slice()[index as usize].generation }
+        SlotKey {
+            index,
+            generation: self.slots.as_slice()[index as usize].generation,
+        }
     }
 }
 
@@ -227,7 +264,13 @@ impl<'a, T> Iterator for SlotIter<'a, T> {
             let index = self.index;
             self.index = index.wrapping_add(1);
             if let State::Full(value) = &slot.state {
-                return Some((SlotKey { index, generation: slot.generation }, value));
+                return Some((
+                    SlotKey {
+                        index,
+                        generation: slot.generation,
+                    },
+                    value,
+                ));
             }
         }
         None
@@ -248,7 +291,13 @@ impl<'a, T> Iterator for SlotIterMut<'a, T> {
             let index = self.index;
             self.index = index.wrapping_add(1);
             if let State::Full(value) = &mut slot.state {
-                return Some((SlotKey { index, generation: slot.generation }, value));
+                return Some((
+                    SlotKey {
+                        index,
+                        generation: slot.generation,
+                    },
+                    value,
+                ));
             }
         }
         None
@@ -264,7 +313,11 @@ impl<T, A: Allocator + Default> Default for SlotMap<T, A> {
 impl<T: Clone, A: Allocator + Clone> Clone for SlotMap<T, A> {
     /// The copy answers to the same keys.
     fn clone(&self) -> Self {
-        Self { slots: self.slots.clone(), free: self.free, len: self.len }
+        Self {
+            slots: self.slots.clone(),
+            free: self.free,
+            len: self.len,
+        }
     }
 }
 

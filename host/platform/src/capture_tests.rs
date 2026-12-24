@@ -6,7 +6,13 @@ use super::*;
 static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn frame(width: u32, height: u32) -> Frame {
-    Frame { width, height, scale: 2.0, bgra: true, pixels: vec![7; (width * height * 4) as usize] }
+    Frame {
+        width,
+        height,
+        scale: 2.0,
+        bgra: true,
+        pixels: vec![7; (width * height * 4) as usize],
+    }
 }
 
 fn drain() {
@@ -32,7 +38,10 @@ fn a_request_is_pending_and_the_frame_that_fulfils_it_reaches_the_asker() {
     let pending = take_pending().expect("the renderer takes it");
     assert!(!is_pending(), "and it is taken once");
     pending.complete(frame(4, 3));
-    let got = reply.recv_timeout(Duration::from_secs(1)).expect("an answer").expect("a frame");
+    let got = reply
+        .recv_timeout(Duration::from_secs(1))
+        .expect("an answer")
+        .expect("a frame");
     assert_eq!((got.width, got.height, got.scale, got.bgra), (4, 3, 2.0, true));
     assert_eq!(got.pixels.len(), 4 * 3 * 4);
 }
@@ -75,7 +84,11 @@ fn rows_the_gpu_padded_are_packed_tight() {
     assert_eq!(tight.len(), 3 * 4 * 2);
     assert!(!tight.contains(&99), "no padding left");
     assert_eq!(&tight[..12], &(1..=12).collect::<Vec<u8>>()[..]);
-    assert_eq!(&tight[12..], &(1..=12).collect::<Vec<u8>>()[..], "the second row starts where its own row does");
+    assert_eq!(
+        &tight[12..],
+        &(1..=12).collect::<Vec<u8>>()[..],
+        "the second row starts where its own row does"
+    );
 }
 
 #[test]
@@ -92,7 +105,10 @@ fn a_renderer_that_cannot_capture_refuses_at_once_and_only_when_someone_is_waiti
     assert!(!is_pending());
     let reply = request();
     refuse(Error::Unsupported);
-    assert_eq!(reply.recv_timeout(Duration::from_secs(1)).unwrap().unwrap_err(), Error::Unsupported);
+    assert_eq!(
+        reply.recv_timeout(Duration::from_secs(1)).unwrap().unwrap_err(),
+        Error::Unsupported
+    );
     assert!(!is_pending(), "and the request is spent");
 }
 
@@ -103,7 +119,10 @@ fn rows_run_bottom_to_top_are_turned_so_the_first_is_the_top() {
     flip_rows(&mut pixels, 2, 4);
     let rows: Vec<u8> = pixels.chunks(8).map(|row| row[0]).collect();
     assert_eq!(rows, [3, 2, 1, 0]);
-    assert!(pixels.chunks(8).all(|row| row.iter().all(|b| *b == row[0])), "a row is turned whole, not mixed");
+    assert!(
+        pixels.chunks(8).all(|row| row.iter().all(|b| *b == row[0])),
+        "a row is turned whole, not mixed"
+    );
 }
 
 #[test]

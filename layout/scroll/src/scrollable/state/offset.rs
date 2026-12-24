@@ -65,11 +65,7 @@ impl ScrollState {
 
     /// [`apply_precise_scroll_delta`](Self::apply_precise_scroll_delta) at an
     /// explicit instant, so episode expiry is testable without sleeping.
-    pub(crate) fn apply_precise_scroll_delta_at(
-        &self,
-        scroll_delta: Vec2d,
-        now: AnimInstant,
-    ) -> bool {
+    pub(crate) fn apply_precise_scroll_delta_at(&self, scroll_delta: Vec2d, now: AnimInstant) -> bool {
         self.commit_device_scroll_delta(scroll_delta, now)
     }
 
@@ -131,5 +127,4 @@ impl ScrollState {
             (offset.x.clamp(max_x, min_x), offset.y.clamp(max_y, min_y)).into()
         }
     }
-
 }

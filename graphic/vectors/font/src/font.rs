@@ -203,23 +203,13 @@ impl Display for FontError {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::EmptyFamily => formatter.write_str("font family name cannot be empty"),
-            Self::InvalidFont => {
-                formatter.write_str("font bytes are empty, invalid, or unsupported")
-            }
-            Self::ReservedFamily => {
-                formatter.write_str("generic Aimer font family names are reserved")
-            }
+            Self::InvalidFont => formatter.write_str("font bytes are empty, invalid, or unsupported"),
+            Self::ReservedFamily => formatter.write_str("generic Aimer font family names are reserved"),
             Self::DuplicateVariant { weight, style, .. } => {
-                write!(
-                    formatter,
-                    "font variant {weight}/{style:?} is already registered"
-                )
+                write!(formatter, "font variant {weight}/{style:?} is already registered")
             }
             Self::VariantNotFound { weight, style, .. } => {
-                write!(
-                    formatter,
-                    "font variant {weight}/{style:?} is not registered"
-                )
+                write!(formatter, "font variant {weight}/{style:?} is not registered")
             }
             Self::HandleCollision => formatter.write_str("font family or face handle collision"),
         }
@@ -266,9 +256,9 @@ fn normalize_family(name: &str) -> Result<String, FontError> {
 fn stable_hash(bytes: &[u8]) -> u64 {
     const OFFSET: u64 = 0xcbf29ce484222325;
     const PRIME: u64 = 0x100000001b3;
-    bytes.iter().fold(OFFSET, |hash, byte| {
-        (hash ^ u64::from(*byte)).wrapping_mul(PRIME)
-    })
+    bytes
+        .iter()
+        .fold(OFFSET, |hash, byte| (hash ^ u64::from(*byte)).wrapping_mul(PRIME))
 }
 
 fn family_handle(name: &str) -> FontFamily {
@@ -314,9 +304,7 @@ impl FontRegistry {
         let family = family_handle(&family_name);
         let weight = registration.weight.numeric();
         let id = face_id(family, weight, registration.style);
-        let mut state = registry()
-            .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut state = registry().write().unwrap_or_else(|poisoned| poisoned.into_inner());
 
         if let Some(existing_name) = state.family_names.get(&family)
             && existing_name != &family_name
@@ -342,20 +330,14 @@ impl FontRegistry {
 
         state.names.insert(family_name.clone(), family);
         state.family_names.insert(family, family_name);
-        state
-            .face_owners
-            .insert(id, (family, weight, registration.style));
-        state
-            .faces
-            .entry(family)
-            .or_default()
-            .push(RegisteredFontFace {
-                family,
-                face_id: id,
-                bytes: Arc::from(registration.bytes),
-                weight,
-                style: registration.style,
-            });
+        state.face_owners.insert(id, (family, weight, registration.style));
+        state.faces.entry(family).or_default().push(RegisteredFontFace {
+            family,
+            face_id: id,
+            bytes: Arc::from(registration.bytes),
+            weight,
+            style: registration.style,
+        });
         state.revision = state.revision.wrapping_add(1);
         Ok(family)
     }
@@ -376,9 +358,7 @@ impl FontRegistry {
         let family = family_handle(&family_name);
         let weight = registration.weight.numeric();
         let id = face_id(family, weight, registration.style);
-        let mut state = registry()
-            .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut state = registry().write().unwrap_or_else(|poisoned| poisoned.into_inner());
 
         if let Some(existing_name) = state.family_names.get(&family)
             && existing_name != &family_name
@@ -425,9 +405,7 @@ impl FontRegistry {
     pub fn remove(family: FontFamily, weight: FontWeight, style: FontStyle) -> bool {
         let weight = weight.numeric();
         let id = face_id(family, weight, style);
-        let mut state = registry()
-            .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut state = registry().write().unwrap_or_else(|poisoned| poisoned.into_inner());
         let remove_family = {
             let Some(faces) = state.faces.get_mut(&family) else {
                 return false;
@@ -468,11 +446,7 @@ impl FontRegistry {
     }
 
     #[doc(hidden)]
-    pub fn resolve(
-        family: FontFamily,
-        weight: FontWeight,
-        style: FontStyle,
-    ) -> Option<RegisteredFontFace> {
+    pub fn resolve(family: FontFamily, weight: FontWeight, style: FontStyle) -> Option<RegisteredFontFace> {
         let numeric_weight = weight.numeric();
         registry()
             .read()
@@ -511,9 +485,7 @@ impl FontRegistry {
 
     /// Returns a deterministic face snapshot together with its revision.
     pub(crate) fn faces_with_revision() -> (Vec<RegisteredFontFace>, u64) {
-        let state = registry()
-            .read()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let state = registry().read().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut faces: Vec<_> = state.faces.values().flatten().cloned().collect();
         faces.sort_by_key(|face| face.face_id);
         (faces, state.revision)
@@ -536,10 +508,7 @@ mod tests {
     #[test]
     fn checked_in_portable_replacement_fonts_have_owned_outline_data() {
         let assets: [(&str, &[u8]); 3] = [
-            (
-                "GoogleSans-Regular",
-                include_bytes!("../fonts/GoogleSans-Regular.ttf"),
-            ),
+            ("GoogleSans-Regular", include_bytes!("../fonts/GoogleSans-Regular.ttf")),
             (
                 "JetBrainsMono-Regular",
                 include_bytes!("../fonts/JetBrainsMono-Regular.ttf"),
@@ -551,10 +520,7 @@ mod tests {
         ];
 
         for (name, bytes) in assets {
-            assert!(
-                font_bytes_are_valid(bytes),
-                "bundled {name} face is not valid"
-            );
+            assert!(font_bytes_are_valid(bytes), "bundled {name} face is not valid");
             let face = crate::aimer_font::SfntFace::from_bytes(bytes, 0)
                 .unwrap_or_else(|error| panic!("bundled {name} face is not readable: {error:?}"));
             assert!(
@@ -591,19 +557,13 @@ mod tests {
         let exact = FontRegistry::resolve(family, FontWeight::Bold, FontStyle::Normal).unwrap();
         assert_eq!((exact.weight, exact.style), (700, FontStyle::Normal));
 
-        let nearest_weight =
-            FontRegistry::resolve(family, FontWeight::Value(600), FontStyle::Normal).unwrap();
+        let nearest_weight = FontRegistry::resolve(family, FontWeight::Value(600), FontStyle::Normal).unwrap();
         assert_eq!(nearest_weight.weight, 700);
 
-        let exact_style =
-            FontRegistry::resolve(family, FontWeight::Bold, FontStyle::Italic).unwrap();
-        assert_eq!(
-            (exact_style.weight, exact_style.style),
-            (400, FontStyle::Italic)
-        );
+        let exact_style = FontRegistry::resolve(family, FontWeight::Bold, FontStyle::Italic).unwrap();
+        assert_eq!((exact_style.weight, exact_style.style), (400, FontStyle::Italic));
 
-        let normal_style_fallback =
-            FontRegistry::resolve(family, FontWeight::Bold, FontStyle::Oblique).unwrap();
+        let normal_style_fallback = FontRegistry::resolve(family, FontWeight::Bold, FontStyle::Oblique).unwrap();
         assert_eq!(
             (normal_style_fallback.weight, normal_style_fallback.style),
             (700, FontStyle::Normal)
@@ -637,11 +597,7 @@ mod tests {
         assert_eq!(replacement.face_id, original.face_id);
         assert_ne!(replacement.bytes.as_ref(), original.bytes.as_ref());
 
-        assert!(FontRegistry::remove(
-            family,
-            FontWeight::Normal,
-            FontStyle::Normal
-        ));
+        assert!(FontRegistry::remove(family, FontWeight::Normal, FontStyle::Normal));
     }
 
     #[test]
@@ -654,18 +610,10 @@ mod tests {
         })
         .expect("the face should register");
 
-        assert!(FontRegistry::remove(
-            family,
-            FontWeight::Normal,
-            FontStyle::Normal
-        ));
+        assert!(FontRegistry::remove(family, FontWeight::Normal, FontStyle::Normal));
         assert!(FontRegistry::resolve(family, FontWeight::Normal, FontStyle::Normal).is_none());
         assert!(FontRegistry::family("owned-font-remove-test").is_none());
-        assert!(!FontRegistry::remove(
-            family,
-            FontWeight::Normal,
-            FontStyle::Normal
-        ));
+        assert!(!FontRegistry::remove(family, FontWeight::Normal, FontStyle::Normal));
     }
 
     #[test]
@@ -700,11 +648,7 @@ mod tests {
             Arc::from(TEST_FONT)
         );
 
-        assert!(FontRegistry::remove(
-            family,
-            FontWeight::Normal,
-            FontStyle::Normal
-        ));
+        assert!(FontRegistry::remove(family, FontWeight::Normal, FontStyle::Normal));
     }
 
     #[test]

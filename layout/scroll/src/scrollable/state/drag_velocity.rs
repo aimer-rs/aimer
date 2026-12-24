@@ -6,9 +6,9 @@ use aimer_attribute::position::Vec2d;
 use aimer_utils::AnimInstant;
 
 use super::controller::*;
-use crate::scrollable::velocity_history::VelocityHistory;
-use crate::scrollable::constants::*;
 use crate::scrollable::ScrollAxis;
+use crate::scrollable::constants::*;
+use crate::scrollable::velocity_history::VelocityHistory;
 
 /// Drag velocity sampling state.
 #[derive(Default)]
@@ -29,8 +29,7 @@ pub struct DragVelocityState {
 impl DragVelocityState {
     /// Carries the sampling window across a rebuild.
     pub(crate) fn adopt_from(&self, prev: &Self, axis: ScrollAxis) {
-        self.accum
-            .set(ScrollState::axis_only(axis, prev.accum.get()));
+        self.accum.set(ScrollState::axis_only(axis, prev.accum.get()));
         self.sample_time.set(prev.sample_time.get());
         *self.history.borrow_mut() = prev
             .history
@@ -44,7 +43,8 @@ impl ScrollState {
     /// Record `velocity` as the speed the finger held for the `dt` seconds
     /// that ended at `at`.
     pub(crate) fn push_velocity(&self, velocity: Vec2d, dt: f32, at: AnimInstant) {
-        self.drag_velocity.history
+        self.drag_velocity
+            .history
             .borrow_mut()
             .get_or_insert_with(|| Box::new(VelocityHistory::new()))
             .push(velocity, dt, at);
@@ -57,7 +57,8 @@ impl ScrollState {
     /// describes the *end* of the gesture: a drag whose last recorded motion
     /// has fallen out of the horizon reports zero and flings nothing.
     pub(crate) fn smoothed_velocity(&self, now: AnimInstant) -> Vec2d {
-        self.drag_velocity.history
+        self.drag_velocity
+            .history
             .borrow()
             .as_ref()
             .map_or(Vec2d::ZERO, |history| history.velocity_at(now))
@@ -83,18 +84,14 @@ impl ScrollState {
     /// release fling (~3x too fast on touch). Native, delivering one move
     /// per frame, emits on every call. The offset is still updated
     /// per-event by the caller, so dragging stays 1:1.
-    pub(crate) fn accumulate_drag_velocity(
-        &self,
-        dx: f32,
-        dy: f32,
-        now: AnimInstant,
-    ) -> Option<(Vec2d, f32)> {
+    pub(crate) fn accumulate_drag_velocity(&self, dx: f32, dy: f32, now: AnimInstant) -> Option<(Vec2d, f32)> {
         let mut accum = self.drag_velocity.accum.get();
         accum.x += dx;
         accum.y += dy;
 
         let sample_dt = self
-            .drag_velocity.sample_time
+            .drag_velocity
+            .sample_time
             .get()
             .map(|t| now.duration_since(t).as_secs_f32())
             .unwrap_or(FRAME_REF_120);
@@ -143,5 +140,4 @@ impl ScrollState {
         };
         Some((velocity, sample_dt))
     }
-
 }

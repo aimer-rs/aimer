@@ -1,10 +1,7 @@
 //! Reading the `shapes` list of a shape layer.
 
 use crate::json::Json;
-use crate::model::{
-    Bezier, Ellipse, Fill, FillRule, Group, LineCap, LineJoin, PathShape, Rect, Shape, Stroke,
-    Trim,
-};
+use crate::model::{Bezier, Ellipse, Fill, FillRule, Group, LineCap, LineJoin, PathShape, Rect, Shape, Stroke, Trim};
 use crate::parse::{name_of, transform};
 use crate::property::{Ctx, number, property};
 
@@ -42,7 +39,9 @@ fn shape(ctx: &mut Ctx, json: &Json) -> Option<Shape> {
                 in_tangents: Vec::new(),
                 out_tangents: Vec::new(),
             };
-            Shape::Path(PathShape { path: property(ctx, json.get("ks"), empty, "path") })
+            Shape::Path(PathShape {
+                path: property(ctx, json.get("ks"), empty, "path"),
+            })
         }
         "fl" => Shape::Fill(Fill {
             color: property(ctx, json.get("c"), [1.0; 4], "fill color"),
@@ -91,9 +90,15 @@ fn code(json: &Json, key: &str) -> i32 {
 /// A group's own transform is its `tr` item; it is lifted out of the items.
 fn group(ctx: &mut Ctx, json: &Json) -> Group {
     let Some(Json::Array(raw)) = json.get("it") else {
-        return Group { name: name_of(json), items: Vec::new(), transform: Default::default() };
+        return Group {
+            name: name_of(json),
+            items: Vec::new(),
+            transform: Default::default(),
+        };
     };
-    let tr = raw.iter().find(|item| matches!(item.get("ty"), Some(Json::String(t)) if t == "tr"));
+    let tr = raw
+        .iter()
+        .find(|item| matches!(item.get("ty"), Some(Json::String(t)) if t == "tr"));
     Group {
         name: name_of(json),
         items: raw.iter().filter_map(|item| shape(ctx, item)).collect(),

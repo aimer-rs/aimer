@@ -174,17 +174,25 @@ impl AndroidBackend {
         let in_place = with_env(decode, |env| {
             let assets = asset_manager(env)?;
             let name = env.new_string(key)?;
-            let fd = env.call_method(
-                &assets,
-                jni_str!("openFd"),
-                jni_sig!("(Ljava/lang/String;)Landroid/content/res/AssetFileDescriptor;"),
-                &[JValue::Object(&name)],
-            )?
-            .l()?;
-            let descriptor = env
-                .call_method(&fd, jni_str!("getFileDescriptor"), jni_sig!("()Ljava/io/FileDescriptor;"), &[])?
+            let fd = env
+                .call_method(
+                    &assets,
+                    jni_str!("openFd"),
+                    jni_sig!("(Ljava/lang/String;)Landroid/content/res/AssetFileDescriptor;"),
+                    &[JValue::Object(&name)],
+                )?
                 .l()?;
-            let offset = env.call_method(&fd, jni_str!("getStartOffset"), jni_sig!("()J"), &[])?.j()?;
+            let descriptor = env
+                .call_method(
+                    &fd,
+                    jni_str!("getFileDescriptor"),
+                    jni_sig!("()Ljava/io/FileDescriptor;"),
+                    &[],
+                )?
+                .l()?;
+            let offset = env
+                .call_method(&fd, jni_str!("getStartOffset"), jni_sig!("()J"), &[])?
+                .j()?;
             let length = env.call_method(&fd, jni_str!("getLength"), jni_sig!("()J"), &[])?.j()?;
             let player = new_player(env)?;
             let set = env.call_method(
@@ -270,7 +278,8 @@ fn prepared(env: &mut Env, player: JObject) -> JniResult<Global<JObject<'static>
 }
 
 fn release(env: &mut Env, player: &Global<JObject<'static>>) -> JniResult<()> {
-    env.call_method(&**player, jni_str!("release"), jni_sig!("()V"), &[])?.v()
+    env.call_method(&**player, jni_str!("release"), jni_sig!("()V"), &[])?
+        .v()
 }
 
 fn read_asset(key: &str) -> Result<Vec<u8>, AudioError> {
@@ -452,8 +461,13 @@ impl AndroidVoice {
     fn apply_looping(&self) {
         let looping = self.looping;
         self.call(|env, player| {
-            env.call_method(player, jni_str!("setLooping"), jni_sig!("(Z)V"), &[JValue::Bool(looping)])?
-                .v()
+            env.call_method(
+                player,
+                jni_str!("setLooping"),
+                jni_sig!("(Z)V"),
+                &[JValue::Bool(looping)],
+            )?
+            .v()
         });
     }
 }
@@ -494,8 +508,11 @@ impl Voice for AndroidVoice {
             // A stream asked to play starts once prepared.
             return self.intent && self.failure.borrow().is_none();
         }
-        self.call(|env, player| env.call_method(player, jni_str!("isPlaying"), jni_sig!("()Z"), &[])?.z())
-            .unwrap_or(false)
+        self.call(|env, player| {
+            env.call_method(player, jni_str!("isPlaying"), jni_sig!("()Z"), &[])?
+                .z()
+        })
+        .unwrap_or(false)
     }
 
     fn play(&mut self) -> Result<(), AudioError> {

@@ -70,8 +70,7 @@ struct PersistentBatch<K, I, O, C, MakeContext, Prepare> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-impl<K, I, O, C, MakeContext, Prepare> WorkerBatch
-    for PersistentBatch<K, I, O, C, MakeContext, Prepare>
+impl<K, I, O, C, MakeContext, Prepare> WorkerBatch for PersistentBatch<K, I, O, C, MakeContext, Prepare>
 where
     K: Clone + Send + Sync + 'static,
     I: Clone + Send + Sync + 'static,
@@ -134,10 +133,7 @@ struct WorkerPool {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl WorkerPool {
-    fn new_with_worker_counter(
-        worker_count: usize,
-        worker_starts: Option<Arc<AtomicUsize>>,
-    ) -> Self {
+    fn new_with_worker_counter(worker_count: usize, worker_starts: Option<Arc<AtomicUsize>>) -> Self {
         debug_assert!(worker_count > 1);
 
         let shared = Arc::new(WorkerPoolShared {
@@ -262,10 +258,7 @@ impl BatchExecutor {
     const SERIAL_THRESHOLD: usize = 4;
     #[cfg(any(target_os = "android", target_os = "ios"))]
     const MAX_WORKERS: usize = 2;
-    #[cfg(all(
-        not(target_arch = "wasm32"),
-        not(any(target_os = "android", target_os = "ios"))
-    ))]
+    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "android", target_os = "ios"))))]
     const MAX_WORKERS: usize = 4;
 
     pub(super) fn new() -> Self {
@@ -285,11 +278,7 @@ impl BatchExecutor {
     }
 
     #[cfg(all(test, not(target_arch = "wasm32")))]
-    fn for_test_with_worker_counter(
-        workers: usize,
-        serial_threshold: usize,
-        worker_starts: Arc<AtomicUsize>,
-    ) -> Self {
+    fn for_test_with_worker_counter(workers: usize, serial_threshold: usize, worker_starts: Arc<AtomicUsize>) -> Self {
         Self::with_configuration_and_worker_counter(workers, serial_threshold, Some(worker_starts))
     }
 
@@ -308,8 +297,7 @@ impl BatchExecutor {
         Self {
             workers,
             serial_threshold,
-            persistent_pool: (workers > 1)
-                .then(|| WorkerPool::new_with_worker_counter(workers, worker_starts)),
+            persistent_pool: (workers > 1).then(|| WorkerPool::new_with_worker_counter(workers, worker_starts)),
         }
     }
 
@@ -379,8 +367,7 @@ impl BatchExecutor {
         }
 
         #[cfg(not(target_arch = "wasm32"))]
-        if jobs.len() >= self.serial_threshold && self.workers > 1 && self.persistent_pool.is_some()
-        {
+        if jobs.len() >= self.serial_threshold && self.workers > 1 && self.persistent_pool.is_some() {
             return self.execute_persistent_parallel(jobs, make_context, prepare);
         }
 
@@ -492,11 +479,7 @@ impl BatchExecutor {
                             failed.store(true, Ordering::Relaxed);
                             break;
                         };
-                        worker_results.push(PreparedResult::new(
-                            job.order,
-                            job.key.clone(),
-                            output,
-                        ));
+                        worker_results.push(PreparedResult::new(job.order, job.key.clone(), output));
                     }
 
                     let _ = result_sender.send(worker_results);
@@ -550,10 +533,7 @@ where
 
     /// Validates and orders a complete result set before exposing any output.
     #[cfg(test)]
-    pub(super) fn merge<O>(
-        &self,
-        results: Vec<PreparedResult<K, O>>,
-    ) -> Result<Vec<(K, O)>, InvalidPreparedResults> {
+    pub(super) fn merge<O>(&self, results: Vec<PreparedResult<K, O>>) -> Result<Vec<(K, O)>, InvalidPreparedResults> {
         Self::merge_jobs(&self.jobs, results)
     }
 
@@ -567,9 +547,7 @@ where
             return Err(InvalidPreparedResults);
         }
 
-        let mut ordered = std::iter::repeat_with(|| None)
-            .take(jobs.len())
-            .collect::<Vec<_>>();
+        let mut ordered = std::iter::repeat_with(|| None).take(jobs.len()).collect::<Vec<_>>();
         for result in results {
             let Some(job) = jobs.get(result.order) else {
                 return Err(InvalidPreparedResults);
@@ -595,17 +573,15 @@ where
 
 #[cfg(test)]
 mod tests {
+    use aimer_time::{Duration, Instant};
     use std::hint::black_box;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use aimer_time::{Duration, Instant};
 
     use super::{BatchExecutor, IndexedJob, PreparationBatch, PreparedResult};
     use crate::font::{FontFamily, FontStyle, FontWeight};
     use crate::glyph_rasterizer::GlyphRasterizer;
-    use crate::text_layout::{
-        ShapedText, layout_shaped_text_result, shape_text_styled,
-    };
+    use crate::text_layout::{ShapedText, layout_shaped_text_result, shape_text_styled};
 
     #[derive(Clone)]
     struct LayoutProbe {
@@ -638,10 +614,7 @@ mod tests {
 
         assert_eq!(
             batch.jobs(),
-            &[
-                IndexedJob::new(0, "shared", 10),
-                IndexedJob::new(1, "unique", 20),
-            ]
+            &[IndexedJob::new(0, "shared", 10), IndexedJob::new(1, "unique", 20),]
         );
     }
 
@@ -649,10 +622,7 @@ mod tests {
     fn empty_batch_merges_to_an_empty_commit() {
         let batch = PreparationBatch::<&str, i32>::new();
 
-        assert_eq!(
-            batch.merge(Vec::<PreparedResult<&str, i32>>::new()),
-            Ok(vec![])
-        );
+        assert_eq!(batch.merge(Vec::<PreparedResult<&str, i32>>::new()), Ok(vec![]));
     }
 
     #[test]
@@ -665,10 +635,7 @@ mod tests {
             PreparedResult::new(1, "second", 200),
             PreparedResult::new(0, "first", 100),
         ];
-        assert_eq!(
-            batch.merge(reversed),
-            Ok(vec![("first", 100), ("second", 200)])
-        );
+        assert_eq!(batch.merge(reversed), Ok(vec![("first", 100), ("second", 200)]));
 
         let incomplete = vec![PreparedResult::new(0, "first", 100)];
         assert!(batch.merge(incomplete).is_err());
@@ -735,11 +702,8 @@ mod tests {
         batch.push("good", 1);
         batch.push("bad", 2);
 
-        let result = executor.execute_with_context(
-            batch.jobs(),
-            || (),
-            |_, job| (job.key != "bad").then_some(job.input),
-        );
+        let result =
+            executor.execute_with_context(batch.jobs(), || (), |_, job| (job.key != "bad").then_some(job.input));
 
         assert!(result.is_err());
     }
@@ -755,11 +719,7 @@ mod tests {
 
         let execute = |executor: &BatchExecutor| {
             let results = executor
-                .execute_with_context(
-                    batch.jobs(),
-                    || 10,
-                    |context, job| Some(*context + job.input),
-                )
+                .execute_with_context(batch.jobs(), || 10, |context, job| Some(*context + job.input))
                 .unwrap();
             batch.merge(results).unwrap()
         };
@@ -842,11 +802,7 @@ mod tests {
         let failed_jobs: Arc<[IndexedJob<&str, u64>]> = failed_batch.jobs().to_vec().into();
         assert!(
             executor
-                .execute_persistent_with_context(
-                    failed_jobs,
-                    || (),
-                    |_, job| (job.key != "bad").then_some(job.input),
-                )
+                .execute_persistent_with_context(failed_jobs, || (), |_, job| (job.key != "bad").then_some(job.input),)
                 .is_err()
         );
 
@@ -864,13 +820,10 @@ mod tests {
         const ITERATIONS: usize = 100;
         const JOB_COUNT: usize = 16;
         const WORKERS: usize = 4;
-        const SAMPLE: &str =
-            "Aimer shapes styled text into glyph runs before wrapping and painting. ";
+        const SAMPLE: &str = "Aimer shapes styled text into glyph runs before wrapping and painting. ";
 
         let inputs = (0..JOB_COUNT)
-            .map(|index| {
-                Arc::<str>::from(format!("{SAMPLE} persistent-worker-batch-{index} {SAMPLE}"))
-            })
+            .map(|index| Arc::<str>::from(format!("{SAMPLE} persistent-worker-batch-{index} {SAMPLE}")))
             .collect::<Vec<_>>();
         let jobs: Arc<[IndexedJob<usize, Arc<str>>]> = inputs
             .iter()
@@ -966,14 +919,7 @@ mod tests {
                 .execute_persistent_with_context(
                     layout_jobs.clone(),
                     || (),
-                    |(), job| {
-                        Some(layout_shaped_text_result(
-                            &job.input.shaped,
-                            0.0,
-                            0.0,
-                            job.input.width,
-                        ))
-                    },
+                    |(), job| Some(layout_shaped_text_result(&job.input.shaped, 0.0, 0.0, job.input.width)),
                 )
                 .map(|results| black_box(results.len()))
                 .expect("persistent layout batch should complete")
@@ -983,14 +929,7 @@ mod tests {
                 .execute_with_context(
                     &layout_jobs,
                     || (),
-                    |(), job| {
-                        Some(layout_shaped_text_result(
-                            &job.input.shaped,
-                            0.0,
-                            0.0,
-                            job.input.width,
-                        ))
-                    },
+                    |(), job| Some(layout_shaped_text_result(&job.input.shaped, 0.0, 0.0, job.input.width)),
                 )
                 .map(|results| black_box(results.len()))
                 .expect("scoped layout batch should complete")

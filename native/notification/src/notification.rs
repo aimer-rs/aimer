@@ -23,7 +23,10 @@ impl NotificationAction {
     /// A button called `label`, reported as `id` when chosen.
     #[inline]
     pub fn new(id: NotificationActionId, label: impl Into<String>) -> Self {
-        Self { id, label: label.into() }
+        Self {
+            id,
+            label: label.into(),
+        }
     }
 
     /// The id reported when the button is chosen.
@@ -136,7 +139,10 @@ impl Notification {
 
     /// The body, with the subtitle in front of it on one line when there is
     /// one. For platforms that have no subtitle of their own.
-    #[cfg_attr(not(any(target_os = "linux", target_os = "windows", target_os = "android", test)), allow(dead_code))]
+    #[cfg_attr(
+        not(any(target_os = "linux", target_os = "windows", target_os = "android", test)),
+        allow(dead_code)
+    )]
     pub(crate) fn flat_body(&self) -> String {
         match (&self.subtitle, self.body.is_empty()) {
             (Some(subtitle), false) => format!("{subtitle}\n{}", self.body),

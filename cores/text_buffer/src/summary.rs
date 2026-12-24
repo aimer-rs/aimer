@@ -35,7 +35,11 @@ pub type SharedText = Arc<dyn AsRef<str> + Send + Sync>;
 #[derive(Clone)]
 pub(crate) enum Chunk {
     Owned(Arc<str>),
-    Shared { backing: SharedText, start: usize, len: usize },
+    Shared {
+        backing: SharedText,
+        start: usize,
+        len: usize,
+    },
 }
 
 impl Chunk {
@@ -48,7 +52,11 @@ impl Chunk {
     /// The chunk that is `range` of `backing`, with no copy. `range` is on character boundaries.
     #[inline]
     pub(crate) fn slice_of(backing: &SharedText, range: std::ops::Range<usize>) -> Self {
-        Self::Shared { backing: Arc::clone(backing), start: range.start, len: range.len() }
+        Self::Shared {
+            backing: Arc::clone(backing),
+            start: range.start,
+            len: range.len(),
+        }
     }
 
     #[inline]
@@ -74,9 +82,18 @@ impl Chunk {
     pub(crate) fn same(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Owned(a), Self::Owned(b)) => Arc::ptr_eq(a, b),
-            (Self::Shared { backing: a, start: a_start, len: a_len }, Self::Shared { backing: b, start: b_start, len: b_len }) => {
-                a_start == b_start && a_len == b_len && std::ptr::addr_eq(Arc::as_ptr(a), Arc::as_ptr(b))
-            }
+            (
+                Self::Shared {
+                    backing: a,
+                    start: a_start,
+                    len: a_len,
+                },
+                Self::Shared {
+                    backing: b,
+                    start: b_start,
+                    len: b_len,
+                },
+            ) => a_start == b_start && a_len == b_len && std::ptr::addr_eq(Arc::as_ptr(a), Arc::as_ptr(b)),
             _ => false,
         }
     }

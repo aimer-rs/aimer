@@ -20,14 +20,33 @@ aimer_tls::thread_local! {
 }
 
 /// What text is drawn with, and measured.
-struct Pen<'a, 'b> {
+pub(super) struct Pen<'a, 'b> {
     canvas: &'a Canvas,
     ctx: &'a BuildContext<'b>,
     style: TextStyle,
     size: f32,
 }
 
-impl Pen<'_, '_> {
+impl<'a, 'b> Pen<'a, 'b> {
+    pub(super) fn new(canvas: &'a Canvas, ctx: &'a BuildContext<'b>, style: TextStyle) -> Self {
+        let size = if style.font_size == 0 {
+            14.0
+        } else {
+            style.font_size as f32
+        };
+        Self {
+            canvas,
+            ctx,
+            style,
+            size,
+        }
+    }
+
+    /// The size of the text that is not scaled.
+    pub(super) fn size(&self) -> f32 {
+        self.size
+    }
+
     /// Draws `text` in the middle of the height of `rect`, and `across` of the room beside it from its left.
     fn text(&self, text: Arc<str>, rect: Rect, across: f32, scale: f32, color: Color) {
         let (style, size) = (&self.style, self.size * scale);
@@ -35,7 +54,14 @@ impl Pen<'_, '_> {
         let left = if across == 0.0 {
             rect.x
         } else {
-            let measured = self.ctx.canvas.measure_text_metrics_styled(&text, size, 0.0, style.font_family, style.font_style, weight);
+            let measured = self.ctx.canvas.measure_text_metrics_styled(
+                &text,
+                size,
+                0.0,
+                style.font_family,
+                style.font_style,
+                weight,
+            );
             rect.x + (rect.width - measured.width).max(0.0) * across
         };
         let (red, green, blue, alpha) = color.to_rgba();
@@ -57,12 +83,12 @@ impl Pen<'_, '_> {
         );
     }
 
-    fn centered(&self, text: Arc<str>, rect: Rect, scale: f32, color: Color) {
+    pub(super) fn centered(&self, text: Arc<str>, rect: Rect, scale: f32, color: Color) {
         self.text(text, rect, 0.5, scale, color);
     }
 }
 
-fn number(value: u8, two_digits: bool) -> Arc<str> {
+pub(super) fn number(value: u8, two_digits: bool) -> Arc<str> {
     NUMBERS.with(|numbers| Arc::clone(&numbers[usize::from(two_digits)][usize::from(value)]))
 }
 
@@ -73,9 +99,7 @@ pub(super) fn paint_panel(canvas: &Canvas, ctx: &BuildContext, core: &MomentCore
     if layout.height.is_none() {
         stroke(canvas, whole, tokens.colors.outline, 1.0, tokens.shape.medium);
     }
-    let style = core.text_style();
-    let size = if style.font_size == 0 { 14.0 } else { style.font_size as f32 };
-    let pen = Pen { canvas, ctx, style, size };
+    let pen = Pen::new(canvas, ctx, core.text_style());
     if layout.has_calendar {
         paint_header(&pen, core, layout);
         match core.runtime.page.get() {
@@ -119,7 +143,12 @@ fn paint_header(pen: &Pen, core: &MomentCore, layout: &MomentLayout) {
         }
         // These are as low as small letters, so the box they are in the middle of is a little higher.
         let raised = Rect::new(rect.x, rect.y - 1.0, rect.width, rect.height);
-        pen.centered(sign.into(), raised, 1.4, colors.on_surface.with_alpha(if is_open { 0.8 } else { 0.25 }));
+        pen.centered(
+            sign.into(),
+            raised,
+            1.4,
+            colors.on_surface.with_alpha(if is_open { 0.8 } else { 0.25 }),
+        );
     }
 }
 
@@ -131,13 +160,20 @@ fn paint_days(pen: &Pen, core: &MomentCore, layout: &MomentLayout) {
     for column in 0..7 {
         let weekday = Weekday::from_index((first.index() + column) % 7);
         let name = core.model.locale.weekday_name(weekday).into();
-        pen.centered(name, layout.weekday(usize::from(column)), 0.8, colors.on_surface.with_alpha(0.55));
+        pen.centered(
+            name,
+            layout.weekday(usize::from(column)),
+            0.8,
+            colors.on_surface.with_alpha(0.55),
+        );
     }
     let selection = calendar.selection();
     let previewed = core.previewed(&calendar);
     let ringed = runtime.ringed() == Some(Part::Grid);
     for index in 0..42 {
-        let Some(cell) = calendar.cell_at(index, first) else { continue };
+        let Some(cell) = calendar.cell_at(index, first) else {
+            continue;
+        };
         let (date, rect) = (cell.date(), inset(layout.day(index), 1.0));
         let (is_end, is_between) = (selection.is_range_endpoint(date), selection.is_range_interior(date));
         if is_end {
@@ -179,7 +215,9 @@ fn paint_choices(pen: &Pen, core: &MomentCore, layout: &MomentLayout) {
     let shown = calendar.visible_month();
     let is_years = runtime.page.get() == Page::Years;
     for index in 0..12 {
-        let Some(month) = core.chosen(shown, index) else { continue };
+        let Some(month) = core.chosen(shown, index) else {
+            continue;
+        };
         let rect = inset(layout.choice(index), 3.0);
         let is_open = core.is_choice_open(&calendar, month);
         if month == shown {
@@ -195,7 +233,11 @@ fn paint_choices(pen: &Pen, core: &MomentCore, layout: &MomentLayout) {
         } else {
             colors.on_surface.with_alpha(if is_open { 1.0 } else { 0.25 })
         };
-        let name: Arc<str> = if is_years { month.year().to_string().into() } else { core.model.locale.month_name(month.month()).into() };
+        let name: Arc<str> = if is_years {
+            month.year().to_string().into()
+        } else {
+            core.model.locale.month_name(month.month()).into()
+        };
         pen.centered(name, rect, 0.93, color);
     }
 }
@@ -209,7 +251,16 @@ fn paint_time(pen: &Pen, core: &MomentCore, layout: &MomentLayout) {
         // The one the stepper steps is marked, also when it is the pointer that is used.
         let is_active = runtime.part.get() == Part::Segment(segment) && runtime.focused.get();
         let is_hovered = runtime.hovered.get() == Some(Spot::Segment(segment));
-        fill(pen.canvas, rect, if is_active { colors.primary.with_alpha(0.18) } else { well(colors) }, small);
+        fill(
+            pen.canvas,
+            rect,
+            if is_active {
+                colors.primary.with_alpha(0.18)
+            } else {
+                well(colors)
+            },
+            small,
+        );
         if is_active {
             stroke(pen.canvas, rect, colors.primary, 1.5, small);
         } else if is_hovered {
@@ -223,7 +274,12 @@ fn paint_time(pen: &Pen, core: &MomentCore, layout: &MomentLayout) {
         };
         pen.centered(text, rect, 1.0, colors.on_surface);
         if matches!(segment, TimeSegment::Minute | TimeSegment::Second) {
-            let colon = Rect::new(rect.x - MomentLayout::COLON, rect.y - 1.0, MomentLayout::COLON, rect.height);
+            let colon = Rect::new(
+                rect.x - MomentLayout::COLON,
+                rect.y - 1.0,
+                MomentLayout::COLON,
+                rect.height,
+            );
             pen.centered(":".into(), colon, 1.0, colors.on_surface.with_alpha(0.6));
         }
     }
@@ -233,7 +289,12 @@ fn paint_time(pen: &Pen, core: &MomentCore, layout: &MomentLayout) {
         if is_hovered {
             fill(pen.canvas, rect, colors.on_surface.with_alpha(0.08), small);
         }
-        pen.centered(sign.into(), rect, 0.55, colors.on_surface.with_alpha(if is_hovered { 0.9 } else { 0.6 }));
+        pen.centered(
+            sign.into(),
+            rect,
+            0.55,
+            colors.on_surface.with_alpha(if is_hovered { 0.9 } else { 0.6 }),
+        );
     }
 }
 
@@ -248,7 +309,16 @@ fn paint_presets(pen: &Pen, core: &MomentCore, layout: &MomentLayout) {
         let rect = layout.preset(index);
         let taken = calendar.checked_selection(preset.selection());
         let is_selected = taken == Ok(calendar.selection());
-        fill(pen.canvas, rect, if is_selected { colors.primary.with_alpha(0.18) } else { well(colors) }, small);
+        fill(
+            pen.canvas,
+            rect,
+            if is_selected {
+                colors.primary.with_alpha(0.18)
+            } else {
+                well(colors)
+            },
+            small,
+        );
         if is_selected {
             stroke(pen.canvas, rect, colors.primary, 1.0, small);
         } else if taken.is_ok() && runtime.hovered.get() == Some(Spot::Preset(index)) {
@@ -266,14 +336,19 @@ pub(super) fn well(colors: &ColorTokens) -> Color {
 }
 
 fn inset(rect: Rect, by: f32) -> Rect {
-    Rect::new(rect.x + by, rect.y + by, (rect.width - 2.0 * by).max(0.0), (rect.height - 2.0 * by).max(0.0))
+    Rect::new(
+        rect.x + by,
+        rect.y + by,
+        (rect.width - 2.0 * by).max(0.0),
+        (rect.height - 2.0 * by).max(0.0),
+    )
 }
 
-fn fill(canvas: &Canvas, rect: Rect, color: Color, radius: f32) {
+pub(super) fn fill(canvas: &Canvas, rect: Rect, color: Color, radius: f32) {
     styled(canvas, rect, color, 0.0, Color::Transparent, radius);
 }
 
-fn stroke(canvas: &Canvas, rect: Rect, color: Color, width: f32, radius: f32) {
+pub(super) fn stroke(canvas: &Canvas, rect: Rect, color: Color, width: f32, radius: f32) {
     styled(canvas, rect, Color::Transparent, width, color, radius);
 }
 

@@ -8,8 +8,8 @@
 use super::Renderer;
 use crate::backend::metal::MetalBackend;
 use crate::backend::{GpuBackend, TextureDescriptor, TextureDimension, TextureUsage};
-use crate::render_list::DrawList;
 use crate::frame::{Frame, FramePacket};
+use crate::render_list::DrawList;
 use objc2_metal::MTLPixelFormat;
 
 fn render_empty_frame(backend: &MetalBackend, renderer: &mut Renderer<MetalBackend>) {

@@ -44,8 +44,6 @@ impl From<BoxShadow> for Vec<BoxShadow> {
 }
 
 impl BoxDecoration {
-
-
     /// Creates an empty decoration: no fill, border, outline, radius or shadows.
     #[inline]
     pub fn new() -> Self {
@@ -133,12 +131,7 @@ impl BoxDecoration {
         }
 
         let radii = self.border_radius.resolve(box_width, box_height);
-        let rect = aimer_cupid::utilities::Rect::new(
-            position.x,
-            position.y,
-            box_width,
-            box_height,
-        );
+        let rect = aimer_cupid::utilities::Rect::new(position.x, position.y, box_width, box_height);
 
         // Only an explicit radius declares the box shape. Border, outline and
         // shadow decorations delegate here with a default radius and must not
@@ -154,9 +147,7 @@ impl BoxDecoration {
         }
 
         if self.border.has_visible_border(box_width, box_height)
-            || self
-                .outline
-                .has_visible_outline(box_width, box_height)
+            || self.outline.has_visible_outline(box_width, box_height)
         {
             let border = self.border.strokes(box_width, box_height);
             let outline = self.outline.strokes(box_width, box_height);
@@ -169,13 +160,9 @@ impl BoxDecoration {
                     .into(),
                 radii,
                 [border.1, border.2, border.3, border.0],
-                self.border
-                    .effective_color(box_width, box_height)
-                    .into(),
+                self.border.effective_color(box_width, box_height).into(),
                 [outline.1, outline.2, outline.3, outline.0],
-                self.outline
-                    .effective_color(box_width, box_height)
-                    .into(),
+                self.outline.effective_color(box_width, box_height).into(),
             );
         } else if let Some(color) = self.background_color.get().or(background) {
             canvas.fill_rect_styled(
@@ -246,8 +233,7 @@ mod tests {
     /// now reports, and which change detection and theme interpolation rely on.
     #[test]
     fn decorations_written_differently_compare_equal() {
-        let named =
-            BoxDecoration::new().background_color(Color::Basic(aimer_color::prelude::Colors::Red));
+        let named = BoxDecoration::new().background_color(Color::Basic(aimer_color::prelude::Colors::Red));
         let hexadecimal = BoxDecoration::new().background_color(Color::Hex(0xFF0000));
 
         assert_eq!(named, hexadecimal);

@@ -8,7 +8,7 @@ use aimer_flex::{BoxAlignment, Column};
 use aimer_style::{BoxDecoration, LayoutSpacing, TextAlign, TextStyle};
 use aimer_text::Text;
 use aimer_widget::base::{BuildContext, Color};
-use aimer_widget::{AnyElement, AnyWidget, State, StateView, StateUpdater, StatefulElement, Widget};
+use aimer_widget::{AnyElement, AnyWidget, State, StateUpdater, StateView, StatefulElement, Widget};
 
 use crate::frame_watch::FrameWatch;
 use crate::{CaptionTrack, VideoPlayer};
@@ -215,9 +215,11 @@ fn caption_box(text: &str, style: &CaptionStyle) -> AnyWidget {
         .padding(LayoutSpacing::new().left(10).right(10).top(4).bottom(4))
         .box_decoration(BoxDecoration::new().background_color(style.background).border_radius(4))
         .child(
-            Text::new(text.to_string())
-                .text_align(TextAlign::MidCenter)
-                .text_style(TextStyle::new().font_size(style.font_size.round().max(1.0) as u32).color(style.color)),
+            Text::new(text.to_string()).text_align(TextAlign::MidCenter).text_style(
+                TextStyle::new()
+                    .font_size(style.font_size.round().max(1.0) as u32)
+                    .color(style.color),
+            ),
         )
         .boxed()
 }
@@ -225,8 +227,10 @@ fn caption_box(text: &str, style: &CaptionStyle) -> AnyWidget {
 impl Widget for Captions {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let created_at = self.created_at;
-        StatefulElement::new_with_name::<Self, CaptionsState>(self, ctx, "Captions", None).0.boxed()
-        .created_at(created_at)
+        StatefulElement::new_with_name::<Self, CaptionsState>(self, ctx, "Captions", None)
+            .0
+            .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

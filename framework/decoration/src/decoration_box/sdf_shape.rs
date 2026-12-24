@@ -204,7 +204,9 @@ impl Decoration for SdfShapeDecoration {
         self.frame.to.id().hash(&mut hasher);
         self.frame.mix.to_bits().hash(&mut hasher);
         let look = self.frame.look;
-        [look.softness, look.outline, look.glow].map(f32::to_bits).hash(&mut hasher);
+        [look.softness, look.outline, look.glow]
+            .map(f32::to_bits)
+            .hash(&mut hasher);
         self.fit.hash(&mut hasher);
         self.fill.hash(&mut hasher);
         self.outline_color.hash(&mut hasher);

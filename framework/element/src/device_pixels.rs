@@ -8,7 +8,11 @@
 /// The device scale to round with: `1.0` for one that is not usable.
 #[inline]
 fn usable(device_scale: f32) -> f32 {
-    if device_scale.is_finite() && device_scale > 0.0 { device_scale } else { 1.0 }
+    if device_scale.is_finite() && device_scale > 0.0 {
+        device_scale
+    } else {
+        1.0
+    }
 }
 
 /// Moves the logical `value` to the nearest whole device pixel.
@@ -58,9 +62,18 @@ mod tests {
             for step in 0..200 {
                 let value = step as f32 * 0.37 - 20.0;
                 let device = snap_to_device_pixel(value, scale) * scale;
-                assert!((device - device.round()).abs() < 1e-3, "{value} at {scale} is {device} device pixels");
-                assert!((device - value * scale).abs() <= 0.5 + 1e-3, "{value} at {scale} moved too far");
-                assert!(ceil_to_device_pixel(value, scale) >= value - 1e-4, "{value} at {scale} shrank");
+                assert!(
+                    (device - device.round()).abs() < 1e-3,
+                    "{value} at {scale} is {device} device pixels"
+                );
+                assert!(
+                    (device - value * scale).abs() <= 0.5 + 1e-3,
+                    "{value} at {scale} moved too far"
+                );
+                assert!(
+                    ceil_to_device_pixel(value, scale) >= value - 1e-4,
+                    "{value} at {scale} shrank"
+                );
             }
         }
     }

@@ -90,13 +90,7 @@ pub fn channel<T>(initial: T) -> (Sender<T>, Receiver<T>) {
         sender_gone: Cell::new(false),
         receivers: Cell::new(1),
     });
-    (
-        Sender(inner.clone()),
-        Receiver {
-            inner,
-            seen: 0,
-        },
-    )
+    (Sender(inner.clone()), Receiver { inner, seen: 0 })
 }
 
 impl<T> Sender<T> {

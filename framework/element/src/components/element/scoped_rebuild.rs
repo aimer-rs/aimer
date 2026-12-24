@@ -122,10 +122,7 @@ pub fn scoped_rebuilds_since(cursor: ScopedCursor) -> Option<Vec<ElementId>> {
 /// that no element has any more. `renamed` maps such an id to the one the root
 /// ended up with. Without this the entry reads as a root nobody can place,
 /// which is what a replacement under a genuinely new identity looks like.
-pub(crate) fn rename_scoped_rebuilds_since(
-    cursor: ScopedCursor,
-    renamed: impl Fn(ElementId) -> Option<ElementId>,
-) {
+pub(crate) fn rename_scoped_rebuilds_since(cursor: ScopedCursor, renamed: impl Fn(ElementId) -> Option<ElementId>) {
     LOG.with(|log| {
         let mut log = log.borrow_mut();
         // A cursor older than the log means every retained entry is newer.
@@ -192,9 +189,17 @@ mod tests {
         notify_subtree_changed_in_place(root);
         notify_subtree_changed_in_place(root);
 
-        assert_eq!(scoped_rebuilds_since(cursor), Some(vec![root, root]), "logged, as often as it was said");
+        assert_eq!(
+            scoped_rebuilds_since(cursor),
+            Some(vec![root, root]),
+            "logged, as often as it was said"
+        );
         assert!(has_scoped_rebuilds_since(cursor));
-        assert_eq!(generations(), before, "and nothing advanced: no element was added, dropped or replaced");
+        assert_eq!(
+            generations(),
+            before,
+            "and nothing advanced: no element was added, dropped or replaced"
+        );
     }
 
     #[test]
@@ -250,10 +255,7 @@ mod tests {
                 .find_map(|(from, to)| (from == root).then_some(to))
         });
 
-        assert_eq!(
-            scoped_rebuilds_since(cursor),
-            Some(vec![renamed_nested, after])
-        );
+        assert_eq!(scoped_rebuilds_since(cursor), Some(vec![renamed_nested, after]));
         let all = scoped_rebuilds_since(ScopedCursor(cursor.0 - 1));
         assert_eq!(all.and_then(|roots| roots.first().copied()), Some(before));
     }

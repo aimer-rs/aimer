@@ -13,9 +13,7 @@ use aimer_space::{Align, Alignment};
 use aimer_style::{FontWeight, LayoutSpacing, TextStyle};
 use aimer_text::Text;
 use aimer_widget::base::{BuildContext, Color};
-use aimer_widget::{
-    AnyElement, AnyWidget, State, StateView, StateUpdater, StatefulElement, Widget,
-};
+use aimer_widget::{AnyElement, AnyWidget, State, StateUpdater, StateView, StatefulElement, Widget};
 
 mod chrome;
 
@@ -82,7 +80,11 @@ impl TabItem {
     /// Creates an item with no icon and no label.
     #[inline]
     pub fn new() -> Self {
-        Self { label: None, icon: None, selected_color: None }
+        Self {
+            label: None,
+            icon: None,
+            selected_color: None,
+        }
     }
 
     /// Sets the text under the icon.
@@ -197,7 +199,10 @@ impl TabBar {
             chrome: BarChrome::new(),
             on_select: None,
             on_long_press: None,
-            item_size: ResolvedSize { width: 96.0, height: 56.0 },
+            item_size: ResolvedSize {
+                width: 96.0,
+                height: 56.0,
+            },
             style: AnyIndicatorStyle::default(),
             motion: motions::BOUNCY.into_any(),
             lift_motion: motions::SNAPPY.into_any(),
@@ -637,7 +642,8 @@ impl State<TabBar> for TabBarState {
     }
 
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
-        let items: Vec<AnyWidget> = this.items
+        let items: Vec<AnyWidget> = this
+            .items
             .iter()
             .enumerate()
             .map(|(index, item)| this.item(index, item))
@@ -647,7 +653,8 @@ impl State<TabBar> for TabBarState {
             Orientation::Horizontal => Row::new().children(items).boxed(),
             Orientation::Vertical => Column::new().children(items).boxed(),
         };
-        let content = this.indicator()
+        let content = this
+            .indicator()
             .controller(this.controller.clone())
             .track(this.track())
             .style(this.style.clone())
@@ -680,15 +687,17 @@ impl Widget for TabBar {
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let created_at = self.created_at;
-        StatefulElement::new_with_name::<Self, TabBarState>(self, ctx, "TabBar", None).0.boxed()
-        .created_at(created_at)
+        StatefulElement::new_with_name::<Self, TabBarState>(self, ctx, "TabBar", None)
+            .0
+            .boxed()
+            .created_at(created_at)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use aimer_widget::CreateState;
     use aimer_animation::AnimInstant;
+    use aimer_widget::CreateState;
 
     use super::*;
     use crate::track::IndicatorTrack;
@@ -698,12 +707,17 @@ mod tests {
     const BLUE: Color = Color::Rgba(0, 0, 255, 255);
 
     fn three() -> TabBar {
-        TabBar::new().item(TabItem::new()).item(TabItem::new()).item(TabItem::new())
+        TabBar::new()
+            .item(TabItem::new())
+            .item(TabItem::new())
+            .item(TabItem::new())
     }
 
     #[test]
     fn the_fade_duration_sets_the_lift_of_the_bars_own_controller() {
-        let state = three().fade_duration(Duration::from_millis(100)).create_state::<TabBarState>();
+        let state = three()
+            .fade_duration(Duration::from_millis(100))
+            .create_state::<TabBarState>();
         state.controller.set_pressed(true);
         let start = AnimInstant::now();
         state.controller.tick(start);
@@ -761,7 +775,11 @@ mod tests {
 
     #[test]
     fn with_nothing_selected_no_item_is_tinted_as_selected() {
-        let state = three().selection(None).selected_color(GREEN).inactive_color(RED).create_state::<TabBarState>();
+        let state = three()
+            .selection(None)
+            .selected_color(GREEN)
+            .inactive_color(RED)
+            .create_state::<TabBarState>();
         for index in 0..3 {
             assert_eq!(state.tint(index, &TabItem::new()), RED);
         }
@@ -780,7 +798,11 @@ mod tests {
     fn the_bars_colors_and_shadow_are_adopted_when_the_caller_changes_them() {
         let mut state = three().selected(0).create_state::<TabBarState>();
         let shadow = BoxShadow::new().blur(12.0);
-        let next = three().selected(0).bar_color(BLUE).bar_shadow(shadow).create_state::<TabBarState>();
+        let next = three()
+            .selected(0)
+            .bar_color(BLUE)
+            .bar_shadow(shadow)
+            .create_state::<TabBarState>();
         state.adopt_config_from(next);
         assert_eq!(state.bar_color, BLUE);
         assert_eq!(state.bar_shadow, Some(shadow));

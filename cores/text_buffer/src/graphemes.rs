@@ -18,7 +18,11 @@ impl TextSnapshot {
     ///
     /// Panics if `byte` is past the end or not on a character boundary.
     pub fn is_grapheme_boundary(&self, byte: usize) -> bool {
-        assert!(self.is_char_boundary(byte), "{byte} is not on a character boundary of a text of {}", self.len());
+        assert!(
+            self.is_char_boundary(byte),
+            "{byte} is not on a character boundary of a text of {}",
+            self.len()
+        );
         if byte == 0 || byte == self.len() {
             return true;
         }
@@ -91,7 +95,11 @@ impl TextSnapshot {
         while !self.is_char_boundary(byte) {
             byte -= 1;
         }
-        if self.is_grapheme_boundary(byte) { byte } else { self.prev_grapheme_boundary(byte) }
+        if self.is_grapheme_boundary(byte) {
+            byte
+        } else {
+            self.prev_grapheme_boundary(byte)
+        }
     }
 
     /// The least boundary at or after `byte`.
@@ -101,7 +109,11 @@ impl TextSnapshot {
         while !self.is_char_boundary(byte) {
             byte += 1;
         }
-        if self.is_grapheme_boundary(byte) { byte } else { self.next_grapheme_boundary(byte) }
+        if self.is_grapheme_boundary(byte) {
+            byte
+        } else {
+            self.next_grapheme_boundary(byte)
+        }
     }
 
     /// Whether the bytes either side of `byte` settle it on their own: both ASCII and not a
@@ -118,11 +130,14 @@ impl TextSnapshot {
     }
 
     fn provide_context(&self, cursor: &mut GraphemeCursor, end: usize) {
-        let (chunk, start) = self.chunk_ending_at(end).expect("the segmenter asks only for text that exists");
+        let (chunk, start) = self
+            .chunk_ending_at(end)
+            .expect("the segmenter asks only for text that exists");
         cursor.provide_context(chunk, start);
     }
 
     fn chunk_after(&self, chunk: &str, chunk_start: usize) -> (&str, usize) {
-        self.chunk_containing(chunk_start + chunk.len()).expect("the segmenter asks only for text that exists")
+        self.chunk_containing(chunk_start + chunk.len())
+            .expect("the segmenter asks only for text that exists")
     }
 }

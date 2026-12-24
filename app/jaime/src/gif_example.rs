@@ -5,14 +5,17 @@
 //! the same however long the animation is. The controller is created once in
 //! the page's state, so rebuilding the page never restarts the animation.
 
+use aimer::image::{GifController, GifLoops, Image};
 use aimer::input::button::Button;
 use aimer::style::{
     BorderSlice, BorderStyle, BoxBorder, BoxDecoration, BoxFit, FontWeight, LayoutSpacing,
     TextAlign, TextStyle, Theme, ThemeData,
 };
-use aimer::{AnyWidget, BuildContext, Column, Container, Dimension, Row, SizedBox, State, StateView, StateUpdater, StatefulWidget, Widget};
-use aimer::image::{Image, GifController, GifLoops};
 use aimer::text::Text;
+use aimer::{
+    AnyWidget, BuildContext, Column, Container, Dimension, Row, SizedBox, State, StateUpdater,
+    StateView, StatefulWidget, Widget,
+};
 
 use crate::{Assets, theme};
 
@@ -48,10 +51,14 @@ impl State<GifExample> for GifExampleState {
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
         let app_theme = ThemeData::copied(ctx);
         let updater = this.updater();
-        let playing = this.controller.is_playing();
+        let playing = this
+            .controller
+            .is_playing();
 
         let toggle = {
-            let controller = this.controller.clone();
+            let controller = this
+                .controller
+                .clone();
             control_button(
                 if playing { "Pause" } else { "Play" },
                 app_theme,
@@ -64,14 +71,18 @@ impl State<GifExample> for GifExampleState {
             )
         };
         let restart = {
-            let controller = this.controller.clone();
+            let controller = this
+                .controller
+                .clone();
             control_button("Restart", app_theme, false, move || {
                 controller.restart();
                 updater.set_state(|_| {});
             })
         };
         let jump = {
-            let controller = this.controller.clone();
+            let controller = this
+                .controller
+                .clone();
             control_button("Jump to frame 10", app_theme, false, move || {
                 controller.seek_to_frame(JUMP_FRAME);
             })
@@ -155,7 +166,11 @@ fn control_button(
         .child(
             Container::new()
                 .height(Dimension::Px(32.0))
-                .padding(LayoutSpacing::new().left(14).right(14))
+                .padding(
+                    LayoutSpacing::new()
+                        .left(14)
+                        .right(14),
+                )
                 .child(
                     Text::new(label)
                         .text_align(TextAlign::MidCenter)

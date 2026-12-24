@@ -14,5 +14,5 @@ mod scheduler;
 pub use backend::set_android_activity;
 pub use event::{NotificationEvent, NotificationHandler, PushMessage};
 pub use notification::{Notification, NotificationAction, NotificationActionId, NotificationId};
-pub use notifier::{Notifier, NotifierBuilder, NotificationError};
+pub use notifier::{NotificationError, Notifier, NotifierBuilder};
 pub use permission::{Permission, PermissionCallback};

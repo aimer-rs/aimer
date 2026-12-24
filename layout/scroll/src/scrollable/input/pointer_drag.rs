@@ -7,8 +7,8 @@ use aimer_events::pointer::PointerSource;
 use aimer_utils::AnimInstant;
 use aimer_widget::{Element, EventResult, PointerKey};
 
-use super::thumb_grab::HoldTrigger;
 use super::handle_scroll::{Flow, active_axis_changed, axis_velocity, pointer_drag_delta};
+use super::thumb_grab::HoldTrigger;
 use crate::raw_scroll::{DragMode, RawScrollableContainer};
 use crate::scrollable::constants::*;
 
@@ -30,9 +30,7 @@ impl<E: Element> RawScrollableContainer<E> {
         };
         let p = &pointer.pos;
         // Ignore moves from non-primary fingers.
-        if self.ctrl.active_touch_id.get().is_some()
-            && self.ctrl.active_touch_id.get() != Some(pointer.id)
-        {
+        if self.ctrl.active_touch_id.get().is_some() && self.ctrl.active_touch_id.get() != Some(pointer.id) {
             // info!("[scroll] MOVE REJECTED — non-primary finger active={:?} got={}",
             // self.ctrl.active_touch_id.get(), id);
             return Flow::Return(child_result);
@@ -64,11 +62,7 @@ impl<E: Element> RawScrollableContainer<E> {
             // moves within the same drag don't re-fire.
             self.ctrl.begin_scroll();
             if let Some(last) = self.ctrl.last_pointer_pos.get() {
-                let delta = pointer_drag_delta(
-                    last,
-                    *p,
-                    pending_content_drag_won,
-                );
+                let delta = pointer_drag_delta(last, *p, pending_content_drag_won);
                 let dx = delta.x;
                 let dy = delta.y;
 
@@ -78,11 +72,10 @@ impl<E: Element> RawScrollableContainer<E> {
                     DragMode::Content => axis_velocity(self.ctrl.axis, delta),
                     _ => Vec2d::ZERO,
                 };
-                if let Some((raw_velocity, sample_dt)) = self.ctrl.accumulate_drag_velocity(
-                    velocity_delta.x,
-                    velocity_delta.y,
-                    now,
-                ) {
+                if let Some((raw_velocity, sample_dt)) =
+                    self.ctrl
+                        .accumulate_drag_velocity(velocity_delta.x, velocity_delta.y, now)
+                {
                     let mut new_velocity = match mode {
                         DragMode::Content => axis_velocity(self.ctrl.axis, raw_velocity),
                         _ => Vec2d { x: 0.0, y: 0.0 },
@@ -104,14 +97,11 @@ impl<E: Element> RawScrollableContainer<E> {
                     self.ctrl.push_velocity(new_velocity, sample_dt, now);
 
                     let blend_factor = (sample_dt / DRAG_BLEND_WINDOW).min(1.0);
-                    let blend_new =
-                        (DRAG_BLEND_BASE * (1.0 - blend_factor) + blend_factor).min(1.0);
+                    let blend_new = (DRAG_BLEND_BASE * (1.0 - blend_factor) + blend_factor).min(1.0);
                     let blend_old = 1.0 - blend_new;
 
-                    new_velocity.x =
-                        old_velocity.x * blend_old + new_velocity.x * blend_new;
-                    new_velocity.y =
-                        old_velocity.y * blend_old + new_velocity.y * blend_new;
+                    new_velocity.x = old_velocity.x * blend_old + new_velocity.x * blend_new;
+                    new_velocity.y = old_velocity.y * blend_old + new_velocity.y * blend_new;
 
                     self.ctrl.pointer_velocity.set(new_velocity);
                 }
@@ -135,15 +125,11 @@ impl<E: Element> RawScrollableContainer<E> {
                     // it stays under the pointer instead of lagging it.
                     DragMode::VerticalScrollbar => {
                         let (from, anchored) = self.ctrl.bar.anchor.get();
-                        offset.y = anchored
-                            - (self.ctrl.to_device(*p).y - from)
-                                * self.ctrl.v_scroll_multiplier.get();
+                        offset.y = anchored - (self.ctrl.to_device(*p).y - from) * self.ctrl.v_scroll_multiplier.get();
                     }
                     DragMode::HorizontalScrollbar => {
                         let (from, anchored) = self.ctrl.bar.anchor.get();
-                        offset.x = anchored
-                            - (self.ctrl.to_device(*p).x - from)
-                                * self.ctrl.h_scroll_multiplier.get();
+                        offset.x = anchored - (self.ctrl.to_device(*p).x - from) * self.ctrl.h_scroll_multiplier.get();
                     }
                     _ => {}
                 }
@@ -154,11 +140,7 @@ impl<E: Element> RawScrollableContainer<E> {
                     offset = self.ctrl.clamp_offset(offset);
                 }
                 self.ctrl.set_scroll_offset(offset);
-                let moved = active_axis_changed(
-                    self.ctrl.axis,
-                    offset_before,
-                    self.ctrl.scroll_offset.get(),
-                );
+                let moved = active_axis_changed(self.ctrl.axis, offset_before, self.ctrl.scroll_offset.get());
                 if mode == DragMode::Content && !moved && !pending_content_drag_won {
                     // The inner scrollable reached a hard edge. Let
                     // the ancestor inspect this same move instead of
@@ -170,10 +152,7 @@ impl<E: Element> RawScrollableContainer<E> {
                     // The gesture is no longer this scroller's, so what it
                     // claimed while it moved is given back to whoever
                     // takes it next.
-                    aimer_widget::release_pointer(PointerKey::new(
-                        pointer.source,
-                        pointer.id,
-                    ));
+                    aimer_widget::release_pointer(PointerKey::new(pointer.source, pointer.id));
                     return Flow::Return(child_result);
                 }
                 if mode == DragMode::Content && moved {
@@ -181,10 +160,7 @@ impl<E: Element> RawScrollableContainer<E> {
                     // lets an ancestor that arbitrates touches, such as a
                     // navigator that pops on a sideways swipe, leave the
                     // gesture alone instead of inferring it.
-                    aimer_widget::claim_pointer(PointerKey::new(
-                        pointer.source,
-                        pointer.id,
-                    ));
+                    aimer_widget::claim_pointer(PointerKey::new(pointer.source, pointer.id));
                 }
                 self.ctrl.record_input_event();
             }

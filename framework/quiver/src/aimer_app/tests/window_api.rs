@@ -60,7 +60,6 @@ impl State<Parent> for ParentState {
         }
     }
 
-
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
         *this.updater.borrow_mut() = Some(this.updater());
         let closed = this.closed.clone();
@@ -186,10 +185,7 @@ fn a_window_widget_asks_for_its_window_once() {
         .collect();
 
     assert_eq!(opened.len(), 1, "one widget, one window");
-    assert_eq!(
-        opened[0].attr,
-        WindowAttr::new().title("First").inner_size(480, 320)
-    );
+    assert_eq!(opened[0].attr, WindowAttr::new().title("First").inner_size(480, 320));
 
     // Rebuilding the parent for a reason the window does not care about must
     // not ask for a second window.
@@ -210,11 +206,7 @@ fn closing_it_from_the_state_closes_the_window_once_and_does_not_tell_it_back() 
 
     // The host reports the close it was asked for.
     (open.on_closed.expect("the host is told when it closes"))();
-    assert_eq!(
-        page.closed.get(),
-        0,
-        "the widget was told about a close it asked for"
-    );
+    assert_eq!(page.closed.get(), 0, "the widget was told about a close it asked for");
 }
 
 #[test]
@@ -271,9 +263,7 @@ fn a_new_size_resizes_the_window_once() {
 }
 
 /// The marker the provider put in a map of inherited states, if it is there.
-fn marker_in(
-    states: &Rc<RefCell<aimer_widget::components::context::InheritedStates>>,
-) -> Option<u32> {
+fn marker_in(states: &Rc<RefCell<aimer_widget::components::context::InheritedStates>>) -> Option<u32> {
     states
         .borrow()
         .get(&TypeId::of::<Marker>())

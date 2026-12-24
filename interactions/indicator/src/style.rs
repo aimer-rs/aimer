@@ -42,9 +42,15 @@ pub struct LayerPresentation {
 
 impl LayerPresentation {
     /// The layer shown unchanged.
-    pub const OPAQUE: Self = Self { scale: 1.0, opacity: 1.0 };
+    pub const OPAQUE: Self = Self {
+        scale: 1.0,
+        opacity: 1.0,
+    };
     /// The layer not shown.
-    pub const HIDDEN: Self = Self { scale: 1.0, opacity: 0.0 };
+    pub const HIDDEN: Self = Self {
+        scale: 1.0,
+        opacity: 0.0,
+    };
 }
 
 /// Decides how an indicator looks, at rest and lifted.

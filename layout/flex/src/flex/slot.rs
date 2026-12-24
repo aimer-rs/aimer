@@ -116,13 +116,11 @@ mod tests {
     use std::rc::Rc;
 
     use aimer_widget::base::{BuildContext, ResolvedSize};
-    use aimer_widget::{
-        AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement,
-    };
+    use aimer_widget::{AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
 
     use crate::flex::raw_flex::RawFlex;
-    use crate::flex::test_support::dummy_build_context;
     use crate::flex::slot::SlotMemo;
+    use crate::flex::test_support::dummy_build_context;
     use crate::flex::{FlexDirection, OverflowBehavior};
 
     /// A fixed length, or a share of the room, as a percentage size is.
@@ -197,7 +195,10 @@ mod tests {
     impl LayoutElement for Counted {
         fn computed_size(&self, _ctx: &BuildContext) -> ResolvedSize {
             self.0.set(self.0.get() + 1);
-            ResolvedSize { width: 30.0, height: 10.0 }
+            ResolvedSize {
+                width: 30.0,
+                height: 10.0,
+            }
         }
     }
 
@@ -241,14 +242,20 @@ mod tests {
         let measured = Rc::new(Cell::new(0));
         let child: AnyElement = Element::boxed(Counted(measured.clone()));
         let memo = SlotMemo::default();
-        let size = ResolvedSize { width: 30.0, height: 10.0 };
+        let size = ResolvedSize {
+            width: 30.0,
+            height: 10.0,
+        };
 
         for _ in 0..5 {
             memo.context(&ctx, child.as_ref(), size, false);
         }
         assert_eq!(measured.get(), 1);
 
-        let resized = ResolvedSize { width: 40.0, height: 10.0 };
+        let resized = ResolvedSize {
+            width: 40.0,
+            height: 10.0,
+        };
         let slot = memo.context(&ctx, child.as_ref(), resized, false);
         assert_eq!(measured.get(), 2);
         // It stays 30 wide in a slot 40 wide, so it is given the extent.
@@ -257,7 +264,12 @@ mod tests {
 
     #[tokio::test]
     async fn a_share_of_a_columns_width_is_taken_once() {
-        let (drawn, retained) = draw(FlexDirection::Column, OverflowBehavior::default(), Share(0.5), Fixed(10.0));
+        let (drawn, retained) = draw(
+            FlexDirection::Column,
+            OverflowBehavior::default(),
+            Share(0.5),
+            Fixed(10.0),
+        );
 
         assert_eq!(drawn.size, (400.0, 10.0));
         assert_eq!(retained, (400.0, 10.0));
@@ -284,7 +296,13 @@ mod tests {
         for direction in [FlexDirection::Column, FlexDirection::Row] {
             let (drawn, retained) = draw(direction, OverflowBehavior::default(), Fixed(30.0), Fixed(10.0));
 
-            assert_eq!(drawn, Drawn { size: (30.0, 10.0), room: (30.0, 10.0) });
+            assert_eq!(
+                drawn,
+                Drawn {
+                    size: (30.0, 10.0),
+                    room: (30.0, 10.0)
+                }
+            );
             assert_eq!(retained, (30.0, 10.0));
         }
     }

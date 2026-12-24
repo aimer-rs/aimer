@@ -21,8 +21,7 @@ impl EventElement for CapturingElement {
         self.events.set(self.events.get() + 1);
         match event {
             ElementEvent::PointerDown(pointer) if pointer.id == 7 => {
-                EventResult::consumed()
-                    .with_pointer_capture(PointerKey::new(pointer.source, 7))
+                EventResult::consumed().with_pointer_capture(PointerKey::new(pointer.source, 7))
             }
             _ => EventResult::consumed(),
         }
@@ -123,12 +122,16 @@ impl Rebuildable for EffectTreeElement {}
 #[test]
 fn dispatch_preserves_non_consuming_child_effects() {
     let element = EffectTreeElement {
-        children: vec![EffectTreeElement {
-            children: Vec::new(),
-            result: EventResult::redraw(),
-        }.boxed()],
+        children: vec![
+            EffectTreeElement {
+                children: Vec::new(),
+                result: EventResult::redraw(),
+            }
+            .boxed(),
+        ],
         result: EventResult::ignored(),
-    }.boxed();
+    }
+    .boxed();
 
     let result = dispatch_event(element.as_ref(), Vec2d { x: 5.0, y: 5.0 }, &ElementEvent::Cancel);
 
@@ -139,10 +142,7 @@ fn dispatch_preserves_non_consuming_child_effects() {
 #[test]
 fn captured_pointer_move_is_delivered_outside_element_bounds() {
     let events = Rc::new(Cell::new(0));
-    let element = CapturingElement {
-        events: Cell::new(0),
-    }
-    .boxed();
+    let element = CapturingElement { events: Cell::new(0) }.boxed();
     let mut dispatcher = EventDispatcher::new();
     let _ = dispatcher.dispatch(
         element.as_ref(),
@@ -161,10 +161,7 @@ fn captured_pointer_move_is_delivered_outside_element_bounds() {
 
 #[test]
 fn cancel_pointer_reaches_captured_element_outside_bounds() {
-    let element = CapturingElement {
-        events: Cell::new(0),
-    }
-    .boxed();
+    let element = CapturingElement { events: Cell::new(0) }.boxed();
     let mut dispatcher = EventDispatcher::new();
     let pointer = PointerKey::new(PointerSource::Touch, 7);
     let _ = dispatcher.dispatch(
@@ -178,20 +175,13 @@ fn cancel_pointer_reaches_captured_element_outside_bounds() {
         )),
     );
 
-    assert!(
-        dispatcher
-            .cancel_pointer(element.as_ref(), pointer)
-            .is_consumed()
-    );
+    assert!(dispatcher.cancel_pointer(element.as_ref(), pointer).is_consumed());
     assert_eq!(dispatcher.capture_count(), 0);
 }
 
 #[test]
 fn cancel_pointer_without_capture_is_ignored() {
-    let element = CapturingElement {
-        events: Cell::new(0),
-    }
-    .boxed();
+    let element = CapturingElement { events: Cell::new(0) }.boxed();
     let mut dispatcher = EventDispatcher::new();
 
     assert_eq!(
@@ -202,10 +192,7 @@ fn cancel_pointer_without_capture_is_ignored() {
 
 #[test]
 fn cancel_pointer_is_not_delivered_twice_to_captured_target() {
-    let element = CapturingElement {
-        events: Cell::new(0),
-    }
-    .boxed();
+    let element = CapturingElement { events: Cell::new(0) }.boxed();
     let mut dispatcher = EventDispatcher::new();
     let pointer = PointerKey::new(PointerSource::Touch, 7);
     let _ = dispatcher.dispatch(
@@ -219,11 +206,7 @@ fn cancel_pointer_is_not_delivered_twice_to_captured_target() {
         )),
     );
 
-    assert!(
-        dispatcher
-            .cancel_pointer(element.as_ref(), pointer)
-            .is_consumed()
-    );
+    assert!(dispatcher.cancel_pointer(element.as_ref(), pointer).is_consumed());
     assert_eq!(
         dispatcher.cancel_pointer(element.as_ref(), pointer),
         EventResult::ignored()
@@ -287,16 +270,11 @@ impl VisitorElement for IndexedHitTestBoundaryRoot {
         }
     }
 
-
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         self.visit_children(visitor);
     }
 
-    fn hit_test_children_at<'a>(
-        &'a self,
-        pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         let selected_child = if pos.x >= 5.0 {
             self.alternate_child.unwrap_or(self.selected_child)
         } else {
@@ -417,7 +395,10 @@ fn indexed_hit_test_boundary_filters_positions_but_not_broadcasts() {
     assert_eq!(*hits.borrow(), [3, 1]);
 
     hits.borrow_mut().clear();
-    assert_eq!(broadcast_event(root.as_ref(), &ElementEvent::Cancel), EventResult::ignored());
+    assert_eq!(
+        broadcast_event(root.as_ref(), &ElementEvent::Cancel),
+        EventResult::ignored()
+    );
     assert_eq!(*hits.borrow(), [2, 3, 1]);
 }
 
@@ -493,10 +474,7 @@ fn indexed_hit_test_boundary_rechecks_pointer_moves_instead_of_replaying_a_stale
     let mut dispatcher = EventDispatcher::new();
 
     for pos in [Vec2d { x: 1.0, y: 1.0 }, Vec2d { x: 10.0, y: 1.0 }] {
-        let event = ElementEvent::PointerMove(PointerInfo::mouse(
-            pos,
-            PointerButton::Primary,
-        ));
+        let event = ElementEvent::PointerMove(PointerInfo::mouse(pos, PointerButton::Primary));
         let _ = dispatcher.dispatch(root.as_ref(), pos, &event);
     }
 
@@ -545,10 +523,7 @@ impl Rebuildable for DynamicBoundsTarget {}
 #[test]
 fn event_tree_keeps_dynamic_bounds_as_candidates_but_checks_live_bounds() {
     let visits = Rc::new(Cell::new(0));
-    let root = DynamicBoundsTarget {
-        visits: visits.clone(),
-    }
-    .boxed();
+    let root = DynamicBoundsTarget { visits: visits.clone() }.boxed();
     let mut dispatcher = EventDispatcher::new();
     dispatcher.synchronize_paths(root.as_ref());
 
@@ -568,10 +543,7 @@ fn event_tree_keeps_dynamic_bounds_as_candidates_but_checks_live_bounds() {
 #[test]
 fn indexed_bounds_rebuild_after_layout_invalidation() {
     let target_events = Rc::new(Cell::new(0));
-    let bounds = Rc::new(Cell::new(Some((
-        Vec2d { x: 0.0, y: 0.0 },
-        Vec2d { x: 10.0, y: 10.0 },
-    ))));
+    let bounds = Rc::new(Cell::new(Some((Vec2d { x: 0.0, y: 0.0 }, Vec2d { x: 10.0, y: 10.0 }))));
     let target = TreeElement {
         children: Vec::new(),
         events: target_events.clone(),
@@ -593,19 +565,28 @@ fn indexed_bounds_rebuild_after_layout_invalidation() {
         id: 2,
     };
 
-    assert!(dispatcher.dispatch(root.as_ref(), Vec2d { x: 5.0, y: 5.0 }, &event).is_consumed());
-    bounds.set(Some((
-        Vec2d { x: 40.0, y: 40.0 },
-        Vec2d { x: 50.0, y: 50.0 },
-    )));
+    assert!(
+        dispatcher
+            .dispatch(root.as_ref(), Vec2d { x: 5.0, y: 5.0 }, &event)
+            .is_consumed()
+    );
+    bounds.set(Some((Vec2d { x: 40.0, y: 40.0 }, Vec2d { x: 50.0, y: 50.0 })));
     advance_layout_invalidation_generation();
-    assert!(!dispatcher.dispatch(root.as_ref(), Vec2d { x: 5.0, y: 5.0 }, &event).is_consumed());
+    assert!(
+        !dispatcher
+            .dispatch(root.as_ref(), Vec2d { x: 5.0, y: 5.0 }, &event)
+            .is_consumed()
+    );
     let moved_event = ElementEvent::DragOver {
         pos: Vec2d { x: 45.0, y: 45.0 },
         source: PointerSource::Touch,
         id: 2,
     };
-    assert!(dispatcher.dispatch(root.as_ref(), Vec2d { x: 45.0, y: 45.0 }, &moved_event).is_consumed());
+    assert!(
+        dispatcher
+            .dispatch(root.as_ref(), Vec2d { x: 45.0, y: 45.0 }, &moved_event)
+            .is_consumed()
+    );
     assert_eq!(target_events.get(), 2);
 }
 
@@ -696,7 +677,11 @@ fn indexed_event_tree_rebuilds_after_a_subtree_replacement() {
         id: 3,
     };
 
-    assert!(dispatcher.dispatch(root.as_ref(), Vec2d { x: 5.0, y: 5.0 }, &event).is_consumed());
+    assert!(
+        dispatcher
+            .dispatch(root.as_ref(), Vec2d { x: 5.0, y: 5.0 }, &event)
+            .is_consumed()
+    );
     root.as_ref()
         .option_any()
         .expect("switching root remains downcastable")
@@ -706,7 +691,11 @@ fn indexed_event_tree_rebuilds_after_a_subtree_replacement() {
         .set(true);
     advance_element_tree_generation();
 
-    assert!(dispatcher.dispatch(root.as_ref(), Vec2d { x: 5.0, y: 5.0 }, &event).is_consumed());
+    assert!(
+        dispatcher
+            .dispatch(root.as_ref(), Vec2d { x: 5.0, y: 5.0 }, &event)
+            .is_consumed()
+    );
     assert_eq!(first_events.get(), 1);
     assert_eq!(next_events.get(), 1);
 }
@@ -719,14 +708,9 @@ struct SwitchingEventRoot {
 
 impl VisitorElement for SwitchingEventRoot {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
-        let child = if self.use_next.get() {
-            &self.next
-        } else {
-            &self.first
-        };
+        let child = if self.use_next.get() { &self.next } else { &self.first };
         visitor(child.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         self.visit_children(visitor);

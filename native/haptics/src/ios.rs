@@ -9,16 +9,15 @@ use objc2::{AnyThread, MainThreadMarker, MainThreadOnly};
 use objc2_core_haptics::{
     CHHapticDeviceCapability, CHHapticEngine, CHHapticEventParameterIDHapticIntensity,
     CHHapticEventParameterIDHapticSharpness, CHHapticEventType, CHHapticEventTypeHapticContinuous,
-    CHHapticEventTypeHapticTransient, CHHapticPattern, CHHapticPatternKeyEvent,
-    CHHapticPatternKeyEventDuration, CHHapticPatternKeyEventParameters,
-    CHHapticPatternKeyEventType, CHHapticPatternKeyParameterID, CHHapticPatternKeyParameterValue,
-    CHHapticPatternKeyPattern, CHHapticPatternKeyTime, CHHapticPatternKeyVersion,
+    CHHapticEventTypeHapticTransient, CHHapticPattern, CHHapticPatternKeyEvent, CHHapticPatternKeyEventDuration,
+    CHHapticPatternKeyEventParameters, CHHapticPatternKeyEventType, CHHapticPatternKeyParameterID,
+    CHHapticPatternKeyParameterValue, CHHapticPatternKeyPattern, CHHapticPatternKeyTime, CHHapticPatternKeyVersion,
     CHHapticPatternPlayer, CHHapticTimeImmediate,
 };
 use objc2_foundation::{NSError, NSMutableArray, NSMutableDictionary, NSNumber, NSString};
 use objc2_ui_kit::{
-    UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UINotificationFeedbackGenerator,
-    UINotificationFeedbackType, UISelectionFeedbackGenerator,
+    UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UINotificationFeedbackGenerator, UINotificationFeedbackType,
+    UISelectionFeedbackGenerator,
 };
 use std::cell::RefCell;
 
@@ -83,10 +82,7 @@ fn with_impact_generator(style: ImpactStyle, f: impl FnOnce(&UIImpactFeedbackGen
             // framework surfaces haptics as a free function — so the view-less
             // initialiser stays the correct call.
             #[allow(deprecated)]
-            UIImpactFeedbackGenerator::initWithStyle(
-                UIImpactFeedbackGenerator::alloc(mtm),
-                style.into(),
-            )
+            UIImpactFeedbackGenerator::initWithStyle(UIImpactFeedbackGenerator::alloc(mtm), style.into())
         });
         f(generator);
     });
@@ -146,10 +142,7 @@ type AhapDict = NSMutableDictionary<NSString, AnyObject>;
 fn parameter_dict(id: &NSString, value: f32) -> Retained<AhapDict> {
     let dict = AhapDict::new();
     dict.insert(unsafe { CHHapticPatternKeyParameterID }, id);
-    dict.insert(
-        unsafe { CHHapticPatternKeyParameterValue },
-        &*NSNumber::new_f32(value),
-    );
+    dict.insert(unsafe { CHHapticPatternKeyParameterValue }, &*NSNumber::new_f32(value));
     dict
 }
 
@@ -173,10 +166,7 @@ fn event_dict(event: &HapticEvent) -> Retained<AhapDict> {
 
     let inner = AhapDict::new();
     inner.insert(unsafe { CHHapticPatternKeyEventType }, event_type);
-    inner.insert(
-        unsafe { CHHapticPatternKeyTime },
-        &*NSNumber::new_f64(event.time),
-    );
+    inner.insert(unsafe { CHHapticPatternKeyTime }, &*NSNumber::new_f64(event.time));
     if let Some(duration) = event.duration {
         inner.insert(
             unsafe { CHHapticPatternKeyEventDuration },
@@ -309,14 +299,13 @@ impl Session {
             }
 
             let dict = ahap_dict(pattern);
-            let chpattern =
-                match CHHapticPattern::initWithDictionary_error(CHHapticPattern::alloc(), &dict) {
-                    Ok(chpattern) => chpattern,
-                    Err(error) => {
-                        report("CHHapticPattern init", &error);
-                        return;
-                    }
-                };
+            let chpattern = match CHHapticPattern::initWithDictionary_error(CHHapticPattern::alloc(), &dict) {
+                Ok(chpattern) => chpattern,
+                Err(error) => {
+                    report("CHHapticPattern init", &error);
+                    return;
+                }
+            };
             let player = match self.engine.createPlayerWithPattern_error(&chpattern) {
                 Ok(player) => player,
                 Err(error) => {
@@ -377,10 +366,7 @@ mod tests {
         let source = include_str!("ios.rs");
         // Spelled in pieces so these needles don't match this test itself.
         let unavailable = concat!("CHHapticEngine::", "init(CHHapticEngine::alloc())");
-        let designated = concat!(
-            "CHHapticEngine::",
-            "initAndReturnError(CHHapticEngine::alloc())"
-        );
+        let designated = concat!("CHHapticEngine::", "initAndReturnError(CHHapticEngine::alloc())");
 
         assert!(
             !source.contains(unavailable),

@@ -23,12 +23,7 @@ pub struct Rect {
 impl Rect {
     #[inline(always)]
     pub fn new(x: f32, y: f32, width: f32, height: f32) -> Self {
-        Self {
-            x,
-            y,
-            width,
-            height,
-        }
+        Self { x, y, width, height }
     }
 }
 
@@ -183,6 +178,9 @@ mod tests {
         assert!(a.overlaps(&Rect::new(2.0, 2.0, 3.0, 3.0)), "nested");
         assert!(Rect::new(2.0, 2.0, 3.0, 3.0).overlaps(&a), "containing");
         assert!(a.overlaps(&Rect::new(9.0, 9.0, 5.0, 5.0)), "a corner inside");
-        assert!(Rect::new(0.0, 4.0, 10.0, 2.0).overlaps(&Rect::new(4.0, 0.0, 2.0, 10.0)), "a cross");
+        assert!(
+            Rect::new(0.0, 4.0, 10.0, 2.0).overlaps(&Rect::new(4.0, 0.0, 2.0, 10.0)),
+            "a cross"
+        );
     }
 }

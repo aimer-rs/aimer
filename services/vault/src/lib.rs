@@ -73,14 +73,14 @@ mod vault;
 ))]
 mod lane;
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
-mod keychain;
 #[cfg(target_os = "windows")]
 mod credential_manager;
-#[cfg(target_os = "linux")]
-mod secret_service;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+mod keychain;
 #[cfg(target_os = "android")]
 mod keystore;
+#[cfg(target_os = "linux")]
+mod secret_service;
 #[cfg(not(any(
     target_os = "macos",
     target_os = "ios",
@@ -97,14 +97,14 @@ pub use crate::memory::MemoryVault;
 pub use crate::secret::SecretBytes;
 pub use crate::vault::{Vault, VaultFuture};
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
-pub use crate::keychain::KeychainVault;
 #[cfg(target_os = "windows")]
 pub use crate::credential_manager::CredentialManagerVault;
-#[cfg(target_os = "linux")]
-pub use crate::secret_service::SecretServiceVault;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub use crate::keychain::KeychainVault;
 #[cfg(target_os = "android")]
 pub use crate::keystore::KeystoreVault;
+#[cfg(target_os = "linux")]
+pub use crate::secret_service::SecretServiceVault;
 #[cfg(not(any(
     target_os = "macos",
     target_os = "ios",

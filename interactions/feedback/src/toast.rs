@@ -7,8 +7,8 @@ use aimer_widget::{AnyElement, Widget};
 
 use super::clock::Clock;
 use super::overlay::{
-    Announcement, AnnouncementPriority, Announcer, DismissReason, OverlayHost, OverlayId,
-    OverlayKind, OverlayModality, OverlayRequest,
+    Announcement, AnnouncementPriority, Announcer, DismissReason, OverlayHost, OverlayId, OverlayKind, OverlayModality,
+    OverlayRequest,
 };
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(4);
@@ -332,9 +332,7 @@ impl<C: Clock> ToastQueue<C> {
     /// Returns the active toast identifier and overlay handle.
     #[inline]
     pub fn active_handles(&self) -> Option<(ToastId, OverlayId)> {
-        self.active
-            .as_ref()
-            .map(|active| (active.id, active.overlay_id))
+        self.active.as_ref().map(|active| (active.id, active.overlay_id))
     }
 
     /// Returns the number of pending toasts, excluding the active toast.
@@ -346,9 +344,7 @@ impl<C: Clock> ToastQueue<C> {
     /// Returns whether the active toast lifetime is paused.
     #[inline]
     pub fn is_paused(&self) -> bool {
-        self.active
-            .as_ref()
-            .is_some_and(|active| active.paused_at.is_some())
+        self.active.as_ref().is_some_and(|active| active.paused_at.is_some())
     }
 
     /// Returns remaining active time, or `None` for no active/persistent toasts.
@@ -360,19 +356,11 @@ impl<C: Clock> ToastQueue<C> {
     }
 
     /// Presents the next toast, updates a replacement, or expires the active toast.
-    pub fn pump<H: OverlayHost>(
-        &mut self,
-        host: &mut H,
-        announcer: Option<&mut dyn Announcer>,
-    ) -> ToastQueueEvent {
+    pub fn pump<H: OverlayHost>(&mut self, host: &mut H, announcer: Option<&mut dyn Announcer>) -> ToastQueueEvent {
         let mut announcer = announcer;
         let now = self.clock.now();
 
-        if self
-            .active
-            .as_ref()
-            .is_some_and(|active| active.needs_update)
-        {
+        if self.active.as_ref().is_some_and(|active| active.needs_update) {
             let (id, overlay_id, replacement) = {
                 let active = self.active.as_ref().expect("active update checked above");
                 let Some(replacement) = active.replacement.as_ref() else {
@@ -404,11 +392,7 @@ impl<C: Clock> ToastQueue<C> {
             return ToastQueueEvent::Updated(id);
         }
 
-        if self
-            .active
-            .as_ref()
-            .is_some_and(|active| active.expired(now))
-        {
+        if self.active.as_ref().is_some_and(|active| active.expired(now)) {
             let Some(active) = self.active.as_ref() else {
                 return ToastQueueEvent::Idle;
             };
@@ -487,11 +471,7 @@ impl<C: Clock> ToastQueue<C> {
     }
 
     /// Activates the current toast action when its key matches.
-    pub fn activate_action<H: OverlayHost>(
-        &mut self,
-        host: &mut H,
-        key: &str,
-    ) -> Option<ToastAction> {
+    pub fn activate_action<H: OverlayHost>(&mut self, host: &mut H, key: &str) -> Option<ToastAction> {
         let action = self
             .active
             .as_ref()

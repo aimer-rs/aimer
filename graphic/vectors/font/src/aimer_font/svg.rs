@@ -6,8 +6,8 @@
 //! strokes, filters, masks, animations, and other effects remain on the
 //! compatibility path until their rendering contract is implemented here.
 
-use std::cmp::Ordering;
 use aimer_alloc::HashMap;
+use std::cmp::Ordering;
 use std::sync::{Arc, Mutex};
 
 use crate::svg::{SvgElementKind, SvgFillRule, SvgPathCommand, SvgTransform, parse_svg};
@@ -72,11 +72,7 @@ pub(crate) fn parse(face: &SfntFace<'_>) -> Result<Option<SvgTables>, SfntError>
 }
 
 impl SvgTables {
-    pub(crate) fn glyph(
-        &self,
-        face: &SfntFace<'_>,
-        glyph_id: u16,
-    ) -> Result<Option<Arc<SvgGlyph>>, SfntError> {
+    pub(crate) fn glyph(&self, face: &SfntFace<'_>, glyph_id: u16) -> Result<Option<Arc<SvgGlyph>>, SfntError> {
         if let Ok(cache) = self.glyph_cache.lock()
             && let Some(glyph) = cache.get(&glyph_id)
         {
@@ -86,9 +82,7 @@ impl SvgTables {
         let parsed = self
             .entry_for(glyph_id)
             .map(|entry| {
-                let table = face
-                    .table(*b"SVG ")
-                    .ok_or(SfntError::MissingTable(SVG_TAG))?;
+                let table = face.table(*b"SVG ").ok_or(SfntError::MissingTable(SVG_TAG))?;
                 let document = table
                     .get(entry.document_start..entry.document_end)
                     .ok_or(SfntError::MalformedTable(SVG_TAG))?;
@@ -147,10 +141,7 @@ fn parse_index(table: &[u8], metrics: FontMetrics) -> Result<Vec<SvgDocumentEntr
     let mut previous_end = None;
     let mut document_bytes = 0_usize;
     for index in 0..index_count {
-        let record_start = checked_add(
-            records_start,
-            checked_mul(index, SVG_DOCUMENT_INDEX_ENTRY_SIZE)?,
-        )?;
+        let record_start = checked_add(records_start, checked_mul(index, SVG_DOCUMENT_INDEX_ENTRY_SIZE)?)?;
         let start_glyph_id = reader.u16(record_start)?;
         let end_glyph_id = reader.u16(checked_add(record_start, 2)?)?;
         if start_glyph_id > end_glyph_id
@@ -159,10 +150,10 @@ fn parse_index(table: &[u8], metrics: FontMetrics) -> Result<Vec<SvgDocumentEntr
         {
             return Err(SfntError::MalformedTable(SVG_TAG));
         }
-        let document_start = usize::try_from(reader.u32(checked_add(record_start, 4)?)?)
-            .map_err(|_| SfntError::ArithmeticOverflow)?;
-        let document_length = usize::try_from(reader.u32(checked_add(record_start, 8)?)?)
-            .map_err(|_| SfntError::ArithmeticOverflow)?;
+        let document_start =
+            usize::try_from(reader.u32(checked_add(record_start, 4)?)?).map_err(|_| SfntError::ArithmeticOverflow)?;
+        let document_length =
+            usize::try_from(reader.u32(checked_add(record_start, 8)?)?).map_err(|_| SfntError::ArithmeticOverflow)?;
         if document_length == 0 || document_length > MAX_SVG_DOCUMENT_BYTES {
             return Err(SfntError::MalformedTable(SVG_TAG));
         }
@@ -194,8 +185,7 @@ fn parse_index(table: &[u8], metrics: FontMetrics) -> Result<Vec<SvgDocumentEntr
 }
 
 fn parse_document(bytes: &[u8], _units_per_em: u16) -> Option<SvgGlyph> {
-    if bytes.is_empty() || bytes.len() > MAX_SVG_DOCUMENT_BYTES || bytes.starts_with(&[0x1f, 0x8b])
-    {
+    if bytes.is_empty() || bytes.len() > MAX_SVG_DOCUMENT_BYTES || bytes.starts_with(&[0x1f, 0x8b]) {
         return None;
     }
     let scene = parse_svg(bytes).ok()?;
@@ -217,12 +207,7 @@ fn parse_document(bytes: &[u8], _units_per_em: u16) -> Option<SvgGlyph> {
         }
         let geometry = scene.geometry(node)?;
         let mut commands = Vec::with_capacity(geometry.commands.len());
-        let mut bounds = [
-            f32::INFINITY,
-            f32::INFINITY,
-            f32::NEG_INFINITY,
-            f32::NEG_INFINITY,
-        ];
+        let mut bounds = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
         for command in geometry.commands.iter().copied() {
             let command = map_command(command, node.transform)?;
             include_command_bounds(command, &mut bounds);
@@ -235,10 +220,7 @@ fn parse_document(bytes: &[u8], _units_per_em: u16) -> Option<SvgGlyph> {
         if paths.len() >= MAX_SVG_PATHS {
             return None;
         }
-        if !bounds.iter().all(|value| value.is_finite())
-            || bounds[0] > bounds[2]
-            || bounds[1] > bounds[3]
-        {
+        if !bounds.iter().all(|value| value.is_finite()) || bounds[0] > bounds[2] || bounds[1] > bounds[3] {
             return None;
         }
         paths.push(SvgPath {
@@ -257,22 +239,14 @@ fn parse_document(bytes: &[u8], _units_per_em: u16) -> Option<SvgGlyph> {
         return None;
     }
 
-    let mut bounds = [
-        f32::INFINITY,
-        f32::INFINITY,
-        f32::NEG_INFINITY,
-        f32::NEG_INFINITY,
-    ];
+    let mut bounds = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
     for path in &paths {
         bounds[0] = bounds[0].min(path.bounds[0]);
         bounds[1] = bounds[1].min(path.bounds[1]);
         bounds[2] = bounds[2].max(path.bounds[2]);
         bounds[3] = bounds[3].max(path.bounds[3]);
     }
-    if !bounds.iter().all(|value| value.is_finite())
-        || bounds[0] > bounds[2]
-        || bounds[1] > bounds[3]
-    {
+    if !bounds.iter().all(|value| value.is_finite()) || bounds[0] > bounds[2] || bounds[1] > bounds[3] {
         return None;
     }
     Some(SvgGlyph {
@@ -405,10 +379,8 @@ mod tests {
         table[index_start..index_start + 2].copy_from_slice(&1_u16.to_be_bytes());
         table[index_start + 2..index_start + 4].copy_from_slice(&start_glyph_id.to_be_bytes());
         table[index_start + 4..index_start + 6].copy_from_slice(&start_glyph_id.to_be_bytes());
-        table[index_start + 6..index_start + 10]
-            .copy_from_slice(&(document_start as u32).to_be_bytes());
-        table[index_start + 10..index_start + 14]
-            .copy_from_slice(&(document.len() as u32).to_be_bytes());
+        table[index_start + 6..index_start + 10].copy_from_slice(&(document_start as u32).to_be_bytes());
+        table[index_start + 10..index_start + 14].copy_from_slice(&(document.len() as u32).to_be_bytes());
         table[document_start..].copy_from_slice(document);
         table
     }

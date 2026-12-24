@@ -14,13 +14,12 @@ mod trait_impl;
 mod video_tests;
 
 pub use pipeline::{
-    WebGl2BindGroup, WebGl2BindGroupLayout, WebGl2Buffer, WebGl2CommandEncoder,
-    WebGl2PipelineLayout, WebGl2RenderPass, WebGl2RenderPipeline, WebGl2Sampler,
-    WebGl2ShaderModule, WebGl2Texture, WebGl2TextureFormat, WebGl2TextureView,
+    WebGl2BindGroup, WebGl2BindGroupLayout, WebGl2Buffer, WebGl2CommandEncoder, WebGl2PipelineLayout, WebGl2RenderPass,
+    WebGl2RenderPipeline, WebGl2Sampler, WebGl2ShaderModule, WebGl2Texture, WebGl2TextureFormat, WebGl2TextureView,
 };
 
-use std::cell::{Cell, RefCell};
 use aimer_alloc::HashMap;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use wasm_bindgen::{JsCast, JsValue};
@@ -85,30 +84,16 @@ impl WebGl2Backend {
         let context = canvas
             .get_context("webgl2")
             .map_err(|error| WebGl2Error::new("get WebGL2 context", js_error(error)))?
-            .ok_or_else(|| {
-                WebGl2Error::new("get WebGL2 context", "browser returned no WebGL2 context")
-            })?
+            .ok_or_else(|| WebGl2Error::new("get WebGL2 context", "browser returned no WebGL2 context"))?
             .dyn_into::<WebGl2RenderingContext>()
             .map_err(|error| WebGl2Error::new("cast WebGL2 context", js_error(error.into())))?;
 
-        let max_texture_dimension_2d =
-            parameter_u32(&context, WebGl2RenderingContext::MAX_TEXTURE_SIZE, 2048);
-        let min_uniform_buffer_offset_alignment = parameter_u32(
-            &context,
-            WebGl2RenderingContext::UNIFORM_BUFFER_OFFSET_ALIGNMENT,
-            256,
-        );
+        let max_texture_dimension_2d = parameter_u32(&context, WebGl2RenderingContext::MAX_TEXTURE_SIZE, 2048);
+        let min_uniform_buffer_offset_alignment =
+            parameter_u32(&context, WebGl2RenderingContext::UNIFORM_BUFFER_OFFSET_ALIGNMENT, 256);
         let shared = Rc::new(WebGl2Shared {
-            max_texture_units: parameter_u32(
-                &context,
-                WebGl2RenderingContext::MAX_COMBINED_TEXTURE_IMAGE_UNITS,
-                32,
-            ),
-            max_vertex_attributes: parameter_u32(
-                &context,
-                WebGl2RenderingContext::MAX_VERTEX_ATTRIBS,
-                16,
-            ),
+            max_texture_units: parameter_u32(&context, WebGl2RenderingContext::MAX_COMBINED_TEXTURE_IMAGE_UNITS, 32),
+            max_vertex_attributes: parameter_u32(&context, WebGl2RenderingContext::MAX_VERTEX_ATTRIBS, 16),
             max_uniform_buffer_bindings: parameter_u32(
                 &context,
                 WebGl2RenderingContext::MAX_UNIFORM_BUFFER_BINDINGS,
@@ -157,13 +142,7 @@ impl WebGl2Backend {
     /// back to the CPU. Returns `None` when `id` names no video element, the
     /// picture has no size yet, or the browser refuses the copy (a video the
     /// page may not read, for example one from another origin without CORS).
-    pub(crate) fn import_video(
-        &self,
-        id: u32,
-        serial: u64,
-        width: u32,
-        height: u32,
-    ) -> Option<WebGl2TextureView> {
+    pub(crate) fn import_video(&self, id: u32, serial: u64, width: u32, height: u32) -> Option<WebGl2TextureView> {
         use crate::backend::{GpuBackend, TextureDescriptor, TextureDimension, TextureUsage};
 
         if width == 0 || height == 0 {
@@ -189,7 +168,14 @@ impl WebGl2Backend {
                 usage: vec![TextureUsage::TextureBinding, TextureUsage::CopyDst],
             });
             // A new texture holds nothing yet, whatever `serial` says.
-            videos.insert(id, VideoTexture { texture, size, serial: u64::MAX });
+            videos.insert(
+                id,
+                VideoTexture {
+                    texture,
+                    size,
+                    serial: u64::MAX,
+                },
+            );
         }
         let video = videos.get_mut(&id)?;
         if video.serial != serial {
@@ -197,18 +183,17 @@ impl WebGl2Backend {
             gl.bind_texture(video.texture.0.target, Some(&video.texture.0.object));
             gl.pixel_storei(WebGl2RenderingContext::UNPACK_FLIP_Y_WEBGL, 0);
             gl.pixel_storei(WebGl2RenderingContext::UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
-            let copied = gl
-                .tex_sub_image_2d_with_i32_and_i32_and_u32_and_type_and_html_video_element(
-                    video.texture.0.target,
-                    0,
-                    0,
-                    0,
-                    width as i32,
-                    height as i32,
-                    WebGl2RenderingContext::RGBA,
-                    WebGl2RenderingContext::UNSIGNED_BYTE,
-                    &element,
-                );
+            let copied = gl.tex_sub_image_2d_with_i32_and_i32_and_u32_and_type_and_html_video_element(
+                video.texture.0.target,
+                0,
+                0,
+                0,
+                width as i32,
+                height as i32,
+                WebGl2RenderingContext::RGBA,
+                WebGl2RenderingContext::UNSIGNED_BYTE,
+                &element,
+            );
             gl.bind_texture(video.texture.0.target, None);
             if copied.is_err() {
                 return None;
@@ -222,18 +207,14 @@ impl WebGl2Backend {
 impl WebGl2Shared {
     pub(crate) fn allocate_id(&self) -> u32 {
         let id = self.next_id.get();
-        self.next_id
-            .set(id.checked_add(1).expect("WebGL resource id overflow"));
+        self.next_id.set(id.checked_add(1).expect("WebGL resource id overflow"));
         id
     }
 
     pub(crate) fn invalidate_framebuffers_for(&self, texture: u32) {
         let mut cache = self.framebuffer_cache.borrow_mut();
         cache.retain(|key, framebuffer| {
-            let keep = !key
-                .attachments
-                .iter()
-                .any(|attachment| attachment.1 == texture);
+            let keep = !key.attachments.iter().any(|attachment| attachment.1 == texture);
             if !keep {
                 self.gl.delete_framebuffer(Some(framebuffer));
             }

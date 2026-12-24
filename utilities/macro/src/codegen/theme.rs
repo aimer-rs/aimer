@@ -29,10 +29,7 @@ pub(crate) fn style_path() -> syn::Result<TokenStream> {
     }
 }
 
-pub(crate) fn generate_theme_impl(
-    input: DeriveInput,
-    style_path: TokenStream,
-) -> syn::Result<TokenStream> {
+pub(crate) fn generate_theme_impl(input: DeriveInput, style_path: TokenStream) -> syn::Result<TokenStream> {
     let fields = match &input.data {
         Data::Struct(data) => match &data.fields {
             Fields::Named(fields) => &fields.named,
@@ -57,33 +54,23 @@ pub(crate) fn generate_theme_impl(
         }
     };
 
-    let animation_impl = generate_struct_animatable_impl(
-        &input,
-        quote!(#style_path::__private),
-        EndpointPolicy::Clone,
-    )?;
+    let animation_impl =
+        generate_struct_animatable_impl(&input, quote!(#style_path::__private), EndpointPolicy::Clone)?;
     let name = &input.ident;
     let mut theme_generics = input.generics.clone();
     for field in fields {
         let ty = &field.ty;
-        theme_generics
-            .make_where_clause()
-            .predicates
-            .push(parse_quote!(
-                #ty: #style_path::__private::Animatable + ::core::clone::Clone
-            ));
+        theme_generics.make_where_clause().predicates.push(parse_quote!(
+            #ty: #style_path::__private::Animatable + ::core::clone::Clone
+        ));
     }
 
     let (_, input_ty_generics, _) = input.generics.split_for_impl();
-    theme_generics
-        .make_where_clause()
-        .predicates
-        .push(parse_quote!(
-            #name #input_ty_generics: ::core::clone::Clone + ::core::cmp::PartialEq + 'static
-        ));
+    theme_generics.make_where_clause().predicates.push(parse_quote!(
+        #name #input_ty_generics: ::core::clone::Clone + ::core::cmp::PartialEq + 'static
+    ));
 
-    let (theme_impl_generics, theme_ty_generics, theme_where_clause) =
-        theme_generics.split_for_impl();
+    let (theme_impl_generics, theme_ty_generics, theme_where_clause) = theme_generics.split_for_impl();
 
     let field_names = fields.iter().filter_map(|field| field.ident.as_ref());
 

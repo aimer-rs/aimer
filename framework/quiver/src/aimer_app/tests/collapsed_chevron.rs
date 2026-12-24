@@ -34,17 +34,12 @@ impl Widget for Section {
                         };
                         aimer_collapsible::CollapsibleList::new()
                             .animation_millis(120)
-                            .header(
-                                aimer_collapsible::ListHeader::new()
-                                    .child(aimer_text::Text::new(title.clone())),
-                            )
+                            .header(aimer_collapsible::ListHeader::new().child(aimer_text::Text::new(title.clone())))
                             .body(
                                 aimer_collapsible::ListBody::new().child(
                                     Column::new().children(
                                         (0..rows)
-                                            .map(|_| {
-                                                SizedBox::new().height(Dimension::Px(30.0)).boxed()
-                                            })
+                                            .map(|_| SizedBox::new().height(Dimension::Px(30.0)).boxed())
                                             .collect::<Vec<_>>(),
                                     ),
                                 ),
@@ -79,7 +74,6 @@ impl State<Screen> for ScreenState {
         }
     }
 
-
     fn adopt_config_from(&mut self, _new: Self) {}
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
@@ -95,9 +89,7 @@ impl State<Screen> for ScreenState {
             move |value| {
                 let title = title.clone();
                 aimer_container::Container::new()
-                    .padding(aimer_style::LayoutSpacing::all(
-                        ((*value * 4.0) as i32).max(0),
-                    ))
+                    .padding(aimer_style::LayoutSpacing::all(((*value * 4.0) as i32).max(0)))
                     .child(Column::new().children(vec![
                         aimer_flex::Expanded::new()
                             .child(Column::new().children(vec![
@@ -130,11 +122,7 @@ fn run_for<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, millis: u64) {
 
 /// The turn the chevron is drawn at, as the compositor holds it.
 fn chevron_turn<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Option<f32> {
-    fn walk<W: Widget + 'static>(
-        app: &HeadlessAimerApp<W>,
-        element: &dyn Element,
-        out: &mut Option<f32>,
-    ) {
+    fn walk<W: Widget + 'static>(app: &HeadlessAimerApp<W>, element: &dyn Element, out: &mut Option<f32>) {
         if element.name() == "RotationTransitionElement"
             && let Some(node) = app.app.render_node_for_element(element.id())
             && let Ok((matrix, _)) = app.app.render_tree().compositor_animation(node)
@@ -145,11 +133,7 @@ fn chevron_turn<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Option<f32> {
         element.visit_children(&mut |child| walk(app, child, out));
     }
     let mut out = None;
-    walk(
-        app,
-        app.app.widget_root.as_ref().unwrap().as_ref(),
-        &mut out,
-    );
+    walk(app, app.app.widget_root.as_ref().unwrap().as_ref(), &mut out);
     out
 }
 
@@ -170,9 +154,7 @@ fn click_at<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, x: f64, y: f64) 
 
 #[test]
 fn a_collapsed_list_keeps_its_chevron_turned_when_the_screen_rebuilds() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let updater = Rc::new(RefCell::new(None));
     let mut app = AimerApp::start_headless_with(
         Screen {
@@ -227,9 +209,7 @@ fn chevron_id<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Option<u64> {
 
 #[test]
 fn a_panel_that_animates_around_a_collapsed_list_keeps_the_chevron_turned_on_every_frame() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let updater = Rc::new(RefCell::new(None));
     let mut app = AimerApp::start_headless_with(
         Screen {

@@ -14,19 +14,28 @@ fn scene() -> (RenderTree, RenderNodeId) {
 }
 
 fn draw(tree: &RenderTree, id: RenderNodeId) -> RenderItem {
-    tree.render_all().into_iter().find_map(|op| match op {
-        RenderOp::Draw(item) if item.element == id => Some(item),
-        _ => None,
-    }).expect("the node must draw")
+    tree.render_all()
+        .into_iter()
+        .find_map(|op| match op {
+            RenderOp::Draw(item) if item.element == id => Some(item),
+            _ => None,
+        })
+        .expect("the node must draw")
 }
 
-const FULL: Rect = Rect { x: 0.0, y: 0.0, width: 100.0, height: 100.0 };
+const FULL: Rect = Rect {
+    x: 0.0,
+    y: 0.0,
+    width: 100.0,
+    height: 100.0,
+};
 
 #[test]
 fn a_clip_is_set_together_with_its_radii() {
     let (tree, child) = scene();
 
-    tree.set_clip_with_radius(child, Some(FULL), [8.0, 6.0, 4.0, 2.0]).unwrap();
+    tree.set_clip_with_radius(child, Some(FULL), [8.0, 6.0, 4.0, 2.0])
+        .unwrap();
 
     let item = draw(&tree, child);
     assert_eq!(item.clip, Some(FULL));

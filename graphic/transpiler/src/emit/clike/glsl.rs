@@ -37,7 +37,11 @@ struct StageLayout {
 }
 
 pub fn emit_glsl(p: &Program, es: bool) -> Result<GlslOutput> {
-    let mut out = GlslOutput { vertex: None, fragment: None, layout: String::new() };
+    let mut out = GlslOutput {
+        vertex: None,
+        fragment: None,
+        layout: String::new(),
+    };
     let mut layouts = Vec::new();
     for stage in [Stage::Vertex, Stage::Fragment] {
         let mut em = em_new(p, Dialect::Glsl);
@@ -64,7 +68,9 @@ fn layout_json(shader: &str, stages: &[(&str, StageLayout)]) -> String {
         let items: Vec<String> = l
             .blocks
             .iter()
-            .map(|(b, r, g, n)| format!("{{ \"block\": \"{b}\", \"resource\": \"{r}\", \"group\": {g}, \"binding\": {n} }}"))
+            .map(|(b, r, g, n)| {
+                format!("{{ \"block\": \"{b}\", \"resource\": \"{r}\", \"group\": {g}, \"binding\": {n} }}")
+            })
             .collect();
         s.push_str(&join_lines(&items));
         s.push_str("],\n    \"samplers\": [");
@@ -110,12 +116,20 @@ fn join_lines(items: &[String]) -> String {
 
 impl<'a> Emitter<'a> {
     pub(super) fn glsl_uniform_name(&self, n: &str) -> String {
-        let suffix = if self.stage == Some(Stage::Fragment) { "fs" } else { "vs" };
+        let suffix = if self.stage == Some(Stage::Fragment) {
+            "fs"
+        } else {
+            "vs"
+        };
         format!("{}_{suffix}", self.id(n))
     }
 
     fn stage_label(&self) -> &'static str {
-        if self.stage == Some(Stage::Fragment) { "fragment" } else { "vertex" }
+        if self.stage == Some(Stage::Fragment) {
+            "fragment"
+        } else {
+            "vertex"
+        }
     }
 
     /// The `sampler2D` uniform for a texture, with or without a sampler. Pairs are recorded in first-use order.
@@ -142,20 +156,32 @@ impl<'a> Emitter<'a> {
 
     /// Does the function take a texture or a sampler? GLSL writes one copy per binding instead.
     fn glsl_takes_resources(&self, it: &Item) -> bool {
-        let ItemKind::Fn { params, .. } = &it.kind else { return false };
-        params.iter().any(|p| matches!(self.g.resolve_type(&p.ty), Ok(Ty::Texture | Ty::Sampler)))
+        let ItemKind::Fn { params, .. } = &it.kind else {
+            return false;
+        };
+        params
+            .iter()
+            .any(|p| matches!(self.g.resolve_type(&p.ty), Ok(Ty::Texture | Ty::Sampler)))
     }
 
     /// A call to a function with texture or sampler parameters: request the specialised copy for these
     /// arguments and call it without them. `None` when the callee takes none.
     pub(super) fn glsl_call_spec(&mut self, name: &str, args: &[Expr]) -> Result<Option<String>> {
         let p = self.p;
-        let Some(Item { kind: ItemKind::Fn { params, .. }, .. }) =
-            p.items.iter().find(|i| matches!(&i.kind, ItemKind::Fn { name: n, .. } if n == name))
+        let Some(Item {
+            kind: ItemKind::Fn { params, .. },
+            ..
+        }) = p
+            .items
+            .iter()
+            .find(|i| matches!(&i.kind, ItemKind::Fn { name: n, .. } if n == name))
         else {
             return Ok(None);
         };
-        if !params.iter().any(|q| matches!(self.g.resolve_type(&q.ty), Ok(Ty::Texture | Ty::Sampler))) {
+        if !params
+            .iter()
+            .any(|q| matches!(self.g.resolve_type(&q.ty), Ok(Ty::Texture | Ty::Sampler)))
+        {
             return Ok(None);
         }
         let mut binds = Vec::new();
@@ -164,7 +190,10 @@ impl<'a> Emitter<'a> {
             match self.g.resolve_type(&prm.ty)? {
                 Ty::Texture | Ty::Sampler => match self.glsl_resource_of(arg) {
                     Some(r) => binds.push((prm.name.clone(), r)),
-                    None => bail!("GLSL: argument `{}` of `{name}` must be a texture or sampler global", prm.name),
+                    None => bail!(
+                        "GLSL: argument `{}` of `{name}` must be a texture or sampler global",
+                        prm.name
+                    ),
                 },
                 _ => rest.push(arg),
             }
@@ -175,7 +204,11 @@ impl<'a> Emitter<'a> {
             emitted.push_str(&self.id(r));
         }
         if !self.glsl_specs.iter().any(|s| s.emitted == emitted) {
-            self.glsl_specs.push(GlslSpec { fn_name: name.to_string(), binds, emitted: emitted.clone() });
+            self.glsl_specs.push(GlslSpec {
+                fn_name: name.to_string(),
+                binds,
+                emitted: emitted.clone(),
+            });
         }
         let t = self.emit_operands(&rest)?;
         Ok(Some(format!("{emitted}({})", t.join(", "))))
@@ -212,8 +245,16 @@ impl<'a> Emitter<'a> {
             "sample" => format!("texture({comb}, {})", t[0]),
             "sample_level" => format!("textureLod({comb}, {}, {})", t[0], t[1]),
             "load" => {
-                let coord = if tys[0] == Ty::Vec(2, Scalar::I32) { t[0].clone() } else { format!("ivec2({})", t[0]) };
-                let lod = if tys[1] == Ty::Scalar(Scalar::I32) { t[1].clone() } else { format!("int({})", t[1]) };
+                let coord = if tys[0] == Ty::Vec(2, Scalar::I32) {
+                    t[0].clone()
+                } else {
+                    format!("ivec2({})", t[0])
+                };
+                let lod = if tys[1] == Ty::Scalar(Scalar::I32) {
+                    t[1].clone()
+                } else {
+                    format!("int({})", t[1])
+                };
                 format!("texelFetch({comb}, {coord}, {lod})")
             }
             _ => format!("uvec2(textureSize({comb}, 0))"),
@@ -246,8 +287,12 @@ impl<'a> Emitter<'a> {
     }
 
     fn run_glsl(&mut self, stage: Stage) -> Result<Option<(String, StageLayout)>> {
-        let Some(entry) = self.p.entry(stage) else { return Ok(None) };
-        let ItemKind::Fn { name: entry_name, .. } = &entry.kind else { unreachable!() };
+        let Some(entry) = self.p.entry(stage) else {
+            return Ok(None);
+        };
+        let ItemKind::Fn { name: entry_name, .. } = &entry.kind else {
+            unreachable!()
+        };
         self.stage = Some(stage);
         self.locations = assign_locations(self.p, self.g)?;
         self.collect_resources()?;
@@ -273,7 +318,9 @@ impl<'a> Emitter<'a> {
 
         let mut fns = Vec::new();
         for it in self.fn_order() {
-            let ItemKind::Fn { name, .. } = &it.kind else { unreachable!() };
+            let ItemKind::Fn { name, .. } = &it.kind else {
+                unreachable!()
+            };
             if !reach.contains(name) {
                 continue;
             }
@@ -298,7 +345,9 @@ impl<'a> Emitter<'a> {
                 .expect("specialised function");
             self.glsl_alias = spec.binds.iter().cloned().collect();
             self.glsl_spec_name = Some(spec.emitted.clone());
-            let r = self.emit_fn(item).map_err(|e| e.context(format!("in fn `{}` ({})", spec.fn_name, spec.emitted)));
+            let r = self
+                .emit_fn(item)
+                .map_err(|e| e.context(format!("in fn `{}` ({})", spec.fn_name, spec.emitted)));
             self.glsl_alias.clear();
             self.glsl_spec_name = None;
             spec_fns.push(r?);
@@ -312,7 +361,11 @@ impl<'a> Emitter<'a> {
         let (io_decls, main_fn, attributes) = self.glsl_entry(entry, stage)?;
 
         let mut chunks: Vec<String> = Vec::new();
-        chunks.push(if self.es { "#version 300 es".into() } else { "#version 330 core".into() });
+        chunks.push(if self.es {
+            "#version 300 es".into()
+        } else {
+            "#version 330 core".into()
+        });
         chunks.push(format!(
             "// Generated by aimer_transpiler from `{}.aimer` ({} stage). Do not edit.",
             self.p.name,
@@ -322,15 +375,22 @@ impl<'a> Emitter<'a> {
             chunks.push("precision highp float;\nprecision highp int;\nprecision highp sampler2D;".into());
         }
         for it in self.struct_order() {
-            let ItemKind::Struct { name, fields, .. } = &it.kind else { unreachable!() };
-            let text = self.emit_struct(it, name, fields).map_err(|e| e.context(format!("struct `{name}`")))?;
+            let ItemKind::Struct { name, fields, .. } = &it.kind else {
+                unreachable!()
+            };
+            let text = self
+                .emit_struct(it, name, fields)
+                .map_err(|e| e.context(format!("struct `{name}`")))?;
             let vertex_only = it.attr("input").is_some() && stage == Stage::Fragment;
             if !self.p.external.contains(name) && !vertex_only {
                 chunks.push(text);
             }
         }
 
-        let mut layout = StageLayout { attributes, ..StageLayout::default() };
+        let mut layout = StageLayout {
+            attributes,
+            ..StageLayout::default()
+        };
         let used = self.uses.get(entry_name).cloned().unwrap_or_default();
         let mut decls = Vec::new();
         for r in &self.resources {
@@ -339,10 +399,18 @@ impl<'a> Emitter<'a> {
             }
             let ty = self.ty_text(&self.g.resources[&r.name])?;
             let block = format!("{}_block_{}", self.id(&r.name), self.stage_label());
-            decls.push(format!("layout(std140) uniform {block} {{ {ty} {}; }};", self.glsl_uniform_name(&r.name)));
+            decls.push(format!(
+                "layout(std140) uniform {block} {{ {ty} {}; }};",
+                self.glsl_uniform_name(&r.name)
+            ));
             layout.blocks.push((block, r.name.clone(), r.group, r.binding));
         }
-        let find = |n: &str| self.resources.iter().find(|r| r.name == n).map(|r| (r.name.clone(), r.group, r.binding));
+        let find = |n: &str| {
+            self.resources
+                .iter()
+                .find(|r| r.name == n)
+                .map(|r| (r.name.clone(), r.group, r.binding))
+        };
         let mut sampler_decls = Vec::new();
         for (tex, smp) in self.glsl_pairs.clone() {
             let comb = match &smp {
@@ -364,7 +432,9 @@ impl<'a> Emitter<'a> {
             chunks.push(self.emit_table(&n).map_err(|e| e.context(format!("const `{n}`")))?);
         }
         for tt in self.glsl_rem.clone() {
-            chunks.push(format!("{tt} _aimer_rem({tt} x, {tt} y) {{\n    return x - y * trunc(x / y);\n}}"));
+            chunks.push(format!(
+                "{tt} _aimer_rem({tt} x, {tt} y) {{\n    return x - y * trunc(x / y);\n}}"
+            ));
         }
         if !protos.is_empty() {
             chunks.push(protos.join("\n"));
@@ -377,7 +447,9 @@ impl<'a> Emitter<'a> {
 
     /// The `in`/`out` declarations, `main()`, and the vertex attributes of the stage.
     fn glsl_entry(&mut self, it: &Item, stage: Stage) -> Result<(Vec<String>, String, Vec<Attribute>)> {
-        let ItemKind::Fn { name, params, ret, .. } = &it.kind else { unreachable!() };
+        let ItemKind::Fn { name, params, ret, .. } = &it.kind else {
+            unreachable!()
+        };
         let mut decls = Vec::new();
         let mut attributes = Vec::new();
         let mut args = Vec::new();
@@ -385,22 +457,36 @@ impl<'a> Emitter<'a> {
         for prm in params {
             let ty = self.g.resolve_type(&prm.ty)?;
             if let Type::Builtin(b) = &prm.ty {
-                args.push(match (b.as_str(), stage) {
-                    ("vertex_index", Stage::Vertex) => "uint(gl_VertexID)",
-                    ("instance_index", Stage::Vertex) => "uint(gl_InstanceID)",
-                    ("frag_coord", Stage::Fragment) => "gl_FragCoord",
-                    _ => bail!("`@{b}` cannot be a parameter of the {} entry point", self.stage_label()),
-                }
-                .to_string());
+                args.push(
+                    match (b.as_str(), stage) {
+                        ("vertex_index", Stage::Vertex) => "uint(gl_VertexID)",
+                        ("instance_index", Stage::Vertex) => "uint(gl_InstanceID)",
+                        ("frag_coord", Stage::Fragment) => "gl_FragCoord",
+                        _ => bail!("`@{b}` cannot be a parameter of the {} entry point", self.stage_label()),
+                    }
+                    .to_string(),
+                );
                 continue;
             }
-            let Ty::Struct(s) = &ty else { bail!("entry parameter `{}` must be a struct or a builtin", prm.name) };
+            let Ty::Struct(s) = &ty else {
+                bail!("entry parameter `{}` must be a struct or a builtin", prm.name)
+            };
             let item = self.struct_item(s).expect("struct");
-            let (want, what) = if stage == Stage::Vertex { ("input", "#[input]") } else { ("varying", "#[varying]") };
+            let (want, what) = if stage == Stage::Vertex {
+                ("input", "#[input]")
+            } else {
+                ("varying", "#[varying]")
+            };
             if item.attr(want).is_none() {
-                bail!("entry parameter `{}`: struct `{s}` must be {what} in the {} stage", prm.name, self.stage_label());
+                bail!(
+                    "entry parameter `{}`: struct `{s}` must be {what} in the {} stage",
+                    prm.name,
+                    self.stage_label()
+                );
             }
-            let per_instance = item.attr("input").is_some_and(|a| format!("{:?}", a.args).contains("instance"));
+            let per_instance = item
+                .attr("input")
+                .is_some_and(|a| format!("{:?}", a.args).contains("instance"));
             let mut vals = Vec::new();
             for (f, loc) in self.g.structs[s].iter().zip(&self.locations[s]) {
                 let fty = self.g.resolve_type(&f.ty)?;
@@ -434,7 +520,9 @@ impl<'a> Emitter<'a> {
         let call = format!("{}({})", self.id(name), args.join(", "));
         match (stage, ret) {
             (Stage::Vertex, Some(r)) => {
-                let Ty::Struct(s) = self.g.resolve_type(r)? else { bail!("a vertex entry point must return a `#[varying]` struct") };
+                let Ty::Struct(s) = self.g.resolve_type(r)? else {
+                    bail!("a vertex entry point must return a `#[varying]` struct")
+                };
                 lines.push(format!("    {} _out = {call};", self.id(&s)));
                 for (f, loc) in self.g.structs[&s].iter().zip(&self.locations[&s]) {
                     let fname = self.id(&f.name);

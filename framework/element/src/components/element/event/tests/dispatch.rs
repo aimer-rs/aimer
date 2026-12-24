@@ -31,12 +31,10 @@ impl EventElement for RoutedElement {
         self.events.set(self.events.get() + 1);
         match event {
             ElementEvent::PointerDown(pointer) if self.capture_on_down => {
-                EventResult::consumed()
-                    .with_pointer_capture(PointerKey::new(pointer.source, pointer.id))
+                EventResult::consumed().with_pointer_capture(PointerKey::new(pointer.source, pointer.id))
             }
             ElementEvent::PointerMove(pointer) if self.release_on_move => {
-                EventResult::consumed()
-                    .with_pointer_release(PointerKey::new(pointer.source, pointer.id))
+                EventResult::consumed().with_pointer_release(PointerKey::new(pointer.source, pointer.id))
             }
             _ => EventResult::consumed(),
         }
@@ -111,12 +109,7 @@ impl VisitorElement for HitChainCacheRoot {
         visitor(self.child.as_ref());
     }
 
-
-    fn hit_test_children_at<'a>(
-        &'a self,
-        pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         self.hit_tests.set(self.hit_tests.get() + 1);
         if contains(self.child.as_ref(), pos) {
             visitor(self.child.as_ref());
@@ -159,7 +152,6 @@ impl VisitorElement for HitChainCacheForwarder {
         visitor(self.child.as_ref());
     }
 
-
     fn event_children<'a>(&'a self, _visitor: &mut dyn FnMut(&'a dyn Element)) {}
 }
 
@@ -174,11 +166,7 @@ impl EventElement for HitChainCacheForwarder {
         EventTreeRole::IndexedTarget
     }
 
-    fn on_event_with_context(
-        &self,
-        event: &ElementEvent,
-        context: &mut EventDispatchContext<'_, '_>,
-    ) -> EventResult {
+    fn on_event_with_context(&self, event: &ElementEvent, context: &mut EventDispatchContext<'_, '_>) -> EventResult {
         if matches!(event, ElementEvent::PointerMove(_)) {
             self.events.set(self.events.get() + 1);
         }
@@ -259,12 +247,7 @@ impl VisitorElement for HoverProbeRoot {
         }
     }
 
-
-    fn hit_test_children_at<'a>(
-        &'a self,
-        pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         for child in &self.children {
             if contains(child.as_ref(), pos) {
                 visitor(child.as_ref());
@@ -283,7 +266,6 @@ impl EventElement for HoverProbeRoot {
     fn event_tree_role(&self) -> EventTreeRole {
         EventTreeRole::IndexedHitTestBoundary
     }
-
 }
 
 impl LayoutElement for HoverProbeRoot {
@@ -315,10 +297,7 @@ fn moving_between_siblings_exits_the_previous_hover_target() {
             }
             .boxed(),
             HoverProbe {
-                bounds: (
-                    Vec2d { x: 60.0, y: 0.0 },
-                    Vec2d { x: 100.0, y: 40.0 },
-                ),
+                bounds: (Vec2d { x: 60.0, y: 0.0 }, Vec2d { x: 100.0, y: 40.0 }),
                 hovered: second_hovered.clone(),
             }
             .boxed(),
@@ -334,10 +313,7 @@ fn moving_between_siblings_exits_the_previous_hover_target() {
         let _ = dispatcher.dispatch(
             root.as_ref(),
             pos,
-            &ElementEvent::PointerMove(PointerInfo::mouse(
-                pos,
-                PointerButton::Primary,
-            )),
+            &ElementEvent::PointerMove(PointerInfo::mouse(pos, PointerButton::Primary)),
         );
     };
 
@@ -434,7 +410,11 @@ fn an_explicit_exit_releases_the_hover_whatever_its_position() {
     assert!(dispatcher.is_hovering(PointerKey::new(PointerSource::Mouse, 0)));
 
     let away = Vec2d { x: 90.0, y: 90.0 };
-    let _ = dispatcher.dispatch(root.as_ref(), away, &ElementEvent::PointerExited(PointerSource::Mouse, 0));
+    let _ = dispatcher.dispatch(
+        root.as_ref(),
+        away,
+        &ElementEvent::PointerExited(PointerSource::Mouse, 0),
+    );
 
     assert!(!hovered.get(), "the probe stayed hovered after an explicit exit");
     assert!(!dispatcher.is_hovering(PointerKey::new(PointerSource::Mouse, 0)));
@@ -472,10 +452,7 @@ fn uncaptured_pointer_moves_reuse_the_last_hit_chain() {
     let _ = dispatcher.dispatch(
         root.as_ref(),
         Vec2d { x: 6.0, y: 6.0 },
-        &ElementEvent::PointerMove(PointerInfo::mouse(
-            Vec2d { x: 6.0, y: 6.0 },
-            PointerButton::Primary,
-        )),
+        &ElementEvent::PointerMove(PointerInfo::mouse(Vec2d { x: 6.0, y: 6.0 }, PointerButton::Primary)),
     );
     let second_visits = take_routed_event_visit_count();
 
@@ -510,10 +487,7 @@ fn overlapping_hover_chain_membership_is_linear() {
         let _ = dispatcher.dispatch(
             root.as_ref(),
             pos,
-            &ElementEvent::PointerMove(PointerInfo::mouse(
-                pos,
-                PointerButton::Primary,
-            )),
+            &ElementEvent::PointerMove(PointerInfo::mouse(pos, PointerButton::Primary)),
         );
     }
 
@@ -554,10 +528,7 @@ fn cached_hit_chain_falls_back_when_the_pointer_leaves_the_chain() {
     let _ = dispatcher.dispatch(
         root.as_ref(),
         outside,
-        &ElementEvent::PointerMove(PointerInfo::mouse(
-            outside,
-            PointerButton::Primary,
-        )),
+        &ElementEvent::PointerMove(PointerInfo::mouse(outside, PointerButton::Primary)),
     );
     let outside_hit_tests = hit_tests.get();
 
@@ -631,20 +602,14 @@ fn consuming_pointer_moves_are_not_cached() {
     let _ = dispatcher.dispatch(
         root.as_ref(),
         first_pos,
-        &ElementEvent::PointerMove(PointerInfo::mouse(
-            first_pos,
-            PointerButton::Primary,
-        )),
+        &ElementEvent::PointerMove(PointerInfo::mouse(first_pos, PointerButton::Primary)),
     );
     let first_hit_tests = hit_tests.get();
 
     let _ = dispatcher.dispatch(
         root.as_ref(),
         second_pos,
-        &ElementEvent::PointerMove(PointerInfo::mouse(
-            second_pos,
-            PointerButton::Primary,
-        )),
+        &ElementEvent::PointerMove(PointerInfo::mouse(second_pos, PointerButton::Primary)),
     );
 
     assert!(hit_tests.get() > first_hit_tests);
@@ -679,21 +644,18 @@ fn cached_hit_chain_replays_a_forwarding_boundary_once() {
     let _ = dispatcher.dispatch(
         root.as_ref(),
         first_pos,
-        &ElementEvent::PointerMove(PointerInfo::mouse(
-            first_pos,
-            PointerButton::Primary,
-        )),
+        &ElementEvent::PointerMove(PointerInfo::mouse(first_pos, PointerButton::Primary)),
     );
     let first_hit_tests = hit_tests.get();
-    assert!(dispatcher.hit_chain_cache.is_some(), "the fixed indexed route is cacheable");
+    assert!(
+        dispatcher.hit_chain_cache.is_some(),
+        "the fixed indexed route is cacheable"
+    );
 
     let _ = dispatcher.dispatch(
         root.as_ref(),
         second_pos,
-        &ElementEvent::PointerMove(PointerInfo::mouse(
-            second_pos,
-            PointerButton::Primary,
-        )),
+        &ElementEvent::PointerMove(PointerInfo::mouse(second_pos, PointerButton::Primary)),
     );
 
     assert_eq!(hit_tests.get(), first_hit_tests);
@@ -726,8 +688,7 @@ impl EventElement for CapturingLeaf {
         match event {
             ElementEvent::PointerDown(pointer) => {
                 self.log.borrow_mut().push("down");
-                EventResult::consumed()
-                    .with_pointer_capture(PointerKey::new(pointer.source, pointer.id))
+                EventResult::consumed().with_pointer_capture(PointerKey::new(pointer.source, pointer.id))
             }
             ElementEvent::PointerMove(_) => {
                 self.log.borrow_mut().push("move");
@@ -735,8 +696,7 @@ impl EventElement for CapturingLeaf {
             }
             ElementEvent::PointerUp(pointer) => {
                 self.log.borrow_mut().push("up");
-                EventResult::consumed()
-                    .with_pointer_release(PointerKey::new(pointer.source, pointer.id))
+                EventResult::consumed().with_pointer_release(PointerKey::new(pointer.source, pointer.id))
             }
             ElementEvent::Cancel => {
                 self.log.borrow_mut().push("cancel");
@@ -774,7 +734,6 @@ impl VisitorElement for PassThroughForwarder {
         visitor(self.child.as_ref());
     }
 
-
     fn event_children<'a>(&'a self, _visitor: &mut dyn FnMut(&'a dyn Element)) {}
 }
 
@@ -789,11 +748,7 @@ impl EventElement for PassThroughForwarder {
         self.role
     }
 
-    fn on_event_with_context(
-        &self,
-        event: &ElementEvent,
-        context: &mut EventDispatchContext<'_, '_>,
-    ) -> EventResult {
+    fn on_event_with_context(&self, event: &ElementEvent, context: &mut EventDispatchContext<'_, '_>) -> EventResult {
         let pos = context.position();
         if self.transparent {
             context.dispatch_child_transparent(self.child.as_ref(), pos, event)
@@ -881,7 +836,6 @@ impl VisitorElement for TakesThePointerOnMove {
         visitor(self.child.as_ref());
     }
 
-
     fn event_children<'a>(&'a self, _visitor: &mut dyn FnMut(&'a dyn Element)) {}
 }
 
@@ -896,16 +850,10 @@ impl EventElement for TakesThePointerOnMove {
         EventTreeRole::IndexedHitTestBoundary
     }
 
-    fn on_event_with_context(
-        &self,
-        event: &ElementEvent,
-        context: &mut EventDispatchContext<'_, '_>,
-    ) -> EventResult {
+    fn on_event_with_context(&self, event: &ElementEvent, context: &mut EventDispatchContext<'_, '_>) -> EventResult {
         let pos = context.position();
         match event {
-            ElementEvent::PointerMove(pointer) => {
-                context.cancel_pointer(PointerKey::new(pointer.source, pointer.id))
-            }
+            ElementEvent::PointerMove(pointer) => context.cancel_pointer(PointerKey::new(pointer.source, pointer.id)),
             _ => context.dispatch_child(self.child.as_ref(), pos, event),
         }
     }
@@ -1081,12 +1029,7 @@ impl VisitorElement for ForwardOnlyHitTestElement {
         visitor(self.child.as_ref());
     }
 
-
-    fn hit_test_children_at<'a>(
-        &'a self,
-        _pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at<'a>(&'a self, _pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
 
@@ -1105,7 +1048,6 @@ impl EventElement for ForwardOnlyHitTestElement {
     fn event_tree_role(&self) -> EventTreeRole {
         EventTreeRole::IndexedHitTestBoundary
     }
-
 }
 
 impl LayoutElement for ForwardOnlyHitTestElement {}
@@ -1133,10 +1075,7 @@ fn routed_dispatch_uses_position_aware_forward_scratch() {
     let result = dispatcher.dispatch(
         root.as_ref(),
         Vec2d { x: 5.0, y: 5.0 },
-        &ElementEvent::PointerDown(PointerInfo::mouse(
-            Vec2d { x: 5.0, y: 5.0 },
-            PointerButton::Primary,
-        )),
+        &ElementEvent::PointerDown(PointerInfo::mouse(Vec2d { x: 5.0, y: 5.0 }, PointerButton::Primary)),
     );
 
     assert!(result.is_consumed());
@@ -1154,10 +1093,7 @@ fn routed_hit_testing_does_not_descend_through_an_outside_parent() {
     );
     let parent = RoutedElement {
         children: vec![child],
-        bounds: Some((
-            Vec2d { x: 20.0, y: 20.0 },
-            Vec2d { x: 30.0, y: 30.0 },
-        )),
+        bounds: Some((Vec2d { x: 20.0, y: 20.0 }, Vec2d { x: 30.0, y: 30.0 })),
         events: Rc::new(Cell::new(0)),
         capture_on_down: false,
         release_on_move: false,
@@ -1199,14 +1135,13 @@ impl EventElement for DragCarrier {
 
     fn on_event(&self, event: &ElementEvent) -> EventResult {
         match event {
-            ElementEvent::PointerDown(pointer) => EventResult::consumed()
-                .with_pointer_capture(PointerKey::new(pointer.source, pointer.id)),
+            ElementEvent::PointerDown(pointer) => {
+                EventResult::consumed().with_pointer_capture(PointerKey::new(pointer.source, pointer.id))
+            }
             ElementEvent::PointerMove(_) if self.follows_up => {
                 EventResult::consumed().with_follow_up(FollowUp::DragOver)
             }
-            ElementEvent::PointerUp(_) if self.follows_up => {
-                EventResult::consumed().with_follow_up(FollowUp::DragDrop)
-            }
+            ElementEvent::PointerUp(_) if self.follows_up => EventResult::consumed().with_follow_up(FollowUp::DragDrop),
             _ => EventResult::consumed(),
         }
     }
@@ -1276,11 +1211,7 @@ impl Rebuildable for DragReceiver {}
 /// A carrier on the left, a receiver on the right, side by side and not
 /// overlapping — the shape of a card being dragged out of one column and
 /// onto another.
-fn drag_tree(
-    follows_up: bool,
-    overs: Rc<Cell<usize>>,
-    drops: Rc<Cell<usize>>,
-) -> (AnyElement, Vec2d, Vec2d) {
+fn drag_tree(follows_up: bool, overs: Rc<Cell<usize>>, drops: Rc<Cell<usize>>) -> (AnyElement, Vec2d, Vec2d) {
     let carrier = DragCarrier {
         bounds: (Vec2d { x: 0.0, y: 0.0 }, Vec2d { x: 10.0, y: 10.0 }),
         follows_up,
@@ -1294,11 +1225,7 @@ fn drag_tree(
     .boxed();
     let root = RoutedIdentityBranch(vec![carrier, receiver]).boxed();
 
-    (
-        root,
-        Vec2d { x: 5.0, y: 5.0 },
-        Vec2d { x: 25.0, y: 5.0 },
-    )
+    (root, Vec2d { x: 5.0, y: 5.0 }, Vec2d { x: 25.0, y: 5.0 })
 }
 
 /// A parent that is transparent to hit testing: it has no bounds of its own
@@ -1763,11 +1690,7 @@ impl Rebuildable for CaptureChainElement {}
 #[test]
 fn deepest_capture_request_wins() {
     let pointer = PointerKey::new(PointerSource::Touch, 6);
-    let child = CaptureChainElement {
-        child: None,
-        pointer,
-    }
-    .boxed();
+    let child = CaptureChainElement { child: None, pointer }.boxed();
     let child_id = child.id();
     let root = CaptureChainElement {
         child: Some(child),
@@ -1903,9 +1826,7 @@ fn invalid_saved_path_clears_capture_without_falling_back() {
     let owner = dispatcher
         .captured_owner(pointer)
         .expect("pointer must be captured after down");
-    dispatcher
-        .path_indices
-        .insert(owner, usize::MAX);
+    dispatcher.path_indices.insert(owner, usize::MAX);
     events.set(0);
 
     let move_event = ElementEvent::PointerMove(PointerInfo::new(

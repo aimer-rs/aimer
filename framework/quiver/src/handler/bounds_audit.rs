@@ -91,12 +91,7 @@ impl WindowRenderTree {
             {
                 Some(world) => {
                     audit.compared += 1;
-                    let render = [
-                        world.x,
-                        world.y,
-                        world.x + world.width,
-                        world.y + world.height,
-                    ];
+                    let render = [world.x, world.y, world.x + world.width, world.y + world.height];
                     let cached = [start.x, start.y, end.x, end.y];
                     if cached
                         .iter()

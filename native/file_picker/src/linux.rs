@@ -51,7 +51,12 @@ fn bus(error: zbus::Error) -> PickError {
         // No portal on the bus: a minimal window manager session, or a container
         // without xdg-desktop-portal.
         zbus::Error::MethodError(name, ..) if is_missing_service(name.as_str()) => PickError::Unsupported,
-        zbus::Error::FDO(fdo) if matches!(**fdo, zbus::fdo::Error::ServiceUnknown(_) | zbus::fdo::Error::NameHasNoOwner(_)) => {
+        zbus::Error::FDO(fdo)
+            if matches!(
+                **fdo,
+                zbus::fdo::Error::ServiceUnknown(_) | zbus::fdo::Error::NameHasNoOwner(_)
+            ) =>
+        {
             PickError::Unsupported
         }
         _ => PickError::Platform(error.to_string()),
@@ -72,8 +77,13 @@ fn open(request: &FilePicker) -> PickResult<Vec<PathBuf>> {
     let token = format!("aimer{}", NEXT_TOKEN.fetch_add(1, Ordering::Relaxed));
     let request_path = format!("/org/freedesktop/portal/desktop/request/{sender}/{token}");
 
-    let response = Proxy::new(&connection, DESTINATION, request_path.as_str(), "org.freedesktop.portal.Request")
-        .map_err(bus)?;
+    let response = Proxy::new(
+        &connection,
+        DESTINATION,
+        request_path.as_str(),
+        "org.freedesktop.portal.Request",
+    )
+    .map_err(bus)?;
     let mut responses = response.receive_signal("Response").map_err(bus)?;
 
     let mut options: HashMap<&str, Value<'_>> = HashMap::new();
@@ -85,8 +95,13 @@ fn open(request: &FilePicker) -> PickResult<Vec<PathBuf>> {
         options.insert("filters", Value::Array(filters));
     }
 
-    let chooser = Proxy::new(&connection, DESTINATION, PORTAL_PATH, "org.freedesktop.portal.FileChooser")
-        .map_err(bus)?;
+    let chooser = Proxy::new(
+        &connection,
+        DESTINATION,
+        PORTAL_PATH,
+        "org.freedesktop.portal.FileChooser",
+    )
+    .map_err(bus)?;
     let title = request.title.as_deref().unwrap_or("");
     let _handle: OwnedObjectPath = chooser.call("OpenFile", &("", title, options)).map_err(bus)?;
 
@@ -99,7 +114,11 @@ fn open(request: &FilePicker) -> PickResult<Vec<PathBuf>> {
     match code {
         0 => {}
         1 => return Ok(Vec::new()),
-        _ => return Err(PickError::Platform("the portal ended the dialog without a choice".into())),
+        _ => {
+            return Err(PickError::Platform(
+                "the portal ended the dialog without a choice".into(),
+            ));
+        }
     }
     let uris = results
         .get("uris")
@@ -180,7 +199,11 @@ mod tests {
         let filter = FileFilter::new("x").mime_type("application/pdf").mime_type("image/*");
         let patterns = patterns(&filter);
         assert!(patterns.contains(&(1, "application/pdf".to_owned())));
-        assert!(!patterns.iter().any(|(_, pattern)| pattern.contains('*') && pattern.starts_with("image")));
+        assert!(
+            !patterns
+                .iter()
+                .any(|(_, pattern)| pattern.contains('*') && pattern.starts_with("image"))
+        );
     }
 
     #[test]

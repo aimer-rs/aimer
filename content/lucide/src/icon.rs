@@ -1,8 +1,8 @@
 //! The [`Icon`] widget: a Lucide icon with the common adjustments built in.
 
-use aimer_widget::CreatedAt;
 use aimer_attribute::dimension::Dimension;
 use aimer_svg::{Svg, SvgColor, SvgDocument, SvgStyle};
+use aimer_widget::CreatedAt;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{AnyElement, Widget};
 
@@ -258,8 +258,7 @@ impl Widget for Icon<SvgDocument> {
         if self.style != SvgStyle::new() {
             svg = svg.style("path", self.style);
         }
-        svg.to_element(ctx)
-        .created_at(self.created_at)
+        svg.to_element(ctx).created_at(self.created_at)
     }
 
     #[inline]

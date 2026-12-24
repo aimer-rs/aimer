@@ -2,16 +2,15 @@
 //! cargo run -p aimer_router --example transitions_profile
 //! Measures update traversal separately from retained presentation sync.
 
+use aimer_time::{Duration, Instant};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
-use aimer_time::{Duration, Instant};
 
 use aimer_cupid::draw_cmd::{Rect, RenderTree};
 use aimer_router::*;
 use aimer_widget::base::{BuildContext, ResolvedSize, WindowHandle};
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable,
-    VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget,
 };
 
 aimer_tls::thread_local! {
@@ -22,7 +21,9 @@ aimer_tls::thread_local! {
 struct Counter;
 fn note_allocation() {
     let _ = ALLOCATIONS.try_with(|count| {
-        if let Some(value) = count.get() { count.set(Some(value + 1)); }
+        if let Some(value) = count.get() {
+            count.set(Some(value + 1));
+        }
     });
 }
 // Safety: forwards each allocation, its layout, and its matching deallocation
@@ -41,7 +42,9 @@ unsafe impl GlobalAlloc for Counter {
         unsafe { System.realloc(ptr, layout, size) }
     }
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        unsafe { System.dealloc(ptr, layout); }
+        unsafe {
+            System.dealloc(ptr, layout);
+        }
     }
 }
 #[global_allocator]
@@ -50,11 +53,21 @@ static ALLOCATOR: Counter = Counter;
 #[derive(Clone)]
 struct Page(u8);
 impl Route for Page {
-    fn parse(_: &str) -> Option<Self> { None }
-    fn format(&self) -> String { format!("/{}", self.0) }
-    fn view_level(&self) -> u32 { u32::from(self.0) }
+    fn parse(_: &str) -> Option<Self> {
+        None
+    }
+    fn format(&self) -> String {
+        format!("/{}", self.0)
+    }
+    fn view_level(&self) -> u32 {
+        u32::from(self.0)
+    }
 }
-impl Router for Page { fn build(&self, _: &BuildContext) -> AnyWidget { routes(self.clone()) } }
+impl Router for Page {
+    fn build(&self, _: &BuildContext) -> AnyWidget {
+        routes(self.clone())
+    }
+}
 struct Leaf;
 struct LeafElement;
 impl Widget for Leaf {
@@ -66,31 +79,52 @@ impl Widget for Leaf {
 impl VisitorElement for LeafElement {}
 
 impl Element for LeafElement {
- fn name(&self) -> &'static str { "ProfileLeaf" }
+    fn name(&self) -> &'static str {
+        "ProfileLeaf"
+    }
 }
-impl Drawable for LeafElement { fn can_paint(&self, _: &BuildContext) -> bool { true } }
+impl Drawable for LeafElement {
+    fn can_paint(&self, _: &BuildContext) -> bool {
+        true
+    }
+}
 impl EventElement for LeafElement {}
 impl LayoutElement for LeafElement {}
 impl Rebuildable for LeafElement {}
-fn routes(_: Page) -> AnyWidget { Leaf.boxed() }
+fn routes(_: Page) -> AnyWidget {
+    Leaf.boxed()
+}
 
 fn find_host(element: &dyn Element) -> Option<&dyn Element> {
-    if element.name() == "NavigationTransitionHost" { return Some(element); }
+    if element.name() == "NavigationTransitionHost" {
+        return Some(element);
+    }
     let mut found = None;
-    element.visit_children(&mut |child| { if found.is_none() { found = find_host(child); } });
+    element.visit_children(&mut |child| {
+        if found.is_none() {
+            found = find_host(child);
+        }
+    });
     found
 }
 
 fn measure(label: &str, frames: usize, mut run: impl FnMut()) {
-    for _ in 0..32 { run(); }
+    for _ in 0..32 {
+        run();
+    }
     let builds = BUILDS.get();
     let start = Instant::now();
     ALLOCATIONS.set(Some(0));
-    for _ in 0..frames { run(); }
+    for _ in 0..frames {
+        run();
+    }
     let allocations = ALLOCATIONS.replace(None).unwrap();
     let elapsed = start.elapsed();
-    println!("{label}: {:.0} ns/frame, {allocations} allocations/{frames} frames, {} page builds",
-        elapsed.as_nanos() as f64 / frames as f64, BUILDS.get() - builds);
+    println!(
+        "{label}: {:.0} ns/frame, {allocations} allocations/{frames} frames, {} page builds",
+        elapsed.as_nanos() as f64 / frames as f64,
+        BUILDS.get() - builds
+    );
 }
 
 fn profile(name: &str, transition: impl NavigationTransition<Page>, ctx: &BuildContext) {
@@ -107,10 +141,17 @@ fn profile(name: &str, transition: impl NavigationTransition<Page>, ctx: &BuildC
         let outgoing = tree.add_child(root, bounds).unwrap();
         let incoming = tree.add_child(root, bounds).unwrap();
         for node in [outgoing, incoming] {
-            tree.context(node).unwrap().begin_recording().unwrap().commit(vec![]).unwrap();
+            tree.context(node)
+                .unwrap()
+                .begin_recording()
+                .unwrap()
+                .commit(vec![])
+                .unwrap();
         }
         let paint = ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| ctx.fork_with_state(()));
-        measure(&format!("{name} retained sync"), 2_000, || assert!(host.sync_paint_state(&paint)));
+        measure(&format!("{name} retained sync"), 2_000, || {
+            assert!(host.sync_paint_state(&paint))
+        });
         assert_eq!(tree.draw_list_revision(outgoing).unwrap(), 1);
         assert_eq!(tree.draw_list_revision(incoming).unwrap(), 1);
     }
@@ -123,11 +164,23 @@ fn profile(name: &str, transition: impl NavigationTransition<Page>, ctx: &BuildC
 }
 
 fn main() {
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
     let canvas = aimer_canvas::InnerCanvas::new();
-    let ctx = BuildContext::new(aimer_canvas::FrameCanvas::new(&canvas),
-        ResolvedSize { width: 800.0, height: 600.0 }, 1.0, Default::default(), Default::default(),
-        WindowHandle::headless(Default::default(), 1.0), runtime.handle().clone());
+    let ctx = BuildContext::new(
+        aimer_canvas::FrameCanvas::new(&canvas),
+        ResolvedSize {
+            width: 800.0,
+            height: 600.0,
+        },
+        1.0,
+        Default::default(),
+        Default::default(),
+        WindowHandle::headless(Default::default(), 1.0),
+        runtime.handle().clone(),
+    );
     let duration = Duration::from_secs(60);
     profile("cross-fade", CrossFadeTransition::new().duration(duration), &ctx);
     profile("zoom", ZoomTransition::new().duration(duration), &ctx);

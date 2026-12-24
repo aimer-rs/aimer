@@ -4,15 +4,13 @@ use std::cell::Cell;
 
 use aimer_macro::{EventElement, Rebuildable};
 use aimer_widget::base::{BuildContext, ResolvedSize, Size};
-use aimer_widget::{
-    AnyElement, Drawable, Element, LayoutElement, VisitorElement,
-};
+use aimer_widget::{AnyElement, Drawable, Element, LayoutElement, VisitorElement};
 
-#[cfg(test)]
-pub(crate) use crate::image_core::image_paint_geometry;
-pub(crate) use crate::image_core::Phase;
 use crate::gif::GifSlot;
 use crate::image_core::ImageCore;
+pub(crate) use crate::image_core::Phase;
+#[cfg(test)]
+pub(crate) use crate::image_core::image_paint_geometry;
 use crate::source::{DecodeSize, ImageSource};
 
 #[derive(Rebuildable, EventElement)]
@@ -65,8 +63,7 @@ impl ImageElement {
     }
 
     fn refresh(&self, ctx: &BuildContext, check_size: bool) {
-        self.core
-            .refresh(ctx, check_size, &|| self.computed_size(ctx));
+        self.core.refresh(ctx, check_size, &|| self.computed_size(ctx));
         // The element stays while the child it exposes changes, which nothing
         // else reports: the retained tree would keep drawing the loading
         // widget over the picture.
@@ -175,11 +172,8 @@ impl Drawable for ImageElement {
 
     fn paint(&self, ctx: &BuildContext) {
         self.painted.set(self.core.revision.get());
-        self.core.paint(
-            ctx,
-            self.computed_size(ctx),
-            self.error_element.is_none(),
-        );
+        self.core
+            .paint(ctx, self.computed_size(ctx), self.error_element.is_none());
     }
 }
 

@@ -45,33 +45,20 @@ fn reference(bitmap: &mut [u8], coverage: &[u8], color: ColorRgba) {
     }
 }
 
-fn measure(
-    kernel: fn(&mut [u8], &[u8], ColorRgba),
-    initial: &[u8],
-    coverage: &[u8],
-    color: ColorRgba,
-) -> f64 {
+fn measure(kernel: fn(&mut [u8], &[u8], ColorRgba), initial: &[u8], coverage: &[u8], color: ColorRgba) -> f64 {
     use std::{hint::black_box, time::Instant};
     let mut bitmap = initial.to_vec();
     let mut samples = Vec::with_capacity(21);
     for _ in 0..21 {
         for _ in 0..8 {
             bitmap.copy_from_slice(initial);
-            kernel(
-                black_box(&mut bitmap),
-                black_box(coverage),
-                black_box(color),
-            );
+            kernel(black_box(&mut bitmap), black_box(coverage), black_box(color));
             black_box(&bitmap);
         }
         let start = Instant::now();
         for _ in 0..64 {
             bitmap.copy_from_slice(initial);
-            kernel(
-                black_box(&mut bitmap),
-                black_box(coverage),
-                black_box(color),
-            );
+            kernel(black_box(&mut bitmap), black_box(coverage), black_box(color));
             black_box(&bitmap);
         }
         samples.push(start.elapsed().as_secs_f64() * 1e6 / 64.0);
@@ -90,12 +77,7 @@ fn profile_color_composite() {
                     if pattern == "first-layer" {
                         [0; 4]
                     } else {
-                        [
-                            (i * 71) as u8,
-                            (i * 137) as u8,
-                            (i * 29) as u8,
-                            (i * 47) as u8,
-                        ]
+                        [(i * 71) as u8, (i * 137) as u8, (i * 29) as u8, (i * 47) as u8]
                     }
                 })
                 .collect();

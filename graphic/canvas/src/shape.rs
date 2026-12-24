@@ -12,8 +12,8 @@ use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::ResolvedSize;
 use aimer_cupid::shape::{ShapeRenderRequest, build_scene};
 use aimer_shape::{
-    FillStyle, PaintError, ShapeBounds, ShapeClip, ShapeFit, ShapeHitTest, ShapePath, ShapePathId,
-    ShapeSize, ShapeTransform, StrokeStyle,
+    FillStyle, PaintError, ShapeBounds, ShapeClip, ShapeFit, ShapeHitTest, ShapePath, ShapePathId, ShapeSize,
+    ShapeTransform, StrokeStyle,
 };
 
 use crate::Canvas;
@@ -192,11 +192,7 @@ impl DrawShape {
     }
 
     /// Returns the fit transform used by a caller that supplies a target box.
-    pub fn fit_transform(
-        &self,
-        fit: ShapeFit,
-        target: ShapeSize,
-    ) -> Result<ShapeTransform, aimer_shape::FitError> {
+    pub fn fit_transform(&self, fit: ShapeFit, target: ShapeSize) -> Result<ShapeTransform, aimer_shape::FitError> {
         fit.transform(self.path.bounds(), target)
     }
 }
@@ -269,17 +265,8 @@ impl Canvas {
     /// only moves the viewport, so a decoration that owns a box at some offset
     /// in its list can draw into exactly that box. A non-finite `origin` is
     /// rejected with the request's safe fallback.
-    pub fn draw_shape_at(
-        &self,
-        request: &DrawShape,
-        origin: Vec2d,
-        viewport: ShapeSize,
-    ) -> ShapeDrawResult {
-        if request.validate().is_err()
-            || !viewport.is_valid()
-            || !origin.x.is_finite()
-            || !origin.y.is_finite()
-        {
+    pub fn draw_shape_at(&self, request: &DrawShape, origin: Vec2d, viewport: ShapeSize) -> ShapeDrawResult {
+        if request.validate().is_err() || !viewport.is_valid() || !origin.x.is_finite() || !origin.y.is_finite() {
             return request.safe_fallback();
         }
         let render_request = ShapeRenderRequest {
@@ -295,11 +282,9 @@ impl Canvas {
             Ok(scene) => scene,
             Err(_) => return ShapeDrawResult::Fallback(ShapeFallback::Skip),
         };
-        let destination =
-            aimer_cupid::utilities::Rect::new(origin.x, origin.y, viewport.width, viewport.height);
+        let destination = aimer_cupid::utilities::Rect::new(origin.x, origin.y, viewport.width, viewport.height);
         if matches!(request.clip_policy(), ShapeClip::Bounds) {
-            let Some((clip_pos, clip_size)) =
-                transformed_bounds(request.path().bounds(), request.transform_value())
+            let Some((clip_pos, clip_size)) = transformed_bounds(request.path().bounds(), request.transform_value())
             else {
                 return ShapeDrawResult::Fallback(ShapeFallback::Skip);
             };
@@ -325,10 +310,7 @@ impl Canvas {
 /// transform. The canvas clip is expressed in the same local coordinates as
 /// the SVG destination, so all four corners are considered for rotations and
 /// reflected scales.
-fn transformed_bounds(
-    bounds: ShapeBounds,
-    transform: ShapeTransform,
-) -> Option<(Vec2d, ResolvedSize)> {
+fn transformed_bounds(bounds: ShapeBounds, transform: ShapeTransform) -> Option<(Vec2d, ResolvedSize)> {
     let corners = [
         (bounds.min.x, bounds.min.y),
         (bounds.min.x, bounds.max.y),

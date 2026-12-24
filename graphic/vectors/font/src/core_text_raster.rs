@@ -44,21 +44,20 @@
 //! This module is compiled only with the `apple-core-text` compatibility
 //! feature. It is deliberately outside the portable Aimer rasterizer.
 
-use std::cell::RefCell;
 use aimer_alloc::HashMap;
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 use crate::font_resolver::mapped_font_file;
 use crate::glyph_rasterizer::RasterizedGlyph;
 use objc2_core_foundation::{CFDictionary, CFNumber, CFRetained, CFString, CFURL, CGPoint, CGRect};
 use objc2_core_graphics::{
-    CGBitmapContextCreate, CGBitmapContextGetBytesPerRow, CGColorSpace, CGContext, CGGlyph,
-    CGImageAlphaInfo,
+    CGBitmapContextCreate, CGBitmapContextGetBytesPerRow, CGColorSpace, CGContext, CGGlyph, CGImageAlphaInfo,
 };
 use objc2_core_text::{
-    CTFont, CTFontDescriptor, CTFontManagerCreateFontDescriptorsFromURL, CTFontOrientation,
-    kCTFontNameAttribute, kCTFontVariationAxisDefaultValueKey, kCTFontVariationAxisIdentifierKey,
-    kCTFontVariationAxisMaximumValueKey, kCTFontVariationAxisMinimumValueKey,
+    CTFont, CTFontDescriptor, CTFontManagerCreateFontDescriptorsFromURL, CTFontOrientation, kCTFontNameAttribute,
+    kCTFontVariationAxisDefaultValueKey, kCTFontVariationAxisIdentifierKey, kCTFontVariationAxisMaximumValueKey,
+    kCTFontVariationAxisMinimumValueKey,
 };
 
 /// Point size used when only a yes/no answer about a glyph is needed.
@@ -126,16 +125,10 @@ aimer_tls::thread_local! {
 pub(crate) fn draws_glyph(path: &Path, collection_index: u32, glyph_id: u16) -> bool {
     // Emptiness does not depend on the weight a glyph is drawn at, so the
     // probe always asks for the neutral one and shares its font.
-    with_font(
-        path,
-        collection_index,
-        PROBE_FONT_SIZE,
-        NORMAL_TEXT_WEIGHT,
-        |font| {
-            let bounds = glyph_bounds(font, glyph_id)?;
-            (bounds.size.width > 0.0 && bounds.size.height > 0.0).then_some(())
-        },
-    )
+    with_font(path, collection_index, PROBE_FONT_SIZE, NORMAL_TEXT_WEIGHT, |font| {
+        let bounds = glyph_bounds(font, glyph_id)?;
+        (bounds.size.width > 0.0 && bounds.size.height > 0.0).then_some(())
+    })
     .is_some()
 }
 
@@ -195,9 +188,7 @@ fn glyph_bounds(font: &CTFont, glyph_id: u16) -> Option<CGRect> {
     // SAFETY: `glyphs` points at one `CGGlyph` and the count says so; passing
     // null for `bounding_rects` requests only the overall rectangle, which is
     // the return value.
-    let bounds = unsafe {
-        font.bounding_rects_for_glyphs(CTFontOrientation::Default, glyphs, std::ptr::null_mut(), 1)
-    };
+    let bounds = unsafe { font.bounding_rects_for_glyphs(CTFontOrientation::Default, glyphs, std::ptr::null_mut(), 1) };
     (bounds.size.width.is_finite()
         && bounds.size.height.is_finite()
         && bounds.size.width > 0.0
@@ -217,11 +208,7 @@ fn pixel_box(bounds: CGRect) -> Option<(f32, f32, u32, u32)> {
 
     let width = (right.ceil() - left) as i64;
     let height = (top.ceil() - bottom) as i64;
-    if width <= 0
-        || height <= 0
-        || width > MAX_GLYPH_EXTENT as i64
-        || height > MAX_GLYPH_EXTENT as i64
-    {
+    if width <= 0 || height <= 0 || width > MAX_GLYPH_EXTENT as i64 || height > MAX_GLYPH_EXTENT as i64 {
         return None;
     }
 
@@ -262,13 +249,7 @@ fn row_stride(width: u32, bytes_per_pixel: usize) -> usize {
 /// answer cannot be trusted — it must address whole rows and must not run past
 /// the buffer that was handed over.
 #[inline]
-fn readback_stride(
-    reported: usize,
-    requested: usize,
-    row_bytes: usize,
-    height: u32,
-    buffer: usize,
-) -> usize {
+fn readback_stride(reported: usize, requested: usize, row_bytes: usize, height: u32, buffer: usize) -> usize {
     let fits = reported >= row_bytes && reported.saturating_mul(height as usize) <= buffer;
     if fits { reported } else { requested }
 }
@@ -288,14 +269,7 @@ fn pack_rows(padded: &[u8], stride: usize, row_bytes: usize, height: u32) -> Vec
 }
 
 /// Renders `glyph_id` into an 8-bit coverage mask.
-fn draw_coverage(
-    font: &CTFont,
-    glyph_id: u16,
-    left: f32,
-    bottom: f32,
-    width: u32,
-    height: u32,
-) -> Option<Vec<u8>> {
+fn draw_coverage(font: &CTFont, glyph_id: u16, left: f32, bottom: f32, width: u32, height: u32) -> Option<Vec<u8>> {
     let stride = row_stride(width, 1);
     let mut padded = vec![0u8; stride * height as usize];
     // SAFETY: the buffer holds `stride * height` bytes, which is what the
@@ -331,14 +305,7 @@ fn draw_coverage(
 }
 
 /// Renders `glyph_id` into non-premultiplied RGBA8 color artwork.
-fn draw_color(
-    font: &CTFont,
-    glyph_id: u16,
-    left: f32,
-    bottom: f32,
-    width: u32,
-    height: u32,
-) -> Option<Vec<u8>> {
+fn draw_color(font: &CTFont, glyph_id: u16, left: f32, bottom: f32, width: u32, height: u32) -> Option<Vec<u8>> {
     let stride = row_stride(width, 4);
     let mut padded = vec![0u8; stride * height as usize];
     let color_space = CGColorSpace::new_device_rgb()?;
@@ -439,12 +406,7 @@ fn with_font<T>(
     if font_size <= 0.0 {
         return None;
     }
-    let key = (
-        path.to_path_buf(),
-        collection_index,
-        (font_size * 10.0) as u32,
-        weight,
-    );
+    let key = (path.to_path_buf(), collection_index, (font_size * 10.0) as u32, weight);
     FONT_CACHE.with_borrow_mut(|cache| {
         let font = cache
             .entry(key)
@@ -457,16 +419,10 @@ fn with_font<T>(
 ///
 /// A variable face is pinned to the requested weight rather than left at the
 /// file's default instance — see [`pin_to_weight`].
-fn create_font(
-    path: &Path,
-    collection_index: u32,
-    font_size: f32,
-    weight: u16,
-) -> Option<CFRetained<CTFont>> {
+fn create_font(path: &Path, collection_index: u32, font_size: f32, weight: u16) -> Option<CFRetained<CTFont>> {
     let descriptor = face_descriptor(path, collection_index)?;
     // SAFETY: a null matrix requests the identity transform.
-    let font =
-        unsafe { CTFont::with_font_descriptor(&descriptor, font_size as f64, std::ptr::null()) };
+    let font = unsafe { CTFont::with_font_descriptor(&descriptor, font_size as f64, std::ptr::null()) };
     Some(pin_to_weight(&descriptor, font, font_size, weight))
 }
 
@@ -579,21 +535,16 @@ mod tests {
     /// The face carrying Simplified Chinese on Apple platforms, whose outlines
     /// live in a private table.
     fn simplified_chinese_face() -> Option<(PathBuf, u32, u16)> {
-        crate::apple_fonts::font_paths_for_codepoint(
-            '吗',
-            crate::font_resolver::REGULAR_WEIGHT,
-        )
-        .into_iter()
-        .find_map(|path| {
-            let data = mapped_font_file(&path)?;
-            (0..64).find_map(|index| {
-                let face =
-                    crate::aimer_font::SfntFace::from_bytes(data.as_ref(), index)
-                        .ok()?;
-                let glyph_id = face.glyph_index('吗' as u32).ok().flatten()?;
-                (glyph_id != 0).then_some((path.clone(), index, glyph_id))
+        crate::apple_fonts::font_paths_for_codepoint('吗', crate::font_resolver::REGULAR_WEIGHT)
+            .into_iter()
+            .find_map(|path| {
+                let data = mapped_font_file(&path)?;
+                (0..64).find_map(|index| {
+                    let face = crate::aimer_font::SfntFace::from_bytes(data.as_ref(), index).ok()?;
+                    let glyph_id = face.glyph_index('吗' as u32).ok().flatten()?;
+                    (glyph_id != 0).then_some((path.clone(), index, glyph_id))
+                })
             })
-        })
     }
 
     // A glyph whose row is not a whole number of alignment units is the case
@@ -661,8 +612,7 @@ mod tests {
     fn ink(font: &CTFont, glyph_id: u16) -> f64 {
         let bounds = glyph_bounds(font, glyph_id).expect("the glyph is not blank");
         let (left, bottom, width, height) = pixel_box(bounds).expect("the glyph fits a bitmap");
-        let bitmap =
-            draw_coverage(font, glyph_id, left, bottom, width, height).expect("the glyph draws");
+        let bitmap = draw_coverage(font, glyph_id, left, bottom, width, height).expect("the glyph draws");
         bitmap.iter().map(|coverage| *coverage as f64).sum::<f64>() / 255.0
     }
 
@@ -674,8 +624,7 @@ mod tests {
     // file's default instance.
     #[test]
     fn a_variable_face_is_drawn_at_the_normal_text_weight() {
-        let (path, index, glyph_id) =
-            simplified_chinese_face().expect("Apple platforms always carry a Chinese face");
+        let (path, index, glyph_id) = simplified_chinese_face().expect("Apple platforms always carry a Chinese face");
         let descriptor = face_descriptor(&path, index).expect("the face has a descriptor");
         // SAFETY: a null matrix requests the identity transform.
         let unpinned = unsafe { CTFont::with_font_descriptor(&descriptor, 64.0, std::ptr::null()) };
@@ -687,22 +636,9 @@ mod tests {
         }
 
         let default_ink = ink(&unpinned, glyph_id);
-        let glyph = rasterize_glyph(
-            &path,
-            index,
-            glyph_id,
-            64.0,
-            NORMAL_TEXT_WEIGHT,
-            false,
-            64.0,
-        )
-        .expect("the platform must draw the face");
-        let pinned_ink = glyph
-            .bitmap
-            .iter()
-            .map(|coverage| *coverage as f64)
-            .sum::<f64>()
-            / 255.0;
+        let glyph = rasterize_glyph(&path, index, glyph_id, 64.0, NORMAL_TEXT_WEIGHT, false, 64.0)
+            .expect("the platform must draw the face");
+        let pinned_ink = glyph.bitmap.iter().map(|coverage| *coverage as f64).sum::<f64>() / 255.0;
 
         assert!(
             pinned_ink < default_ink * 0.95,
@@ -716,10 +652,8 @@ mod tests {
     // a heavier one, and each must deposit measurably different coverage.
     #[test]
     fn the_requested_weight_scales_the_ink_a_variable_face_deposits() {
-        let (path, index, glyph_id) =
-            simplified_chinese_face().expect("Apple platforms always carry a Chinese face");
-        let font = create_font(&path, index, 64.0, NORMAL_TEXT_WEIGHT)
-            .expect("the platform builds the face");
+        let (path, index, glyph_id) = simplified_chinese_face().expect("Apple platforms always carry a Chinese face");
+        let font = create_font(&path, index, 64.0, NORMAL_TEXT_WEIGHT).expect("the platform builds the face");
         let Some((minimum, _, maximum)) = weight_axis_range(&font) else {
             return; // A static face renders one design for every request.
         };
@@ -730,12 +664,7 @@ mod tests {
         let coverage = |weight: u16| {
             let glyph = rasterize_glyph(&path, index, glyph_id, 64.0, weight, false, 64.0)
                 .expect("the platform must draw the face");
-            glyph
-                .bitmap
-                .iter()
-                .map(|coverage| *coverage as f64)
-                .sum::<f64>()
-                / 255.0
+            glyph.bitmap.iter().map(|coverage| *coverage as f64).sum::<f64>() / 255.0
         };
 
         let light = coverage(300);
@@ -753,10 +682,8 @@ mod tests {
     // decision rests on.
     #[test]
     fn the_weight_axis_reports_a_range_that_holds_the_normal_weight() {
-        let (path, index, _) =
-            simplified_chinese_face().expect("Apple platforms always carry a Chinese face");
-        let font = create_font(&path, index, 32.0, NORMAL_TEXT_WEIGHT)
-            .expect("the platform builds the face");
+        let (path, index, _) = simplified_chinese_face().expect("Apple platforms always carry a Chinese face");
+        let font = create_font(&path, index, 32.0, NORMAL_TEXT_WEIGHT).expect("the platform builds the face");
         let Some((minimum, default, maximum)) = weight_axis_range(&font) else {
             return; // A static face exposes no axes.
         };
@@ -769,24 +696,15 @@ mod tests {
 
     #[test]
     fn draws_a_glyph_whose_outlines_only_the_platform_can_read() {
-        let (path, index, glyph_id) =
-            simplified_chinese_face().expect("Apple platforms always carry a Chinese face");
+        let (path, index, glyph_id) = simplified_chinese_face().expect("Apple platforms always carry a Chinese face");
 
         assert!(
             draws_glyph(&path, index, glyph_id),
             "{path:?}#{index} glyph {glyph_id} reported as undrawable"
         );
 
-        let glyph = rasterize_glyph(
-            &path,
-            index,
-            glyph_id,
-            32.0,
-            NORMAL_TEXT_WEIGHT,
-            false,
-            32.0,
-        )
-        .expect("the platform must draw a face it reports as drawable");
+        let glyph = rasterize_glyph(&path, index, glyph_id, 32.0, NORMAL_TEXT_WEIGHT, false, 32.0)
+            .expect("the platform must draw a face it reports as drawable");
         assert!(!glyph.is_color);
         assert_eq!(glyph.bitmap.len(), (glyph.width * glyph.height) as usize);
         assert!(
@@ -804,16 +722,12 @@ mod tests {
 
     #[test]
     fn draws_color_emoji_as_straight_alpha_rgba() {
-        let path = crate::apple_fonts::font_paths_for_codepoint(
-            '😀',
-            crate::font_resolver::REGULAR_WEIGHT,
-        )
-        .into_iter()
-        .next()
-        .expect("emoji resolve to a font file");
+        let path = crate::apple_fonts::font_paths_for_codepoint('😀', crate::font_resolver::REGULAR_WEIGHT)
+            .into_iter()
+            .next()
+            .expect("emoji resolve to a font file");
         let data = mapped_font_file(&path).expect("the emoji file is readable");
-        let face = crate::aimer_font::SfntFace::from_bytes(data.as_ref(), 0)
-            .expect("the emoji file holds a face");
+        let face = crate::aimer_font::SfntFace::from_bytes(data.as_ref(), 0).expect("the emoji file holds a face");
         let glyph_id = face
             .glyph_index('😀' as u32)
             .expect("the emoji cmap should parse")
@@ -823,10 +737,7 @@ mod tests {
             .expect("the platform must draw color emoji");
 
         assert!(glyph.is_color);
-        assert_eq!(
-            glyph.bitmap.len(),
-            (glyph.width * glyph.height * 4) as usize
-        );
+        assert_eq!(glyph.bitmap.len(), (glyph.width * glyph.height * 4) as usize);
         assert!(
             glyph.bitmap.chunks_exact(4).any(|pixel| pixel[3] > 0),
             "the emoji artwork is fully transparent"
@@ -845,29 +756,10 @@ mod tests {
 
     #[test]
     fn scales_with_the_requested_point_size() {
-        let (path, index, glyph_id) =
-            simplified_chinese_face().expect("Apple platforms always carry a Chinese face");
+        let (path, index, glyph_id) = simplified_chinese_face().expect("Apple platforms always carry a Chinese face");
 
-        let small = rasterize_glyph(
-            &path,
-            index,
-            glyph_id,
-            16.0,
-            NORMAL_TEXT_WEIGHT,
-            false,
-            16.0,
-        )
-        .expect("drawn");
-        let large = rasterize_glyph(
-            &path,
-            index,
-            glyph_id,
-            64.0,
-            NORMAL_TEXT_WEIGHT,
-            false,
-            64.0,
-        )
-        .expect("drawn");
+        let small = rasterize_glyph(&path, index, glyph_id, 16.0, NORMAL_TEXT_WEIGHT, false, 16.0).expect("drawn");
+        let large = rasterize_glyph(&path, index, glyph_id, 64.0, NORMAL_TEXT_WEIGHT, false, 64.0).expect("drawn");
 
         assert!(
             large.width > small.width && large.height > small.height,
@@ -881,19 +773,9 @@ mod tests {
 
     #[test]
     fn keeps_the_advance_width_it_was_given() {
-        let (path, index, glyph_id) =
-            simplified_chinese_face().expect("Apple platforms always carry a Chinese face");
+        let (path, index, glyph_id) = simplified_chinese_face().expect("Apple platforms always carry a Chinese face");
 
-        let glyph = rasterize_glyph(
-            &path,
-            index,
-            glyph_id,
-            24.0,
-            NORMAL_TEXT_WEIGHT,
-            false,
-            17.5,
-        )
-        .expect("drawn");
+        let glyph = rasterize_glyph(&path, index, glyph_id, 24.0, NORMAL_TEXT_WEIGHT, false, 17.5).expect("drawn");
 
         assert_eq!(glyph.advance_width, 17.5);
     }
@@ -911,26 +793,18 @@ mod tests {
 
     #[test]
     fn rejects_a_non_positive_point_size() {
-        let (path, index, glyph_id) =
-            simplified_chinese_face().expect("Apple platforms always carry a Chinese face");
+        let (path, index, glyph_id) = simplified_chinese_face().expect("Apple platforms always carry a Chinese face");
 
-        assert!(
-            rasterize_glyph(&path, index, glyph_id, 0.0, NORMAL_TEXT_WEIGHT, false, 8.0).is_none()
-        );
+        assert!(rasterize_glyph(&path, index, glyph_id, 0.0, NORMAL_TEXT_WEIGHT, false, 8.0).is_none());
     }
 
     #[test]
     fn un_premultiply_preserves_vector_boundaries_and_incomplete_pixels() {
-        let pixels = [
-            17, 99, 231, 0, 64, 32, 16, 128, 1, 128, 255, 255, 255, 13, 7, 1,
-        ];
+        let pixels = [17, 99, 231, 0, 64, 32, 16, 128, 1, 128, 255, 255, 255, 13, 7, 1];
         let mut bitmap = pixels.repeat(5);
         bitmap.extend_from_slice(&[11, 22, 33]);
         un_premultiply(&mut bitmap);
-        let mut expected = [
-            17, 99, 231, 0, 128, 64, 32, 128, 1, 128, 255, 255, 255, 255, 255, 1,
-        ]
-        .repeat(5);
+        let mut expected = [17, 99, 231, 0, 128, 64, 32, 128, 1, 128, 255, 255, 255, 255, 255, 1].repeat(5);
         expected.extend_from_slice(&[11, 22, 33]);
         assert_eq!(bitmap, expected);
     }

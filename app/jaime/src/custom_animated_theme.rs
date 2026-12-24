@@ -1,9 +1,9 @@
 use std::time::Duration;
 
-use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::input::button::Button;
+use aimer::quiver::AimerApp;
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Theme)]
@@ -126,9 +126,7 @@ struct CustomAnimatedThemeExampleState {
 
 impl State<CustomAnimatedThemeExample> for CustomAnimatedThemeExampleState {
     fn create(widget: CustomAnimatedThemeExample) -> Self {
-        CustomAnimatedThemeExampleState {
-            palette: 0,
-        }
+        CustomAnimatedThemeExampleState { palette: 0 }
     }
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
@@ -144,8 +142,7 @@ impl State<CustomAnimatedThemeExample> for CustomAnimatedThemeExampleState {
     }
 }
 
-#[derive(Clone)]
-#[derive(StatelessWidget)]
+#[derive(Clone, StatelessWidget)]
 struct CustomThemedPanel {
     palette: usize,
     updater: StateUpdater<CustomAnimatedThemeExampleState>,
@@ -160,11 +157,17 @@ impl CustomThemedPanel {
 impl StatelessWidget for CustomThemedPanel {
     fn build(&self, ctx: &BuildContext) -> impl Widget {
         let theme = MyTheme::of(ctx);
-        let controller = theme.controller().clone();
+        let controller = theme
+            .controller()
+            .clone();
         let is_dark = controller.brightness() == Brightness::Dark;
-        let (background, foreground, accent) = (theme.background(), theme.foreground(), theme.accent());
+        let (background, foreground, accent) =
+            (theme.background(), theme.foreground(), theme.accent());
         #[cfg(test)]
-        tests::BUILT.with(|seen| seen.borrow_mut().push((background, accent)));
+        tests::BUILT.with(|seen| {
+            seen.borrow_mut()
+                .push((background, accent))
+        });
 
         let swatches: Vec<AnyWidget> = PALETTES
             .iter()
@@ -172,7 +175,11 @@ impl StatelessWidget for CustomThemedPanel {
             .map(|(index, palette)| {
                 // A palette button previews the variant that is showing now, so
                 // flipping light/dark re-tints all four.
-                let variant = if is_dark { &palette.dark } else { &palette.light };
+                let variant = if is_dark {
+                    &palette.dark
+                } else {
+                    &palette.light
+                };
                 let selected = index == self.palette;
                 let updater = self.updater;
                 Button::new()
@@ -192,7 +199,9 @@ impl StatelessWidget for CustomThemedPanel {
                                 Text::new(if selected {
                                     format!("● {}", palette.name)
                                 } else {
-                                    palette.name.to_string()
+                                    palette
+                                        .name
+                                        .to_string()
                                 })
                                 .text_align(TextAlign::MidCenter)
                                 .text_style(
@@ -293,7 +302,12 @@ mod tests {
     }
 
     fn last_built() -> (Color, Color) {
-        BUILT.with(|seen| *seen.borrow().last().expect("the panel built"))
+        BUILT.with(|seen| {
+            *seen
+                .borrow()
+                .last()
+                .expect("the panel built")
+        })
     }
 
     fn click(app: &mut HeadlessAimerApp<impl Widget + 'static>, x: f64, y: f64) {
@@ -331,7 +345,10 @@ mod tests {
     const TOGGLE_OFFSET: f64 = 86.0;
 
     fn start() -> (HeadlessAimerApp<impl Widget + 'static>, f64, f64) {
-        BUILT.with(|seen| seen.borrow_mut().clear());
+        BUILT.with(|seen| {
+            seen.borrow_mut()
+                .clear()
+        });
         let mut app = AimerApp::start_headless(CustomAnimatedThemeExample::new());
         app.pump_frames(8);
         let size = app.logical_size();
@@ -341,13 +358,28 @@ mod tests {
     #[test]
     fn the_toggle_button_crosses_to_the_dark_variant_through_the_controller() {
         let (mut app, mid_x, mid_y) = start();
-        assert_eq!(last_built().0, PALETTES[0].light.background());
+        assert_eq!(
+            last_built().0,
+            PALETTES[0]
+                .light
+                .background()
+        );
 
         click(&mut app, mid_x, mid_y + TOGGLE_OFFSET);
         settle(&mut app);
 
-        assert_eq!(last_built().0, PALETTES[0].dark.background());
-        assert_eq!(last_built().1, PALETTES[0].dark.accent());
+        assert_eq!(
+            last_built().0,
+            PALETTES[0]
+                .dark
+                .background()
+        );
+        assert_eq!(
+            last_built().1,
+            PALETTES[0]
+                .dark
+                .accent()
+        );
     }
 
     #[test]
@@ -361,8 +393,18 @@ mod tests {
         click(&mut app, mid_x + 138.0, mid_y + PALETTE_ROW_OFFSET);
         settle(&mut app);
 
-        assert_eq!(last_built().0, PALETTES[3].dark.background());
-        assert_eq!(last_built().1, PALETTES[3].dark.accent());
+        assert_eq!(
+            last_built().0,
+            PALETTES[3]
+                .dark
+                .background()
+        );
+        assert_eq!(
+            last_built().1,
+            PALETTES[3]
+                .dark
+                .accent()
+        );
     }
 
     #[test]
@@ -374,7 +416,12 @@ mod tests {
                 palette.name
             );
             assert!(
-                palette.light.background_red > palette.dark.background_red,
+                palette
+                    .light
+                    .background_red
+                    > palette
+                        .dark
+                        .background_red,
                 "{}: the light variant should be the brighter background",
                 palette.name
             );
@@ -383,10 +430,19 @@ mod tests {
 
     #[test]
     fn palettes_are_distinguishable_by_name_and_accent() {
-        for (i, a) in PALETTES.iter().enumerate() {
+        for (i, a) in PALETTES
+            .iter()
+            .enumerate()
+        {
             for b in &PALETTES[i + 1..] {
                 assert_ne!(a.name, b.name);
-                assert_ne!(a.light.accent(), b.light.accent(), "{} vs {}", a.name, b.name);
+                assert_ne!(
+                    a.light.accent(),
+                    b.light.accent(),
+                    "{} vs {}",
+                    a.name,
+                    b.name
+                );
             }
         }
     }

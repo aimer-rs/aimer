@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::input::callback::VoidCallback;
-use aimer::style::*;
-use aimer::*;
 use aimer::quiver::AimerApp;
+use aimer::style::*;
+use aimer::text::Text;
+use aimer::*;
 
 use crate::theme;
 

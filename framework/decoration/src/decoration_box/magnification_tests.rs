@@ -56,11 +56,7 @@ fn magnification_defaults_and_packet_preserve_zoom_and_depth() {
 
 #[test]
 fn magnification_normalizes_inputs_and_skips_identity_and_empty_bounds() {
-    let fallback = request(
-        Magnification::new()
-            .zoom(f32::NAN)
-            .thickness(f32::INFINITY),
-    );
+    let fallback = request(Magnification::new().zoom(f32::NAN).thickness(f32::INFINITY));
     assert_eq!(fallback.magnification, 1.5);
     assert_eq!(fallback.bevel_radius, 16.0);
     let bounded = request(Magnification::new().zoom(99.0).thickness(999.0));
@@ -91,16 +87,8 @@ fn magnification_styles_preserve_flags_and_skip_inactive_effects() {
     let configured = request(Magnification::new().style(style).bulge(0.75));
     assert_eq!(configured.magnification_style, style);
     assert_eq!(configured.bulge_strength, 0.75);
-    for (value, expected) in [
-        (f32::NAN, 0.25),
-        (f32::INFINITY, 0.25),
-        (-1.0, 0.0),
-        (2.0, 1.0),
-    ] {
-        assert_eq!(
-            request(Magnification::new().bulge(value)).bulge_strength,
-            expected
-        );
+    for (value, expected) in [(f32::NAN, 0.25), (f32::INFINITY, 0.25), (-1.0, 0.0), (2.0, 1.0)] {
+        assert_eq!(request(Magnification::new().bulge(value)).bulge_strength, expected);
     }
     let size = ResolvedSize {
         width: 80.0,
@@ -115,16 +103,7 @@ fn magnification_styles_preserve_flags_and_skip_inactive_effects() {
     ] {
         assert!(recorded(lens, size).is_empty());
     }
-    assert!(
-        !recorded(
-            Magnification::new()
-                .style(S::BULGE)
-                .zoom(1.0)
-                .thickness(0.0),
-            size
-        )
-        .is_empty()
-    );
+    assert!(!recorded(Magnification::new().style(S::BULGE).zoom(1.0).thickness(0.0), size).is_empty());
 }
 
 #[tokio::test]
@@ -189,7 +168,11 @@ fn magnification_takes_its_corners_from_the_preceding_border_radius() {
         .bottom_left(16.0);
     let lens = stacked(&[&uneven, &Magnification::new()]);
     assert_eq!(lens.corner_radii, [4.0, 8.0, 12.0, 16.0]);
-    let lens = stacked(&[&BorderRadius::from(4.0), &BorderRadius::from(20.0), &Magnification::new()]);
+    let lens = stacked(&[
+        &BorderRadius::from(4.0),
+        &BorderRadius::from(20.0),
+        &Magnification::new(),
+    ]);
     assert_eq!(lens.corner_radii, [20.0; 4], "the nearest preceding shape wins");
 }
 
@@ -242,6 +225,9 @@ fn a_radial_lens_paints_with_thickness_and_not_without() {
     let shown = request(radial.thickness(20.0));
     assert_eq!(shown.magnification_style, S::RADIAL);
     assert_eq!(shown.bevel_radius, 20.0);
-    let size = ResolvedSize { width: 80.0, height: 40.0 };
+    let size = ResolvedSize {
+        width: 80.0,
+        height: 40.0,
+    };
     assert!(recorded(radial.thickness(0.0), size).is_empty());
 }

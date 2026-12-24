@@ -293,7 +293,12 @@ mod tests {
         }
     }
 
-    fn owned_venus() -> (Rc<Venus>, Rc<Cell<u64>>, Rc<std::cell::RefCell<Vec<u64>>>, Rc<Cell<u64>>) {
+    fn owned_venus() -> (
+        Rc<Venus>,
+        Rc<Cell<u64>>,
+        Rc<std::cell::RefCell<Vec<u64>>>,
+        Rc<Cell<u64>>,
+    ) {
         let current = Rc::new(Cell::new(0));
         let polled_for = Rc::new(std::cell::RefCell::new(Vec::new()));
         let inside = Rc::new(Cell::new(0));

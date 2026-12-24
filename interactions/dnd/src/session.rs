@@ -269,12 +269,7 @@ impl DragSession {
     /// apart and does not need to.
     #[inline]
     pub fn with_payload<T: 'static, R>(f: impl FnOnce(&T) -> R) -> Option<R> {
-        ACTIVE.with_borrow(|active| {
-            active
-                .as_ref()
-                .and_then(|drag| drag.payload.downcast_ref::<T>())
-                .map(f)
-        })
+        ACTIVE.with_borrow(|active| active.as_ref().and_then(|drag| drag.payload.downcast_ref::<T>()).map(f))
     }
 
     /// Replaces the live payload if it carries a `T`.
@@ -326,11 +321,7 @@ mod tests {
     fn a_drag_round_trips_the_value_it_was_given() {
         fresh();
 
-        assert!(DragSession::begin(
-            mouse(),
-            DragPayload::new(CardId(7)),
-            origin()
-        ));
+        assert!(DragSession::begin(mouse(), DragPayload::new(CardId(7)), origin()));
         let payload = DragSession::take(mouse()).expect("the drag is live");
 
         assert_eq!(payload.downcast::<CardId>().ok(), Some(CardId(7)));
@@ -353,11 +344,7 @@ mod tests {
         fresh();
         DragSession::begin(mouse(), DragPayload::new(CardId(1)), origin());
 
-        assert!(!DragSession::begin(
-            touch(),
-            DragPayload::new(CardId(2)),
-            origin()
-        ));
+        assert!(!DragSession::begin(touch(), DragPayload::new(CardId(2)), origin()));
         assert_eq!(DragSession::with_payload(|id: &CardId| id.0), Some(1));
 
         fresh();
@@ -402,14 +389,9 @@ mod tests {
             origin(),
         );
 
-        DragSession::with_payload_mut(|drop: &mut FileDrop| {
-            drop.paths.push(PathBuf::from("b.png"))
-        });
+        DragSession::with_payload_mut(|drop: &mut FileDrop| drop.paths.push(PathBuf::from("b.png")));
 
-        assert_eq!(
-            DragSession::with_payload(|drop: &FileDrop| drop.paths.len()),
-            Some(2)
-        );
+        assert_eq!(DragSession::with_payload(|drop: &FileDrop| drop.paths.len()), Some(2));
 
         fresh();
     }

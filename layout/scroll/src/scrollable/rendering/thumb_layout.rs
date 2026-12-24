@@ -26,11 +26,7 @@ pub(crate) const MOBILE: bool = cfg!(any(target_os = "android", target_os = "ios
 /// sized itself keeps the size it asked for, and an inline bar reserves its
 /// strip's width out of the content's, which a wider strip would take away.
 #[inline]
-pub(crate) fn widened_strip(
-    mobile: bool,
-    scroll_bar: &ScrollBar,
-    placement: ScrollBarPlacement,
-) -> bool {
+pub(crate) fn widened_strip(mobile: bool, scroll_bar: &ScrollBar, placement: ScrollBarPlacement) -> bool {
     mobile && matches!(scroll_bar.track.width, Dimension::Auto) && !placement.reserves_space()
 }
 
@@ -62,12 +58,7 @@ pub(crate) fn rest_strip_width(widened: bool, track_width: f32) -> f32 {
 /// it has grown toward the held width, `0.0..=1.0`. The thumb grows inward: its
 /// outer edge, the one against the edge of the viewport, stays where it was, so
 /// it never reaches past the strip's end.
-pub(crate) fn thumb_cross_layout(
-    track_width: f32,
-    rest_width: f32,
-    grab_mix: f32,
-    widened: bool,
-) -> (f32, f32) {
+pub(crate) fn thumb_cross_layout(track_width: f32, rest_width: f32, grab_mix: f32, widened: bool) -> (f32, f32) {
     if grab_mix <= 0.0 && !widened {
         // Nothing to grow and nothing to anchor: centred, exactly as before.
         return (rest_width, (track_width - rest_width) / 2.0);
@@ -91,12 +82,7 @@ pub(crate) fn thumb_cross_layout(
 /// `mix` is how far the thumb has grown (`0.0` at rest, `1.0` held), `previous`
 /// what it was when last reported, and `width_dp` its width now. Only changes are
 /// worth a line: a bar nobody is holding would otherwise log every frame.
-pub(crate) fn growth_log_line(
-    grabbed: bool,
-    mix: f32,
-    previous: f32,
-    width_dp: f32,
-) -> Option<String> {
+pub(crate) fn growth_log_line(grabbed: bool, mix: f32, previous: f32, width_dp: f32) -> Option<String> {
     let reached_an_end = mix >= 1.0 || mix <= 0.0;
     // A step too small to show in two decimals would print the same line twice.
     if mix == previous || (!reached_an_end && (mix - previous).abs() < 0.01) {
@@ -255,15 +241,29 @@ mod tests {
 
     #[test]
     fn growth_is_logged_only_while_it_changes() {
-        assert_eq!(growth_log_line(true, 0.0, 0.0, 3.6), None, "a resting thumb says nothing");
+        assert_eq!(
+            growth_log_line(true, 0.0, 0.0, 3.6),
+            None,
+            "a resting thumb says nothing"
+        );
         assert_eq!(growth_log_line(true, 1.0, 1.0, 8.0), None, "nor does a grown one");
 
-        assert_eq!(growth_log_line(true, 0.004, 0.0, 3.6), None, "too small a step to say anything");
-        assert!(growth_log_line(true, 1.0, 0.999, 8.0).is_some(), "but arriving always does");
+        assert_eq!(
+            growth_log_line(true, 0.004, 0.0, 3.6),
+            None,
+            "too small a step to say anything"
+        );
+        assert!(
+            growth_log_line(true, 1.0, 0.999, 8.0).is_some(),
+            "but arriving always does"
+        );
         assert!(growth_log_line(false, 0.0, 0.003, 3.6).is_some());
 
         let growing = growth_log_line(true, 0.4, 0.0, 5.5).unwrap();
-        assert!(growing.contains("growing") && growing.contains("0.40") && growing.contains("5.5 dp"), "{growing}");
+        assert!(
+            growing.contains("growing") && growing.contains("0.40") && growing.contains("5.5 dp"),
+            "{growing}"
+        );
         let grown = growth_log_line(true, 1.0, 0.8, 8.0).unwrap();
         assert!(grown.contains("fully grown"), "{grown}");
         let shrinking = growth_log_line(false, 0.6, 1.0, 6.5).unwrap();
@@ -285,6 +285,9 @@ mod tests {
         assert!((back - 0.25).abs() < 1e-4, "it returns from where it was: {back}");
         assert!(fade.unfinished(false), "still on its way back");
         assert!(fade.unfinished(true), "or on its way out again");
-        assert!(!Fade::default().unfinished(false), "a fade at rest has nothing to finish");
+        assert!(
+            !Fade::default().unfinished(false),
+            "a fade at rest has nothing to finish"
+        );
     }
 }

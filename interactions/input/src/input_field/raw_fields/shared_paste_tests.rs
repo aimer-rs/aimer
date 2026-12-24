@@ -34,17 +34,31 @@ fn field(text: &str, caret: usize) -> (RawTextField, Rc<RefCell<Vec<String>>>) {
 #[test]
 fn a_shared_paste_makes_the_text_a_copying_paste_makes() {
     let pasted = text_of(300_000);
-    for (before, caret) in [("", 0), ("hello world", 5), (text_of(200_000).leak() as &str, 1234), (text_of(300_000).leak() as &str, 0)] {
+    for (before, caret) in [
+        ("", 0),
+        ("hello world", 5),
+        (text_of(200_000).leak() as &str, 1234),
+        (text_of(300_000).leak() as &str, 0),
+    ] {
         let (shared, shared_reports) = field(before, caret);
         let (copied, copied_reports) = field(before, caret);
 
         assert!(shared.insert_shared(&clipboard(&pasted)));
         assert!(copied.insert_text(&pasted));
 
-        assert_eq!(shared.controller.text(), copied.controller.text(), "{} bytes before", before.len());
+        assert_eq!(
+            shared.controller.text(),
+            copied.controller.text(),
+            "{} bytes before",
+            before.len()
+        );
         assert_eq!(shared.cursor.offset(), copied.cursor.offset());
         assert_eq!(shared.controller.revision(), copied.controller.revision());
-        assert_eq!(*shared_reports.borrow(), *copied_reports.borrow(), "what on_changed is given");
+        assert_eq!(
+            *shared_reports.borrow(),
+            *copied_reports.borrow(),
+            "what on_changed is given"
+        );
     }
 }
 
@@ -59,7 +73,11 @@ fn a_shared_paste_replaces_the_selection_and_undoes_in_one_step() {
     assert!(field.insert_shared(&clipboard(&pasted)));
 
     use unicode_segmentation::UnicodeSegmentation;
-    let graphemes = |text: &str, end: usize| text.grapheme_indices(true).nth(end).map_or(text.len(), |(byte, _)| byte);
+    let graphemes = |text: &str, end: usize| {
+        text.grapheme_indices(true)
+            .nth(end)
+            .map_or(text.len(), |(byte, _)| byte)
+    };
     let (from, to) = (graphemes(&before, 10), graphemes(&before, 5000));
     let expected = format!("{}{}{}", &before[..from], pasted, &before[to..]);
     assert_eq!(field.controller.text(), expected);
@@ -74,7 +92,11 @@ fn a_shared_paste_is_not_copied() {
     let backing = clipboard(&text_of(300_000));
     let (field, _) = field("start ", 6);
     assert!(field.insert_shared(&backing));
-    assert!(Arc::strong_count(&backing) > 10, "the chunks of the text are slices of the paste: {}", Arc::strong_count(&backing));
+    assert!(
+        Arc::strong_count(&backing) > 10,
+        "the chunks of the text are slices of the paste: {}",
+        Arc::strong_count(&backing)
+    );
 }
 
 #[test]
@@ -129,7 +151,12 @@ fn the_pieces_of_a_range_are_the_text_of_the_range() {
             ranges.push(start..end);
         }
         for range in ranges {
-            assert_eq!(value.pieces(range.clone()).concat(), text[range.clone()], "{range:?} of {} bytes", text.len());
+            assert_eq!(
+                value.pieces(range.clone()).concat(),
+                text[range.clone()],
+                "{range:?} of {} bytes",
+                text.len()
+            );
         }
     }
 }

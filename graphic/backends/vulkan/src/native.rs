@@ -222,21 +222,14 @@ impl VulkanBackend {
     pub fn new_headless() -> Result<Self, VulkanError> {
         let owner = create_instance_owner(&[], false)?;
         let (core, graphics_family, _) = VulkanCore::create(owner, None)?;
-        Ok(Self::from_shared(VulkanShared::new(
-            core,
-            graphics_family,
-            None,
-        )))
+        Ok(Self::from_shared(VulkanShared::new(core, graphics_family, None)))
     }
 
     /// Creates a Vulkan backend and presentation surface for a window.
     ///
     /// The surface retains `window` so the native handles remain valid until
     /// the Vulkan surface is destroyed.
-    pub fn new_windowed<W>(
-        window: Arc<W>,
-        initial_size: (u32, u32),
-    ) -> Result<(Self, VulkanSurface<W>), VulkanError>
+    pub fn new_windowed<W>(window: Arc<W>, initial_size: (u32, u32)) -> Result<(Self, VulkanSurface<W>), VulkanError>
     where
         W: HasDisplayHandle + HasWindowHandle + Send + Sync + 'static,
     {
@@ -248,11 +241,7 @@ impl VulkanBackend {
     /// This lets Android and other hosts recreate their window surface across
     /// native-window lifecycle changes without rebuilding the device. The
     /// backend must have been initialized with [`VulkanBackend::new_windowed`].
-    pub fn create_surface<W>(
-        &self,
-        window: Arc<W>,
-        initial_size: (u32, u32),
-    ) -> Result<VulkanSurface<W>, VulkanError>
+    pub fn create_surface<W>(&self, window: Arc<W>, initial_size: (u32, u32)) -> Result<VulkanSurface<W>, VulkanError>
     where
         W: HasDisplayHandle + HasWindowHandle + Send + Sync + 'static,
     {
@@ -293,25 +282,22 @@ impl VulkanBackend {
                 .expect("create Vulkan buffer")
         };
         let requirements = unsafe { self.shared.core.device.get_buffer_memory_requirements(raw) };
-        let (required, preferred) = if desc.usage.contains(&BufferUsage::MapRead)
-            || desc.usage.contains(&BufferUsage::MapWrite)
-        {
-            (
-                vk::MemoryPropertyFlags::HOST_VISIBLE,
-                vk::MemoryPropertyFlags::HOST_COHERENT | vk::MemoryPropertyFlags::HOST_CACHED,
-            )
-        } else {
-            (
-                vk::MemoryPropertyFlags::DEVICE_LOCAL,
-                vk::MemoryPropertyFlags::DEVICE_LOCAL,
-            )
-        };
-        let allocation = self.shared.allocator.allocate(
-            requirements,
-            required,
-            preferred,
-            ResourceClass::Linear,
-        );
+        let (required, preferred) =
+            if desc.usage.contains(&BufferUsage::MapRead) || desc.usage.contains(&BufferUsage::MapWrite) {
+                (
+                    vk::MemoryPropertyFlags::HOST_VISIBLE,
+                    vk::MemoryPropertyFlags::HOST_COHERENT | vk::MemoryPropertyFlags::HOST_CACHED,
+                )
+            } else {
+                (
+                    vk::MemoryPropertyFlags::DEVICE_LOCAL,
+                    vk::MemoryPropertyFlags::DEVICE_LOCAL,
+                )
+            };
+        let allocation = self
+            .shared
+            .allocator
+            .allocate(requirements, required, preferred, ResourceClass::Linear);
         unsafe {
             self.shared
                 .core
@@ -405,19 +391,18 @@ impl VulkanCore {
         surface: Option<&surface::VulkanSurfaceOwner>,
     ) -> Result<(Arc<Self>, u32, Option<u32>), VulkanError> {
         let instance = &owner.instance;
-        let properties2_loader = owner.surface_maintenance1_enabled.then(|| {
-            ash::khr::get_physical_device_properties2::Instance::new(&owner.entry, instance)
-        });
+        let properties2_loader = owner
+            .surface_maintenance1_enabled
+            .then(|| ash::khr::get_physical_device_properties2::Instance::new(&owner.entry, instance));
         let physical_devices = unsafe { instance.enumerate_physical_devices() }
             .map_err(|error| VulkanError::new("enumerate Vulkan devices", format!("{error:?}")))?;
         let mut selected = None;
         for physical_device in physical_devices {
             let properties = unsafe { instance.get_physical_device_properties(physical_device) };
-            let families =
-                unsafe { instance.get_physical_device_queue_family_properties(physical_device) };
-            let graphics = families.iter().position(|family| {
-                family.queue_count > 0 && family.queue_flags.contains(vk::QueueFlags::GRAPHICS)
-            });
+            let families = unsafe { instance.get_physical_device_queue_family_properties(physical_device) };
+            let graphics = families
+                .iter()
+                .position(|family| family.queue_count > 0 && family.queue_flags.contains(vk::QueueFlags::GRAPHICS));
             let Some(graphics) = graphics else { continue };
             let present = if let Some(surface) = surface {
                 (0..families.len()).find(|index| {
@@ -425,11 +410,7 @@ impl VulkanCore {
                         && unsafe {
                             surface
                                 .loader
-                                .get_physical_device_surface_support(
-                                    physical_device,
-                                    *index as u32,
-                                    surface.raw,
-                                )
+                                .get_physical_device_surface_support(physical_device, *index as u32, surface.raw)
                                 .unwrap_or(false)
                         }
                 })
@@ -441,14 +422,8 @@ impl VulkanCore {
             }
             let mut swapchain_maintenance1_enabled = false;
             if let Some(surface) = surface {
-                let extensions =
-                    unsafe { instance.enumerate_device_extension_properties(physical_device) }
-                        .map_err(|error| {
-                            VulkanError::new(
-                                "enumerate Vulkan device extensions",
-                                format!("{error:?}"),
-                            )
-                        })?;
+                let extensions = unsafe { instance.enumerate_device_extension_properties(physical_device) }
+                    .map_err(|error| VulkanError::new("enumerate Vulkan device extensions", format!("{error:?}")))?;
                 let has_swapchain = extensions.iter().any(|property| unsafe {
                     CStr::from_ptr(property.extension_name.as_ptr()) == ash::khr::swapchain::NAME
                 });
@@ -458,22 +433,18 @@ impl VulkanCore {
                 }
                 let has_swapchain_maintenance1 = owner.surface_maintenance1_enabled
                     && extensions.iter().any(|property| unsafe {
-                        CStr::from_ptr(property.extension_name.as_ptr())
-                            == ash::ext::swapchain_maintenance1::NAME
+                        CStr::from_ptr(property.extension_name.as_ptr()) == ash::ext::swapchain_maintenance1::NAME
                     });
                 if has_swapchain_maintenance1 {
-                    let mut maintenance_features =
-                        vk::PhysicalDeviceSwapchainMaintenance1FeaturesEXT::default();
-                    let mut features =
-                        vk::PhysicalDeviceFeatures2::default().push_next(&mut maintenance_features);
+                    let mut maintenance_features = vk::PhysicalDeviceSwapchainMaintenance1FeaturesEXT::default();
+                    let mut features = vk::PhysicalDeviceFeatures2::default().push_next(&mut maintenance_features);
                     unsafe {
                         properties2_loader
                             .as_ref()
                             .expect("surface maintenance requires physical-device properties2")
                             .get_physical_device_features2(physical_device, &mut features)
                     };
-                    swapchain_maintenance1_enabled =
-                        maintenance_features.swapchain_maintenance1 == vk::TRUE;
+                    swapchain_maintenance1_enabled = maintenance_features.swapchain_maintenance1 == vk::TRUE;
                 }
             }
             let score = match properties.device_type {
@@ -524,8 +495,7 @@ impl VulkanCore {
                     .queue_priorities(&priorities)
             })
             .collect();
-        let available_features =
-            unsafe { instance.get_physical_device_features(selected.physical_device) };
+        let available_features = unsafe { instance.get_physical_device_features(selected.physical_device) };
         let enabled_features = vk::PhysicalDeviceFeatures::default()
             .sampler_anisotropy(available_features.sampler_anisotropy == vk::TRUE)
             .depth_clamp(available_features.depth_clamp == vk::TRUE)
@@ -546,9 +516,8 @@ impl VulkanCore {
         if selected.swapchain_maintenance1_enabled {
             extension_names.push(ash::ext::swapchain_maintenance1::NAME.as_ptr());
         }
-        let mut maintenance_features =
-            vk::PhysicalDeviceSwapchainMaintenance1FeaturesEXT::default()
-                .swapchain_maintenance1(selected.swapchain_maintenance1_enabled);
+        let mut maintenance_features = vk::PhysicalDeviceSwapchainMaintenance1FeaturesEXT::default()
+            .swapchain_maintenance1(selected.swapchain_maintenance1_enabled);
         let mut device_info = vk::DeviceCreateInfo::default()
             .queue_create_infos(&queue_infos)
             .enabled_extension_names(&extension_names)
@@ -556,11 +525,9 @@ impl VulkanCore {
         if selected.swapchain_maintenance1_enabled {
             device_info = device_info.push_next(&mut maintenance_features);
         }
-        let device =
-            unsafe { instance.create_device(selected.physical_device, &device_info, None) }
-                .map_err(|error| VulkanError::new("create Vulkan device", format!("{error:?}")))?;
-        let memory_properties =
-            unsafe { instance.get_physical_device_memory_properties(selected.physical_device) };
+        let device = unsafe { instance.create_device(selected.physical_device, &device_info, None) }
+            .map_err(|error| VulkanError::new("create Vulkan device", format!("{error:?}")))?;
+        let memory_properties = unsafe { instance.get_physical_device_memory_properties(selected.physical_device) };
         Ok((
             Arc::new(Self {
                 _owner: owner,
@@ -611,8 +578,7 @@ impl Drop for InstanceOwner {
 impl VulkanShared {
     fn new(core: Arc<VulkanCore>, graphics_family: u32, present_family: Option<u32>) -> Arc<Self> {
         let graphics_queue = unsafe { core.device.get_device_queue(graphics_family, 0) };
-        let present_queue =
-            present_family.map(|family| unsafe { core.device.get_device_queue(family, 0) });
+        let present_queue = present_family.map(|family| unsafe { core.device.get_device_queue(family, 0) });
         let allocator = MemoryAllocator::new(core.clone());
         Arc::new(Self {
             core,
@@ -660,10 +626,9 @@ fn create_instance_owner(
     required_extensions: &[*const std::ffi::c_char],
     enable_windowed_present_scaling: bool,
 ) -> Result<Arc<InstanceOwner>, VulkanError> {
-    let entry = unsafe { ash::Entry::load() }
-        .map_err(|error| VulkanError::new("load Vulkan loader", error.to_string()))?;
-    let validation_requested =
-        cfg!(debug_assertions) || std::env::var_os("AIMER_CUPID_VULKAN_VALIDATION").is_some();
+    let entry =
+        unsafe { ash::Entry::load() }.map_err(|error| VulkanError::new("load Vulkan loader", error.to_string()))?;
+    let validation_requested = cfg!(debug_assertions) || std::env::var_os("AIMER_CUPID_VULKAN_VALIDATION").is_some();
     let validation_layer_name = c"VK_LAYER_KHRONOS_validation";
     let available_layers = unsafe { entry.enumerate_instance_layer_properties() }
         .map_err(|error| VulkanError::new("enumerate Vulkan layers", format!("{error:?}")))?;
@@ -677,17 +642,15 @@ fn create_instance_owner(
         ));
     }
     let available_extensions = unsafe { entry.enumerate_instance_extension_properties(None) }
-        .map_err(|error| {
-            VulkanError::new("enumerate Vulkan instance extensions", format!("{error:?}"))
-        })?;
+        .map_err(|error| VulkanError::new("enumerate Vulkan instance extensions", format!("{error:?}")))?;
     let has_instance_extension = |name: &CStr| {
         available_extensions
             .iter()
             .any(|extension| unsafe { CStr::from_ptr(extension.extension_name.as_ptr()) == name })
     };
-    let debug_utils_available = available_extensions.iter().any(|extension| unsafe {
-        CStr::from_ptr(extension.extension_name.as_ptr()) == ash::ext::debug_utils::NAME
-    });
+    let debug_utils_available = available_extensions
+        .iter()
+        .any(|extension| unsafe { CStr::from_ptr(extension.extension_name.as_ptr()) == ash::ext::debug_utils::NAME });
     let enable_validation = validation_requested && validation_available && debug_utils_available;
     let surface_maintenance1_enabled = enable_windowed_present_scaling
         && has_instance_extension(ash::khr::get_physical_device_properties2::NAME)
@@ -708,8 +671,7 @@ fn create_instance_owner(
         extensions.push(ash::khr::get_surface_capabilities2::NAME.as_ptr());
         extensions.push(ash::ext::surface_maintenance1::NAME.as_ptr());
     }
-    let external_instance_extensions =
-        external::enable_instance_extensions(&entry, &mut extensions);
+    let external_instance_extensions = external::enable_instance_extensions(&entry, &mut extensions);
     let layers = if enable_validation {
         vec![validation_layer_name.as_ptr()]
     } else {
@@ -723,10 +685,7 @@ fn create_instance_owner(
         .engine_version(1)
         .api_version(vk::API_VERSION_1_0);
     let mut debug_create = vk::DebugUtilsMessengerCreateInfoEXT::default()
-        .message_severity(
-            vk::DebugUtilsMessageSeverityFlagsEXT::WARNING
-                | vk::DebugUtilsMessageSeverityFlagsEXT::ERROR,
-        )
+        .message_severity(vk::DebugUtilsMessageSeverityFlagsEXT::WARNING | vk::DebugUtilsMessageSeverityFlagsEXT::ERROR)
         .message_type(
             vk::DebugUtilsMessageTypeFlagsEXT::GENERAL
                 | vk::DebugUtilsMessageTypeFlagsEXT::VALIDATION
@@ -742,8 +701,7 @@ fn create_instance_owner(
     }
     let instance = unsafe { entry.create_instance(&instance_info, None) }
         .map_err(|error| VulkanError::new("create Vulkan instance", format!("{error:?}")))?;
-    let debug_utils =
-        enable_validation.then(|| ash::ext::debug_utils::Instance::new(&entry, &instance));
+    let debug_utils = enable_validation.then(|| ash::ext::debug_utils::Instance::new(&entry, &instance));
     let debug_messenger = if let Some(debug_utils) = &debug_utils {
         match unsafe { debug_utils.create_debug_utils_messenger(&debug_create, None) } {
             Ok(messenger) => messenger,
@@ -786,46 +744,38 @@ unsafe extern "system" fn validation_callback(
 }
 
 fn buffer_usage_flags(usages: &[BufferUsage]) -> vk::BufferUsageFlags {
-    usages
-        .iter()
-        .fold(vk::BufferUsageFlags::empty(), |flags, usage| {
-            flags
-                | match usage {
-                    BufferUsage::Vertex => vk::BufferUsageFlags::VERTEX_BUFFER,
-                    BufferUsage::Index => vk::BufferUsageFlags::INDEX_BUFFER,
-                    BufferUsage::Uniform => vk::BufferUsageFlags::UNIFORM_BUFFER,
-                    BufferUsage::Storage | BufferUsage::ReadOnlyStorage => {
-                        vk::BufferUsageFlags::STORAGE_BUFFER
-                    }
-                    BufferUsage::Indirect => vk::BufferUsageFlags::INDIRECT_BUFFER,
-                    BufferUsage::CopySrc => vk::BufferUsageFlags::TRANSFER_SRC,
-                    BufferUsage::CopyDst => vk::BufferUsageFlags::TRANSFER_DST,
-                    BufferUsage::MapRead | BufferUsage::MapWrite => vk::BufferUsageFlags::empty(),
-                }
-        })
+    usages.iter().fold(vk::BufferUsageFlags::empty(), |flags, usage| {
+        flags
+            | match usage {
+                BufferUsage::Vertex => vk::BufferUsageFlags::VERTEX_BUFFER,
+                BufferUsage::Index => vk::BufferUsageFlags::INDEX_BUFFER,
+                BufferUsage::Uniform => vk::BufferUsageFlags::UNIFORM_BUFFER,
+                BufferUsage::Storage | BufferUsage::ReadOnlyStorage => vk::BufferUsageFlags::STORAGE_BUFFER,
+                BufferUsage::Indirect => vk::BufferUsageFlags::INDIRECT_BUFFER,
+                BufferUsage::CopySrc => vk::BufferUsageFlags::TRANSFER_SRC,
+                BufferUsage::CopyDst => vk::BufferUsageFlags::TRANSFER_DST,
+                BufferUsage::MapRead | BufferUsage::MapWrite => vk::BufferUsageFlags::empty(),
+            }
+    })
 }
 
 fn texture_usage_flags(usages: &[TextureUsage], format: vk::Format) -> vk::ImageUsageFlags {
-    usages
-        .iter()
-        .fold(vk::ImageUsageFlags::empty(), |flags, usage| {
-            flags
-                | match usage {
-                    TextureUsage::TextureBinding => vk::ImageUsageFlags::SAMPLED,
-                    TextureUsage::StorageBinding => vk::ImageUsageFlags::STORAGE,
-                    TextureUsage::RenderAttachment => {
-                        if image_aspect(format)
-                            .intersects(vk::ImageAspectFlags::DEPTH | vk::ImageAspectFlags::STENCIL)
-                        {
-                            vk::ImageUsageFlags::DEPTH_STENCIL_ATTACHMENT
-                        } else {
-                            vk::ImageUsageFlags::COLOR_ATTACHMENT
-                        }
+    usages.iter().fold(vk::ImageUsageFlags::empty(), |flags, usage| {
+        flags
+            | match usage {
+                TextureUsage::TextureBinding => vk::ImageUsageFlags::SAMPLED,
+                TextureUsage::StorageBinding => vk::ImageUsageFlags::STORAGE,
+                TextureUsage::RenderAttachment => {
+                    if image_aspect(format).intersects(vk::ImageAspectFlags::DEPTH | vk::ImageAspectFlags::STENCIL) {
+                        vk::ImageUsageFlags::DEPTH_STENCIL_ATTACHMENT
+                    } else {
+                        vk::ImageUsageFlags::COLOR_ATTACHMENT
                     }
-                    TextureUsage::CopySrc => vk::ImageUsageFlags::TRANSFER_SRC,
-                    TextureUsage::CopyDst => vk::ImageUsageFlags::TRANSFER_DST,
                 }
-        })
+                TextureUsage::CopySrc => vk::ImageUsageFlags::TRANSFER_SRC,
+                TextureUsage::CopyDst => vk::ImageUsageFlags::TRANSFER_DST,
+            }
+    })
 }
 
 fn sample_count(count: u32) -> vk::SampleCountFlags {
@@ -843,13 +793,9 @@ fn sample_count(count: u32) -> vk::SampleCountFlags {
 
 fn image_aspect(format: vk::Format) -> vk::ImageAspectFlags {
     match format {
-        vk::Format::D16_UNORM | vk::Format::X8_D24_UNORM_PACK32 | vk::Format::D32_SFLOAT => {
-            vk::ImageAspectFlags::DEPTH
-        }
+        vk::Format::D16_UNORM | vk::Format::X8_D24_UNORM_PACK32 | vk::Format::D32_SFLOAT => vk::ImageAspectFlags::DEPTH,
         vk::Format::S8_UINT => vk::ImageAspectFlags::STENCIL,
-        vk::Format::D16_UNORM_S8_UINT
-        | vk::Format::D24_UNORM_S8_UINT
-        | vk::Format::D32_SFLOAT_S8_UINT => {
+        vk::Format::D16_UNORM_S8_UINT | vk::Format::D24_UNORM_S8_UINT | vk::Format::D32_SFLOAT_S8_UINT => {
             vk::ImageAspectFlags::DEPTH | vk::ImageAspectFlags::STENCIL
         }
         _ => vk::ImageAspectFlags::COLOR,

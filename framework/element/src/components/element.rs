@@ -28,8 +28,7 @@ use crate::components::layout_element::LayoutElement;
 use crate::components::rebuildable::Rebuildable;
 pub use crate::components::visitor_element::VisitorElement;
 use crate::element_invalidation::{
-    ElementChangeKind, ElementInvalidationBatch, ElementInvalidationBounds,
-    ElementInvalidationRevisions,
+    ElementChangeKind, ElementInvalidationBatch, ElementInvalidationBounds, ElementInvalidationRevisions,
 };
 use crate::pointer_claim;
 use crate::{Drawable, Key};
@@ -51,11 +50,9 @@ mod keep_reachable_tests;
 mod layout_scope;
 #[cfg(test)]
 mod layout_scope_tests;
+mod live_children;
 #[cfg(test)]
 mod mass_mark_tests;
-#[cfg(test)]
-mod structural_children_tests;
-mod live_children;
 mod moved_nodes;
 mod node;
 #[cfg(test)]
@@ -66,6 +63,8 @@ mod render_context_tests;
 mod retained_window;
 mod scoped_rebuild;
 mod state_carry;
+#[cfg(test)]
+mod structural_children_tests;
 pub(crate) use child_list::ChildList;
 #[cfg(test)]
 mod window_paint_state_tests;
@@ -74,41 +73,37 @@ mod window_paint_state_tests;
 #[cfg(test)]
 pub(crate) use animation_only::begin_full_traversal as begin_traversal_for_tests;
 pub use animation_only::{
-    animation_only_targets, await_wake, is_animation_only_frame, release_window_contexts,
-    remember_rebuild_context,
-    request_isolated_animation_frame, request_isolated_subtree_animation_frame,
-    run_animation_only_pass, set_animation_only_frame, set_frame_rebuilt_roots, traversal_counts,
-    wake, with_v2_animation_only_context,
+    animation_only_targets, await_wake, is_animation_only_frame, release_window_contexts, remember_rebuild_context,
+    request_isolated_animation_frame, request_isolated_subtree_animation_frame, run_animation_only_pass,
+    set_animation_only_frame, set_frame_rebuilt_roots, traversal_counts, wake, with_v2_animation_only_context,
 };
 use animation_only::{
-    begin_full_traversal, capture_rebuilt_root, enter_subtree_walk, finish_full_traversal,
-    is_animation_only_pass, pass_skips_subtree, register_animating_element,
+    begin_full_traversal, capture_rebuilt_root, enter_subtree_walk, finish_full_traversal, is_animation_only_pass,
+    pass_skips_subtree, register_animating_element,
 };
 use compositor_applied::{
-    compositor_animation_may_be_applied, forget_unmapped_compositor_animations,
-    note_compositor_animation_applied, note_compositor_animation_cleared,
-};
-pub use live_children::{
-    live_children_generation, notify_children_changed_in_place, notify_live_children_changed,
+    compositor_animation_may_be_applied, forget_unmapped_compositor_animations, note_compositor_animation_applied,
+    note_compositor_animation_cleared,
 };
 pub use layout_scope::{
-    LayoutMark, layout_reset_generation, layout_tree_generation, layout_tree_generation_to_store,
+    LayoutMark, layout_reset_generation, layout_tree_generation, layout_tree_generation_to_store, rebuild_layout_root,
     unplaced_layout_generation,
-    rebuild_layout_root,
 };
 use layout_scope::{
-    advance_layout_tree_generation, begin_layout_scope, end_layout_scope,
-    note_layout_subtree_replaced,
+    advance_layout_tree_generation, begin_layout_scope, end_layout_scope, note_layout_subtree_replaced,
 };
+pub use live_children::{live_children_generation, notify_children_changed_in_place, notify_live_children_changed};
 pub use moved_nodes::{NodePlace, move_v2_render_node, take_moved_render_nodes};
 use node::ElementNode;
 pub(crate) use scoped_rebuild::rename_scoped_rebuilds_since;
 pub use scoped_rebuild::{
-    ScopedCursor, has_scoped_rebuilds_since, notify_subtree_changed_in_place, scoped_rebuild_cursor, scoped_rebuilds_since, unscoped_element_tree_generation,
+    ScopedCursor, has_scoped_rebuilds_since, notify_subtree_changed_in_place, scoped_rebuild_cursor,
+    scoped_rebuilds_since, unscoped_element_tree_generation,
 };
 use scoped_rebuild::{note_scoped_rebuild, note_unscoped_tree_change};
 pub use state_carry::{
-    StateCarrier, carry_candidate_child_state, carry_candidate_child_state_skipping_keyed, carry_candidate_keyed_state, carry_child_state, carry_child_state_skipping_keyed, carry_stateful,
+    StateCarrier, carry_candidate_child_state, carry_candidate_child_state_skipping_keyed, carry_candidate_keyed_state,
+    carry_child_state, carry_child_state_skipping_keyed, carry_stateful,
 };
 
 mod any_element;
@@ -116,8 +111,8 @@ pub use any_element::AnyElement;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use clean_skip::{note_cursor_read, note_frame_requested, note_pointer_region_read};
 pub use event::{
-    ElementPath, EventDispatchContext, EventDispatcher, broadcast_event, dispatch_event,
-    dispatch_focused_event, focus_is_settling_between_events,
+    ElementPath, EventDispatchContext, EventDispatcher, broadcast_event, dispatch_event, dispatch_focused_event,
+    focus_is_settling_between_events,
 };
 /// Nothing leaves a subtree alone on the web, so nothing needs to know about reads.
 #[cfg(target_arch = "wasm32")]
@@ -135,9 +130,9 @@ pub use clean_skip::clean_skip_frame_requesters;
 pub(crate) fn note_frame_requested() {}
 #[cfg(not(target_arch = "wasm32"))]
 pub use clean_skip::{
-    CleanSkipStats, CleanSkipViolation, clean_skip_blockers, clean_skip_violations,
-    clean_subtree_skip_stats, reset_clean_subtree_skip_stats, set_clean_skip_blocker_probe,
-    set_clean_skip_relative_window, set_clean_skip_verify, set_clean_subtree_skip,
+    CleanSkipStats, CleanSkipViolation, clean_skip_blockers, clean_skip_violations, clean_subtree_skip_stats,
+    reset_clean_subtree_skip_stats, set_clean_skip_blocker_probe, set_clean_skip_relative_window,
+    set_clean_skip_verify, set_clean_subtree_skip,
 };
 pub use geometry_forward::{ChildUpdateFollows, set_geometry_forward_skip};
 use geometry_forward::{child_update_follows, geometry_forward_skip_enabled};
@@ -145,8 +140,7 @@ pub(crate) use paint_revision::sync_paint_revision_watchers;
 pub use paint_revision::{PaintRevisionSource, watch_paint_revision};
 pub use retained_window::{
     VisibleWindow, may_escape_ancestor_clips, may_skip_settled_offscreen, retained_element_settled,
-    retained_visible_window, retained_visible_window_of_current, set_scroll_only_frame,
-    set_settled_offscreen_skip,
+    retained_visible_window, retained_visible_window_of_current, set_scroll_only_frame, set_settled_offscreen_skip,
 };
 
 static NEXT_ELEMENT_ID: AtomicU64 = AtomicU64::new(1);
@@ -380,11 +374,7 @@ impl ElementNodeMap {
     }
 
     #[inline(never)]
-    fn get_by_hash(
-        &self,
-        element: &ElementId,
-        slot: &Cell<Option<(ElementId, RenderNodeId)>>,
-    ) -> Option<RenderNodeId> {
+    fn get_by_hash(&self, element: &ElementId, slot: &Cell<Option<(ElementId, RenderNodeId)>>) -> Option<RenderNodeId> {
         #[cfg(test)]
         NODE_FOR_ELEMENT_HASHES.with(|count| count.set(count.get() + 1));
         let node = self.nodes.get(element).copied()?;
@@ -506,14 +496,12 @@ pub fn with_v2_render_tree_context<R>(
     sync_paint_revision_watchers();
     begin_full_traversal();
     V2_RENDER_CONTEXT_STACK.with(|stack| {
-        stack
-            .borrow_mut()
-            .push(V2RenderContext(Rc::new(V2RenderScope {
-                tree,
-                element_nodes,
-                last_element_node: Cell::new(None),
-                prepared_root: Cell::new(prepared_root),
-            })));
+        stack.borrow_mut().push(V2RenderContext(Rc::new(V2RenderScope {
+            tree,
+            element_nodes,
+            last_element_node: Cell::new(None),
+            prepared_root: Cell::new(prepared_root),
+        })));
     });
     let _guard = V2RenderContextGuard;
     clean_skip::forget_left_alone();
@@ -546,11 +534,7 @@ pub fn has_active_v2_render_presentation() -> bool {
 /// Viewports use this for scroll offsets that change independently of layout.
 /// The tree damages the old and new clipped footprints as one geometry change.
 #[doc(hidden)]
-pub fn update_v2_render_node_geometry(
-    element: ElementId,
-    bounds: Rect,
-    clip: Option<Rect>,
-) -> bool {
+pub fn update_v2_render_node_geometry(element: ElementId, bounds: Rect, clip: Option<Rect>) -> bool {
     let Some(context) = current_v2_render_context() else {
         return false;
     };
@@ -603,22 +587,15 @@ impl WindowPaintState {
     /// Calling it twice puts both back where they were, so one call makes a
     /// window's state the thread's and the second hands the thread's back.
     pub fn swap_with_thread(&mut self) {
-        FRAME_PAINT_DAMAGE
-            .with(|damage| std::mem::swap(&mut *damage.borrow_mut(), &mut self.frame_damage));
-        FRAME_PAINT_DAMAGE_OWNERS
-            .with(|owners| std::mem::swap(&mut *owners.borrow_mut(), &mut self.damage_owners));
-        PENDING_PAINT_DAMAGE_FULL
-            .with(|pending| self.pending_full = pending.replace(self.pending_full));
+        FRAME_PAINT_DAMAGE.with(|damage| std::mem::swap(&mut *damage.borrow_mut(), &mut self.frame_damage));
+        FRAME_PAINT_DAMAGE_OWNERS.with(|owners| std::mem::swap(&mut *owners.borrow_mut(), &mut self.damage_owners));
+        PENDING_PAINT_DAMAGE_FULL.with(|pending| self.pending_full = pending.replace(self.pending_full));
         FRAME_PAINT_TARGET.with(|target| {
             let theirs = target.replace(self.target);
             self.target = theirs;
         });
-        EVENT_PAINT_INVALIDATIONS.with(|invalidations| {
-            std::mem::swap(
-                &mut *invalidations.borrow_mut(),
-                &mut self.event_invalidations,
-            )
-        });
+        EVENT_PAINT_INVALIDATIONS
+            .with(|invalidations| std::mem::swap(&mut *invalidations.borrow_mut(), &mut self.event_invalidations));
         // The sets were swapped whole, so the log says nothing about them.
         reset_pending_log();
         crate::element_invalidation::swap_pending(&mut self.queue);
@@ -633,9 +610,7 @@ impl WindowPaintState {
     pub fn absorb_into_thread(&mut self) {
         let mut full = std::mem::take(&mut self.pending_full);
         EVENT_PAINT_INVALIDATIONS.with(|invalidations| {
-            invalidations
-                .borrow_mut()
-                .extend(self.event_invalidations.drain());
+            invalidations.borrow_mut().extend(self.event_invalidations.drain());
         });
         // Absorbed whole, and not through the insertions the log is made of.
         reset_pending_log();
@@ -712,12 +687,7 @@ pub fn mark_paint_damage(rectangle: DamageRect) {
         FRAME_PAINT_DAMAGE_OWNERS.with(|owners| {
             owners.borrow_mut().insert(owner);
         });
-        queue_element_invalidation_for(
-            Some(owner),
-            None,
-            ElementChangeKind::Paint,
-            Some(rectangle),
-        );
+        queue_element_invalidation_for(Some(owner), None, ElementChangeKind::Paint, Some(rectangle));
     }
     FRAME_PAINT_DAMAGE.with(|damage| {
         if let Some(damage) = damage.borrow_mut().as_mut() {
@@ -778,14 +748,7 @@ fn queue_element_invalidation_for(
     }
     let revisions = current_element_invalidation_revisions();
     let queued_during_frame = FRAME_PAINT_DAMAGE.with(|damage| damage.borrow().is_some());
-    crate::element_invalidation::enqueue(
-        element_id,
-        path,
-        change,
-        revisions,
-        queued_during_frame,
-        damage_hint,
-    );
+    crate::element_invalidation::enqueue(element_id, path, change, revisions, queued_during_frame, damage_hint);
 }
 
 fn record_current_paint_invalidation(element: ElementId, owns_paint: bool) {
@@ -1063,11 +1026,9 @@ pub fn placement_marks_suspended() -> bool {
 /// A number that names the chain of elements the rebuild pass is inside of.
 fn rebuild_path_signature() -> u64 {
     REBUILD_PATH.with(|path| {
-        path.borrow()
-            .iter()
-            .fold(0x9e37_79b9_7f4a_7c15u64, |hash, id| {
-                (hash.rotate_left(5) ^ id.get()).wrapping_mul(0xf135_7aea_2e62_a9c5)
-            })
+        path.borrow().iter().fold(0x9e37_79b9_7f4a_7c15u64, |hash, id| {
+            (hash.rotate_left(5) ^ id.get()).wrapping_mul(0xf135_7aea_2e62_a9c5)
+        })
     })
 }
 
@@ -1124,8 +1085,7 @@ pub fn without_placement_skip<R>(build: impl FnOnce() -> R) -> R {
 #[inline]
 #[doc(hidden)]
 pub fn placement_mark_active() -> bool {
-    PLACEMENT_SKIP_SUSPENDED.with(|depth| depth.get() == 0)
-        && PLACEMENT_MARK_DEPTH.with(|depth| depth.get() != 0)
+    PLACEMENT_SKIP_SUSPENDED.with(|depth| depth.get() == 0) && PLACEMENT_MARK_DEPTH.with(|depth| depth.get() != 0)
 }
 
 struct DrawGuard;
@@ -1273,8 +1233,7 @@ pub(crate) fn paint_invalidations_pending() -> bool {
 /// yet been resolved. It is called for each until one is accepted.
 pub(crate) fn any_pending_paint_invalidation(mut visit: impl FnMut(ElementId) -> bool) -> bool {
     PAINT_INVALIDATED_LOCAL_ELEMENTS.with(|elements| elements.borrow().iter().any(|id| visit(*id)))
-        || EVENT_PAINT_INVALIDATIONS
-            .with(|invalidations| invalidations.borrow().iter().any(|id| visit(*id)))
+        || EVENT_PAINT_INVALIDATIONS.with(|invalidations| invalidations.borrow().iter().any(|id| visit(*id)))
 }
 
 fn begin_draw() -> (DrawGuard, bool) {
@@ -1297,9 +1256,7 @@ pub struct ElementId(NonZeroU64);
 impl ElementId {
     fn next() -> Self {
         let value = NEXT_ELEMENT_ID
-            .try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
-                value.checked_add(1)
-            })
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |value| value.checked_add(1))
             .expect("exhausted all element identities");
         Self(NonZeroU64::new(value).expect("element identity counter starts at one"))
     }
@@ -1763,10 +1720,7 @@ impl Drop for RebuildTraversalGuard {
         if self.outermost {
             REBUILD_TRAVERSAL_ROOT.with(|root| root.set(None));
         }
-        if self.outermost
-            && self.complete
-            && !DIRTY_PATHS_INVALIDATED_DURING_TRAVERSAL.with(Cell::get)
-        {
+        if self.outermost && self.complete && !DIRTY_PATHS_INVALIDATED_DURING_TRAVERSAL.with(Cell::get) {
             DIRTY_INDEXED_ROOTS.with(|roots| {
                 roots.borrow_mut().insert(self.root);
             });
@@ -1847,9 +1801,9 @@ impl Drop for RebuildDescendGuard {
 }
 
 fn bounds_from_element(element: &dyn Element) -> Option<aimer_attribute::Bounds> {
-    element.event_tree_bounds().map(|(start, end)| {
-        aimer_attribute::Bounds::new(start.x, start.y, end.x - start.x, end.y - start.y)
-    })
+    element
+        .event_tree_bounds()
+        .map(|(start, end)| aimer_attribute::Bounds::new(start.x, start.y, end.x - start.x, end.y - start.y))
 }
 
 /// A node of the retained UI tree: the object a widget's `build` produces and
@@ -1972,8 +1926,7 @@ pub trait Element: VisitorElement + EventElement + LayoutElement + Rebuildable +
     /// is transferred to compatible generated elements during reconciliation.
     #[inline]
     fn id(&self) -> ElementId {
-        self.element_id()
-            .expect("all erased elements must carry an ElementId")
+        self.element_id().expect("all erased elements must carry an ElementId")
     }
     /// Erases this element into an inline-or-heap [`AnyElement`].
     ///
@@ -2215,10 +2168,7 @@ impl KeepReachable {
             } else if *path != *current && !is_tail_of_registered {
                 // The index cannot answer a walk from a different root, so the
                 // next pass has to be a full one.
-                if path
-                    .first()
-                    .is_some_and(|old_root| Some(old_root) != current.first())
-                {
+                if path.first().is_some_and(|old_root| Some(old_root) != current.first()) {
                     invalidate_dirty_paths();
                 }
                 if !path.is_empty() {
@@ -2343,15 +2293,9 @@ pub fn rebuild_dirty_children<'a>(
         return false;
     };
     let wanted: SmallVec<[(ElementId, usize); 4]> = DIRTY_EDGES.with(|edges| {
-        edges
-            .borrow()
-            .get(&parent)
-            .map_or_else(SmallVec::new, |siblings| {
-                siblings
-                    .iter()
-                    .map(|edge| (edge.child, edge.hint.get()))
-                    .collect()
-            })
+        edges.borrow().get(&parent).map_or_else(SmallVec::new, |siblings| {
+            siblings.iter().map(|edge| (edge.child, edge.hint.get())).collect()
+        })
     });
     if wanted.is_empty() {
         return false;
@@ -2588,9 +2532,7 @@ pub fn notify_extent_changed() {
 #[inline]
 pub(crate) fn advance_layout_invalidation_generation() {
     TEXT_LAYOUT_EPOCH
-        .try_update(Ordering::Release, Ordering::Relaxed, |epoch| {
-            epoch.checked_add(1)
-        })
+        .try_update(Ordering::Release, Ordering::Relaxed, |epoch| epoch.checked_add(1))
         .expect("exhausted all text layout epochs");
     advance_layout_generation_only();
 }
@@ -2906,9 +2848,7 @@ fn clear_removed_focus(old: &dyn Element, new: &dyn Element) {
 
 // Both walks below visit children in place instead of collecting them: nothing
 // here needs a child list, and a collected list costs a copy per node.
-fn find_focused_element<'a>(
-    element: &'a dyn Element,
-) -> Option<(&'a dyn Element, ElementId, &'a FocusNode)> {
+fn find_focused_element<'a>(element: &'a dyn Element) -> Option<(&'a dyn Element, ElementId, &'a FocusNode)> {
     if let (Some(id), Some(node)) = (element.element_id(), element.focus_node())
         && node.has_focus()
     {
@@ -2923,16 +2863,8 @@ fn find_focused_element<'a>(
     found
 }
 
-fn contains_focus_attachment(
-    element: &dyn Element,
-    focused_id: ElementId,
-    focused_node: &FocusNode,
-) -> bool {
-    if element.element_id() == Some(focused_id)
-        && element
-            .focus_node()
-            .is_some_and(|node| node.ptr_eq(focused_node))
-    {
+fn contains_focus_attachment(element: &dyn Element, focused_id: ElementId, focused_node: &FocusNode) -> bool {
+    if element.element_id() == Some(focused_id) && element.focus_node().is_some_and(|node| node.ptr_eq(focused_node)) {
         return true;
     }
     let mut contained = false;

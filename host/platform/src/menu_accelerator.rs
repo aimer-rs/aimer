@@ -144,14 +144,26 @@ mod tests {
 
     #[test]
     fn a_bare_key_has_no_modifiers() {
-        assert_eq!(accelerator_for(&chord("F5")), Some(Accelerator::new(Modifiers::empty(), Code::F5)));
+        assert_eq!(
+            accelerator_for(&chord("F5")),
+            Some(Accelerator::new(Modifiers::empty(), Code::F5))
+        );
     }
 
     #[test]
     fn named_keys_and_punctuation_translate() {
-        assert_eq!(accelerator_for(&chord("Ctrl+Left")), Some(Accelerator::new(Modifiers::CONTROL, Code::ArrowLeft)));
-        assert_eq!(accelerator_for(&chord("Cmd+,")), Some(Accelerator::new(Modifiers::META, Code::Comma)));
-        assert_eq!(accelerator_for(&chord("Alt+F24")), Some(Accelerator::new(Modifiers::ALT, Code::F24)));
+        assert_eq!(
+            accelerator_for(&chord("Ctrl+Left")),
+            Some(Accelerator::new(Modifiers::CONTROL, Code::ArrowLeft))
+        );
+        assert_eq!(
+            accelerator_for(&chord("Cmd+,")),
+            Some(Accelerator::new(Modifiers::META, Code::Comma))
+        );
+        assert_eq!(
+            accelerator_for(&chord("Alt+F24")),
+            Some(Accelerator::new(Modifiers::ALT, Code::F24))
+        );
     }
 
     #[test]

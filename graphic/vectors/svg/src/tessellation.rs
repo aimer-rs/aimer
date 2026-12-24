@@ -2,8 +2,8 @@ use aimer_alloc::HashMap;
 use std::hash::RandomState;
 use std::sync::Arc;
 
-use crate::eviction::{Candidate, Limits, oldest_to_drop};
 use super::{SvgFillRule, SvgGeometry, SvgLineCap, SvgLineJoin, SvgPathCommand, SvgStroke};
+use crate::eviction::{Candidate, Limits, oldest_to_drop};
 
 #[derive(Debug, thiserror::Error)]
 pub enum SvgTessellationError {
@@ -24,8 +24,7 @@ pub struct SvgMesh {
 
 impl SvgMesh {
     pub fn memory_bytes(&self) -> usize {
-        self.vertices.len() * (size_of::<[f32; 2]>() + size_of::<f32>())
-            + self.indices.len() * size_of::<u32>()
+        self.vertices.len() * (size_of::<[f32; 2]>() + size_of::<f32>()) + self.indices.len() * size_of::<u32>()
     }
 }
 
@@ -65,16 +64,11 @@ impl SvgToleranceBucket {
     pub const COUNT: usize = (Self::MAX_EXPONENT - Self::MIN_EXPONENT + 1) as usize;
 
     pub fn from_scale(scale: f32) -> Self {
-        let scale = if scale.is_finite() && scale > 0.0 {
-            scale
-        } else {
-            1.0
-        };
+        let scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
         let exponent = scale
             .log2()
             .ceil()
-            .clamp(Self::MIN_EXPONENT as f32, Self::MAX_EXPONENT as f32)
-            as i32;
+            .clamp(Self::MIN_EXPONENT as f32, Self::MAX_EXPONENT as f32) as i32;
         Self((exponent - Self::MIN_EXPONENT) as u8)
     }
 
@@ -192,8 +186,7 @@ impl SvgGeometryCache {
         self.usage_clock = self.usage_clock.wrapping_add(1);
         let tolerance = SvgToleranceBucket::from_scale(physical_scale);
         let dash = dash.filter(|dash| {
-            (!dash.array.is_empty() || dash.visible.is_some())
-                && matches!(style, SvgMeshStyle::Stroke { .. })
+            (!dash.array.is_empty() || dash.visible.is_some()) && matches!(style, SvgMeshStyle::Stroke { .. })
         });
         let key = GeometryKey {
             path: path_key(geometry),
@@ -288,14 +281,8 @@ impl SvgGeometryCache {
                 bytes: entry.mesh.memory_bytes() as u64,
             })
             .collect();
-        let dropped = oldest_to_drop(
-            &mut candidates,
-            self.entries.len(),
-            self.memory_bytes as u64,
-            limits,
-        );
-        let Some(newest_dropped) = dropped.checked_sub(1).map(|last| candidates[last].last_used)
-        else {
+        let dropped = oldest_to_drop(&mut candidates, self.entries.len(), self.memory_bytes as u64, limits);
+        let Some(newest_dropped) = dropped.checked_sub(1).map(|last| candidates[last].last_used) else {
             return;
         };
         let mut freed = 0;
@@ -377,18 +364,13 @@ struct ScanEdge {
     winding: i32,
 }
 
-fn scanline_fill(
-    contours: &[Vec<(f32, f32)>],
-    rule: SvgFillRule,
-) -> Result<SvgMesh, SvgTessellationError> {
+fn scanline_fill(contours: &[Vec<(f32, f32)>], rule: SvgFillRule) -> Result<SvgMesh, SvgTessellationError> {
     let mut levels = Vec::new();
     let mut edges = Vec::new();
     for contour in contours {
         for &(x, y) in contour {
             if !x.is_finite() || !y.is_finite() {
-                return Err(SvgTessellationError::Tessellation(
-                    "non-finite path coordinate".into(),
-                ));
+                return Err(SvgTessellationError::Tessellation("non-finite path coordinate".into()));
             }
             levels.push(y);
         }
@@ -541,12 +523,7 @@ fn close_fill_contours(mut contours: Vec<Vec<(f32, f32)>>) -> Vec<Vec<(f32, f32)
     contours
 }
 
-fn add_fill_fringe(
-    mesh: &mut SvgMesh,
-    contours: &[Vec<(f32, f32)>],
-    rule: SvgFillRule,
-    width: f32,
-) {
+fn add_fill_fringe(mesh: &mut SvgMesh, contours: &[Vec<(f32, f32)>], rule: SvgFillRule, width: f32) {
     let mut vertices = mesh.vertices.to_vec();
     let mut coverages = mesh.coverages.to_vec();
     let mut indices = mesh.indices.to_vec();
@@ -566,35 +543,17 @@ fn add_fill_fringe(
             let probe = (width * 0.5).min(length * 0.1).max(f32::EPSILON * 8.0);
             let normal = [-dy / length, dx / length];
             let midpoint = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
-            let left = [
-                midpoint[0] + normal[0] * probe,
-                midpoint[1] + normal[1] * probe,
-            ];
-            let right = [
-                midpoint[0] - normal[0] * probe,
-                midpoint[1] - normal[1] * probe,
-            ];
+            let left = [midpoint[0] + normal[0] * probe, midpoint[1] + normal[1] * probe];
+            let right = [midpoint[0] - normal[0] * probe, midpoint[1] - normal[1] * probe];
             let left_filled = fill_query.contains(left, rule);
             let right_filled = fill_query.contains(right, rule);
             if left_filled == right_filled {
                 continue;
             }
-            let outward = if left_filled {
-                [-normal[0], -normal[1]]
-            } else {
-                normal
-            };
+            let outward = if left_filled { [-normal[0], -normal[1]] } else { normal };
             let outer_a = [a[0] + outward[0] * width, a[1] + outward[1] * width];
             let outer_b = [b[0] + outward[0] * width, b[1] + outward[1] * width];
-            append_coverage_quad(
-                &mut vertices,
-                &mut coverages,
-                &mut indices,
-                a,
-                b,
-                outer_b,
-                outer_a,
-            );
+            append_coverage_quad(&mut vertices, &mut coverages, &mut indices, a, b, outer_b, outer_a);
             corners
                 .entry(point_key(a))
                 .or_insert_with(|| (a, Vec::new()))
@@ -692,10 +651,7 @@ impl FillQueryIndex {
     }
 }
 
-fn build_fill_interval_node(
-    edges: &[FillEdge],
-    indices: Vec<usize>,
-) -> Option<Box<FillIntervalNode>> {
+fn build_fill_interval_node(edges: &[FillEdge], indices: Vec<usize>) -> Option<Box<FillIntervalNode>> {
     if indices.is_empty() {
         return None;
     }
@@ -831,7 +787,10 @@ fn stroke_outline(
         let closed = contour.len() > 2 && contour.first() == contour.last();
         let mut points: Vec<Point> = Vec::with_capacity(contour.len());
         for &point in contour {
-            if points.last().is_none_or(|last| (point.0 - last.0).hypot(point.1 - last.1) > f32::EPSILON) {
+            if points
+                .last()
+                .is_none_or(|last| (point.0 - last.0).hypot(point.1 - last.1) > f32::EPSILON)
+            {
                 points.push(point);
             }
         }
@@ -862,7 +821,11 @@ fn segment(from: Point, to: Point) -> StrokeSegment {
     let (dx, dy) = (to.0 - from.0, to.1 - from.1);
     let length = dx.hypot(dy);
     let direction = (dx / length, dy / length);
-    StrokeSegment { direction, normal: (-direction.1, direction.0), length }
+    StrokeSegment {
+        direction,
+        normal: (-direction.1, direction.0),
+        length,
+    }
 }
 
 /// The boundary of the stroke on the left of `points`, walked forward, with joins at
@@ -881,7 +844,15 @@ fn walk_side(points: &[Point], closed: bool, radius: f32, join: SvgLineJoin, mit
     for index in joints {
         let incoming = segments[(index + segments.len() - 1) % segments.len()];
         let outgoing = segments[index % segments.len()];
-        join_points(&mut outline, points[index], incoming, outgoing, radius, join, miter_limit);
+        join_points(
+            &mut outline,
+            points[index],
+            incoming,
+            outgoing,
+            radius,
+            join,
+            miter_limit,
+        );
     }
     if !closed {
         outline.push(offset(points[count - 1], segments[segments.len() - 1].normal));
@@ -946,8 +917,7 @@ fn join_points(
             }
         }
         SvgLineJoin::Miter | SvgLineJoin::MiterClip
-            if 1.0 + dot > f32::EPSILON
-                && (meeting.0 - point.0).hypot(meeting.1 - point.1) <= miter_limit * radius =>
+            if 1.0 + dot > f32::EPSILON && (meeting.0 - point.0).hypot(meeting.1 - point.1) <= miter_limit * radius =>
         {
             outline.extend([a, meeting, b]);
         }
@@ -1090,14 +1060,7 @@ pub fn tessellate_dashed_stroke(
     if stroke.dash_array.is_empty() {
         return tessellate(geometry, style, tolerance, false);
     }
-    match dashed_geometry(
-        geometry,
-        &stroke.dash_array,
-        stroke.dash_offset,
-        None,
-        style,
-        tolerance,
-    )? {
+    match dashed_geometry(geometry, &stroke.dash_array, stroke.dash_offset, None, style, tolerance)? {
         Some(dashed) => tessellate(&dashed, style, tolerance, false),
         None => Ok(empty_mesh()),
     }
@@ -1116,10 +1079,7 @@ fn dashed_geometry(
     style: SvgMeshStyle,
     tolerance: f32,
 ) -> Result<Option<SvgGeometry>, SvgTessellationError> {
-    let SvgMeshStyle::Stroke {
-        width, miter_limit, ..
-    } = style
-    else {
+    let SvgMeshStyle::Stroke { width, miter_limit, .. } = style else {
         return Err(SvgTessellationError::Tessellation(
             "only strokes can be dashed".to_owned(),
         ));
@@ -1205,8 +1165,7 @@ fn dashed_commands(
         if hi <= lo {
             continue;
         }
-        let (mut pattern_index, mut remaining, mut on) =
-            dash_cursor(pattern, dash_offset.rem_euclid(period));
+        let (mut pattern_index, mut remaining, mut on) = dash_cursor(pattern, dash_offset.rem_euclid(period));
         // Distance from the contour's start to the current segment's start.
         let mut travelled = 0.0_f32;
         // Whether the last piece pushed is still open, so a dash that carries on
@@ -1395,9 +1354,7 @@ fn flatten_quadratic(
     tolerance_squared: f32,
     depth: u8,
 ) {
-    if depth >= MAX_CURVE_SUBDIVISION_DEPTH
-        || distance_to_segment_squared(control, start, end) <= tolerance_squared
-    {
+    if depth >= MAX_CURVE_SUBDIVISION_DEPTH || distance_to_segment_squared(control, start, end) <= tolerance_squared {
         contour.push(end);
         return;
     }
@@ -1405,22 +1362,8 @@ fn flatten_quadratic(
     let start_control = midpoint(start, control);
     let control_end = midpoint(control, end);
     let middle = midpoint(start_control, control_end);
-    flatten_quadratic(
-        contour,
-        start,
-        start_control,
-        middle,
-        tolerance_squared,
-        depth + 1,
-    );
-    flatten_quadratic(
-        contour,
-        middle,
-        control_end,
-        end,
-        tolerance_squared,
-        depth + 1,
-    );
+    flatten_quadratic(contour, start, start_control, middle, tolerance_squared, depth + 1);
+    flatten_quadratic(contour, middle, control_end, end, tolerance_squared, depth + 1);
 }
 
 fn flatten_cubic(
@@ -1474,15 +1417,11 @@ fn distance_to_segment_squared(point: (f32, f32), start: (f32, f32), end: (f32, 
     let segment = (end.0 - start.0, end.1 - start.1);
     let length_squared = segment.0 * segment.0 + segment.1 * segment.1;
     let projection = if length_squared > 0.0 {
-        (((point.0 - start.0) * segment.0 + (point.1 - start.1) * segment.1) / length_squared)
-            .clamp(0.0, 1.0)
+        (((point.0 - start.0) * segment.0 + (point.1 - start.1) * segment.1) / length_squared).clamp(0.0, 1.0)
     } else {
         0.0
     };
-    let nearest = (
-        start.0 + segment.0 * projection,
-        start.1 + segment.1 * projection,
-    );
+    let nearest = (start.0 + segment.0 * projection, start.1 + segment.1 * projection);
     let delta = (point.0 - nearest.0, point.1 - nearest.1);
     delta.0 * delta.0 + delta.1 * delta.1
 }
@@ -1499,13 +1438,7 @@ fn path_key(geometry: &SvgGeometry) -> Vec<u32> {
                 x,
                 y,
             } => {
-                key.extend([
-                    2,
-                    control_x.to_bits(),
-                    control_y.to_bits(),
-                    x.to_bits(),
-                    y.to_bits(),
-                ]);
+                key.extend([2, control_x.to_bits(), control_y.to_bits(), x.to_bits(), y.to_bits()]);
             }
             SvgPathCommand::CubicTo {
                 control1_x,
@@ -1544,7 +1477,9 @@ mod tests {
                 });
             }
         }
-        SvgGeometry { commands: commands.into() }
+        SvgGeometry {
+            commands: commands.into(),
+        }
     }
 
     /// The `(x_min, x_max)` of every drawn piece, one entry per subpath.
@@ -1574,14 +1509,17 @@ mod tests {
             .count();
         // One dash, so one subpath: splitting it at the corner would lose the join.
         assert_eq!(moves, 1);
-        assert!(commands.iter().any(|c| matches!(c, SvgPathCommand::LineTo { x, y } if *x == 10.0 && *y == 0.0)));
+        assert!(
+            commands
+                .iter()
+                .any(|c| matches!(c, SvgPathCommand::LineTo { x, y } if *x == 10.0 && *y == 0.0))
+        );
     }
 
     #[test]
     fn visible_range_trims_each_subpath_by_its_own_length() {
         let two = lines(&[&[(0.0, 0.0), (20.0, 0.0)], &[(0.0, 10.0), (10.0, 10.0)]]);
-        let commands =
-            dashed_commands(&two, SOLID_PATTERN, 0.0, Some([0.0, 0.5]), 0.25).unwrap();
+        let commands = dashed_commands(&two, SOLID_PATTERN, 0.0, Some([0.0, 0.5]), 0.25).unwrap();
         let spans = spans(&commands);
         assert_eq!(spans.len(), 2);
         assert!((spans[0].0 - 0.0).abs() < 1e-3 && (spans[0].1 - 10.0).abs() < 1e-3);
@@ -1591,8 +1529,7 @@ mod tests {
     #[test]
     fn visible_range_can_start_part_way_along_the_path() {
         let line = lines(&[&[(0.0, 0.0), (20.0, 0.0)]]);
-        let commands =
-            dashed_commands(&line, SOLID_PATTERN, 0.0, Some([0.25, 0.75]), 0.25).unwrap();
+        let commands = dashed_commands(&line, SOLID_PATTERN, 0.0, Some([0.25, 0.75]), 0.25).unwrap();
         let spans = spans(&commands);
         assert_eq!(spans.len(), 1);
         assert!((spans[0].0 - 5.0).abs() < 1e-3 && (spans[0].1 - 15.0).abs() < 1e-3);
@@ -1602,8 +1539,7 @@ mod tests {
     fn visible_range_clips_dashes_instead_of_replacing_them() {
         let line = lines(&[&[(0.0, 0.0), (20.0, 0.0)]]);
         // Dashes cover 0..5 and 10..15; the window 5..15 keeps only the second.
-        let commands =
-            dashed_commands(&line, &[5.0, 5.0], 0.0, Some([0.25, 0.75]), 0.25).unwrap();
+        let commands = dashed_commands(&line, &[5.0, 5.0], 0.0, Some([0.25, 0.75]), 0.25).unwrap();
         let spans = spans(&commands);
         assert_eq!(spans.len(), 1);
         assert!((spans[0].0 - 10.0).abs() < 1e-3 && (spans[0].1 - 15.0).abs() < 1e-3);
@@ -1613,8 +1549,7 @@ mod tests {
     fn an_empty_or_inverted_visible_range_draws_nothing() {
         let line = lines(&[&[(0.0, 0.0), (20.0, 0.0)]]);
         for range in [[0.5, 0.5], [0.75, 0.25]] {
-            let commands =
-                dashed_commands(&line, SOLID_PATTERN, 0.0, Some(range), 0.25).unwrap();
+            let commands = dashed_commands(&line, SOLID_PATTERN, 0.0, Some(range), 0.25).unwrap();
             assert!(commands.is_empty(), "{range:?}");
         }
     }
@@ -1712,10 +1647,7 @@ mod tests {
                 },
             ]),
         };
-        let contour = flatten_path(
-            &geometry,
-            SvgToleranceBucket::from_scale(10_000.0).tolerance(),
-        );
+        let contour = flatten_path(&geometry, SvgToleranceBucket::from_scale(10_000.0).tolerance());
 
         assert_eq!(contour[0].len(), 2);
     }
@@ -1755,7 +1687,11 @@ mod tests {
     }
 
     fn barycentric(mesh: &SvgMesh, triangle: &[u32], p: [f32; 2]) -> Option<[f32; 3]> {
-        let (a, b, c) = (mesh.vertices[triangle[0] as usize], mesh.vertices[triangle[1] as usize], mesh.vertices[triangle[2] as usize]);
+        let (a, b, c) = (
+            mesh.vertices[triangle[0] as usize],
+            mesh.vertices[triangle[1] as usize],
+            mesh.vertices[triangle[2] as usize],
+        );
         let d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
         if d.abs() < 1e-9 {
             return None;
@@ -1786,7 +1722,10 @@ mod tests {
         let (geometry, style) = stroked(path, width, cap, join);
         let mut cache = SvgGeometryCache::new(1 << 24, 4);
         // 3.3: the copy icon at 20 logical pixels on a 2x display.
-        (*cache.mesh_for_with_analytic_aa(&geometry, style, 3.3, analytic_aa).unwrap()).clone()
+        (*cache
+            .mesh_for_with_analytic_aa(&geometry, style, 3.3, analytic_aa)
+            .unwrap())
+        .clone()
     }
 
     /// The most layers any point of a 0.1-spaced grid over `0..24` is covered by. The
@@ -1829,7 +1768,13 @@ mod tests {
 
     #[test]
     fn a_curved_stroke_does_not_overlap_itself() {
-        let mesh = mesh_of("M12 3C17 3 21 7 21 12C21 17 17 21 12 21C7 21 3 17 3 12C3 7 7 3 12 3Z", 2.0, "round", "round", false);
+        let mesh = mesh_of(
+            "M12 3C17 3 21 7 21 12C21 17 17 21 12 21C7 21 3 17 3 12C3 7 7 3 12 3Z",
+            2.0,
+            "round",
+            "round",
+            false,
+        );
         let (layers, at) = deepest_overlap(&mesh);
         assert_eq!(layers, 1, "covered {layers} times at {at:?}");
     }
@@ -1845,13 +1790,20 @@ mod tests {
     #[test]
     fn the_union_covers_exactly_the_stroke_band() {
         let mesh = mesh_of("M2 2L18 2L18 18L2 18", 2.0, "round", "round", false);
-        let segments = [([2.0_f32, 2.0], [18.0, 2.0]), ([18.0, 2.0], [18.0, 18.0]), ([18.0, 18.0], [2.0, 18.0])];
+        let segments = [
+            ([2.0_f32, 2.0], [18.0, 2.0]),
+            ([18.0, 2.0], [18.0, 18.0]),
+            ([18.0, 18.0], [2.0, 18.0]),
+        ];
         let distance = |p: [f32; 2]| {
-            segments.iter().map(|(a, b)| {
-                let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-                let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
-                ((p[0] - (a[0] + t * dx)).hypot(p[1] - (a[1] + t * dy))) as f32
-            }).fold(f32::MAX, f32::min)
+            segments
+                .iter()
+                .map(|(a, b)| {
+                    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+                    let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+                    ((p[0] - (a[0] + t * dx)).hypot(p[1] - (a[1] + t * dy))) as f32
+                })
+                .fold(f32::MAX, f32::min)
         };
         for iy in 0..240 {
             for ix in 0..240 {
@@ -1873,7 +1825,13 @@ mod tests {
         // Inside the stroke, away from any edge: on a centre line, and at the crossing.
         // Off any triangle edge or scanline band boundary, which a strict-interior
         // test would skip.
-        for point in [[10.013, 10.021], [6.013, 6.021], [14.013, 6.021], [9.013, 9.021], [11.013, 9.021]] {
+        for point in [
+            [10.013, 10.021],
+            [6.013, 6.021],
+            [14.013, 6.021],
+            [9.013, 9.021],
+            [11.013, 9.021],
+        ] {
             let alpha = composited_alpha(&mesh, point, 0.6);
             assert!((alpha - 0.6).abs() < 0.01, "alpha {alpha} at {point:?}");
         }

@@ -1,12 +1,13 @@
 use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::*;
 use crate::SizedBox;
+use aimer_cupid::draw_cmd::Rect;
 use aimer_cupid::render_list::DrawCommand;
 use aimer_widget::base::WindowHandle;
-use aimer_widget::{Drawable, EventElement, LayoutElement, Rebuildable, Element, VisitorElement};
+use aimer_widget::{Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
 
 #[tokio::test]
 async fn container_accepts_a_backdrop_decoration_without_changing_layout() {
@@ -43,10 +44,7 @@ async fn container_accepts_a_backdrop_decoration_without_changing_layout() {
     assert_eq!(request.kind, MaterialKind::BackdropFilter);
     assert_eq!(request.bounds, [0.0, 0.0, 80.0, 40.0]);
     assert_eq!(request.blur_radius, 12.0);
-    assert_eq!(
-        element.event_tree_role(),
-        aimer_widget::EventTreeRole::Transparent
-    );
+    assert_eq!(element.event_tree_role(), aimer_widget::EventTreeRole::Transparent);
 }
 
 struct DrawProbe {
@@ -175,16 +173,15 @@ async fn retained_container_paint_includes_its_decoration() {
     let mut element = RawContainer::new(PaintStableProbe);
     element.width = Dimension::Px(80.0);
     element.height = Dimension::Px(40.0);
-    element.box_decoration = BoxDecoration::new()
-        .background_color(Color::BLACK)
-        .border_radius(8.0);
+    element.box_decoration = BoxDecoration::new().background_color(Color::BLACK).border_radius(8.0);
 
     let commands = record_local_v2(&element, &ctx);
 
-    assert!(commands.iter().any(|command| matches!(
-        command,
-        aimer_cupid::draw_cmd::DrawCommand::FillRect { .. }
-    )));
+    assert!(
+        commands
+            .iter()
+            .any(|command| matches!(command, aimer_cupid::draw_cmd::DrawCommand::FillRect { .. }))
+    );
     assert!(
         inner.draw_list().commands().is_empty(),
         "the canvas itself is not painted"
@@ -199,17 +196,11 @@ fn containers_are_transparent_unless_they_occlude_scroll_and_never_cache_draw_bo
     .boxed();
     let mut container = RawContainer::new(child);
 
-    assert_eq!(
-        container.event_tree_role(),
-        aimer_widget::EventTreeRole::Transparent
-    );
+    assert_eq!(container.event_tree_role(), aimer_widget::EventTreeRole::Transparent);
     assert_eq!(container.event_tree_bounds(), None);
 
     container.box_decoration.update_color(Color::BLACK);
-    assert_eq!(
-        container.event_tree_role(),
-        aimer_widget::EventTreeRole::IndexedTarget
-    );
+    assert_eq!(container.event_tree_role(), aimer_widget::EventTreeRole::IndexedTarget);
 }
 
 /// Counts every call that reaches the system allocator on this thread.
@@ -344,17 +335,11 @@ async fn margin_keeps_outline_and_border_inside_the_decorated_box() {
         commands.commands().first(),
         Some(DrawCommand::PushTransform { .. })
     ));
-    let margin_transform = commands
-        .commands()
-        .get(1)
-        .and_then(|command| match command {
-            DrawCommand::SetTransform { matrix } => Some(*matrix),
-            _ => None,
-        });
-    assert_eq!(
-        margin_transform.map(|matrix| matrix.cols[2]),
-        Some([30.0, 30.0, 1.0])
-    );
+    let margin_transform = commands.commands().get(1).and_then(|command| match command {
+        DrawCommand::SetTransform { matrix } => Some(*matrix),
+        _ => None,
+    });
+    assert_eq!(margin_transform.map(|matrix| matrix.cols[2]), Some([30.0, 30.0, 1.0]));
 
     // The decorated box is recorded in the node's own list, offset by the
     // margin, so the margin itself is never filled.
@@ -368,8 +353,7 @@ async fn margin_keeps_outline_and_border_inside_the_decorated_box() {
         } => Some((*rect, *border_width, *outline_width)),
         _ => None,
     });
-    let (fill, border_width, outline_width) =
-        fill.expect("the decorated container should record one fill rectangle");
+    let (fill, border_width, outline_width) = fill.expect("the decorated container should record one fill rectangle");
     // The list is relative to the node, which starts at the outline's outer edge
     // (6 px outside the box), so the box lies margin plus outline inside it.
     assert_eq!(
@@ -423,10 +407,7 @@ fn rounded_child_clip(decoration: BoxDecoration, scale: f32) -> (bool, [f32; 4])
     let mut child = None;
     node.visit_children(&mut |element| child = Some(element));
     let child = child.expect("the container exposes its child");
-    (
-        node.can_paint(&ctx),
-        node.child_clip_radius(&ctx, child),
-    )
+    (node.can_paint(&ctx), node.child_clip_radius(&ctx, child))
 }
 
 #[tokio::test]
@@ -446,9 +427,7 @@ async fn a_square_container_reports_a_square_child_clip() {
 #[tokio::test]
 async fn the_child_clip_radius_shrinks_by_the_border_like_the_live_path() {
     let border = BorderSlice::new().style(BorderStyle::Solid).stroke(4.0);
-    let decoration = BoxDecoration::new()
-        .border(BoxBorder::all(border))
-        .border_radius(12);
+    let decoration = BoxDecoration::new().border(BoxBorder::all(border)).border_radius(12);
     let (local, radii) = rounded_child_clip(decoration, 1.0);
     assert!(local);
     assert_eq!(radii, [8.0; 4]);
@@ -457,9 +436,7 @@ async fn the_child_clip_radius_shrinks_by_the_border_like_the_live_path() {
 #[tokio::test]
 async fn a_radius_smaller_than_the_border_clamps_the_child_clip_to_square() {
     let border = BorderSlice::new().style(BorderStyle::Solid).stroke(4.0);
-    let decoration = BoxDecoration::new()
-        .border(BoxBorder::all(border))
-        .border_radius(3);
+    let decoration = BoxDecoration::new().border(BoxBorder::all(border)).border_radius(3);
     let (_, radii) = rounded_child_clip(decoration, 1.0);
     assert_eq!(radii, [0.0; 4]);
 }
@@ -467,9 +444,7 @@ async fn a_radius_smaller_than_the_border_clamps_the_child_clip_to_square() {
 #[tokio::test]
 async fn the_child_clip_radius_is_reported_in_logical_pixels_at_any_scale() {
     let border = BorderSlice::new().style(BorderStyle::Solid).stroke(4.0);
-    let decoration = BoxDecoration::new()
-        .border(BoxBorder::all(border))
-        .border_radius(12);
+    let decoration = BoxDecoration::new().border(BoxBorder::all(border)).border_radius(12);
     let (_, radii) = rounded_child_clip(decoration, 2.0);
     assert_eq!(radii, [8.0; 4]);
 }
@@ -501,9 +476,7 @@ fn unbounded_container(max_width: f32, max_height: f32) -> UnboundedProbe {
     let child = child.expect("the container exposes its child");
     UnboundedProbe {
         can_paint: node.can_paint(&ctx),
-        clip: node
-            .child_geometry(&ctx, child)
-            .and_then(|(_, clip)| clip),
+        clip: node.child_geometry(&ctx, child).and_then(|(_, clip)| clip),
         child_max: node
             .child_context(&ctx, child)
             .map(|ctx| (ctx.box_constraint.max_width, ctx.box_constraint.max_height)),
@@ -515,10 +488,7 @@ fn unbounded_container(max_width: f32, max_height: f32) -> UnboundedProbe {
 async fn an_auto_height_container_in_a_scroll_view_paints_locally() {
     // A scrollable offers an unbounded height as `f32::MAX`.
     let probe = unbounded_container(400.0, f32::MAX);
-    assert!(
-        probe.can_paint,
-        "an unbounded axis must not force the legacy path"
-    );
+    assert!(probe.can_paint, "an unbounded axis must not force the legacy path");
 
     // The render tree gets finite, sane rectangles: `f32::MAX` doubles to
     // infinity when scaled to device pixels.
@@ -570,9 +540,7 @@ fn fit_probe(fit: bool, max_width: f32, max_height: f32) -> (ResolvedSize, Resol
     if fit {
         container = container.fit_content();
     }
-    let element = container
-        .child(SizedBox::new().width(30).height(20))
-        .to_element(&ctx);
+    let element = container.child(SizedBox::new().width(30).height(20)).to_element(&ctx);
     (element.computed_size(&ctx), element.content_size(&ctx))
 }
 
@@ -604,9 +572,7 @@ fn painted_fill(fit: bool, max_width: f32, max_height: f32) -> (f32, f32, f32, f
     if fit {
         container = container.fit_content();
     }
-    let element = container
-        .child(SizedBox::new().width(30).height(20))
-        .to_element(&ctx);
+    let element = container.child(SizedBox::new().width(30).height(20)).to_element(&ctx);
     let fill = record_local_v2(&element, &ctx)
         .iter()
         .find_map(|command| match command {
@@ -724,9 +690,7 @@ async fn a_bounded_container_is_unchanged_by_the_unbounded_handling() {
 #[tokio::test]
 async fn offscreen_container_skips_unknown_child_draw_but_keeps_traversal_views() {
     let draws = Rc::new(Cell::new(0));
-    let container = RawContainer::new(DrawProbe {
-        draws: draws.clone(),
-    });
+    let container = RawContainer::new(DrawProbe { draws: draws.clone() });
     let mut ctx = context();
     ctx.parent_size = ResolvedSize {
         width: 100.0,
@@ -839,10 +803,7 @@ async fn converting_a_decorated_container_adds_no_allocation() {
 #[test]
 fn a_container_element_stays_within_its_size_budget() {
     eprintln!("Container Size : {}", size_of::<Container>());
-    eprintln!(
-        "Container element size: {}",
-        size_of::<RawContainer<AnyElement>>()
-    );
+    eprintln!("Container element size: {}", size_of::<RawContainer<AnyElement>>());
 
     assert!(
         size_of::<RawContainer<AnyElement>>() <= 512,
@@ -928,10 +889,7 @@ async fn custom_decoration_geometry_is_applied_in_logical_pixels_through_trait_o
         }
     );
     element.visit_children(&mut |child| {
-        assert_eq!(
-            element.child_clip_radius(&ctx, child),
-            [5.0, 6.0, 7.0, 8.0]
-        );
+        assert_eq!(element.child_clip_radius(&ctx, child), [5.0, 6.0, 7.0, 8.0]);
         let (bounds, clip) = element.child_geometry(&ctx, child).unwrap();
         assert_eq!(bounds, Rect::new(10.0, 12.0, 24.0, 12.0));
         assert_eq!(clip, Some(Rect::new(-3.0, -3.0, 72.0, 28.0)));
@@ -961,10 +919,7 @@ async fn custom_decoration_revisions_refresh_paint_and_invalid_insets_are_saniti
         }
     );
     element.visit_children(&mut |child| {
-        assert_eq!(
-            element.child_geometry(&ctx, child).unwrap().1,
-            None
-        );
+        assert_eq!(element.child_geometry(&ctx, child).unwrap().1, None);
     });
     record_local_v2(&element, &ctx);
     assert!(!element.paint_needs_recording(&ctx));
@@ -992,9 +947,7 @@ async fn decoration_method_preserves_box_borders_clipping_and_fallback_color() {
         .decoration(
             BoxDecoration::new()
                 .border_radius(12)
-                .border(BoxBorder::all(
-                    BorderSlice::new().style(BorderStyle::Solid).stroke(4),
-                )),
+                .border(BoxBorder::all(BorderSlice::new().style(BorderStyle::Solid).stroke(4))),
         )
         .child(SizedBox::new())
         .to_element(&ctx);
@@ -1082,8 +1035,14 @@ fn separate_child_inputs(
     node: &dyn Element,
     ctx: &BuildContext<'static>,
     child: &dyn Element,
-) -> (BuildContext<'static>, Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)>, [f32; 4]) {
-    let context = node.child_context_at(ctx, child, 0).expect("the container places its child");
+) -> (
+    BuildContext<'static>,
+    Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)>,
+    [f32; 4],
+) {
+    let context = node
+        .child_context_at(ctx, child, 0)
+        .expect("the container places its child");
     let geometry = node.child_geometry_at(ctx, child, 0);
     let radius = if geometry.is_some() {
         node.child_clip_radius(ctx, child)
@@ -1132,8 +1091,14 @@ async fn one_pass_places_the_child_as_the_separate_hooks_do() {
                     .expect("a container places its own child in one pass");
 
                 assert_eq!(geometry_passes(), 1, "scale {scale}, {max_width}x{max_height}");
-                assert_eq!(placement.geometry, want_geometry, "scale {scale}, {max_width}x{max_height}");
-                assert_eq!(placement.clip_radius, want_radius, "scale {scale}, {max_width}x{max_height}");
+                assert_eq!(
+                    placement.geometry, want_geometry,
+                    "scale {scale}, {max_width}x{max_height}"
+                );
+                assert_eq!(
+                    placement.clip_radius, want_radius,
+                    "scale {scale}, {max_width}x{max_height}"
+                );
                 assert_eq!(placement.context.box_constraint, want_ctx.box_constraint);
                 assert_eq!(placement.context.parent_size, want_ctx.parent_size);
                 assert_eq!(placement.context.paint_background(), want_ctx.paint_background());
@@ -1180,7 +1145,13 @@ async fn a_container_says_its_size_spacing_and_decoration() {
         .collect();
     assert_eq!(
         said,
-        [("width", "120px"), ("height", "40px"), ("padding", "4px"), ("background", "#010203"), ("radius", "6px")]
+        [
+            ("width", "120px"),
+            ("height", "40px"),
+            ("padding", "4px"),
+            ("background", "#010203"),
+            ("radius", "6px")
+        ]
     );
 }
 
@@ -1188,7 +1159,11 @@ async fn a_container_says_its_size_spacing_and_decoration() {
 fn source(element: &aimer_widget::AnyElement) -> Option<String> {
     let mut properties = aimer_widget::InspectProperties::default();
     element.inspect(&mut properties);
-    properties.entries().iter().find(|(name, _)| name == "source").map(|(_, place)| place.clone())
+    properties
+        .entries()
+        .iter()
+        .find(|(name, _)| name == "source")
+        .map(|(_, place)| place.clone())
 }
 
 #[cfg(debug_assertions)]
@@ -1204,4 +1179,179 @@ async fn a_container_says_where_it_was_created() {
         .to_element(&context());
 
     assert_eq!(source(&element), Some(format!("{}:{line}", file!())));
+}
+
+/// A child with a clip of its own, in its own pixels, that records what it is given.
+struct ClippedProbe {
+    clip: Option<Rect>,
+    seen: Rc<RefCell<Vec<aimer_attribute::BoxConstraint>>>,
+}
+
+impl Drawable for ClippedProbe {
+    fn update(&self, ctx: &BuildContext) {
+        self.seen.borrow_mut().push(ctx.box_constraint);
+    }
+
+    fn sync_paint_geometry(&self, ctx: &BuildContext) {
+        self.seen.borrow_mut().push(ctx.box_constraint);
+    }
+
+    fn retained_clip(&self, _ctx: &BuildContext) -> Option<Rect> {
+        self.clip
+    }
+}
+
+impl EventElement for ClippedProbe {}
+impl Rebuildable for ClippedProbe {}
+impl VisitorElement for ClippedProbe {}
+
+impl LayoutElement for ClippedProbe {
+    fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
+        self.seen.borrow_mut().push(ctx.box_constraint);
+        ResolvedSize {
+            width: 10.0,
+            height: 10.0,
+        }
+    }
+}
+
+impl Element for ClippedProbe {
+    fn name(&self) -> &'static str {
+        "ClippedProbe"
+    }
+}
+
+/// The child as the container itself gives it, which is the one it knows again.
+fn only_child(container: &dyn Element) -> &dyn Element {
+    let mut child = None;
+    container.visit_children(&mut |element| child = Some(element));
+    child.expect("the container exposes its child")
+}
+
+/// The radii a 100x60 container rounded by 12 reports for a child that starts `padding` in and has `clip`, asked in both ways.
+fn narrowed_clip(padding: f32, clip: Option<Rect>) -> [f32; 4] {
+    let (mut ctx, _inner) = recording_context();
+    ctx.box_constraint = aimer_attribute::BoxConstraint {
+        min_width: 0.0,
+        min_height: 0.0,
+        max_width: 400.0,
+        max_height: 300.0,
+    };
+    let mut container = RawContainer::new(ClippedProbe {
+        clip,
+        seen: Rc::default(),
+    });
+    container.width = Dimension::Px(100.0);
+    container.height = Dimension::Px(60.0);
+    container.padding = LayoutSpacing::all(padding);
+    container.box_decoration = BoxDecoration::new().border_radius(12);
+    let radii = container.child_clip_radius(&ctx, only_child(&container));
+    let placed = container
+        .child_placement_at(&ctx, only_child(&container), 0)
+        .expect("the container places its child");
+    assert_eq!(placed.clip_radius, radii, "the two ways to ask agree");
+    radii
+}
+
+#[tokio::test]
+async fn a_clip_inside_the_corners_is_not_rounded_by_them() {
+    // The content box of a padded card, well inside of its corners.
+    assert_eq!(narrowed_clip(16.0, Some(Rect::new(0.0, 0.0, 68.0, 28.0))), [0.0; 4]);
+    // Four pixels in from both sides, the corner of the content is still within the arc.
+    assert_eq!(narrowed_clip(4.0, Some(Rect::new(0.0, 0.0, 92.0, 52.0))), [0.0; 4]);
+}
+
+#[tokio::test]
+async fn a_clip_keeps_the_corners_that_it_shares_with_the_container() {
+    let all = [12.0; 4];
+    assert_eq!(narrowed_clip(0.0, None), all);
+    assert_eq!(narrowed_clip(0.0, Some(Rect::new(0.0, 0.0, 100.0, 60.0))), all);
+    assert_eq!(
+        narrowed_clip(0.0, Some(Rect::new(-50.0, -50.0, 500.0, 500.0))),
+        all,
+        "one that is larger takes nothing"
+    );
+    // The upper half: its lower corners are in the middle of the sides.
+    assert_eq!(
+        narrowed_clip(0.0, Some(Rect::new(0.0, 0.0, 100.0, 30.0))),
+        [12.0, 12.0, 0.0, 0.0]
+    );
+    // The right half.
+    assert_eq!(
+        narrowed_clip(0.0, Some(Rect::new(50.0, 0.0, 50.0, 60.0))),
+        [0.0, 12.0, 12.0, 0.0]
+    );
+}
+
+#[tokio::test]
+async fn a_corner_that_is_cut_a_little_is_rounded_less() {
+    let radii = narrowed_clip(1.0, Some(Rect::new(0.0, 0.0, 98.0, 58.0)));
+    // What the arc cuts from the corner along its diagonal: 12·(√2 − 1) from the corner of the box, less √2.
+    let left = 12.0 - 2.0f32.sqrt() / (2.0f32.sqrt() - 1.0);
+    assert!(
+        radii.iter().all(|radius| (radius - left).abs() < 1e-3),
+        "{radii:?} is not {left}"
+    );
+}
+
+/// What is taken from the most a child may have is taken from the least too.
+#[tokio::test]
+async fn a_padded_container_takes_its_insets_off_the_least_as_off_the_most() {
+    let (mut ctx, _inner) = recording_context();
+    // A cell of a grid that is stretched.
+    ctx.box_constraint = aimer_attribute::BoxConstraint {
+        min_width: 312.0,
+        min_height: 100.0,
+        max_width: 312.0,
+        max_height: 100.0,
+    };
+    let seen: Rc<RefCell<Vec<aimer_attribute::BoxConstraint>>> = Rc::default();
+    let border = BorderSlice::new().style(BorderStyle::Solid).stroke(2.0);
+    let probe = || ClippedProbe {
+        clip: None,
+        seen: seen.clone(),
+    };
+    let mut container = RawContainer::new(probe());
+    container.margin = LayoutSpacing::all(3.0);
+    container.padding = LayoutSpacing::all(16.0);
+    container.box_decoration = BoxDecoration::new().border(BoxBorder::all(border));
+
+    let child = container
+        .child_context(&ctx, only_child(&container))
+        .expect("the container places its child")
+        .box_constraint;
+    container.update(&ctx);
+    container.sync_paint_geometry(&ctx);
+    let inside = 2.0 * (3.0 + 16.0 + 2.0);
+    let expected = (312.0 - inside, 100.0 - inside);
+    assert!(seen.borrow().len() >= 2, "drawn and placed");
+    for constraint in seen.borrow().iter().chain([&child]) {
+        assert_eq!((constraint.min_width, constraint.min_height), expected);
+        assert_eq!((constraint.max_width, constraint.max_height), expected);
+    }
+
+    // A container that is smaller than the least leaves its child no more than it has.
+    seen.borrow_mut().clear();
+    let mut small = RawContainer::new(probe());
+    small.width = Dimension::Px(50.0);
+    small.height = Dimension::Px(40.0);
+    let child = small
+        .child_context(&ctx, only_child(&small))
+        .expect("the container places its child")
+        .box_constraint;
+    assert_eq!((child.min_width, child.max_width), (50.0, 50.0));
+    assert_eq!((child.min_height, child.max_height), (40.0, 40.0));
+
+    // Nor is there anything below nothing, for one that hugs its child and measures it.
+    ctx.box_constraint = aimer_attribute::BoxConstraint {
+        min_width: 10.0,
+        min_height: 0.0,
+        max_width: 300.0,
+        max_height: f32::MAX,
+    };
+    let mut hugging = RawContainer::new(probe());
+    hugging.padding = LayoutSpacing::all(16.0);
+    hugging.computed_size(&ctx);
+    let measured = *seen.borrow().last().expect("the child is measured");
+    assert_eq!((measured.min_width, measured.min_height), (0.0, 0.0));
 }

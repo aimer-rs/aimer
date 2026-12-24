@@ -65,10 +65,7 @@ impl Drop for LifecycleSubscription {
     fn drop(&mut self) {
         // The thread's registry may already be gone while the thread exits.
         let _ = REGISTRY.try_with(|registry| {
-            registry
-                .borrow_mut()
-                .callbacks
-                .retain(|(id, _)| *id != self.id);
+            registry.borrow_mut().callbacks.retain(|(id, _)| *id != self.id);
         });
     }
 }

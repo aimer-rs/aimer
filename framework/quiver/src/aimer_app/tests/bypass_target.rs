@@ -122,10 +122,7 @@ fn read(gpu: &Gpu, texture: &wgpu::Texture) -> Vec<u8> {
 }
 
 fn differing_pixels(left: &[u8], right: &[u8]) -> usize {
-    left.chunks(4)
-        .zip(right.chunks(4))
-        .filter(|(a, b)| a != b)
-        .count()
+    left.chunks(4).zip(right.chunks(4)).filter(|(a, b)| a != b).count()
 }
 
 fn hover<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, x: f64, y: f64) {
@@ -152,7 +149,6 @@ impl State<BarScene> for BarState {
         }
     }
 
-
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         *this.updater.borrow_mut() = Some(this.updater());
         let updater = this.updater.borrow().expect("initialised");
@@ -176,17 +172,11 @@ impl State<BarScene> for BarState {
                         std::time::Duration::from_millis(220),
                         aimer_animation::curves::EASE_IN_OUT,
                         move |_opacity| {
-                            Glass::new().child(
-                                SizedBox::new()
-                                    .width(Dimension::Px(200.0))
-                                    .height(Dimension::Px(30.0)),
-                            )
+                            Glass::new().child(SizedBox::new().width(Dimension::Px(200.0)).height(Dimension::Px(30.0)))
                         },
                     )),
             ),
-            Scrollable::new()
-                .child(Column::new().children(rows))
-                .boxed(),
+            Scrollable::new().child(Column::new().children(rows)).boxed(),
         ])
     }
 }
@@ -201,20 +191,14 @@ impl Widget for BarScene {
 
 #[test]
 fn a_glass_bar_over_a_page_never_blanks_the_page() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let Some(gpu) = gpu() else {
-        assert!(
-            std::env::var_os("AIMER_REQUIRE_GPU_E2E").is_none(),
-            "no Metal device"
-        );
+        assert!(std::env::var_os("AIMER_REQUIRE_GPU_E2E").is_none(), "no Metal device");
         eprintln!("skipping: Metal device unavailable");
         return;
     };
     let backend = aimer_cupid::WgpuBackend::new(gpu.device.clone(), gpu.queue.clone());
-    let mut renderer =
-        aimer_cupid::renderer::Renderer::new(&backend, wgpu::TextureFormat::Rgba8Unorm);
+    let mut renderer = aimer_cupid::renderer::Renderer::new(&backend, wgpu::TextureFormat::Rgba8Unorm);
     let (texture, view) = target(&gpu);
     let updater = Rc::new(RefCell::new(None));
     let mut app = AimerApp::start_headless_with(
@@ -241,12 +225,7 @@ fn a_glass_bar_over_a_page_never_blanks_the_page() {
         let (_, packet) = direct_headless_frame_packet(&mut app);
         renderer.render_packet(&backend, &view, &packet, false);
         let shown = read(&gpu, &texture);
-        let color = [
-            shown[page],
-            shown[page + 1],
-            shown[page + 2],
-            shown[page + 3],
-        ];
+        let color = [shown[page], shown[page + 1], shown[page + 2], shown[page + 3]];
         let expected = *painted.get_or_insert(color);
         assert_ne!(expected[3], 0, "the first frame must paint the page");
         assert_eq!(

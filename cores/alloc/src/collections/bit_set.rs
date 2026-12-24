@@ -40,7 +40,9 @@ impl<A: Allocator> BitSet<A> {
     /// An empty set whose memory will come from `allocator`.
     #[inline]
     pub const fn new_in(allocator: A) -> Self {
-        Self { words: Vector::new_in(allocator) }
+        Self {
+            words: Vector::new_in(allocator),
+        }
     }
 
     /// As [`with_capacity`](BitSet::with_capacity), with memory from `allocator`.
@@ -135,7 +137,11 @@ impl<A: Allocator> BitSet<A> {
     /// The numbers in the set, ascending.
     #[inline]
     pub fn iter(&self) -> Ones<'_> {
-        Ones { words: self.words.as_slice(), next: 0, current: 0 }
+        Ones {
+            words: self.words.as_slice(),
+            next: 0,
+            current: 0,
+        }
     }
 }
 
@@ -173,7 +179,9 @@ impl<A: Allocator + Default> Default for BitSet<A> {
 
 impl<A: Allocator + Clone> Clone for BitSet<A> {
     fn clone(&self) -> Self {
-        Self { words: self.words.clone() }
+        Self {
+            words: self.words.clone(),
+        }
     }
 }
 

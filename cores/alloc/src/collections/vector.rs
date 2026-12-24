@@ -5,8 +5,8 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
 use std::ops::{
-    Bound, Deref, DerefMut, Index, IndexMut, Range, RangeBounds, RangeFrom, RangeFull, RangeInclusive,
-    RangeTo, RangeToInclusive,
+    Bound, Deref, DerefMut, Index, IndexMut, Range, RangeBounds, RangeFrom, RangeFull, RangeInclusive, RangeTo,
+    RangeToInclusive,
 };
 use std::ptr::{self, NonNull};
 
@@ -61,7 +61,13 @@ impl<T, A: Allocator> Vector<T, A> {
     #[inline]
     pub const fn new_in(allocator: A) -> Self {
         let capacity = if size_of::<T>() == 0 { usize::MAX } else { 0 };
-        Self { ptr: NonNull::dangling(), len: 0, capacity, allocator, owns: PhantomData }
+        Self {
+            ptr: NonNull::dangling(),
+            len: 0,
+            capacity,
+            allocator,
+            owns: PhantomData,
+        }
     }
 
     /// An empty vector with room for `capacity` values from `allocator`.
@@ -156,7 +162,11 @@ impl<T, A: Allocator> Vector<T, A> {
     ///
     /// If `index > len()`.
     pub fn insert(&mut self, index: usize, value: T) {
-        assert!(index <= self.len, "insertion index {index} out of bounds of {}", self.len);
+        assert!(
+            index <= self.len,
+            "insertion index {index} out of bounds of {}",
+            self.len
+        );
         if self.len == self.capacity {
             self.grow(1);
         }
@@ -293,10 +303,19 @@ impl<T, A: Allocator> Vector<T, A> {
     #[cold]
     #[inline(never)]
     fn grow(&mut self, additional: usize) {
-        let needed = self.len.checked_add(additional).expect("a vector cannot hold more than usize::MAX values");
+        let needed = self
+            .len
+            .checked_add(additional)
+            .expect("a vector cannot hold more than usize::MAX values");
         // A vector of values with no size holds `usize::MAX` of them, so only an overflow gets here.
         assert!(size_of::<T>() != 0, "a vector cannot hold more than usize::MAX values");
-        let least = if size_of::<T>() == 1 { 8 } else if size_of::<T>() <= 1024 { 4 } else { 1 };
+        let least = if size_of::<T>() == 1 {
+            8
+        } else if size_of::<T>() <= 1024 {
+            4
+        } else {
+            1
+        };
         self.reallocate(needed.max(self.capacity * 2).max(least));
     }
 
@@ -390,7 +409,14 @@ macro_rules! index_by_range {
     )*};
 }
 
-index_by_range!(Range<usize>, RangeFrom<usize>, RangeFull, RangeInclusive<usize>, RangeTo<usize>, RangeToInclusive<usize>);
+index_by_range!(
+    Range<usize>,
+    RangeFrom<usize>,
+    RangeFull,
+    RangeInclusive<usize>,
+    RangeTo<usize>,
+    RangeToInclusive<usize>
+);
 
 impl<T, A: Allocator> Deref for Vector<T, A> {
     type Target = [T];
@@ -515,7 +541,11 @@ impl<T, A: Allocator> IntoIterator for Vector<T, A> {
     fn into_iter(mut self) -> IntoIter<T, A> {
         let back = self.len;
         self.len = 0;
-        IntoIter { buffer: self, front: 0, back }
+        IntoIter {
+            buffer: self,
+            front: 0,
+            back,
+        }
     }
 }
 
@@ -589,9 +619,18 @@ impl<'a, T, A: Allocator> Drain<'a, T, A> {
             Bound::Excluded(&end) => end,
             Bound::Unbounded => len,
         };
-        assert!(start <= end && end <= len, "drain range {start}..{end} out of bounds of {len}");
+        assert!(
+            start <= end && end <= len,
+            "drain range {start}..{end} out of bounds of {len}"
+        );
         vector.len = start;
-        Self { vector, front: start, back: end, tail: end, tail_len: len - end }
+        Self {
+            vector,
+            front: start,
+            back: end,
+            tail: end,
+            tail_len: len - end,
+        }
     }
 }
 
@@ -650,7 +689,12 @@ impl<T, A: Allocator> Drop for Drain<'_, T, A> {
         let (front, len) = (close.0.front, close.0.back - close.0.front);
         close.0.front = close.0.back;
         // SAFETY: the values `front..back` are initialized and were not taken.
-        unsafe { ptr::drop_in_place(ptr::slice_from_raw_parts_mut(close.0.vector.ptr.as_ptr().add(front), len)) };
+        unsafe {
+            ptr::drop_in_place(ptr::slice_from_raw_parts_mut(
+                close.0.vector.ptr.as_ptr().add(front),
+                len,
+            ))
+        };
     }
 }
 

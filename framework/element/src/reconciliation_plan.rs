@@ -7,9 +7,8 @@ use smallvec::SmallVec;
 
 use crate::base::BuildContext;
 use crate::components::element::{
-    ChildList, Element, ElementId, ScopedCursor, complete_generated_tree_reconciliation,
-    has_scoped_rebuilds_since, identities_are_compatible, rename_scoped_rebuilds_since,
-    scoped_rebuild_cursor, structural_children,
+    ChildList, Element, ElementId, ScopedCursor, complete_generated_tree_reconciliation, has_scoped_rebuilds_since,
+    identities_are_compatible, rename_scoped_rebuilds_since, scoped_rebuild_cursor, structural_children,
 };
 
 /// A hasher for the pointers and keys a plan sets up.
@@ -156,17 +155,11 @@ impl<'a> ReconciliationPlan<'a> {
             // of this check.
             if element_match.placed {
                 let old_pointer = object_pointer(element_match.old);
-                if !old_nodes
-                    .get_or_insert_with(PlanSet::default)
-                    .insert(old_pointer)
-                {
+                if !old_nodes.get_or_insert_with(PlanSet::default).insert(old_pointer) {
                     return Err(ReconciliationPlanError::DuplicateOldNode { index });
                 }
                 let new_pointer = object_pointer(element_match.new);
-                if !new_nodes
-                    .get_or_insert_with(PlanSet::default)
-                    .insert(new_pointer)
-                {
+                if !new_nodes.get_or_insert_with(PlanSet::default).insert(new_pointer) {
                     return Err(ReconciliationPlanError::DuplicateCandidateNode { index });
                 }
             }
@@ -177,8 +170,7 @@ impl<'a> ReconciliationPlan<'a> {
                 }
                 ReconciliationMatchKind::Keyed
                     if element_match.old.reconciliation_key().is_some()
-                        && element_match.old.reconciliation_key()
-                            == element_match.new.reconciliation_key() => {}
+                        && element_match.old.reconciliation_key() == element_match.new.reconciliation_key() => {}
                 ReconciliationMatchKind::Positional
                     if element_match.old.reconciliation_key().is_none()
                         && element_match.new.reconciliation_key().is_none() => {}
@@ -218,10 +210,7 @@ impl<'a> ReconciliationPlan<'a> {
 
     /// Like [`Self::commit_generated_tree`], for a candidate that state was just
     /// carried into. `carried_from` is the log position from before the carry.
-    pub(crate) fn commit_carried_tree(
-        self,
-        carried_from: ScopedCursor,
-    ) -> Result<(), ReconciliationPlanError> {
+    pub(crate) fn commit_carried_tree(self, carried_from: ScopedCursor) -> Result<(), ReconciliationPlanError> {
         self.validate()?;
         self.apply_identities_since(carried_from);
         complete_generated_tree_reconciliation(self.old_root, self.new_root);
@@ -278,7 +267,6 @@ impl<'a> ReconciliationPlan<'a> {
     }
 }
 
-
 /// A structural plan invariant changed between planning and commit.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ReconciliationPlanError {
@@ -303,10 +291,9 @@ impl fmt::Display for ReconciliationPlanError {
             Self::DuplicateOldNode { index } => {
                 write!(formatter, "reconciliation match {index} reuses an old node")
             }
-            Self::DuplicateCandidateNode { index } => write!(
-                formatter,
-                "reconciliation match {index} reuses a candidate node"
-            ),
+            Self::DuplicateCandidateNode { index } => {
+                write!(formatter, "reconciliation match {index} reuses a candidate node")
+            }
             Self::UnexpectedRootMatch { index } => {
                 write!(formatter, "reconciliation match {index} is an unexpected root")
             }
@@ -320,10 +307,7 @@ impl fmt::Display for ReconciliationPlanError {
 impl Error for ReconciliationPlanError {}
 
 /// Computes compatible old-to-candidate matches without mutating either tree.
-pub fn plan_element_reconciliation<'a>(
-    old: &'a dyn Element,
-    new: &'a dyn Element,
-) -> ReconciliationPlan<'a> {
+pub fn plan_element_reconciliation<'a>(old: &'a dyn Element, new: &'a dyn Element) -> ReconciliationPlan<'a> {
     let mut matches = Vec::new();
     if identities_are_compatible(old, new) {
         let mut visited_pairs = PlanSet::default();
@@ -358,12 +342,7 @@ fn collect_matches<'a>(
     if placed && !visited_pairs.insert((object_pointer(old), object_pointer(new))) {
         return;
     }
-    matches.push(ReconciliationMatch {
-        old,
-        new,
-        kind,
-        placed,
-    });
+    matches.push(ReconciliationMatch { old, new, kind, placed });
     let (old_retained, new_retained) = (old.retained_identity(), new.retained_identity());
     // Two placements of one retained child: the same subtree on both sides.
     if matches!((old_retained, new_retained), (Some(old), Some(new)) if old == new) {
@@ -388,11 +367,7 @@ fn collect_matches<'a>(
         if let Some(old_key) = old_child.reconciliation_key() {
             keyed_candidates
                 .get_or_insert_with(HashMap::default)
-                .entry((
-                    old_key,
-                    old_child.element_type_id(),
-                    old_child.name(),
-                ))
+                .entry((old_key, old_child.element_type_id(), old_child.name()))
                 .or_default()
                 .push(old_index);
         }
@@ -403,9 +378,7 @@ fn collect_matches<'a>(
         let selected = if let Some(new_key) = new_child.reconciliation_key() {
             keyed_candidates
                 .as_mut()
-                .and_then(|candidates| {
-                    candidates.get_mut(&(new_key, new_child.element_type_id(), new_child.name()))
-                })
+                .and_then(|candidates| candidates.get_mut(&(new_key, new_child.element_type_id(), new_child.name())))
                 .and_then(|candidates: &mut KeyedCandidates| candidates.take(&claimed))
                 .map(|old_index| (old_index, ReconciliationMatchKind::Keyed))
         } else {

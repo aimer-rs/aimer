@@ -23,9 +23,11 @@ impl Widget for Tall {
             .width(Dimension::Px(VIEWPORT as f32))
             .height(Dimension::Px(400.0))
             .child(
-                Scrollable::new()
-                    .controller(self.controller)
-                    .child(SizedBox::new().width(Dimension::Px(VIEWPORT as f32)).height(Dimension::Px(2000.0))),
+                Scrollable::new().controller(self.controller).child(
+                    SizedBox::new()
+                        .width(Dimension::Px(VIEWPORT as f32))
+                        .height(Dimension::Px(2000.0)),
+                ),
             )
             .to_element(ctx)
     }
@@ -61,9 +63,7 @@ fn frames_until<W: Widget + 'static>(
 
 #[test]
 fn a_finger_resting_on_the_thumb_takes_it_on_the_frames_alone() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let controller = ScrollController::new();
     let mut app = AimerApp::start_headless_with(
         Tall {
@@ -86,9 +86,7 @@ fn a_finger_resting_on_the_thumb_takes_it_on_the_frames_alone() {
     touch(&mut app, TouchPhase::Started, f64::from(VIEWPORT) - 6.0, 60.0);
     assert!(!controller.is_thumb_grabbed(), "pressing is not yet taking");
 
-    let waited = frames_until(&mut app, Duration::from_millis(1500), || {
-        controller.is_thumb_grabbed()
-    });
+    let waited = frames_until(&mut app, Duration::from_millis(1500), || controller.is_thumb_grabbed());
 
     let waited = waited.expect("the hold never completed: the frames stopped asking for the next one");
     let hold = Duration::from_millis(SCROLLBAR_THUMB_HOLD_MS);
@@ -104,9 +102,7 @@ fn a_finger_resting_on_the_thumb_takes_it_on_the_frames_alone() {
 
 #[test]
 fn a_finger_on_a_hidden_thumb_brings_the_bar_back_and_takes_it() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let controller = ScrollController::new();
     let mut app = AimerApp::start_headless_with(
         Tall {
@@ -127,10 +123,8 @@ fn a_finger_on_a_hidden_thumb_brings_the_bar_back_and_takes_it() {
     touch(&mut app, TouchPhase::Started, f64::from(VIEWPORT) - 6.0, 40.0);
     assert!(!controller.is_thumb_grabbed());
 
-    let waited = frames_until(&mut app, Duration::from_millis(1500), || {
-        controller.is_thumb_grabbed()
-    })
-    .expect("the hold never completed: a hidden thumb was not brought back");
+    let waited = frames_until(&mut app, Duration::from_millis(1500), || controller.is_thumb_grabbed())
+        .expect("the hold never completed: a hidden thumb was not brought back");
 
     assert!(controller.scroll_bar_opacity() >= 0.3, "it was taken in plain sight");
     let hold = Duration::from_millis(SCROLLBAR_THUMB_HOLD_MS);
@@ -142,9 +136,7 @@ fn a_finger_on_a_hidden_thumb_brings_the_bar_back_and_takes_it() {
 
 #[test]
 fn a_finger_resting_on_the_content_never_takes_the_thumb() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let controller = ScrollController::new();
     let mut app = AimerApp::start_headless_with(
         Tall {
@@ -161,9 +153,7 @@ fn a_finger_resting_on_the_content_never_takes_the_thumb() {
 
     // Far from the 12 px strip at the right edge, and well clear of its margin.
     touch(&mut app, TouchPhase::Started, 60.0, 200.0);
-    let taken = frames_until(&mut app, Duration::from_millis(500), || {
-        controller.is_thumb_grabbed()
-    });
+    let taken = frames_until(&mut app, Duration::from_millis(500), || controller.is_thumb_grabbed());
 
     assert!(taken.is_none(), "resting on the content took the thumb after {taken:?}");
 }

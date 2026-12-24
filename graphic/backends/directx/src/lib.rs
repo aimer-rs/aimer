@@ -18,9 +18,7 @@ mod shared_texture;
 #[doc(hidden)]
 pub use commands::{Dx12CommandEncoder, Dx12RenderPass};
 #[doc(hidden)]
-pub use pipeline::{
-    Dx12BindGroup, Dx12BindGroupLayout, Dx12PipelineLayout, Dx12RenderPipeline, Dx12ShaderModule,
-};
+pub use pipeline::{Dx12BindGroup, Dx12BindGroupLayout, Dx12PipelineLayout, Dx12RenderPipeline, Dx12ShaderModule};
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -30,26 +28,23 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_11_0;
 use windows::Win32::Graphics::Direct3D12::{
     D3D12_COMMAND_LIST_TYPE_DIRECT, D3D12_COMMAND_QUEUE_DESC, D3D12_COMMAND_QUEUE_PRIORITY_NORMAL,
-    D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_DESCRIPTOR_HEAP_TYPE_RTV,
-    D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, D3D12_FENCE_FLAG_NONE, D3D12_HEAP_FLAG_NONE,
-    D3D12_HEAP_PROPERTIES, D3D12_RENDER_TARGET_VIEW_DESC, D3D12_RENDER_TARGET_VIEW_DESC_0,
-    D3D12_RESOURCE_DESC, D3D12_RESOURCE_STATES, D3D12_RTV_DIMENSION_TEXTURE2D, D3D12_TEX2D_RTV,
-    D3D12CreateDevice, ID3D12CommandQueue, ID3D12Device, ID3D12Fence, ID3D12Resource,
+    D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_DESCRIPTOR_HEAP_TYPE_RTV, D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER,
+    D3D12_FENCE_FLAG_NONE, D3D12_HEAP_FLAG_NONE, D3D12_HEAP_PROPERTIES, D3D12_RENDER_TARGET_VIEW_DESC,
+    D3D12_RENDER_TARGET_VIEW_DESC_0, D3D12_RESOURCE_DESC, D3D12_RESOURCE_STATES, D3D12_RTV_DIMENSION_TEXTURE2D,
+    D3D12_TEX2D_RTV, D3D12CreateDevice, ID3D12CommandQueue, ID3D12Device, ID3D12Fence, ID3D12Resource,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_ALPHA_MODE_IGNORE;
 use windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC;
 use windows::Win32::Graphics::Dxgi::{
-    CreateDXGIFactory2, DXGI_CREATE_FACTORY_FLAGS, DXGI_SCALING_NONE, DXGI_SWAP_CHAIN_DESC1,
-    DXGI_SWAP_CHAIN_FLAG, DXGI_SWAP_EFFECT_FLIP_DISCARD, DXGI_USAGE_RENDER_TARGET_OUTPUT,
-    IDXGIFactory2, IDXGISwapChain3,
+    CreateDXGIFactory2, DXGI_CREATE_FACTORY_FLAGS, DXGI_SCALING_NONE, DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG,
+    DXGI_SWAP_EFFECT_FLIP_DISCARD, DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIFactory2, IDXGISwapChain3,
 };
 use windows::core::{IUnknown, Interface};
 
 use crate::backend::{
-    AddressMode, BackendError, BindGroupEntry, BindGroupLayoutEntry, BufferDescriptor,
-    BuiltinShader, CompareFunction, Extent3d, FilterMode, GpuBackend, GpuLimits, Origin3d,
-    RenderPassDescriptor, RenderPipelineDescriptor, SamplerDescriptor, TexelCopyBufferInfo,
-    TexelCopyTextureInfo, TextureDescriptor, TextureDimension, TextureUsage,
+    AddressMode, BackendError, BindGroupEntry, BindGroupLayoutEntry, BufferDescriptor, BuiltinShader, CompareFunction,
+    Extent3d, FilterMode, GpuBackend, GpuLimits, Origin3d, RenderPassDescriptor, RenderPipelineDescriptor,
+    SamplerDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, TextureDescriptor, TextureDimension, TextureUsage,
     WriteTextureDescriptor,
 };
 
@@ -119,11 +114,7 @@ impl Dx12Backend {
     pub fn new() -> Result<Self, windows::core::Error> {
         let mut device = None;
         unsafe {
-            D3D12CreateDevice::<_, ID3D12Device>(
-                None::<&IUnknown>,
-                D3D_FEATURE_LEVEL_11_0,
-                &mut device,
-            )?;
+            D3D12CreateDevice::<_, ID3D12Device>(None::<&IUnknown>, D3D_FEATURE_LEVEL_11_0, &mut device)?;
         }
         let device = device.expect("D3D12CreateDevice succeeded without a device");
         let queue_desc = D3D12_COMMAND_QUEUE_DESC {
@@ -147,12 +138,7 @@ impl Dx12Backend {
                 SAMPLER_DESCRIPTOR_CAPACITY,
                 true,
             )?,
-            rtv_heap: DescriptorPool::new(
-                &device,
-                D3D12_DESCRIPTOR_HEAP_TYPE_RTV,
-                RTV_DESCRIPTOR_CAPACITY,
-                false,
-            )?,
+            rtv_heap: DescriptorPool::new(&device, D3D12_DESCRIPTOR_HEAP_TYPE_RTV, RTV_DESCRIPTOR_CAPACITY, false)?,
             device,
             queue,
             fence,
@@ -192,11 +178,7 @@ impl Dx12Backend {
             .retain(|batch| batch.fence_value > completed);
     }
 
-    fn texture_view(
-        &self,
-        texture: &Dx12Texture,
-        rtv_format: Option<Dx12TextureFormat>,
-    ) -> Dx12TextureView {
+    fn texture_view(&self, texture: &Dx12Texture, rtv_format: Option<Dx12TextureFormat>) -> Dx12TextureView {
         let rtv = texture
             .usage
             .contains(&TextureUsage::RenderAttachment)
@@ -222,11 +204,9 @@ impl Dx12Backend {
                 }
             } else {
                 unsafe {
-                    self.shared.device.CreateRenderTargetView(
-                        &texture.resource,
-                        None,
-                        rtv.pool.cpu_handle(rtv.index),
-                    );
+                    self.shared
+                        .device
+                        .CreateRenderTargetView(&texture.resource, None, rtv.pool.cpu_handle(rtv.index));
                 }
             }
         }
@@ -236,11 +216,9 @@ impl Dx12Backend {
             .then(|| self.shared.resource_heap.allocate());
         if let Some(srv) = &srv {
             unsafe {
-                self.shared.device.CreateShaderResourceView(
-                    &texture.resource,
-                    None,
-                    srv.pool.cpu_handle(srv.index),
-                );
+                self.shared
+                    .device
+                    .CreateShaderResourceView(&texture.resource, None, srv.pool.cpu_handle(srv.index));
             }
         }
         let uav = texture
@@ -317,10 +295,7 @@ impl Dx12Surface {
             Height: height.max(1),
             Format: swap_chain_format.dxgi(),
             Stereo: false.into(),
-            SampleDesc: DXGI_SAMPLE_DESC {
-                Count: 1,
-                Quality: 0,
-            },
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
             BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT,
             BufferCount: 3,
             // Keep the previous frame at native size during a resize instead
@@ -378,12 +353,7 @@ impl Dx12Surface {
     }
 
     /// Recreates all swap-chain resources after waiting for their last use.
-    pub fn resize(
-        &mut self,
-        backend: &Dx12Backend,
-        width: u32,
-        height: u32,
-    ) -> Result<(), windows::core::Error> {
+    pub fn resize(&mut self, backend: &Dx12Backend, width: u32, height: u32) -> Result<(), windows::core::Error> {
         if width == 0 || height == 0 || (width == self.width && height == self.height) {
             self.pending_size = None;
             return Ok(());
@@ -402,18 +372,14 @@ impl Dx12Surface {
         if width == 0 || height == 0 {
             return;
         }
-        self.pending_size =
-            (width != self.width || height != self.height).then_some((width, height));
+        self.pending_size = (width != self.width || height != self.height).then_some((width, height));
     }
 
     /// Acquires a frame, applying any queued resize once prior GPU work is done.
     ///
     /// Returns `Ok(None)` while a frame using the old buffers is still in
     /// flight. Callers can defer their next redraw until the queue becomes idle.
-    pub fn try_acquire(
-        &mut self,
-        backend: &Dx12Backend,
-    ) -> Result<Option<Dx12SurfaceFrame>, windows::core::Error> {
+    pub fn try_acquire(&mut self, backend: &Dx12Backend) -> Result<Option<Dx12SurfaceFrame>, windows::core::Error> {
         if let Some((width, height)) = self.pending_size {
             if width == self.width && height == self.height {
                 self.pending_size = None;
@@ -437,24 +403,14 @@ impl Dx12Surface {
         Ok(Some(self.acquire()))
     }
 
-    fn resize_buffers(
-        &mut self,
-        backend: &Dx12Backend,
-        width: u32,
-        height: u32,
-    ) -> Result<(), windows::core::Error> {
+    fn resize_buffers(&mut self, backend: &Dx12Backend, width: u32, height: u32) -> Result<(), windows::core::Error> {
         if width == 0 || height == 0 || (width == self.width && height == self.height) {
             return Ok(());
         }
         self.buffers.clear();
         unsafe {
-            self.swap_chain.ResizeBuffers(
-                3,
-                width,
-                height,
-                self.swap_chain_format.dxgi(),
-                DXGI_SWAP_CHAIN_FLAG(0),
-            )?;
+            self.swap_chain
+                .ResizeBuffers(3, width, height, self.swap_chain_format.dxgi(), DXGI_SWAP_CHAIN_FLAG(0))?;
         }
         self.width = width;
         self.height = height;
@@ -479,8 +435,7 @@ impl Dx12Surface {
             };
             // The UNORM swap-chain buffer gets an sRGB RTV when requested so
             // output conversion and fixed-function blending use linear RGB.
-            self.buffers
-                .push(backend.texture_view(&texture, Some(self.rtv_format)));
+            self.buffers.push(backend.texture_view(&texture, Some(self.rtv_format)));
         }
         Ok(())
     }
@@ -547,19 +502,11 @@ impl GpuBackend for Dx12Backend {
         match shader {
             BuiltinShader::Image => include_str!("../shaders/dx12/image.hlsl").as_bytes(),
             BuiltinShader::Text => include_str!("../shaders/dx12/text.hlsl").as_bytes(),
-            BuiltinShader::TextColor => {
-                include_str!("../shaders/dx12/text_color.hlsl").as_bytes()
-            }
-            BuiltinShader::TextDecoration => {
-                include_str!("../shaders/dx12/text_decoration.hlsl").as_bytes()
-            }
+            BuiltinShader::TextColor => include_str!("../shaders/dx12/text_color.hlsl").as_bytes(),
+            BuiltinShader::TextDecoration => include_str!("../shaders/dx12/text_decoration.hlsl").as_bytes(),
             BuiltinShader::Svg => include_str!("../shaders/dx12/svg.hlsl").as_bytes(),
-            BuiltinShader::FrameComposite => {
-                include_str!("../shaders/dx12/frame_composite.hlsl").as_bytes()
-            }
-            BuiltinShader::Material => {
-                include_str!("../shaders/dx12/material.hlsl").as_bytes()
-            }
+            BuiltinShader::FrameComposite => include_str!("../shaders/dx12/frame_composite.hlsl").as_bytes(),
+            BuiltinShader::Material => include_str!("../shaders/dx12/material.hlsl").as_bytes(),
             BuiltinShader::Morph => include_str!("../shaders/dx12/morph.hlsl").as_bytes(),
         }
     }
@@ -573,11 +520,7 @@ impl GpuBackend for Dx12Backend {
             .unwrap_or_else(|error| panic!("{error}"))
     }
 
-    fn try_create_shader_module(
-        &self,
-        source: &[u8],
-        label: &str,
-    ) -> Result<Self::ShaderModule, BackendError> {
+    fn try_create_shader_module(&self, source: &[u8], label: &str) -> Result<Self::ShaderModule, BackendError> {
         let source = std::str::from_utf8(source).map_err(|error| BackendError {
             operation: "create_shader_module",
             message: format!("{label} is not valid UTF-8 HLSL: {error}"),
@@ -594,13 +537,7 @@ impl GpuBackend for Dx12Backend {
         let upload = !readback
             && desc.usage.contains(&crate::backend::BufferUsage::MapWrite)
             && !desc.usage.contains(&crate::backend::BufferUsage::CopyDst);
-        Dx12Buffer::new(
-            &self.shared,
-            desc.size,
-            desc.usage.clone(),
-            upload,
-            readback,
-        )
+        Dx12Buffer::new(&self.shared, desc.size, desc.usage.clone(), upload, readback)
     }
 
     fn create_texture(&self, desc: &TextureDescriptor<Self::TextureFormat>) -> Self::Texture {
@@ -631,12 +568,16 @@ impl GpuBackend for Dx12Backend {
         self.texture_view(texture, None)
     }
 
-    unsafe fn import_native_texture(
-        &self,
-        handle: crate::backend::NativeTextureHandle,
-    ) -> Option<Self::TextureView> {
-        let crate::backend::NativeTextureHandle::Dxgi { pool, slot, texture, fence, value, width, height } =
-            handle
+    unsafe fn import_native_texture(&self, handle: crate::backend::NativeTextureHandle) -> Option<Self::TextureView> {
+        let crate::backend::NativeTextureHandle::Dxgi {
+            pool,
+            slot,
+            texture,
+            fence,
+            value,
+            width,
+            height,
+        } = handle
         else {
             return None;
         };
@@ -700,11 +641,7 @@ impl GpuBackend for Dx12Backend {
         pipeline::bind_group_layout(entries)
     }
 
-    fn create_bind_group(
-        &self,
-        layout: &Self::BindGroupLayout,
-        entries: &[BindGroupEntry<Self>],
-    ) -> Self::BindGroup {
+    fn create_bind_group(&self, layout: &Self::BindGroupLayout, entries: &[BindGroupEntry<Self>]) -> Self::BindGroup {
         pipeline::bind_group(self, layout, entries)
     }
 
@@ -712,10 +649,7 @@ impl GpuBackend for Dx12Backend {
         self.make_pipeline_layout(layouts)
     }
 
-    fn create_render_pipeline(
-        &self,
-        desc: &RenderPipelineDescriptor<Self>,
-    ) -> Self::RenderPipeline {
+    fn create_render_pipeline(&self, desc: &RenderPipelineDescriptor<Self>) -> Self::RenderPipeline {
         self.try_create_render_pipeline(desc)
             .unwrap_or_else(|error| panic!("{error}"))
     }
@@ -744,11 +678,7 @@ impl GpuBackend for Dx12Backend {
                     .resource
                     .Map(0, None, Some(&mut mapped))
                     .expect("map D3D12 upload buffer");
-                std::ptr::copy_nonoverlapping(
-                    data.as_ptr(),
-                    mapped.cast::<u8>().add(offset as usize),
-                    data.len(),
-                );
+                std::ptr::copy_nonoverlapping(data.as_ptr(), mapped.cast::<u8>().add(offset as usize), data.len());
                 buffer.resource.Unmap(0, None);
             }
             return;
@@ -768,10 +698,7 @@ impl GpuBackend for Dx12Backend {
 
     fn write_texture(&self, desc: &WriteTextureDescriptor<Self>) {
         assert_eq!(desc.aspect, crate::backend::TextureAspect::All);
-        if desc.extent.width == 0
-            || desc.extent.height == 0
-            || desc.extent.depth_or_array_layers == 0
-        {
+        if desc.extent.width == 0 || desc.extent.height == 0 || desc.extent.depth_or_array_layers == 0 {
             return;
         }
         assert!(desc.data.len() > desc.buffer_layout.offset as usize);
@@ -799,16 +726,14 @@ impl GpuBackend for Dx12Backend {
         let staging_size = image_pitch
             .checked_mul(desc.extent.depth_or_array_layers)
             .expect("D3D12 upload size overflowed") as usize;
-        let source_offset = usize::try_from(desc.buffer_layout.offset)
-            .expect("D3D12 texture offset must fit address space");
+        let source_offset =
+            usize::try_from(desc.buffer_layout.offset).expect("D3D12 texture offset must fit address space");
         let mut packed = vec![0u8; staging_size];
         for layer in 0..desc.extent.depth_or_array_layers as usize {
             for row in 0..desc.extent.height as usize {
                 let src = source_offset + layer * source_image_pitch + row * source_row_pitch;
                 let dst = layer * image_pitch as usize + row * row_pitch as usize;
-                let end = src
-                    .checked_add(copied_row_size)
-                    .expect("D3D12 source row overflowed");
+                let end = src.checked_add(copied_row_size).expect("D3D12 source row overflowed");
                 assert!(
                     end <= desc.data.len(),
                     "texture upload data does not contain all copied rows"
@@ -875,10 +800,7 @@ impl GpuBackend for Dx12Backend {
     }
 
     fn read_buffer(&self, buffer: &Self::Buffer, size: u64) -> Vec<u8> {
-        assert!(
-            size <= buffer.size,
-            "D3D12 readback exceeds its buffer allocation"
-        );
+        assert!(size <= buffer.size, "D3D12 readback exceeds its buffer allocation");
         assert!(buffer.usage.contains(&crate::backend::BufferUsage::MapRead));
         self.wait_for_gpu();
         let mut result = vec![0u8; size as usize];
@@ -917,43 +839,24 @@ impl GpuBackend for Dx12Backend {
 
 fn align_copy_row(bytes: usize) -> u32 {
     let alignment = COPY_ROW_ALIGNMENT as usize;
-    u32::try_from((bytes + alignment - 1) & !(alignment - 1))
-        .expect("D3D12 texture row pitch exceeds u32")
+    u32::try_from((bytes + alignment - 1) & !(alignment - 1)).expect("D3D12 texture row pitch exceeds u32")
 }
 
 fn sampler_filter(desc: &SamplerDescriptor) -> windows::Win32::Graphics::Direct3D12::D3D12_FILTER {
     use windows::Win32::Graphics::Direct3D12::*;
     match (desc.min_filter, desc.mag_filter, desc.mipmap_filter) {
-        (FilterMode::Nearest, FilterMode::Nearest, FilterMode::Nearest) => {
-            D3D12_FILTER_MIN_MAG_MIP_POINT
-        }
-        (FilterMode::Nearest, FilterMode::Nearest, FilterMode::Linear) => {
-            D3D12_FILTER_MIN_MAG_POINT_MIP_LINEAR
-        }
-        (FilterMode::Nearest, FilterMode::Linear, FilterMode::Nearest) => {
-            D3D12_FILTER_MIN_POINT_MAG_LINEAR_MIP_POINT
-        }
-        (FilterMode::Nearest, FilterMode::Linear, FilterMode::Linear) => {
-            D3D12_FILTER_MIN_POINT_MAG_MIP_LINEAR
-        }
-        (FilterMode::Linear, FilterMode::Nearest, FilterMode::Nearest) => {
-            D3D12_FILTER_MIN_LINEAR_MAG_MIP_POINT
-        }
-        (FilterMode::Linear, FilterMode::Nearest, FilterMode::Linear) => {
-            D3D12_FILTER_MIN_LINEAR_MAG_POINT_MIP_LINEAR
-        }
-        (FilterMode::Linear, FilterMode::Linear, FilterMode::Nearest) => {
-            D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT
-        }
-        (FilterMode::Linear, FilterMode::Linear, FilterMode::Linear) => {
-            D3D12_FILTER_MIN_MAG_MIP_LINEAR
-        }
+        (FilterMode::Nearest, FilterMode::Nearest, FilterMode::Nearest) => D3D12_FILTER_MIN_MAG_MIP_POINT,
+        (FilterMode::Nearest, FilterMode::Nearest, FilterMode::Linear) => D3D12_FILTER_MIN_MAG_POINT_MIP_LINEAR,
+        (FilterMode::Nearest, FilterMode::Linear, FilterMode::Nearest) => D3D12_FILTER_MIN_POINT_MAG_LINEAR_MIP_POINT,
+        (FilterMode::Nearest, FilterMode::Linear, FilterMode::Linear) => D3D12_FILTER_MIN_POINT_MAG_MIP_LINEAR,
+        (FilterMode::Linear, FilterMode::Nearest, FilterMode::Nearest) => D3D12_FILTER_MIN_LINEAR_MAG_MIP_POINT,
+        (FilterMode::Linear, FilterMode::Nearest, FilterMode::Linear) => D3D12_FILTER_MIN_LINEAR_MAG_POINT_MIP_LINEAR,
+        (FilterMode::Linear, FilterMode::Linear, FilterMode::Nearest) => D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT,
+        (FilterMode::Linear, FilterMode::Linear, FilterMode::Linear) => D3D12_FILTER_MIN_MAG_MIP_LINEAR,
     }
 }
 
-fn sampler_address(
-    mode: AddressMode,
-) -> windows::Win32::Graphics::Direct3D12::D3D12_TEXTURE_ADDRESS_MODE {
+fn sampler_address(mode: AddressMode) -> windows::Win32::Graphics::Direct3D12::D3D12_TEXTURE_ADDRESS_MODE {
     use windows::Win32::Graphics::Direct3D12::*;
     match mode {
         AddressMode::ClampToEdge => D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
@@ -962,9 +865,7 @@ fn sampler_address(
     }
 }
 
-fn sampler_compare(
-    compare: CompareFunction,
-) -> windows::Win32::Graphics::Direct3D12::D3D12_COMPARISON_FUNC {
+fn sampler_compare(compare: CompareFunction) -> windows::Win32::Graphics::Direct3D12::D3D12_COMPARISON_FUNC {
     use windows::Win32::Graphics::Direct3D12::*;
     match compare {
         CompareFunction::Never => D3D12_COMPARISON_FUNC_NEVER,

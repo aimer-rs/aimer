@@ -8,11 +8,11 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use aimer::quiver::{AimerApp, HeadlessOptions};
 use aimer::dnd::{DragSession, DragTarget, DragTargetState, Draggable};
 use aimer::quiver::aimer_app::HeadlessAimerApp;
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
+use aimer::quiver::{AimerApp, HeadlessOptions};
 use aimer::style::*;
 use aimer::*;
 
@@ -35,15 +35,31 @@ fn board(seen: Rc<Seen>) -> impl Widget {
 
     let card = Draggable::new()
         .data(CardId(7))
-        .feedback(|| Container::new().width(100).height(100).color(Color::Rgba(200, 60, 60, 255)).child(ZeroSizedBox))
+        .feedback(|| {
+            Container::new()
+                .width(100)
+                .height(100)
+                .color(Color::Rgba(200, 60, 60, 255))
+                .child(ZeroSizedBox)
+        })
         .on_drag_completed(move |taken| completed.completed.borrow_mut().push(taken))
-        .child(Container::new().width(100).height(100).color(Color::Rgba(60, 60, 200, 255)).child(ZeroSizedBox));
+        .child(
+            Container::new()
+                .width(100)
+                .height(100)
+                .color(Color::Rgba(60, 60, 200, 255))
+                .child(ZeroSizedBox),
+        );
 
     let target = DragTarget::<CardId>::new()
         .on_accept(move |id| accepted.accepted.borrow_mut().push(id))
         .child(move |state: DragTargetState| {
             hover.hovered.set(state.is_hovered);
-            Container::new().width(100).height(100).color(Color::Rgba(60, 200, 60, 255)).child(ZeroSizedBox)
+            Container::new()
+                .width(100)
+                .height(100)
+                .color(Color::Rgba(60, 200, 60, 255))
+                .child(ZeroSizedBox)
         });
 
     Row::new().children(vec![card.boxed(), target.boxed()])
@@ -108,28 +124,25 @@ fn columns(seen: Rc<Seen>) -> impl Widget {
 
     let source = DragTarget::<CardId>::new().child(move |_state: DragTargetState| {
         let completed = completed.clone();
-        Container::new()
-            .width(200)
-            .height(200)
-            .child(
-                Draggable::new()
-                    .data(CardId(7))
-                    .feedback(|| {
-                        Container::new()
-                            .width(100)
-                            .height(50)
-                            .color(Color::Rgba(200, 60, 60, 255))
-                            .child(ZeroSizedBox)
-                    })
-                    .on_drag_completed(move |taken| completed.completed.borrow_mut().push(taken))
-                    .child(
-                        Container::new()
-                            .width(100)
-                            .height(50)
-                            .color(Color::Rgba(60, 60, 200, 255))
-                            .child(ZeroSizedBox),
-                    ),
-            )
+        Container::new().width(200).height(200).child(
+            Draggable::new()
+                .data(CardId(7))
+                .feedback(|| {
+                    Container::new()
+                        .width(100)
+                        .height(50)
+                        .color(Color::Rgba(200, 60, 60, 255))
+                        .child(ZeroSizedBox)
+                })
+                .on_drag_completed(move |taken| completed.completed.borrow_mut().push(taken))
+                .child(
+                    Container::new()
+                        .width(100)
+                        .height(50)
+                        .color(Color::Rgba(60, 60, 200, 255))
+                        .child(ZeroSizedBox),
+                ),
+        )
     });
 
     let destination = DragTarget::<CardId>::new()
@@ -207,7 +220,10 @@ fn a_card_under_a_scrollable_survives_the_hover_bookkeeping() {
         move_to(&mut app, 40.0 + 30.0 * step as f64, 20.0);
         app.render_frame();
     }
-    assert!(DragSession::is_active(), "the drag ended before the button was released");
+    assert!(
+        DragSession::is_active(),
+        "the drag ended before the button was released"
+    );
 
     button(&mut app, ElementState::Released);
     app.pump_frames(2);
@@ -219,25 +235,24 @@ fn a_card_under_a_scrollable_survives_the_hover_bookkeeping() {
 
 /// The top-left corner, in logical window pixels, of the node drawn with the
 /// given size, after its own transform. `None` if nothing of that size is drawn.
-fn drawn_corner(
-    app: &HeadlessAimerApp<impl Widget + 'static>,
-    width: f32,
-    height: f32,
-) -> Option<(f32, f32)> {
+fn drawn_corner(app: &HeadlessAimerApp<impl Widget + 'static>, width: f32, height: f32) -> Option<(f32, f32)> {
     use aimer_cupid::draw_cmd::RenderOp;
 
     // Parents are drawn before their children, and the hosted follower is the
     // same size as the feedback it carries, so the last match is the feedback
     // itself: the node the presentation is applied to.
-    app.render_ops().into_iter().filter_map(|operation| match operation {
-        RenderOp::Draw(item) if item.bounds.width == width && item.bounds.height == height => {
-            // A presentation that only moves a node is a translation, which sits
-            // in the last column of the cumulative transform.
-            let [.., translation] = item.transform.cols;
-            Some((item.origin.0 + translation[0], item.origin.1 + translation[1]))
-        }
-        _ => None,
-    }).last()
+    app.render_ops()
+        .into_iter()
+        .filter_map(|operation| match operation {
+            RenderOp::Draw(item) if item.bounds.width == width && item.bounds.height == height => {
+                // A presentation that only moves a node is a translation, which sits
+                // in the last column of the cumulative transform.
+                let [.., translation] = item.transform.cols;
+                Some((item.origin.0 + translation[0], item.origin.1 + translation[1]))
+            }
+            _ => None,
+        })
+        .last()
 }
 
 /// While a card is carried, the feedback is where the pointer is, on the frame
@@ -378,11 +393,7 @@ fn palette_and_list(inserted: Rc<Inserted>, accept: bool) -> impl Widget {
 
 /// Picks the palette item up and carries it over the list at height `y`,
 /// returning the app with the button still held.
-fn carry_over_list(
-    inserted: Rc<Inserted>,
-    accept: bool,
-    y: f64,
-) -> (HeadlessAimerApp<impl Widget + 'static>, f64) {
+fn carry_over_list(inserted: Rc<Inserted>, accept: bool, y: f64) -> (HeadlessAimerApp<impl Widget + 'static>, f64) {
     DragSession::cancel_any();
     let mut app = AimerApp::start_headless_with(
         palette_and_list(inserted, accept),
@@ -417,11 +428,7 @@ fn a_drop_lands_in_the_slot_under_the_pointer() {
         button(&mut app, ElementState::Released);
         app.pump_frames(3);
 
-        assert_eq!(
-            *inserted.at.borrow(),
-            vec![(slot, NewItem(1))],
-            "released at y = {y}"
-        );
+        assert_eq!(*inserted.at.borrow(), vec![(slot, NewItem(1))], "released at y = {y}");
         assert!(!DragSession::is_active());
     }
 }
@@ -445,9 +452,7 @@ fn the_list_shows_where_the_item_will_go() {
         app.render_ops()
             .into_iter()
             .filter_map(|op| match op {
-                RenderOp::Draw(item) if item.bounds.width == 90.0 && item.bounds.height == 40.0 => {
-                    Some(item.origin.1)
-                }
+                RenderOp::Draw(item) if item.bounds.width == 90.0 && item.bounds.height == 40.0 => Some(item.origin.1),
                 _ => None,
             })
             .last()
@@ -460,10 +465,7 @@ fn the_list_shows_where_the_item_will_go() {
 
     button(&mut app, ElementState::Released);
     app.pump_frames(3);
-    assert!(
-        drawn_corner(&app, 77.0, 5.0).is_none(),
-        "the marker goes with the drag"
-    );
+    assert!(drawn_corner(&app, 77.0, 5.0).is_none(), "the marker goes with the drag");
 }
 
 #[test]
@@ -486,15 +488,13 @@ fn a_refused_payload_gets_no_slot_and_no_marker() {
 fn the_frame_around_a_list_sees_the_drag() {
     DragSession::cancel_any();
     let inserted = Rc::new(Inserted::default());
-    let palette = Draggable::new()
-        .data(NewItem(1))
-        .child(
-            Container::new()
-                .width(100)
-                .height(30)
-                .color(Color::Rgba(60, 60, 200, 255))
-                .child(ZeroSizedBox),
-        );
+    let palette = Draggable::new().data(NewItem(1)).child(
+        Container::new()
+            .width(100)
+            .height(30)
+            .color(Color::Rgba(60, 60, 200, 255))
+            .child(ZeroSizedBox),
+    );
     let recorder = inserted.clone();
     let list = InsertionList::<NewItem>::new()
         .on_insert(move |index, item| recorder.at.borrow_mut().push((index, item)))

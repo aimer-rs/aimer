@@ -27,8 +27,12 @@ impl Image {
     /// finite, or the wrong number of bytes.
     pub fn new(width: u32, height: u32, scale: f32, rgba: Vec<u8>) -> Option<Self> {
         let size = (width as usize).checked_mul(height as usize)?.checked_mul(4)?;
-        (width > 0 && height > 0 && scale.is_finite() && scale > 0.0 && rgba.len() == size)
-            .then_some(Self { width, height, scale, rgba })
+        (width > 0 && height > 0 && scale.is_finite() && scale > 0.0 && rgba.len() == size).then_some(Self {
+            width,
+            height,
+            scale,
+            rgba,
+        })
     }
 
     /// The picture a captured frame holds, with its channels in red, green, blue,
@@ -111,7 +115,8 @@ impl Image {
             return self.clone();
         }
         let height = ((self.height as f64 * max_width as f64 / self.width as f64).round() as u32).max(1);
-        let source = RgbaImage::from_raw(self.width, self.height, self.rgba.clone()).expect("the size matches the bytes");
+        let source =
+            RgbaImage::from_raw(self.width, self.height, self.rgba.clone()).expect("the size matches the bytes");
         // Catmull-Rom keeps the edges of text and controls sharper than a plain
         // average does, which is what a viewer of a screenshot needs.
         let small = image::imageops::resize(&source, max_width, height, FilterType::CatmullRom);
@@ -127,7 +132,9 @@ impl Image {
     pub fn encode(&self, format: Format) -> Result<Vec<u8>, EncodeError> {
         let mut out = Vec::new();
         let encoded = match format {
-            Format::Png => PngEncoder::new(&mut out).write_image(&self.rgba, self.width, self.height, ExtendedColorType::Rgba8),
+            Format::Png => {
+                PngEncoder::new(&mut out).write_image(&self.rgba, self.width, self.height, ExtendedColorType::Rgba8)
+            }
             Format::Jpeg { quality } => {
                 // JPEG has no alpha: the colour channels are kept and alpha dropped.
                 let rgb: Vec<u8> = self.rgba.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();

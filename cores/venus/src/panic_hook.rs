@@ -149,10 +149,7 @@ fn on_panic() {
     if IN_HOOK.with(|flag| flag.replace(true)) {
         return;
     }
-    let forward = FORWARD
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .clone();
+    let forward = FORWARD.lock().unwrap_or_else(PoisonError::into_inner).clone();
     match forward {
         Some(forward) if forward.home != std::thread::current().id() => forward.request_and_wait(),
         _ => deliver(),
@@ -162,10 +159,10 @@ fn on_panic() {
 
 #[cfg(test)]
 mod tests {
+    use aimer_time::Instant;
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::thread;
-    use aimer_time::Instant;
 
     use super::*;
     use crate::on_lifecycle;

@@ -57,11 +57,7 @@ impl FramePacer {
 
     /// The display refresh period, asking `query` (millihertz) at most once per
     /// [`PERIOD_CACHE`].
-    pub(crate) fn period(
-        &mut self,
-        now: Instant,
-        query: impl FnOnce() -> Option<u32>,
-    ) -> Option<Duration> {
+    pub(crate) fn period(&mut self, now: Instant, query: impl FnOnce() -> Option<u32>) -> Option<Duration> {
         if let Some((read, period)) = self.period
             && now.saturating_duration_since(read) < PERIOD_CACHE
         {

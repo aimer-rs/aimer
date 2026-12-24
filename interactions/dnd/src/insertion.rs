@@ -49,9 +49,8 @@ use aimer_style::LayoutSpacing;
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, EventTreeRole,
-    LayoutElement, PointerKey, Rebuildable, RequiredChild, State, StateView, StateUpdater, StatefulElement,
-    VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, EventTreeRole, LayoutElement, PointerKey,
+    Rebuildable, RequiredChild, State, StateUpdater, StateView, StatefulElement, VisitorElement, Widget,
 };
 
 use crate::DragSession;
@@ -125,11 +124,7 @@ impl ListAxis {
 /// assert_eq!(at(50.0), 1); // past the first row's middle, short of the second's
 /// assert_eq!(at(110.0), 3); // past the last row's middle: the end
 /// ```
-pub fn insertion_slot(
-    axis: ListAxis,
-    pointer: Vec2d,
-    items: impl IntoIterator<Item = (Vec2d, Vec2d)>,
-) -> usize {
+pub fn insertion_slot(axis: ListAxis, pointer: Vec2d, items: impl IntoIterator<Item = (Vec2d, Vec2d)>) -> usize {
     let pointer = axis.along(pointer);
     items
         .into_iter()
@@ -211,10 +206,7 @@ impl Slots {
         if items.len() <= index {
             items.resize_with(index + 1, || None);
         }
-        if !items[index]
-            .as_ref()
-            .is_some_and(|current| Rc::ptr_eq(current, bounds))
-        {
+        if !items[index].as_ref().is_some_and(|current| Rc::ptr_eq(current, bounds)) {
             items[index] = Some(Rc::clone(bounds));
         }
     }
@@ -225,9 +217,7 @@ impl Slots {
         insertion_slot(
             axis,
             pointer,
-            items
-                .iter()
-                .filter_map(|item| item.as_ref()?.pos_start_end()),
+            items.iter().filter_map(|item| item.as_ref()?.pos_start_end()),
         )
     }
 }
@@ -411,7 +401,7 @@ impl<T: 'static> Widget for InsertionList<T, HasChild> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let created_at = self.created_at;
         StatefulElement::from_widget::<Self, InsertionLiveState<T>>(self, ctx, "InsertionList", None)
-        .created_at(created_at)
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -474,20 +464,12 @@ impl<T> InsertionLiveState<T> {
         match self.axis {
             ListAxis::Vertical => Container::new()
                 .width(Dimension::Percent(100.0))
-                .padding(
-                    LayoutSpacing::new()
-                        .top(before)
-                        .bottom(after),
-                )
+                .padding(LayoutSpacing::new().top(before).bottom(after))
                 .child(marker)
                 .boxed(),
             ListAxis::Horizontal => Container::new()
                 .height(Dimension::Percent(100.0))
-                .padding(
-                    LayoutSpacing::new()
-                        .left(before)
-                        .right(after),
-                )
+                .padding(LayoutSpacing::new().left(before).right(after))
                 .child(marker)
                 .boxed(),
         }
@@ -521,10 +503,7 @@ impl<T: 'static> State<InsertionList<T, HasChild>> for InsertionLiveState<T> {
     }
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
-        let items = this.items
-            .as_ref()
-            .map(|build| build(this.hover))
-            .unwrap_or_default();
+        let items = this.items.as_ref().map(|build| build(this.hover)).unwrap_or_default();
         let count = items.len();
         this.slots.reset(count);
 
@@ -623,9 +602,7 @@ impl<T: 'static> InsertionLogic<T> {
     /// even addressed to it.
     fn evaluate(&self) -> Option<bool> {
         DragSession::with_payload::<T, bool>(|payload| {
-            self.will_accept
-                .as_ref()
-                .is_none_or(|predicate| predicate(payload))
+            self.will_accept.as_ref().is_none_or(|predicate| predicate(payload))
         })
     }
 }
@@ -672,7 +649,6 @@ impl<T: 'static> VisitorElement for RawInsertionGate<T> {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
@@ -751,8 +727,7 @@ impl<T: 'static> LayoutElement for RawInsertionGate<T> {
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
         let size = self.child.layout(ctx);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
-        self.bounds
-            .save(abs_x, abs_y, size.width, size.height);
+        self.bounds.save(abs_x, abs_y, size.width, size.height);
         size
     }
 
@@ -785,25 +760,21 @@ impl<T: 'static> Drawable for RawInsertionGate<T> {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("InsertionList")
     }
 
     fn update(&self, ctx: &BuildContext) {
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let size = self.child.computed_size(ctx);
-        self.bounds
-            .save(abs_x, abs_y, size.width, size.height);
+        self.bounds.save(abs_x, abs_y, size.width, size.height);
         self.child.update(ctx);
     }
 
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let size = self.child.computed_size(ctx);
-        self.bounds
-            .save(abs_x, abs_y, size.width, size.height);
+        self.bounds.save(abs_x, abs_y, size.width, size.height);
         self.child.sync_paint_geometry(ctx);
     }
 }
@@ -848,8 +819,7 @@ impl RawSlotProbe {
     /// ones that are laid out are on screen.
     fn measure(&self, ctx: &BuildContext, size: ResolvedSize) {
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
-        self.bounds
-            .save(abs_x, abs_y, size.width, size.height);
+        self.bounds.save(abs_x, abs_y, size.width, size.height);
         self.slots.register(self.index, &self.bounds);
     }
 }
@@ -858,7 +828,6 @@ impl VisitorElement for RawSlotProbe {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
@@ -918,9 +887,7 @@ impl Drawable for RawSlotProbe {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("InsertionList item")
     }
 
@@ -959,14 +926,8 @@ mod tests {
 
     #[test]
     fn an_empty_list_has_exactly_one_slot() {
-        assert_eq!(
-            insertion_slot(ListAxis::Vertical, at_y(500.0), std::iter::empty()),
-            0
-        );
-        assert_eq!(
-            insertion_slot(ListAxis::Vertical, at_y(-500.0), std::iter::empty()),
-            0
-        );
+        assert_eq!(insertion_slot(ListAxis::Vertical, at_y(500.0), std::iter::empty()), 0);
+        assert_eq!(insertion_slot(ListAxis::Vertical, at_y(-500.0), std::iter::empty()), 0);
     }
 
     #[test]
@@ -984,10 +945,7 @@ mod tests {
 
     #[test]
     fn a_pointer_exactly_on_a_middle_is_still_before_that_item() {
-        assert_eq!(
-            insertion_slot(ListAxis::Vertical, at_y(20.0), three_rows()),
-            0
-        );
+        assert_eq!(insertion_slot(ListAxis::Vertical, at_y(20.0), three_rows()), 0);
     }
 
     #[test]
@@ -1011,13 +969,7 @@ mod tests {
     #[test]
     fn a_horizontal_list_is_read_along_x() {
         let items = [column(0.0, 40.0), column(40.0, 80.0)];
-        let slot = |x| {
-            insertion_slot(
-                ListAxis::Horizontal,
-                Vec2d { x, y: 9999.0 },
-                items,
-            )
-        };
+        let slot = |x| insertion_slot(ListAxis::Horizontal, Vec2d { x, y: 9999.0 }, items);
 
         assert_eq!(slot(10.0), 0);
         assert_eq!(slot(30.0), 1);
@@ -1086,5 +1038,4 @@ mod tests {
 
         assert_eq!(slots.slot_at(ListAxis::Vertical, at_y(500.0)), 1);
     }
-
 }

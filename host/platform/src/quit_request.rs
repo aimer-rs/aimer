@@ -68,7 +68,10 @@ impl Drop for QuitRequestSubscription {
 pub fn subscribe(handler: impl Fn() + 'static) -> QuitRequestSubscription {
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     HANDLERS.with_borrow_mut(|handlers| handlers.push((id, Rc::new(handler))));
-    QuitRequestSubscription { id, _not_send: PhantomData }
+    QuitRequestSubscription {
+        id,
+        _not_send: PhantomData,
+    }
 }
 
 /// Runs every subscribed handler. Returns whether there was one.
@@ -116,7 +119,11 @@ pub fn install() {
                 .get()
                 .is_some_and(|proxy| proxy.send_event(AimerNativePlatformEvent::QuitRequested).is_ok())
         };
-        if holds_back(post) { TERMINATE_CANCEL } else { TERMINATE_NOW }
+        if holds_back(post) {
+            TERMINATE_CANCEL
+        } else {
+            TERMINATE_NOW
+        }
     }
 
     // SAFETY: called on the main thread, where `NSApplication` may be used.
@@ -132,10 +139,13 @@ pub fn install() {
             return;
         }
         let class = (*delegate).class() as *const _ as *mut objc::runtime::Class;
-        let types: &[u8] = if cfg!(target_pointer_width = "64") { b"Q@:@\0" } else { b"I@:@\0" };
-        let implementation: objc::runtime::Imp = std::mem::transmute(
-            should_terminate as extern "C" fn(&Object, Sel, *mut Object) -> usize,
-        );
+        let types: &[u8] = if cfg!(target_pointer_width = "64") {
+            b"Q@:@\0"
+        } else {
+            b"I@:@\0"
+        };
+        let implementation: objc::runtime::Imp =
+            std::mem::transmute(should_terminate as extern "C" fn(&Object, Sel, *mut Object) -> usize);
         let added = class_addMethod(
             class,
             sel!(applicationShouldTerminate:),

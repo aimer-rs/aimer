@@ -4,15 +4,15 @@
 //! they need draw lists and frames, and the backend crate must not depend on
 //! either.
 
-use aimer_vulkan::*;
 use crate::backend::*;
-use ash::vk;
 use crate::damage_region::DamageSet;
-use crate::render_list::DrawList;
 use crate::draw_cmd::{DrawCommand as V2DrawCommand, RenderFrame, RenderNodeId, RenderTree};
 use crate::frame::{Frame, FramePacket, FrameRenderMetadata};
+use crate::render_list::DrawList;
 use crate::renderer::RendererImpl;
 use crate::utilities::{Color, Rect, Vec2d};
+use aimer_vulkan::*;
+use ash::vk;
 use std::sync::Arc;
 
 #[test]
@@ -22,8 +22,7 @@ fn generic_renderer_draws_and_reads_back_with_native_vulkan() {
         eprintln!("skipping: no Vulkan graphics device is available");
         return;
     };
-    let mut renderer =
-        RendererImpl::<VulkanBackend>::new(&backend, VulkanBackend::rgba8_unorm_format());
+    let mut renderer = RendererImpl::<VulkanBackend>::new(&backend, VulkanBackend::rgba8_unorm_format());
     let mut draw = DrawList::new();
     draw.fill_rect(
         Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32),
@@ -65,35 +64,23 @@ fn cropped_opacity_groups_composite_nested_damage_at_target_edges_on_native_vulk
         eprintln!("skipping: no Vulkan graphics device is available");
         return;
     };
-    let mut renderer =
-        RendererImpl::<VulkanBackend>::new(&backend, VulkanBackend::rgba8_unorm_format());
+    let mut renderer = RendererImpl::<VulkanBackend>::new(&backend, VulkanBackend::rgba8_unorm_format());
     let target = create_target(&backend, SIZE, SIZE);
     let view = backend.create_texture_view(&target, "Cupid Vulkan opacity-group target");
     let tree = RenderTree::new();
-    let root = tree
-        .add_root(Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32))
-        .unwrap();
+    let root = tree.add_root(Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32)).unwrap();
     tree.set_clip(root, Some(Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32)))
         .unwrap();
     tree.set_opacity(root, 0.5).unwrap();
-    let nested = tree
-        .add_child(root, Rect::new(8.0, 8.0, 56.0, 56.0))
-        .unwrap();
-    tree.set_clip(nested, Some(Rect::new(0.0, 0.0, 40.0, 40.0)))
-        .unwrap();
+    let nested = tree.add_child(root, Rect::new(8.0, 8.0, 56.0, 56.0)).unwrap();
+    tree.set_clip(nested, Some(Rect::new(0.0, 0.0, 40.0, 40.0))).unwrap();
     tree.set_opacity(nested, 0.5).unwrap();
-    let green = tree
-        .add_child(nested, Rect::new(8.0, 8.0, 32.0, 32.0))
-        .unwrap();
-    let edge_group = tree
-        .add_child(root, Rect::new(48.0, 48.0, 32.0, 32.0))
-        .unwrap();
+    let green = tree.add_child(nested, Rect::new(8.0, 8.0, 32.0, 32.0)).unwrap();
+    let edge_group = tree.add_child(root, Rect::new(48.0, 48.0, 32.0, 32.0)).unwrap();
     tree.set_clip(edge_group, Some(Rect::new(0.0, 0.0, 32.0, 32.0)))
         .unwrap();
     tree.set_opacity(edge_group, 0.5).unwrap();
-    let yellow = tree
-        .add_child(edge_group, Rect::new(0.0, 0.0, 32.0, 32.0))
-        .unwrap();
+    let yellow = tree.add_child(edge_group, Rect::new(0.0, 0.0, 32.0, 32.0)).unwrap();
     record_v2_fill(
         &tree,
         green,
@@ -188,19 +175,12 @@ fn generic_renderer_uploads_and_draws_image_and_text() {
         eprintln!("skipping: no Vulkan graphics device is available");
         return;
     };
-    let mut renderer =
-        RendererImpl::<VulkanBackend>::new(&backend, VulkanBackend::rgba8_unorm_format());
+    let mut renderer = RendererImpl::<VulkanBackend>::new(&backend, VulkanBackend::rgba8_unorm_format());
     let mut draw = DrawList::new();
     let blue = [0, 0, 255, 255];
     let texture = draw.load_image(&blue.repeat(4), 2, 2);
     draw.draw_image(Rect::new(0.0, 0.0, 24.0, 24.0), texture);
-    draw.draw_text(
-        Vec2d::new(32.0, 40.0),
-        Arc::from("A"),
-        22.0,
-        Color::white(),
-        400,
-    );
+    draw.draw_text(Vec2d::new(32.0, 40.0), Arc::from("A"), 22.0, Color::white(), 400);
     let svg_scene = Arc::new(crate::svg::SvgScene {
         viewport: crate::svg::SvgViewport {
             width: 10.0,
@@ -277,8 +257,7 @@ fn material_pipeline_renders_through_native_vulkan() {
         VulkanBackend::rgba8_unorm_format(),
         crate::AntiAlias::Analytic,
     );
-    let request =
-        MaterialRequest::new(MaterialKind::Glass, [0.0, 0.0, SIZE as f32, SIZE as f32]);
+    let request = MaterialRequest::new(MaterialKind::Glass, [0.0, 0.0, SIZE as f32, SIZE as f32]);
     pipeline.begin_frame();
     pipeline.prepare_command(&request as &(dyn Any + Send));
     let context = crate::custom_pipeline::RenderContextGeneric {
@@ -331,12 +310,7 @@ fn create_target(backend: &VulkanBackend, width: u32, height: u32) -> VulkanText
     })
 }
 
-fn read_target(
-    backend: &VulkanBackend,
-    target: &VulkanTexture,
-    width: u32,
-    height: u32,
-) -> Vec<u8> {
+fn read_target(backend: &VulkanBackend, target: &VulkanTexture, width: u32, height: u32) -> Vec<u8> {
     let row_bytes = width * 4;
     let readback = backend.create_buffer(&BufferDescriptor {
         label: Some("Cupid Vulkan readback test buffer".to_string()),

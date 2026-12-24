@@ -155,15 +155,10 @@ impl Decoration for BackdropFilter {
         if size.width <= 0.0 || size.height <= 0.0 {
             return;
         }
-        if self.blur_radius == 0.0
-            && self.saturation == 1.0
-            && self.brightness == 1.0
-            && self.contrast == 1.0
-        {
+        if self.blur_radius == 0.0 && self.saturation == 1.0 && self.brightness == 1.0 && self.contrast == 1.0 {
             return;
         }
-        let mut request =
-            MaterialDrawRequest::from_layout(MaterialKind::BackdropFilter, origin, size);
+        let mut request = MaterialDrawRequest::from_layout(MaterialKind::BackdropFilter, origin, size);
         request.blur_radius = self.blur_radius;
         request.saturation = self.saturation;
         request.brightness = self.brightness;
@@ -173,8 +168,7 @@ impl Decoration for BackdropFilter {
         request.opacity = 1.0;
         request.border_color = [0.0; 4];
         request.border_width = 0.0;
-        request.corner_radii =
-            declared_corner_radii(canvas, MaterialDrawRequest::MAX_CORNER_RADIUS);
+        request.corner_radii = declared_corner_radii(canvas, MaterialDrawRequest::MAX_CORNER_RADIUS);
         request.shadow_color = [0.0; 4];
         request.shadow_blur = 0.0;
         request.elevation = 0.0;

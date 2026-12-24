@@ -54,10 +54,7 @@ impl PollContext for TokioPollContext {
         poll();
     }
 
-    fn sleep(
-        &self,
-        duration: std::time::Duration,
-    ) -> Option<std::pin::Pin<Box<dyn Future<Output = ()>>>> {
+    fn sleep(&self, duration: std::time::Duration) -> Option<std::pin::Pin<Box<dyn Future<Output = ()>>>> {
         let _guard = self.handle.enter();
         Some(Box::pin(tokio::time::sleep(duration)))
     }
@@ -75,10 +72,7 @@ impl PollContext for TokioPollContext {
 
     #[inline]
     fn enter_tagged(&self, tag: u64, poll: &mut dyn FnMut()) {
-        aimer_events::window::with_window_scope(
-            aimer_events::window::WindowKey::from_address(tag as usize),
-            poll,
-        );
+        aimer_events::window::with_window_scope(aimer_events::window::WindowKey::from_address(tag as usize), poll);
     }
 }
 

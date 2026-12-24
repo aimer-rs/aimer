@@ -6,8 +6,8 @@ use std::sync::OnceLock;
 #[path = "bin_support/demo_content.rs"]
 mod demo_content;
 use demo_content::{
-    COLOR_GLYPH_SHOWCASE, SOUTHEAST_ASIAN_FONT_SIZE, SOUTHEAST_ASIAN_TEXT, WARM_FONT_SIZES,
-    WELCOME_TEXT, record_demo_frame,
+    COLOR_GLYPH_SHOWCASE, SOUTHEAST_ASIAN_FONT_SIZE, SOUTHEAST_ASIAN_TEXT, WARM_FONT_SIZES, WELCOME_TEXT,
+    record_demo_frame,
 };
 
 #[allow(unused_imports)]
@@ -196,14 +196,11 @@ impl<'w> ApplicationHandler<MyWindowEvent> for App<'w> {
                 };
 
                 let frame = match gpu.begin_frame() {
-                    wgpu::CurrentSurfaceTexture::Success(f)
-                    | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
+                    wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
                     _ => return,
                 };
 
-                let view = frame
-                    .texture
-                    .create_view(&wgpu::TextureViewDescriptor::default());
+                let view = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
 
                 let width = gpu.width();
                 let height = gpu.height();
@@ -292,13 +289,9 @@ impl<'w> ApplicationHandler<MyWindowEvent> for App<'w> {
                 gpu.end_frame(frame);
                 #[cfg(debug_assertions)]
                 {
-                    debug!(
-                        "#############################>Time Consume<#######################################"
-                    );
+                    debug!("#############################>Time Consume<#######################################");
                     ExecTimes::cost_grouping();
-                    debug!(
-                        "##################################################################################"
-                    )
+                    debug!("##################################################################################")
                 }
             }
             _ => {}
@@ -359,10 +352,7 @@ mod tests {
             DrawCommand::PushClip { rect, .. }
                 if rect.x >= 0.0 && rect.y >= 0.0 && rect.width <= 800.0 && rect.height <= 600.0
         )));
-        assert!(matches!(
-            draw_list.commands().last(),
-            Some(DrawCommand::PopClip)
-        ));
+        assert!(matches!(draw_list.commands().last(), Some(DrawCommand::PopClip)));
     }
 
     #[test]
@@ -388,9 +378,7 @@ mod tests {
 
         for weight in [200, 300, 400, 500, 600, 700, 800] {
             assert!(
-                draw_texts
-                    .iter()
-                    .any(|(_, _, recorded)| *recorded == weight),
+                draw_texts.iter().any(|(_, _, recorded)| *recorded == weight),
                 "the demo should record a {weight} weight sample"
             );
         }

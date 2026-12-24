@@ -30,7 +30,10 @@ fn assert_all_distinct(base: Option<ContentHash>, variants: Vec<Option<ContentHa
     }
     for first in 0..variants.len() {
         for second in first + 1..variants.len() {
-            assert_ne!(variants[first], variants[second], "variants {first} and {second} collide");
+            assert_ne!(
+                variants[first], variants[second],
+                "variants {first} and {second} collide"
+            );
         }
     }
 }
@@ -79,7 +82,10 @@ fn margin_hashes_its_spacing_and_child() {
 
 #[test]
 fn center_hashes_its_child() {
-    assert_all_distinct(hash_of(Center::new().child(leaf(1.0))), vec![hash_of(Center::new().child(leaf(2.0)))]);
+    assert_all_distinct(
+        hash_of(Center::new().child(leaf(1.0))),
+        vec![hash_of(Center::new().child(leaf(2.0)))],
+    );
 }
 
 #[test]
@@ -110,7 +116,12 @@ fn aspect_ratio_hashes_its_ratio_axis_and_child() {
         hash_of(AspectRatio::new().aspect_ratio(1.5).child(leaf(1.0))),
         vec![
             hash_of(AspectRatio::new().aspect_ratio(2.0).child(leaf(1.0))),
-            hash_of(AspectRatio::new().aspect_ratio(1.5).ratio_option(RatioOption::Height).child(leaf(1.0))),
+            hash_of(
+                AspectRatio::new()
+                    .aspect_ratio(1.5)
+                    .ratio_option(RatioOption::Height)
+                    .child(leaf(1.0)),
+            ),
             hash_of(AspectRatio::new().aspect_ratio(1.5).child(leaf(2.0))),
         ],
     );
@@ -119,8 +130,14 @@ fn aspect_ratio_hashes_its_ratio_axis_and_child() {
 /// One child without a hash is enough to leave every ancestor without one.
 #[test]
 fn an_unhashable_child_leaves_every_wrapper_unhashable() {
-    assert_eq!(hash_of(Padding::new().padding(LayoutSpacing::all(4)).child(Unhashable)), None);
-    assert_eq!(hash_of(Margin::new().margin(LayoutSpacing::all(4)).child(Unhashable)), None);
+    assert_eq!(
+        hash_of(Padding::new().padding(LayoutSpacing::all(4)).child(Unhashable)),
+        None
+    );
+    assert_eq!(
+        hash_of(Margin::new().margin(LayoutSpacing::all(4)).child(Unhashable)),
+        None
+    );
     assert_eq!(hash_of(Center::new().child(Unhashable)), None);
     assert_eq!(hash_of(Opacity::new().opacity(0.5).child(Unhashable)), None);
     assert_eq!(hash_of(Scalable::new().scale(2.0).child(Unhashable)), None);
@@ -161,7 +178,11 @@ mod container {
                 hash_of(base().margin(LayoutSpacing::all(4)).child(leaf(1.0))),
                 hash_of(base().color(Color::RED).child(leaf(1.0))),
                 hash_of(base().fit_content().child(leaf(1.0))),
-                hash_of(base().box_decoration(BoxDecoration::new().border_radius(BorderRadius::all(4.0))).child(leaf(1.0))),
+                hash_of(
+                    base()
+                        .box_decoration(BoxDecoration::new().border_radius(BorderRadius::all(4.0)))
+                        .child(leaf(1.0)),
+                ),
                 hash_of(base().child(leaf(2.0))),
             ],
         );
@@ -183,7 +204,14 @@ mod container {
         use aimer_decoration::Decoration;
         struct Plain;
         impl Decoration for Plain {
-            fn paint(&self, _: &aimer_canvas::Canvas, _: aimer_attribute::Vec2d, _: aimer_attribute::ResolvedSize, _: f32) {}
+            fn paint(
+                &self,
+                _: &aimer_canvas::Canvas,
+                _: aimer_attribute::Vec2d,
+                _: aimer_attribute::ResolvedSize,
+                _: f32,
+            ) {
+            }
         }
         // A decoration that reports no hash leaves the container without one.
         assert_eq!(hash_of(Container::new().decoration(Plain).child(leaf(1.0))), None);
@@ -275,7 +303,14 @@ mod materials {
     fn glass_over_a_decoration_without_a_hash_has_none() {
         struct Plain;
         impl Decoration for Plain {
-            fn paint(&self, _: &aimer_canvas::Canvas, _: aimer_attribute::Vec2d, _: aimer_attribute::ResolvedSize, _: f32) {}
+            fn paint(
+                &self,
+                _: &aimer_canvas::Canvas,
+                _: aimer_attribute::Vec2d,
+                _: aimer_attribute::ResolvedSize,
+                _: f32,
+            ) {
+            }
         }
         assert_eq!(hash_of(Glass::new().decoration(Plain).child(leaf(1.0))), None);
     }
@@ -307,7 +342,10 @@ mod materials {
         );
         assert_eq!(hash_of(liquid().child(Unhashable)), None);
         // Glass and Liquid over the same child are different widgets.
-        assert_ne!(hash_of(Glass::new().child(leaf(1.0))), hash_of(Liquid::new().child(leaf(1.0))));
+        assert_ne!(
+            hash_of(Glass::new().child(leaf(1.0))),
+            hash_of(Liquid::new().child(leaf(1.0)))
+        );
         let _ = LiquidMaterial::new();
     }
 }

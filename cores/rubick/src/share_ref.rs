@@ -51,15 +51,13 @@ where
 
 // SAFETY: The template carries the vtable for the concrete `SharedRef`, whose
 // `SharedValue<Field>` implementation returns a borrow tied to that owner.
-unsafe impl<Owner: ?Sized, Field, Select> ErasedFrom<SharedRef<Owner, Field, Select>>
-    for dyn SharedValue<Field>
+unsafe impl<Owner: ?Sized, Field, Select> ErasedFrom<SharedRef<Owner, Field, Select>> for dyn SharedValue<Field>
 where
     Owner: 'static,
     Field: ?Sized + 'static,
     Select: for<'a> Fn(&'a Owner) -> &'a Field + 'static,
 {
-    const TEMPLATE: *const Self =
-        std::ptr::null::<SharedRef<Owner, Field, Select>>() as *const dyn SharedValue<Field>;
+    const TEMPLATE: *const Self = std::ptr::null::<SharedRef<Owner, Field, Select>>() as *const dyn SharedValue<Field>;
 }
 
 struct ProjectedShareRef<T: ?Sized + 'static, U: ?Sized + 'static, Select> {
@@ -88,8 +86,7 @@ where
     U: ?Sized + 'static,
     Select: for<'a> Fn(&'a T) -> &'a U + 'static,
 {
-    const TEMPLATE: *const Self =
-        std::ptr::null::<ProjectedShareRef<T, U, Select>>() as *const dyn SharedValue<U>;
+    const TEMPLATE: *const Self = std::ptr::null::<ProjectedShareRef<T, U, Select>>() as *const dyn SharedValue<U>;
 }
 
 enum ShareRefStorage<T: ?Sized + 'static> {
@@ -191,10 +188,7 @@ impl<T: ?Sized + 'static> RcProjectExt<T> for Rc<T> {
 
 impl<T: ?Sized + 'static> ShareRef<T> {
     #[inline]
-    pub(crate) fn from_projection<Owner: ?Sized, Select>(
-        owner: Shared<Owner>,
-        select: Select,
-    ) -> Self
+    pub(crate) fn from_projection<Owner: ?Sized, Select>(owner: Shared<Owner>, select: Select) -> Self
     where
         Owner: 'static,
         Select: for<'a> Fn(&'a Owner) -> &'a T + 'static,
@@ -588,7 +582,10 @@ mod tests {
     }
 
     fn owner(drops: &Rc<Cell<usize>>) -> Owner {
-        Owner { text: "pineapple on a pizza".to_owned(), drops: Rc::clone(drops) }
+        Owner {
+            text: "pineapple on a pizza".to_owned(),
+            drops: Rc::clone(drops),
+        }
     }
 
     fn is_inside(part: &str, whole: &str) -> bool {
@@ -638,9 +635,11 @@ mod tests {
         let second = Rc::new(Cell::new(false));
         let chosen = Rc::clone(&second);
         let owner = Shared::new((String::from("apple pie"), String::from("lemon tart")));
-        let selected: ShareRef<str> = owner.project(move |pair: &(String, String)| {
-            if chosen.get() { pair.1.as_str() } else { pair.0.as_str() }
-        });
+        let selected: ShareRef<str> = owner.project(
+            move |pair: &(String, String)| {
+                if chosen.get() { pair.1.as_str() } else { pair.0.as_str() }
+            },
+        );
         let slice = selected.clone().slice(0..5);
         assert_eq!((&*selected, &*slice), ("apple pie", "apple"));
 
@@ -659,7 +658,12 @@ mod tests {
         assert!(owned.is_fixed() && owned.clone().slice(4..).is_fixed());
         assert!(ShareRef::from_static("static").is_fixed());
         assert!(ShareRef::from_rc(&rc).is_fixed() && shared.as_share_ref().is_fixed());
-        assert!(ShareRef::from_static("static").project(|text: &str| &text[1..]).is_fixed(), "a part of a static is a static");
+        assert!(
+            ShareRef::from_static("static")
+                .project(|text: &str| &text[1..])
+                .is_fixed(),
+            "a part of a static is a static"
+        );
         assert!(!selected.is_fixed());
         assert!(!selected.clone().slice(1..).is_fixed());
         assert!(!owned.project(|text: &str| text).is_fixed());
@@ -736,7 +740,10 @@ mod tests {
         let narrowed = shared.clone().project(|text: &String| text.as_str());
         let unsized_owner = Shared::<str>::from("five").into_share_ref();
 
-        assert_eq!((&*from_string, &*from_slice, &*parsed, &*empty), ("one", "two", "three", ""));
+        assert_eq!(
+            (&*from_string, &*from_slice, &*parsed, &*empty),
+            ("one", "two", "three", "")
+        );
         assert_eq!((&numbers[..], &array[..], *number), (&[1, 2, 3][..], &[4, 5][..], 42));
         assert_eq!((shared.as_str(), &*narrowed, &*unsized_owner), ("four", "four", "five"));
     }

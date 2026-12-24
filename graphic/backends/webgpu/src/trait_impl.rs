@@ -1,34 +1,30 @@
 use js_sys::Array;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
-    GpuBindGroupDescriptor, GpuBindGroupLayoutDescriptor, GpuBufferDescriptor,
-    GpuCommandEncoderDescriptor, GpuExtent3dDict, GpuPipelineLayoutDescriptor,
-    GpuRenderPassDescriptor, GpuRenderPipelineDescriptor, GpuSamplerDescriptor,
-    GpuShaderModuleDescriptor, GpuTexelCopyBufferInfo, GpuTexelCopyBufferLayout,
+    GpuBindGroupDescriptor, GpuBindGroupLayoutDescriptor, GpuBufferDescriptor, GpuCommandEncoderDescriptor,
+    GpuExtent3dDict, GpuPipelineLayoutDescriptor, GpuRenderPassDescriptor, GpuRenderPipelineDescriptor,
+    GpuSamplerDescriptor, GpuShaderModuleDescriptor, GpuTexelCopyBufferInfo, GpuTexelCopyBufferLayout,
     GpuTexelCopyTextureInfo, GpuTextureDescriptor, GpuTextureFormat,
 };
 
 use crate::backend::{
-    AddressMode, BackendError, BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType,
-    BlendFactor, BlendOperation, BufferDescriptor, BufferUsage, CompareFunction, DepthStencilState,
-    Extent3d, Face, FilterMode, FragmentState, FrontFace, GpuBackend, GpuLimits, IndexFormat,
-    LoadOp, MultisampleState, Operations, PolygonMode, PrimitiveState, PrimitiveTopology,
-    RenderPassColorAttachment, RenderPassDepthStencilAttachment, RenderPassDescriptor,
-    RenderPipelineDescriptor, SamplerBindingType, SamplerDescriptor, ShaderStage, StencilFaceState,
-    StencilOperation, StoreOp, TexelCopyBufferInfo, TexelCopyTextureInfo, TextureAspect,
-    TextureDescriptor, TextureDimension, TextureSampleType, TextureUsage, TextureViewDimension,
-    VertexFormat, VertexState, VertexStepMode, WriteTextureDescriptor,
+    AddressMode, BackendError, BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, BlendFactor,
+    BlendOperation, BufferDescriptor, BufferUsage, CompareFunction, DepthStencilState, Extent3d, Face, FilterMode,
+    FragmentState, FrontFace, GpuBackend, GpuLimits, IndexFormat, LoadOp, MultisampleState, Operations, PolygonMode,
+    PrimitiveState, PrimitiveTopology, RenderPassColorAttachment, RenderPassDepthStencilAttachment,
+    RenderPassDescriptor, RenderPipelineDescriptor, SamplerBindingType, SamplerDescriptor, ShaderStage,
+    StencilFaceState, StencilOperation, StoreOp, TexelCopyBufferInfo, TexelCopyTextureInfo, TextureAspect,
+    TextureDescriptor, TextureDimension, TextureSampleType, TextureUsage, TextureViewDimension, VertexFormat,
+    VertexState, VertexStepMode, WriteTextureDescriptor,
 };
 
 use super::WebGpuBackend;
 use super::pipeline::{
-    WebGpuBindGroup, WebGpuBindGroupLayout, WebGpuBuffer, WebGpuCommandEncoder,
-    WebGpuPipelineLayout, WebGpuRenderPass, WebGpuRenderPipeline, WebGpuSampler,
-    WebGpuShaderModule, WebGpuTexture, WebGpuTextureView,
+    WebGpuBindGroup, WebGpuBindGroupLayout, WebGpuBuffer, WebGpuCommandEncoder, WebGpuPipelineLayout, WebGpuRenderPass,
+    WebGpuRenderPipeline, WebGpuSampler, WebGpuShaderModule, WebGpuTexture, WebGpuTextureView,
 };
 use super::util::{
-    dictionary, js_error, object, push_value, set, set_array, set_bool, set_f64, set_i32, set_ref,
-    set_str, set_u32,
+    dictionary, js_error, object, push_value, set, set_array, set_bool, set_f64, set_i32, set_ref, set_str, set_u32,
 };
 
 const BUFFER_MAP_READ: u32 = 0x0001;
@@ -78,17 +74,9 @@ impl GpuBackend for WebGpuBackend {
             .unwrap_or_else(|error| panic!("{error}"))
     }
 
-    fn try_create_shader_module(
-        &self,
-        source: &[u8],
-        label: &str,
-    ) -> Result<Self::ShaderModule, BackendError> {
-        let code = std::str::from_utf8(source).map_err(|error| {
-            backend_error(
-                "create_shader_module",
-                format!("{label} is not UTF-8 WGSL: {error}"),
-            )
-        })?;
+    fn try_create_shader_module(&self, source: &[u8], label: &str) -> Result<Self::ShaderModule, BackendError> {
+        let code = std::str::from_utf8(source)
+            .map_err(|error| backend_error("create_shader_module", format!("{label} is not UTF-8 WGSL: {error}")))?;
         let descriptor: GpuShaderModuleDescriptor = dictionary();
         set_str(descriptor.unchecked_ref(), "code", code);
         set_str(descriptor.unchecked_ref(), "label", label);
@@ -98,11 +86,7 @@ impl GpuBackend for WebGpuBackend {
 
     fn create_buffer(&self, desc: &BufferDescriptor) -> Self::Buffer {
         assert!(desc.size > 0, "WebGPU buffers must have a non-zero size");
-        assert_eq!(
-            desc.size % 4,
-            0,
-            "WebGPU buffer size must be a multiple of four"
-        );
+        assert_eq!(desc.size % 4, 0, "WebGPU buffer size must be a multiple of four");
         assert!(
             buffer_usage(&desc.usage) != 0,
             "WebGPU buffers require at least one usage flag"
@@ -112,20 +96,13 @@ impl GpuBackend for WebGpuBackend {
             set_str(descriptor.unchecked_ref(), "label", label);
         }
         set_f64(descriptor.unchecked_ref(), "size", desc.size as f64);
-        set_u32(
-            descriptor.unchecked_ref(),
-            "usage",
-            buffer_usage(&desc.usage),
-        );
+        set_u32(descriptor.unchecked_ref(), "usage", buffer_usage(&desc.usage));
         let raw = self
             .shared
             .device
             .create_buffer(&descriptor)
             .unwrap_or_else(|error| panic!("create WebGPU buffer: {error:?}"));
-        WebGpuBuffer {
-            raw,
-            size: desc.size,
-        }
+        WebGpuBuffer { raw, size: desc.size }
     }
 
     fn create_texture(&self, desc: &TextureDescriptor<Self::TextureFormat>) -> Self::Texture {
@@ -138,11 +115,7 @@ impl GpuBackend for WebGpuBackend {
         set_u32(&size, "height", desc.size.1);
         set_u32(&size, "depthOrArrayLayers", desc.size.2);
         set_ref(descriptor.unchecked_ref(), "size", &size);
-        set_u32(
-            descriptor.unchecked_ref(),
-            "mipLevelCount",
-            desc.mip_level_count,
-        );
+        set_u32(descriptor.unchecked_ref(), "mipLevelCount", desc.mip_level_count);
         set_u32(descriptor.unchecked_ref(), "sampleCount", desc.sample_count);
         set_str(
             descriptor.unchecked_ref(),
@@ -151,11 +124,7 @@ impl GpuBackend for WebGpuBackend {
         );
         let format: JsValue = desc.format.into();
         set(descriptor.unchecked_ref(), "format", &format);
-        set_u32(
-            descriptor.unchecked_ref(),
-            "usage",
-            texture_usage(&desc.usage),
-        );
+        set_u32(descriptor.unchecked_ref(), "usage", texture_usage(&desc.usage));
         let raw = self
             .shared
             .device
@@ -174,9 +143,12 @@ impl GpuBackend for WebGpuBackend {
 
     unsafe fn import_native_texture(&self, handle: crate::backend::NativeTextureHandle) -> Option<Self::TextureView> {
         match handle {
-            crate::backend::NativeTextureHandle::WebVideo { id, serial, width, height } => {
-                self.import_video(id, serial, width, height)
-            }
+            crate::backend::NativeTextureHandle::WebVideo {
+                id,
+                serial,
+                width,
+                height,
+            } => self.import_video(id, serial, width, height),
             #[allow(unreachable_patterns)]
             _ => None,
         }
@@ -202,48 +174,24 @@ impl GpuBackend for WebGpuBackend {
             "addressModeW",
             address_mode(desc.address_mode_w),
         );
-        set_str(
-            descriptor.unchecked_ref(),
-            "magFilter",
-            filter_mode(desc.mag_filter),
-        );
-        set_str(
-            descriptor.unchecked_ref(),
-            "minFilter",
-            filter_mode(desc.min_filter),
-        );
+        set_str(descriptor.unchecked_ref(), "magFilter", filter_mode(desc.mag_filter));
+        set_str(descriptor.unchecked_ref(), "minFilter", filter_mode(desc.min_filter));
         set_str(
             descriptor.unchecked_ref(),
             "mipmapFilter",
             filter_mode(desc.mipmap_filter),
         );
-        set_f64(
-            descriptor.unchecked_ref(),
-            "lodMinClamp",
-            f64::from(desc.lod_min_clamp),
-        );
-        set_f64(
-            descriptor.unchecked_ref(),
-            "lodMaxClamp",
-            f64::from(desc.lod_max_clamp),
-        );
+        set_f64(descriptor.unchecked_ref(), "lodMinClamp", f64::from(desc.lod_min_clamp));
+        set_f64(descriptor.unchecked_ref(), "lodMaxClamp", f64::from(desc.lod_max_clamp));
         if let Some(compare) = desc.compare {
-            set_str(
-                descriptor.unchecked_ref(),
-                "compare",
-                compare_function(compare),
-            );
+            set_str(descriptor.unchecked_ref(), "compare", compare_function(compare));
         }
         set_u32(
             descriptor.unchecked_ref(),
             "maxAnisotropy",
             u32::from(desc.max_anisotropy.max(1)),
         );
-        WebGpuSampler(
-            self.shared
-                .device
-                .create_sampler_with_descriptor(&descriptor),
-        )
+        WebGpuSampler(self.shared.device.create_sampler_with_descriptor(&descriptor))
     }
 
     fn create_bind_group_layout(&self, entries: &[BindGroupLayoutEntry]) -> Self::BindGroupLayout {
@@ -268,11 +216,7 @@ impl GpuBackend for WebGpuBackend {
         WebGpuBindGroupLayout(raw)
     }
 
-    fn create_bind_group(
-        &self,
-        layout: &Self::BindGroupLayout,
-        entries: &[BindGroupEntry<Self>],
-    ) -> Self::BindGroup {
+    fn create_bind_group(&self, layout: &Self::BindGroupLayout, entries: &[BindGroupEntry<Self>]) -> Self::BindGroup {
         let descriptor: GpuBindGroupDescriptor = dictionary();
         set_ref(descriptor.unchecked_ref(), "layout", &layout.0);
         let raw_entries = Array::new();
@@ -310,18 +254,11 @@ impl GpuBackend for WebGpuBackend {
         for layout in layouts {
             layout_values.push(layout.0.as_ref());
         }
-        set_array(
-            descriptor.unchecked_ref(),
-            "bindGroupLayouts",
-            &layout_values,
-        );
+        set_array(descriptor.unchecked_ref(), "bindGroupLayouts", &layout_values);
         WebGpuPipelineLayout(self.shared.device.create_pipeline_layout(&descriptor))
     }
 
-    fn create_render_pipeline(
-        &self,
-        desc: &RenderPipelineDescriptor<Self>,
-    ) -> Self::RenderPipeline {
+    fn create_render_pipeline(&self, desc: &RenderPipelineDescriptor<Self>) -> Self::RenderPipeline {
         self.try_create_render_pipeline(desc)
             .unwrap_or_else(|error| panic!("{error}"))
     }
@@ -372,11 +309,7 @@ impl GpuBackend for WebGpuBackend {
             0,
             "WebGPU write_buffer offset must be aligned to four bytes"
         );
-        assert_eq!(
-            data.len() % 4,
-            0,
-            "WebGPU write_buffer size must be a multiple of four"
-        );
+        assert_eq!(data.len() % 4, 0, "WebGPU write_buffer size must be a multiple of four");
         self.shared
             .queue
             .write_buffer_with_f64_and_u8_slice(&buffer.raw, offset as f64, data)
@@ -384,32 +317,20 @@ impl GpuBackend for WebGpuBackend {
     }
 
     fn write_texture(&self, desc: &WriteTextureDescriptor<Self>) {
-        let destination: GpuTexelCopyTextureInfo = texture_copy_info(
-            &desc.texture.0.raw,
-            desc.mip_level,
-            desc.origin,
-            desc.aspect,
-        );
+        let destination: GpuTexelCopyTextureInfo =
+            texture_copy_info(&desc.texture.0.raw, desc.mip_level, desc.origin, desc.aspect);
         let data_layout: GpuTexelCopyBufferLayout = buffer_copy_layout(desc.buffer_layout);
         let size = extent_dict(desc.extent);
         self.shared
             .queue
-            .write_texture_with_u8_slice_and_gpu_extent_3d_dict(
-                &destination,
-                desc.data,
-                &data_layout,
-                &size,
-            )
+            .write_texture_with_u8_slice_and_gpu_extent_3d_dict(&destination, desc.data, &data_layout, &size)
             .unwrap_or_else(|error| panic!("write WebGPU texture: {error:?}"));
     }
 
     fn create_command_encoder(&self, label: &str) -> Self::CommandEncoder {
         let descriptor: GpuCommandEncoderDescriptor = dictionary();
         set_str(descriptor.unchecked_ref(), "label", label);
-        let raw = self
-            .shared
-            .device
-            .create_command_encoder_with_descriptor(&descriptor);
+        let raw = self.shared.device.create_command_encoder_with_descriptor(&descriptor);
         WebGpuCommandEncoder::new(raw)
     }
 
@@ -428,18 +349,10 @@ impl GpuBackend for WebGpuBackend {
             let color = color_attachment(attachment, &view, encoder);
             push_value(&color_attachments, color.as_ref());
         }
-        set_array(
-            descriptor.unchecked_ref(),
-            "colorAttachments",
-            &color_attachments,
-        );
+        set_array(descriptor.unchecked_ref(), "colorAttachments", &color_attachments);
         if let Some(depth_stencil) = &desc.depth_stencil_attachment {
             let attachment = depth_stencil_attachment(depth_stencil, encoder);
-            set_ref(
-                descriptor.unchecked_ref(),
-                "depthStencilAttachment",
-                &attachment,
-            );
+            set_ref(descriptor.unchecked_ref(), "depthStencilAttachment", &attachment);
         }
         let raw = encoder
             .raw
@@ -456,8 +369,7 @@ impl GpuBackend for WebGpuBackend {
         extent: Extent3d,
     ) {
         let source = buffer_copy_info(src);
-        let destination =
-            texture_copy_info(&dst.texture.0.raw, dst.mip_level, dst.origin, dst.aspect);
+        let destination = texture_copy_info(&dst.texture.0.raw, dst.mip_level, dst.origin, dst.aspect);
         let size = extent_dict(extent);
         encoder
             .raw
@@ -473,8 +385,7 @@ impl GpuBackend for WebGpuBackend {
         extent: Extent3d,
     ) {
         let source = texture_copy_info(&src.texture.0.raw, src.mip_level, src.origin, src.aspect);
-        let destination =
-            texture_copy_info(&dst.texture.0.raw, dst.mip_level, dst.origin, dst.aspect);
+        let destination = texture_copy_info(&dst.texture.0.raw, dst.mip_level, dst.origin, dst.aspect);
         let size = extent_dict(extent);
         encoder
             .raw
@@ -516,9 +427,7 @@ impl GpuBackend for WebGpuBackend {
 
     fn format_is_srgb(format: Self::TextureFormat) -> bool {
         let format: JsValue = format.into();
-        format
-            .as_string()
-            .is_some_and(|value| value.ends_with("-srgb"))
+        format.as_string().is_some_and(|value| value.ends_with("-srgb"))
     }
 }
 
@@ -527,9 +436,7 @@ impl WebGpuBackend {
         match &view.0.target {
             super::pipeline::WebGpuViewTarget::Texture { raw, .. } => raw.clone(),
             super::pipeline::WebGpuViewTarget::Surface(_) => {
-                panic!(
-                    "a WebGPU canvas texture view is only available while encoding a render pass"
-                )
+                panic!("a WebGPU canvas texture view is only available while encoding a render pass")
             }
         }
     }
@@ -923,20 +830,12 @@ fn depth_stencil_state(state: &DepthStencilState<GpuTextureFormat>) -> js_sys::O
     set(&raw, "format", &format);
     set_bool(&raw, "depthWriteEnabled", state.depth_write_enabled);
     set_str(&raw, "depthCompare", compare_function(state.depth_compare));
-    set_ref(
-        &raw,
-        "stencilFront",
-        &stencil_face_state(state.stencil.front),
-    );
+    set_ref(&raw, "stencilFront", &stencil_face_state(state.stencil.front));
     set_ref(&raw, "stencilBack", &stencil_face_state(state.stencil.back));
     set_u32(&raw, "stencilReadMask", state.stencil.read_mask);
     set_u32(&raw, "stencilWriteMask", state.stencil.write_mask);
     set_i32(&raw, "depthBias", state.bias.constant);
-    set_f64(
-        &raw,
-        "depthBiasSlopeScale",
-        f64::from(state.bias.slope_scale),
-    );
+    set_f64(&raw, "depthBiasSlopeScale", f64::from(state.bias.slope_scale));
     set_f64(&raw, "depthBiasClamp", f64::from(state.bias.clamp));
     raw
 }
@@ -954,11 +853,7 @@ fn multisample_state(state: MultisampleState) -> js_sys::Object {
     let raw = object();
     set_u32(&raw, "count", state.count);
     set_u32(&raw, "mask", state.mask as u32);
-    set_bool(
-        &raw,
-        "alphaToCoverageEnabled",
-        state.alpha_to_coverage_enabled,
-    );
+    set_bool(&raw, "alphaToCoverageEnabled", state.alpha_to_coverage_enabled);
     raw
 }
 
@@ -1083,10 +978,6 @@ fn extent_dict(extent: Extent3d) -> GpuExtent3dDict {
     let raw: GpuExtent3dDict = dictionary();
     set_u32(raw.unchecked_ref(), "width", extent.width);
     set_u32(raw.unchecked_ref(), "height", extent.height);
-    set_u32(
-        raw.unchecked_ref(),
-        "depthOrArrayLayers",
-        extent.depth_or_array_layers,
-    );
+    set_u32(raw.unchecked_ref(), "depthOrArrayLayers", extent.depth_or_array_layers);
     raw
 }

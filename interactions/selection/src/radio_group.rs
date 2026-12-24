@@ -7,9 +7,7 @@ use aimer_input::gesture::gesture_detector::GestureDetector;
 use aimer_input::mouse_region::MouseRegion;
 use aimer_style::LayoutSpacing;
 use aimer_widget::base::BuildContext;
-use aimer_widget::{
-    AnyElement, AnyWidget, FocusNode, State, StateView, StateUpdater, StatefulElement, Widget,
-};
+use aimer_widget::{AnyElement, AnyWidget, FocusNode, State, StateUpdater, StateView, StatefulElement, Widget};
 
 use crate::binary::ChangeCallback;
 use crate::chrome::{control_shell, labeled_row};
@@ -97,10 +95,7 @@ impl<T> RadioGroup<T> {
 
     /// Sets the options, in display order, rejecting empty and repeated keys.
     #[track_caller]
-    pub fn try_options(
-        mut self,
-        options: impl IntoIterator<Item = ChoiceOption<T>>,
-    ) -> Result<Self, OptionError> {
+    pub fn try_options(mut self, options: impl IntoIterator<Item = ChoiceOption<T>>) -> Result<Self, OptionError> {
         self.options = Options::try_new(options)?;
         Ok(self)
     }
@@ -174,9 +169,7 @@ pub struct Group<T: 'static> {
 
 impl<T: Clone + PartialEq + 'static> Group<T> {
     fn is_available(&self, index: usize) -> bool {
-        self.options
-            .get(index)
-            .is_some_and(|option| !option.is_disabled())
+        self.options.get(index).is_some_and(|option| !option.is_disabled())
     }
 
     fn selected_index(&self) -> Option<usize> {
@@ -290,9 +283,7 @@ impl<T: Clone + PartialEq + 'static> Group<T> {
                         &row_tokens,
                         Indicator::new(
                             &row_tokens,
-                            Mark::Radio {
-                                selected: is_selected,
-                            },
+                            Mark::Radio { selected: is_selected },
                             Flags {
                                 hovered: hovered == Some(index),
                                 focused: ring == Some(index),
@@ -345,10 +336,7 @@ fn set_hover<T: Clone + PartialEq + 'static>(
 impl<T: Clone + PartialEq + 'static> Controlled for Group<T> {
     fn consumes_key(&self, key: Key) -> bool {
         !self.common.disabled
-            && (key.is_activation()
-                || key.is_next()
-                || key.is_previous()
-                || matches!(key, Key::Home | Key::End))
+            && (key.is_activation() || key.is_next() || key.is_previous() || matches!(key, Key::Home | Key::End))
     }
 
     fn on_key(&mut self, key: Key) {
@@ -441,7 +429,11 @@ mod tests {
     fn the_ring_starts_on_the_selection_else_the_first_available_option() {
         assert_eq!(group(Some(3)).0.ring_index(), Some(2));
         assert_eq!(group(None).0.ring_index(), Some(1), "option A is disabled");
-        assert_eq!(group(Some(1)).0.ring_index(), Some(1), "a disabled selection is not a ring stop");
+        assert_eq!(
+            group(Some(1)).0.ring_index(),
+            Some(1),
+            "a disabled selection is not a ring stop"
+        );
     }
 
     #[test]
@@ -450,7 +442,11 @@ mod tests {
         group.on_key(Key::ArrowDown);
         assert_eq!(proposed.borrow().as_slice(), &[3]);
         group.on_key(Key::ArrowDown);
-        assert_eq!(proposed.borrow().as_slice(), &[3, 2], "wraps past the disabled first option");
+        assert_eq!(
+            proposed.borrow().as_slice(),
+            &[3, 2],
+            "wraps past the disabled first option"
+        );
 
         group.on_key(Key::End);
         group.on_key(Key::Home);

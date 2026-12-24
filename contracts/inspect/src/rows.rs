@@ -40,7 +40,12 @@ impl Tree {
                 }
                 last += 1;
             }
-            rows.push(Row { first, last, level: open.len(), below: ends[last] - last - 1 });
+            rows.push(Row {
+                first,
+                last,
+                level: open.len(),
+                below: ends[last] - last - 1,
+            });
             open.push(self.nodes[last].depth);
             first = last + 1;
         }
@@ -78,7 +83,12 @@ mod tests {
                 .iter()
                 .map(|&(depth, width)| Node {
                     depth,
-                    bounds: Some(Bounds { x: 0.0, y: 0.0, width, height: 1.0 }),
+                    bounds: Some(Bounds {
+                        x: 0.0,
+                        y: 0.0,
+                        width,
+                        height: 1.0,
+                    }),
                     ..Node::default()
                 })
                 .collect(),
@@ -86,13 +96,21 @@ mod tests {
     }
 
     fn row(first: usize, last: usize, level: usize, below: usize) -> Row {
-        Row { first, last, level, below }
+        Row {
+            first,
+            last,
+            level,
+            below,
+        }
     }
 
     #[test]
     fn without_folding_every_element_is_a_line_at_its_depth() {
         let rows = tree(&[(0, 1.0), (1, 1.0), (2, 1.0), (1, 1.0)]).rows(false);
-        assert_eq!(rows, [row(0, 0, 0, 3), row(1, 1, 1, 1), row(2, 2, 2, 0), row(3, 3, 1, 0)]);
+        assert_eq!(
+            rows,
+            [row(0, 0, 0, 3), row(1, 1, 1, 1), row(2, 2, 2, 0), row(3, 3, 1, 0)]
+        );
     }
 
     #[test]

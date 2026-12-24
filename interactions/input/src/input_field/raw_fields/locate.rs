@@ -81,7 +81,13 @@ impl RawTextField {
 
     /// Puts the range that was asked for in the middle of the view, as far as the text lets it, and begins the mark. Called
     /// by the layout of a frame, when what is scrolled to can be measured.
-    pub(super) fn resolve_locate(&self, geometry: &EditableGeometry, line_height: f32, content_height: f32, is_multiline: bool) {
+    pub(super) fn resolve_locate(
+        &self,
+        geometry: &EditableGeometry,
+        line_height: f32,
+        content_height: f32,
+        is_multiline: bool,
+    ) {
         self.begin_locate();
         // A mark asked for where the text is is no jump: the press, the caret and the scroll are left as they are.
         if let Some(range) = self.controller.take_pulse() {
@@ -97,7 +103,8 @@ impl RawTextField {
             let extent = vertical_scroll_extent(total_height, content_height);
             if extent.is_finite() {
                 let (top, bottom) = geometry.reveal_span(value.grapheme_of_byte(start), line_height);
-                self.scroll_y.set(((top + bottom) / 2.0 - content_height / 2.0).clamp(0.0, extent));
+                self.scroll_y
+                    .set(((top + bottom) / 2.0 - content_height / 2.0).clamp(0.0, extent));
             }
         }
         self.pulse.set(Some((start, end, self.now())));
@@ -163,9 +170,7 @@ impl RawTextField {
         let start_b = value.floor_to_boundary(start);
         let end_b = value.ceil_to_boundary(end);
         let slice = (start_b < end_b).then(|| value.slice(start_b..end_b));
-        let single_line = slice
-            .as_deref()
-            .filter(|text| !text.is_empty() && !text.contains('\n'));
+        let single_line = slice.as_deref().filter(|text| !text.is_empty() && !text.contains('\n'));
         if let Some(text) = single_line {
             let (left, top, right, bottom) = bounds;
             let cell_w = right - left;
@@ -178,10 +183,7 @@ impl RawTextField {
             let pill_h = settled_h * pop_scale;
             let cx = text_origin.x + left + cell_w * 0.5;
             let cy = text_origin.y + top + cell_h * 0.5;
-            let box_rect = super::within(
-                Rect::new(cx - pill_w * 0.5, cy - pill_h * 0.5, pill_w, pill_h),
-                content,
-            );
+            let box_rect = super::within(Rect::new(cx - pill_w * 0.5, cy - pill_h * 0.5, pill_w, pill_h), content);
             let opacity = opacity_at(phase);
             let (red, green, blue, alpha) = color.to_rgba();
             let pill_alpha = (alpha as f32 * opacity).round() as u8;
@@ -190,9 +192,7 @@ impl RawTextField {
             canvas.fill_rect_with_border(box_rect, solid, [radius; 4], STROKE, solid);
 
             if pill_alpha > 0 {
-                let glyph_scale = (box_rect.width / settled_w)
-                    .min(box_rect.height / settled_h)
-                    .max(1.0);
+                let glyph_scale = (box_rect.width / settled_w).min(box_rect.height / settled_h).max(1.0);
                 let base_font_size = self.scaled_font_size(style);
                 let scaled_font_size = base_font_size * glyph_scale;
                 let weight = style.font_weight.numeric().max(600);
@@ -234,12 +234,18 @@ impl RawTextField {
     /// The box of all of the bytes `start` to `end` of the text, as `(left, top, right, bottom)` in logical pixels from the
     /// text's origin: a name is on one line, and a range that is not is shown by the box round it. `None` where there is
     /// nothing of it to show.
-    pub(super) fn range_box(&self, geometry: &EditableGeometry, start: usize, end: usize) -> Option<(f32, f32, f32, f32)> {
+    pub(super) fn range_box(
+        &self,
+        geometry: &EditableGeometry,
+        start: usize,
+        end: usize,
+    ) -> Option<(f32, f32, f32, f32)> {
         let value = self.controller.value();
         let (start, end) = (start.min(value.len()), end.min(value.len()));
         let rects = geometry.selection_rects(value.grapheme_of_byte(start), value.grapheme_of_byte(end));
         let first = rects.first()?;
-        let (mut left, mut top, mut right, mut bottom) = (first.x, first.y, first.x + first.width, first.y + first.height);
+        let (mut left, mut top, mut right, mut bottom) =
+            (first.x, first.y, first.x + first.width, first.y + first.height);
         for rect in &rects {
             left = left.min(rect.x);
             top = top.min(rect.y);
@@ -254,13 +260,22 @@ impl RawTextField {
     ///
     /// The mark is kept inside `content`, the part of the field that shows text: a range at the start of a line is not far enough from the
     /// edge for the mark that begins larger than it, which the clip would cut.
-    pub(super) fn paint_zoom(&self, canvas: &Canvas, bounds: (f32, f32, f32, f32), text_origin: Vec2d, content: &Rect, color: aimer_widget::base::Color, phase: f32) {
+    pub(super) fn paint_zoom(
+        &self,
+        canvas: &Canvas,
+        bounds: (f32, f32, f32, f32),
+        text_origin: Vec2d,
+        content: &Rect,
+        color: aimer_widget::base::Color,
+        phase: f32,
+    ) {
         let (left, top, right, bottom) = bounds;
         let spread = spread_at(phase);
         let (red, green, blue, alpha) = color.to_rgba();
         let opacity = opacity_at(phase);
         let line = aimer_cupid::utilities::Color::rgba8(red, green, blue, (alpha as f32 * opacity).round() as u8);
-        let fill = aimer_cupid::utilities::Color::rgba8(red, green, blue, (alpha as f32 * FILL * opacity).round() as u8);
+        let fill =
+            aimer_cupid::utilities::Color::rgba8(red, green, blue, (alpha as f32 * FILL * opacity).round() as u8);
         canvas.fill_rect_with_border(
             super::within(
                 Rect::new(

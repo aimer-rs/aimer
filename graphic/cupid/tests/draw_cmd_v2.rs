@@ -8,9 +8,7 @@ use std::sync::Arc;
 fn writer_commits_commands_to_only_its_element_local_list() {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 100.0, 100.0)).unwrap();
-    let child = tree
-        .add_child(root, Rect::new(10.0, 12.0, 40.0, 30.0))
-        .unwrap();
+    let child = tree.add_child(root, Rect::new(10.0, 12.0, 40.0, 30.0)).unwrap();
 
     let context = tree.context(child).unwrap();
     let writer = context.begin_recording().unwrap();
@@ -20,10 +18,7 @@ fn writer_commits_commands_to_only_its_element_local_list() {
 
     let child_list = tree.draw_list_snapshot(child).unwrap();
     assert_eq!(child_list.revision, 1);
-    assert!(matches!(
-        child_list.commands[0],
-        DrawCommand::FillRect { .. }
-    ));
+    assert!(matches!(child_list.commands[0], DrawCommand::FillRect { .. }));
     assert_eq!(tree.draw_list_revision(root).unwrap(), 0);
     assert!(tree.draw_list_snapshot(root).unwrap().commands.is_empty());
 }
@@ -80,10 +75,7 @@ fn writer_rejects_unbalanced_scopes_without_replacing_the_retained_list() {
     let after = tree.draw_list_snapshot(root).unwrap();
     assert_eq!(after.revision, before.revision);
     assert_eq!(after.commands.len(), before.commands.len());
-    assert!(matches!(
-        after.commands.first(),
-        Some(DrawCommand::FillRect { .. })
-    ));
+    assert!(matches!(after.commands.first(), Some(DrawCommand::FillRect { .. })));
     assert!(tree.dirty_elements().contains(&root));
 
     drop(context.begin_recording().unwrap());
@@ -95,15 +87,12 @@ fn writer_rejects_unbalanced_scopes_without_replacing_the_retained_list() {
 fn geometry_and_opacity_changes_produce_a_damage_limited_group_plan() {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 100.0, 100.0)).unwrap();
-    let child = tree
-        .add_child(root, Rect::new(10.0, 10.0, 30.0, 30.0))
-        .unwrap();
+    let child = tree.add_child(root, Rect::new(10.0, 10.0, 30.0, 30.0)).unwrap();
     record_fill(&tree, root);
     record_fill(&tree, child);
     tree.take_damage();
 
-    tree.set_bounds(child, Rect::new(20.0, 10.0, 30.0, 30.0))
-        .unwrap();
+    tree.set_bounds(child, Rect::new(20.0, 10.0, 30.0, 30.0)).unwrap();
     tree.set_opacity(root, 0.5).unwrap();
     let frame = tree.render_pending();
 
@@ -113,22 +102,16 @@ fn geometry_and_opacity_changes_produce_a_damage_limited_group_plan() {
         Some(RenderOp::BeginOpacityGroup { element, opacity, .. })
             if *element == root && *opacity == 0.5
     ));
-    assert!(
-        matches!(frame.operations.last(), Some(RenderOp::EndOpacityGroup { element }) if *element == root)
-    );
+    assert!(matches!(frame.operations.last(), Some(RenderOp::EndOpacityGroup { element }) if *element == root));
 }
 
 #[test]
 fn compositor_transform_updates_descendant_geometry_without_rerecording_lists() {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 100.0, 100.0)).unwrap();
-    let child = tree
-        .add_child(root, Rect::new(10.0, 20.0, 40.0, 20.0))
-        .unwrap();
-    tree.set_paint_source(root, RenderPaintSource::LocalV2)
-        .unwrap();
-    tree.set_paint_source(child, RenderPaintSource::LocalV2)
-        .unwrap();
+    let child = tree.add_child(root, Rect::new(10.0, 20.0, 40.0, 20.0)).unwrap();
+    tree.set_paint_source(root, RenderPaintSource::LocalV2).unwrap();
+    tree.set_paint_source(child, RenderPaintSource::LocalV2).unwrap();
     record_fill(&tree, root);
     record_fill(&tree, child);
     let root_revision = tree.draw_list_revision(root).unwrap();
@@ -158,13 +141,9 @@ fn compositor_transform_updates_descendant_geometry_without_rerecording_lists() 
 fn build_context_updates_child_presentation_without_rerecording_lists() {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 100.0, 100.0)).unwrap();
-    let child = tree
-        .add_child(root, Rect::new(10.0, 10.0, 20.0, 20.0))
-        .unwrap();
-    tree.set_paint_source(root, RenderPaintSource::LocalV2)
-        .unwrap();
-    tree.set_paint_source(child, RenderPaintSource::LocalV2)
-        .unwrap();
+    let child = tree.add_child(root, Rect::new(10.0, 10.0, 20.0, 20.0)).unwrap();
+    tree.set_paint_source(root, RenderPaintSource::LocalV2).unwrap();
+    tree.set_paint_source(child, RenderPaintSource::LocalV2).unwrap();
     record_fill(&tree, root);
     record_fill(&tree, child);
     let root_revision = tree.draw_list_revision(root).unwrap();
@@ -175,17 +154,11 @@ fn build_context_updates_child_presentation_without_rerecording_lists() {
     assert!(context.set_child_presentation_at(0, Mat3::scale(1.5, 0.5), 0.4));
 
     assert!(!tree.take_damage().is_empty());
-    assert_eq!(
-        tree.element_bounds(child).unwrap(),
-        Rect::new(10.0, 10.0, 30.0, 10.0)
-    );
-    let child_item = tree
-        .render_all()
-        .into_iter()
-        .find_map(|operation| match operation {
-            RenderOp::Draw(item) if item.element == child => Some(item),
-            _ => None,
-        });
+    assert_eq!(tree.element_bounds(child).unwrap(), Rect::new(10.0, 10.0, 30.0, 10.0));
+    let child_item = tree.render_all().into_iter().find_map(|operation| match operation {
+        RenderOp::Draw(item) if item.element == child => Some(item),
+        _ => None,
+    });
     let child_item = child_item.expect("the presented child remains in render order");
     let expected_transform = Mat3::translate(10.0, 10.0)
         .mul(&Mat3::scale(1.5, 0.5))
@@ -200,8 +173,7 @@ fn build_context_updates_child_presentation_without_rerecording_lists() {
 fn compositor_transform_rejects_non_finite_values_and_culls_zero_area_content() {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 100.0, 100.0)).unwrap();
-    tree.set_paint_source(root, RenderPaintSource::LocalV2)
-        .unwrap();
+    tree.set_paint_source(root, RenderPaintSource::LocalV2).unwrap();
     record_fill(&tree, root);
     tree.take_damage();
 
@@ -244,17 +216,11 @@ fn invalid_geometry_and_opacity_are_rejected_without_adding_damage() {
 fn disjoint_nested_clips_hide_descendants_without_creating_damage() {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(10.0, 10.0, 40.0, 40.0)).unwrap();
-    let child = tree
-        .add_child(root, Rect::new(40.0, 40.0, 20.0, 20.0))
-        .unwrap();
-    tree.set_clip(root, Some(Rect::new(0.0, 0.0, 20.0, 20.0)))
-        .unwrap();
-    tree.set_clip(child, Some(Rect::new(0.0, 0.0, 20.0, 20.0)))
-        .unwrap();
-    tree.set_paint_source(root, RenderPaintSource::LocalV2)
-        .unwrap();
-    tree.set_paint_source(child, RenderPaintSource::LocalV2)
-        .unwrap();
+    let child = tree.add_child(root, Rect::new(40.0, 40.0, 20.0, 20.0)).unwrap();
+    tree.set_clip(root, Some(Rect::new(0.0, 0.0, 20.0, 20.0))).unwrap();
+    tree.set_clip(child, Some(Rect::new(0.0, 0.0, 20.0, 20.0))).unwrap();
+    tree.set_paint_source(root, RenderPaintSource::LocalV2).unwrap();
+    tree.set_paint_source(child, RenderPaintSource::LocalV2).unwrap();
     tree.take_damage();
 
     let operations = tree.render_all();
@@ -271,21 +237,14 @@ fn disjoint_nested_clips_hide_descendants_without_creating_damage() {
 fn structure_sync_moves_a_clipped_viewport_child_atomically() {
     let tree = RenderTree::new();
     let viewport = tree.add_root(Rect::new(0.0, 0.0, 100.0, 80.0)).unwrap();
-    let content = tree
-        .add_child(viewport, Rect::new(0.0, 0.0, 100.0, 1_000.0))
-        .unwrap();
-    tree.set_clip(content, Some(Rect::new(0.0, 0.0, 100.0, 80.0)))
-        .unwrap();
+    let content = tree.add_child(viewport, Rect::new(0.0, 0.0, 100.0, 1_000.0)).unwrap();
+    tree.set_clip(content, Some(Rect::new(0.0, 0.0, 100.0, 80.0))).unwrap();
     tree.take_damage();
 
     tree.sync_structure_with_clips(
         &[
             RenderNodeSpec::new(Some(viewport), None, Rect::new(0.0, 0.0, 100.0, 80.0)),
-            RenderNodeSpec::new(
-                Some(content),
-                Some(0),
-                Rect::new(0.0, -400.0, 100.0, 1_000.0),
-            ),
+            RenderNodeSpec::new(Some(content), Some(0), Rect::new(0.0, -400.0, 100.0, 1_000.0)),
         ],
         &[None, Some(Rect::new(0.0, 400.0, 100.0, 80.0))],
     )
@@ -295,10 +254,7 @@ fn structure_sync_moves_a_clipped_viewport_child_atomically() {
     assert!(!damage.is_empty());
     assert!(
         damage.iter().all(|rect| {
-            rect.x >= 0.0
-                && rect.y >= 0.0
-                && rect.x + rect.width <= 100.0
-                && rect.y + rect.height <= 80.0
+            rect.x >= 0.0 && rect.y >= 0.0 && rect.x + rect.width <= 100.0 && rect.y + rect.height <= 80.0
         }),
         "viewport sync damaged intermediate offscreen geometry: {damage:?}"
     );
@@ -308,13 +264,9 @@ fn structure_sync_moves_a_clipped_viewport_child_atomically() {
 fn subtree_local_v2_check_accepts_fully_retained_descendants() {
     let tree = RenderTree::new();
     let viewport = tree.add_root(Rect::new(0.0, 0.0, 100.0, 80.0)).unwrap();
-    let content = tree
-        .add_child(viewport, Rect::new(0.0, 0.0, 100.0, 1_000.0))
-        .unwrap();
-    tree.set_paint_source(viewport, RenderPaintSource::LocalV2)
-        .unwrap();
-    tree.set_paint_source(content, RenderPaintSource::LocalV2)
-        .unwrap();
+    let content = tree.add_child(viewport, Rect::new(0.0, 0.0, 100.0, 1_000.0)).unwrap();
+    tree.set_paint_source(viewport, RenderPaintSource::LocalV2).unwrap();
+    tree.set_paint_source(content, RenderPaintSource::LocalV2).unwrap();
 
     assert!(tree.subtree_uses_only_local_v2(viewport).unwrap());
 }
@@ -323,25 +275,17 @@ fn subtree_local_v2_check_accepts_fully_retained_descendants() {
 fn subtree_local_v2_check_rejects_unresolved_descendants() {
     let tree = RenderTree::new();
     let viewport = tree.add_root(Rect::new(0.0, 0.0, 100.0, 80.0)).unwrap();
-    let content = tree
-        .add_child(viewport, Rect::new(0.0, 0.0, 100.0, 1_000.0))
-        .unwrap();
-    let leaf = tree
-        .add_child(content, Rect::new(0.0, 0.0, 10.0, 10.0))
-        .unwrap();
-    tree.set_paint_source(viewport, RenderPaintSource::LocalV2)
-        .unwrap();
-    tree.set_paint_source(content, RenderPaintSource::LocalV2)
-        .unwrap();
+    let content = tree.add_child(viewport, Rect::new(0.0, 0.0, 100.0, 1_000.0)).unwrap();
+    let leaf = tree.add_child(content, Rect::new(0.0, 0.0, 10.0, 10.0)).unwrap();
+    tree.set_paint_source(viewport, RenderPaintSource::LocalV2).unwrap();
+    tree.set_paint_source(content, RenderPaintSource::LocalV2).unwrap();
 
     assert!(!tree.subtree_uses_only_local_v2(viewport).unwrap());
 
-    tree.set_paint_source(leaf, RenderPaintSource::LocalV2)
-        .unwrap();
+    tree.set_paint_source(leaf, RenderPaintSource::LocalV2).unwrap();
     assert!(tree.subtree_uses_only_local_v2(viewport).unwrap());
 
-    tree.set_paint_source(leaf, RenderPaintSource::Unresolved)
-        .unwrap();
+    tree.set_paint_source(leaf, RenderPaintSource::Unresolved).unwrap();
     assert!(!tree.subtree_uses_only_local_v2(viewport).unwrap());
 }
 
@@ -353,19 +297,12 @@ fn structure_sync_rejects_clips_that_do_not_match_the_node_list() {
 
     assert_eq!(
         tree.sync_structure_with_clips(
-            &[RenderNodeSpec::new(
-                Some(node),
-                None,
-                Rect::new(10.0, 10.0, 20.0, 20.0)
-            )],
+            &[RenderNodeSpec::new(Some(node), None, Rect::new(10.0, 10.0, 20.0, 20.0))],
             &[],
         ),
         Err(aimer_cupid::draw_cmd::RenderTreeError::InvalidBounds)
     );
-    assert_eq!(
-        tree.element_bounds(node).unwrap(),
-        Rect::new(0.0, 0.0, 20.0, 20.0)
-    );
+    assert_eq!(tree.element_bounds(node).unwrap(), Rect::new(0.0, 0.0, 20.0, 20.0));
     assert!(tree.take_damage().is_empty());
 }
 
@@ -390,15 +327,10 @@ fn resizing_a_node_marks_its_recorded_list_stale_but_moving_it_does_not() {
     record_fill(&tree, root);
     assert!(tree.dirty_elements().is_empty());
 
-    tree.set_bounds(root, Rect::new(10.0, 5.0, 100.0, 100.0))
-        .unwrap();
-    assert!(
-        tree.dirty_elements().is_empty(),
-        "a move keeps the recorded list"
-    );
+    tree.set_bounds(root, Rect::new(10.0, 5.0, 100.0, 100.0)).unwrap();
+    assert!(tree.dirty_elements().is_empty(), "a move keeps the recorded list");
 
-    tree.set_bounds(root, Rect::new(10.0, 5.0, 140.0, 100.0))
-        .unwrap();
+    tree.set_bounds(root, Rect::new(10.0, 5.0, 140.0, 100.0)).unwrap();
     assert_eq!(tree.dirty_elements(), vec![root]);
 }
 
@@ -406,9 +338,7 @@ fn resizing_a_node_marks_its_recorded_list_stale_but_moving_it_does_not() {
 fn structure_sync_that_resizes_a_node_marks_its_recorded_list_stale() {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 100.0, 100.0)).unwrap();
-    let child = tree
-        .add_child(root, Rect::new(0.0, 0.0, 40.0, 40.0))
-        .unwrap();
+    let child = tree.add_child(root, Rect::new(0.0, 0.0, 40.0, 40.0)).unwrap();
     record_fill(&tree, root);
     record_fill(&tree, child);
     assert!(tree.dirty_elements().is_empty());
@@ -436,10 +366,7 @@ fn structure_sync_that_resizes_a_node_marks_its_recorded_list_stale() {
     )
     .unwrap();
     let dirty = tree.dirty_elements();
-    assert!(
-        dirty.contains(&child),
-        "the grown child must be recorded again"
-    );
+    assert!(dirty.contains(&child), "the grown child must be recorded again");
     assert!(!dirty.contains(&root), "the unchanged root keeps its list");
 }
 
@@ -453,12 +380,8 @@ fn viewport_content() -> (
 ) {
     let tree = RenderTree::new();
     let viewport = tree.add_root(Rect::new(0.0, 0.0, 100.0, 100.0)).unwrap();
-    let content = tree
-        .add_child(viewport, Rect::new(0.0, 0.0, 100.0, 400.0))
-        .unwrap();
-    let leaf = tree
-        .add_child(content, Rect::new(0.0, 0.0, 10.0, 10.0))
-        .unwrap();
+    let content = tree.add_child(viewport, Rect::new(0.0, 0.0, 100.0, 400.0)).unwrap();
+    let leaf = tree.add_child(content, Rect::new(0.0, 0.0, 10.0, 10.0)).unwrap();
     record_fill(&tree, leaf);
     // The clip is local to the content's origin, so it compensates the offset
     // and keeps the viewport fixed in the window.
@@ -476,14 +399,8 @@ fn union_of(rects: &[Rect]) -> Rect {
     assert!(!rects.is_empty(), "damage was expected");
     let left = rects.iter().map(|rect| rect.x).fold(f32::MAX, f32::min);
     let top = rects.iter().map(|rect| rect.y).fold(f32::MAX, f32::min);
-    let right = rects
-        .iter()
-        .map(|rect| rect.x + rect.width)
-        .fold(f32::MIN, f32::max);
-    let bottom = rects
-        .iter()
-        .map(|rect| rect.y + rect.height)
-        .fold(f32::MIN, f32::max);
+    let right = rects.iter().map(|rect| rect.x + rect.width).fold(f32::MIN, f32::max);
+    let bottom = rects.iter().map(|rect| rect.y + rect.height).fold(f32::MIN, f32::max);
     Rect::new(left, top, right - left, bottom - top)
 }
 
@@ -500,10 +417,7 @@ fn moving_a_clipped_viewport_child_damages_the_whole_viewport_clip() {
 
     // The clip bounds every descendant, so the damage is the clip footprint
     // and does not have to be recovered by measuring the content subtree.
-    assert_eq!(
-        union_of(&tree.take_damage()),
-        Rect::new(0.0, 0.0, 100.0, 100.0)
-    );
+    assert_eq!(union_of(&tree.take_damage()), Rect::new(0.0, 0.0, 100.0, 100.0));
 }
 
 #[test]
@@ -524,35 +438,24 @@ fn moving_a_clipped_child_to_the_same_geometry_adds_no_damage() {
 fn moving_an_unclipped_child_keeps_the_tight_subtree_damage() {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 100.0, 100.0)).unwrap();
-    let child = tree
-        .add_child(root, Rect::new(10.0, 10.0, 30.0, 30.0))
-        .unwrap();
+    let child = tree.add_child(root, Rect::new(10.0, 10.0, 30.0, 30.0)).unwrap();
     tree.take_damage();
 
     tree.set_geometry(child, Rect::new(50.0, 10.0, 30.0, 30.0), None)
         .unwrap();
 
-    assert_eq!(
-        union_of(&tree.take_damage()),
-        Rect::new(10.0, 10.0, 70.0, 30.0)
-    );
+    assert_eq!(union_of(&tree.take_damage()), Rect::new(10.0, 10.0, 70.0, 30.0));
 }
 
 #[test]
 fn the_local_visible_region_is_the_inherited_clip_in_the_nodes_own_coordinates() {
     let tree = RenderTree::new();
     let viewport = tree.add_root(Rect::new(10.0, 20.0, 100.0, 100.0)).unwrap();
-    let content = tree
-        .add_child(viewport, Rect::new(0.0, 0.0, 100.0, 400.0))
-        .unwrap();
+    let content = tree.add_child(viewport, Rect::new(0.0, 0.0, 100.0, 400.0)).unwrap();
     tree.set_clip(viewport, Some(Rect::new(0.0, 0.0, 100.0, 100.0)))
         .unwrap();
-    let inside = tree
-        .add_child(content, Rect::new(0.0, 10.0, 100.0, 30.0))
-        .unwrap();
-    let below = tree
-        .add_child(content, Rect::new(0.0, 200.0, 100.0, 30.0))
-        .unwrap();
+    let inside = tree.add_child(content, Rect::new(0.0, 10.0, 100.0, 30.0)).unwrap();
+    let below = tree.add_child(content, Rect::new(0.0, 200.0, 100.0, 30.0)).unwrap();
 
     // The clip covers world (10, 20) to (110, 120); `inside` sits at (10, 30).
     assert_eq!(
@@ -571,16 +474,10 @@ fn the_local_visible_region_is_the_inherited_clip_in_the_nodes_own_coordinates()
 fn a_nodes_own_clip_bounds_its_region_and_an_unclipped_tree_has_none() {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 200.0, 200.0)).unwrap();
-    let child = tree
-        .add_child(root, Rect::new(30.0, 40.0, 100.0, 100.0))
-        .unwrap();
-    assert_eq!(
-        tree.local_visible_region(child).unwrap(),
-        LocalVisibleRegion::Unbounded
-    );
+    let child = tree.add_child(root, Rect::new(30.0, 40.0, 100.0, 100.0)).unwrap();
+    assert_eq!(tree.local_visible_region(child).unwrap(), LocalVisibleRegion::Unbounded);
 
-    tree.set_clip(child, Some(Rect::new(5.0, 6.0, 20.0, 30.0)))
-        .unwrap();
+    tree.set_clip(child, Some(Rect::new(5.0, 6.0, 20.0, 30.0))).unwrap();
     assert_eq!(
         tree.local_visible_region(child).unwrap(),
         LocalVisibleRegion::Within(Rect::new(5.0, 6.0, 20.0, 30.0))
@@ -591,18 +488,11 @@ fn a_nodes_own_clip_bounds_its_region_and_an_unclipped_tree_has_none() {
 fn disjoint_clips_leave_nothing_visible() {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(10.0, 10.0, 40.0, 40.0)).unwrap();
-    let child = tree
-        .add_child(root, Rect::new(40.0, 40.0, 20.0, 20.0))
-        .unwrap();
-    tree.set_clip(root, Some(Rect::new(0.0, 0.0, 20.0, 20.0)))
-        .unwrap();
-    tree.set_clip(child, Some(Rect::new(0.0, 0.0, 20.0, 20.0)))
-        .unwrap();
+    let child = tree.add_child(root, Rect::new(40.0, 40.0, 20.0, 20.0)).unwrap();
+    tree.set_clip(root, Some(Rect::new(0.0, 0.0, 20.0, 20.0))).unwrap();
+    tree.set_clip(child, Some(Rect::new(0.0, 0.0, 20.0, 20.0))).unwrap();
 
-    assert_eq!(
-        tree.local_visible_region(child).unwrap(),
-        LocalVisibleRegion::Nothing
-    );
+    assert_eq!(tree.local_visible_region(child).unwrap(), LocalVisibleRegion::Nothing);
 }
 
 #[test]
@@ -631,27 +521,18 @@ fn the_local_visible_region_follows_a_moved_clipped_viewport_child() {
 fn a_scaled_or_rotated_placement_has_no_trustworthy_local_region() {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 100.0, 100.0)).unwrap();
-    let child = tree
-        .add_child(root, Rect::new(10.0, 10.0, 50.0, 50.0))
-        .unwrap();
-    tree.set_clip(root, Some(Rect::new(0.0, 0.0, 100.0, 100.0)))
-        .unwrap();
+    let child = tree.add_child(root, Rect::new(10.0, 10.0, 50.0, 50.0)).unwrap();
+    tree.set_clip(root, Some(Rect::new(0.0, 0.0, 100.0, 100.0))).unwrap();
     assert!(matches!(
         tree.local_visible_region(child).unwrap(),
         LocalVisibleRegion::Within(_)
     ));
 
     tree.set_transform(root, Mat3::scale(2.0, 2.0)).unwrap();
-    assert_eq!(
-        tree.local_visible_region(child).unwrap(),
-        LocalVisibleRegion::Unbounded
-    );
+    assert_eq!(tree.local_visible_region(child).unwrap(), LocalVisibleRegion::Unbounded);
 
     tree.set_transform(root, Mat3::rotate(0.5)).unwrap();
-    assert_eq!(
-        tree.local_visible_region(child).unwrap(),
-        LocalVisibleRegion::Unbounded
-    );
+    assert_eq!(tree.local_visible_region(child).unwrap(), LocalVisibleRegion::Unbounded);
 
     // A plain translation of the root carries its clip and the child along
     // together, so the clip is unchanged relative to the child.
@@ -674,17 +555,10 @@ fn the_local_visible_region_rejects_an_unknown_node() {
 fn a_node_is_settled_only_while_it_holds_a_clean_recorded_list() {
     let tree = RenderTree::new();
     let node = tree.add_root(Rect::new(0.0, 0.0, 40.0, 40.0)).unwrap();
-    assert!(
-        !tree.is_settled(node).unwrap(),
-        "a new node has no paint source"
-    );
+    assert!(!tree.is_settled(node).unwrap(), "a new node has no paint source");
 
-    tree.set_paint_source(node, RenderPaintSource::LocalV2)
-        .unwrap();
-    assert!(
-        !tree.is_settled(node).unwrap(),
-        "its list was never recorded"
-    );
+    tree.set_paint_source(node, RenderPaintSource::LocalV2).unwrap();
+    assert!(!tree.is_settled(node).unwrap(), "its list was never recorded");
 
     record_fill(&tree, node);
     assert!(tree.is_settled(node).unwrap());
@@ -699,11 +573,9 @@ fn a_node_is_settled_only_while_it_holds_a_clean_recorded_list() {
     assert!(tree.is_settled(node).unwrap());
 
     // Growing the node makes its list stale; a pure move does not.
-    tree.set_bounds(node, Rect::new(5.0, 0.0, 40.0, 40.0))
-        .unwrap();
+    tree.set_bounds(node, Rect::new(5.0, 0.0, 40.0, 40.0)).unwrap();
     assert!(tree.is_settled(node).unwrap());
-    tree.set_bounds(node, Rect::new(5.0, 0.0, 60.0, 40.0))
-        .unwrap();
+    tree.set_bounds(node, Rect::new(5.0, 0.0, 60.0, 40.0)).unwrap();
     assert!(!tree.is_settled(node).unwrap());
 }
 
@@ -713,12 +585,8 @@ fn a_node_whose_element_painted_nothing_is_settled_once_the_attempt_is_marked() 
     // and `needs_recording` stays true. It is nonetheless up to date.
     let tree = RenderTree::new();
     let node = tree.add_root(Rect::new(0.0, 0.0, 40.0, 40.0)).unwrap();
-    tree.set_paint_source(node, RenderPaintSource::LocalV2)
-        .unwrap();
-    assert!(
-        !tree.is_settled(node).unwrap(),
-        "no recording was attempted yet"
-    );
+    tree.set_paint_source(node, RenderPaintSource::LocalV2).unwrap();
+    assert!(!tree.is_settled(node).unwrap(), "no recording was attempted yet");
 
     tree.mark_recording_attempted(node).unwrap();
     assert!(tree.is_settled(node).unwrap());
@@ -734,20 +602,15 @@ fn a_node_whose_element_painted_nothing_is_settled_once_the_attempt_is_marked() 
     tree.mark_recording_attempted(node).unwrap();
     assert!(tree.is_settled(node).unwrap());
 
-    tree.set_bounds(node, Rect::new(0.0, 0.0, 50.0, 40.0))
-        .unwrap();
-    assert!(
-        !tree.is_settled(node).unwrap(),
-        "a resized node must be recorded again"
-    );
+    tree.set_bounds(node, Rect::new(0.0, 0.0, 50.0, 40.0)).unwrap();
+    assert!(!tree.is_settled(node).unwrap(), "a resized node must be recorded again");
 }
 
 #[test]
 fn marking_an_attempt_does_not_settle_a_node_that_is_being_recorded() {
     let tree = RenderTree::new();
     let node = tree.add_root(Rect::new(0.0, 0.0, 40.0, 40.0)).unwrap();
-    tree.set_paint_source(node, RenderPaintSource::LocalV2)
-        .unwrap();
+    tree.set_paint_source(node, RenderPaintSource::LocalV2).unwrap();
     let _writer = tree.context(node).unwrap().begin_recording().unwrap();
 
     tree.mark_recording_attempted(node).unwrap();
@@ -759,8 +622,7 @@ fn marking_an_attempt_does_not_settle_a_node_that_is_being_recorded() {
 fn a_recorder_dropped_without_committing_leaves_the_node_unsettled() {
     let tree = RenderTree::new();
     let node = tree.add_root(Rect::new(0.0, 0.0, 40.0, 40.0)).unwrap();
-    tree.set_paint_source(node, RenderPaintSource::LocalV2)
-        .unwrap();
+    tree.set_paint_source(node, RenderPaintSource::LocalV2).unwrap();
     record_fill(&tree, node);
     assert!(tree.is_settled(node).unwrap());
     tree.invalidate_paint(node).unwrap();
@@ -777,8 +639,7 @@ fn a_recorder_dropped_without_committing_leaves_the_node_unsettled() {
 fn a_node_with_an_open_recorder_is_not_settled() {
     let tree = RenderTree::new();
     let node = tree.add_root(Rect::new(0.0, 0.0, 40.0, 40.0)).unwrap();
-    tree.set_paint_source(node, RenderPaintSource::LocalV2)
-        .unwrap();
+    tree.set_paint_source(node, RenderPaintSource::LocalV2).unwrap();
     record_fill(&tree, node);
     let _writer = tree.context(node).unwrap().begin_recording().unwrap();
     assert!(!tree.is_settled(node).unwrap());
@@ -792,25 +653,15 @@ fn image_command(texture_id: u32) -> DrawCommand {
 }
 
 fn resource_image_command(texture_id: u32) -> DrawCommand {
-    let resource = aimer_cupid::draw_cmd::ImageResource::rgba8(
-        texture_id,
-        1,
-        1,
-        1,
-        Arc::from(vec![255u8, 0, 0, 255]),
-    )
-    .expect("a 1x1 RGBA image");
+    let resource = aimer_cupid::draw_cmd::ImageResource::rgba8(texture_id, 1, 1, 1, Arc::from(vec![255u8, 0, 0, 255]))
+        .expect("a 1x1 RGBA image");
     DrawCommand::DrawImageWithResource {
         rect: Rect::new(0.0, 0.0, 8.0, 8.0),
         resource: Arc::new(resource),
     }
 }
 
-fn record(
-    tree: &RenderTree,
-    node: aimer_cupid::draw_cmd::RenderNodeId,
-    commands: Vec<DrawCommand>,
-) {
+fn record(tree: &RenderTree, node: aimer_cupid::draw_cmd::RenderNodeId, commands: Vec<DrawCommand>) {
     tree.context(node)
         .unwrap()
         .begin_recording()
@@ -823,12 +674,7 @@ fn record(
 fn a_snapshot_lists_the_textures_its_commands_draw_in_command_order() {
     let tree = RenderTree::new();
     let node = tree.add_root(Rect::new(0.0, 0.0, 40.0, 40.0)).unwrap();
-    assert!(
-        tree.draw_list_snapshot(node)
-            .unwrap()
-            .image_textures
-            .is_empty()
-    );
+    assert!(tree.draw_list_snapshot(node).unwrap().image_textures.is_empty());
 
     record(
         &tree,
@@ -844,10 +690,7 @@ fn a_snapshot_lists_the_textures_its_commands_draw_in_command_order() {
     );
 
     // Order and repeats are kept: they are the sequence the commands draw in.
-    assert_eq!(
-        &*tree.draw_list_snapshot(node).unwrap().image_textures,
-        &[7, 3, 7, 11]
-    );
+    assert_eq!(&*tree.draw_list_snapshot(node).unwrap().image_textures, &[7, 3, 7, 11]);
 }
 
 #[test]
@@ -856,28 +699,13 @@ fn a_list_without_images_has_no_textures_and_re_recording_replaces_them() {
     let node = tree.add_root(Rect::new(0.0, 0.0, 40.0, 40.0)).unwrap();
 
     record(&tree, node, vec![image_command(5)]);
-    assert_eq!(
-        &*tree.draw_list_snapshot(node).unwrap().image_textures,
-        &[5]
-    );
+    assert_eq!(&*tree.draw_list_snapshot(node).unwrap().image_textures, &[5]);
 
-    record(
-        &tree,
-        node,
-        vec![fill_command(Rect::new(0.0, 0.0, 4.0, 4.0))],
-    );
-    assert!(
-        tree.draw_list_snapshot(node)
-            .unwrap()
-            .image_textures
-            .is_empty()
-    );
+    record(&tree, node, vec![fill_command(Rect::new(0.0, 0.0, 4.0, 4.0))]);
+    assert!(tree.draw_list_snapshot(node).unwrap().image_textures.is_empty());
 
     record(&tree, node, vec![resource_image_command(9)]);
-    assert_eq!(
-        &*tree.draw_list_snapshot(node).unwrap().image_textures,
-        &[9]
-    );
+    assert_eq!(&*tree.draw_list_snapshot(node).unwrap().image_textures, &[9]);
 }
 
 #[test]
@@ -902,25 +730,16 @@ fn a_rejected_recording_keeps_the_previous_textures() {
             .is_err()
     );
 
-    assert_eq!(
-        &*tree.draw_list_snapshot(node).unwrap().image_textures,
-        &[5]
-    );
+    assert_eq!(&*tree.draw_list_snapshot(node).unwrap().image_textures, &[5]);
 }
 
 #[test]
 fn a_planned_item_carries_its_listed_textures() {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 40.0, 40.0)).unwrap();
-    let child = tree
-        .add_child(root, Rect::new(0.0, 0.0, 20.0, 20.0))
-        .unwrap();
+    let child = tree.add_child(root, Rect::new(0.0, 0.0, 20.0, 20.0)).unwrap();
     record(&tree, root, vec![image_command(1)]);
-    record(
-        &tree,
-        child,
-        vec![image_command(2), resource_image_command(4)],
-    );
+    record(&tree, child, vec![image_command(2), resource_image_command(4)]);
 
     let textures = tree
         .render_all()

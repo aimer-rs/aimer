@@ -20,8 +20,7 @@ const ACCESS_RW_INTERLEAVED: c_int = 3;
 /// The handful of `libasound` entry points the output uses.
 struct Library {
     open: unsafe extern "C" fn(*mut Handle, *const c_char, c_int, c_int) -> c_int,
-    set_params:
-        unsafe extern "C" fn(Handle, c_int, c_int, c_uint, c_uint, c_int, c_uint) -> c_int,
+    set_params: unsafe extern "C" fn(Handle, c_int, c_int, c_uint, c_uint, c_int, c_uint) -> c_int,
     writei: unsafe extern "C" fn(Handle, *const c_void, c_ulong) -> c_long,
     recover: unsafe extern "C" fn(Handle, c_int, c_int) -> c_int,
     prepare: unsafe extern "C" fn(Handle) -> c_int,
@@ -110,11 +109,7 @@ impl Pcm {
         if code < 0 {
             return Err(format!("cannot open ALSA device {device}: {}", describe(lib, code)));
         }
-        let pcm = Self {
-            lib,
-            handle,
-            channels,
-        };
+        let pcm = Self { lib, handle, channels };
         // SAFETY: `handle` is the PCM just opened.
         let code = unsafe {
             (lib.set_params)(
@@ -128,7 +123,10 @@ impl Pcm {
             )
         };
         if code < 0 {
-            return Err(format!("cannot configure ALSA device {device}: {}", describe(lib, code)));
+            return Err(format!(
+                "cannot configure ALSA device {device}: {}",
+                describe(lib, code)
+            ));
         }
         Ok(pcm)
     }

@@ -129,8 +129,14 @@ mod tests {
             !output.contains("clone"),
             "a rebuild source must not be copied out of the widget"
         );
-        assert!(output.contains("from_widget (ctx , self ,"), "the widget itself is handed over: {output}");
-        assert!(output.contains(". created_at (aimer :: widget :: CreatedAt :: here ())"), "{output}");
+        assert!(
+            output.contains("from_widget (ctx , self ,"),
+            "the widget itself is handed over: {output}"
+        );
+        assert!(
+            output.contains(". created_at (aimer :: widget :: CreatedAt :: here ())"),
+            "{output}"
+        );
     }
 
     #[test]

@@ -1,8 +1,6 @@
 use ash::vk;
 
-use crate::backend::{
-    Extent3d, TexelCopyBufferInfo, TexelCopyTextureInfo, TextureAspect, TextureUsage,
-};
+use crate::backend::{Extent3d, TexelCopyBufferInfo, TexelCopyTextureInfo, TextureAspect, TextureUsage};
 
 use super::{VulkanBackend, VulkanCommandEncoder};
 
@@ -37,11 +35,7 @@ pub fn copy_buffer_to_texture(
             aspect_mask: texture_aspect(dst.texture.0.format, dst.aspect),
             mip_level: dst.mip_level,
             base_array_layer: if is_3d { 0 } else { dst.origin.z },
-            layer_count: if is_3d {
-                1
-            } else {
-                extent.depth_or_array_layers
-            },
+            layer_count: if is_3d { 1 } else { extent.depth_or_array_layers },
         })
         .image_offset(vk::Offset3D {
             x: dst.origin.x as i32,
@@ -51,11 +45,7 @@ pub fn copy_buffer_to_texture(
         .image_extent(vk::Extent3D {
             width: extent.width,
             height: extent.height,
-            depth: if is_3d {
-                extent.depth_or_array_layers
-            } else {
-                1
-            },
+            depth: if is_3d { extent.depth_or_array_layers } else { 1 },
         });
     encoder.image_barrier(dst.texture, vk::ImageLayout::TRANSFER_DST_OPTIMAL);
     encoder.buffer_barrier(
@@ -99,11 +89,7 @@ pub fn copy_texture_to_texture(
             aspect_mask: texture_aspect(src.texture.0.format, src.aspect),
             mip_level: src.mip_level,
             base_array_layer: if source_is_3d { 0 } else { src.origin.z },
-            layer_count: if source_is_3d {
-                1
-            } else {
-                extent.depth_or_array_layers
-            },
+            layer_count: if source_is_3d { 1 } else { extent.depth_or_array_layers },
         })
         .src_offset(vk::Offset3D {
             x: src.origin.x as i32,
@@ -123,11 +109,7 @@ pub fn copy_texture_to_texture(
         .dst_offset(vk::Offset3D {
             x: dst.origin.x as i32,
             y: dst.origin.y as i32,
-            z: if destination_is_3d {
-                dst.origin.z as i32
-            } else {
-                0
-            },
+            z: if destination_is_3d { dst.origin.z as i32 } else { 0 },
         })
         .extent(vk::Extent3D {
             width: extent.width,
@@ -183,11 +165,7 @@ pub fn copy_texture_to_buffer(
             aspect_mask: texture_aspect(src.texture.0.format, src.aspect),
             mip_level: src.mip_level,
             base_array_layer: if is_3d { 0 } else { src.origin.z },
-            layer_count: if is_3d {
-                1
-            } else {
-                extent.depth_or_array_layers
-            },
+            layer_count: if is_3d { 1 } else { extent.depth_or_array_layers },
         })
         .image_offset(vk::Offset3D {
             x: src.origin.x as i32,
@@ -197,11 +175,7 @@ pub fn copy_texture_to_buffer(
         .image_extent(vk::Extent3D {
             width: extent.width,
             height: extent.height,
-            depth: if is_3d {
-                extent.depth_or_array_layers
-            } else {
-                1
-            },
+            depth: if is_3d { extent.depth_or_array_layers } else { 1 },
         });
     encoder.image_barrier(src.texture, vk::ImageLayout::TRANSFER_SRC_OPTIMAL);
     unsafe {

@@ -13,23 +13,45 @@ pub struct Affine {
 }
 
 impl Affine {
-    pub const IDENTITY: Affine = Affine { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 };
+    pub const IDENTITY: Affine = Affine {
+        a: 1.0,
+        b: 0.0,
+        c: 0.0,
+        d: 1.0,
+        e: 0.0,
+        f: 0.0,
+    };
 
     #[inline]
     pub fn translate(x: f32, y: f32) -> Affine {
-        Affine { e: x, f: y, ..Self::IDENTITY }
+        Affine {
+            e: x,
+            f: y,
+            ..Self::IDENTITY
+        }
     }
 
     #[inline]
     pub fn scale(x: f32, y: f32) -> Affine {
-        Affine { a: x, d: y, ..Self::IDENTITY }
+        Affine {
+            a: x,
+            d: y,
+            ..Self::IDENTITY
+        }
     }
 
     /// Rotation by `degrees`, clockwise on a y-down canvas.
     #[inline]
     pub fn rotate_degrees(degrees: f32) -> Affine {
         let (sin, cos) = degrees.to_radians().sin_cos();
-        Affine { a: cos, b: sin, c: -sin, d: cos, e: 0.0, f: 0.0 }
+        Affine {
+            a: cos,
+            b: sin,
+            c: -sin,
+            d: cos,
+            e: 0.0,
+            f: 0.0,
+        }
     }
 
     #[inline]

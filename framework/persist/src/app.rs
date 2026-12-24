@@ -126,10 +126,7 @@ impl AppStorage {
             return Ok(Rc::clone(store));
         }
         let store = create(self.inner.backend, &self.inner.app_id, location)?;
-        self.inner
-            .others
-            .borrow_mut()
-            .push((location, Rc::clone(&store)));
+        self.inner.others.borrow_mut().push((location, Rc::clone(&store)));
         Ok(store)
     }
 
@@ -212,11 +209,7 @@ fn roams_separately(_app_id: &str) -> bool {
     false
 }
 
-fn create(
-    backend: Backend,
-    app_id: &str,
-    location: StorageLocation,
-) -> Result<Rc<dyn Storage>, PersistError> {
+fn create(backend: Backend, app_id: &str, location: StorageLocation) -> Result<Rc<dyn Storage>, PersistError> {
     if let Backend::Memory = backend {
         return Ok(Rc::new(MemoryStorage::new()));
     }
@@ -224,25 +217,15 @@ fn create(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn platform_store(
-    app_id: &str,
-    location: StorageLocation,
-) -> Result<Rc<dyn Storage>, PersistError> {
-    Ok(Rc::new(aimer_storage::FileStorage::for_location(
-        app_id, location,
-    )?))
+fn platform_store(app_id: &str, location: StorageLocation) -> Result<Rc<dyn Storage>, PersistError> {
+    Ok(Rc::new(aimer_storage::FileStorage::for_location(app_id, location)?))
 }
 
 #[cfg(target_arch = "wasm32")]
-fn platform_store(
-    app_id: &str,
-    location: StorageLocation,
-) -> Result<Rc<dyn Storage>, PersistError> {
+fn platform_store(app_id: &str, location: StorageLocation) -> Result<Rc<dyn Storage>, PersistError> {
     Ok(match location {
         // Scratch data on the web is plain memory.
         StorageLocation::Temp => Rc::new(MemoryStorage::new()),
-        _ => Rc::new(aimer_storage::IndexedDbStorage::for_location(
-            app_id, location,
-        )?),
+        _ => Rc::new(aimer_storage::IndexedDbStorage::for_location(app_id, location)?),
     })
 }

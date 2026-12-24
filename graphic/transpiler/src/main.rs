@@ -52,7 +52,9 @@ fn parse_args() -> Result<Args, String> {
             "--target" => {
                 for t in it.next().ok_or("`--target` needs a list")?.split(',') {
                     let t = t.trim();
-                    targets.push(t.parse::<Target>().map_err(|_| format!("target `{t}` is not implemented (available: wgsl, msl, hlsl, glsl, glsl-es, layout)"))?);
+                    targets.push(t.parse::<Target>().map_err(|_| {
+                        format!("target `{t}` is not implemented (available: wgsl, msl, hlsl, glsl, glsl-es, layout)")
+                    })?);
                 }
             }
             "--lib" => lib = Some(PathBuf::from(it.next().ok_or("`--lib` needs a directory")?)),
@@ -69,7 +71,14 @@ fn parse_args() -> Result<Args, String> {
     if targets.is_empty() {
         targets.push(Target::Wgsl);
     }
-    Ok(Args { cmd, input: input.ok_or("missing input")?, out, targets, lib, externs })
+    Ok(Args {
+        cmd,
+        input: input.ok_or("missing input")?,
+        out,
+        targets,
+        lib,
+        externs,
+    })
 }
 
 fn collect_inputs(input: &Path) -> Result<Vec<PathBuf>, String> {
@@ -91,10 +100,17 @@ fn collect_inputs(input: &Path) -> Result<Vec<PathBuf>, String> {
 fn run() -> Result<(), String> {
     let args = parse_args()?;
     let inputs = collect_inputs(&args.input)?;
-    let base_dir = if args.input.is_dir() { args.input.clone() } else { args.input.parent().map(Path::to_path_buf).unwrap_or_default() };
+    let base_dir = if args.input.is_dir() {
+        args.input.clone()
+    } else {
+        args.input.parent().map(Path::to_path_buf).unwrap_or_default()
+    };
     let lib_root = args.lib.clone().unwrap_or_else(|| base_dir.join("lib"));
     let fs_loader = FsLoader { root: lib_root };
-    let loader = ExternalModules { inner: &fs_loader, modules: args.externs.clone() };
+    let loader = ExternalModules {
+        inner: &fs_loader,
+        modules: args.externs.clone(),
+    };
 
     if args.cmd == "build" && args.out.is_none() && (inputs.len() > 1 || args.targets.len() > 1) {
         return Err("several inputs or targets need `-o <out dir>`".into());

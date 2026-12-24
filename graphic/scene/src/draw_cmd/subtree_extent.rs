@@ -122,11 +122,7 @@ impl DrawCommandList {
             NO_PARENT | ORPHAN_PARENT => None,
             parent => Some(parent),
         };
-        let mut at = if include_self {
-            Some(index)
-        } else {
-            parent_of(index)
-        };
+        let mut at = if include_self { Some(index) } else { parent_of(index) };
         while let Some(index) = at {
             if matches!(cache.slots[index], Slot::Stale) {
                 break;
@@ -186,9 +182,7 @@ impl DrawCommandList {
                 return Extent::Opaque;
             }
             let place = |rect: Rect| {
-                transform_rect(placement, rect).map(|rect| {
-                    rect.translated(child.bounds.x, child.bounds.y)
-                })
+                transform_rect(placement, rect).map(|rect| rect.translated(child.bounds.x, child.bounds.y))
             };
             let Some(placed_total) = place(child_total) else {
                 return Extent::Opaque;
@@ -223,7 +217,12 @@ impl DrawCommandList {
         let Extent::Known { visible, total } = self.extent_of(index) else {
             return None;
         };
-        Some(ExtentBase { index, parent, visible, total })
+        Some(ExtentBase {
+            index,
+            parent,
+            visible,
+            total,
+        })
     }
 
     /// `base` placed by the node's placement as it is now: the node's frame together with its
@@ -260,11 +259,7 @@ impl DrawCommandList {
 
     /// [`Self::damage_footprint`] for a `mapped` extent the caller already has, which must be
     /// `mapped_extent(id)` or what [`Self::map_extent`] gives for it.
-    pub(super) fn footprint_of(
-        &self,
-        id: RenderNodeId,
-        mapped: Option<(WorldFrame, Option<Rect>)>,
-    ) -> Option<Rect> {
+    pub(super) fn footprint_of(&self, id: RenderNodeId, mapped: Option<(WorldFrame, Option<Rect>)>) -> Option<Rect> {
         match mapped {
             Some((parent, visible)) => visible.and_then(|visible| parent.clip.intersect_bounds(visible)),
             None => self.visible_subtree_bounds(id),

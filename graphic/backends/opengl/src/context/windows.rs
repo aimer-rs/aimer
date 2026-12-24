@@ -3,9 +3,7 @@ use std::mem::size_of;
 use std::ptr::null_mut;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use raw_window_handle::{
-    RawDisplayHandle, RawWindowHandle, Win32WindowHandle, WindowsDisplayHandle,
-};
+use raw_window_handle::{RawDisplayHandle, RawWindowHandle, Win32WindowHandle, WindowsDisplayHandle};
 
 type Hwnd = *mut c_void;
 type Hdc = *mut c_void;
@@ -137,13 +135,10 @@ impl Context {
         if instance.is_null() {
             return Err("GetModuleHandleW failed for the hidden OpenGL test window".to_owned());
         }
-        let class_name: Vec<u16> = format!(
-            "AimerOpenGLHeadless{}",
-            NEXT_CLASS.fetch_add(1, Ordering::Relaxed)
-        )
-        .encode_utf16()
-        .chain(std::iter::once(0))
-        .collect();
+        let class_name: Vec<u16> = format!("AimerOpenGLHeadless{}", NEXT_CLASS.fetch_add(1, Ordering::Relaxed))
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
         let class = WndClassW {
             style: CS_OWNDC,
             wnd_proc: Some(DefWindowProcW),
@@ -198,11 +193,7 @@ impl Context {
         }
     }
 
-    pub fn new(
-        display: RawDisplayHandle,
-        window: RawWindowHandle,
-        _size: (u32, u32),
-    ) -> Result<Self, String> {
+    pub fn new(display: RawDisplayHandle, window: RawWindowHandle, _size: (u32, u32)) -> Result<Self, String> {
         if !matches!(display, RawDisplayHandle::Windows(_)) {
             return Err("OpenGL WGL requires a Win32 display handle".to_owned());
         }

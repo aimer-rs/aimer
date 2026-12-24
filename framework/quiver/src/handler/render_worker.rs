@@ -57,10 +57,7 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
     pub(crate) fn request_deferred_render_frame(&self) {
         // Resuming deferred work is not a new invalidation. Preserve its
         // scoped/scroll reason through the window's redraw observer.
-        let kind = self
-            .frame_request_reason
-            .get()
-            .unwrap_or(FrameRequestKind::Full);
+        let kind = self.frame_request_reason.get().unwrap_or(FrameRequestKind::Full);
         crate::aimer_app::with_frame_request_kind(kind, || {
             #[cfg(target_os = "ios")]
             aimer_events::window::request_animation_frame();

@@ -64,12 +64,9 @@ impl WakerSlot {
                     }
                 }
 
-                let released = self.state.compare_exchange(
-                    REGISTERING,
-                    WAITING,
-                    Ordering::AcqRel,
-                    Ordering::Acquire,
-                );
+                let released = self
+                    .state
+                    .compare_exchange(REGISTERING, WAITING, Ordering::AcqRel, Ordering::Acquire);
                 if let Err(actual) = released {
                     // Only a concurrent `take` sets `WAKING` on top of
                     // `REGISTERING`; it left the waker for this thread to fire.
@@ -109,9 +106,7 @@ impl WakerSlot {
             state => {
                 // A `register` is in flight and will fire the waker it stores,
                 // or another `take` is already running.
-                debug_assert!(
-                    state == REGISTERING || state == REGISTERING | WAKING || state == WAKING
-                );
+                debug_assert!(state == REGISTERING || state == REGISTERING | WAKING || state == WAKING);
                 None
             }
         }
@@ -128,11 +123,11 @@ impl WakerSlot {
 
 #[cfg(test)]
 mod tests {
+    use aimer_time::{Duration, Instant};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::task::Wake;
     use std::thread;
-    use aimer_time::{Duration, Instant};
 
     use super::*;
 

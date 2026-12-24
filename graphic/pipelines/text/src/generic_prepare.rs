@@ -222,10 +222,9 @@ impl<B: GpuBackend> TextPipelineV2<B> {
         let Ok(shaping_results) = shaping_results else {
             return false;
         };
-        let Ok(prepared_shaping) = PreparationBatch::<ShapingCacheKey, ShapingInput>::merge_jobs(
-            &shaping_jobs,
-            shaping_results,
-        ) else {
+        let Ok(prepared_shaping) =
+            PreparationBatch::<ShapingCacheKey, ShapingInput>::merge_jobs(&shaping_jobs, shaping_results)
+        else {
             return false;
         };
         let prepared_shaping = prepared_shaping
@@ -282,10 +281,9 @@ impl<B: GpuBackend> TextPipelineV2<B> {
         let Ok(layout_results) = layout_results else {
             return false;
         };
-        let Ok(prepared_layouts) = PreparationBatch::<LayoutCacheKey, OwnedLayoutInput>::merge_jobs(
-            &owned_layout_jobs,
-            layout_results,
-        ) else {
+        let Ok(prepared_layouts) =
+            PreparationBatch::<LayoutCacheKey, OwnedLayoutInput>::merge_jobs(&owned_layout_jobs, layout_results)
+        else {
             return false;
         };
         let prepared_layouts = prepared_layouts.into_iter().collect::<HashMap<_, _>>();
@@ -306,11 +304,8 @@ impl<B: GpuBackend> TextPipelineV2<B> {
             if let Some(layout) = prepared_layouts.get(&keys.primary) {
                 for glyph in &layout.glyphs {
                     let key = glyph.glyph_key;
-                    let needs_bitmap = self.atlas.get(&key).is_none()
-                        && self.color_atlas.get(&key).is_none();
-                    if self.rasterizer.needs_prepared_glyph(key, needs_bitmap)
-                        && queued_glyphs.insert(key)
-                    {
+                    let needs_bitmap = self.atlas.get(&key).is_none() && self.color_atlas.get(&key).is_none();
+                    if self.rasterizer.needs_prepared_glyph(key, needs_bitmap) && queued_glyphs.insert(key) {
                         fresh_glyphs.push((key, glyph.font_size));
                     }
                 }
@@ -323,11 +318,8 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                 return false;
             };
             for &(key, font_size) in distinct {
-                let needs_bitmap =
-                    self.atlas.get(&key).is_none() && self.color_atlas.get(&key).is_none();
-                if self.rasterizer.needs_prepared_glyph(key, needs_bitmap)
-                    && queued_glyphs.insert(key)
-                {
+                let needs_bitmap = self.atlas.get(&key).is_none() && self.color_atlas.get(&key).is_none();
+                if self.rasterizer.needs_prepared_glyph(key, needs_bitmap) && queued_glyphs.insert(key) {
                     fresh_glyphs.push((key, font_size));
                 }
             }
@@ -415,11 +407,7 @@ impl<B: GpuBackend> TextPipelineV2<B> {
         let shadow_coverage_exponent = shadow
             .map(|shadow| coverage_exponent(shadow.color.to_unorm_array()))
             .unwrap_or(1.0);
-        let mut glyphs = Vec::with_capacity(
-            positioned
-                .len()
-                .saturating_mul(sample_count.saturating_add(1)),
-        );
+        let mut glyphs = Vec::with_capacity(positioned.len().saturating_mul(sample_count.saturating_add(1)));
 
         for pg in positioned {
             let key = pg.glyph_key;
@@ -432,30 +420,21 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                 let rg = self.rasterizer.rasterize_bitmap_key(key, pg.font_size);
                 let (is_color, glyph_width, glyph_height) = (rg.is_color, rg.width, rg.height);
                 let region = if is_color {
-                    self.color_atlas.get_or_insert(
-                        backend,
-                        key,
-                        glyph_width,
-                        glyph_height,
-                        &rg.bitmap,
-                    )
+                    self.color_atlas
+                        .get_or_insert(backend, key, glyph_width, glyph_height, &rg.bitmap)
                 } else {
                     self.atlas
                         .get_or_insert(backend, key, glyph_width, glyph_height, &rg.bitmap)
                 };
                 self.rasterizer.release_bitmap(key);
-                if let (Some(profile), Some(started)) =
-                    (profile.as_deref_mut(), atlas_population_started)
-                {
+                if let (Some(profile), Some(started)) = (profile.as_deref_mut(), atlas_population_started) {
                     profile.atlas_population += started.elapsed();
                 }
                 (region, is_color)
             };
 
             let size = glyph_quad_size((region.width, region.height));
-            let line_offset = line_offsets
-                .as_ref()
-                .map_or(0.0, |offsets| offsets[pg.line_index]);
+            let line_offset = line_offsets.as_ref().map_or(0.0, |offsets| offsets[pg.line_index]);
             let local_position = match cells {
                 Some(cells) => cells.place([pg.x, pg.y], pg.line_x, pg.advance),
                 None => glyph_place([pg.x, pg.y], line_offset),
@@ -492,12 +471,10 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                 kind: CachedPaintKind::Foreground,
             });
             if !target_color_list {
-                if let Some(plan) = self.rasterizer.synthetic_weight_plan_for_codepoint(
-                    key,
-                    font_weight,
-                    pg.font_size,
-                    pg.codepoint,
-                ) {
+                if let Some(plan) =
+                    self.rasterizer
+                        .synthetic_weight_plan_for_codepoint(key, font_weight, pg.font_size, pg.codepoint)
+                {
                     for &offset in plan.extra_offsets() {
                         glyphs.push(CachedPaintGlyph {
                             local_position,
@@ -554,11 +531,8 @@ impl<B: GpuBackend> TextPipelineV2<B> {
 
         let atlas_generation = self.atlas.generation();
         let color_atlas_generation = self.color_atlas.generation();
-        self.paint_cache.ensure_generations(
-            atlas_generation,
-            color_atlas_generation,
-            FontRegistry::revision(),
-        );
+        self.paint_cache
+            .ensure_generations(atlas_generation, color_atlas_generation, FontRegistry::revision());
         let frame_cache_hit = !self.postponed_preparation
             && self.prepared_frame_generation == self.frame_generation
             && self.prepared_frame.as_ref().is_some_and(|cached| {
@@ -648,8 +622,7 @@ impl<B: GpuBackend> TextPipelineV2<B> {
         }
 
         let mut visible_keys = std::mem::take(&mut self.visible_span_keys);
-        let prepared =
-            self.prepare_content_generic(&on_screen, &mut visible_keys, profile.as_deref_mut());
+        let prepared = self.prepare_content_generic(&on_screen, &mut visible_keys, profile.as_deref_mut());
         self.visible_span_keys = visible_keys;
         if !prepared {
             return;
@@ -674,11 +647,7 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                     |chunk| {
                         chunk_requests.clear();
                         chunk_requests.extend(chunk.iter().map(|(_, req)| *req));
-                        self.prepare_content_generic(
-                            &chunk_requests,
-                            &mut chunk_keys,
-                            profile.as_deref_mut(),
-                        )
+                        self.prepare_content_generic(&chunk_requests, &mut chunk_keys, profile.as_deref_mut())
                     },
                 );
 
@@ -732,27 +701,27 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                 let rasterizer = &mut self.rasterizer;
                 let color_glyph_descriptors = &mut self.color_glyph_descriptors;
                 let alpha_glyph_descriptors = &mut self.alpha_glyph_descriptors;
-                let outcome = self
-                    .layout_cache
-                    .with_layout_with_fallback(&keys.primary, keys.fallback.as_ref(), |entry| {
-                        for &(key, _) in entry.distinct_glyphs() {
-                            if !seen_glyphs.insert(key) {
-                                continue;
+                let outcome =
+                    self.layout_cache
+                        .with_layout_with_fallback(&keys.primary, keys.fallback.as_ref(), |entry| {
+                            for &(key, _) in entry.distinct_glyphs() {
+                                if !seen_glyphs.insert(key) {
+                                    continue;
+                                }
+                                let Some((is_color, glyph_width, glyph_height)) =
+                                    rasterizer.cached_glyph_descriptor(key)
+                                else {
+                                    return None;
+                                };
+                                let descriptor = (key, glyph_width, glyph_height);
+                                if is_color {
+                                    color_glyph_descriptors.push(descriptor);
+                                } else {
+                                    alpha_glyph_descriptors.push(descriptor);
+                                }
                             }
-                            let Some((is_color, glyph_width, glyph_height)) =
-                                rasterizer.cached_glyph_descriptor(key)
-                            else {
-                                return None;
-                            };
-                            let descriptor = (key, glyph_width, glyph_height);
-                            if is_color {
-                                color_glyph_descriptors.push(descriptor);
-                            } else {
-                                alpha_glyph_descriptors.push(descriptor);
-                            }
-                        }
-                        Some(entry.remembered_paint(&variant, paint_epoch))
-                    });
+                            Some(entry.remembered_paint(&variant, paint_epoch))
+                        });
                 // A layout that is not resident, or a glyph that is not
                 // prepared, leaves the frame for the next one to prepare.
                 let Some(Some(remembered)) = outcome else {
@@ -775,20 +744,16 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                 return;
             }
             self.atlas.apply_batch_plan_generic(alpha_plan);
-            self.planned_alpha_descriptors
-                .clone_from(&self.alpha_glyph_descriptors);
+            self.planned_alpha_descriptors.clone_from(&self.alpha_glyph_descriptors);
             self.planned_alpha_atlas_generation = self.atlas.generation();
         }
         if color_needs_plan {
-            let color_plan = self
-                .color_atlas
-                .plan_batch_generic(&self.color_glyph_descriptors);
+            let color_plan = self.color_atlas.plan_batch_generic(&self.color_glyph_descriptors);
             if color_plan == BatchCapacityPlan::Reject {
                 return;
             }
             self.color_atlas.apply_batch_plan_generic(color_plan);
-            self.planned_color_descriptors
-                .clone_from(&self.color_glyph_descriptors);
+            self.planned_color_descriptors.clone_from(&self.color_glyph_descriptors);
             self.planned_color_atlas_generation = self.color_atlas.generation();
         }
 
@@ -814,11 +779,8 @@ impl<B: GpuBackend> TextPipelineV2<B> {
             ramped.instances.clear();
         }
         self.decoration_instances.clear();
-        self.decoration_instances.extend(
-            decorations
-                .iter()
-                .map(|decoration| decoration.to_instance()),
-        );
+        self.decoration_instances
+            .extend(decorations.iter().map(|decoration| decoration.to_instance()));
         self.request_ranges.clear();
         self.request_ranges.reserve(requests.len());
 
@@ -829,10 +791,7 @@ impl<B: GpuBackend> TextPipelineV2<B> {
             // `[start, len_after)` in each list.
             let alpha_start = self.instances.len() as u32;
             let color_start = self.color_instances.len() as u32;
-            let ramp_start = self
-                .ramped
-                .as_ref()
-                .map_or(0, |ramped| ramped.instances.len() as u32);
+            let ramp_start = self.ramped.as_ref().map_or(0, |ramped| ramped.instances.len() as u32);
 
             // Off-screen text draws nothing this frame. Its range stays empty
             // so the ranges still line up with `requests`, which is what lets
@@ -889,12 +848,8 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                     }
                     cached
                 } else {
-                    let paint_key = TextPaintCacheKey::new(
-                        &self.visible_span_keys[key_index],
-                        req,
-                        font_weight,
-                        italic,
-                    );
+                    let paint_key =
+                        TextPaintCacheKey::new(&self.visible_span_keys[key_index], req, font_weight, italic);
                     let cached = if let Some(cached) = self.paint_cache.get(&paint_key) {
                         if let Some(profile) = profile.as_deref_mut() {
                             profile.paint_cache_hits += 1;
@@ -952,15 +907,9 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                     ];
                     let next_cull_key = (position, paint_glyph.size);
                     if cull_key != Some(next_cull_key) {
-                        foreground_visible =
-                            glyph_intersects_clip(position, paint_glyph.size, req.clip_rect);
+                        foreground_visible = glyph_intersects_clip(position, paint_glyph.size, req.clip_rect);
                         shadow_visible = shadow.is_some_and(|shadow| {
-                            shadow_intersects_clip(
-                                position,
-                                paint_glyph.size,
-                                shadow,
-                                req.clip_rect,
-                            )
+                            shadow_intersects_clip(position, paint_glyph.size, shadow, req.clip_rect)
                         });
                         cull_key = Some(next_cull_key);
                     }
@@ -980,10 +929,7 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                         CachedPaintKind::Foreground => (color, span_coverage_exponent),
                     };
                     let instance = GlyphInstance {
-                        position: [
-                            position[0] + paint_glyph.offset[0],
-                            position[1] + paint_glyph.offset[1],
-                        ],
+                        position: [position[0] + paint_glyph.offset[0], position[1] + paint_glyph.offset[1]],
                         size: paint_glyph.size,
                         uv_rect: [
                             paint_glyph.region.x as f32,
@@ -1008,12 +954,8 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                             "a color glyph in text that carries an alpha ramp"
                         );
                         self.color_instances.push(instance);
-                    } else if let (Some(ramp), Some(ramped)) =
-                        (req.alpha_ramp, self.ramped.as_mut())
-                    {
-                        ramped
-                            .instances
-                            .push(RampedGlyphInstance::new(instance, ramp));
+                    } else if let (Some(ramp), Some(ramped)) = (req.alpha_ramp, self.ramped.as_mut()) {
+                        ramped.instances.push(RampedGlyphInstance::new(instance, ramp));
                     } else {
                         self.instances.push(instance);
                     }
@@ -1029,10 +971,7 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                 color_start,
                 color_end: self.color_instances.len() as u32,
                 ramp_start,
-                ramp_end: self
-                    .ramped
-                    .as_ref()
-                    .map_or(0, |ramped| ramped.instances.len() as u32),
+                ramp_end: self.ramped.as_ref().map_or(0, |ramped| ramped.instances.len() as u32),
             });
         }
 
@@ -1055,8 +994,7 @@ impl<B: GpuBackend> TextPipelineV2<B> {
         // Ramped glyphs are alpha glyphs: they read the same atlas.
         if let Some(ramped) = self.ramped.as_mut() {
             for instance in &mut ramped.instances {
-                instance.glyph.uv_rect =
-                    normalize_pixel_uv_rect(instance.glyph.uv_rect, aw, ah);
+                instance.glyph.uv_rect = normalize_pixel_uv_rect(instance.glyph.uv_rect, aw, ah);
             }
         }
 
@@ -1120,8 +1058,7 @@ impl<B: GpuBackend> TextPipelineV2<B> {
         }
 
         let previous_color_capacity = self.color_instance_policy.capacity();
-        self.color_instance_policy
-            .record_usage(self.color_instances.len());
+        self.color_instance_policy.record_usage(self.color_instances.len());
         if self.color_instance_policy.capacity() != previous_color_capacity {
             self.color_instance_buffer = backend.create_buffer(&crate::backend::BufferDescriptor {
                 label: Some("text color instance buffer".to_string()),
@@ -1154,16 +1091,14 @@ impl<B: GpuBackend> TextPipelineV2<B> {
         self.decoration_instance_policy
             .record_usage(self.decoration_instances.len());
         if self.decoration_instance_policy.capacity() != previous_decoration_capacity {
-            self.decoration_instance_buffer =
-                backend.create_buffer(&crate::backend::BufferDescriptor {
-                    label: Some("text decoration instance buffer".to_string()),
-                    size: (self.decoration_instance_policy.capacity()
-                        * size_of::<DecorationInstance>()) as u64,
-                    usage: vec![
-                        crate::backend::BufferUsage::Vertex,
-                        crate::backend::BufferUsage::CopyDst,
-                    ],
-                });
+            self.decoration_instance_buffer = backend.create_buffer(&crate::backend::BufferDescriptor {
+                label: Some("text decoration instance buffer".to_string()),
+                size: (self.decoration_instance_policy.capacity() * size_of::<DecorationInstance>()) as u64,
+                usage: vec![
+                    crate::backend::BufferUsage::Vertex,
+                    crate::backend::BufferUsage::CopyDst,
+                ],
+            });
             self.decoration_instance_upload.invalidate();
         }
 
@@ -1172,19 +1107,13 @@ impl<B: GpuBackend> TextPipelineV2<B> {
         // the common case, and it now costs no upload at all.
         self.instance_upload
             .upload(backend, &self.instance_buffer, &self.instances);
-        self.color_instance_upload.upload(
-            backend,
-            &self.color_instance_buffer,
-            &self.color_instances,
-        );
+        self.color_instance_upload
+            .upload(backend, &self.color_instance_buffer, &self.color_instances);
         if let Some(ramped) = self.ramped.as_mut() {
             ramped.upload.upload(backend, &ramped.buffer, &ramped.instances);
         }
-        self.decoration_instance_upload.upload(
-            backend,
-            &self.decoration_instance_buffer,
-            &self.decoration_instances,
-        );
+        self.decoration_instance_upload
+            .upload(backend, &self.decoration_instance_buffer, &self.decoration_instances);
         if let (Some(profile), Some(started)) = (profile.as_deref_mut(), instance_upload_started) {
             profile.instance_upload += started.elapsed();
         }
@@ -1248,10 +1177,15 @@ pub(super) fn span_layout_bounds(req: &TextDrawRequest) -> (f32, f32) {
 fn span_paint_style(request: &TextDrawRequest, span_index: usize) -> (u16, bool) {
     match request.spans.get(span_index) {
         Some(span) => (
-            span.font_weight.or(request.font_weight).unwrap_or(FontWeight::Normal.numeric()),
+            span.font_weight
+                .or(request.font_weight)
+                .unwrap_or(FontWeight::Normal.numeric()),
             span.italic.unwrap_or(request.italic),
         ),
-        None => (request.font_weight.unwrap_or(FontWeight::Normal.numeric()), request.italic),
+        None => (
+            request.font_weight.unwrap_or(FontWeight::Normal.numeric()),
+            request.italic,
+        ),
     }
 }
 

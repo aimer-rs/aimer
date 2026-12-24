@@ -212,16 +212,12 @@ pub(super) fn alpha_item_request(commands: &[DrawCommand]) -> Option<MaterialReq
             | DrawCommand::RestoreAlpha
             | DrawCommand::SetItalic { .. }
             | DrawCommand::SetTextLanguage { .. } => {}
-            DrawCommand::Custom {
-                pipeline_name,
-                data,
-            } if pipeline_name == crate::draw_cmd::FADE_MASK_PIPELINE_NAME => {
+            DrawCommand::Custom { pipeline_name, data }
+                if pipeline_name == crate::draw_cmd::FADE_MASK_PIPELINE_NAME =>
+            {
                 let _ = data;
             }
-            DrawCommand::Custom {
-                pipeline_name,
-                data,
-            } if pipeline_name == MATERIAL_PIPELINE_NAME => {
+            DrawCommand::Custom { pipeline_name, data } if pipeline_name == MATERIAL_PIPELINE_NAME => {
                 if request.is_some() {
                     return None;
                 }

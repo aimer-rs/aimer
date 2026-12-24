@@ -2,9 +2,9 @@
 //! packet carries.
 
 use crate::damage_region::{DamageRect, DamageSet};
-use crate::render_list::{DrawCommand as LegacyDrawCommand, DrawList as LegacyDrawList};
 use crate::draw_cmd::{DrawCommand as V2DrawCommand, Rect, RenderFrame, RenderItem, RenderOp};
 use crate::frame::{Frame, FramePacket, FrameRenderMetadata, RetainedRenderPlan, RetainedV2Item};
+use crate::render_list::{DrawCommand as LegacyDrawCommand, DrawList as LegacyDrawList};
 use crate::utilities::Mat3;
 
 /// Failures while building a retained render plan from a v2 render frame.
@@ -47,20 +47,12 @@ impl FramePacket {
         }
         let mut set = DamageSet::new(target_width, target_height);
         for (index, rect) in damage.iter().copied().enumerate() {
-            if let Ok(Some(rect)) =
-                logical_damage_to_device(rect, scale, target_width, target_height, index)
-            {
+            if let Ok(Some(rect)) = logical_damage_to_device(rect, scale, target_width, target_height, index) {
                 set.add(rect);
             }
         }
-        set.is_full().then(|| {
-            Rect::new(
-                0.0,
-                0.0,
-                target_width as f32 / scale,
-                target_height as f32 / scale,
-            )
-        })
+        set.is_full()
+            .then(|| Rect::new(0.0, 0.0, target_width as f32 / scale, target_height as f32 / scale))
     }
 }
 
@@ -76,8 +68,7 @@ impl FramePacket {
     ) -> Result<Self, V2FrameAdapterError> {
         let (width, height) = metadata.damage().target_size();
         let mut frame = Frame::new(LegacyDrawList::new(), width, height);
-        let (plan, damage) =
-            Self::prepare_v2_direct_render_plan(&render_frame, &metadata, &mut frame)?;
+        let (plan, damage) = Self::prepare_v2_direct_render_plan(&render_frame, &metadata, &mut frame)?;
         if width != 0 && height != 0 && !damage.is_full() {
             return Err(V2FrameAdapterError::FullRepaintRequiresCompleteV2Frame);
         }
@@ -102,8 +93,7 @@ impl FramePacket {
         frame: Frame,
     ) -> Result<Self, V2FrameAdapterError> {
         let mut frame = frame;
-        let (plan, damage) =
-            Self::prepare_v2_direct_render_plan(&render_frame, &metadata, &mut frame)?;
+        let (plan, damage) = Self::prepare_v2_direct_render_plan(&render_frame, &metadata, &mut frame)?;
         Ok(FramePacket::with_render_plan(
             frame,
             metadata.with_damage(damage),
@@ -181,9 +171,8 @@ impl FramePacket {
                     morph,
                     ..
                 } => {
-                    let device_bounds =
-                        logical_damage_to_device(*bounds, scale, width, height, operation_index)?
-                            .unwrap_or(DamageRect::new(0, 0, 0, 0));
+                    let device_bounds = logical_damage_to_device(*bounds, scale, width, height, operation_index)?
+                        .unwrap_or(DamageRect::new(0, 0, 0, 0));
                     opacity_groups.push((element.get(), device_bounds));
                     operations.push(RetainedRenderPlan::opacity_group_begin_operation(
                         element.get(),
@@ -196,19 +185,12 @@ impl FramePacket {
                 }
                 RenderOp::EndOpacityGroup { element } => {
                     let Some((group, bounds)) = opacity_groups.pop() else {
-                        return Err(V2FrameAdapterError::UnbalancedOpacityGroup {
-                            element: element.get(),
-                        });
+                        return Err(V2FrameAdapterError::UnbalancedOpacityGroup { element: element.get() });
                     };
                     if group != element.get() {
-                        return Err(V2FrameAdapterError::UnbalancedOpacityGroup {
-                            element: element.get(),
-                        });
+                        return Err(V2FrameAdapterError::UnbalancedOpacityGroup { element: element.get() });
                     }
-                    operations.push(RetainedRenderPlan::opacity_group_end_operation(
-                        element.get(),
-                        bounds,
-                    ));
+                    operations.push(RetainedRenderPlan::opacity_group_end_operation(element.get(), bounds));
                 }
             }
         }
@@ -225,12 +207,7 @@ impl FramePacket {
     }
 }
 
-fn item_device_bounds(
-    item: &RenderItem,
-    scale: f32,
-    target_width: u32,
-    target_height: u32,
-) -> Option<DamageRect> {
+fn item_device_bounds(item: &RenderItem, scale: f32, target_width: u32, target_height: u32) -> Option<DamageRect> {
     let mut bounds = item.bounds;
     if let Some(clip) = item.clip {
         let left = bounds.x.max(clip.x);
@@ -280,11 +257,7 @@ fn validate_frame_input(
             damage.add(rect);
         }
     }
-    if (metadata.damage().is_full() || damage.is_full())
-        && width != 0
-        && height != 0
-        && !has_full_target_damage
-    {
+    if (metadata.damage().is_full() || damage.is_full()) && width != 0 && height != 0 && !has_full_target_damage {
         return Err(V2FrameAdapterError::FullRepaintRequiresCompleteV2Frame);
     }
 
@@ -299,22 +272,16 @@ fn validate_frame_input(
                 ..
             } => {
                 if !valid_rect(*bounds) || clip.is_some_and(|clip| !valid_rect(clip)) {
-                    return Err(V2FrameAdapterError::InvalidRenderItemGeometry {
-                        element: element.get(),
-                    });
+                    return Err(V2FrameAdapterError::InvalidRenderItemGeometry { element: element.get() });
                 }
                 if !opacity.is_finite() || !(0.0..=1.0).contains(opacity) {
-                    return Err(V2FrameAdapterError::InvalidOpacity {
-                        element: element.get(),
-                    });
+                    return Err(V2FrameAdapterError::InvalidOpacity { element: element.get() });
                 }
                 opacity_stack.push(element.get());
             }
             RenderOp::EndOpacityGroup { element } => {
                 if opacity_stack.pop() != Some(element.get()) {
-                    return Err(V2FrameAdapterError::UnbalancedOpacityGroup {
-                        element: element.get(),
-                    });
+                    return Err(V2FrameAdapterError::UnbalancedOpacityGroup { element: element.get() });
                 }
             }
             RenderOp::Draw(item) => validate_item(item)?,
@@ -341,12 +308,7 @@ fn validate_item(item: &RenderItem) -> Result<(), V2FrameAdapterError> {
         return Err(V2FrameAdapterError::InvalidOpacity { element });
     }
     if let Some(clip) = item.clip {
-        let local_clip = Rect::new(
-            clip.x - item.origin.0,
-            clip.y - item.origin.1,
-            clip.width,
-            clip.height,
-        );
+        let local_clip = Rect::new(clip.x - item.origin.0, clip.y - item.origin.1, clip.width, clip.height);
         if !valid_rect(local_clip) {
             return Err(V2FrameAdapterError::InvalidRenderItemGeometry { element });
         }
@@ -378,9 +340,7 @@ fn logical_damage_to_device(
     let target_right = f64::from(target_width);
     let target_bottom = f64::from(target_height);
     let left = (f64::from(rect.x) * scale).floor().clamp(0.0, target_right);
-    let top = (f64::from(rect.y) * scale)
-        .floor()
-        .clamp(0.0, target_bottom);
+    let top = (f64::from(rect.y) * scale).floor().clamp(0.0, target_bottom);
     let right = ((f64::from(rect.x) + f64::from(rect.width)) * scale)
         .ceil()
         .clamp(0.0, target_right);
@@ -393,12 +353,7 @@ fn logical_damage_to_device(
 
     let x = left as u32;
     let y = top as u32;
-    Ok(Some(DamageRect::new(
-        x,
-        y,
-        (right as u32) - x,
-        (bottom as u32) - y,
-    )))
+    Ok(Some(DamageRect::new(x, y, (right as u32) - x, (bottom as u32) - y)))
 }
 
 fn valid_rect(rect: Rect) -> bool {
@@ -493,8 +448,9 @@ fn node_text_scale(transform: &Mat3) -> f32 {
     let x = transform.cols[0][0].hypot(transform.cols[0][1]);
     let y = transform.cols[1][0].hypot(transform.cols[1][1]);
     let scale = (x * y).sqrt();
-    if scale.is_finite() && scale > 0.0 && transform.cols[0][0] * transform.cols[1][1]
-        - transform.cols[0][1] * transform.cols[1][0] > 0.0
+    if scale.is_finite()
+        && scale > 0.0
+        && transform.cols[0][0] * transform.cols[1][1] - transform.cols[0][1] * transform.cols[1][0] > 0.0
     {
         scale
     } else {
@@ -589,9 +545,7 @@ fn lower_command(command: V2DrawCommand, origin: Mat3, scale: f32) -> LegacyDraw
             thickness,
             period,
         },
-        V2DrawCommand::DrawImage { rect, texture_id } => {
-            LegacyDrawCommand::DrawImage { rect, texture_id }
-        }
+        V2DrawCommand::DrawImage { rect, texture_id } => LegacyDrawCommand::DrawImage { rect, texture_id },
         V2DrawCommand::DrawImageWithResource { rect, resource } => {
             LegacyDrawCommand::DrawImageWithResource { rect, resource }
         }
@@ -607,10 +561,7 @@ fn lower_command(command: V2DrawCommand, origin: Mat3, scale: f32) -> LegacyDraw
             destination,
             overrides,
         },
-        V2DrawCommand::DrawCustom {
-            pipeline_name,
-            data,
-        } => LegacyDrawCommand::Custom {
+        V2DrawCommand::DrawCustom { pipeline_name, data } => LegacyDrawCommand::Custom {
             pipeline_name: pipeline_name.to_string(),
             data: Box::new(data.to_vec()),
         },
@@ -629,13 +580,7 @@ fn lower_command(command: V2DrawCommand, origin: Mat3, scale: f32) -> LegacyDraw
             inset,
             side_params,
         },
-        V2DrawCommand::PushClip {
-            rect,
-            border_radius,
-        } => LegacyDrawCommand::PushClip {
-            rect,
-            border_radius,
-        },
+        V2DrawCommand::PushClip { rect, border_radius } => LegacyDrawCommand::PushClip { rect, border_radius },
         V2DrawCommand::PopClip => LegacyDrawCommand::PopClip,
         V2DrawCommand::PushTransform { matrix } => LegacyDrawCommand::PushTransform {
             matrix: origin.mul(&matrix),
@@ -644,9 +589,7 @@ fn lower_command(command: V2DrawCommand, origin: Mat3, scale: f32) -> LegacyDraw
         V2DrawCommand::SetAlpha { alpha } => LegacyDrawCommand::SetAlpha { alpha },
         V2DrawCommand::RestoreAlpha => LegacyDrawCommand::RestoreAlpha,
         V2DrawCommand::SetItalic { italic } => LegacyDrawCommand::SetItalic { italic },
-        V2DrawCommand::SetTextLanguage { language } => {
-            LegacyDrawCommand::SetTextLanguage { language }
-        }
+        V2DrawCommand::SetTextLanguage { language } => LegacyDrawCommand::SetTextLanguage { language },
         V2DrawCommand::SetTransform { matrix } => LegacyDrawCommand::SetTransform {
             matrix: origin.mul(&matrix),
         },
@@ -654,9 +597,9 @@ fn lower_command(command: V2DrawCommand, origin: Mat3, scale: f32) -> LegacyDraw
 }
 
 #[cfg(test)]
-mod rounded_clip_tests;
-#[cfg(test)]
 mod external_texture_tests;
+#[cfg(test)]
+mod rounded_clip_tests;
 
 #[cfg(test)]
 mod text_scale_tests;
@@ -666,22 +609,16 @@ mod tests {
     use std::sync::Arc;
 
     use crate::damage_region::{DamageRect, DamageSet};
+    use crate::draw_cmd::{DrawCommand, Rect, RenderFrame, RenderOp, RenderPaintSource, RenderTree};
+    use crate::frame::{Frame, FramePacket, FrameRenderMetadata, RetainedRenderOperationKind, RetainedV2Item};
     use crate::render_list::{DrawCommand as LegacyDrawCommand, DrawList as LegacyDrawList};
-    use crate::draw_cmd::{
-        DrawCommand, Rect, RenderFrame, RenderOp, RenderPaintSource, RenderTree,
-    };
-    use crate::frame::{
-        Frame, FramePacket, FrameRenderMetadata, RetainedRenderOperationKind, RetainedV2Item,
-    };
     use crate::utilities::{Color, Mat3};
 
     #[test]
     fn direct_packet_keeps_local_lists_in_tree_order_without_a_flat_command_buffer() {
         let tree = RenderTree::new();
         let root = tree.add_root(Rect::new(0.0, 0.0, 64.0, 64.0)).unwrap();
-        let child = tree
-            .add_child(root, Rect::new(16.0, 16.0, 32.0, 32.0))
-            .unwrap();
+        let child = tree.add_child(root, Rect::new(16.0, 16.0, 32.0, 32.0)).unwrap();
         record_fill(&tree, root, Color::rgba8(220, 20, 20, 255));
         record_fill(&tree, child, Color::rgba8(20, 220, 20, 255));
 
@@ -717,11 +654,8 @@ mod tests {
     fn lowers_local_paint_and_rounds_damage_outward() {
         let tree = RenderTree::new();
         let root = tree.add_root(Rect::new(5.0, 6.0, 80.0, 70.0)).unwrap();
-        let child = tree
-            .add_child(root, Rect::new(10.0, 20.0, 30.0, 24.0))
-            .unwrap();
-        tree.set_clip(root, Some(Rect::new(0.0, 0.0, 70.0, 50.0)))
-            .unwrap();
+        let child = tree.add_child(root, Rect::new(10.0, 20.0, 30.0, 24.0)).unwrap();
+        tree.set_clip(root, Some(Rect::new(0.0, 0.0, 70.0, 50.0))).unwrap();
         let commands = vec![
             DrawCommand::SetTransform {
                 matrix: crate::utilities::Mat3::translate(2.0, 3.0),
@@ -770,10 +704,7 @@ mod tests {
         .unwrap();
 
         assert_eq!((packet.frame().width, packet.frame().height), (128, 128));
-        assert_eq!(
-            packet.metadata().damage().regions(),
-            &[DamageRect::new(3, 4, 7, 9)]
-        );
+        assert_eq!(packet.metadata().damage().regions(), &[DamageRect::new(3, 4, 7, 9)]);
         assert_eq!(packet.metadata().surface_identity(), 7);
 
         // The plan keeps each local list as recorded; lowering is what the
@@ -793,9 +724,7 @@ mod tests {
         let transform = commands
             .iter()
             .find_map(|command| match command {
-                LegacyDrawCommand::SetTransform { matrix }
-                    if matrix.transform_point(0.0, 0.0) == (22.5, 39.0) =>
-                {
+                LegacyDrawCommand::SetTransform { matrix } if matrix.transform_point(0.0, 0.0) == (22.5, 39.0) => {
                     Some(matrix)
                 }
                 _ => None,
@@ -837,10 +766,8 @@ mod tests {
     fn retained_commands_apply_node_transform_and_final_clip() {
         let tree = RenderTree::new();
         let root = tree.add_root(Rect::new(0.0, 0.0, 100.0, 100.0)).unwrap();
-        tree.set_paint_source(root, RenderPaintSource::LocalV2)
-            .unwrap();
-        tree.set_clip(root, Some(Rect::new(0.0, 0.0, 40.0, 40.0)))
-            .unwrap();
+        tree.set_paint_source(root, RenderPaintSource::LocalV2).unwrap();
+        tree.set_clip(root, Some(Rect::new(0.0, 0.0, 40.0, 40.0))).unwrap();
         record_fill(&tree, root, Color::rgba8(20, 40, 60, 255));
         let node_transform = Mat3::translate(50.0, 50.0)
             .mul(&Mat3::scale(0.5, 0.5))
@@ -884,9 +811,7 @@ mod tests {
     fn complete_packet_keeps_clean_nodes_for_target_recreation() {
         let tree = RenderTree::new();
         let root = tree.add_root(Rect::new(0.0, 0.0, 64.0, 64.0)).unwrap();
-        let child = tree
-            .add_child(root, Rect::new(16.0, 16.0, 32.0, 32.0))
-            .unwrap();
+        let child = tree.add_child(root, Rect::new(16.0, 16.0, 32.0, 32.0)).unwrap();
         record_fill(&tree, root, Color::rgba8(220, 20, 20, 255));
         record_fill(&tree, child, Color::rgba8(20, 20, 220, 255));
         // The whole target is dirty, so the plan holds the complete tree.
@@ -910,22 +835,18 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(left.len(), 1);
         assert_eq!(child_damage.len(), 2);
-        assert!(left.iter().all(|operation| matches!(
-            operation.kind,
-            crate::frame::RetainedRenderOperationKind::LocalV2(_)
-        )));
+        assert!(
+            left.iter()
+                .all(|operation| matches!(operation.kind, crate::frame::RetainedRenderOperationKind::LocalV2(_)))
+        );
     }
 
     #[test]
     fn direct_packet_preserves_opacity_group_boundaries() {
         let tree = RenderTree::new();
         let root = tree.add_root(Rect::new(0.0, 0.0, 64.0, 64.0)).unwrap();
-        let first = tree
-            .add_child(root, Rect::new(8.0, 8.0, 40.0, 40.0))
-            .unwrap();
-        let second = tree
-            .add_child(root, Rect::new(24.0, 24.0, 32.0, 32.0))
-            .unwrap();
+        let first = tree.add_child(root, Rect::new(8.0, 8.0, 40.0, 40.0)).unwrap();
+        let second = tree.add_child(root, Rect::new(24.0, 24.0, 32.0, 32.0)).unwrap();
         tree.set_opacity(root, 0.5).unwrap();
         record_fill(&tree, root, Color::rgba8(220, 20, 20, 255));
         record_fill(&tree, first, Color::rgba8(20, 220, 20, 255));
@@ -943,30 +864,22 @@ mod tests {
         let plan = packet.render_plan().unwrap();
         assert!(plan.is_complete());
         assert_eq!(
-            plan.operations_for_region(DamageRect::new(0, 0, 64, 64))
-                .count(),
+            plan.operations_for_region(DamageRect::new(0, 0, 64, 64)).count(),
             5,
             "group begin/end enclose the three overlapping local lists"
         );
         assert_eq!(
-            plan.operations_for_region(DamageRect::new(40, 40, 1, 1))
-                .count(),
+            plan.operations_for_region(DamageRect::new(40, 40, 1, 1)).count(),
             5,
             "partial overlap damage replays the group and every intersecting item"
         );
         assert_eq!(
-            plan.operations_for_region(DamageRect::new(60, 60, 1, 1))
-                .count(),
+            plan.operations_for_region(DamageRect::new(60, 60, 1, 1)).count(),
             3,
             "group damage outside the children only replays the parent list"
         );
-        let revisions = [root, first, second].map(|node| {
-            packet
-                .render_plan()
-                .unwrap()
-                .local_v2_revision(node)
-                .unwrap()
-        });
+        let revisions =
+            [root, first, second].map(|node| packet.render_plan().unwrap().local_v2_revision(node).unwrap());
         let _ = tree.take_damage();
         tree.set_opacity(root, 0.25).unwrap();
         let update_damage = tree.take_damage();
@@ -981,10 +894,7 @@ mod tests {
         .unwrap();
         for (node, revision) in [root, first, second].into_iter().zip(revisions) {
             assert_eq!(
-                updated_packet
-                    .render_plan()
-                    .unwrap()
-                    .local_v2_revision(node),
+                updated_packet.render_plan().unwrap().local_v2_revision(node),
                 Some(revision),
                 "opacity updates do not rerecord local commands"
             );
@@ -1028,9 +938,7 @@ mod tests {
     fn direct_packet_rejects_malformed_opacity_groups() {
         let tree = RenderTree::new();
         let root = tree.add_root(Rect::new(0.0, 0.0, 64.0, 64.0)).unwrap();
-        let child = tree
-            .add_child(root, Rect::new(8.0, 8.0, 32.0, 32.0))
-            .unwrap();
+        let child = tree.add_child(root, Rect::new(8.0, 8.0, 32.0, 32.0)).unwrap();
         tree.set_opacity(root, 0.5).unwrap();
         record_fill(&tree, root, Color::rgba8(220, 20, 20, 255));
         record_fill(&tree, child, Color::rgba8(20, 20, 220, 255));
@@ -1138,27 +1046,18 @@ mod tests {
         );
 
         let small = [Rect::new(0.0, 0.0, 4.0, 4.0)];
-        assert_eq!(
-            FramePacket::full_target_if_damage_promotes(&small, 1.0, 10, 10),
-            None
-        );
+        assert_eq!(FramePacket::full_target_if_damage_promotes(&small, 1.0, 10, 10), None);
         let scaled = FramePacket::full_target_if_damage_promotes(&large, 2.0, 20, 20)
             .expect("the same fraction promotes on a scaled target");
         assert_eq!(scaled, Rect::new(0.0, 0.0, 10.0, 10.0));
-        assert_eq!(
-            FramePacket::full_target_if_damage_promotes(&large, 0.0, 10, 10),
-            None
-        );
+        assert_eq!(FramePacket::full_target_if_damage_promotes(&large, 0.0, 10, 10), None);
     }
 
     #[test]
     fn empty_or_off_target_damage_does_not_expand_the_packet_damage() {
         let packet = FramePacket::from_v2_direct_with_frame(
             RenderFrame {
-                damage: vec![
-                    Rect::new(-5.0, -5.0, 0.0, 2.0),
-                    Rect::new(20.0, 20.0, 2.0, 2.0),
-                ],
+                damage: vec![Rect::new(-5.0, -5.0, 0.0, 2.0), Rect::new(20.0, 20.0, 2.0, 2.0)],
                 operations: Vec::new(),
             },
             FrameRenderMetadata::new(1.0, 0, 0, 0, 0, DamageSet::new(10, 10)),
@@ -1180,26 +1079,15 @@ mod tests {
             Mat3::identity(),
             1.0,
         );
-        let LegacyDrawCommand::Custom {
-            pipeline_name,
-            data,
-        } = lowered
-        else {
+        let LegacyDrawCommand::Custom { pipeline_name, data } = lowered else {
             panic!("a retained custom request lowers to a legacy custom command");
         };
 
         assert_eq!(pipeline_name, "test.pipeline");
-        assert_eq!(
-            data.downcast_ref::<Vec<u8>>().unwrap().as_slice(),
-            payload.as_ref()
-        );
+        assert_eq!(data.downcast_ref::<Vec<u8>>().unwrap().as_slice(), payload.as_ref());
     }
 
-    fn record_commands(
-        tree: &RenderTree,
-        node: crate::draw_cmd::RenderNodeId,
-        commands: Vec<DrawCommand>,
-    ) {
+    fn record_commands(tree: &RenderTree, node: crate::draw_cmd::RenderNodeId, commands: Vec<DrawCommand>) {
         tree.context(node)
             .unwrap()
             .begin_recording()
@@ -1243,23 +1131,14 @@ mod tests {
     fn textures_drawn_directly_by_planned_items_are_referenced_by_the_frame() {
         let tree = RenderTree::new();
         let root = tree.add_root(Rect::new(0.0, 0.0, 64.0, 64.0)).unwrap();
-        let child = tree
-            .add_child(root, Rect::new(0.0, 0.0, 32.0, 32.0))
-            .unwrap();
+        let child = tree.add_child(root, Rect::new(0.0, 0.0, 32.0, 32.0)).unwrap();
         record_commands(&tree, root, vec![image(5), image(5)]);
-        record_commands(
-            &tree,
-            child,
-            vec![fill(Color::rgba8(1, 2, 3, 255)), image(9)],
-        );
+        record_commands(&tree, child, vec![fill(Color::rgba8(1, 2, 3, 255)), image(9)]);
 
         let packet = packet_for(&tree);
 
         // Repeats collapse: the frame references a texture once.
-        assert_eq!(
-            packet.frame().draw_list.referenced_texture_ids(),
-            vec![5, 9]
-        );
+        assert_eq!(packet.frame().draw_list.referenced_texture_ids(), vec![5, 9]);
     }
 
     #[test]
@@ -1268,13 +1147,7 @@ mod tests {
         let root = tree.add_root(Rect::new(0.0, 0.0, 64.0, 64.0)).unwrap();
         record_commands(&tree, root, vec![fill(Color::rgba8(1, 2, 3, 255))]);
 
-        assert!(
-            packet_for(&tree)
-                .frame()
-                .draw_list
-                .referenced_texture_ids()
-                .is_empty()
-        );
+        assert!(packet_for(&tree).frame().draw_list.referenced_texture_ids().is_empty());
     }
 
     #[test]
@@ -1282,25 +1155,13 @@ mod tests {
         let tree = RenderTree::new();
         let root = tree.add_root(Rect::new(0.0, 0.0, 64.0, 64.0)).unwrap();
         record_commands(&tree, root, vec![image(5), image(6)]);
-        assert_eq!(
-            packet_for(&tree).frame().draw_list.referenced_texture_ids(),
-            vec![5, 6]
-        );
+        assert_eq!(packet_for(&tree).frame().draw_list.referenced_texture_ids(), vec![5, 6]);
 
         record_commands(&tree, root, vec![image(6), image(7)]);
-        assert_eq!(
-            packet_for(&tree).frame().draw_list.referenced_texture_ids(),
-            vec![6, 7]
-        );
+        assert_eq!(packet_for(&tree).frame().draw_list.referenced_texture_ids(), vec![6, 7]);
 
         record_commands(&tree, root, vec![fill(Color::rgba8(9, 9, 9, 255))]);
-        assert!(
-            packet_for(&tree)
-                .frame()
-                .draw_list
-                .referenced_texture_ids()
-                .is_empty()
-        );
+        assert!(packet_for(&tree).frame().draw_list.referenced_texture_ids().is_empty());
     }
 
     fn record_fill(tree: &RenderTree, node: crate::draw_cmd::RenderNodeId, color: Color) {

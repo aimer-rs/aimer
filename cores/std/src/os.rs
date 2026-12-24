@@ -48,10 +48,7 @@ const fn current_platform() -> Os {
 
 impl Os {
     pub const fn is_ios_family(&self) -> bool {
-        matches!(
-            self,
-            Os::IOS(IOSVariant::IPhone) | Os::IOS(IOSVariant::IPad)
-        )
+        matches!(self, Os::IOS(IOSVariant::IPhone) | Os::IOS(IOSVariant::IPad))
     }
 }
 

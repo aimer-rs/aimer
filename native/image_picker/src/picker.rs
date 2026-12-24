@@ -155,7 +155,11 @@ mod tests {
 
     #[test]
     fn the_file_picker_carries_media_filters_and_selection() {
-        let request = ImagePicker::new().media(MediaKind::ImagesAndVideos).multiple(true).limit(5).file_picker();
+        let request = ImagePicker::new()
+            .media(MediaKind::ImagesAndVideos)
+            .multiple(true)
+            .limit(5)
+            .file_picker();
         let names: Vec<_> = request.filter_list().iter().map(|filter| filter.name()).collect();
         assert_eq!(names, ["Images", "Videos"]);
         assert_eq!(request.max_selection(), Some(5));

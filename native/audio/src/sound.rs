@@ -62,10 +62,7 @@ impl Sound {
     /// Starts one more instance. Called while the file is still loading, it
     /// plays once on arrival. Does nothing before a load or after a failure.
     pub fn play(&self) {
-        if matches!(
-            self.handle.shared.lock().phase,
-            Phase::Idle | Phase::Failed
-        ) {
+        if matches!(self.handle.shared.lock().phase, Phase::Idle | Phase::Failed) {
             return;
         }
         self.handle.send(|id| Command::Play { id });

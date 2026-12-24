@@ -122,7 +122,12 @@ pub fn scroll_anchor_frame<R>(
     });
     let pop = Pop;
     let result = layout();
-    let report = ANCHORS.with(|anchors| anchors.borrow().last().map_or(AnchorReport::default(), |anchor| anchor.report));
+    let report = ANCHORS.with(|anchors| {
+        anchors
+            .borrow()
+            .last()
+            .map_or(AnchorReport::default(), |anchor| anchor.report)
+    });
     drop(pop);
     (result, report)
 }

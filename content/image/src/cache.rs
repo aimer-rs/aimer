@@ -265,12 +265,7 @@ impl Store {
     /// Pins an entry for `source` detailed enough for `target`, starting a
     /// load when there is none. The caller owns one pin on the returned key
     /// and gives it back with [`Store::release`].
-    pub(crate) fn acquire(
-        &mut self,
-        source: &ImageSource,
-        target: Target,
-        ctx: &BuildContext,
-    ) -> SlotKey {
+    pub(crate) fn acquire(&mut self, source: &ImageSource, target: Target, ctx: &BuildContext) -> SlotKey {
         self.acquire_with(source, target, |key| load::start(key, source, target, ctx))
     }
 
@@ -312,10 +307,7 @@ impl Store {
         let mut cursor = self.heads.get(&source.key()).copied();
         let mut loading = None;
         while let Some(key) = cursor {
-            let entry = self
-                .entries
-                .get(key)
-                .expect("a variant chain only links live entries");
+            let entry = self.entries.get(key).expect("a variant chain only links live entries");
             if entry.source == *source && entry.serves(target) {
                 match entry.state {
                     EntryState::Loading => loading = loading.or(Some(key)),
@@ -338,10 +330,7 @@ impl Store {
         let mut best: Option<(SlotKey, u64)> = None;
         let mut cursor = self.heads.get(&source.key()).copied();
         while let Some(key) = cursor {
-            let entry = self
-                .entries
-                .get(key)
-                .expect("a variant chain only links live entries");
+            let entry = self.entries.get(key).expect("a variant chain only links live entries");
             if entry.source == *source {
                 // A failure ranks below every decode.
                 let detail = match &entry.state {
@@ -524,10 +513,7 @@ impl Store {
         let mut cursor = self.heads.get(&source.key()).copied();
         let mut matching = Vec::new();
         while let Some(key) = cursor {
-            let entry = self
-                .entries
-                .get(key)
-                .expect("a variant chain only links live entries");
+            let entry = self.entries.get(key).expect("a variant chain only links live entries");
             if entry.source == *source {
                 matching.push(key);
             }

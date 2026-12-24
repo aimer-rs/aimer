@@ -26,9 +26,7 @@ use std::time::Duration;
 use aimer_attribute::Bounds;
 use aimer_element::base::BuildContext;
 use aimer_element::event_tree_bench::BenchEventTree;
-use aimer_element::{
-    Drawable, Element, ElementId, EventElement, LayoutElement, Rebuildable, VisitorElement,
-};
+use aimer_element::{Drawable, Element, ElementId, EventElement, LayoutElement, Rebuildable, VisitorElement};
 use criterion::{BatchSize, BenchmarkId, Criterion, criterion_group, criterion_main};
 use hashbrown::HashMap;
 
@@ -104,9 +102,7 @@ fn hit_test(c: &mut Criterion) {
         let branch = count / 2..count / 2 + 32;
         let (branch_x, branch_y) = center(count / 2 + 16);
         group.bench_with_input(BenchmarkId::new("branch_of_32", count), &tree, |b, tree| {
-            b.iter(|| {
-                tree.topmost_hit(branch.clone(), black_box(branch_x), black_box(branch_y))
-            })
+            b.iter(|| tree.topmost_hit(branch.clone(), black_box(branch_x), black_box(branch_y)))
         });
     }
 
@@ -130,8 +126,7 @@ fn bounds_refresh(c: &mut Criterion) {
     for count in SIZES {
         let ids = ids(count);
         let columns = columns_for(count);
-        let by_element: HashMap<ElementId, usize> =
-            ids.iter().enumerate().map(|(index, id)| (*id, index)).collect();
+        let by_element: HashMap<ElementId, usize> = ids.iter().enumerate().map(|(index, id)| (*id, index)).collect();
 
         group.bench_function(BenchmarkId::new("target_order", count), |b| {
             let mut tree = grid_tree(&ids);

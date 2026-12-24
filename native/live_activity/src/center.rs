@@ -80,7 +80,11 @@ impl LiveActivitiesBuilder {
     /// system refuses.
     pub fn build(self) -> Result<LiveActivities, LiveActivityError> {
         let (backend, presentation) = backend::create(self.tray_icon)?;
-        Ok(LiveActivities { backend, presentation, _not_send: PhantomData })
+        Ok(LiveActivities {
+            backend,
+            presentation,
+            _not_send: PhantomData,
+        })
     }
 }
 
@@ -152,6 +156,8 @@ impl LiveActivities {
 
 impl fmt::Debug for LiveActivities {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("LiveActivities").field("presentation", &self.presentation).finish_non_exhaustive()
+        f.debug_struct("LiveActivities")
+            .field("presentation", &self.presentation)
+            .finish_non_exhaustive()
     }
 }

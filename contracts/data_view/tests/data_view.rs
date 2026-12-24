@@ -1,7 +1,6 @@
 use aimer_data_view::{
-    ChildLoadState, CollectionItem, CollectionSlot, ColumnWidth, DataColumn, DataTable,
-    SelectionMode, SortDirection, SortState, TableRow, TreeKey, TreeKeyResult, TreeNodeSpec,
-    TreeView, WindowSpec,
+    ChildLoadState, CollectionItem, CollectionSlot, ColumnWidth, DataColumn, DataTable, SelectionMode, SortDirection,
+    SortState, TableRow, TreeKey, TreeKeyResult, TreeNodeSpec, TreeView, WindowSpec,
 };
 
 fn item(id: u64, value: &'static str) -> CollectionItem<u64, &'static str> {
@@ -21,10 +20,7 @@ fn keyed_collection_retains_state_across_reorder_and_drops_removed_keys() {
         .replace_items([item(3, "three"), item(4, "four"), item(2, "two")])
         .unwrap();
 
-    assert_eq!(
-        collection.keys().copied().collect::<Vec<_>>(),
-        vec![3, 4, 2]
-    );
+    assert_eq!(collection.keys().copied().collect::<Vec<_>>(), vec![3, 4, 2]);
     assert_eq!(collection.state(&2), Some(&"focused"));
     assert_eq!(collection.state(&3), Some(&"expanded"));
     assert_eq!(collection.state(&1), None);
@@ -34,9 +30,7 @@ fn keyed_collection_retains_state_across_reorder_and_drops_removed_keys() {
 #[test]
 fn collection_rejects_duplicate_keys_without_partial_update() {
     let mut collection = aimer_data_view::CollectionModel::<u64, &'static str>::new();
-    collection
-        .set_items([item(1, "one"), item(2, "two")])
-        .unwrap();
+    collection.set_items([item(1, "one"), item(2, "two")]).unwrap();
 
     assert!(
         collection
@@ -56,15 +50,9 @@ fn collection_slots_cover_empty_loading_error_and_bounded_windows() {
         .unwrap();
     let mut collection = aimer_data_view::CollectionModel::<u64, u64>::new();
 
-    assert!(matches!(
-        collection.slot(&spec).unwrap(),
-        CollectionSlot::Empty
-    ));
+    assert!(matches!(collection.slot(&spec).unwrap(), CollectionSlot::Empty));
     collection.begin_loading();
-    assert!(matches!(
-        collection.slot(&spec).unwrap(),
-        CollectionSlot::Loading
-    ));
+    assert!(matches!(collection.slot(&spec).unwrap(), CollectionSlot::Loading));
     collection.fail("network unavailable");
     match collection.slot(&spec).unwrap() {
         CollectionSlot::Error(message) => assert_eq!(message, "network unavailable"),
@@ -196,10 +184,7 @@ fn data_table_sorts_filters_selects_and_windows_rows_by_key() {
     assert!(table.is_selected(&1));
     assert!(!table.is_selected(&3));
 
-    let window = WindowSpec::new(20.0, 20.0, 20.0)
-        .unwrap()
-        .with_max_items(2)
-        .unwrap();
+    let window = WindowSpec::new(20.0, 20.0, 20.0).unwrap().with_max_items(2).unwrap();
     assert!(table.visible_keys_in_window(&window).unwrap().len() <= 2);
 }
 
@@ -247,10 +232,7 @@ fn tree_view_expands_traverses_loads_children_and_rejects_cycles() {
 
     tree.set_expanded(1, true).unwrap();
     tree.focus(1).unwrap();
-    assert_eq!(
-        tree.handle_key(TreeKey::ArrowDown).unwrap(),
-        TreeKeyResult::Focused(2)
-    );
+    assert_eq!(tree.handle_key(TreeKey::ArrowDown).unwrap(), TreeKeyResult::Focused(2));
     assert_eq!(
         tree.handle_key(TreeKey::ArrowRight).unwrap(),
         TreeKeyResult::RequestChildren(2)
@@ -277,22 +259,10 @@ fn tree_keyboard_left_home_end_and_activation_are_deterministic() {
     tree.set_expanded(2, true).unwrap();
     tree.focus(3).unwrap();
 
-    assert_eq!(
-        tree.handle_key(TreeKey::ArrowLeft).unwrap(),
-        TreeKeyResult::Focused(2)
-    );
-    assert_eq!(
-        tree.handle_key(TreeKey::Home).unwrap(),
-        TreeKeyResult::Focused(1)
-    );
-    assert_eq!(
-        tree.handle_key(TreeKey::End).unwrap(),
-        TreeKeyResult::Focused(3)
-    );
-    assert_eq!(
-        tree.handle_key(TreeKey::Enter).unwrap(),
-        TreeKeyResult::Activated(3)
-    );
+    assert_eq!(tree.handle_key(TreeKey::ArrowLeft).unwrap(), TreeKeyResult::Focused(2));
+    assert_eq!(tree.handle_key(TreeKey::Home).unwrap(), TreeKeyResult::Focused(1));
+    assert_eq!(tree.handle_key(TreeKey::End).unwrap(), TreeKeyResult::Focused(3));
+    assert_eq!(tree.handle_key(TreeKey::Enter).unwrap(), TreeKeyResult::Activated(3));
 }
 
 #[test]
@@ -302,11 +272,7 @@ fn sort_comparators_have_a_stable_original_order_for_equal_values() {
         .sortable_by(|left: &i32, right: &i32| left.cmp(right))])
     .unwrap();
     table
-        .set_rows([
-            TableRow::new(10, 2),
-            TableRow::new(20, 1),
-            TableRow::new(30, 2),
-        ])
+        .set_rows([TableRow::new(10, 2), TableRow::new(20, 1), TableRow::new(30, 2)])
         .unwrap();
     table
         .set_sort(Some(SortState::new("value", SortDirection::Ascending)))

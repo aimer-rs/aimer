@@ -69,9 +69,9 @@ impl FromStr for SvgPreserveAspectRatio {
         // root document has no later resource to defer to, so it does not
         // alter the local fit policy.
         if token == "defer" {
-            token = tokens.next().ok_or_else(|| {
-                SvgFitError::InvalidPreserveAspectRatio("alignment is missing".to_owned())
-            })?;
+            token = tokens
+                .next()
+                .ok_or_else(|| SvgFitError::InvalidPreserveAspectRatio("alignment is missing".to_owned()))?;
         }
 
         let align = match token {
@@ -103,9 +103,7 @@ impl FromStr for SvgPreserveAspectRatio {
             }
         };
         if tokens.next().is_some() {
-            return Err(SvgFitError::InvalidPreserveAspectRatio(
-                "too many tokens".to_owned(),
-            ));
+            return Err(SvgFitError::InvalidPreserveAspectRatio("too many tokens".to_owned()));
         }
 
         Ok(Self { align, mode })
@@ -149,12 +147,7 @@ impl SvgViewBox {
         if width <= 0.0 || height <= 0.0 {
             return Err(SvgFitError::NonPositive("viewBox width and height"));
         }
-        Ok(Self {
-            x,
-            y,
-            width,
-            height,
-        })
+        Ok(Self { x, y, width, height })
     }
 
     /// Maps this view box into a finite positive destination rectangle.
@@ -175,11 +168,7 @@ impl SvgViewBox {
         let sy = destination_height / self.height;
         let (sx, sy, extra_x, extra_y) = match policy {
             SvgFitPolicy::Stretch => (sx, sy, 0.0, 0.0),
-            SvgFitPolicy::PreserveAspectRatio(preserve)
-                if preserve.align == SvgAspectAlign::None =>
-            {
-                (sx, sy, 0.0, 0.0)
-            }
+            SvgFitPolicy::PreserveAspectRatio(preserve) if preserve.align == SvgAspectAlign::None => (sx, sy, 0.0, 0.0),
             SvgFitPolicy::PreserveAspectRatio(preserve) => {
                 let scale = match preserve.mode {
                     SvgAspectMode::Meet => sx.min(sy),
@@ -231,9 +220,7 @@ impl FromStr for SvgViewBox {
             })
             .collect::<Result<Vec<_>, _>>()?;
         if values.len() != 4 {
-            return Err(SvgFitError::InvalidViewBox(
-                "expected four numbers".to_owned(),
-            ));
+            return Err(SvgFitError::InvalidViewBox("expected four numbers".to_owned()));
         }
         Self::try_new(values[0], values[1], values[2], values[3])
     }

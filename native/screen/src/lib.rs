@@ -91,10 +91,10 @@
 mod android_screen;
 mod display_feature;
 mod hinge;
-mod keyboard_frame;
-mod media_query;
 #[cfg(target_os = "ios")]
 mod ios_screen;
+mod keyboard_frame;
+mod media_query;
 mod orientation;
 mod reserved_region;
 mod screen_inbox;
@@ -155,19 +155,15 @@ pub fn observe_keyboard() {
     platform::observe_keyboard();
 }
 
-pub use display_feature::{
-    Bounds, DisplayFeature, DisplayFeatureKind, FoldState, Panes, Posture, split_panes,
-};
 pub use aimer_widget::{KeyboardInsets, keyboard_insets, set_keyboard_insets};
+pub use display_feature::{Bounds, DisplayFeature, DisplayFeatureKind, FoldState, Panes, Posture, split_panes};
 pub use hinge::{HingeState, HingeStatus};
 pub use media_query::MediaQuery;
 pub use orientation::{DeviceOrientation, Orientation};
 pub use screen_inbox::{
-    apply_pending, post_device_orientation, post_display_features, post_hinge, post_keyboard_insets,
-    set_change_waker,
+    apply_pending, post_device_orientation, post_display_features, post_hinge, post_keyboard_insets, set_change_waker,
 };
 pub use screen_state::{
-    device_orientation, display_features, hinge, set_device_orientation, set_display_features,
-    set_hinge,
+    device_orientation, display_features, hinge, set_device_orientation, set_display_features, set_hinge,
 };
 pub use wire::decode_display_features;

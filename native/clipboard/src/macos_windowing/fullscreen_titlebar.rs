@@ -22,11 +22,13 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{AllocAnyThread, DefinedClass, MainThreadOnly, class, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAutoresizingMaskOptions, NSButton, NSTrackingArea, NSTrackingAreaOptions, NSView, NSViewFrameDidChangeNotification, NSWindow,
-    NSWindowButton, NSWindowDidEnterFullScreenNotification, NSWindowStyleMask, NSWindowWillEnterFullScreenNotification,
-    NSWindowWillExitFullScreenNotification,
+    NSAutoresizingMaskOptions, NSButton, NSTrackingArea, NSTrackingAreaOptions, NSView,
+    NSViewFrameDidChangeNotification, NSWindow, NSWindowButton, NSWindowDidEnterFullScreenNotification,
+    NSWindowStyleMask, NSWindowWillEnterFullScreenNotification, NSWindowWillExitFullScreenNotification,
 };
-use objc2_foundation::{MainThreadMarker, NSArray, NSNotification, NSNotificationCenter, NSObjectProtocol, NSPoint, NSRect, NSSize};
+use objc2_foundation::{
+    MainThreadMarker, NSArray, NSNotification, NSNotificationCenter, NSObjectProtocol, NSPoint, NSRect, NSSize,
+};
 
 use super::TrafficLightPosition;
 use super::traffic_lights::ButtonPlacement;
@@ -75,7 +77,10 @@ struct GroupLayout {
 /// AppKit's usual, it is the height less the distance less the group's own.
 fn group_layout(placement: &ButtonPlacement, frame_height: f64, button_size: (f64, f64), flipped: bool) -> GroupLayout {
     let (width, height) = button_size;
-    let size = (placement.x[2] - placement.x[0] + width + 2.0 * GROUP_MARGIN, height + 2.0 * GROUP_MARGIN);
+    let size = (
+        placement.x[2] - placement.x[0] + width + 2.0 * GROUP_MARGIN,
+        height + 2.0 * GROUP_MARGIN,
+    );
     let top = placement.top() - GROUP_MARGIN;
     let y = if flipped { top } else { frame_height - top - size.1 };
     GroupLayout {
@@ -143,14 +148,25 @@ define_class!(
 impl LightsGroup {
     /// A group of the lights, which tells them when the pointer comes and goes.
     fn new(mtm: MainThreadMarker, frame: NSRect) -> Retained<Self> {
-        let this = mtm.alloc::<Self>().set_ivars(GroupIvars { hovering: Cell::new(false), lights: RefCell::new(Vec::new()) });
+        let this = mtm.alloc::<Self>().set_ivars(GroupIvars {
+            hovering: Cell::new(false),
+            lights: RefCell::new(Vec::new()),
+        });
         // SAFETY: `initWithFrame:` of `NSView` takes a rectangle.
         let group: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
-        let options = NSTrackingAreaOptions::MouseEnteredAndExited | NSTrackingAreaOptions::ActiveAlways | NSTrackingAreaOptions::InVisibleRect;
+        let options = NSTrackingAreaOptions::MouseEnteredAndExited
+            | NSTrackingAreaOptions::ActiveAlways
+            | NSTrackingAreaOptions::InVisibleRect;
         // SAFETY: the area is owned by the view and the view is its owner, which AppKit asks for the events; the rectangle
         // is ignored for an area that follows the visible rectangle.
         let area = unsafe {
-            NSTrackingArea::initWithRect_options_owner_userInfo(NSTrackingArea::alloc(), NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0)), options, Some(&group), None)
+            NSTrackingArea::initWithRect_options_owner_userInfo(
+                NSTrackingArea::alloc(),
+                NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0)),
+                options,
+                Some(&group),
+                None,
+            )
         };
         group.addTrackingArea(&area);
         group
@@ -224,13 +240,32 @@ impl FullscreenTitlebar {
         // window posts, and hold only weak references and what only they touch.
         let observers = unsafe {
             [
-                center.addObserverForName_object_queue_usingBlock(Some(NSWindowWillEnterFullScreenNotification), Some(object), None, &clear),
-                center.addObserverForName_object_queue_usingBlock(Some(NSWindowDidEnterFullScreenNotification), Some(object), None, &host),
-                center.addObserverForName_object_queue_usingBlock(Some(NSWindowWillExitFullScreenNotification), Some(object), None, &restore),
+                center.addObserverForName_object_queue_usingBlock(
+                    Some(NSWindowWillEnterFullScreenNotification),
+                    Some(object),
+                    None,
+                    &clear,
+                ),
+                center.addObserverForName_object_queue_usingBlock(
+                    Some(NSWindowDidEnterFullScreenNotification),
+                    Some(object),
+                    None,
+                    &host,
+                ),
+                center.addObserverForName_object_queue_usingBlock(
+                    Some(NSWindowWillExitFullScreenNotification),
+                    Some(object),
+                    None,
+                    &restore,
+                ),
             ]
         }
         .into();
-        Self { observers, hosted, keepers }
+        Self {
+            observers,
+            hosted,
+            keepers,
+        }
     }
 }
 
@@ -264,7 +299,10 @@ fn titlebar_windows() -> Vec<Retained<AnyObject>> {
         let app: Retained<AnyObject> = msg_send![class!(NSApplication), sharedApplication];
         msg_send![&*app, windows]
     };
-    windows.iter().filter(|window| is_titlebar_window(&class_name(window))).collect()
+    windows
+        .iter()
+        .filter(|window| is_titlebar_window(&class_name(window)))
+        .collect()
 }
 
 /// Makes every backdrop of every full-screen titlebar of the application transparent, and when `own_lights`, which is when
@@ -329,21 +367,48 @@ fn host_lights(window: &Retained<NSWindow>, position: TrafficLightPosition, host
     let Some(frame_view) = window.contentView().and_then(|content| unsafe { content.superview() }) else {
         return;
     };
-    let which = [NSWindowButton::CloseButton, NSWindowButton::MiniaturizeButton, NSWindowButton::ZoomButton];
-    let originals: Vec<Retained<NSButton>> = which.into_iter().filter_map(|which| window.standardWindowButton(which)).collect();
+    let which = [
+        NSWindowButton::CloseButton,
+        NSWindowButton::MiniaturizeButton,
+        NSWindowButton::ZoomButton,
+    ];
+    let originals: Vec<Retained<NSButton>> = which
+        .into_iter()
+        .filter_map(|which| window.standardWindowButton(which))
+        .collect();
     let [close, minimize, zoom] = originals.as_slice() else {
         return;
     };
     let button_size = close.frame().size;
-    let placement = ButtonPlacement::new(position, [minimize.frame().origin.x - close.frame().origin.x, zoom.frame().origin.x - close.frame().origin.x]);
+    let placement = ButtonPlacement::new(
+        position,
+        [
+            minimize.frame().origin.x - close.frame().origin.x,
+            zoom.frame().origin.x - close.frame().origin.x,
+        ],
+    );
     // The style of the window as it is, which has full screen in it: the zoom button then leaves it.
     let style = window.styleMask();
-    let ours: Vec<Retained<NSButton>> = which.into_iter().filter_map(|which| NSWindow::standardWindowButton_forStyleMask(which, style, mtm)).collect();
+    let ours: Vec<Retained<NSButton>> = which
+        .into_iter()
+        .filter_map(|which| NSWindow::standardWindowButton_forStyleMask(which, style, mtm))
+        .collect();
     if ours.len() != 3 {
         return;
     }
-    let layout = group_layout(&placement, frame_view.frame().size.height, (button_size.width, button_size.height), frame_view.isFlipped());
-    let group = LightsGroup::new(mtm, NSRect::new(NSPoint::new(layout.origin.0, layout.origin.1), NSSize::new(layout.size.0, layout.size.1)));
+    let layout = group_layout(
+        &placement,
+        frame_view.frame().size.height,
+        (button_size.width, button_size.height),
+        frame_view.isFlipped(),
+    );
+    let group = LightsGroup::new(
+        mtm,
+        NSRect::new(
+            NSPoint::new(layout.origin.0, layout.origin.1),
+            NSSize::new(layout.size.0, layout.size.1),
+        ),
+    );
     for ((original, button), (x, y)) in originals.iter().zip(&ours).zip(layout.lights) {
         original.setHidden(true);
         button.setFrameOrigin(NSPoint::new(x, y));
@@ -376,7 +441,12 @@ fn keep_lights(frame_view: &Retained<NSView>, hosted: &HostedLights, placement: 
     // SAFETY: the block is called on the main thread, where the view changes, and holds a weak reference to the view, the
     // lights that this keeps, and a flag only it touches.
     let observer = unsafe {
-        NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(Some(NSViewFrameDidChangeNotification), Some(object), None, &block)
+        NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
+            Some(NSViewFrameDidChangeNotification),
+            Some(object),
+            None,
+            &block,
+        )
     };
     *keepers.borrow_mut() = vec![observer];
 }
@@ -385,7 +455,15 @@ fn keep_lights(frame_view: &Retained<NSView>, hosted: &HostedLights, placement: 
 fn place_hosted(group: &LightsGroup, placement: &ButtonPlacement, frame_view: &NSView) {
     let size = group.frame().size;
     // The lights are the group less its margin on every side.
-    let layout = group_layout(placement, frame_view.frame().size.height, (size.width - 2.0 * GROUP_MARGIN - (placement.x[2] - placement.x[0]), size.height - 2.0 * GROUP_MARGIN), frame_view.isFlipped());
+    let layout = group_layout(
+        placement,
+        frame_view.frame().size.height,
+        (
+            size.width - 2.0 * GROUP_MARGIN - (placement.x[2] - placement.x[0]),
+            size.height - 2.0 * GROUP_MARGIN,
+        ),
+        frame_view.isFlipped(),
+    );
     let current = group.frame().origin;
     if is_elsewhere(layout.origin, (current.x, current.y)) {
         group.setFrameOrigin(NSPoint::new(layout.origin.0, layout.origin.1));
@@ -425,15 +503,24 @@ mod tests {
             "AppKit observes the window, which makes its class a subclass of that name: it is how the window is found in a running app"
         );
         assert!(!is_titlebar_window("WinitWindow"), "the application's own window");
-        assert!(!is_titlebar_window("_NSFullScreenTransitionOverlayWindow"), "the window that fades between the two");
+        assert!(
+            !is_titlebar_window("_NSFullScreenTransitionOverlayWindow"),
+            "the window that fades between the two"
+        );
         assert!(!is_titlebar_window(""));
     }
 
     #[test]
     fn only_the_views_that_draw_a_backdrop_are_cleared() {
-        assert!(is_backdrop("NSTitlebarBackgroundView"), "the gray bar, which holds the blur that it is drawn with");
+        assert!(
+            is_backdrop("NSTitlebarBackgroundView"),
+            "the gray bar, which holds the blur that it is drawn with"
+        );
         assert!(is_backdrop("NSVisualEffectView"));
-        assert!(is_backdrop("NSKVONotifying_NSTitlebarBackgroundView"), "a view that is observed is of a subclass of its class");
+        assert!(
+            is_backdrop("NSKVONotifying_NSTitlebarBackgroundView"),
+            "a view that is observed is of a subclass of its class"
+        );
         assert!(!is_backdrop("NSTitlebarView"), "it holds the traffic lights");
         assert!(!is_backdrop("NSTitlebarContainerView"), "it holds both");
         assert!(!is_backdrop("_NSTitlebarDecorationView"));
@@ -446,25 +533,57 @@ mod tests {
         let placement = ButtonPlacement::new(TrafficLightPosition { x: 16.0, y: 14.0 }, [23.0, 46.0]);
         // Lights 14 wide and 16 high: the group is a margin larger on every side.
         let flipped = group_layout(&placement, 1130.0, (14.0, 16.0), true);
-        assert_eq!(flipped.origin, (16.0 - GROUP_MARGIN, 14.0 - GROUP_MARGIN), "from the top-left corner of a view that counts down");
-        assert_eq!(flipped.size, (46.0 + 14.0 + 2.0 * GROUP_MARGIN, 16.0 + 2.0 * GROUP_MARGIN));
-        assert_eq!(flipped.lights, [(GROUP_MARGIN, GROUP_MARGIN), (GROUP_MARGIN + 23.0, GROUP_MARGIN), (GROUP_MARGIN + 46.0, GROUP_MARGIN)], "as far apart as AppKit has them");
+        assert_eq!(
+            flipped.origin,
+            (16.0 - GROUP_MARGIN, 14.0 - GROUP_MARGIN),
+            "from the top-left corner of a view that counts down"
+        );
+        assert_eq!(
+            flipped.size,
+            (46.0 + 14.0 + 2.0 * GROUP_MARGIN, 16.0 + 2.0 * GROUP_MARGIN)
+        );
+        assert_eq!(
+            flipped.lights,
+            [
+                (GROUP_MARGIN, GROUP_MARGIN),
+                (GROUP_MARGIN + 23.0, GROUP_MARGIN),
+                (GROUP_MARGIN + 46.0, GROUP_MARGIN)
+            ],
+            "as far apart as AppKit has them"
+        );
         let upright = group_layout(&placement, 1130.0, (14.0, 16.0), false);
         assert_eq!(upright.origin.0, flipped.origin.0);
-        assert_eq!(upright.origin.1, 1130.0 - 14.0 - 16.0 - GROUP_MARGIN, "from the top of a view that counts up");
-        assert_eq!(upright.lights, flipped.lights, "in the group, which counts up, they are where they are in either");
-        assert_eq!(group_layout(&placement, 400.0, (14.0, 16.0), true), flipped, "whatever the height of a view that counts down");
+        assert_eq!(
+            upright.origin.1,
+            1130.0 - 14.0 - 16.0 - GROUP_MARGIN,
+            "from the top of a view that counts up"
+        );
+        assert_eq!(
+            upright.lights, flipped.lights,
+            "in the group, which counts up, they are where they are in either"
+        );
+        assert_eq!(
+            group_layout(&placement, 400.0, (14.0, 16.0), true),
+            flipped,
+            "whatever the height of a view that counts down"
+        );
     }
 
     #[test]
     fn the_lights_are_gray_until_the_pointer_is_over_them_and_the_one_that_cannot_be_used_stays_gray() {
         // A button that is not enabled is drawn gray, without a glyph: it is how the lights look as the pointer is away.
         for light in [LIGHT_CLOSE, LIGHT_MINIMIZE, LIGHT_ZOOM] {
-            assert!(!light_enabled(light, false), "light {light} is gray as the pointer is away");
+            assert!(
+                !light_enabled(light, false),
+                "light {light} is gray as the pointer is away"
+            );
         }
         assert!(light_enabled(LIGHT_CLOSE, true), "red, with its glyph");
         assert!(light_enabled(LIGHT_ZOOM, true), "green, with its glyph");
-        assert!(!light_enabled(LIGHT_MINIMIZE, true), "a window cannot be minimized in full screen, whatever the pointer does");
+        assert!(
+            !light_enabled(LIGHT_MINIMIZE, true),
+            "a window cannot be minimized in full screen, whatever the pointer does"
+        );
     }
 
     #[test]
@@ -472,6 +591,9 @@ mod tests {
         assert!(is_elsewhere((16.0, 14.0), (16.0, 1102.0)), "at the bottom");
         assert!(is_elsewhere((16.0, 14.0), (20.0, 14.0)));
         assert!(!is_elsewhere((16.0, 14.0), (16.0, 14.0)));
-        assert!(!is_elsewhere((16.0, 14.0), (16.004, 14.0)), "AppKit rounds to the pixel grid, and a move that small is not one");
+        assert!(
+            !is_elsewhere((16.0, 14.0), (16.004, 14.0)),
+            "AppKit rounds to the pixel grid, and a move that small is not one"
+        );
     }
 }

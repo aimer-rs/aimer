@@ -79,12 +79,7 @@ fn gpu_any() -> Option<(wgpu::Device, wgpu::Queue, wgpu::AdapterInfo)> {
     };
     let adapter = runtime()
         .block_on(request_adapter(true, wgpu::PowerPreference::LowPower))
-        .or_else(|_| {
-            runtime().block_on(request_adapter(
-                false,
-                wgpu::PowerPreference::HighPerformance,
-            ))
-        })
+        .or_else(|_| runtime().block_on(request_adapter(false, wgpu::PowerPreference::HighPerformance)))
         .ok()?;
     let info = adapter.get_info();
     let (device, queue) = runtime()
@@ -147,9 +142,7 @@ fn read_target_sized(
     device
         .poll(wgpu::PollType::wait_indefinitely())
         .expect("wait for compositor readback");
-    let mapped = slice
-        .get_mapped_range()
-        .expect("map compositor readback range");
+    let mapped = slice.get_mapped_range().expect("map compositor readback range");
     let mut pixels = vec![0; (unpadded_bytes_per_row * height) as usize];
     for row in 0..height as usize {
         let source_start = row * bytes_per_row as usize;
@@ -185,12 +178,7 @@ fn assert_pixel_sized(pixels: &[u8], width: u32, x: u32, y: u32, expected: [u8; 
     }
 }
 
-fn record_v2_fill(
-    tree: &RenderTree,
-    element: aimer::cupid::draw_cmd::RenderNodeId,
-    rect: V2Rect,
-    color: [u8; 4],
-) {
+fn record_v2_fill(tree: &RenderTree, element: aimer::cupid::draw_cmd::RenderNodeId, rect: V2Rect, color: [u8; 4]) {
     let context = tree.context(element).expect("v2 element context");
     let canvas = V2Canvas::of(&context);
     canvas.fill_rect(rect, color);
@@ -240,24 +228,11 @@ fn direct_retained_packet_interleaves_clipped_local_v2_lists_on_metal() {
     let root = tree
         .add_root(V2Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32))
         .unwrap();
-    let legacy = tree
-        .add_child(root, V2Rect::new(16.0, 16.0, 32.0, 32.0))
-        .unwrap();
+    let legacy = tree.add_child(root, V2Rect::new(16.0, 16.0, 32.0, 32.0)).unwrap();
     // The child paints a 32x32 square but only its top half is inside its clip.
-    tree.set_clip(legacy, Some(V2Rect::new(0.0, 0.0, 32.0, 16.0)))
-        .unwrap();
-    record_v2_fill(
-        &tree,
-        root,
-        V2Rect::new(0.0, 0.0, 64.0, 64.0),
-        [220, 20, 30, 255],
-    );
-    record_v2_fill(
-        &tree,
-        legacy,
-        V2Rect::new(0.0, 0.0, 32.0, 32.0),
-        [20, 210, 60, 255],
-    );
+    tree.set_clip(legacy, Some(V2Rect::new(0.0, 0.0, 32.0, 16.0))).unwrap();
+    record_v2_fill(&tree, root, V2Rect::new(0.0, 0.0, 64.0, 64.0), [220, 20, 30, 255]);
+    record_v2_fill(&tree, legacy, V2Rect::new(0.0, 0.0, 32.0, 32.0), [20, 210, 60, 255]);
 
     let packet = FramePacket::from_v2_direct_with_frame(
         aimer::cupid::draw_cmd::RenderFrame {
@@ -295,14 +270,7 @@ fn direct_retained_packet_interleaves_clipped_local_v2_lists_on_metal() {
         view_formats: &[],
     });
     let resized_view = resized_target.create_view(&wgpu::TextureViewDescriptor::default());
-    renderer.render_packet_at_size(
-        &backend,
-        &resized_view,
-        &packet,
-        WIDTH + 16,
-        HEIGHT + 16,
-        false,
-    );
+    renderer.render_packet_at_size(&backend, &resized_view, &packet, WIDTH + 16, HEIGHT + 16, false);
     assert!(renderer.compositor_stats().full_repaint);
     let resized_pixels = read_target(&device, &queue, &resized_target);
     assert_pixel(&resized_pixels, 8, 8, [220, 20, 30, 255]);
@@ -342,21 +310,14 @@ fn retained_v2_packet_updates_only_its_damaged_pixels_on_metal() {
     let root = tree
         .add_root(V2Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32))
         .unwrap();
-    let child = tree
-        .add_child(root, V2Rect::new(16.0, 16.0, 32.0, 32.0))
-        .unwrap();
+    let child = tree.add_child(root, V2Rect::new(16.0, 16.0, 32.0, 32.0)).unwrap();
     record_v2_fill(
         &tree,
         root,
         V2Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32),
         [220, 20, 30, 255],
     );
-    record_v2_fill(
-        &tree,
-        child,
-        V2Rect::new(0.0, 0.0, 32.0, 32.0),
-        [20, 50, 220, 255],
-    );
+    record_v2_fill(&tree, child, V2Rect::new(0.0, 0.0, 32.0, 32.0), [20, 50, 220, 255]);
 
     let backend = WgpuBackend::new(device.clone(), queue.clone());
     let mut renderer = Renderer::new(&backend, FORMAT);
@@ -377,12 +338,7 @@ fn retained_v2_packet_updates_only_its_damaged_pixels_on_metal() {
     assert_pixel(&first_pixels, 8, 8, [220, 20, 30, 255]);
     assert_pixel(&first_pixels, 32, 32, [20, 50, 220, 255]);
 
-    record_v2_fill(
-        &tree,
-        child,
-        V2Rect::new(0.0, 0.0, 32.0, 32.0),
-        [20, 210, 60, 255],
-    );
+    record_v2_fill(&tree, child, V2Rect::new(0.0, 0.0, 32.0, 32.0), [20, 210, 60, 255]);
     let update_damage = tree.take_damage();
     assert_eq!(update_damage, vec![V2Rect::new(16.0, 16.0, 32.0, 32.0)]);
     let second_packet = FramePacket::from_v2_direct_with_frame(
@@ -435,48 +391,21 @@ fn nested_opacity_groups_composite_overlapping_children_and_clip_damage_on_avail
     let root = tree
         .add_root(V2Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32))
         .unwrap();
-    tree.set_clip(root, Some(V2Rect::new(0.0, 0.0, 64.0, 64.0)))
-        .unwrap();
+    tree.set_clip(root, Some(V2Rect::new(0.0, 0.0, 64.0, 64.0))).unwrap();
     tree.set_opacity(root, 0.5).unwrap();
-    let nested = tree
-        .add_child(root, V2Rect::new(8.0, 8.0, 56.0, 56.0))
-        .unwrap();
-    tree.set_clip(nested, Some(V2Rect::new(0.0, 0.0, 40.0, 40.0)))
-        .unwrap();
+    let nested = tree.add_child(root, V2Rect::new(8.0, 8.0, 56.0, 56.0)).unwrap();
+    tree.set_clip(nested, Some(V2Rect::new(0.0, 0.0, 40.0, 40.0))).unwrap();
     tree.set_opacity(nested, 0.5).unwrap();
-    let green = tree
-        .add_child(nested, V2Rect::new(8.0, 8.0, 32.0, 32.0))
-        .unwrap();
-    let blue = tree
-        .add_child(nested, V2Rect::new(24.0, 24.0, 40.0, 40.0))
-        .unwrap();
-    let edge_group = tree
-        .add_child(root, V2Rect::new(48.0, 48.0, 32.0, 32.0))
-        .unwrap();
+    let green = tree.add_child(nested, V2Rect::new(8.0, 8.0, 32.0, 32.0)).unwrap();
+    let blue = tree.add_child(nested, V2Rect::new(24.0, 24.0, 40.0, 40.0)).unwrap();
+    let edge_group = tree.add_child(root, V2Rect::new(48.0, 48.0, 32.0, 32.0)).unwrap();
     tree.set_clip(edge_group, Some(V2Rect::new(0.0, 0.0, 16.0, 16.0)))
         .unwrap();
     tree.set_opacity(edge_group, 0.5).unwrap();
-    let yellow = tree
-        .add_child(edge_group, V2Rect::new(0.0, 0.0, 32.0, 32.0))
-        .unwrap();
-    record_v2_fill(
-        &tree,
-        green,
-        V2Rect::new(0.0, 0.0, 32.0, 32.0),
-        [0, 255, 0, 255],
-    );
-    record_v2_fill(
-        &tree,
-        blue,
-        V2Rect::new(0.0, 0.0, 40.0, 40.0),
-        [0, 0, 255, 255],
-    );
-    record_v2_fill(
-        &tree,
-        yellow,
-        V2Rect::new(0.0, 0.0, 32.0, 32.0),
-        [255, 255, 0, 255],
-    );
+    let yellow = tree.add_child(edge_group, V2Rect::new(0.0, 0.0, 32.0, 32.0)).unwrap();
+    record_v2_fill(&tree, green, V2Rect::new(0.0, 0.0, 32.0, 32.0), [0, 255, 0, 255]);
+    record_v2_fill(&tree, blue, V2Rect::new(0.0, 0.0, 40.0, 40.0), [0, 0, 255, 255]);
+    record_v2_fill(&tree, yellow, V2Rect::new(0.0, 0.0, 32.0, 32.0), [255, 255, 0, 255]);
 
     let backend = WgpuBackend::new(device.clone(), queue.clone());
     let mut renderer = Renderer::new(&backend, FORMAT);
@@ -505,12 +434,11 @@ fn nested_opacity_groups_composite_overlapping_children_and_clip_damage_on_avail
     tree.set_opacity(nested, 0.25).unwrap();
     let update_damage = tree.take_damage();
     assert!(!update_damage.is_empty());
-    assert!(update_damage.iter().all(|rect| {
-        rect.x >= 0.0
-            && rect.y >= 0.0
-            && rect.x + rect.width <= 48.0
-            && rect.y + rect.height <= 48.0
-    }));
+    assert!(
+        update_damage.iter().all(|rect| {
+            rect.x >= 0.0 && rect.y >= 0.0 && rect.x + rect.width <= 48.0 && rect.y + rect.height <= 48.0
+        })
+    );
     let second_packet = FramePacket::from_v2_direct_with_frame(
         aimer::cupid::draw_cmd::RenderFrame {
             damage: update_damage,
@@ -591,23 +519,12 @@ fn nested_opacity_groups_composite_overlapping_children_and_clip_damage_on_avail
         false,
     );
     assert!(renderer.compositor_stats().full_repaint);
-    let resized_old_bounds = read_target_sized(
-        &device,
-        &queue,
-        &resized_target,
-        RESIZED_WIDTH,
-        RESIZED_HEIGHT,
-    );
-    assert_eq!(
-        pixel_sized(&resized_old_bounds, RESIZED_WIDTH, 70, 70),
-        [0, 0, 0, 0]
-    );
+    let resized_old_bounds = read_target_sized(&device, &queue, &resized_target, RESIZED_WIDTH, RESIZED_HEIGHT);
+    assert_eq!(pixel_sized(&resized_old_bounds, RESIZED_WIDTH, 70, 70), [0, 0, 0, 0]);
     assert_pixel_sized(&resized_old_bounds, RESIZED_WIDTH, 62, 62, [32, 32, 0, 32]);
 
-    tree.set_bounds(root, V2Rect::new(0.0, 0.0, 80.0, 80.0))
-        .unwrap();
-    tree.set_clip(root, Some(V2Rect::new(0.0, 0.0, 80.0, 80.0)))
-        .unwrap();
+    tree.set_bounds(root, V2Rect::new(0.0, 0.0, 80.0, 80.0)).unwrap();
+    tree.set_clip(root, Some(V2Rect::new(0.0, 0.0, 80.0, 80.0))).unwrap();
     tree.set_bounds(edge_group, V2Rect::new(48.0, 48.0, 48.0, 48.0))
         .unwrap();
     tree.set_clip(edge_group, Some(V2Rect::new(0.0, 0.0, 32.0, 32.0)))
@@ -622,13 +539,7 @@ fn nested_opacity_groups_composite_overlapping_children_and_clip_damage_on_avail
     .expect("lower resized opacity group bounds");
     renderer.render_packet(&backend, &resized_view, &expanded_packet, false);
     assert!(renderer.compositor_stats().full_repaint);
-    let resized_expanded = read_target_sized(
-        &device,
-        &queue,
-        &resized_target,
-        RESIZED_WIDTH,
-        RESIZED_HEIGHT,
-    );
+    let resized_expanded = read_target_sized(&device, &queue, &resized_target, RESIZED_WIDTH, RESIZED_HEIGHT);
     assert_pixel_sized(&resized_expanded, RESIZED_WIDTH, 70, 70, [32, 32, 0, 32]);
     assert_pixel_sized(&resized_expanded, RESIZED_WIDTH, 79, 79, [32, 32, 0, 32]);
 }
@@ -675,27 +586,15 @@ fn virtualized_scroll_partial_damage_preserves_pixels_outside_viewport_on_metal(
     let first_ids = tree
         .sync_structure_with_clips(
             &[
-                RenderNodeSpec::new(
-                    None,
-                    None,
-                    V2Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32),
-                ),
+                RenderNodeSpec::new(None, None, V2Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32)),
                 RenderNodeSpec::new(
                     None,
                     Some(0),
                     V2Rect::new(VIEWPORT_X, VIEWPORT_Y, VIEWPORT_SIZE, VIEWPORT_SIZE),
                 ),
-                RenderNodeSpec::new(
-                    None,
-                    Some(1),
-                    V2Rect::new(0.0, 0.0, ROW_WIDTH, ROW_HEIGHT * 4.0),
-                ),
+                RenderNodeSpec::new(None, Some(1), V2Rect::new(0.0, 0.0, ROW_WIDTH, ROW_HEIGHT * 4.0)),
                 RenderNodeSpec::new(None, Some(2), V2Rect::new(0.0, 0.0, ROW_WIDTH, ROW_HEIGHT)),
-                RenderNodeSpec::new(
-                    None,
-                    Some(2),
-                    V2Rect::new(0.0, ROW_HEIGHT, ROW_WIDTH, ROW_HEIGHT),
-                ),
+                RenderNodeSpec::new(None, Some(2), V2Rect::new(0.0, ROW_HEIGHT, ROW_WIDTH, ROW_HEIGHT)),
             ],
             &[None, Some(viewport), None, None, None],
         )
@@ -721,10 +620,7 @@ fn virtualized_scroll_partial_damage_preserves_pixels_outside_viewport_on_metal(
 
     let backend = WgpuBackend::new(device.clone(), queue.clone());
     let mut renderer = Renderer::new(&backend, FORMAT);
-    let first_packet = direct_v2_packet(
-        &tree,
-        vec![V2Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32)],
-    );
+    let first_packet = direct_v2_packet(&tree, vec![V2Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32)]);
     assert!(first_packet.render_plan().unwrap().is_complete());
     renderer.render_packet(&backend, &view, &first_packet, false);
     let first_pixels = read_target(&device, &queue, &target);
@@ -758,32 +654,18 @@ fn virtualized_scroll_partial_damage_preserves_pixels_outside_viewport_on_metal(
                     Some(2),
                     V2Rect::new(0.0, ROW_HEIGHT, ROW_WIDTH, ROW_HEIGHT),
                 ),
-                RenderNodeSpec::new(
-                    None,
-                    Some(2),
-                    V2Rect::new(0.0, ROW_HEIGHT * 2.0, ROW_WIDTH, ROW_HEIGHT),
-                ),
+                RenderNodeSpec::new(None, Some(2), V2Rect::new(0.0, ROW_HEIGHT * 2.0, ROW_WIDTH, ROW_HEIGHT)),
             ],
             &[None, Some(viewport), None, None, None],
         )
         .expect("advance the virtualized row window by one row");
     let new_row = scrolled_ids[4];
-    record_v2_fill(
-        &tree,
-        new_row,
-        V2Rect::new(0.0, 0.0, ROW_WIDTH, ROW_HEIGHT),
-        ROW_TWO,
-    );
+    record_v2_fill(&tree, new_row, V2Rect::new(0.0, 0.0, ROW_WIDTH, ROW_HEIGHT), ROW_TWO);
 
     let update_damage = tree.take_damage();
     assert_eq!(
         update_damage,
-        vec![V2Rect::new(
-            VIEWPORT_X,
-            VIEWPORT_Y,
-            VIEWPORT_SIZE,
-            VIEWPORT_SIZE
-        )],
+        vec![V2Rect::new(VIEWPORT_X, VIEWPORT_Y, VIEWPORT_SIZE, VIEWPORT_SIZE)],
         "the row-window update damages only the clipped viewport"
     );
     let second_packet = direct_v2_packet(&tree, update_damage);

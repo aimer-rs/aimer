@@ -73,8 +73,16 @@ impl RawTextField {
             .filter(|asked| asked.revision == revision && asked.focused == focused)
             .map(|asked| asked.marks.clone());
         let marks = known.unwrap_or_else(|| {
-            let found = if focused { (marks.of_caret)(&value.snapshot(), value.selection().range()) } else { Vec::new() };
-            *self.marks_asked.borrow_mut() = Some(MarksAsked { revision, focused, marks: found.clone() });
+            let found = if focused {
+                (marks.of_caret)(&value.snapshot(), value.selection().range())
+            } else {
+                Vec::new()
+            };
+            *self.marks_asked.borrow_mut() = Some(MarksAsked {
+                revision,
+                focused,
+                marks: found.clone(),
+            });
             found
         });
         // What is past the end of the text is not there, and what has no text has nothing to box.
@@ -84,7 +92,10 @@ impl RawTextField {
             .filter_map(|mark| {
                 let end = mark.range.end.min(len);
                 let start = mark.range.start.min(end);
-                (start < end).then(|| CaretMark { range: start..end, color: mark.color })
+                (start < end).then(|| CaretMark {
+                    range: start..end,
+                    color: mark.color,
+                })
             })
             .collect();
         let ranges: Vec<Range<usize>> = marks.iter().map(|mark| mark.range.clone()).collect();
@@ -121,7 +132,14 @@ impl RawTextField {
 
     /// Draws a rounded box round each of `marks`, in its color at settled opacity, behind the text.
     /// Only drawn when the mark pulse is not active (e.g. after animation ends, or while typing).
-    pub(super) fn paint_mark_boxes(&self, canvas: &Canvas, geometry: &EditableGeometry, origin: Vec2d, content: &Rect, marks: &[CaretMark]) {
+    pub(super) fn paint_mark_boxes(
+        &self,
+        canvas: &Canvas,
+        geometry: &EditableGeometry,
+        origin: Vec2d,
+        content: &Rect,
+        marks: &[CaretMark],
+    ) {
         if self.marks_phase().is_some() {
             return;
         }
@@ -130,7 +148,14 @@ impl RawTextField {
                 continue;
             };
             let (red, green, blue, alpha) = mark.color.to_rgba();
-            let tint = |share: f32| aimer_cupid::utilities::Color::rgba8(red, green, blue, (alpha as f32 * share * SETTLED_OPACITY).round() as u8);
+            let tint = |share: f32| {
+                aimer_cupid::utilities::Color::rgba8(
+                    red,
+                    green,
+                    blue,
+                    (alpha as f32 * share * SETTLED_OPACITY).round() as u8,
+                )
+            };
             canvas.fill_rect_with_border(
                 within(
                     Rect::new(
@@ -210,8 +235,12 @@ impl RawTextField {
                 .map(|item| item.glyph_scale.min(growth_within(item.box_rect.width, item.cell_w)))
                 .fold(f32::INFINITY, f32::min)
                 .max(1.0);
-            for item in items.iter_mut().filter(|item| item.one_line && item.glyph_scale > shared) {
-                let width = (item.box_rect.width * shared / item.glyph_scale).max((item.cell_w * shared).min(item.box_rect.width));
+            for item in items
+                .iter_mut()
+                .filter(|item| item.one_line && item.glyph_scale > shared)
+            {
+                let width = (item.box_rect.width * shared / item.glyph_scale)
+                    .max((item.cell_w * shared).min(item.box_rect.width));
                 // A box at the edge stays at it, and any other round its middle.
                 if item.box_rect.x > content.x {
                     item.box_rect.x += (item.box_rect.width - width) * 0.5;
@@ -239,13 +268,23 @@ impl RawTextField {
                 content,
             );
             let settled_h = (cell_h + 2.0 * BOX_SPREAD).max(1.0);
-            let glyph_scale = (box_rect.height / settled_h).min(growth_within(box_rect.width, cell_w)).max(1.0);
+            let glyph_scale = (box_rect.height / settled_h)
+                .min(growth_within(box_rect.width, cell_w))
+                .max(1.0);
             // A range that is wrapped has no line break in it, and is taller than its first character.
             let first = value.ceil_to_boundary(mark.range.start + 1);
             let one_line = self
                 .range_box(geometry, mark.range.start, first)
                 .is_some_and(|(_, first_top, _, first_bottom)| bottom - top < 1.5 * (first_bottom - first_top));
-            items.push(PulseItem { mark, cell_y, cell_w, cell_h, one_line, box_rect, glyph_scale });
+            items.push(PulseItem {
+                mark,
+                cell_y,
+                cell_w,
+                cell_h,
+                one_line,
+                box_rect,
+                glyph_scale,
+            });
         }
 
         grow_alike(&mut items);
@@ -280,19 +319,31 @@ impl RawTextField {
             let height = ((item.cell_h + 2.0 * BOX_SPREAD) * item.glyph_scale).min(item.box_rect.height);
             let lowest = item.box_rect.y + item.box_rect.height - height;
             // Not `clamp`, which panics where rounding puts the lowest place above the highest.
-            item.box_rect.y = (item.cell_y + (item.cell_h - height) * 0.5).min(lowest).max(item.box_rect.y);
+            item.box_rect.y = (item.cell_y + (item.cell_h - height) * 0.5)
+                .min(lowest)
+                .max(item.box_rect.y);
             item.box_rect.height = height;
         }
 
         // Pass 1: draw all pulsing pills first so no pill paints over a neighbouring brace glyph.
         for item in &items {
             // A text that is not drawn again on the pill is seen through it.
-            let fill_opacity = if item.one_line { fill_opacity } else { BOX_FILL * border_opacity };
+            let fill_opacity = if item.one_line {
+                fill_opacity
+            } else {
+                BOX_FILL * border_opacity
+            };
             let grown = (item.box_rect.height - item.cell_h) * 0.5 - BOX_SPREAD;
             let radius = BOX_RADIUS + grown.max(0.0) * 0.5;
             let (red, green, blue, alpha) = item.mark.color.to_rgba();
-            let line = aimer_cupid::utilities::Color::rgba8(red, green, blue, (alpha as f32 * BOX_LINE * border_opacity).round() as u8);
-            let fill = aimer_cupid::utilities::Color::rgba8(red, green, blue, (alpha as f32 * fill_opacity).round() as u8);
+            let line = aimer_cupid::utilities::Color::rgba8(
+                red,
+                green,
+                blue,
+                (alpha as f32 * BOX_LINE * border_opacity).round() as u8,
+            );
+            let fill =
+                aimer_cupid::utilities::Color::rgba8(red, green, blue, (alpha as f32 * fill_opacity).round() as u8);
             canvas.fill_rect_with_border(item.box_rect, fill, [radius; 4], BOX_STROKE, line);
         }
 

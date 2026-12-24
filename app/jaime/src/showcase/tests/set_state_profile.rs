@@ -18,17 +18,17 @@
 
 use super::*;
 
-use std::cell::{Cell, RefCell};
-use std::rc::Rc;
 use aimer::quiver::AimerApp;
 use aimer_time::Instant;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 use aimer::quiver::HeadlessOptions;
-use aimer_cupid::draw_cmd::DrawCommand;
 use aimer::quiver::frame_stats::{frame_content_stats, reset_frame_content_stats};
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
 use aimer::{Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
+use aimer_cupid::draw_cmd::DrawCommand;
 
 /// Logical width of the sidebar; labels to its right belong to the page.
 const SIDEBAR_LOGICAL_WIDTH: f32 = 292.0;
@@ -80,16 +80,26 @@ impl EventElement for CapturedElement {}
 impl Rebuildable for CapturedElement {
     fn rebuild_if_dirty(&self, ctx: &BuildContext) {
         let start = Instant::now();
-        self.child.rebuild_if_dirty(ctx);
-        self.labels.rebuild.set(self.labels.rebuild.get() + start.elapsed());
+        self.child
+            .rebuild_if_dirty(ctx);
+        self.labels
+            .rebuild
+            .set(
+                self.labels
+                    .rebuild
+                    .get()
+                    + start.elapsed(),
+            );
     }
 }
 impl LayoutElement for CapturedElement {
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        self.child.computed_size(ctx)
+        self.child
+            .computed_size(ctx)
     }
     fn content_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        self.child.content_size(ctx)
+        self.child
+            .content_size(ctx)
     }
 }
 impl Drawable for CapturedElement {
@@ -100,18 +110,35 @@ impl Drawable for CapturedElement {
         aimer::canvas::Canvas::of(ctx).finish();
     }
     fn update(&self, ctx: &BuildContext) {
-        self.child.update(ctx);
-        if self.labels.capture.get() {
+        self.child
+            .update(ctx);
+        if self
+            .labels
+            .capture
+            .get()
+        {
             let paints = aimer_widget::testing::record_retained_paint(self.child.as_ref(), ctx);
-            *self.labels.painted_texts.borrow_mut() = paints.iter()
-                .flat_map(|paint| paint.commands.iter())
+            *self
+                .labels
+                .painted_texts
+                .borrow_mut() = paints
+                .iter()
+                .flat_map(|paint| {
+                    paint
+                        .commands
+                        .iter()
+                })
                 .filter_map(|command| match command {
                     DrawCommand::DrawText { text, .. } => Some(text.to_string()),
                     _ => None,
-                }).collect();
+                })
+                .collect();
             let mut found = Vec::new();
             collect(self.child.as_ref(), ctx, &mut found, None);
-            *self.labels.found.borrow_mut() = found;
+            *self
+                .labels
+                .found
+                .borrow_mut() = found;
         }
     }
 }
@@ -122,12 +149,17 @@ fn collect(
     found: &mut Vec<(String, f32, f32)>,
     inherited: Option<(Vec2d, Vec2d)>,
 ) {
-    let bounds = element.pos_start_end().or(inherited);
+    let bounds = element
+        .pos_start_end()
+        .or(inherited);
     if element.name() == "RawTextWidget"
         && let Some((start, end)) = bounds
     {
         for paint in &aimer_widget::testing::record_retained_paint(element, ctx) {
-            for command in paint.commands.iter() {
+            for command in paint
+                .commands
+                .iter()
+            {
                 if let DrawCommand::DrawText { text, .. } = command {
                     found.push((
                         text.to_string(),
@@ -163,7 +195,12 @@ pub(super) fn click_at<W: Widget + 'static>(
             button: MouseButton::Left,
         });
         app.render_frame();
-        worst = worst.max(start.elapsed().as_secs_f64() * 1e3);
+        worst = worst.max(
+            start
+                .elapsed()
+                .as_secs_f64()
+                * 1e3,
+        );
     }
     worst
 }
@@ -190,9 +227,13 @@ fn profile_showcase_set_state() {
     );
     app.pump_frames(8);
 
-    labels.capture.set(true);
+    labels
+        .capture
+        .set(true);
     app.render_frame();
-    labels.capture.set(false);
+    labels
+        .capture
+        .set(false);
     let sidebar: Vec<(String, f32, f32)> = labels
         .found
         .borrow()
@@ -209,9 +250,18 @@ fn profile_showcase_set_state() {
         // one row are never read as a double tap.
         let x = x + (nudge % 3) as f32 * 7.0 - 7.0;
         nudge += 1;
-        labels.rebuild.set(Default::default());
+        labels
+            .rebuild
+            .set(Default::default());
         let worst = click_at(app, x, y, scale);
-        (worst, labels.rebuild.get().as_secs_f64() * 1e3)
+        (
+            worst,
+            labels
+                .rebuild
+                .get()
+                .as_secs_f64()
+                * 1e3,
+        )
     };
 
     println!(
@@ -231,7 +281,10 @@ fn profile_showcase_set_state() {
     let mut switch_all = Vec::new();
     let mut skipped = Vec::new();
     for example in EXAMPLES {
-        let Some((_, x, y)) = sidebar.iter().find(|(text, _, _)| text == example.label()) else {
+        let Some((_, x, y)) = sidebar
+            .iter()
+            .find(|(text, _, _)| text == example.label())
+        else {
             skipped.push(example.label());
             continue;
         };
@@ -250,7 +303,10 @@ fn profile_showcase_set_state() {
                 .map(|_| {
                     let start = Instant::now();
                     app.render_frame();
-                    start.elapsed().as_secs_f64() * 1e3
+                    start
+                        .elapsed()
+                        .as_secs_f64()
+                        * 1e3
                 })
                 .collect(),
         );
@@ -305,16 +361,27 @@ fn idle_frame_loop() {
     app.pump_frames(8);
     let seconds = std::env::var("IDLE_SECONDS")
         .ok()
-        .and_then(|value| value.parse::<u64>().ok())
+        .and_then(|value| {
+            value
+                .parse::<u64>()
+                .ok()
+        })
         .unwrap_or(15);
     let deadline = Instant::now() + std::time::Duration::from_secs(seconds);
     let mut samples = Vec::new();
     while Instant::now() < deadline {
         let start = Instant::now();
         app.render_frame();
-        samples.push(start.elapsed().as_secs_f64() * 1e3);
+        samples.push(
+            start
+                .elapsed()
+                .as_secs_f64()
+                * 1e3,
+        );
     }
-    let nodes = app.paint_source_census().map(|census| census.local_v2);
+    let nodes = app
+        .paint_source_census()
+        .map(|census| census.local_v2);
     println!(
         "idle frames: {}   median {:.2} ms   render nodes: {:?}",
         samples.len(),
@@ -356,9 +423,13 @@ fn profile_resize_frames() {
         },
     );
     app.pump_frames(8);
-    labels.capture.set(true);
+    labels
+        .capture
+        .set(true);
     app.render_frame();
-    labels.capture.set(false);
+    labels
+        .capture
+        .set(false);
     let sidebar: Vec<(String, f32, f32)> = labels
         .found
         .borrow()
@@ -373,7 +444,10 @@ fn profile_resize_frames() {
     );
     let mut width = 1280u32;
     for page in PAGES {
-        if let Some((_, x, y)) = sidebar.iter().find(|(text, _, _)| text == page) {
+        if let Some((_, x, y)) = sidebar
+            .iter()
+            .find(|(text, _, _)| text == page)
+        {
             click_at(&mut app, *x, *y, scale);
         } else {
             println!("{page:<18} (not found in the sidebar)");
@@ -385,11 +459,16 @@ fn profile_resize_frames() {
                 .map(|_| {
                     let start = Instant::now();
                     app.render_frame();
-                    start.elapsed().as_secs_f64() * 1e3
+                    start
+                        .elapsed()
+                        .as_secs_f64()
+                        * 1e3
                 })
                 .collect(),
         );
-        let nodes = app.paint_source_census().map_or(0, |census| census.local_v2);
+        let nodes = app
+            .paint_source_census()
+            .map_or(0, |census| census.local_v2);
         let syncs_before = app.sync_counts();
         let (mut resize, mut settle, mut total) = (Vec::new(), Vec::new(), Vec::new());
         for step in 0..21 {
@@ -397,10 +476,16 @@ fn profile_resize_frames() {
             width = if step % 2 == 0 { width + 6 } else { width - 6 };
             let start = Instant::now();
             app.send_window_event(WindowEvent::Resized(PhysicalSize::new(width, 4200)));
-            let handled = start.elapsed().as_secs_f64() * 1e3;
+            let handled = start
+                .elapsed()
+                .as_secs_f64()
+                * 1e3;
             let after = Instant::now();
             app.pump_frames(4);
-            let settled = after.elapsed().as_secs_f64() * 1e3;
+            let settled = after
+                .elapsed()
+                .as_secs_f64()
+                * 1e3;
             resize.push(handled);
             settle.push(settled);
             total.push(handled + settled);
@@ -434,12 +519,20 @@ fn resize_frame_loop() {
     app.pump_frames(8);
     let seconds = std::env::var("IDLE_SECONDS")
         .ok()
-        .and_then(|value| value.parse::<u64>().ok())
+        .and_then(|value| {
+            value
+                .parse::<u64>()
+                .ok()
+        })
         .unwrap_or(15);
     let deadline = Instant::now() + std::time::Duration::from_secs(seconds);
     let (mut width, mut frames) = (1280u32, 0usize);
     while Instant::now() < deadline {
-        width = if frames % 2 == 0 { width + 6 } else { width - 6 };
+        width = if frames % 2 == 0 {
+            width + 6
+        } else {
+            width - 6
+        };
         app.send_window_event(WindowEvent::Resized(PhysicalSize::new(width, 4200)));
         app.pump_frames(4);
         frames += 1;

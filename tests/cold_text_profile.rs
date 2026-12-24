@@ -19,7 +19,9 @@ use aimer::canvas::{FrameCanvas, InnerCanvas};
 use aimer::style::LayoutSpacing;
 use aimer::text::Text;
 use aimer::widget::base::WindowHandle;
-use aimer::{AnyWidget, BoxAlignment, BuildContext, Column, Container, ResolvedSize, ScrollAxis, Scrollable, Vec2d, Widget};
+use aimer::{
+    AnyWidget, BoxAlignment, BuildContext, Column, Container, ResolvedSize, ScrollAxis, Scrollable, Vec2d, Widget,
+};
 use aimer_attribute::BoxConstraint;
 use aimer_time::Instant;
 
@@ -27,13 +29,27 @@ const VIEWPORT_W: f32 = 800.0;
 const VIEWPORT_H: f32 = 800.0;
 const SAMPLES: usize = 21;
 const WORDS: [&str; 12] = [
-    "layout", "the", "scheduler", "keeps", "a", "ready", "queue", "and", "always", "picks", "highest", "first",
+    "layout",
+    "the",
+    "scheduler",
+    "keeps",
+    "a",
+    "ready",
+    "queue",
+    "and",
+    "always",
+    "picks",
+    "highest",
+    "first",
 ];
 
 fn context<'a>(canvas: FrameCanvas<'a>, runtime: &tokio::runtime::Runtime) -> BuildContext<'a> {
     let mut ctx = BuildContext::new(
         canvas,
-        ResolvedSize { width: VIEWPORT_W, height: VIEWPORT_H },
+        ResolvedSize {
+            width: VIEWPORT_W,
+            height: VIEWPORT_H,
+        },
         1.0,
         Vec2d::default(),
         Vec2d::default(),
@@ -80,13 +96,20 @@ fn chinese(nonce: usize, index: usize, chars: usize) -> String {
 }
 
 fn row(text: String) -> impl Widget {
-    Container::new().padding(LayoutSpacing::new().left(12).right(12)).child(Text::new(text))
+    Container::new()
+        .padding(LayoutSpacing::new().left(12).right(12))
+        .child(Text::new(text))
 }
 
 fn column(texts: Vec<String>) -> AnyWidget {
     Column::new()
         .horizontal_alignment(BoxAlignment::Start)
-        .children(texts.into_iter().map(|text| row(text).boxed()).collect::<Vec<AnyWidget>>())
+        .children(
+            texts
+                .into_iter()
+                .map(|text| row(text).boxed())
+                .collect::<Vec<AnyWidget>>(),
+        )
         .boxed()
 }
 
@@ -168,7 +191,9 @@ fn on_big_stack(run: impl FnOnce() + Send + 'static) {
 #[ignore = "profile harness: prints numbers"]
 fn cold_text_share() {
     on_big_stack(|| {
-        let runtime = tokio::runtime::Builder::new_current_thread().build().expect("a test runtime");
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("a test runtime");
         let inner = InnerCanvas::new();
         let ctx = context(FrameCanvas::new(&inner), &runtime);
         let cases: Vec<(&str, fn(usize) -> AnyWidget)> = vec![
@@ -196,7 +221,11 @@ fn cold_text_share() {
                 }
                 (cold_misses, warm_misses) = (cold.2, warm.2);
                 let (cold_total, warm_total) = (cold.0 + cold.1, warm.0 + warm.1);
-                for (column, value) in columns.iter_mut().zip([cold.0, cold.1, warm.0, warm.1, 1.0 - warm_total / cold_total]) {
+                for (column, value) in
+                    columns
+                        .iter_mut()
+                        .zip([cold.0, cold.1, warm.0, warm.1, 1.0 - warm_total / cold_total])
+                {
                     column.push(value);
                 }
             }
@@ -225,7 +254,10 @@ fn parallel_text_measurement() {
         ("100 paragraphs", 100, |nonce, index| latin(nonce, index, 70)),
         ("100 chinese", 100, |nonce, index| chinese(nonce, index, 200)),
     ];
-    println!("{:<18} {:>10} {:>10} {:>10}", "batch", "1 thread", "2 threads", "4 threads");
+    println!(
+        "{:<18} {:>10} {:>10} {:>10}",
+        "batch", "1 thread", "2 threads", "4 threads"
+    );
     for (name, count, make) in batches {
         let mut row = Vec::new();
         for threads in [1usize, 2, 4] {
@@ -267,7 +299,11 @@ fn parallel_text_measurement() {
         }
         println!(
             "{name:<18} {:>8.0}us {:>8.0}us {:>8.0}us   {:.2}x / {:.2}x",
-            row[0], row[1], row[2], row[0] / row[1], row[0] / row[2]
+            row[0],
+            row[1],
+            row[2],
+            row[0] / row[1],
+            row[0] / row[2]
         );
     }
 }
@@ -277,7 +313,10 @@ fn parallel_text_measurement() {
 #[test]
 #[ignore = "profile target: run it under a sampler"]
 fn chinese_measure_loop() {
-    let seconds: u64 = std::env::var("MEASURE_SECONDS").ok().and_then(|v| v.parse().ok()).unwrap_or(5);
+    let seconds: u64 = std::env::var("MEASURE_SECONDS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(5);
     let canvas = InnerCanvas::new();
     let start = Instant::now();
     let mut nonce = 0;
@@ -295,9 +334,14 @@ fn chinese_measure_loop() {
 #[ignore = "profile target: run it under a sampler"]
 fn markdown_loop() {
     on_big_stack(|| {
-        let seconds: u64 = std::env::var("MEASURE_SECONDS").ok().and_then(|v| v.parse().ok()).unwrap_or(5);
+        let seconds: u64 = std::env::var("MEASURE_SECONDS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(5);
         let build_only = std::env::var("MARKDOWN_PHASE").is_ok_and(|phase| phase == "build");
-        let runtime = tokio::runtime::Builder::new_current_thread().build().expect("a test runtime");
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("a test runtime");
         let inner = InnerCanvas::new();
         let ctx = context(FrameCanvas::new(&inner), &runtime);
         let start = Instant::now();
@@ -321,10 +365,15 @@ fn markdown_loop() {
 #[ignore = "profile harness: prints numbers"]
 fn markdown_scaling() {
     on_big_stack(|| {
-        let runtime = tokio::runtime::Builder::new_current_thread().build().expect("a test runtime");
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("a test runtime");
         let inner = InnerCanvas::new();
         let ctx = context(FrameCanvas::new(&inner), &runtime);
-        println!("{:>8} {:>10} {:>10} {:>12} {:>12}", "sections", "build us", "place us", "build/sect", "place/sect");
+        println!(
+            "{:>8} {:>10} {:>10} {:>12} {:>12}",
+            "sections", "build us", "place us", "build/sect", "place/sect"
+        );
         for sections in [10, 50, 200, 800] {
             let (mut build, mut place) = (Vec::new(), Vec::new());
             for sample in 0..7 {
@@ -333,7 +382,11 @@ fn markdown_scaling() {
                 place.push(cold.1);
             }
             let (build, place) = (median(build), median(place));
-            println!("{sections:>8} {build:>10.0} {place:>10.0} {:>12.1} {:>12.1}", build / sections as f64, place / sections as f64);
+            println!(
+                "{sections:>8} {build:>10.0} {place:>10.0} {:>12.1} {:>12.1}",
+                build / sections as f64,
+                place / sections as f64
+            );
         }
     });
 }

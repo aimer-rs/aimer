@@ -9,7 +9,7 @@ use std::cell::RefCell;
 
 use super::*;
 use crate::BuildContextRetain;
-use crate::{State, StateView, StateUpdater, StatefulElement};
+use crate::{State, StateUpdater, StateView, StatefulElement};
 
 /// A stateful leaf that counts how often it is built.
 struct Leaf {
@@ -76,7 +76,8 @@ impl State<Owner> for OwnerState {
 
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
         this.builds.set(this.builds.get() + 1);
-        let leaves = this.keys
+        let leaves = this
+            .keys
             .iter()
             .map(|key| {
                 ctx.retain(*key, || {
@@ -112,11 +113,7 @@ struct ColumnElement {
 impl Widget for Column {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         ColumnElement {
-            leaves: self
-                .leaves
-                .into_iter()
-                .map(|leaf| leaf.to_element(ctx))
-                .collect(),
+            leaves: self.leaves.into_iter().map(|leaf| leaf.to_element(ctx)).collect(),
         }
         .boxed()
     }
@@ -212,11 +209,7 @@ async fn a_retained_part_is_declared_and_built_once_across_the_owners_rebuilds()
         1,
         "the closure that describes the part runs once"
     );
-    assert_eq!(
-        fixture.leaf_builds.get(),
-        1,
-        "the part's own state is not built again"
-    );
+    assert_eq!(fixture.leaf_builds.get(), 1, "the part's own state is not built again");
 }
 
 /// A new key is a new part: the closure runs and the leaf is built afresh.

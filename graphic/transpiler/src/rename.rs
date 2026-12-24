@@ -29,7 +29,10 @@ impl Renamer<'_> {
 
     fn item(&self, n: &str) -> Result<String> {
         if let Some(mods) = self.scope.ambiguous.get(n) {
-            bail!("`{n}` is ambiguous: it is imported from {}; import it explicitly", mods.join(" and "));
+            bail!(
+                "`{n}` is ambiguous: it is imported from {}; import it explicitly",
+                mods.join(" and ")
+            );
         }
         if let Some(f) = self.scope.names.get(n) {
             return Ok(f.clone());
@@ -60,7 +63,10 @@ impl Renamer<'_> {
     }
 
     fn expr_in(&self, e: &mut Expr, locals: &mut Vec<HashSet<String>>) -> Result<()> {
-        let mut r = Renamer { scope: self.scope, locals: std::mem::take(locals) };
+        let mut r = Renamer {
+            scope: self.scope,
+            locals: std::mem::take(locals),
+        };
         let res = r.expr(e);
         *locals = r.locals;
         res
@@ -180,7 +186,10 @@ impl Renamer<'_> {
 
 /// Rename the declared name of `item` to `final_name` and every item reference inside it.
 pub fn rename_item(item: &mut Item, scope: &Scope, final_name: &str) -> Result<()> {
-    let mut r = Renamer { scope, locals: vec![HashSet::new()] };
+    let mut r = Renamer {
+        scope,
+        locals: vec![HashSet::new()],
+    };
     let ctx = |e: Error, n: &str| e.context(format!("`{n}`"));
     match &mut item.kind {
         ItemKind::Import { .. } => Ok(()),
@@ -192,7 +201,10 @@ pub fn rename_item(item: &mut Item, scope: &Scope, final_name: &str) -> Result<(
         ItemKind::Struct { name, fields, .. } => {
             let old = name.clone();
             *name = final_name.to_string();
-            fields.iter_mut().try_for_each(|f| r.ty(&mut f.ty)).map_err(|e| ctx(e, &old))
+            fields
+                .iter_mut()
+                .try_for_each(|f| r.ty(&mut f.ty))
+                .map_err(|e| ctx(e, &old))
         }
         ItemKind::Resource { name, ty, .. } => {
             let old = name.clone();
@@ -202,7 +214,12 @@ pub fn rename_item(item: &mut Item, scope: &Scope, final_name: &str) -> Result<(
                 None => Ok(()),
             }
         }
-        ItemKind::Fn { name, params, ret, body } => {
+        ItemKind::Fn {
+            name,
+            params,
+            ret,
+            body,
+        } => {
             let old = name.clone();
             *name = final_name.to_string();
             (|| {

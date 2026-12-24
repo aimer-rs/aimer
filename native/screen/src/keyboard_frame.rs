@@ -34,14 +34,9 @@ const TOUCHES_BOTTOM_TOLERANCE: f64 = 1.0;
 /// assert_eq!(bottom_overlap(844.0, 508.0, 844.0), 336.0);
 /// ```
 pub(crate) fn bottom_overlap(window_height: f64, keyboard_top: f64, keyboard_bottom: f64) -> f32 {
-    let usable = window_height.is_finite()
-        && window_height > 0.0
-        && keyboard_top.is_finite()
-        && keyboard_bottom.is_finite();
-    if !usable
-        || keyboard_bottom < window_height - TOUCHES_BOTTOM_TOLERANCE
-        || keyboard_top >= window_height
-    {
+    let usable =
+        window_height.is_finite() && window_height > 0.0 && keyboard_top.is_finite() && keyboard_bottom.is_finite();
+    if !usable || keyboard_bottom < window_height - TOUCHES_BOTTOM_TOLERANCE || keyboard_top >= window_height {
         return 0.0;
     }
     // A frame that starts above the window covers all of it, not more.
@@ -66,12 +61,7 @@ pub(crate) fn animation_duration(seconds: f64) -> Duration {
 /// does. A page the user has pinch-zoomed has a visual viewport smaller than
 /// the layout one for a reason that has nothing to do with a keyboard, so a
 /// `scale` other than 1 reports nothing rather than a guess.
-pub(crate) fn viewport_overlap(
-    layout_height: f64,
-    visual_height: f64,
-    visual_offset_top: f64,
-    scale: f64,
-) -> f32 {
+pub(crate) fn viewport_overlap(layout_height: f64, visual_height: f64, visual_offset_top: f64, scale: f64) -> f32 {
     let usable = layout_height.is_finite()
         && layout_height > 0.0
         && visual_height.is_finite()

@@ -285,12 +285,7 @@ impl Table {
     /// Initialisers may touch other keys, so a re-entrant initialisation of the
     /// same key can reach here with the slot already filled. The first value
     /// wins and the loser's pointer is handed back for the caller to free.
-    fn insert(
-        &self,
-        index: usize,
-        ptr: *mut (),
-        drop: DropFn,
-    ) -> Result<*mut (), Refused> {
+    fn insert(&self, index: usize, ptr: *mut (), drop: DropFn) -> Result<*mut (), Refused> {
         if self.refuses(index) {
             return Err(Refused::Destroyed);
         }

@@ -9,13 +9,13 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use aimer::input::button::Button;
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{
     DeviceId, ElementState, MouseButton, MouseScrollDelta, Touch, TouchPhase, WindowEvent,
 };
-use aimer::input::button::Button;
-use aimer::{Column, ScrollController, Scrollable, SizedBox, Widget};
 use aimer::quiver::{AimerApp, HeadlessOptions};
+use aimer::{Column, ScrollController, Scrollable, SizedBox, Widget};
 
 const WIDTH: f64 = 400.0;
 const HEIGHT: f64 = 600.0;
@@ -41,9 +41,7 @@ fn page() -> Page<impl Widget + 'static> {
 fn page_at(scale: f64) -> Page<impl Widget + 'static> {
     page_of_at(
         scale,
-        (0..60)
-            .map(|_| SizedBox::new().width(400).height(50).boxed())
-            .collect(),
+        (0..60).map(|_| SizedBox::new().width(400).height(50).boxed()).collect(),
     )
 }
 
@@ -120,11 +118,7 @@ impl<W: Widget + 'static> Page<W> {
 
     fn drag_finger(&mut self, x: f64, from: f64, to: f64) {
         for step in 1..=10 {
-            self.touch(
-                TouchPhase::Moved,
-                x,
-                from + (to - from) * f64::from(step) / 10.0,
-            );
+            self.touch(TouchPhase::Moved, x, from + (to - from) * f64::from(step) / 10.0);
         }
     }
 
@@ -249,11 +243,7 @@ fn a_bar_that_is_not_showing_is_revealed_by_reaching_for_it() {
         std::thread::sleep(Duration::from_millis(16));
         page.app.pump_frames(2);
     }
-    assert_eq!(
-        page.controller.scroll_bar_opacity(),
-        1.0,
-        "hovering the bar shows it"
-    );
+    assert_eq!(page.controller.scroll_bar_opacity(), 1.0, "hovering the bar shows it");
 
     page.button(ElementState::Pressed);
     page.drag_cursor(THUMB_X, 60.0, 160.0);
@@ -276,7 +266,10 @@ fn a_bar_that_is_held_stays_while_the_cursor_is_on_it() {
 fn the_bar_fades_out_by_itself_once_the_scroll_is_over() {
     let mut page = page();
     page.wheel(-10.0);
-    assert!(page.controller.scroll_bar_opacity() > 0.0, "the bar shows while scrolling");
+    assert!(
+        page.controller.scroll_bar_opacity() > 0.0,
+        "the bar shows while scrolling"
+    );
     // The pointer leaves, so nothing keeps it.
     page.move_cursor(100.0, 300.0);
 
@@ -284,7 +277,11 @@ fn the_bar_fades_out_by_itself_once_the_scroll_is_over() {
     // window: the bar has to ask for the frames that fade it, with no input.
     page.deliver_frames_until_hidden();
 
-    assert_eq!(page.controller.scroll_bar_opacity(), 0.0, "hidden with no further input");
+    assert_eq!(
+        page.controller.scroll_bar_opacity(),
+        0.0,
+        "hidden with no further input"
+    );
     assert!(!page.app.take_redraw_request(), "and the frames stop once it is");
 }
 
@@ -382,7 +379,11 @@ fn the_bar_stays_for_a_moment_after_the_scroll_and_then_goes_by_itself() {
         std::thread::sleep(Duration::from_millis(16));
         page.app.pump_frames(2);
     }
-    assert_eq!(page.controller.scroll_bar_opacity(), 1.0, "still there half a second on");
+    assert_eq!(
+        page.controller.scroll_bar_opacity(),
+        1.0,
+        "still there half a second on"
+    );
 
     page.deliver_frames_until_hidden();
     assert_eq!(page.controller.scroll_bar_opacity(), 0.0, "gone with no further input");
@@ -474,9 +475,7 @@ fn a_finger_holds_the_thumb_on_a_high_density_display() {
 
 /// Only the bar itself shows the bar: a mouse wandering over the content, with
 /// or without buttons under it, leaves a hidden bar hidden.
-fn assert_bar_stays_hidden_when_the_mouse_moves_over_the_content<W: Widget + 'static>(
-    mut page: Page<W>,
-) {
+fn assert_bar_stays_hidden_when_the_mouse_moves_over_the_content<W: Widget + 'static>(mut page: Page<W>) {
     assert_eq!(page.controller.scroll_bar_opacity(), 0.0);
 
     // Nowhere near the bar: over the middle of the content.
@@ -494,9 +493,7 @@ fn the_bar_stays_hidden_when_the_mouse_moves_over_the_content() {
 
 #[test]
 fn the_bar_stays_hidden_when_the_mouse_moves_over_buttons() {
-    assert_bar_stays_hidden_when_the_mouse_moves_over_the_content(pressable_page(Rc::new(
-        Cell::new(0),
-    )));
+    assert_bar_stays_hidden_when_the_mouse_moves_over_the_content(pressable_page(Rc::new(Cell::new(0))));
 }
 
 #[test]

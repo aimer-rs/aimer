@@ -18,12 +18,7 @@ pub(crate) fn tokens(ctx: &BuildContext) -> ThemeTokens {
 /// Lays the hover, press, or disabled state layer over `base`.
 ///
 /// Press wins over hover; disabled wins over both.
-pub(crate) fn with_state_layer(
-    tokens: &ThemeTokens,
-    base: Color,
-    flags: Flags,
-    disabled: bool,
-) -> Color {
+pub(crate) fn with_state_layer(tokens: &ThemeTokens, base: Color, flags: Flags, disabled: bool) -> Color {
     if disabled {
         apply_state_layer(base, tokens.state.disabled)
     } else if flags.pressed {

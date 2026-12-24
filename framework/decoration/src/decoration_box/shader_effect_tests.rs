@@ -75,10 +75,16 @@ impl ShaderEffect for Misaligned {
     }
 }
 
-const SIZE: ResolvedSize = ResolvedSize { width: 80.0, height: 40.0 };
+const SIZE: ResolvedSize = ResolvedSize {
+    width: 80.0,
+    height: 40.0,
+};
 
 fn record<D: Decoration + ?Sized>(
-    decoration: &D, size: ResolvedSize, scale: f32, prelude: impl FnOnce(&Canvas),
+    decoration: &D,
+    size: ResolvedSize,
+    scale: f32,
+    prelude: impl FnOnce(&Canvas),
 ) -> Vec<DrawCommand> {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 100.0, 80.0)).unwrap();
@@ -101,7 +107,12 @@ fn payloads(commands: &[DrawCommand]) -> Vec<&[u8]> {
 
 #[test]
 fn paints_one_effect_command_over_the_box() {
-    let commands = record(&ShaderEffectDecoration::new(Solid([0.1, 0.2, 0.3, 1.0])), SIZE, 2.0, |_| {});
+    let commands = record(
+        &ShaderEffectDecoration::new(Solid([0.1, 0.2, 0.3, 1.0])),
+        SIZE,
+        2.0,
+        |_| {},
+    );
     let [DrawCommand::DrawCustom { pipeline_name, data }] = commands.as_slice() else {
         panic!("one effect command, got {commands:?}")
     };
@@ -116,16 +127,29 @@ fn paints_one_effect_command_over_the_box() {
 #[test]
 fn new_registers_the_effect_so_the_renderer_can_find_it() {
     let _ = ShaderEffectDecoration::new(Solid([0.0; 4]));
-    assert!(effects::registered().iter().any(|spec| spec.name() == "decoration_solid"));
+    assert!(
+        effects::registered()
+            .iter()
+            .any(|spec| spec.name() == "decoration_solid")
+    );
 }
 
 #[test]
 fn an_empty_box_or_a_bad_scale_paints_nothing() {
     let decoration = ShaderEffectDecoration::new(Solid([1.0; 4]));
     for size in [
-        ResolvedSize { width: 0.0, height: 40.0 },
-        ResolvedSize { width: 80.0, height: -1.0 },
-        ResolvedSize { width: f32::NAN, height: 40.0 },
+        ResolvedSize {
+            width: 0.0,
+            height: 40.0,
+        },
+        ResolvedSize {
+            width: 80.0,
+            height: -1.0,
+        },
+        ResolvedSize {
+            width: f32::NAN,
+            height: 40.0,
+        },
     ] {
         assert!(record(&decoration, size, 2.0, |_| {}).is_empty(), "{size:?}");
     }
@@ -149,8 +173,11 @@ fn a_preceding_border_radius_rounds_the_effect_with_a_clip() {
     let commands = record(&decoration, SIZE, 2.0, |canvas| {
         radius.paint(canvas, Vec2d { x: 3.0, y: 4.0 }, SIZE, 2.0);
     });
-    let [DrawCommand::PushClip { rect, border_radius }, DrawCommand::DrawCustom { .. }, DrawCommand::PopClip] =
-        commands.as_slice()
+    let [
+        DrawCommand::PushClip { rect, border_radius },
+        DrawCommand::DrawCustom { .. },
+        DrawCommand::PopClip,
+    ] = commands.as_slice()
     else {
         panic!("clip, effect, unclip; got {commands:?}")
     };
@@ -197,7 +224,10 @@ fn revision_defaults_to_zero_and_is_set_by_the_caller() {
 
 #[test]
 fn it_stacks_with_other_decorations() {
-    let stack = [BorderRadius::from(8).notype(), ShaderEffectDecoration::new(Solid([1.0; 4])).notype()];
+    let stack = [
+        BorderRadius::from(8).notype(),
+        ShaderEffectDecoration::new(Solid([1.0; 4])).notype(),
+    ];
     let commands = record(&stack[..], SIZE, 2.0, |_| {});
     assert_eq!(payloads(&commands).len(), 1);
     assert!(matches!(commands.first(), Some(DrawCommand::PushClip { .. })));

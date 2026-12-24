@@ -44,11 +44,15 @@ pub trait Route: Clone + 'static {
 
     /// The explicit hierarchy level used by [`crate::ViewLevelTransitions`].
     /// URL segments and parameter values do not affect this level.
-    fn view_level(&self) -> u32 { 0 }
+    fn view_level(&self) -> u32 {
+        0
+    }
 
     /// Identifies a persistent shell boundary. Routes sharing a non-empty key
     /// update their shell outlet without animating the surrounding frame.
-    fn shell_key(&self) -> Option<&'static str> { None }
+    fn shell_key(&self) -> Option<&'static str> {
+        None
+    }
 
     /// A stable, developer-facing name for this route (e.g. `"user"`), used by
     /// `NavigatorController::push_named`. Defaults to `None` for routes that do

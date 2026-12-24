@@ -8,14 +8,13 @@ use std::fmt;
 use std::sync::Arc;
 
 use aimer_shape::{
-    FillRule, FillStyle, LineCap, LineJoin, PaintError, ShapeClip, ShapeHitTest, ShapePath,
-    ShapeSize, ShapeTransform, StrokeStyle,
+    FillRule, FillStyle, LineCap, LineJoin, PaintError, ShapeClip, ShapeHitTest, ShapePath, ShapeSize, ShapeTransform,
+    StrokeStyle,
 };
 
 use crate::svg::{
-    SvgColor, SvgElementKind, SvgFill, SvgGeometry, SvgGeometryCache, SvgLineCap, SvgLineJoin,
-    SvgMesh, SvgMeshStyle, SvgNode, SvgNodeId, SvgPaintOrder, SvgScene, SvgStroke,
-    SvgTessellationError, SvgTransform, SvgViewport,
+    SvgColor, SvgElementKind, SvgFill, SvgGeometry, SvgGeometryCache, SvgLineCap, SvgLineJoin, SvgMesh, SvgMeshStyle,
+    SvgNode, SvgNodeId, SvgPaintOrder, SvgScene, SvgStroke, SvgTessellationError, SvgTransform, SvgViewport,
 };
 
 /// Renderer-side bounds used by this adapter before GPU submission.
@@ -85,10 +84,7 @@ impl From<SvgTessellationError> for ShapeRenderError {
 /// The scene has a single path node and therefore preserves command ordering
 /// while allowing the existing Cupid renderer to keep its normal z-order,
 /// clipping, alpha, and mesh-cache behavior.
-pub fn build_scene(
-    request: &ShapeRenderRequest<'_>,
-    viewport: ShapeSize,
-) -> Result<Arc<SvgScene>, ShapeRenderError> {
+pub fn build_scene(request: &ShapeRenderRequest<'_>, viewport: ShapeSize) -> Result<Arc<SvgScene>, ShapeRenderError> {
     validate_request(request, viewport)?;
     let geometry = to_svg_geometry(request.path)?;
     let fill = request.fill.map(|fill| SvgFill {
@@ -233,11 +229,9 @@ impl ShapeTessellator {
     ) -> Result<Arc<SvgMesh>, ShapeRenderError> {
         fill.validate().map_err(ShapeRenderError::Paint)?;
         let geometry = to_svg_geometry(path)?;
-        Ok(self.cache.mesh_for(
-            &geometry,
-            SvgMeshStyle::Fill(svg_fill_rule(fill.rule)),
-            physical_scale,
-        )?)
+        Ok(self
+            .cache
+            .mesh_for(&geometry, SvgMeshStyle::Fill(svg_fill_rule(fill.rule)), physical_scale)?)
     }
 
     /// Tessellates a solid stroke and reuses it when its paint geometry matches.
@@ -285,20 +279,14 @@ impl ShapeTessellator {
     }
 }
 
-fn validate_request(
-    request: &ShapeRenderRequest<'_>,
-    viewport: ShapeSize,
-) -> Result<(), ShapeRenderError> {
+fn validate_request(request: &ShapeRenderRequest<'_>, viewport: ShapeSize) -> Result<(), ShapeRenderError> {
     if !viewport.is_valid()
         || viewport.width > DEFAULT_MAX_SHAPE_SCENE_COORDINATE
         || viewport.height > DEFAULT_MAX_SHAPE_SCENE_COORDINATE
     {
         return Err(ShapeRenderError::InvalidViewport);
     }
-    if !request.transform.is_valid()
-        || !request.opacity.is_finite()
-        || !(0.0..=1.0).contains(&request.opacity)
-    {
+    if !request.transform.is_valid() || !request.opacity.is_finite() || !(0.0..=1.0).contains(&request.opacity) {
         return Err(ShapeRenderError::InvalidRequest);
     }
     let bounds = request.path.bounds();
@@ -415,14 +403,7 @@ fn append_arc_as_cubics(
     }
 }
 
-fn ellipse_point(
-    center_x: f32,
-    center_y: f32,
-    radius_x: f32,
-    radius_y: f32,
-    angle: f32,
-    rotation: f32,
-) -> (f32, f32) {
+fn ellipse_point(center_x: f32, center_y: f32, radius_x: f32, radius_y: f32, angle: f32, rotation: f32) -> (f32, f32) {
     let (sin_angle, cos_angle) = angle.sin_cos();
     let (sin_rotation, cos_rotation) = rotation.sin_cos();
     (
@@ -457,10 +438,7 @@ mod tests {
 
     #[test]
     fn converts_arc_to_finite_cubics_and_builds_one_scene_node() {
-        let path = ShapePath::builder()
-            .ellipse(10.0, 10.0, 5.0, 3.0, 0.2)
-            .build()
-            .unwrap();
+        let path = ShapePath::builder().ellipse(10.0, 10.0, 5.0, 3.0, 0.2).build().unwrap();
         let fill = FillStyle::solid(aimer_shape::ShapeColor::rgba8(255, 0, 0, 255));
         let clip = ShapeClip::None;
         let request = ShapeRenderRequest {
@@ -476,16 +454,15 @@ mod tests {
         assert_eq!(scene.nodes.len(), 1);
         assert!(scene.geometries[0].commands.iter().all(|command| {
             match command {
-                crate::svg::SvgPathCommand::MoveTo { x, y }
-                | crate::svg::SvgPathCommand::LineTo { x, y } => x.is_finite() && y.is_finite(),
+                crate::svg::SvgPathCommand::MoveTo { x, y } | crate::svg::SvgPathCommand::LineTo { x, y } => {
+                    x.is_finite() && y.is_finite()
+                }
                 crate::svg::SvgPathCommand::QuadraticTo {
                     x,
                     y,
                     control_x,
                     control_y,
-                } => [*x, *y, *control_x, *control_y]
-                    .into_iter()
-                    .all(f32::is_finite),
+                } => [*x, *y, *control_x, *control_y].into_iter().all(f32::is_finite),
                 crate::svg::SvgPathCommand::CubicTo {
                     control1_x,
                     control1_y,

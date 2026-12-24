@@ -37,13 +37,7 @@ use crate::scrollable::constants::{SPRING_DAMPING_RATIO, SPRING_STIFFNESS, SPRIN
 /// ```
 #[inline]
 pub(crate) fn advance_overscroll_spring(displacement: f32, velocity: f32, dt: f32) -> (f32, f32) {
-    advance_damped_spring(
-        displacement,
-        velocity,
-        SPRING_STIFFNESS,
-        SPRING_DAMPING_RATIO,
-        dt,
-    )
+    advance_damped_spring(displacement, velocity, SPRING_STIFFNESS, SPRING_DAMPING_RATIO, dt)
 }
 
 /// Advance `x'' = -k·x - 2·ζ·√k·x'` by `dt` seconds and return the new
@@ -94,8 +88,8 @@ pub(crate) fn advance_damped_spring(
 
 #[cfg(test)]
 mod tests {
-    use std::hint::black_box;
     use aimer_time::Instant;
+    use std::hint::black_box;
 
     use super::*;
     use crate::scrollable::constants::SNAP_EPSILON;
@@ -156,14 +150,8 @@ mod tests {
         let at_60 = simulate(100.0, 1.0 / 60.0, 0.1).0;
         let at_30 = simulate(100.0, 1.0 / 30.0, 0.1).0;
 
-        assert!(
-            (at_120 - at_60).abs() < 0.5,
-            "120 Hz gave {at_120}, 60 Hz gave {at_60}"
-        );
-        assert!(
-            (at_120 - at_30).abs() < 0.5,
-            "120 Hz gave {at_120}, 30 Hz gave {at_30}"
-        );
+        assert!((at_120 - at_60).abs() < 0.5, "120 Hz gave {at_120}, 60 Hz gave {at_60}");
+        assert!((at_120 - at_30).abs() < 0.5, "120 Hz gave {at_120}, 30 Hz gave {at_30}");
     }
 
     // A frame as long as `MAX_FRAME_DT` (a stutter, or a tab regaining focus)

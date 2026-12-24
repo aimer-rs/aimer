@@ -6,19 +6,20 @@
 //! blur softens the text beneath it, while the fade and rim sit on top. The
 //! button and the two sliders rebuild the box with a different decoration stack;
 //! the card itself is retained and never rebuilt.
-//! 
+//!
 use aimer::decoration::{
     AnyDecor, BackdropFilter, BorderRadius, Decoration, DecorationBox, ForegroundDecorationBox,
     Gradient, LightEdge, Magnification,
 };
 use aimer::input::button::Button;
-use aimer::range::Slider;
-use aimer::style::{
-    BoxDecoration, Color, FontWeight, LayoutSpacing, TextAlign, TextStyle,
-};
-use aimer::{AnyWidget, BuildContext, ChildBuilder, Column, Container, Row, State, StateView, StateUpdater, StatefulWidget, Widget};
 use aimer::quiver::AimerApp;
+use aimer::range::Slider;
+use aimer::style::{BoxDecoration, Color, FontWeight, LayoutSpacing, TextAlign, TextStyle};
 use aimer::text::Text;
+use aimer::{
+    AnyWidget, BuildContext, ChildBuilder, Column, Container, Row, State, StateUpdater, StateView,
+    StatefulWidget, Widget,
+};
 
 use crate::theme;
 
@@ -119,10 +120,19 @@ impl ForegroundDecorationExampleState {
         // Both sample what the card already painted, so the lens goes first and
         // the blur softens its enlargement.
         if self.zoom > 1.0 {
-            layers.push(Magnification::new().zoom(self.zoom as f32).thickness(12.0).notype());
+            layers.push(
+                Magnification::new()
+                    .zoom(self.zoom as f32)
+                    .thickness(12.0)
+                    .notype(),
+            );
         }
         if self.blur > 0.0 {
-            layers.push(BackdropFilter::new().blur_radius(self.blur as f32).notype());
+            layers.push(
+                BackdropFilter::new()
+                    .blur_radius(self.blur as f32)
+                    .notype(),
+            );
         }
         // A fade from clear at the top to dark at the bottom.
         layers.push(
@@ -132,7 +142,12 @@ impl ForegroundDecorationExampleState {
                 .stop(1.0, Color::Rgba(0, 0, 0, 190))
                 .notype(),
         );
-        layers.push(LightEdge::new().width(10.0).strength(0.9).notype());
+        layers.push(
+            LightEdge::new()
+                .width(10.0)
+                .strength(0.9)
+                .notype(),
+        );
         layers
     }
 }
@@ -165,7 +180,11 @@ fn card() -> impl Widget {
                                 )
                                 .boxed(),
                             Text::new("This text is drawn by the card. The fade covers it.")
-                                .text_style(TextStyle::new().font_size(15).color(Color::WHITE))
+                                .text_style(
+                                    TextStyle::new()
+                                        .font_size(15)
+                                        .color(Color::WHITE),
+                                )
                                 .wrapped()
                                 .boxed(),
                         ]),
@@ -187,13 +206,17 @@ fn toggle_button(shown: bool, on_press: impl Fn() + 'static) -> AnyWidget {
                         .border_radius((8, 8, 8, 8)),
                 )
                 .child(
-                    Text::new(if shown { "Hide decoration" } else { "Show decoration" })
-                        .text_align(TextAlign::MidCenter)
-                        .text_style(
-                            TextStyle::new()
-                                .font_size(15)
-                                .color(app_theme.on_primary_color),
-                        ),
+                    Text::new(if shown {
+                        "Hide decoration"
+                    } else {
+                        "Show decoration"
+                    })
+                    .text_align(TextAlign::MidCenter)
+                    .text_style(
+                        TextStyle::new()
+                            .font_size(15)
+                            .color(app_theme.on_primary_color),
+                    ),
                 ),
         )
 }

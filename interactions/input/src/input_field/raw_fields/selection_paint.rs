@@ -14,7 +14,14 @@ impl RawTextField {
     /// Paints the selection from `start` to `end` (grapheme offsets) behind the text, with the text's top left at `origin` in
     /// logical pixels. A field that was not asked to round it, or whose selection does not have a rectangle to a line, gets a
     /// square one for each line, as it always did.
-    pub(super) fn paint_selection(&self, canvas: &aimer_canvas::Canvas, layout: &LocalFieldLayout, origin: Vec2d, start: usize, end: usize) {
+    pub(super) fn paint_selection(
+        &self,
+        canvas: &aimer_canvas::Canvas,
+        layout: &LocalFieldLayout,
+        origin: Vec2d,
+        start: usize,
+        end: usize,
+    ) {
         let color = self.selection_color.to_rgba();
         let rects = layout.geometry.selection_rects(start, end);
         if self.selection_radius > 0.0 && self.paint_rounded_selection(canvas, layout, origin, end, &rects, color) {
@@ -38,7 +45,10 @@ impl RawTextField {
         rects: &[aimer_cupid::text_layout::SelectionRect],
         color: (u8, u8, u8, u8),
     ) -> bool {
-        let rects: Vec<(f32, f32, f32, f32)> = rects.iter().map(|rect| (rect.x, rect.y, rect.width, rect.height)).collect();
+        let rects: Vec<(f32, f32, f32, f32)> = rects
+            .iter()
+            .map(|rect| (rect.x, rect.y, rect.width, rect.height))
+            .collect();
         let Some(rows) = selection_shape::rows_of(&rects, BREAK_REACH, self.selection_ends_after_break(end)) else {
             return false;
         };
@@ -57,11 +67,25 @@ impl RawTextField {
         }
         let local: Vec<selection_shape::Row> = rows
             .iter()
-            .map(|row| selection_shape::Row { left: row.left - left, right: row.right - left, top: row.top - first.top, bottom: row.bottom - first.top })
+            .map(|row| selection_shape::Row {
+                left: row.left - left,
+                right: row.right - left,
+                top: row.top - first.top,
+                bottom: row.bottom - first.top,
+            })
             .collect();
         let path = selection_shape::outline(&local, self.selection_radius);
-        let scene = selection_shape::scene(path, width, height, aimer_cupid::svg::SvgColor::rgba8(color.0, color.1, color.2, color.3));
-        canvas.draw_svg(Arc::new(scene), Rect::new(origin.x + left, origin.y + first.top, width, height), Arc::from([]));
+        let scene = selection_shape::scene(
+            path,
+            width,
+            height,
+            aimer_cupid::svg::SvgColor::rgba8(color.0, color.1, color.2, color.3),
+        );
+        canvas.draw_svg(
+            Arc::new(scene),
+            Rect::new(origin.x + left, origin.y + first.top, width, height),
+            Arc::from([]),
+        );
         true
     }
 

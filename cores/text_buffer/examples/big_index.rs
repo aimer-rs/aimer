@@ -9,11 +9,22 @@ use std::time::Instant;
 
 use aimer_text_buffer::{LayoutIndex, LayoutMetrics, TextBuffer};
 
-const METRICS: LayoutMetrics = LayoutMetrics { content_width: 800.0, line_height: 20.0, advance: 8.0 };
+const METRICS: LayoutMetrics = LayoutMetrics {
+    content_width: 800.0,
+    line_height: 20.0,
+    advance: 8.0,
+};
 
 fn resident_megabytes() -> f64 {
-    let output = std::process::Command::new("ps").args(["-o", "rss=", "-p", &std::process::id().to_string()]).output().expect("ps runs");
-    String::from_utf8_lossy(&output.stdout).trim().parse::<f64>().unwrap_or(0.0) / 1024.0
+    let output = std::process::Command::new("ps")
+        .args(["-o", "rss=", "-p", &std::process::id().to_string()])
+        .output()
+        .expect("ps runs");
+    String::from_utf8_lossy(&output.stdout)
+        .trim()
+        .parse::<f64>()
+        .unwrap_or(0.0)
+        / 1024.0
 }
 
 fn run(kind: &str, text: &str) {
@@ -32,13 +43,19 @@ fn run(kind: &str, text: &str) {
     }
     let rest = started.elapsed();
 
-    println!("       memory: text {text_held:.0} MB, text + index {:.0} MB ({} units)", resident_megabytes() - before, index.len());
+    println!(
+        "       memory: text {text_held:.0} MB, text + index {:.0} MB ({} units)",
+        resident_megabytes() - before,
+        index.len()
+    );
     let edits = 500;
     let started = Instant::now();
     let mut touched = 0;
     let mut each = Vec::new();
     for step in 0..edits {
-        let at = buffer.text().floor_grapheme_boundary(buffer.text().len() / 2 + step * 5);
+        let at = buffer
+            .text()
+            .floor_grapheme_boundary(buffer.text().len() / 2 + step * 5);
         let delta = buffer.replace_continuing(at..at, "x");
         let reindexed = index.apply_edit(&delta, buffer.text());
         touched += reindexed.added.max(reindexed.removed);
@@ -54,7 +71,13 @@ fn run(kind: &str, text: &str) {
     }
     let lookup = started.elapsed() / edits as u32;
     each.sort_unstable();
-    println!("       units remade per edit: median {} p90 {} p99 {} max {}", each[each.len() / 2], each[each.len() * 9 / 10], each[each.len() * 99 / 100], each[each.len() - 1]);
+    println!(
+        "       units remade per edit: median {} p90 {} p99 {} max {}",
+        each[each.len() / 2],
+        each[each.len() * 9 / 10],
+        each[each.len() * 99 / 100],
+        each[each.len() - 1]
+    );
     println!(
         "{kind:<6} {:>9} units  first window {first:>8.2?}  rest ({slices} slices of 4 MB) {rest:>9.2?}  edit+reindex {edit:>9.2?} ({:.1} units remade)  y lookup {lookup:>8.2?}  ({checksum:.0})",
         index.len(),

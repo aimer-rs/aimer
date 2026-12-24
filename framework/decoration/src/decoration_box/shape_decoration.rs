@@ -6,9 +6,7 @@ use std::sync::Arc;
 use aimer_attribute::{ResolvedSize, Vec2d};
 use aimer_canvas::{Canvas, DrawShape};
 use aimer_color::prelude::Color;
-use aimer_shape::{
-    FillStyle, ShapeColor, ShapeFit, ShapePath, ShapePreset, ShapeSize, ShapeTransform,
-};
+use aimer_shape::{FillStyle, ShapeColor, ShapeFit, ShapePath, ShapePreset, ShapeSize, ShapeTransform};
 use aimer_widget::{ContentHash, ContentHasher};
 
 use super::Decoration;
@@ -94,10 +92,7 @@ impl ShapeDecoration {
     /// the box has no area or a non-finite size, or the fit is not finite.
     pub fn transform(&self, size: ResolvedSize) -> Option<ShapeTransform> {
         // `!(x > 0.0)` is also true for NaN.
-        if !(size.width > 0.0 && size.height > 0.0)
-            || !size.width.is_finite()
-            || !size.height.is_finite()
-        {
+        if !(size.width > 0.0 && size.height > 0.0) || !size.width.is_finite() || !size.height.is_finite() {
             return None;
         }
         self.fit

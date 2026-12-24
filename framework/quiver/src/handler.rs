@@ -1,10 +1,6 @@
 /// The file drag the window is currently under.
 mod accessibility;
 // Only a debug build serves an inspector.
-#[cfg(debug_assertions)]
-mod inspect;
-#[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
-pub(crate) mod inspection;
 #[cfg(test)]
 mod base_context_tests;
 /// Differential audit of cached interaction bounds against the render tree.
@@ -16,6 +12,10 @@ pub mod census;
 pub mod event_handler;
 pub(crate) mod file_drag;
 pub(crate) mod frame_pacer;
+#[cfg(debug_assertions)]
+mod inspect;
+#[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+pub(crate) mod inspection;
 mod native_input;
 mod platform_gesture;
 #[cfg(not(target_arch = "wasm32"))]
@@ -460,12 +460,8 @@ impl WindowRenderTree {
                 continue;
             };
             element.adopt_interaction_source(
-                aimer_widget::InteractionSource::new(
-                    self.tree.clone(),
-                    *node,
-                    (size.width, size.height),
-                )
-                .with_offset((offset.0, offset.1)),
+                aimer_widget::InteractionSource::new(self.tree.clone(), *node, (size.width, size.height))
+                    .with_offset((offset.0, offset.1)),
             );
         }
     }
@@ -547,12 +543,7 @@ fn node_frame(
     let size = element.paint_bounds(ctx).unwrap_or_else(|| element.content_size(ctx));
     let (mut bounds, clip) = geometry.unwrap_or_else(|| {
         (
-            RenderRect::new(
-                position.x,
-                position.y,
-                size.width,
-                size.height,
-            ),
+            RenderRect::new(position.x, position.y, size.width, size.height),
             element.retained_clip(ctx),
         )
     });
@@ -1252,7 +1243,7 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
         else {
             return;
         };
-        
+
         let refresh_rate = millihertz as f32 / 1_000.0;
         REFRESH_RATE.set(refresh_rate as u32);
 
@@ -1435,10 +1426,7 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
             && aimer_widget::traversal_counts() == counts
             && let Some(window) = &self.window
         {
-            aimer_events::window::with_window_scope(
-                window.key(),
-                aimer_events::window::request_scoped_frame,
-            );
+            aimer_events::window::with_window_scope(window.key(), aimer_events::window::request_scoped_frame);
         }
     }
 
@@ -1733,7 +1721,11 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
         let frame_canvas = aimer_canvas::FrameCanvas::new(canvas);
         // Layout is in logical pixels; only the target is in device ones. A scale
         // that cannot be used draws nothing below, so any finite size will do.
-        let layout_scale = if self.scale.is_finite() && self.scale > 0.0 { self.scale } else { 1.0 };
+        let layout_scale = if self.scale.is_finite() && self.scale > 0.0 {
+            self.scale
+        } else {
+            1.0
+        };
         let logical_size = ResolvedSize {
             width: width as f32 / layout_scale,
             height: height as f32 / layout_scale,
@@ -1896,7 +1888,8 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
             }
             aimer_widget::set_frame_rebuilt_roots(&[]);
         }
-        self.window_render_tree.note_moved(aimer_widget::take_moved_render_nodes());
+        self.window_render_tree
+            .note_moved(aimer_widget::take_moved_render_nodes());
         aimer_utils::frame_trace("draw_updated", 0.0, 0.0);
         #[cfg(feature = "frame-stats")]
         let slow_drawn = slow_frame.elapsed();
@@ -2034,7 +2027,10 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
                 if aimer_platform::inspect::is_watched() || self.inspect_overlay.is_drawn() {
                     let target = inspection::highlighted(self.widget_root.as_ref(), self.window_render_tree);
                     let window = RenderRect::new(0.0, 0.0, width as f32 / self.scale, height as f32 / self.scale);
-                    if let Err(error) = self.inspect_overlay.prepare(&self.window_render_tree.tree, window, target) {
+                    if let Err(error) = self
+                        .inspect_overlay
+                        .prepare(&self.window_render_tree.tree, window, target)
+                    {
                         aimer_utils::error!("inspect overlay recording failed: {error:?}");
                     }
                 }
@@ -3249,11 +3245,17 @@ mod tests {
 
     impl LayoutElement for PlacedLeaf {
         fn pos(&self) -> Option<Vec2d> {
-            Some(Vec2d { x: self.x.get(), y: 0.0 })
+            Some(Vec2d {
+                x: self.x.get(),
+                y: 0.0,
+            })
         }
 
         fn content_size(&self, _ctx: &BuildContext) -> ResolvedSize {
-            ResolvedSize { width: 10.0, height: 10.0 }
+            ResolvedSize {
+                width: 10.0,
+                height: 10.0,
+            }
         }
     }
 
@@ -3270,7 +3272,11 @@ mod tests {
         let x = Rc::new(Cell::new(1.0));
         let leaf = PlacedLeaf { x: x.clone() }.boxed();
         let leaf_id = leaf.id();
-        let root = V2Parent { child: leaf, paints: Rc::default() }.boxed();
+        let root = V2Parent {
+            child: leaf,
+            paints: Rc::default(),
+        }
+        .boxed();
         let mut window_tree = WindowRenderTree::default();
         window_tree.sync(Some(&root), &context, (100, 80), 1.0).unwrap();
         let node = window_tree.node_for_element(leaf_id).unwrap();
@@ -3291,7 +3297,11 @@ mod tests {
         let scoped = window_tree.sync_counts.scoped;
         window_tree.sync(Some(&root), &context, (100, 80), 1.0).unwrap();
 
-        assert_eq!(window_tree.sync_counts.scoped, scoped + 1, "premise: only the subtree was collected");
+        assert_eq!(
+            window_tree.sync_counts.scoped,
+            scoped + 1,
+            "premise: only the subtree was collected"
+        );
         assert_eq!(left(&window_tree), 1.0);
     }
 

@@ -20,15 +20,9 @@ struct Fixture {
 fn fixture(card_radius: [f32; 4]) -> Fixture {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 100.0, 100.0)).unwrap();
-    let card = tree
-        .add_child(root, Rect::new(10.0, 10.0, 80.0, 80.0))
-        .unwrap();
-    let inherits = tree
-        .add_child(card, Rect::new(5.0, 5.0, 20.0, 20.0))
-        .unwrap();
-    let square = tree
-        .add_child(card, Rect::new(30.0, 5.0, 20.0, 20.0))
-        .unwrap();
+    let card = tree.add_child(root, Rect::new(10.0, 10.0, 80.0, 80.0)).unwrap();
+    let inherits = tree.add_child(card, Rect::new(5.0, 5.0, 20.0, 20.0)).unwrap();
+    let square = tree.add_child(card, Rect::new(30.0, 5.0, 20.0, 20.0)).unwrap();
     let fixture = Fixture {
         tree,
         root,
@@ -46,21 +40,9 @@ impl Fixture {
             .sync_structure_with_clip_radii(
                 &[
                     RenderNodeSpec::new(Some(self.root), None, Rect::new(0.0, 0.0, 100.0, 100.0)),
-                    RenderNodeSpec::new(
-                        Some(self.card),
-                        Some(0),
-                        Rect::new(10.0, 10.0, 80.0, 80.0),
-                    ),
-                    RenderNodeSpec::new(
-                        Some(self.inherits),
-                        Some(1),
-                        Rect::new(5.0, 5.0, 20.0, 20.0),
-                    ),
-                    RenderNodeSpec::new(
-                        Some(self.square),
-                        Some(1),
-                        Rect::new(30.0, 5.0, 20.0, 20.0),
-                    ),
+                    RenderNodeSpec::new(Some(self.card), Some(0), Rect::new(10.0, 10.0, 80.0, 80.0)),
+                    RenderNodeSpec::new(Some(self.inherits), Some(1), Rect::new(5.0, 5.0, 20.0, 20.0)),
+                    RenderNodeSpec::new(Some(self.square), Some(1), Rect::new(30.0, 5.0, 20.0, 20.0)),
                 ],
                 &[
                     None,

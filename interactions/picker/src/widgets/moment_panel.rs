@@ -9,14 +9,14 @@ use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_canvas::Canvas;
 use aimer_cupid::draw_cmd::Rect;
 use aimer_events::element::{ElementEvent, KeyAction, Modifiers, NamedKey, ScrollDeltaKind};
-use aimer_events::pointer::{PointerButton, PointerInfo, PointerSource};
+use aimer_events::pointer::{PointerButton, PointerInfo, PointerSource, note_scroll_used};
 use aimer_input::TextEditingController;
 use aimer_input::input::TextField;
 use aimer_style::{BoxDecoration, LayoutSpacing, TextStyle, ThemeTokens};
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, CreatedAt, Drawable, Element, EventElement, EventResult, FocusNode, InteractionBounds, LayoutElement, PointerKey,
-    Rebuildable, State, StateView, StatefulElement, VisitorElement, Widget,
+    AnyElement, CreatedAt, Drawable, Element, EventElement, EventResult, FocusNode, InteractionBounds, LayoutElement,
+    PointerKey, Rebuildable, State, StateView, StatefulElement, VisitorElement, Widget,
 };
 
 use super::moment_layout::{MomentLayout, Page, Spot};
@@ -26,12 +26,14 @@ use super::{draw_child, layout_child, theme};
 use crate::locale::{format_selection, parse_selection};
 use crate::segments::{TimeSegment, Typing, in_period};
 use crate::{
-    Calendar, Date, DatePreset, DateSelection, DateSelectionMode, DateTime, DateTimePickerPolicy, Month, PickerLocale, RangeOrderPolicy,
-    TimeOfDay,
+    Calendar, Date, DatePreset, DateSelection, DateSelectionMode, DateTime, DateTimePickerPolicy, Month, PickerLocale,
+    RangeOrderPolicy, TimeOfDay,
 };
 
 /// How far a finger goes on a segment, or a trackpad over it, for one step.
 const STEP: f32 = 16.0;
+/// How far a notch of a mouse wheel is, which is a step.
+const NOTCH: f32 = 20.0;
 
 /// The panel as each of the widgets sets it up.
 #[derive(Clone)]
@@ -108,7 +110,10 @@ impl MomentPanel {
 impl Widget for MomentPanel {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let (name, created_at) = (self.name, self.created_at);
-        StatefulElement::new_with_name::<Self, MomentPanelState>(self, ctx, name, None).0.boxed().created_at(created_at)
+        StatefulElement::new_with_name::<Self, MomentPanelState>(self, ctx, name, None)
+            .0
+            .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -150,7 +155,7 @@ pub(super) struct MomentRuntime {
     keyboard: Cell<bool>,
     pub(super) typing: Cell<Option<Typing>>,
     drag: Cell<Option<Drag>>,
-    /// What a trackpad went over a segment without a whole step.
+    /// What a trackpad or a wheel went over a segment without a whole step, as a part of one.
     scrolled: Cell<f32>,
     text: TextEditingController,
     pub(super) focus_node: FocusNode,
@@ -272,7 +277,13 @@ pub(super) struct RawMomentPanel {
 impl RawMomentPanel {
     fn into_core(self) -> Rc<MomentCore> {
         let layout = Cell::new(self.model.layout(self.model.width, self.model.height));
-        let core = MomentCore { layout, device_scale: Cell::new(1.0), runtime: self.runtime, model: self.model, tokens: self.tokens };
+        let core = MomentCore {
+            layout,
+            device_scale: Cell::new(1.0),
+            runtime: self.runtime,
+            model: self.model,
+            tokens: self.tokens,
+        };
         // The part that had the keys may be gone.
         let part = core.runtime.part.get();
         let part = if core.parts().any(|other| other == part) {
@@ -289,7 +300,11 @@ impl Widget for RawMomentPanel {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let core = self.into_core();
         let field = core.model.has_text.then(|| MomentCore::field(&core).to_element(ctx));
-        Element::boxed(MomentPanelElement { core, field, bounds: InteractionBounds::new() })
+        Element::boxed(MomentPanelElement {
+            core,
+            field,
+            bounds: InteractionBounds::new(),
+        })
     }
 
     fn name(&self) -> &'static str {
@@ -320,7 +335,11 @@ impl MomentCore {
             .controller(this.runtime.text.clone())
             .focus_node(this.runtime.text_focus.clone())
             .text_style(this.text_style())
-            .hint(if is_range { "YYYY-MM-DD – YYYY-MM-DD" } else { "YYYY-MM-DD" })
+            .hint(if is_range {
+                "YYYY-MM-DD – YYYY-MM-DD"
+            } else {
+                "YYYY-MM-DD"
+            })
             .hint_style(this.text_style().color(this.tokens.colors.on_surface.with_alpha(0.4)))
             .decoration(
                 BoxDecoration::new()
@@ -381,7 +400,9 @@ impl MomentCore {
 
     /// `time`, or the nearest to it that the policy allows on the date there is.
     fn settled(&self, time: TimeOfDay) -> TimeOfDay {
-        let (Some(policy), DateSelection::Single(Some(date))) = (self.model.policy, self.runtime.calendar.borrow().selection()) else {
+        let (Some(policy), DateSelection::Single(Some(date))) =
+            (self.model.policy, self.runtime.calendar.borrow().selection())
+        else {
             return time;
         };
         let Ok(value) = DateTime::try_new(date, time, policy.timezone()) else {
@@ -398,7 +419,11 @@ impl MomentCore {
     /// Brings the time to `next`, or as near to it as is allowed.
     fn change_time(&self, next: TimeOfDay) {
         // What is not shown is not kept behind a time that was picked without it.
-        let next = if self.model.seconds { next } else { TimeOfDay::try_new(next.hour(), next.minute(), 0, 0).unwrap_or(next) };
+        let next = if self.model.seconds {
+            next
+        } else {
+            TimeOfDay::try_new(next.hour(), next.minute(), 0, 0).unwrap_or(next)
+        };
         let next = self.settled(next);
         if self.runtime.time.replace(next) != next {
             self.tell();
@@ -442,8 +467,13 @@ impl MomentCore {
 
     /// The range that a press on `date` would end, while there is only the first day of one.
     pub(super) fn previewed(&self, calendar: &Calendar) -> Option<(Date, Date)> {
-        let (DateSelectionMode::Range(policy), DateSelection::Range { start: Some(start), end: None }) =
-            (calendar.selection_mode(), calendar.selection())
+        let (
+            DateSelectionMode::Range(policy),
+            DateSelection::Range {
+                start: Some(start),
+                end: None,
+            },
+        ) = (calendar.selection_mode(), calendar.selection())
         else {
             return None;
         };
@@ -494,7 +524,9 @@ impl MomentCore {
         let shown = calendar.visible_month();
         let by = self.page_months() * if forward { 1 } else { -1 };
         // Past the first or the last year there is, the nearest is the end.
-        let target = shown.add_months(by).or_else(|| Month::try_new(if forward { 9999 } else { 1 }, if forward { 12 } else { 1 }).ok())?;
+        let target = shown
+            .add_months(by)
+            .or_else(|| Month::try_new(if forward { 9999 } else { 1 }, if forward { 12 } else { 1 }).ok())?;
         Some(calendar.nearest_month(target)).filter(|&month| month != shown)
     }
 
@@ -525,7 +557,10 @@ impl MomentCore {
 
     fn parts(&self) -> impl DoubleEndedIterator<Item = Part> + use<> {
         let calendar = self.model.calendar.is_some();
-        [Part::Title, Part::Grid].into_iter().filter(move |_| calendar).chain(self.layout.get().segments().map(Part::Segment))
+        [Part::Title, Part::Grid]
+            .into_iter()
+            .filter(move |_| calendar)
+            .chain(self.layout.get().segments().map(Part::Segment))
     }
 
     /// Gives the keys to `part`. Tab goes through the parts and leaves the panel from the last of them, which is to its text;
@@ -549,7 +584,9 @@ impl MomentCore {
         } else {
             self.parts().skip_while(|&other| other != part).nth(1)
         };
-        next.filter(|&next| is_wanted(next)).inspect(|&next| self.set_part(next)).is_some()
+        next.filter(|&next| is_wanted(next))
+            .inspect(|&next| self.set_part(next))
+            .is_some()
     }
 
     fn press(&self, pointer: &PointerInfo, x: f32, y: f32) -> EventResult {
@@ -569,7 +606,10 @@ impl MomentCore {
             Spot::Back | Spot::Next => self.turn(spot == Spot::Next),
             Spot::Day(index) => {
                 self.set_part(Part::Grid);
-                let cell = runtime.calendar.borrow().cell_at(index, self.model.locale.first_day_of_week());
+                let cell = runtime
+                    .calendar
+                    .borrow()
+                    .cell_at(index, self.model.locale.first_day_of_week());
                 if let Some(cell) = cell.filter(|cell| !cell.is_disabled()) {
                     self.pick(cell.date());
                 }
@@ -578,7 +618,8 @@ impl MomentCore {
                 self.set_part(Part::Grid);
                 let chosen = {
                     let calendar = runtime.calendar.borrow();
-                    self.chosen(calendar.visible_month(), index).filter(|&month| self.is_choice_open(&calendar, month))
+                    self.chosen(calendar.visible_month(), index)
+                        .filter(|&month| self.is_choice_open(&calendar, month))
                 };
                 if let Some(month) = chosen {
                     self.choose(month);
@@ -588,7 +629,13 @@ impl MomentCore {
                 self.set_part(Part::Segment(segment));
                 runtime.typing.set(None);
                 let key = PointerKey::new(pointer.source, pointer.id);
-                runtime.drag.set(Some(Drag { pointer: key, segment, from: y, time: runtime.time.get(), steps: 0 }));
+                runtime.drag.set(Some(Drag {
+                    pointer: key,
+                    segment,
+                    from: y,
+                    time: runtime.time.get(),
+                    steps: 0,
+                }));
                 // What is around the panel does not take a drag of the segment for a scroll.
                 aimer_widget::claim_pointer(key);
                 return EventResult::consumed().with_pointer_capture(key).with_redraw();
@@ -645,15 +692,14 @@ impl MomentCore {
             return EventResult::ignored();
         }
         self.set_part(Part::Segment(segment));
-        let steps = if kind == ScrollDeltaKind::Line {
-            runtime.scrolled.set(0.0);
-            if delta == 0.0 { 0 } else { delta.signum() as i32 }
-        } else {
-            let all = runtime.scrolled.get() + delta / self.device_scale.get();
-            let steps = (all / STEP).trunc();
-            runtime.scrolled.set(all - steps * STEP);
-            steps as i32
-        };
+        // Whatever scrolls around the panel stays where it is.
+        note_scroll_used();
+        // Both come in the pixels of the screen, a few in each frame.
+        let step = if kind == ScrollDeltaKind::Line { NOTCH } else { STEP };
+        let all = runtime.scrolled.get() + delta / self.device_scale.get() / step;
+        let steps = all.trunc();
+        runtime.scrolled.set(all - steps);
+        let steps = steps as i32;
         if steps == 0 {
             return EventResult::consumed();
         }
@@ -682,7 +728,11 @@ impl MomentCore {
             Part::Grid => self.choices_key(key),
             Part::Segment(segment) => self.segment_key(segment, key),
         };
-        if is_done { EventResult::consumed().with_redraw() } else { EventResult::ignored() }
+        if is_done {
+            EventResult::consumed().with_redraw()
+        } else {
+            EventResult::ignored()
+        }
     }
 
     fn title_key(&self, key: &NamedKey) -> bool {
@@ -810,20 +860,20 @@ impl MomentCore {
             return true;
         }
         if segment == TimeSegment::Period {
-            let begins = |hour: u8| self.model.locale.period_name(hour).chars().next().is_some_and(|first| first.to_lowercase().eq(ch.to_lowercase()));
-            // Names that begin alike are told apart by the arrows.
-            let after_noon = match (begins(0), begins(12)) {
-                (true, false) => false,
-                (false, true) => true,
-                _ => return false,
+            let Some(after_noon) = self.model.locale.period_that_begins(ch) else {
+                return false;
             };
             self.change_time(in_period(runtime.time.get(), after_noon));
             return true;
         }
-        let Some(typed) = ch
-            .to_digit(10)
-            .and_then(|digit| segment.typed(runtime.typing.get(), digit as u8, runtime.time.get(), self.model.use_24_hours))
-        else {
+        let Some(typed) = ch.to_digit(10).and_then(|digit| {
+            segment.typed(
+                runtime.typing.get(),
+                digit as u8,
+                runtime.time.get(),
+                self.model.use_24_hours,
+            )
+        }) else {
             return false;
         };
         if let Some(time) = typed.time {
@@ -845,7 +895,7 @@ impl MomentCore {
 }
 
 /// Whether a character that comes with `modifiers` is for a command, and not to be typed.
-fn is_shortcut(modifiers: &Modifiers) -> bool {
+pub(super) fn is_shortcut(modifiers: &Modifiers) -> bool {
     modifiers.ctrl || modifiers.alt || modifiers.meta
 }
 
@@ -871,7 +921,12 @@ impl MomentPanelElement {
         let model = &self.core.model;
         let room = ctx.box_constraint;
         let width = model.width.min(room.max_width).max(room.min_width);
-        model.layout(width, model.height.map(|height| height.min(room.max_height).max(room.min_height)))
+        model.layout(
+            width,
+            model
+                .height
+                .map(|height| height.min(room.max_height).max(room.min_height)),
+        )
     }
 
     /// Takes over how large the panel is and where, for the events that come.
@@ -888,7 +943,10 @@ impl MomentPanelElement {
     /// Where `pos` is in the panel, wherever that is.
     fn local(&self, pos: Vec2d) -> Option<Vec2d> {
         let bounds = self.bounds.get_bounds()?;
-        Some(Vec2d { x: pos.x - bounds.x, y: pos.y - bounds.y })
+        Some(Vec2d {
+            x: pos.x - bounds.x,
+            y: pos.y - bounds.y,
+        })
     }
 
     /// Takes over the characters that mean something to the part that has the keys, unless they are for the text.
@@ -944,13 +1002,17 @@ impl EventElement for MomentPanelElement {
     fn on_event(&self, event: &ElementEvent) -> EventResult {
         let (core, runtime) = (&self.core, &self.core.runtime);
         let dragged = |pointer: &PointerInfo| {
-            runtime.drag.get().filter(|drag| drag.pointer == PointerKey::new(pointer.source, pointer.id))
+            runtime
+                .drag
+                .get()
+                .filter(|drag| drag.pointer == PointerKey::new(pointer.source, pointer.id))
         };
         match event {
             ElementEvent::PointerDown(pointer)
                 if pointer.button == PointerButton::Primary && self.bounds.is_inside(pointer.pos.x, pointer.pos.y) =>
             {
-                self.local(pointer.pos).map_or_else(EventResult::ignored, |at| core.press(pointer, at.x, at.y))
+                self.local(pointer.pos)
+                    .map_or_else(EventResult::ignored, |at| core.press(pointer, at.x, at.y))
             }
             ElementEvent::PointerMove(pointer) => {
                 let at = self.local(pointer.pos);
@@ -958,7 +1020,11 @@ impl EventElement for MomentPanelElement {
                     return core.drag_to(drag, at.y);
                 }
                 let inside = at.filter(|_| self.bounds.is_inside(pointer.pos.x, pointer.pos.y));
-                if core.hover(inside) { EventResult::redraw() } else { EventResult::ignored() }
+                if core.hover(inside) {
+                    EventResult::redraw()
+                } else {
+                    EventResult::ignored()
+                }
             }
             ElementEvent::PointerExited(..) if core.hover(None) => EventResult::redraw(),
             ElementEvent::PointerUp(pointer) => match dragged(pointer) {
@@ -985,21 +1051,27 @@ impl EventElement for MomentPanelElement {
                 }
                 EventResult::ignored()
             }
-            ElementEvent::KeyInput { key, action: KeyAction::Pressed | KeyAction::Repeat, modifiers }
-                if !runtime.text_focus.has_focus() =>
-            {
+            ElementEvent::KeyInput {
+                key,
+                action: KeyAction::Pressed | KeyAction::Repeat,
+                modifiers,
+            } if !runtime.text_focus.has_focus() => {
                 let result = core.key(key, modifiers);
                 if result.is_consumed() {
                     runtime.keyboard.set(true);
                 }
                 result
             }
-            ElementEvent::CharInput { ch, action: KeyAction::Pressed | KeyAction::Repeat, modifiers } if !is_shortcut(modifiers) => {
-                self.typed(std::iter::once(*ch))
-            }
-            ElementEvent::TextInput { text, action: KeyAction::Pressed | KeyAction::Repeat, modifiers } if !is_shortcut(modifiers) => {
-                self.typed(text.chars())
-            }
+            ElementEvent::CharInput {
+                ch,
+                action: KeyAction::Pressed | KeyAction::Repeat,
+                modifiers,
+            } if !is_shortcut(modifiers) => self.typed(std::iter::once(*ch)),
+            ElementEvent::TextInput {
+                text,
+                action: KeyAction::Pressed | KeyAction::Repeat,
+                modifiers,
+            } if !is_shortcut(modifiers) => self.typed(text.chars()),
             _ => EventResult::ignored(),
         }
     }
@@ -1008,12 +1080,18 @@ impl EventElement for MomentPanelElement {
 impl LayoutElement for MomentPanelElement {
     fn size(&self) -> Option<Size> {
         let model = &self.core.model;
-        Some(Size::new(model.width, model.layout(model.width, model.height).total_height()))
+        Some(Size::new(
+            model.width,
+            model.layout(model.width, model.height).total_height(),
+        ))
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
         let layout = self.fitted(ctx);
-        ResolvedSize { width: layout.width, height: layout.total_height() }
+        ResolvedSize {
+            width: layout.width,
+            height: layout.total_height(),
+        }
     }
 
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
@@ -1072,15 +1150,27 @@ impl Drawable for MomentPanelElement {
         self.place(ctx);
     }
 
-    fn child_context_at<'a>(&self, ctx: &BuildContext<'a>, child: &dyn Element, _index: usize) -> Option<BuildContext<'a>> {
+    fn child_context_at<'a>(
+        &self,
+        ctx: &BuildContext<'a>,
+        child: &dyn Element,
+        _index: usize,
+    ) -> Option<BuildContext<'a>> {
         // What builds the panel asks this for the panel itself too, which is not moved.
-        if !self.field.as_ref().is_some_and(|field| std::ptr::eq(child, field.as_ref())) {
+        if !self
+            .field
+            .as_ref()
+            .is_some_and(|field| std::ptr::eq(child, field.as_ref()))
+        {
             return None;
         }
         let offset = self.field_offset();
         let mut child_ctx = self.in_field(ctx);
         let origin = ctx.parent_pos();
-        child_ctx.set_parent_pos(Vec2d { x: origin.x + offset.x, y: origin.y + offset.y });
+        child_ctx.set_parent_pos(Vec2d {
+            x: origin.x + offset.x,
+            y: origin.y + offset.y,
+        });
         Some(child_ctx)
     }
 

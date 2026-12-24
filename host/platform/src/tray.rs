@@ -104,7 +104,10 @@ impl Drop for TraySubscription {
 pub fn subscribe(handler: impl Fn(TrayEvent) + 'static) -> TraySubscription {
     let id = TrayId(NEXT_ID.fetch_add(1, Ordering::Relaxed));
     HANDLERS.with_borrow_mut(|handlers| handlers.push((id, Rc::new(handler))));
-    TraySubscription { id, _not_send: PhantomData }
+    TraySubscription {
+        id,
+        _not_send: PhantomData,
+    }
 }
 
 /// Hands `event` of tray `id` to the event loop, from any thread.
@@ -126,7 +129,10 @@ pub fn dispatch(id: TrayId, event: TrayEvent) -> bool {
     // The list is released before the handler runs, so the handler may
     // subscribe, unsubscribe or drop its own tray.
     let handler = HANDLERS.with_borrow(|handlers| {
-        handlers.iter().find(|(held, _)| *held == id).map(|(_, handler)| Rc::clone(handler))
+        handlers
+            .iter()
+            .find(|(held, _)| *held == id)
+            .map(|(_, handler)| Rc::clone(handler))
     });
     match handler {
         Some(handler) => {
@@ -227,7 +233,10 @@ mod tests {
 
     #[test]
     fn unknown_ids_are_ignored() {
-        assert!(!dispatch(TrayId::from_raw(u32::MAX), TrayEvent::Click(TrayButton::Left)));
+        assert!(!dispatch(
+            TrayId::from_raw(u32::MAX),
+            TrayEvent::Click(TrayButton::Left)
+        ));
     }
 
     #[test]

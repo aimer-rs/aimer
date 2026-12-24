@@ -89,11 +89,7 @@ pub trait CustomPipelineGeneric<B: GpuBackend>: 'static {
     /// The renderer calls this, not [`prepare_command`](Self::prepare_command).
     /// The default forwards to it, so a pipeline that works in local space and
     /// does not care about placement implements only the latter.
-    fn prepare_command_in(
-        &mut self,
-        data: &(dyn Any + Send),
-        _context: &CommandContext,
-    ) -> Option<usize> {
+    fn prepare_command_in(&mut self, data: &(dyn Any + Send), _context: &CommandContext) -> Option<usize> {
         self.prepare_command(data)
     }
 
@@ -101,11 +97,7 @@ pub trait CustomPipelineGeneric<B: GpuBackend>: 'static {
     fn render<'pass>(&'pass self, pass: &mut B::RenderPass<'pass>);
 
     /// Renders one prepared command at its original position in the draw list.
-    fn render_command<'pass>(
-        &'pass self,
-        _command_index: Option<usize>,
-        pass: &mut B::RenderPass<'pass>,
-    ) {
+    fn render_command<'pass>(&'pass self, _command_index: Option<usize>, pass: &mut B::RenderPass<'pass>) {
         self.render(pass);
     }
 

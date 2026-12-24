@@ -5,7 +5,6 @@
 //! hundreds of nodes, and finding them each one's ancestors through lookups cost the number of nodes
 //! times the depth.
 
-
 use super::world_tests::Lcg;
 use super::*;
 
@@ -55,7 +54,11 @@ fn the_outermost_changed_nodes_are_those_a_walk_up_the_ancestors_finds() {
         for share in [0, 1, 5, 30, 90, 100] {
             let changed: HashSet<RenderNodeId> = ids.iter().copied().filter(|_| random.next() % 100 < share).collect();
             let found: HashSet<RenderNodeId> = inner.outermost_changed(&changed).into_iter().collect();
-            assert_eq!(found, outermost_by_walking(&inner, &changed), "seed {seed}, {share}% changed");
+            assert_eq!(
+                found,
+                outermost_by_walking(&inner, &changed),
+                "seed {seed}, {share}% changed"
+            );
         }
     }
 }
@@ -73,7 +76,9 @@ fn a_node_that_is_not_in_the_tree_is_not_outermost_of_anything() {
 #[test]
 fn finding_the_outermost_of_a_deep_chain_that_all_changed_costs_its_length_and_not_its_square() {
     const DEPTH: usize = 300;
-    let specs: Vec<RenderNodeSpec> = (0..DEPTH).map(|index| RenderNodeSpec::new(None, index.checked_sub(1), bounds())).collect();
+    let specs: Vec<RenderNodeSpec> = (0..DEPTH)
+        .map(|index| RenderNodeSpec::new(None, index.checked_sub(1), bounds()))
+        .collect();
     let tree = RenderTree::new();
     let ids = tree.sync_structure(&specs).unwrap();
     let changed: HashSet<RenderNodeId> = ids.iter().copied().collect();

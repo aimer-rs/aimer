@@ -8,10 +8,10 @@ use super::*;
 
 use std::time::Duration;
 
-use aimer::quiver::AimerApp;
-use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer::AnyElement;
+use aimer::quiver::AimerApp;
 use aimer::quiver::HeadlessOptions;
+use aimer::quiver::winit::dpi::PhysicalSize;
 
 struct Page(ExampleId);
 
@@ -114,7 +114,12 @@ fn animation_frame_time() {
         let start = std::time::Instant::now();
         let drawn = app.pump_frames(1);
         if drawn > 0 {
-            times.push(start.elapsed().as_secs_f64() * 1e6);
+            times.push(
+                start
+                    .elapsed()
+                    .as_secs_f64()
+                    * 1e6,
+            );
         }
     }
     times.sort_by(f64::total_cmp);

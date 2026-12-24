@@ -22,17 +22,11 @@ struct TestTheme {
 
 impl TestTheme {
     fn light() -> Self {
-        Self {
-            tone: 30,
-            accent: 200,
-        }
+        Self { tone: 30, accent: 200 }
     }
 
     fn dark() -> Self {
-        Self {
-            tone: 235,
-            accent: 220,
-        }
+        Self { tone: 235, accent: 220 }
     }
 
     fn text(&self) -> Color {
@@ -73,8 +67,7 @@ impl Widget for Row_ {
                     .child(
                         aimer_container::Container::new()
                             .padding(aimer_style::LayoutSpacing::vertical(8))
-                            .child(
-                                Row::new().children(vec![
+                            .child(Row::new().children(vec![
                                     SizedBox::new().width(4).boxed(),
                                     aimer_text::Text::new(label.project(|text| text.as_str()))
                                         .text_style(
@@ -83,8 +76,7 @@ impl Widget for Row_ {
                                                 .color(theme.text()),
                                         )
                                         .boxed(),
-                                ]),
-                            ),
+                                ])),
                     )
                     .to_element(ctx)
             },
@@ -110,22 +102,17 @@ impl Widget for Section {
                     .animation_millis(300)
                     .header(
                         aimer_collapsible::ListHeader::new().child(
-                            aimer_text::Text::new("Categories").text_style(
-                                aimer_style::TextStyle::new()
-                                    .font_size(20)
-                                    .color(theme.text()),
-                            ),
+                            aimer_text::Text::new("Categories")
+                                .text_style(aimer_style::TextStyle::new().font_size(20).color(theme.text())),
                         ),
                     )
                     .body(
-                        aimer_collapsible::ListBody::new().child(
-                            Column::new()
-                                .list(0..ROWS)
-                                .builder(move |index: &usize| Row_ {
-                                    index: *index,
-                                    seen: seen.clone(),
-                                }),
-                        ),
+                        aimer_collapsible::ListBody::new().child(Column::new().list(0..ROWS).builder(
+                            move |index: &usize| Row_ {
+                                index: *index,
+                                seen: seen.clone(),
+                            },
+                        )),
                     )
                     .to_element(ctx)
             },
@@ -158,7 +145,6 @@ impl State<Shell> for ShellState {
             updater: widget.updater,
         }
     }
-
 
     fn adopt_config_from(&mut self, _new: Self) {}
 
@@ -197,11 +183,7 @@ fn run_for<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, millis: u64) {
 
 /// The color of every piece of text the render tree holds.
 fn painted_text_colors<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<String> {
-    fn walk<W: Widget + 'static>(
-        app: &HeadlessAimerApp<W>,
-        element: &dyn Element,
-        out: &mut Vec<String>,
-    ) {
+    fn walk<W: Widget + 'static>(app: &HeadlessAimerApp<W>, element: &dyn Element, out: &mut Vec<String>) {
         if let Some(node) = app.app.render_node_for_element(element.id())
             && let Ok(snapshot) = app.app.render_tree().draw_list_snapshot(node)
         {
@@ -214,11 +196,7 @@ fn painted_text_colors<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<St
         element.visit_children(&mut |child| walk(app, child, out));
     }
     let mut out = Vec::new();
-    walk(
-        app,
-        app.app.widget_root.as_ref().unwrap().as_ref(),
-        &mut out,
-    );
+    walk(app, app.app.widget_root.as_ref().unwrap().as_ref(), &mut out);
     out
 }
 
@@ -290,27 +268,18 @@ fn switch_and_check(from: ThemeMode, to: ThemeMode, expected: u8) {
 
 #[test]
 fn a_custom_theme_change_from_dark_to_light_reaches_every_row() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     switch_and_check(ThemeMode::Dark, ThemeMode::Light, TestTheme::light().tone);
 }
 
 #[test]
 fn a_custom_theme_change_from_light_to_dark_reaches_every_row() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     switch_and_check(ThemeMode::Light, ThemeMode::Dark, TestTheme::dark().tone);
 }
 
 fn painted_hover_fills<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> usize {
-    fn walk<W: Widget + 'static>(
-        app: &HeadlessAimerApp<W>,
-        element: &dyn Element,
-        hover: &str,
-        out: &mut usize,
-    ) {
+    fn walk<W: Widget + 'static>(app: &HeadlessAimerApp<W>, element: &dyn Element, hover: &str, out: &mut usize) {
         if let Some(node) = app.app.render_node_for_element(element.id())
             && let Ok(snapshot) = app.app.render_tree().draw_list_snapshot(node)
         {
@@ -344,9 +313,7 @@ fn move_to<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, x: f64, y: f64) {
 
 /// Sweeps the pointer down the rows and off them, one move per frame.
 fn sweep_rows_and_leave(switch_first: bool) {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let seen: Seen = Rc::new(RefCell::new(vec![None; ROWS]));
     let updater = Rc::new(RefCell::new(None));
     let mut app = AimerApp::start_headless_with(
@@ -391,9 +358,7 @@ fn sweep_rows_and_leave(switch_first: bool) {
 /// Sweeps down the rows, then leaves the list sideways in one move.
 #[test]
 fn rows_stop_being_hovered_when_the_pointer_leaves_the_list_sideways() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let seen: Seen = Rc::new(RefCell::new(vec![None; ROWS]));
     let updater = Rc::new(RefCell::new(None));
     let mut app = AimerApp::start_headless_with(
@@ -445,9 +410,7 @@ fn rows_swept_by_the_pointer_do_not_stay_hovered_after_a_theme_change() {
 /// reports any that did.
 #[test]
 fn a_sweep_over_the_rows_loses_nothing_to_leaving_subtrees_alone() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let seen: Seen = Rc::new(RefCell::new(vec![None; ROWS]));
     let updater = Rc::new(RefCell::new(None));
     aimer_widget::set_clean_subtree_skip(true);

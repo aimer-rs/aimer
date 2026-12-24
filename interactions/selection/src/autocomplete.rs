@@ -3,10 +3,10 @@ use std::rc::Rc;
 
 use aimer_input::TextEditingController;
 use aimer_widget::base::BuildContext;
-use aimer_widget::{AnyElement, State, StateView, StateUpdater, StatefulElement, Widget};
+use aimer_widget::{AnyElement, State, StateUpdater, StateView, StatefulElement, Widget};
 
 use crate::binary::ChangeCallback;
-use crate::combo::{Combo, ComboConfig, Filter, QueryCallback, Typeahead, TriggerBuilder};
+use crate::combo::{Combo, ComboConfig, Filter, QueryCallback, TriggerBuilder, Typeahead};
 use crate::common::{Common, common_setters};
 use crate::option::{ChoiceOption, OptionError, Options};
 use crate::popup::RowBuilder;
@@ -113,10 +113,7 @@ impl<T> Autocomplete<T> {
 
     /// Sets the options, in display order, rejecting empty and repeated keys.
     #[track_caller]
-    pub fn try_options(
-        mut self,
-        options: impl IntoIterator<Item = ChoiceOption<T>>,
-    ) -> Result<Self, OptionError> {
+    pub fn try_options(mut self, options: impl IntoIterator<Item = ChoiceOption<T>>) -> Result<Self, OptionError> {
         self.options = Options::try_new(options)?;
         Ok(self)
     }
@@ -290,4 +287,3 @@ impl<T: Clone + PartialEq + 'static> Widget for Autocomplete<T> {
         "Autocomplete"
     }
 }
-

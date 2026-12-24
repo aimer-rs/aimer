@@ -1,7 +1,7 @@
-use aimer_widget::CreatedAt;
 use aimer_container::Container;
 use aimer_style::{LayoutSpacing, TextStyle};
 use aimer_text::Text;
+use aimer_widget::CreatedAt;
 use aimer_widget::base::{BuildContext, Color};
 use aimer_widget::{AnyElement, RequiredChild, Widget};
 
@@ -123,10 +123,7 @@ impl<W: Widget + 'static> Widget for FeedbackSlot<W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         Container::new()
             .padding(self.padding)
-            .color(
-                self.background_color
-                    .unwrap_or_else(|| self.kind.background_color()),
-            )
+            .color(self.background_color.unwrap_or_else(|| self.kind.background_color()))
             .child(self.child)
             .to_element(ctx)
             .created_at(self.created_at)
@@ -273,10 +270,7 @@ impl Widget for StatusBanner {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let text = format!("{}  {}", self.kind.symbol(), self.message);
         FeedbackSlot::new(self.kind)
-            .background_color(
-                self.background_color
-                    .unwrap_or_else(|| self.kind.background_color()),
-            )
+            .background_color(self.background_color.unwrap_or_else(|| self.kind.background_color()))
             .padding(self.padding)
             .child(Text::new(text).text_style(TextStyle::new().color(self.foreground_color)))
             .to_element(ctx)
@@ -287,4 +281,3 @@ impl Widget for StatusBanner {
         "StatusBanner"
     }
 }
-

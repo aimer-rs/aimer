@@ -12,17 +12,17 @@
 //! cargo run -p aimer_laboratory --example state_updater_profile --release
 //! ```
 
+use aimer_time::Instant;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::hint::black_box;
 use std::rc::Rc;
-use aimer_time::Instant;
 
 use aimer::input::button::Button;
 use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer::{
-    AnyElement, BuildContext, Column, ResolvedSize, SizedBox, State, StateView, StateUpdater, StatefulElement,
-    Vec2d, Widget,
+    AnyElement, BuildContext, Column, ResolvedSize, SizedBox, State, StateUpdater, StateView, StatefulElement, Vec2d,
+    Widget,
 };
 use aimer_canvas::{FrameCanvas, InnerCanvas};
 use aimer_events::window::{restore_thread_redraw_requester, set_thread_redraw_requester};
@@ -102,10 +102,7 @@ fn context(runtime: &tokio::runtime::Runtime) -> BuildContext<'static> {
         1.0,
         Vec2d::default(),
         Vec2d::default(),
-        WindowHandle::headless(
-            PhysicalSize::new(FRAME_WIDTH as u32, FRAME_HEIGHT as u32),
-            1.0,
-        ),
+        WindowHandle::headless(PhysicalSize::new(FRAME_WIDTH as u32, FRAME_HEIGHT as u32), 1.0),
         runtime.handle().clone(),
     );
     context.box_constraint.max_width = FRAME_WIDTH;
@@ -156,11 +153,7 @@ impl State<ProfileWidget> for ProfileState {
 fn make_element(
     callback_count: usize,
     runtime: &tokio::runtime::Runtime,
-) -> (
-    BuildContext<'static>,
-    StatefulElement,
-    StateUpdater<ProfileState>,
-) {
+) -> (BuildContext<'static>, StatefulElement, StateUpdater<ProfileState>) {
     let context = context(runtime);
     let (element, updater) = StatefulElement::new_with_name::<ProfileWidget, ProfileState>(
         ProfileWidget { callback_count },
@@ -303,9 +296,7 @@ fn measure_queue_and_rebuild(callback_count: usize, runtime: &tokio::runtime::Ru
         restore_thread_redraw_requester(previous);
 
         let operations = (MEASURED_BATCHES * UPDATES_PER_BATCH) as f64;
-        samples
-            .microseconds_per_operation
-            .push(elapsed / operations);
+        samples.microseconds_per_operation.push(elapsed / operations);
         samples
             .allocations_per_operation
             .push(allocations() as f64 / operations);

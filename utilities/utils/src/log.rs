@@ -365,8 +365,7 @@ mod tests {
 
     #[test]
     fn level_labels_are_width_aligned() {
-        let widths =
-            [Level::Info, Level::Warn, Level::Error, Level::Debug].map(|level| level.label().len());
+        let widths = [Level::Info, Level::Warn, Level::Error, Level::Debug].map(|level| level.label().len());
         assert!(widths.iter().all(|w| *w == widths[0]));
     }
 

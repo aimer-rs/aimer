@@ -1,10 +1,10 @@
 use std::time::Duration;
 
-use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::modal::*;
+use aimer::quiver::AimerApp;
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 /// Builds a framework-level animated modal showcase.

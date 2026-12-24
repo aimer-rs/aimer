@@ -165,16 +165,9 @@ impl ImageSource {
     /// is zero. As with [`ImageSource::memory`], the buffer is the identity.
     pub fn rgba(width: u32, height: u32, pixels: impl Into<Arc<[u8]>>) -> Option<Self> {
         let pixels = pixels.into();
-        let expected = u64::from(width)
-            .checked_mul(u64::from(height))?
-            .checked_mul(4)?;
-        (width > 0 && height > 0 && usize::try_from(expected).ok()? == pixels.len()).then(|| {
-            Self::from_kind(SourceKind::Rgba(Arc::new(RgbaPixels {
-                width,
-                height,
-                pixels,
-            })))
-        })
+        let expected = u64::from(width).checked_mul(u64::from(height))?.checked_mul(4)?;
+        (width > 0 && height > 0 && usize::try_from(expected).ok()? == pixels.len())
+            .then(|| Self::from_kind(SourceKind::Rgba(Arc::new(RgbaPixels { width, height, pixels }))))
     }
 
     /// The precomputed cache key. Equal sources have equal keys; unequal ones
@@ -205,14 +198,10 @@ impl PartialEq for ImageSource {
             (SourceKind::File(a), SourceKind::File(b)) => Arc::ptr_eq(a, b) || a == b,
             (SourceKind::Asset(a), SourceKind::Asset(b)) => Arc::ptr_eq(a, b) || a == b,
             (SourceKind::Network(a), SourceKind::Network(b)) => Arc::ptr_eq(a, b) || a == b,
-            (SourceKind::Memory(a), SourceKind::Memory(b)) => {
-                a.as_ptr() == b.as_ptr() && a.len() == b.len()
-            }
+            (SourceKind::Memory(a), SourceKind::Memory(b)) => a.as_ptr() == b.as_ptr() && a.len() == b.len(),
             (SourceKind::Rgba(a), SourceKind::Rgba(b)) => {
                 Arc::ptr_eq(a, b)
-                    || (a.pixels.as_ptr() == b.pixels.as_ptr()
-                        && a.width == b.width
-                        && a.height == b.height)
+                    || (a.pixels.as_ptr() == b.pixels.as_ptr() && a.width == b.width && a.height == b.height)
             }
             _ => false,
         }
@@ -235,10 +224,7 @@ impl fmt::Debug for ImageSource {
                     &request.headers.iter().map(|(name, _)| name).collect::<Vec<_>>(),
                 )
                 .finish(),
-            SourceKind::Memory(bytes) => formatter
-                .debug_struct("Memory")
-                .field("bytes", &bytes.len())
-                .finish(),
+            SourceKind::Memory(bytes) => formatter.debug_struct("Memory").field("bytes", &bytes.len()).finish(),
             SourceKind::Rgba(rgba) => formatter
                 .debug_struct("Rgba")
                 .field("width", &rgba.width)
@@ -357,10 +343,7 @@ mod tests {
     #[test]
     fn equal_sources_share_a_key_and_compare_equal() {
         assert_eq!(ImageSource::file("a.png"), ImageSource::file("a.png"));
-        assert_eq!(
-            ImageSource::file("a.png").key(),
-            ImageSource::file("a.png").key()
-        );
+        assert_eq!(ImageSource::file("a.png").key(), ImageSource::file("a.png").key());
         assert_eq!(
             ImageSource::network("https://x/a.png").with_header("A", "1"),
             ImageSource::network("https://x/a.png").with_header("A", "1"),
@@ -392,10 +375,7 @@ mod tests {
     fn memory_sources_are_identified_by_their_buffer() {
         let bytes: Arc<[u8]> = Arc::from(vec![1_u8, 2, 3]);
         let same_bytes_elsewhere: Arc<[u8]> = Arc::from(vec![1_u8, 2, 3]);
-        assert_eq!(
-            ImageSource::memory(bytes.clone()),
-            ImageSource::memory(bytes)
-        );
+        assert_eq!(ImageSource::memory(bytes.clone()), ImageSource::memory(bytes));
         assert_ne!(
             ImageSource::memory(same_bytes_elsewhere),
             ImageSource::memory(Arc::<[u8]>::from(vec![1_u8, 2, 3]))
@@ -437,13 +417,7 @@ mod tests {
         assert_eq!(Target::for_box(0.0, 10.0), Target::UNBOUNDED);
         assert_eq!(Target::for_box(f32::INFINITY, 10.0), Target::UNBOUNDED);
         assert_eq!(Target::for_box(f32::NAN, 10.0), Target::UNBOUNDED);
-        assert_eq!(
-            Target::for_box(100.0, 40.0),
-            Target {
-                width: 128,
-                height: 48
-            }
-        );
+        assert_eq!(Target::for_box(100.0, 40.0), Target { width: 128, height: 48 });
     }
 
     #[test]

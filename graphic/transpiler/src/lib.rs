@@ -51,7 +51,14 @@ pub enum Target {
 }
 
 impl Target {
-    pub const ALL: [Target; 6] = [Target::Wgsl, Target::Msl, Target::Hlsl, Target::Glsl, Target::GlslEs, Target::Layout];
+    pub const ALL: [Target; 6] = [
+        Target::Wgsl,
+        Target::Msl,
+        Target::Hlsl,
+        Target::Glsl,
+        Target::GlslEs,
+        Target::Layout,
+    ];
 
     /// The name used on the command line: `wgsl`, `msl`, `hlsl`, `glsl`, `glsl-es`, `layout`.
     pub fn name(self) -> &'static str {
@@ -76,7 +83,11 @@ impl std::str::FromStr for Target {
     type Err = Error;
 
     fn from_str(s: &str) -> Result<Self> {
-        Target::ALL.into_iter().find(|t| t.name() == s).ok_or_else(|| Error::new(format!("unknown target `{s}` (available: wgsl, msl, hlsl, glsl, glsl-es, layout)")))
+        Target::ALL.into_iter().find(|t| t.name() == s).ok_or_else(|| {
+            Error::new(format!(
+                "unknown target `{s}` (available: wgsl, msl, hlsl, glsl, glsl-es, layout)"
+            ))
+        })
     }
 }
 
@@ -113,7 +124,10 @@ pub fn emit(program: &Program, target: Target) -> Result<Output> {
         if let Some(text) = o.fragment {
             files.push(OutputFile { ext: "frag", text });
         }
-        files.push(OutputFile { ext: "layout.json", text: o.layout });
+        files.push(OutputFile {
+            ext: "layout.json",
+            text: o.layout,
+        });
         files
     };
     let files = match target {

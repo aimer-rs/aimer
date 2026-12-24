@@ -60,7 +60,12 @@ fn a_shape_with_no_morph_is_its_outline_filled() {
         // The node sits at (32, 32), so local (32, 32) is the target's (64, 64).
         near(pixel(&pixels, 64, 64), [255, 0, 0, 255], 2, "the centre of the circle");
         // The box's corner is farther than the radius from the centre.
-        near(pixel(&pixels, 34, 34), [0, 0, 0, 0], 0, "the corner of the box, outside a circle");
+        near(
+            pixel(&pixels, 34, 34),
+            [0, 0, 0, 0],
+            0,
+            "the corner of the box, outside a circle",
+        );
         near(pixel(&pixels, 20, 64), [0, 0, 0, 0], 0, "left of the box");
         near(pixel(&pixels, 64, 100), [0, 0, 0, 0], 0, "below the box");
     }
@@ -78,7 +83,10 @@ fn the_morph_runs_from_the_first_outline_to_the_second() {
     assert_eq!(at(0.0), 0, "a circle leaves the corner empty");
     assert_eq!(at(1.0), 255, "a rounded square fills it");
     let (middle, near_end) = (at(0.5), at(0.8));
-    assert!(middle > 0 && near_end >= middle, "coverage grows along the morph: {middle}, {near_end}");
+    assert!(
+        middle > 0 && near_end >= middle,
+        "coverage grows along the morph: {middle}, {near_end}"
+    );
 }
 
 #[test]
@@ -150,7 +158,12 @@ fn shapes_order_with_the_commands_around_them() {
     let tree = scene(vec![custom(&draw(&circle, &square, 0.0)), custom(&blue)]);
     let pixels = render(AntiAlias::Analytic, &tree);
     near(pixel(&pixels, 64, 64), [0, 0, 255, 255], 2, "the later shape is on top");
-    near(pixel(&pixels, 44, 64), [255, 0, 0, 255], 2, "the earlier one shows beside it");
+    near(
+        pixel(&pixels, 44, 64),
+        [255, 0, 0, 255],
+        2,
+        "the earlier one shows beside it",
+    );
 }
 
 /// Writes a contact sheet of a morph to `SDF_CAPTURE_DIR`; a look at the real
@@ -159,8 +172,16 @@ fn shapes_order_with_the_commands_around_them() {
 #[test]
 #[ignore = "writes images"]
 fn sdf_contact_sheet() {
-    let Ok(dir) = std::env::var("SDF_CAPTURE_DIR") else { return };
-    let chain = [ShapePreset::Circle, ShapePreset::Cookie9, ShapePreset::Heart, ShapePreset::Boom, ShapePreset::Pill];
+    let Ok(dir) = std::env::var("SDF_CAPTURE_DIR") else {
+        return;
+    };
+    let chain = [
+        ShapePreset::Circle,
+        ShapePreset::Cookie9,
+        ShapePreset::Heart,
+        ShapePreset::Boom,
+        ShapePreset::Pill,
+    ];
     let steps = 6;
     let columns = (chain.len() - 1) * steps;
     let (mut sheet, width) = (Vec::new(), columns as u32 * SIZE);
@@ -237,13 +258,23 @@ fn a_morph_is_the_mask_a_child_is_clipped_to() {
         // A circle: the child shows in the middle and not in the box's corner.
         let (tree, _circle, _square) = clipped_scene(0.0);
         let pixels = render(antialiasing, &tree);
-        near(pixel(&pixels, 64, 64), [0, 255, 0, 255], 3, &format!("{antialiasing:?} the middle"));
+        near(
+            pixel(&pixels, 64, 64),
+            [0, 255, 0, 255],
+            3,
+            &format!("{antialiasing:?} the middle"),
+        );
         assert_eq!(alpha(&pixels, 34, 34), 0, "{antialiasing:?}: the corner of a circle");
 
         // A rounded square: the corner is inside the shape, so the child shows.
         let (tree, _circle, _square) = clipped_scene(1.0);
         let pixels = render(antialiasing, &tree);
-        near(pixel(&pixels, 40, 40), [0, 255, 0, 255], 3, &format!("{antialiasing:?} a square's corner"));
+        near(
+            pixel(&pixels, 40, 40),
+            [0, 255, 0, 255],
+            3,
+            &format!("{antialiasing:?} a square's corner"),
+        );
         // The mask's own white never reaches the target, only the child's green.
         assert_eq!(pixel(&pixels, 64, 64)[0], 0, "{antialiasing:?}: no white from the mask");
         assert_eq!(alpha(&pixels, 2, 2), 0, "{antialiasing:?}: outside the group");

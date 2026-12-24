@@ -14,9 +14,9 @@
 //! cargo run -p aimer_cupid --example text_scroll_benchmark --release
 //! ```
 
+use aimer_time::{Duration, Instant};
 use std::hint::black_box;
 use std::sync::Arc;
-use aimer_time::{Duration, Instant};
 
 use aimer_cupid::AntiAlias;
 use aimer_cupid::backend::wgpu::WgpuBackend;
@@ -68,9 +68,7 @@ fn document(line_count: usize, scroll_offset: f32) -> Vec<TextDrawRequest> {
             y: index as f32 * LINE_HEIGHT - scroll_offset,
             // Every line is unique, as a real document's lines are — shared
             // strings would let one cached layout serve the whole screen.
-            text: Arc::from(
-                format!("{index:>4} {}", SAMPLE_LINES[index % SAMPLE_LINES.len()]).as_str(),
-            ),
+            text: Arc::from(format!("{index:>4} {}", SAMPLE_LINES[index % SAMPLE_LINES.len()]).as_str()),
             font_size: FONT_SIZE,
             color: Rgba8::from_unorm([0.1, 0.1, 0.1, 1.0]),
             bounds_width: SURFACE_WIDTH as f32 - 32.0,
@@ -101,11 +99,7 @@ fn main() {
         return;
     };
     let backend = WgpuBackend::new(device, queue);
-    let mut pipeline = TextPipelineV2::new(
-        &backend,
-        wgpu::TextureFormat::Rgba8Unorm,
-        AntiAlias::Analytic,
-    );
+    let mut pipeline = TextPipelineV2::new(&backend, wgpu::TextureFormat::Rgba8Unorm, AntiAlias::Analytic);
 
     let line_count = SURFACE_HEIGHT as usize / LINE_HEIGHT as usize * OVERDRAW_FACTOR;
 
@@ -114,14 +108,7 @@ fn main() {
     let mut warm_frames = 0;
     loop {
         let requests = document(line_count, 0.0);
-        pipeline.prepare(
-            &backend,
-            SURFACE_WIDTH,
-            SURFACE_HEIGHT,
-            false,
-            &requests,
-            &[],
-        );
+        pipeline.prepare(&backend, SURFACE_WIDTH, SURFACE_HEIGHT, false, &requests, &[]);
         warm_frames += 1;
         if !pipeline.has_postponed_preparation() || warm_frames > 600 {
             break;

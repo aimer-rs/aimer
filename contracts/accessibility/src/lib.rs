@@ -14,22 +14,19 @@ mod tree;
 mod validation;
 
 pub use announcement::{
-    Announcement, AnnouncementError, AnnouncementKind, AnnouncementPort, AnnouncementPriority,
-    MAX_ANNOUNCEMENT_CHARS, NoopAnnouncementPort,
+    Announcement, AnnouncementError, AnnouncementKind, AnnouncementPort, AnnouncementPriority, MAX_ANNOUNCEMENT_CHARS,
+    NoopAnnouncementPort,
 };
 pub use model::{
-    ActionRequest, CheckedState, NodeId, RangeError, Role, SemanticAction, SemanticBehavior,
-    SemanticNode, SemanticState, ValueRange,
+    ActionRequest, CheckedState, NodeId, RangeError, Role, SemanticAction, SemanticBehavior, SemanticNode,
+    SemanticState, ValueRange,
 };
-pub use preferences::{
-    AccessibilityPreferences, MAX_TEXT_SCALE, MIN_TEXT_SCALE, PreferenceAdapter, PreferenceError,
-};
+pub use preferences::{AccessibilityPreferences, MAX_TEXT_SCALE, MIN_TEXT_SCALE, PreferenceAdapter, PreferenceError};
 pub use tree::{
-    ActionDispatchError, ActionHandler, FocusTraversalSource, SemanticSnapshot, SemanticTraversal,
-    SemanticTree, TreeError,
+    ActionDispatchError, ActionHandler, FocusTraversalSource, SemanticSnapshot, SemanticTraversal, SemanticTree,
+    TreeError,
 };
 pub use validation::{
-    Bounds, BoundsError, Color, ColorError, ContrastError, TouchTargetAxis, TouchTargetError,
-    TouchTargetPolicy, TouchTargetPolicyError, contrast_ratio, validate_contrast,
-    validate_touch_target,
+    Bounds, BoundsError, Color, ColorError, ContrastError, TouchTargetAxis, TouchTargetError, TouchTargetPolicy,
+    TouchTargetPolicyError, contrast_ratio, validate_contrast, validate_touch_target,
 };

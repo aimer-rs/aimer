@@ -20,13 +20,13 @@
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
-use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::notification::{
     self, AppNotifier, Notification, NotificationAction, NotificationActionId, NotificationEvent,
     NotificationId, Permission,
 };
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 /// How many log lines the page keeps.
@@ -53,15 +53,33 @@ aimer_tls::thread_local! {
 fn describe(event: &NotificationEvent) -> String {
     match event {
         NotificationEvent::Clicked(id) => format!("clicked: #{}", id.0),
-        NotificationEvent::Action { notification, action } => {
-            let name = if *action == SNOOZE { "Snooze".to_owned() } else { format!("#{}", action.0) };
+        NotificationEvent::Action {
+            notification,
+            action,
+        } => {
+            let name = if *action == SNOOZE {
+                "Snooze".to_owned()
+            } else {
+                format!("#{}", action.0)
+            };
             format!("button {name} of #{}", notification.0)
         }
         NotificationEvent::Dismissed(id) => format!("dismissed: #{}", id.0),
-        NotificationEvent::Permission(permission) => format!("permission: {}", permission_name(*permission)),
+        NotificationEvent::Permission(permission) => {
+            format!("permission: {}", permission_name(*permission))
+        }
         NotificationEvent::PushToken(token) => format!("push token: {}", abbreviate(token)),
         NotificationEvent::PushReceived(message) => {
-            format!("push: {}", message.title.as_deref().or(message.body.as_deref()).unwrap_or("(no text)"))
+            format!(
+                "push: {}",
+                message
+                    .title
+                    .as_deref()
+                    .or(message
+                        .body
+                        .as_deref())
+                    .unwrap_or("(no text)")
+            )
         }
         NotificationEvent::PushFailed(why) => format!("push failed: {why}"),
     }
@@ -78,7 +96,10 @@ fn permission_name(permission: Permission) -> &'static str {
 /// A long token cut to a line's worth, on a character boundary.
 fn abbreviate(token: &str) -> String {
     const KEEP: usize = 16;
-    match token.char_indices().nth(KEEP) {
+    match token
+        .char_indices()
+        .nth(KEEP)
+    {
         Some((end, _)) => format!("{}…", &token[..end]),
         None => token.to_owned(),
     }
@@ -94,7 +115,11 @@ fn immediate() -> Notification {
 
 /// The notification the **Show in 5 seconds** button sends.
 fn delayed() -> Notification {
-    Notification::new(LATER).title("Aimer").subtitle("Scheduled").body("Five seconds have passed.").delay(DELAY)
+    Notification::new(LATER)
+        .title("Aimer")
+        .subtitle("Scheduled")
+        .body("Five seconds have passed.")
+        .delay(DELAY)
 }
 
 /// Appends `entry` to the log and redraws the page showing it.
@@ -143,7 +168,10 @@ fn with_notifier(action: impl FnOnce(&AppNotifier) -> Result<(), notification::N
             }
         }
     }
-    let result = NOTIFIER.with_borrow(|slot| slot.as_ref().map(action));
+    let result = NOTIFIER.with_borrow(|slot| {
+        slot.as_ref()
+            .map(action)
+    });
     if let Some(Err(why)) = result {
         set_status(format!("Failed: {why}"));
     }
@@ -211,14 +239,23 @@ pub struct NotificationExampleState {
 impl NotificationExampleState {
     /// A line of text in the page's body style.
     fn line(text: impl Into<String>, color: Color, size: u32) -> AnyWidget {
-        Text::new(text.into()).text_style(TextStyle::new().font_size(size).color(color)).boxed()
+        Text::new(text.into())
+            .text_style(
+                TextStyle::new()
+                    .font_size(size)
+                    .color(color),
+            )
+            .boxed()
     }
 
     /// A heading above one group of the page.
     fn heading(text: &'static str, app_theme: &ThemeData) -> AnyWidget {
         Text::new(text)
             .text_style(
-                TextStyle::new().font_size(18).font_weight(FontWeight::Bold).color(app_theme.on_background_color),
+                TextStyle::new()
+                    .font_size(18)
+                    .font_weight(FontWeight::Bold)
+                    .color(app_theme.on_background_color),
             )
             .boxed()
     }
@@ -231,19 +268,28 @@ impl NotificationExampleState {
                 Button::new()
                     .on_press(on_press)
                     .decoration(
-                        BoxDecoration::new().background_color(app_theme.primary_color).border_radius((8, 8, 8, 8)),
+                        BoxDecoration::new()
+                            .background_color(app_theme.primary_color)
+                            .border_radius((8, 8, 8, 8)),
                     )
                     .child(
                         Text::new(label)
                             .text_align(TextAlign::MidCenter)
-                            .text_style(TextStyle::new().font_size(14).color(app_theme.on_primary_color)),
+                            .text_style(
+                                TextStyle::new()
+                                    .font_size(14)
+                                    .color(app_theme.on_primary_color),
+                            ),
                     ),
             )
             .boxed()
     }
 
     fn row(buttons: Vec<AnyWidget>) -> AnyWidget {
-        Row::new().gaps(LayoutSpacing::new().right(16)).children(buttons).boxed()
+        Row::new()
+            .gaps(LayoutSpacing::new().right(16))
+            .children(buttons)
+            .boxed()
     }
 }
 
@@ -253,9 +299,10 @@ impl State<NotificationExample> for NotificationExampleState {
     }
 
     fn create(widget: NotificationExample) -> Self {
-        NotificationExampleState { updater: StateUpdater::empty() }
+        NotificationExampleState {
+            updater: StateUpdater::empty(),
+        }
     }
-
 
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
         PAGE.set(Some(this.updater()));
@@ -265,15 +312,28 @@ impl State<NotificationExample> for NotificationExampleState {
 
         let log: Vec<AnyWidget> = LOG.with_borrow(|log| {
             if log.is_empty() {
-                vec![Self::line("Nothing yet. Show a notification and click it.", muted, 14)]
+                vec![Self::line(
+                    "Nothing yet. Show a notification and click it.",
+                    muted,
+                    14,
+                )]
             } else {
-                log.iter().rev().map(|entry| Self::line(entry.as_str(), body, 14)).collect()
+                log.iter()
+                    .rev()
+                    .map(|entry| Self::line(entry.as_str(), body, 14))
+                    .collect()
             }
         });
         let status = STATUS.with_borrow(|status| {
-            if status.is_empty() { "Not connected yet. Press any button.".to_owned() } else { status.clone() }
+            if status.is_empty() {
+                "Not connected yet. Press any button.".to_owned()
+            } else {
+                status.clone()
+            }
         });
-        let permission = PERMISSION.get().map_or("unknown", permission_name);
+        let permission = PERMISSION
+            .get()
+            .map_or("unknown", permission_name);
 
         Container::new()
             .color(app_theme.background_color)
@@ -324,26 +384,57 @@ mod tests {
     #[test]
     fn every_event_has_a_readable_line() {
         assert_eq!(describe(&NotificationEvent::Clicked(NOW)), "clicked: #1");
-        assert_eq!(describe(&NotificationEvent::Dismissed(LATER)), "dismissed: #2");
         assert_eq!(
-            describe(&NotificationEvent::Action { notification: NOW, action: SNOOZE }),
+            describe(&NotificationEvent::Dismissed(LATER)),
+            "dismissed: #2"
+        );
+        assert_eq!(
+            describe(&NotificationEvent::Action {
+                notification: NOW,
+                action: SNOOZE
+            }),
             "button Snooze of #1"
         );
         assert_eq!(
-            describe(&NotificationEvent::Action { notification: NOW, action: NotificationActionId(9) }),
+            describe(&NotificationEvent::Action {
+                notification: NOW,
+                action: NotificationActionId(9)
+            }),
             "button #9 of #1"
         );
-        assert_eq!(describe(&NotificationEvent::Permission(Permission::Granted)), "permission: granted");
-        assert_eq!(describe(&NotificationEvent::PushFailed("no".into())), "push failed: no");
+        assert_eq!(
+            describe(&NotificationEvent::Permission(Permission::Granted)),
+            "permission: granted"
+        );
+        assert_eq!(
+            describe(&NotificationEvent::PushFailed("no".into())),
+            "push failed: no"
+        );
     }
 
     #[test]
     fn a_push_message_shows_its_title_then_its_body() {
-        let titled = PushMessage { title: Some("T".into()), body: Some("B".into()), ..PushMessage::default() };
-        assert_eq!(describe(&NotificationEvent::PushReceived(titled)), "push: T");
-        let untitled = PushMessage { body: Some("B".into()), ..PushMessage::default() };
-        assert_eq!(describe(&NotificationEvent::PushReceived(untitled)), "push: B");
-        assert_eq!(describe(&NotificationEvent::PushReceived(PushMessage::default())), "push: (no text)");
+        let titled = PushMessage {
+            title: Some("T".into()),
+            body: Some("B".into()),
+            ..PushMessage::default()
+        };
+        assert_eq!(
+            describe(&NotificationEvent::PushReceived(titled)),
+            "push: T"
+        );
+        let untitled = PushMessage {
+            body: Some("B".into()),
+            ..PushMessage::default()
+        };
+        assert_eq!(
+            describe(&NotificationEvent::PushReceived(untitled)),
+            "push: B"
+        );
+        assert_eq!(
+            describe(&NotificationEvent::PushReceived(PushMessage::default())),
+            "push: (no text)"
+        );
     }
 
     #[test]
@@ -367,7 +458,8 @@ mod tests {
         LOG.with_borrow_mut(Vec::clear);
         PERMISSION.set(None);
         let subscription = notification::subscribe(on_event);
-        let mut app = AimerApp::start_headless(crate::theme::provide(NotificationExample::new().boxed()));
+        let mut app =
+            AimerApp::start_headless(crate::theme::provide(NotificationExample::new().boxed()));
         app.render_frame();
 
         app.send_user_event(AimerNativePlatformEvent::Notification {
@@ -379,7 +471,10 @@ mod tests {
             event: NotificationEvent::Permission(Permission::Denied),
         });
 
-        assert_eq!(LOG.with_borrow(Clone::clone), ["clicked: #1", "permission: denied"]);
+        assert_eq!(
+            LOG.with_borrow(Clone::clone),
+            ["clicked: #1", "permission: denied"]
+        );
         assert_eq!(PERMISSION.get(), Some(Permission::Denied));
     }
 }

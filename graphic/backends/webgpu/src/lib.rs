@@ -3,8 +3,6 @@
 //! The crate is empty on every target but wasm32; `aimer_cupid` selects it with
 //! its `web` feature.
 
-
-
 // `crate::backend::..` is how this code has always named the contract.
 #![cfg(target_arch = "wasm32")]
 pub(crate) use aimer_cupid_gpu as backend;
@@ -16,9 +14,8 @@ mod util;
 mod video_tests;
 
 pub use pipeline::{
-    WebGpuBindGroup, WebGpuBindGroupLayout, WebGpuBuffer, WebGpuCommandEncoder,
-    WebGpuPipelineLayout, WebGpuRenderPass, WebGpuRenderPipeline, WebGpuSampler,
-    WebGpuShaderModule, WebGpuTexture, WebGpuTextureView,
+    WebGpuBindGroup, WebGpuBindGroupLayout, WebGpuBuffer, WebGpuCommandEncoder, WebGpuPipelineLayout, WebGpuRenderPass,
+    WebGpuRenderPipeline, WebGpuSampler, WebGpuShaderModule, WebGpuTexture, WebGpuTextureView,
 };
 
 use std::rc::Rc;
@@ -27,8 +24,8 @@ use js_sys::{Promise, Reflect, Uint8Array};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
-    Gpu, GpuAdapter, GpuCanvasAlphaMode, GpuCanvasConfiguration, GpuCanvasContext, GpuDevice,
-    GpuQueue, GpuTextureFormat, HtmlCanvasElement,
+    Gpu, GpuAdapter, GpuCanvasAlphaMode, GpuCanvasConfiguration, GpuCanvasContext, GpuDevice, GpuQueue,
+    GpuTextureFormat, HtmlCanvasElement,
 };
 
 use crate::backend::GpuLimits;
@@ -112,13 +109,7 @@ impl WebGpuBackend {
     /// this is a GPU-side copy. Returns `None` when `id` names no video
     /// element, the picture has no size yet, or the browser refuses the copy
     /// (a video the page may not read, for example).
-    pub(crate) fn import_video(
-        &self,
-        id: u32,
-        serial: u64,
-        width: u32,
-        height: u32,
-    ) -> Option<WebGpuTextureView> {
+    pub(crate) fn import_video(&self, id: u32, serial: u64, width: u32, height: u32) -> Option<WebGpuTextureView> {
         use crate::backend::GpuBackend;
         use crate::util::{dictionary, object, set, set_bool, set_ref, set_str, set_u32};
 
@@ -152,7 +143,14 @@ impl WebGpuBackend {
                     crate::backend::TextureUsage::CopySrc,
                 ],
             });
-            videos.insert(id, VideoTexture { texture, size, serial: u64::MAX });
+            videos.insert(
+                id,
+                VideoTexture {
+                    texture,
+                    size,
+                    serial: u64::MAX,
+                },
+            );
         }
         let video = videos.get_mut(&id)?;
         if video.serial != serial {
@@ -222,13 +220,9 @@ impl WebGpuBackend {
         let context = canvas
             .get_context("webgpu")
             .map_err(|error| WebGpuError::new("get WebGPU canvas context", js_error(error)))?
-            .ok_or_else(|| {
-                WebGpuError::new("get WebGPU canvas context", "canvas returned no context")
-            })?
+            .ok_or_else(|| WebGpuError::new("get WebGPU canvas context", "canvas returned no context"))?
             .dyn_into::<GpuCanvasContext>()
-            .map_err(|error| {
-                WebGpuError::terminal("cast WebGPU canvas context", js_error(error.into()))
-            })?;
+            .map_err(|error| WebGpuError::terminal("cast WebGPU canvas context", js_error(error.into())))?;
         let configuration = GpuCanvasConfiguration::new(&device, format);
         configuration.set_alpha_mode(GpuCanvasAlphaMode::Premultiplied);
         context
@@ -274,11 +268,7 @@ impl WebGpuBackend {
 
     /// Maps a `MAP_READ` buffer after prior GPU work completes and copies its
     /// first `size` bytes to host memory.
-    pub async fn read_buffer_async(
-        &self,
-        buffer: &WebGpuBuffer,
-        size: u64,
-    ) -> Result<Vec<u8>, WebGpuError> {
+    pub async fn read_buffer_async(&self, buffer: &WebGpuBuffer, size: u64) -> Result<Vec<u8>, WebGpuError> {
         if size > buffer.size {
             return Err(WebGpuError::new(
                 "read WebGPU buffer",
@@ -294,12 +284,8 @@ impl WebGpuBackend {
                 "mapped range size must be a multiple of four bytes",
             ));
         }
-        let size = u32::try_from(size).map_err(|_| {
-            WebGpuError::new(
-                "read WebGPU buffer",
-                "mapped range exceeds the wasm typed-array limit",
-            )
-        })?;
+        let size = u32::try_from(size)
+            .map_err(|_| WebGpuError::new("read WebGPU buffer", "mapped range exceeds the wasm typed-array limit"))?;
         let map_promise: Promise = buffer
             .raw
             .map_async_with_u32_and_u32(GPU_MAP_MODE_READ, 0, size)
@@ -311,10 +297,7 @@ impl WebGpuBackend {
             Ok(mapped) => mapped,
             Err(error) => {
                 buffer.raw.unmap();
-                return Err(WebGpuError::new(
-                    "read mapped WebGPU buffer",
-                    js_error(error),
-                ));
+                return Err(WebGpuError::new("read mapped WebGPU buffer", js_error(error)));
             }
         };
         let bytes = Uint8Array::new(&mapped).to_vec();

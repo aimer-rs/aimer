@@ -298,7 +298,6 @@ impl<E: Element> LayoutElement for RawSizedBox<E> {
             return cached;
         }
 
-
         let mut child_ctx = ctx.clone();
 
         child_ctx.box_constraint.max_width = self.width.resolve(ctx.box_constraint.max_width);

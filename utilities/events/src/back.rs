@@ -102,7 +102,14 @@ pub fn register(handler: impl BackHandler + 'static) -> BackGuard {
 /// A snapshot, innermost first, so a handler may register or unregister
 /// (including itself) while it is being asked.
 fn innermost_first() -> Vec<Rc<dyn BackHandler>> {
-    HANDLERS.with(|handlers| handlers.borrow().iter().rev().map(|(_, handler)| handler.clone()).collect())
+    HANDLERS.with(|handlers| {
+        handlers
+            .borrow()
+            .iter()
+            .rev()
+            .map(|(_, handler)| handler.clone())
+            .collect()
+    })
 }
 
 /// Offers a plain back request to the handlers, innermost first, and returns
@@ -140,7 +147,10 @@ mod tests {
         fn on_back_started(&self) -> Option<Box<dyn BackGesture>> {
             self.log.borrow_mut().push(format!("{} started", self.name));
             self.gesture.then(|| {
-                Box::new(ProbeGesture { name: self.name, log: self.log.clone() }) as Box<dyn BackGesture>
+                Box::new(ProbeGesture {
+                    name: self.name,
+                    log: self.log.clone(),
+                }) as Box<dyn BackGesture>
             })
         }
     }
@@ -163,7 +173,12 @@ mod tests {
     }
 
     fn probe(name: &'static str, log: &Rc<RefCell<Vec<String>>>, handles: bool, gesture: bool) -> Probe {
-        Probe { name, log: log.clone(), handles, gesture }
+        Probe {
+            name,
+            log: log.clone(),
+            handles,
+            gesture,
+        }
     }
 
     fn log() -> Rc<RefCell<Vec<String>>> {
@@ -199,7 +214,10 @@ mod tests {
         let log = log();
         let _a = register(probe("a", &log, false, false));
         let _b = register(probe("b", &log, false, false));
-        assert!(!request_back(), "the platform default (leaving the app) is the caller's");
+        assert!(
+            !request_back(),
+            "the platform default (leaving the app) is the caller's"
+        );
     }
 
     #[test]

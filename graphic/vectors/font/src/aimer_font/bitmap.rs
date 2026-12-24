@@ -55,15 +55,15 @@ impl BitmapTables {
     /// passed to the public image decoder; [`Self::is_private_glyph`] answers
     /// for one glyph.
     pub(crate) fn has_private_color_data(&self) -> bool {
-        self.sbix
-            .as_ref()
-            .is_some_and(|table| table.has_private_graphics)
+        self.sbix.as_ref().is_some_and(|table| table.has_private_graphics)
     }
 
     /// Whether the image of `glyph_id` is in Apple's private format.
     pub(crate) fn is_private_glyph(&self, table: &[u8], glyph_id: u16) -> bool {
         self.sbix.as_ref().is_some_and(|sbix| {
-            sbix.strikes.iter().any(|strike| strike.refers_to_private(table, glyph_id, 0))
+            sbix.strikes
+                .iter()
+                .any(|strike| strike.refers_to_private(table, glyph_id, 0))
         })
     }
 
@@ -104,14 +104,7 @@ pub(crate) fn parse(face: &SfntFace<'_>) -> Result<Option<BitmapTables>, SfntErr
         .is_some_and(|name| name == "Apple Color Emoji");
     let sbix = face
         .table(SBIX_TAG)
-        .map(|table| {
-            parse_sbix(
-                table,
-                metrics.num_glyphs,
-                metrics.units_per_em,
-                apple_color_emoji,
-            )
-        })
+        .map(|table| parse_sbix(table, metrics.num_glyphs, metrics.units_per_em, apple_color_emoji))
         .transpose()?
         .flatten();
     let cbdt = match (face.table(CBLC_TAG), face.table(CBDT_TAG)) {
@@ -146,8 +139,8 @@ fn parse_sbix(
     if version > 1 {
         return Ok(None);
     }
-    let strike_count = usize::try_from(reader.u32(4).map_err(|_| malformed(SBIX_TAG))?)
-        .map_err(|_| SfntError::ArithmeticOverflow)?;
+    let strike_count =
+        usize::try_from(reader.u32(4).map_err(|_| malformed(SBIX_TAG))?).map_err(|_| SfntError::ArithmeticOverflow)?;
     if strike_count == 0 {
         return Ok(None);
     }
@@ -155,9 +148,7 @@ fn parse_sbix(
         return Err(malformed(SBIX_TAG));
     }
     let strike_offsets_size = checked_mul(strike_count, 4)?;
-    reader
-        .range(8, strike_offsets_size)
-        .map_err(|_| malformed(SBIX_TAG))?;
+    reader.range(8, strike_offsets_size).map_err(|_| malformed(SBIX_TAG))?;
 
     let mut offsets = Vec::with_capacity(strike_count);
     for index in 0..strike_count {
@@ -212,9 +203,7 @@ fn parse_sbix(
         for pair in glyph_offsets.windows(2) {
             let start = usize::try_from(pair[0]).map_err(|_| SfntError::ArithmeticOverflow)?;
             let end = usize::try_from(pair[1]).map_err(|_| SfntError::ArithmeticOverflow)?;
-            if start > end
-                || (start != end && (start < minimum_data_offset || end < minimum_data_offset))
-            {
+            if start > end || (start != end && (start < minimum_data_offset || end < minimum_data_offset)) {
                 return Err(malformed(SBIX_TAG));
             }
         }
@@ -236,13 +225,7 @@ fn parse_sbix(
 }
 
 impl SbixTable {
-    fn rasterize(
-        &self,
-        table: &[u8],
-        glyph_id: u16,
-        font_size: f32,
-        advance_width: f32,
-    ) -> Option<RasterizedGlyph> {
+    fn rasterize(&self, table: &[u8], glyph_id: u16, font_size: f32, advance_width: f32) -> Option<RasterizedGlyph> {
         if !font_size.is_finite() || font_size <= 0.0 {
             return None;
         }
@@ -264,14 +247,7 @@ impl SbixTable {
             self.units_per_em,
             self.apple_color_emoji,
         );
-        rasterize_decoded_bitmap(
-            decoded,
-            scale,
-            scale,
-            f32::from(image.origin_x),
-            top,
-            advance_width,
-        )
+        rasterize_decoded_bitmap(decoded, scale, scale, f32::from(image.origin_x), top, advance_width)
     }
 }
 
@@ -437,8 +413,8 @@ fn parse_cbdt(cblc: &[u8], cbdt: &[u8], num_glyphs: u16) -> Result<Option<CbdtTa
     if version != 0x0002_0000 && version != 0x0003_0000 {
         return Ok(None);
     }
-    let strike_count = usize::try_from(reader.u32(4).map_err(|_| malformed(CBLC_TAG))?)
-        .map_err(|_| SfntError::ArithmeticOverflow)?;
+    let strike_count =
+        usize::try_from(reader.u32(4).map_err(|_| malformed(CBLC_TAG))?).map_err(|_| SfntError::ArithmeticOverflow)?;
     if strike_count == 0 {
         return Ok(None);
     }
@@ -458,30 +434,14 @@ fn parse_cbdt(cblc: &[u8], cbdt: &[u8], num_glyphs: u16) -> Result<Option<CbdtTa
         let base = checked_add(size_table_start, checked_mul(strike_index, 48)?)?;
         let array_offset = usize::try_from(reader.u32(base).map_err(|_| malformed(CBLC_TAG))?)
             .map_err(|_| SfntError::ArithmeticOverflow)?;
-        let array_size = usize::try_from(
-            reader
-                .u32(checked_add(base, 4)?)
-                .map_err(|_| malformed(CBLC_TAG))?,
-        )
-        .map_err(|_| SfntError::ArithmeticOverflow)?;
-        let subtable_count = usize::try_from(
-            reader
-                .u32(checked_add(base, 8)?)
-                .map_err(|_| malformed(CBLC_TAG))?,
-        )
-        .map_err(|_| SfntError::ArithmeticOverflow)?;
-        let start_glyph = reader
-            .u16(checked_add(base, 16)?)
-            .map_err(|_| malformed(CBLC_TAG))?;
-        let end_glyph = reader
-            .u16(checked_add(base, 18)?)
-            .map_err(|_| malformed(CBLC_TAG))?;
-        let ppem_x = reader
-            .u8(checked_add(base, 20)?)
-            .map_err(|_| malformed(CBLC_TAG))?;
-        let ppem_y = reader
-            .u8(checked_add(base, 21)?)
-            .map_err(|_| malformed(CBLC_TAG))?;
+        let array_size = usize::try_from(reader.u32(checked_add(base, 4)?).map_err(|_| malformed(CBLC_TAG))?)
+            .map_err(|_| SfntError::ArithmeticOverflow)?;
+        let subtable_count = usize::try_from(reader.u32(checked_add(base, 8)?).map_err(|_| malformed(CBLC_TAG))?)
+            .map_err(|_| SfntError::ArithmeticOverflow)?;
+        let start_glyph = reader.u16(checked_add(base, 16)?).map_err(|_| malformed(CBLC_TAG))?;
+        let end_glyph = reader.u16(checked_add(base, 18)?).map_err(|_| malformed(CBLC_TAG))?;
+        let ppem_x = reader.u8(checked_add(base, 20)?).map_err(|_| malformed(CBLC_TAG))?;
+        let ppem_y = reader.u8(checked_add(base, 21)?).map_err(|_| malformed(CBLC_TAG))?;
         if ppem_x == 0
             || ppem_y == 0
             || start_glyph > end_glyph
@@ -511,15 +471,10 @@ fn parse_cbdt(cblc: &[u8], cbdt: &[u8], num_glyphs: u16) -> Result<Option<CbdtTa
         for index in 0..subtable_count {
             let record = checked_add(array_offset, checked_mul(index, 8)?)?;
             let first = reader.u16(record).map_err(|_| malformed(CBLC_TAG))?;
-            let last = reader
-                .u16(checked_add(record, 2)?)
-                .map_err(|_| malformed(CBLC_TAG))?;
-            let additional_offset = usize::try_from(
-                reader
-                    .u32(checked_add(record, 4)?)
-                    .map_err(|_| malformed(CBLC_TAG))?,
-            )
-            .map_err(|_| SfntError::ArithmeticOverflow)?;
+            let last = reader.u16(checked_add(record, 2)?).map_err(|_| malformed(CBLC_TAG))?;
+            let additional_offset =
+                usize::try_from(reader.u32(checked_add(record, 4)?).map_err(|_| malformed(CBLC_TAG))?)
+                    .map_err(|_| SfntError::ArithmeticOverflow)?;
             if first > last
                 || first < start_glyph
                 || last > end_glyph
@@ -528,9 +483,7 @@ fn parse_cbdt(cblc: &[u8], cbdt: &[u8], num_glyphs: u16) -> Result<Option<CbdtTa
                 return Err(malformed(CBLC_TAG));
             }
             let subtable_offset = checked_add(array_offset, additional_offset)?;
-            if subtable_offset < checked_add(array_offset, array_records_size)?
-                || subtable_offset >= array_end
-            {
+            if subtable_offset < checked_add(array_offset, array_records_size)? || subtable_offset >= array_end {
                 return Err(malformed(CBLC_TAG));
             }
             previous_last = Some(last);
@@ -539,9 +492,7 @@ fn parse_cbdt(cblc: &[u8], cbdt: &[u8], num_glyphs: u16) -> Result<Option<CbdtTa
 
         let mut subtables = Vec::with_capacity(records.len());
         for (first, last, subtable_offset) in records {
-            if let Some(subtable) =
-                parse_index_subtable(cblc, cbdt, first, last, subtable_offset, array_end)?
-            {
+            if let Some(subtable) = parse_index_subtable(cblc, cbdt, first, last, subtable_offset, array_end)? {
                 subtables.push(subtable);
             }
         }
@@ -572,18 +523,12 @@ fn parse_index_subtable(
 ) -> Result<Option<CbdtIndexSubtable>, SfntError> {
     let reader = Reader::new(cblc);
     let index_format = reader.u16(offset).map_err(|_| malformed(CBLC_TAG))?;
-    let image_format = reader
-        .u16(checked_add(offset, 2)?)
-        .map_err(|_| malformed(CBLC_TAG))?;
+    let image_format = reader.u16(checked_add(offset, 2)?).map_err(|_| malformed(CBLC_TAG))?;
     if !matches!(image_format, 17..=19) {
         return Ok(None);
     }
-    let image_data_offset = usize::try_from(
-        reader
-            .u32(checked_add(offset, 4)?)
-            .map_err(|_| malformed(CBLC_TAG))?,
-    )
-    .map_err(|_| SfntError::ArithmeticOverflow)?;
+    let image_data_offset = usize::try_from(reader.u32(checked_add(offset, 4)?).map_err(|_| malformed(CBLC_TAG))?)
+        .map_err(|_| SfntError::ArithmeticOverflow)?;
     if image_data_offset > cbdt.len() {
         return Err(malformed(CBLC_TAG));
     }
@@ -591,21 +536,14 @@ fn parse_index_subtable(
 
     let entries = match index_format {
         1 => {
-            let offsets = read_u32_offsets(
-                &reader,
-                checked_add(offset, 8)?,
-                checked_add(count, 1)?,
-                table_end,
-            )?;
+            let offsets = read_u32_offsets(&reader, checked_add(offset, 8)?, checked_add(count, 1)?, table_end)?;
             CbdtEntries::Range {
                 offsets: offsets.into_boxed_slice(),
                 metrics: None,
             }
         }
         2 => {
-            let image_size = reader
-                .u32(checked_add(offset, 8)?)
-                .map_err(|_| malformed(CBLC_TAG))?;
+            let image_size = reader.u32(checked_add(offset, 8)?).map_err(|_| malformed(CBLC_TAG))?;
             ensure_range(cblc, offset, 20, table_end)?;
             let metrics = read_big_metrics(&reader, checked_add(offset, 12)?)?;
             if image_size == 0
@@ -622,24 +560,15 @@ fn parse_index_subtable(
             }
         }
         3 => {
-            let offsets = read_u16_offsets(
-                &reader,
-                checked_add(offset, 8)?,
-                checked_add(count, 1)?,
-                table_end,
-            )?;
+            let offsets = read_u16_offsets(&reader, checked_add(offset, 8)?, checked_add(count, 1)?, table_end)?;
             CbdtEntries::Range {
                 offsets: offsets.into_boxed_slice(),
                 metrics: None,
             }
         }
         4 => {
-            let sparse_count = usize::try_from(
-                reader
-                    .u32(checked_add(offset, 8)?)
-                    .map_err(|_| malformed(CBLC_TAG))?,
-            )
-            .map_err(|_| SfntError::ArithmeticOverflow)?;
+            let sparse_count = usize::try_from(reader.u32(checked_add(offset, 8)?).map_err(|_| malformed(CBLC_TAG))?)
+                .map_err(|_| SfntError::ArithmeticOverflow)?;
             if sparse_count == 0 || sparse_count > MAX_SBIT_RECORDS {
                 return Err(malformed(CBLC_TAG));
             }
@@ -655,9 +584,7 @@ fn parse_index_subtable(
                     .map_err(|_| malformed(CBLC_TAG))?;
                 if glyph_id < first_glyph
                     || glyph_id > last_glyph
-                    || glyph_ids
-                        .last()
-                        .is_some_and(|previous| glyph_id <= *previous)
+                    || glyph_ids.last().is_some_and(|previous| glyph_id <= *previous)
                 {
                     return Err(malformed(CBLC_TAG));
                 }
@@ -678,17 +605,11 @@ fn parse_index_subtable(
             }
         }
         5 => {
-            let image_size = reader
-                .u32(checked_add(offset, 8)?)
-                .map_err(|_| malformed(CBLC_TAG))?;
+            let image_size = reader.u32(checked_add(offset, 8)?).map_err(|_| malformed(CBLC_TAG))?;
             ensure_range(cblc, offset, 24, table_end)?;
             let metrics = read_big_metrics(&reader, checked_add(offset, 12)?)?;
-            let glyph_count = usize::try_from(
-                reader
-                    .u32(checked_add(offset, 20)?)
-                    .map_err(|_| malformed(CBLC_TAG))?,
-            )
-            .map_err(|_| SfntError::ArithmeticOverflow)?;
+            let glyph_count = usize::try_from(reader.u32(checked_add(offset, 20)?).map_err(|_| malformed(CBLC_TAG))?)
+                .map_err(|_| SfntError::ArithmeticOverflow)?;
             if image_size == 0
                 || usize::try_from(image_size)
                     .ok()
@@ -699,12 +620,7 @@ fn parse_index_subtable(
                 return Err(malformed(CBLC_TAG));
             }
             let glyph_ids_offset = checked_add(offset, 24)?;
-            ensure_range(
-                cblc,
-                offset,
-                checked_add(24, checked_mul(glyph_count, 2)?)?,
-                table_end,
-            )?;
+            ensure_range(cblc, offset, checked_add(24, checked_mul(glyph_count, 2)?)?, table_end)?;
             let mut glyph_ids = Vec::with_capacity(glyph_count);
             for index in 0..glyph_count {
                 let glyph_id = reader
@@ -712,9 +628,7 @@ fn parse_index_subtable(
                     .map_err(|_| malformed(CBLC_TAG))?;
                 if glyph_id < first_glyph
                     || glyph_id > last_glyph
-                    || glyph_ids
-                        .last()
-                        .is_some_and(|previous| glyph_id <= *previous)
+                    || glyph_ids.last().is_some_and(|previous| glyph_id <= *previous)
                 {
                     return Err(malformed(CBLC_TAG));
                 }
@@ -741,20 +655,13 @@ fn parse_index_subtable(
     }))
 }
 
-fn read_u32_offsets(
-    reader: &Reader<'_>,
-    offset: usize,
-    count: usize,
-    table_end: usize,
-) -> Result<Vec<u32>, SfntError> {
+fn read_u32_offsets(reader: &Reader<'_>, offset: usize, count: usize, table_end: usize) -> Result<Vec<u32>, SfntError> {
     let size = checked_mul(count, 4)?;
     let end = checked_add(offset, size)?;
     if end > table_end {
         return Err(malformed(CBLC_TAG));
     }
-    reader
-        .range(offset, size)
-        .map_err(|_| malformed(CBLC_TAG))?;
+    reader.range(offset, size).map_err(|_| malformed(CBLC_TAG))?;
     let mut offsets = Vec::with_capacity(count);
     for index in 0..count {
         offsets.push(
@@ -766,20 +673,13 @@ fn read_u32_offsets(
     Ok(offsets)
 }
 
-fn read_u16_offsets(
-    reader: &Reader<'_>,
-    offset: usize,
-    count: usize,
-    table_end: usize,
-) -> Result<Vec<u32>, SfntError> {
+fn read_u16_offsets(reader: &Reader<'_>, offset: usize, count: usize, table_end: usize) -> Result<Vec<u32>, SfntError> {
     let size = checked_mul(count, 2)?;
     let end = checked_add(offset, size)?;
     if end > table_end {
         return Err(malformed(CBLC_TAG));
     }
-    reader
-        .range(offset, size)
-        .map_err(|_| malformed(CBLC_TAG))?;
+    reader.range(offset, size).map_err(|_| malformed(CBLC_TAG))?;
     let mut offsets = Vec::with_capacity(count);
     for index in 0..count {
         offsets.push(u32::from(
@@ -793,33 +693,13 @@ fn read_u16_offsets(
 
 fn read_big_metrics(reader: &Reader<'_>, offset: usize) -> Result<BitmapMetrics, SfntError> {
     let height = u32::from(reader.u8(offset).map_err(|_| malformed(CBLC_TAG))?);
-    let width = u32::from(
-        reader
-            .u8(checked_add(offset, 1)?)
-            .map_err(|_| malformed(CBLC_TAG))?,
-    );
-    let bearing_x = i16::from(
-        reader
-            .i8(checked_add(offset, 2)?)
-            .map_err(|_| malformed(CBLC_TAG))?,
-    );
-    let bearing_y = i16::from(
-        reader
-            .i8(checked_add(offset, 3)?)
-            .map_err(|_| malformed(CBLC_TAG))?,
-    );
-    let _ = reader
-        .u8(checked_add(offset, 4)?)
-        .map_err(|_| malformed(CBLC_TAG))?;
-    let _ = reader
-        .i8(checked_add(offset, 5)?)
-        .map_err(|_| malformed(CBLC_TAG))?;
-    let _ = reader
-        .i8(checked_add(offset, 6)?)
-        .map_err(|_| malformed(CBLC_TAG))?;
-    let _ = reader
-        .u8(checked_add(offset, 7)?)
-        .map_err(|_| malformed(CBLC_TAG))?;
+    let width = u32::from(reader.u8(checked_add(offset, 1)?).map_err(|_| malformed(CBLC_TAG))?);
+    let bearing_x = i16::from(reader.i8(checked_add(offset, 2)?).map_err(|_| malformed(CBLC_TAG))?);
+    let bearing_y = i16::from(reader.i8(checked_add(offset, 3)?).map_err(|_| malformed(CBLC_TAG))?);
+    let _ = reader.u8(checked_add(offset, 4)?).map_err(|_| malformed(CBLC_TAG))?;
+    let _ = reader.i8(checked_add(offset, 5)?).map_err(|_| malformed(CBLC_TAG))?;
+    let _ = reader.i8(checked_add(offset, 6)?).map_err(|_| malformed(CBLC_TAG))?;
+    let _ = reader.u8(checked_add(offset, 7)?).map_err(|_| malformed(CBLC_TAG))?;
     if width == 0 || height == 0 {
         return Err(malformed(CBLC_TAG));
     }
@@ -832,13 +712,7 @@ fn read_big_metrics(reader: &Reader<'_>, offset: usize) -> Result<BitmapMetrics,
 }
 
 impl CbdtTable {
-    fn rasterize(
-        &self,
-        table: &[u8],
-        glyph_id: u16,
-        font_size: f32,
-        advance_width: f32,
-    ) -> Option<RasterizedGlyph> {
+    fn rasterize(&self, table: &[u8], glyph_id: u16, font_size: f32, advance_width: f32) -> Option<RasterizedGlyph> {
         if !font_size.is_finite() || font_size <= 0.0 {
             return None;
         }
@@ -847,12 +721,8 @@ impl CbdtTable {
             let Some((start, end, index_metrics)) = subtable.record(glyph_id) else {
                 continue;
             };
-            let start = subtable
-                .image_data_offset
-                .checked_add(usize::try_from(start).ok()?)?;
-            let end = subtable
-                .image_data_offset
-                .checked_add(usize::try_from(end).ok()?)?;
+            let start = subtable.image_data_offset.checked_add(usize::try_from(start).ok()?)?;
+            let end = subtable.image_data_offset.checked_add(usize::try_from(end).ok()?)?;
             let bytes = table.get(start..end)?;
             let (metrics, payload) = match subtable.image_format {
                 17 => (Some(read_small_metrics(bytes)?), bytes.get(5..)?),
@@ -909,8 +779,7 @@ impl CbdtIndexSubtable {
                     },
                     |glyph_ids| glyph_ids.binary_search(&glyph_id).ok(),
                 )?;
-                let start =
-                    u32::try_from(u64::from(*image_size) * u64::try_from(index).ok()?).ok()?;
+                let start = u32::try_from(u64::from(*image_size) * u64::try_from(index).ok()?).ok()?;
                 let end = start.checked_add(*image_size)?;
                 Some((start, end, Some(*metrics)))
             }
@@ -963,17 +832,13 @@ fn decode_image(kind: EmbeddedImageKind, bytes: &[u8]) -> Option<DecodedBitmap> 
     match kind {
         EmbeddedImageKind::Png if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") => return None,
         EmbeddedImageKind::Jpeg if !bytes.starts_with(&[0xff, 0xd8]) => return None,
-        EmbeddedImageKind::Tiff
-            if !(bytes.starts_with(b"II*\0") || bytes.starts_with(b"MM\0*")) =>
-        {
+        EmbeddedImageKind::Tiff if !(bytes.starts_with(b"II*\0") || bytes.starts_with(b"MM\0*")) => {
             return None;
         }
         _ => {}
     }
 
-    let mut reader = ImageReader::new(Cursor::new(bytes))
-        .with_guessed_format()
-        .ok()?;
+    let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_BITMAP_DIMENSION);
     limits.max_image_height = Some(MAX_BITMAP_DIMENSION);
@@ -993,11 +858,7 @@ fn decode_image(kind: EmbeddedImageKind, bytes: &[u8]) -> Option<DecodedBitmap> 
     {
         return None;
     }
-    Some(DecodedBitmap {
-        width,
-        height,
-        image,
-    })
+    Some(DecodedBitmap { width, height, image })
 }
 
 fn rasterize_decoded_bitmap(
@@ -1073,11 +934,10 @@ fn validate_offsets(offsets: &[u32], max_offset: usize) -> Result<(), SfntError>
     if offsets.windows(2).any(|pair| pair[0] > pair[1]) {
         return Err(malformed(CBLC_TAG));
     }
-    if offsets.iter().any(|offset| {
-        usize::try_from(*offset)
-            .ok()
-            .is_none_or(|value| value > max_offset)
-    }) {
+    if offsets
+        .iter()
+        .any(|offset| usize::try_from(*offset).ok().is_none_or(|value| value > max_offset))
+    {
         return Err(malformed(CBLC_TAG));
     }
     Ok(())
@@ -1088,10 +948,7 @@ fn ensure_range(bytes: &[u8], offset: usize, size: usize, limit: usize) -> Resul
     if end > limit {
         return Err(malformed(CBLC_TAG));
     }
-    bytes
-        .get(offset..end)
-        .ok_or_else(|| malformed(CBLC_TAG))
-        .map(|_| ())
+    bytes.get(offset..end).ok_or_else(|| malformed(CBLC_TAG)).map(|_| ())
 }
 
 fn malformed(tag: [u8; 4]) -> SfntError {
@@ -1154,9 +1011,7 @@ mod tests {
         let parsed = parse_sbix(&table, 1, 2048, false)
             .expect("valid sbix")
             .expect("one strike");
-        let glyph = parsed
-            .rasterize(&table, 0, 16.0, 7.0)
-            .expect("embedded PNG glyph");
+        let glyph = parsed.rasterize(&table, 0, 16.0, 7.0).expect("embedded PNG glyph");
         assert_eq!((glyph.width, glyph.height), (1, 1));
         assert_eq!(glyph.offset_x, 1.0);
         assert_eq!(glyph.offset_y, 1.0);
@@ -1301,13 +1156,19 @@ mod tests {
         let mut records = vec![PNG; 100];
         records[10] = EMJC;
         let table = sbix_of(&records, 0);
-        assert!(!tables_of(&table, 100).has_private_color_data(), "a record between the samples is not read");
+        assert!(
+            !tables_of(&table, 100).has_private_color_data(),
+            "a record between the samples is not read"
+        );
 
         for sampled in [0, 33, 66, 99] {
             let mut records = vec![PNG; 100];
             records[sampled] = EMJC;
             let table = sbix_of(&records, 0);
-            assert!(tables_of(&table, 100).has_private_color_data(), "glyph {sampled} is a sample");
+            assert!(
+                tables_of(&table, 100).has_private_color_data(),
+                "glyph {sampled} is a sample"
+            );
         }
     }
 
@@ -1334,7 +1195,10 @@ mod tests {
         let table = sbix_of(&records, 10);
         let tables = tables_of(&table, 100);
         for glyph in [10, 11, 12] {
-            assert!(tables.is_private_glyph(&table, glyph), "glyph {glyph} is, or refers to, a private image");
+            assert!(
+                tables.is_private_glyph(&table, glyph),
+                "glyph {glyph} is, or refers to, a private image"
+            );
         }
         for glyph in [0, 13, 99, 100, u16::MAX] {
             assert!(!tables.is_private_glyph(&table, glyph), "glyph {glyph}");
@@ -1384,9 +1248,7 @@ mod tests {
         let parsed = parse_cbdt(&cblc, &cbdt, 1)
             .expect("valid CBLC/CBDT")
             .expect("one bitmap strike");
-        let glyph = parsed
-            .rasterize(&mut cbdt, 0, 16.0, 9.0)
-            .expect("embedded CBDT glyph");
+        let glyph = parsed.rasterize(&mut cbdt, 0, 16.0, 9.0).expect("embedded CBDT glyph");
         assert_eq!((glyph.width, glyph.height), (1, 1));
         assert_eq!(glyph.offset_y, 1.0);
         assert_eq!(glyph.advance_width, 9.0);
@@ -1395,11 +1257,10 @@ mod tests {
 
     fn tiny_png() -> &'static [u8] {
         &[
-            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48,
-            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00,
-            0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41, 0x54, 0x78,
-            0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89, 0x99,
-            0x3d, 0x1d, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00,
+            0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00,
+            0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0x00, 0x05, 0x00, 0x01, 0xff,
+            0x89, 0x99, 0x3d, 0x1d, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
         ]
     }
 }

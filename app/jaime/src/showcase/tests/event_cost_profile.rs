@@ -40,11 +40,17 @@ use aimer::quiver::winit::event::{
 const SCALE: f64 = 2.0;
 
 fn env_usize(name: &str, default: usize) -> usize {
-    std::env::var(name).ok().and_then(|value| value.parse().ok()).unwrap_or(default)
+    std::env::var(name)
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(default)
 }
 
 fn cursor(device: DeviceId, x: f64, y: f64) -> WindowEvent {
-    WindowEvent::CursorMoved { device_id: device, position: PhysicalPosition::new(x, y) }
+    WindowEvent::CursorMoved {
+        device_id: device,
+        position: PhysicalPosition::new(x, y),
+    }
 }
 
 fn wheel(device: DeviceId, dy: f64) -> WindowEvent {
@@ -56,7 +62,11 @@ fn wheel(device: DeviceId, dy: f64) -> WindowEvent {
 }
 
 fn button(device: DeviceId, state: ElementState) -> WindowEvent {
-    WindowEvent::MouseInput { device_id: device, state, button: MouseButton::Left }
+    WindowEvent::MouseInput {
+        device_id: device,
+        state,
+        button: MouseButton::Left,
+    }
 }
 
 fn percentile(sorted: &[f64], p: f64) -> f64 {
@@ -94,7 +104,9 @@ fn scenarios(device: DeviceId, count: usize) -> Vec<Scenario> {
         Scenario {
             name: "hover: small moves inside the content (no target changes)",
             rest: (cx, cy),
-            events: (0..count).map(|step| cursor(device, cx + (step % 16) as f64, cy)).collect(),
+            events: (0..count)
+                .map(|step| cursor(device, cx + (step % 16) as f64, cy))
+                .collect(),
         },
         Scenario {
             name: "scroll: wheel over the content",
@@ -117,7 +129,11 @@ fn scenarios(device: DeviceId, count: usize) -> Vec<Scenario> {
                 .map(|step| {
                     button(
                         device,
-                        if step % 2 == 0 { ElementState::Pressed } else { ElementState::Released },
+                        if step % 2 == 0 {
+                            ElementState::Pressed
+                        } else {
+                            ElementState::Released
+                        },
                     )
                 })
                 .collect(),
@@ -142,7 +158,10 @@ fn summarize(label: &str, times: &mut [f64]) -> String {
         "{label} p50={:>7.0} us  p95={:>7.0} us  max={:>7.0} us  (n={})",
         percentile(times, 0.5),
         percentile(times, 0.95),
-        times.last().copied().unwrap_or(0.0),
+        times
+            .last()
+            .copied()
+            .unwrap_or(0.0),
         times.len(),
     )
 }
@@ -161,7 +180,14 @@ fn profile_event_costs() {
     aimer_widget::set_clean_skip_verify(verify);
 
     for scenario in scenarios(device, count) {
-        if only.as_deref().is_some_and(|only| !scenario.name.starts_with(only)) {
+        if only
+            .as_deref()
+            .is_some_and(|only| {
+                !scenario
+                    .name
+                    .starts_with(only)
+            })
+        {
             continue;
         }
         let mut event_medians = Vec::new();
@@ -170,13 +196,20 @@ fn profile_event_costs() {
         for _ in 0..rounds {
             let mut app = AimerApp::start_headless_with(
                 theme::provide(ExampleShowcase::new().boxed()),
-                HeadlessOptions { size: PhysicalSize::new(2560, 1600), scale_factor: SCALE },
+                HeadlessOptions {
+                    size: PhysicalSize::new(2560, 1600),
+                    scale_factor: SCALE,
+                },
             );
             app.pump_frames(8);
             app.send_window_event(cursor(device, scenario.rest.0, scenario.rest.1));
             app.pump_frames(3);
 
-            let mut event_times = Vec::with_capacity(scenario.events.len());
+            let mut event_times = Vec::with_capacity(
+                scenario
+                    .events
+                    .len(),
+            );
             let mut frame_times = Vec::new();
             aimer_widget::reset_clean_subtree_skip_stats();
             let layout_before = aimer_widget::layout_invalidation_generation();
@@ -184,14 +217,27 @@ fn profile_event_costs() {
             for event in &scenario.events {
                 let start = Instant::now();
                 app.send_window_event(event.clone());
-                event_times.push(start.elapsed().as_secs_f64() * 1e6);
+                event_times.push(
+                    start
+                        .elapsed()
+                        .as_secs_f64()
+                        * 1e6,
+                );
                 if app.take_redraw_request() {
                     let start = Instant::now();
                     app.render_frame();
-                    frame_times.push(start.elapsed().as_secs_f64() * 1e6);
+                    frame_times.push(
+                        start
+                            .elapsed()
+                            .as_secs_f64()
+                            * 1e6,
+                    );
                 }
             }
-            let total_us = wall.elapsed().as_secs_f64() * 1e6;
+            let total_us = wall
+                .elapsed()
+                .as_secs_f64()
+                * 1e6;
             let frames = frame_times.len();
             if verify {
                 let violations = aimer_widget::clean_skip_violations();
@@ -200,7 +246,10 @@ fn profile_event_costs() {
                     aimer_widget::clean_subtree_skip_stats().verified,
                     violations.len(),
                 );
-                for violation in violations.iter().take(10) {
+                for violation in violations
+                    .iter()
+                    .take(10)
+                {
                     eprintln!("===     {:?}: {}", violation.root, violation.detail);
                 }
             }
@@ -221,15 +270,38 @@ fn profile_event_costs() {
                     "===   layout generation advanced {:.2} times per frame",
                     (aimer_widget::layout_invalidation_generation() - layout_before) as f64 / per,
                 );
-                for (at, count) in aimer_widget::clean_skip_frame_requesters().into_iter().take(8) {
-                    eprintln!("===     {:>7.1}/frame  frames requested from {at}", count as f64 / per);
+                for (at, count) in aimer_widget::clean_skip_frame_requesters()
+                    .into_iter()
+                    .take(8)
+                {
+                    eprintln!(
+                        "===     {:>7.1}/frame  frames requested from {at}",
+                        count as f64 / per
+                    );
                 }
-                for (name, count) in aimer_widget::clean_skip_blockers().into_iter().take(10) {
+                for (name, count) in aimer_widget::clean_skip_blockers()
+                    .into_iter()
+                    .take(10)
+                {
                     eprintln!("===     {:>7.1}/frame  {name}", count as f64 / per);
                 }
             }
-            event_medians.push(percentile(&{ let mut t = event_times.clone(); t.sort_by(f64::total_cmp); t }, 0.5));
-            frame_medians.push(percentile(&{ let mut t = frame_times.clone(); t.sort_by(f64::total_cmp); t }, 0.5));
+            event_medians.push(percentile(
+                &{
+                    let mut t = event_times.clone();
+                    t.sort_by(f64::total_cmp);
+                    t
+                },
+                0.5,
+            ));
+            frame_medians.push(percentile(
+                &{
+                    let mut t = frame_times.clone();
+                    t.sort_by(f64::total_cmp);
+                    t
+                },
+                0.5,
+            ));
             last = (
                 summarize("event", &mut event_times),
                 summarize("frame", &mut frame_times),
@@ -241,10 +313,20 @@ fn profile_event_costs() {
         frame_medians.sort_by(f64::total_cmp);
         eprintln!("=== {}", scenario.name);
         eprintln!("===   {}", last.0);
-        eprintln!("===   {}   ({} of {} events asked for one)", last.1, last.2, scenario.events.len());
+        eprintln!(
+            "===   {}   ({} of {} events asked for one)",
+            last.1,
+            last.2,
+            scenario
+                .events
+                .len()
+        );
         eprintln!(
             "===   per event, all in: {:.0} us   (median of {} rounds: event p50 {:.0} us, frame p50 {:.0} us)",
-            last.3 / scenario.events.len() as f64,
+            last.3
+                / scenario
+                    .events
+                    .len() as f64,
             rounds,
             event_medians[event_medians.len() / 2],
             frame_medians[frame_medians.len() / 2],
@@ -256,14 +338,22 @@ fn profile_event_costs() {
     if only.is_none() {
         let mut app = AimerApp::start_headless_with(
             theme::provide(ExampleShowcase::new().boxed()),
-            HeadlessOptions { size: PhysicalSize::new(2560, 1600), scale_factor: SCALE },
+            HeadlessOptions {
+                size: PhysicalSize::new(2560, 1600),
+                scale_factor: SCALE,
+            },
         );
         app.pump_frames(8);
         let mut idle = Vec::with_capacity(count);
         for _ in 0..count {
             let start = Instant::now();
             app.render_frame();
-            idle.push(start.elapsed().as_secs_f64() * 1e6);
+            idle.push(
+                start
+                    .elapsed()
+                    .as_secs_f64()
+                    * 1e6,
+            );
         }
         eprintln!("=== idle frame (no event)");
         eprintln!("===   {}", summarize("frame", &mut idle));

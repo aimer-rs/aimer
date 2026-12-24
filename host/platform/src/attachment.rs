@@ -95,7 +95,11 @@ pub fn set_inspectors(names: Vec<String>) -> bool {
 
 /// The names of the inspectors connected now, in the order they connected.
 pub fn inspectors() -> Vec<String> {
-    CONNECTIONS.lock().expect("attachment mutex poisoned").inspectors.clone()
+    CONNECTIONS
+        .lock()
+        .expect("attachment mutex poisoned")
+        .inspectors
+        .clone()
 }
 
 /// A number that changes whenever [`attached`] or [`inspectors`] does, so a reader can tell
@@ -183,11 +187,17 @@ mod tests {
         assert_eq!(attached(), ["aimer-cli"]);
         assert!(agents().is_empty(), "supervising is not controlling");
 
-        assert!(set_connections(names(&["aimer-cli", "mcp:codex"]), names(&["mcp:codex"])));
+        assert!(set_connections(
+            names(&["aimer-cli", "mcp:codex"]),
+            names(&["mcp:codex"])
+        ));
         assert_eq!(agents(), ["mcp:codex"]);
         assert_eq!(attached(), ["aimer-cli", "mcp:codex"]);
 
-        assert!(set_connections(names(&["aimer-cli"]), Vec::new()), "the agent leaving is a change");
+        assert!(
+            set_connections(names(&["aimer-cli"]), Vec::new()),
+            "the agent leaving is a change"
+        );
         assert!(agents().is_empty());
     }
 
@@ -198,7 +208,10 @@ mod tests {
         let before = generation();
         assert!(!set_connections(names(&["a", "b"]), Vec::new()));
         assert_eq!(generation(), before);
-        assert!(set_connections(names(&["a", "b"]), names(&["b"])), "same people, different roles");
+        assert!(
+            set_connections(names(&["a", "b"]), names(&["b"])),
+            "same people, different roles"
+        );
         assert_ne!(generation(), before);
     }
 

@@ -9,16 +9,16 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use aimer::Alignment;
 use aimer::decoration::BoxDecoration;
 use aimer::indicator::{TabBar, TabItem};
 use aimer::modal::ModalHost;
 use aimer::quiver::aimer_app::HeadlessAimerApp;
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
-use aimer::Alignment;
+use aimer::quiver::{AimerApp, HeadlessOptions};
 use aimer::style::LayoutSpacing;
 use aimer::widget::base::Color;
-use aimer::quiver::{AimerApp, HeadlessOptions};
 
 const ITEM_WIDTH: f64 = 96.0;
 const ITEM_HEIGHT: f64 = 56.0;
@@ -148,7 +148,12 @@ fn a_vertical_bar_has_no_items_beside_the_column() {
 
 #[test]
 fn a_vertical_bar_is_placed_and_sized_like_a_horizontal_one() {
-    let mut window = show(TabBar::new().vertical().item_size(56.0, 56.0).bar_alignment(Alignment::BotRight));
+    let mut window = show(
+        TabBar::new()
+            .vertical()
+            .item_size(56.0, 56.0)
+            .bar_alignment(Alignment::BotRight),
+    );
     let width = 56.0 + 12.0;
     let height = 56.0 * 3.0 + 12.0;
     window.tap(WINDOW.0 - width + 6.0 + 28.0, WINDOW.1 - height + 6.0 + 56.0 * 2.5);

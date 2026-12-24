@@ -217,12 +217,7 @@ where
         if parent_node.child_state != ChildLoadState::Loaded {
             return Err(TreeError::InvalidChildState(parent));
         }
-        if self
-            .nodes
-            .get(&child)
-            .and_then(|node| node.parent.as_ref())
-            .is_some()
-        {
+        if self.nodes.get(&child).and_then(|node| node.parent.as_ref()).is_some() {
             return Err(TreeError::AlreadyAttached(child));
         }
         if self
@@ -348,9 +343,7 @@ where
 
     /// Returns the last child-load error message, if any.
     pub fn children_error(&self, id: &K) -> Option<&str> {
-        self.nodes
-            .get(id)
-            .and_then(|node| node.child_error.as_deref())
+        self.nodes.get(id).and_then(|node| node.child_error.as_deref())
     }
 
     /// Returns the label/value of a node.
@@ -494,11 +487,7 @@ where
     }
 
     fn focus_edge(&mut self, visible: &[K], last: bool) -> Result<TreeKeyResult<K>, TreeError<K>> {
-        let target = if last {
-            visible.last()
-        } else {
-            visible.first()
-        };
+        let target = if last { visible.last() } else { visible.first() };
         let Some(target) = target else {
             return Ok(TreeKeyResult::Noop);
         };
@@ -509,11 +498,7 @@ where
         Ok(TreeKeyResult::Focused(target.clone()))
     }
 
-    fn focus_adjacent(
-        &mut self,
-        visible: &[K],
-        forward: bool,
-    ) -> Result<TreeKeyResult<K>, TreeError<K>> {
+    fn focus_adjacent(&mut self, visible: &[K], forward: bool) -> Result<TreeKeyResult<K>, TreeError<K>> {
         if visible.is_empty() {
             return Ok(TreeKeyResult::Noop);
         }

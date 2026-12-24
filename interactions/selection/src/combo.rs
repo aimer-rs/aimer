@@ -148,8 +148,7 @@ impl<T: Clone + PartialEq + 'static> Combo<T> {
             let _ = updater.try_set_state(|_| {});
         }));
         if let Some(search) = &self.config.search {
-            let on_input: Rc<dyn Fn(String)> =
-                Rc::new(move |text| updater.set_state(move |combo| combo.typed(text)));
+            let on_input: Rc<dyn Fn(String)> = Rc::new(move |text| updater.set_state(move |combo| combo.typed(text)));
             self.model.set_search(Some(Search {
                 controller: search.controller.clone(),
                 on_input,
@@ -164,8 +163,8 @@ impl<T: Clone + PartialEq + 'static> Combo<T> {
         let mut query_changed = false;
         if let (Some(mine), Some(theirs)) = (&mut self.config.search, new.config.search.take()) {
             // A rebuild that repeats what the user just typed changes nothing.
-            query_changed = theirs.owner_query != mine.owner_query
-                && theirs.owner_query.as_deref() != Some(mine.query.as_str());
+            query_changed =
+                theirs.owner_query != mine.owner_query && theirs.owner_query.as_deref() != Some(mine.query.as_str());
             if let Some(query) = theirs.owner_query.as_ref().filter(|_| query_changed) {
                 mine.query = query.clone();
                 if mine.controller.value().text() != query.as_str() {
@@ -185,10 +184,7 @@ impl<T: Clone + PartialEq + 'static> Combo<T> {
             self.model.close();
         }
         let search = self.config.search.take();
-        self.config = ComboConfig {
-            search,
-            ..new.config
-        };
+        self.config = ComboConfig { search, ..new.config };
         if options_changed {
             self.model.set_options(self.config.options.clone());
         }
@@ -258,15 +254,7 @@ impl<T: Clone + PartialEq + 'static> Combo<T> {
                 .position_of_value(selected)
                 .map(|index| config.options[index].label())
         });
-        let state = TriggerState::new(
-            selected_label,
-            &config.placeholder,
-            label,
-            error,
-            open,
-            flags,
-            disabled,
-        );
+        let state = TriggerState::new(selected_label, &config.placeholder, label, error, open, flags, disabled);
         let anchor = Anchor::new().handle(self.model.anchor().clone());
         let content = match &config.trigger {
             // What the owner draws is all of the control that is seen, so the popup lines up
@@ -304,8 +292,7 @@ impl<T: Clone + PartialEq + 'static> Combo<T> {
 
 impl<T: Clone + PartialEq + 'static> Controlled for Combo<T> {
     fn consumes_key(&self, key: Key) -> bool {
-        !self.config.common.disabled
-            && (key.is_activation() || matches!(key, Key::ArrowDown | Key::ArrowUp))
+        !self.config.common.disabled && (key.is_activation() || matches!(key, Key::ArrowDown | Key::ArrowUp))
     }
 
     fn on_key(&mut self, key: Key) {
@@ -416,7 +403,11 @@ mod tests {
 
         assert_eq!(combo.query(), Some("ap"));
         assert_eq!(combo.model().len(), 2);
-        assert_eq!(combo.model().highlighted(), Some(1), "an echoed query keeps the highlight");
+        assert_eq!(
+            combo.model().highlighted(),
+            Some(1),
+            "an echoed query keeps the highlight"
+        );
         assert_eq!(highlighted_after_typing, Some(0));
     }
 

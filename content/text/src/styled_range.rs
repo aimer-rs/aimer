@@ -86,11 +86,7 @@ fn snap_to_grapheme(text: &str, position: usize) -> usize {
 /// shapes the same characters a single run would. Edges are snapped to grapheme
 /// boundaries, ranges are clamped to the text, empty ones are dropped, and where
 /// ranges overlap the earlier-starting one keeps the shared bytes.
-pub(crate) fn resolve_ranges(
-    text: &TextSource,
-    base: TextStyle,
-    ranges: &[StyledRange],
-) -> Vec<ResolvedTextSpan> {
+pub(crate) fn resolve_ranges(text: &TextSource, base: TextStyle, ranges: &[StyledRange]) -> Vec<ResolvedTextSpan> {
     let source = text.as_str();
     let mut edges: Vec<(usize, usize, &SpanStyle)> = ranges
         .iter()
@@ -202,10 +198,7 @@ mod tests {
     fn gaps_between_ranges_keep_the_base_style() {
         let spans = resolve(
             "let x = 1",
-            &[
-                StyledRange::new(0..3, color(1)),
-                StyledRange::new(8..9, color(2)),
-            ],
+            &[StyledRange::new(0..3, color(1)), StyledRange::new(8..9, color(2))],
         );
 
         assert_eq!(pieces(&spans), ["let", " x = ", "1"]);
@@ -279,10 +272,7 @@ mod tests {
     fn unsorted_ranges_are_ordered() {
         let spans = resolve(
             "ab cd",
-            &[
-                StyledRange::new(3..5, color(2)),
-                StyledRange::new(0..2, color(1)),
-            ],
+            &[StyledRange::new(3..5, color(2)), StyledRange::new(0..2, color(1))],
         );
 
         assert_eq!(pieces(&spans), ["ab", " ", "cd"]);
@@ -294,10 +284,7 @@ mod tests {
     fn overlap_keeps_the_earlier_range_and_trims_the_later() {
         let spans = resolve(
             "abcdef",
-            &[
-                StyledRange::new(0..4, color(1)),
-                StyledRange::new(2..6, color(2)),
-            ],
+            &[StyledRange::new(0..4, color(1)), StyledRange::new(2..6, color(2))],
         );
 
         assert_eq!(pieces(&spans), ["abcd", "ef"]);
@@ -309,10 +296,7 @@ mod tests {
     fn a_range_nested_in_another_is_dropped() {
         let spans = resolve(
             "abcdef",
-            &[
-                StyledRange::new(0..6, color(1)),
-                StyledRange::new(2..3, color(2)),
-            ],
+            &[StyledRange::new(0..6, color(1)), StyledRange::new(2..3, color(2))],
         );
 
         assert_eq!(pieces(&spans), ["abcdef"]);
@@ -325,10 +309,7 @@ mod tests {
         let inverted = 4..2;
         let spans = resolve(
             "abcdef",
-            &[
-                StyledRange::new(3..3, color(1)),
-                StyledRange::new(inverted, color(2)),
-            ],
+            &[StyledRange::new(3..3, color(1)), StyledRange::new(inverted, color(2))],
         );
 
         assert_eq!(pieces(&spans), ["abcdef"]);
@@ -339,10 +320,7 @@ mod tests {
     fn out_of_bounds_ranges_are_clamped() {
         let spans = resolve(
             "abc",
-            &[
-                StyledRange::new(1..99, color(1)),
-                StyledRange::new(50..60, color(2)),
-            ],
+            &[StyledRange::new(1..99, color(1)), StyledRange::new(50..60, color(2))],
         );
 
         assert_eq!(pieces(&spans), ["a", "bc"]);

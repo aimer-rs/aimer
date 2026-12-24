@@ -3,8 +3,7 @@ pub async fn fetch_font_bytes(url: &str) -> Result<Vec<u8>, wasm_bindgen::JsValu
     use wasm_bindgen::JsCast;
     use wasm_bindgen_futures::JsFuture;
 
-    let window =
-        web_sys::window().ok_or_else(|| wasm_bindgen::JsValue::from_str("window unavailable"))?;
+    let window = web_sys::window().ok_or_else(|| wasm_bindgen::JsValue::from_str("window unavailable"))?;
     let response_value = JsFuture::from(window.fetch_with_str(url)).await?;
     let response: web_sys::Response = response_value.dyn_into()?;
 
@@ -29,9 +28,9 @@ pub async fn fetch_and_register_font_bytes(
     url: &str,
 ) -> Result<crate::text_layout::FontId, wasm_bindgen::JsValue> {
     let bytes = fetch_font_bytes(url).await?;
-    canvas.register_font_bytes(bytes).ok_or_else(|| {
-        wasm_bindgen::JsValue::from_str(&format!("failed to register font from {url}"))
-    })
+    canvas
+        .register_font_bytes(bytes)
+        .ok_or_else(|| wasm_bindgen::JsValue::from_str(&format!("failed to register font from {url}")))
 }
 
 #[cfg(target_arch = "wasm32")]

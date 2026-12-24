@@ -41,15 +41,12 @@ impl RawTextField {
                 self.controller.cancel_composing();
             } else {
                 let (anchor, focus) = self.cursor_selection();
-                self.controller
-                    .update_composing_graphemes(anchor, focus, text);
+                self.controller.update_composing_graphemes(anchor, focus, text);
                 let value = self.controller.value();
                 if let Some(composing) = value.composing() {
-                    let start = unicode_segmentation::UnicodeSegmentation::graphemes(
-                        &value.text()[..composing.start()],
-                        true,
-                    )
-                    .count();
+                    let start =
+                        unicode_segmentation::UnicodeSegmentation::graphemes(&value.text()[..composing.start()], true)
+                            .count();
                     self.cursor.set_offset(start);
                     self.cursor.clear_selection();
                 }
@@ -103,28 +100,16 @@ impl RawTextField {
         let preedit = &value.text()[composing.start()..composing.end()];
         // The caret inside the composition: the native selection expressed as
         // byte offsets relative to the composing segment.
-        let anchor = value
-            .selection()
-            .anchor()
-            .clamp(composing.start(), composing.end())
-            - composing.start();
-        let focus = value
-            .selection()
-            .focus()
-            .clamp(composing.start(), composing.end())
-            - composing.start();
-        self.preedit_cursor
-            .set(Some((anchor.min(focus), anchor.max(focus))));
+        let anchor = value.selection().anchor().clamp(composing.start(), composing.end()) - composing.start();
+        let focus = value.selection().focus().clamp(composing.start(), composing.end()) - composing.start();
+        self.preedit_cursor.set(Some((anchor.min(focus), anchor.max(focus))));
         if self.with_preedit(|current| current != preedit) {
             self.preedit_text.set(preedit.to_owned());
         }
         // The canvas caret indexes the display text, which strips the
         // composition; park it where the composition begins.
-        let start = unicode_segmentation::UnicodeSegmentation::graphemes(
-            &value.text()[..composing.start()],
-            true,
-        )
-        .count();
+        let start =
+            unicode_segmentation::UnicodeSegmentation::graphemes(&value.text()[..composing.start()], true).count();
         self.cursor.set_offset(start);
         self.cursor.clear_selection();
     }
@@ -162,11 +147,8 @@ impl RawTextField {
     /// Measures the provisional text with the exact shaper used to paint it.
     pub(super) fn preedit_width(&self, content_ctx: &BuildContext, preedit: &str) -> f32 {
         let (preedit, _) = presentation_preedit(self.input_type, preedit, None);
-        self.preedit_layout(content_ctx, preedit.as_ref())
-            .metrics
-            .width
+        self.preedit_layout(content_ctx, preedit.as_ref()).metrics.width
     }
-
 
     pub(super) fn sync_preedit_caret(
         &self,
@@ -192,12 +174,7 @@ impl RawTextField {
                 .caret_geometry(start)
                 .map_or(layout.metrics.width, |caret| caret.x);
         let (caret_top, caret_height) = caret_band(top, height);
-        self.publish_composition_caret(
-            start_x,
-            caret_top,
-            1.5,
-            caret_height,
-        );
+        self.publish_composition_caret(start_x, caret_top, 1.5, caret_height);
     }
 }
 
@@ -343,14 +320,7 @@ mod composition_tests {
         let controller = TextFieldController::new();
         let field = focused_field(controller.clone());
 
-        let delta = native_delta(
-            &field,
-            controller.revision(),
-            (0, 0),
-            "你好",
-            (2, 2),
-            Some((0, 2)),
-        );
+        let delta = native_delta(&field, controller.revision(), (0, 0), "你好", (2, 2), Some((0, 2)));
         assert!(field.on_event(&delta).is_consumed());
 
         assert!(field.is_composing());
@@ -382,14 +352,7 @@ mod composition_tests {
         controller.set_selection_graphemes(1, 1);
         field.sync_cursor_from_controller();
 
-        let delta = native_delta(
-            &field,
-            controller.revision(),
-            (1, 1),
-            "你",
-            (2, 2),
-            Some((1, 2)),
-        );
+        let delta = native_delta(&field, controller.revision(), (1, 1), "你", (2, 2), Some((1, 2)));
         assert!(field.on_event(&delta).is_consumed());
 
         assert_eq!(controller.text(), "a你b");
@@ -413,27 +376,13 @@ mod composition_tests {
             counter.set(counter.get() + 1);
         });
 
-        let composing = native_delta(
-            &field,
-            controller.revision(),
-            (0, 0),
-            "你好",
-            (2, 2),
-            Some((0, 2)),
-        );
+        let composing = native_delta(&field, controller.revision(), (0, 0), "你好", (2, 2), Some((0, 2)));
         assert!(field.on_event(&composing).is_consumed());
         assert_eq!(changes.get(), 0, "a provisional composition is not a change");
 
         // The keyboard confirms the candidate: the committed text equals the
         // marked text byte for byte, only the composing range goes away.
-        let committed = native_delta(
-            &field,
-            controller.revision(),
-            (0, 2),
-            "你好",
-            (2, 2),
-            None,
-        );
+        let committed = native_delta(&field, controller.revision(), (0, 2), "你好", (2, 2), None);
         assert!(field.on_event(&committed).is_consumed());
 
         assert!(!field.is_composing());

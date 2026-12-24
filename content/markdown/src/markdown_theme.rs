@@ -6,8 +6,7 @@ use aimer_style::{LayoutSpacing, TextDecoration, TextStyle};
 use aimer_text::SpanStyle;
 
 const CODE_FONT_FAMILY_NAME: &str = "Aimer Markdown JetBrains Mono";
-const CODE_FONT_BYTES: &[u8] =
-    include_bytes!("../JetBrainsMono-2.304/fonts/ttf/JetBrainsMono-Regular.ttf");
+const CODE_FONT_BYTES: &[u8] = include_bytes!("../JetBrainsMono-2.304/fonts/ttf/JetBrainsMono-Regular.ttf");
 
 fn code_font_family() -> FontFamily {
     static FAMILY: OnceLock<FontFamily> = OnceLock::new();
@@ -251,8 +250,8 @@ mod tests {
     #[test]
     fn default_code_styles_use_the_markdown_code_font() {
         let theme = MarkdownTheme::default();
-        let family = FontRegistry::family(super::CODE_FONT_FAMILY_NAME)
-            .expect("the Markdown code font should be registered");
+        let family =
+            FontRegistry::family(super::CODE_FONT_FAMILY_NAME).expect("the Markdown code font should be registered");
 
         assert_eq!(theme.code_block.font_family, family);
         assert_eq!(theme.inline_code.font_family, Some(family));

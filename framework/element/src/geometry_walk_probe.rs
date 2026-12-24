@@ -72,9 +72,7 @@ impl GeometryWalkReport {
         {
             *mine += theirs;
         }
-        self.max_forwards_on_one_element = self
-            .max_forwards_on_one_element
-            .max(other.max_forwards_on_one_element);
+        self.max_forwards_on_one_element = self.max_forwards_on_one_element.max(other.max_forwards_on_one_element);
         self.suppressed_forwards += other.suppressed_forwards;
         self.unpaid_suppressions += other.unpaid_suppressions;
         for &(name, visits) in &other.top_types {
@@ -83,8 +81,7 @@ impl GeometryWalkReport {
                 None => self.top_types.push((name, visits)),
             }
         }
-        self.top_types
-            .sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+        self.top_types.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
         self.top_types.truncate(8);
     }
 }
@@ -169,8 +166,7 @@ pub fn take_geometry_walk_report() -> GeometryWalkReport {
             if entry.suppressed > 0 && entry.own == 0 {
                 report.unpaid_suppressions += 1;
             }
-            report.max_forwards_on_one_element =
-                report.max_forwards_on_one_element.max(entry.forwards);
+            report.max_forwards_on_one_element = report.max_forwards_on_one_element.max(entry.forwards);
             if entry.forwards > 0 {
                 report.distinct_forwarded += 1;
             }

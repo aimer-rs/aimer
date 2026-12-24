@@ -2,8 +2,8 @@
 
 use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
-use std::hash::Hash;
 use std::cell::Cell;
+use std::hash::Hash;
 
 use aimer_attribute::{ResolvedSize, Vec2d};
 use aimer_canvas::{Canvas, composite_background};
@@ -221,14 +221,10 @@ impl<D: Decoration + 'static, W: Widget> Widget for MultiDecorationBox<D, W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         const NAME: &str = "MultiDecorationBox";
         match self.placement {
-            Placement::Behind => {
-                crate::decoration_box::decoration_element(self.decoration, self.child, ctx, NAME)
+            Placement::Behind => crate::decoration_box::decoration_element(self.decoration, self.child, ctx, NAME),
+            Placement::Over => {
+                crate::foreground_decoration_box::foreground_element(self.decoration, self.child.to_element(ctx), NAME)
             }
-            Placement::Over => crate::foreground_decoration_box::foreground_element(
-                self.decoration,
-                self.child.to_element(ctx),
-                NAME,
-            ),
             Placement::Through => crate::decoration_box::decoration_element_with(
                 self.decoration,
                 self.child,
@@ -362,12 +358,9 @@ impl<D: Decoration> Decoration for CollectedLayers<D> {
     }
 
     fn background_color(&self) -> Option<Color> {
-        let color = self
-            .layers
-            .iter()
-            .fold(Color::Transparent, |background, layer| {
-                composite_background(layer.decoration.background_color(), background)
-            });
+        let color = self.layers.iter().fold(Color::Transparent, |background, layer| {
+            composite_background(layer.decoration.background_color(), background)
+        });
         (color != Color::Transparent).then_some(color)
     }
 

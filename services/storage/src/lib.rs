@@ -53,9 +53,7 @@ mod indexed_db;
 
 pub use crate::batch::StorageBatch;
 pub use crate::entry::{StorageEntry, StorageList, StorageMetadata};
-pub use crate::error::{
-    QuotaKind, StorageCapability, StorageError, StorageIoKind, StorageOperation, StorageResult,
-};
+pub use crate::error::{QuotaKind, StorageCapability, StorageError, StorageIoKind, StorageOperation, StorageResult};
 pub use crate::limits::StorageLimits;
 pub use crate::location::StorageLocation;
 pub use crate::memory::MemoryStorage;

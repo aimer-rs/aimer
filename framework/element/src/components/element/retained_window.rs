@@ -31,7 +31,10 @@ const WINDOW_MARGIN: f32 = 2.0;
 #[doc(hidden)]
 pub fn may_escape_ancestor_clips() -> bool {
     V2_RENDER_CONTEXT_STACK.with(|stack| {
-        stack.borrow().last().is_some_and(|context| context.tree.has_clip_escape())
+        stack
+            .borrow()
+            .last()
+            .is_some_and(|context| context.tree.has_clip_escape())
     })
 }
 
@@ -185,14 +188,10 @@ mod tests {
     fn scene() -> Scene {
         let tree = RenderTree::new();
         let viewport = tree.add_root(Rect::new(0.0, 0.0, 100.0, 100.0)).unwrap();
-        let content_node = tree
-            .add_child(viewport, Rect::new(0.0, -150.0, 100.0, 400.0))
-            .unwrap();
+        let content_node = tree.add_child(viewport, Rect::new(0.0, -150.0, 100.0, 400.0)).unwrap();
         tree.set_clip(content_node, Some(Rect::new(0.0, 150.0, 100.0, 100.0)))
             .unwrap();
-        let top_node = tree
-            .add_child(content_node, Rect::new(0.0, 0.0, 100.0, 40.0))
-            .unwrap();
+        let top_node = tree.add_child(content_node, Rect::new(0.0, 0.0, 100.0, 40.0)).unwrap();
         let bottom_node = tree
             .add_child(content_node, Rect::new(0.0, 300.0, 100.0, 40.0))
             .unwrap();
@@ -218,8 +217,8 @@ mod tests {
     #[test]
     fn the_window_is_the_clip_in_the_elements_own_space() {
         let scene = scene();
-        let window = within(&scene, || retained_visible_window(scene.content))
-            .expect("the content is clipped by the viewport");
+        let window =
+            within(&scene, || retained_visible_window(scene.content)).expect("the content is clipped by the viewport");
 
         // The viewport shows logical y 0..100 of the world, which is local
         // y 150..250 of the content.
@@ -244,8 +243,7 @@ mod tests {
     #[test]
     fn an_element_scrolled_out_of_view_sees_its_own_bounds_outside_its_window() {
         let scene = scene();
-        let window = within(&scene, || retained_visible_window(scene.bottom))
-            .expect("the viewport clips the element");
+        let window = within(&scene, || retained_visible_window(scene.bottom)).expect("the viewport clips the element");
 
         // The viewport is 300 logical pixels above this element's origin, so
         // the element's own 100x40 box lies below everything that can be seen.
@@ -264,10 +262,8 @@ mod tests {
         let mut nodes = ElementNodeMap::default();
         nodes.insert(element, child);
 
-        let window = with_v2_render_tree_context(tree, Rc::new(nodes), None, || {
-            retained_visible_window(element)
-        })
-        .expect("the clips are known");
+        let window = with_v2_render_tree_context(tree, Rc::new(nodes), None, || retained_visible_window(element))
+            .expect("the clips are known");
 
         assert!(window.is_hidden());
         assert!(!window.intersects(0.0, 0.0, 1000.0, 1000.0));
@@ -281,9 +277,7 @@ mod tests {
         let mut nodes = ElementNodeMap::default();
         nodes.insert(element, root);
 
-        let window = with_v2_render_tree_context(tree, Rc::new(nodes), None, || {
-            retained_visible_window(element)
-        });
+        let window = with_v2_render_tree_context(tree, Rc::new(nodes), None, || retained_visible_window(element));
 
         assert!(window.is_none());
     }
@@ -329,10 +323,7 @@ mod tests {
         let node = scene.nodes[&scene.top];
         assert!(!within(&scene, || retained_element_settled(scene.top)));
 
-        scene
-            .tree
-            .set_paint_source(node, RenderPaintSource::LocalV2)
-            .unwrap();
+        scene.tree.set_paint_source(node, RenderPaintSource::LocalV2).unwrap();
         assert!(!within(&scene, || retained_element_settled(scene.top)));
 
         scene
@@ -371,7 +362,9 @@ mod tests {
     }
     #[cfg(not(target_arch = "wasm32"))]
     fn window(x: f32, y: f32, width: f32, height: f32) -> VisibleWindow {
-        VisibleWindow { rect: Some((x, y, width, height)) }
+        VisibleWindow {
+            rect: Some((x, y, width, height)),
+        }
     }
 
     /// A subtree 100 wide and 40 tall, scrolled along y inside a viewport that

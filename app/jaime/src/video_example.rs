@@ -9,11 +9,12 @@
 //! nothing.
 
 use aimer::style::{FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData};
-use aimer::video::{
-    CaptionTrack, Chapters, VideoFit, VideoPlayer, VideoPlayerView, VideoSource,
-};
-use aimer::{BuildContext, Column, Container, Row, ScrollAxis, Scrollable, SizedBox, State, StateView, StateUpdater, StatefulWidget, Widget};
 use aimer::text::Text;
+use aimer::video::{CaptionTrack, Chapters, VideoFit, VideoPlayer, VideoPlayerView, VideoSource};
+use aimer::{
+    BuildContext, Column, Container, Row, ScrollAxis, Scrollable, SizedBox, State, StateUpdater,
+    StateView, StatefulWidget, Widget,
+};
 
 use crate::audio_example::{control_button, gap};
 use crate::{Assets, theme};
@@ -42,8 +43,6 @@ impl VideoExample {
     }
 }
 
-
-
 pub struct VideoExampleState {
     player: VideoPlayer,
     streaming: bool,
@@ -63,7 +62,8 @@ impl State<VideoExample> for VideoExampleState {
         player.set_volume(0.6);
         // Embedded, so they load on every platform (the web has no files).
         let captions = CaptionTrack::parse(include_str!("../assets/test_pattern.vtt")).ok();
-        let chapters = Chapters::parse(include_str!("../assets/test_pattern_chapters.vtt")).unwrap_or_default();
+        let chapters = Chapters::parse(include_str!("../assets/test_pattern_chapters.vtt"))
+            .unwrap_or_default();
         VideoExampleState {
             player,
             streaming: false,
@@ -87,7 +87,10 @@ impl State<VideoExample> for VideoExampleState {
             if let Some(captions) = &this.captions {
                 view = view.captions(captions.clone());
             }
-            view = view.chapters(this.chapters.clone());
+            view = view.chapters(
+                this.chapters
+                    .clone(),
+            );
         }
 
         let fit = {
@@ -108,12 +111,20 @@ impl State<VideoExample> for VideoExampleState {
         };
         let source = {
             let player = this.player.clone();
-            let label = if this.streaming { "Source: HLS stream" } else { "Source: bundled clip" };
+            let label = if this.streaming {
+                "Source: HLS stream"
+            } else {
+                "Source: bundled clip"
+            };
             control_button(label, app_theme, false, move || {
                 let player = player.clone();
                 updater.set_state(move |state| {
                     state.streaming = !state.streaming;
-                    let source = if state.streaming { VideoSource::url(STREAM_URL) } else { bundled_clip() };
+                    let source = if state.streaming {
+                        VideoSource::url(STREAM_URL)
+                    } else {
+                        bundled_clip()
+                    };
                     player.load(source);
                     player.play();
                 });
@@ -164,8 +175,19 @@ mod tests {
     #[test]
     fn the_bundled_sidecar_files_parse() {
         let captions = CaptionTrack::parse(include_str!("../assets/test_pattern.vtt")).unwrap();
-        assert_eq!(captions.cues().len(), 3);
-        let chapters = Chapters::parse(include_str!("../assets/test_pattern_chapters.vtt")).unwrap();
-        assert_eq!(chapters.chapters().len(), 3);
+        assert_eq!(
+            captions
+                .cues()
+                .len(),
+            3
+        );
+        let chapters =
+            Chapters::parse(include_str!("../assets/test_pattern_chapters.vtt")).unwrap();
+        assert_eq!(
+            chapters
+                .chapters()
+                .len(),
+            3
+        );
     }
 }

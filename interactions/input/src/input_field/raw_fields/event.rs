@@ -23,12 +23,7 @@ impl EventElement for RawTextField {
         }
         let active_before = self.mouse_held.get();
         let consumed = (|| {
-            if !self.enable
-                && !matches!(
-                    event,
-                    ElementEvent::FocusLost | ElementEvent::PointerExited(_, _)
-                )
-            {
+            if !self.enable && !matches!(event, ElementEvent::FocusLost | ElementEvent::PointerExited(_, _)) {
                 return false;
             }
 
@@ -40,9 +35,8 @@ impl EventElement for RawTextField {
                         return false;
                     }
                     self.set_focused(true);
-                    self.native_session.set(
-                        NEXT_TEXT_EDITING_SESSION.fetch_add(1, Ordering::Relaxed),
-                    );
+                    self.native_session
+                        .set(NEXT_TEXT_EDITING_SESSION.fetch_add(1, Ordering::Relaxed));
                     // ime_trace!(
                     //     "field focus gained: session={} rev={}",
                     //     self.native_session.get(),
@@ -167,9 +161,7 @@ impl EventElement for RawTextField {
                     let after = self.controller.value();
                     // A commit is a change even when the committed text equals
                     // the marked text byte for byte.
-                    if after.composing().is_none()
-                        && (!before.same_text(&after) || before.composing().is_some())
-                    {
+                    if after.composing().is_none() && (!before.same_text(&after) || before.composing().is_some()) {
                         self.on_changed.call_with(|| self.controller.text());
                     }
                     true
@@ -192,10 +184,7 @@ impl EventElement for RawTextField {
                             // of copying only, and the rows that are added are not in it.
                             if self.context_menu_extras.is_none()
                                 && let Some(selection) = self.area_participant()
-                                && selection.open_context_menu(
-                                    *pos,
-                                    PointerKey::new(info.source, info.id),
-                                )
+                                && selection.open_context_menu(*pos, PointerKey::new(info.source, info.id))
                             {
                                 self.sync_cursor_from_area();
                                 return true;
@@ -250,10 +239,7 @@ impl EventElement for RawTextField {
                             && let Some(selection) = self.area_participant()
                             && let Some(offset) = selection.offset_at(pos.x, pos.y)
                         {
-                            selection.begin(
-                                offset,
-                                PointerKey::new(info.source, info.id),
-                            );
+                            selection.begin(offset, PointerKey::new(info.source, info.id));
                         }
 
                         // Double/triple-click detection
@@ -262,15 +248,10 @@ impl EventElement for RawTextField {
                         let prev_count = self.click_count.get();
                         let same_position = self.last_click_pos.get().is_some_and(|previous| {
                             let slop = crate::gesture::tap_slop(info.source);
-                            (pos.x - previous.x).abs() <= slop
-                                && (pos.y - previous.y).abs() <= slop
+                            (pos.x - previous.x).abs() <= slop && (pos.y - previous.y).abs() <= slop
                         });
                         // A press that extends the selection is not part of a double or triple click.
-                        let new_count = if !extending
-                            && prev_count > 0
-                            && elapsed.as_millis() < 500
-                            && same_position
-                        {
+                        let new_count = if !extending && prev_count > 0 && elapsed.as_millis() < 500 && same_position {
                             prev_count.saturating_add(1).min(3)
                         } else {
                             1
@@ -283,15 +264,10 @@ impl EventElement for RawTextField {
                         self.queue_click(*pos);
                         self.cursor.reset_blink();
 
-
                         // A finger has no modifier keys to copy with, so it is
                         // watched for the hold that raises the menu instead.
-                        self.touch_hold.press(
-                            PointerKey::new(info.source, info.id),
-                            info.source,
-                            *pos,
-                            now,
-                        );
+                        self.touch_hold
+                            .press(PointerKey::new(info.source, info.id), info.source, *pos, now);
 
                         // Clear IME preedit on new click
                         self.clear_preedit();
@@ -311,7 +287,11 @@ impl EventElement for RawTextField {
                         return true;
                     }
                     // Shift turns a wheel's up and down into left and right, as in most editors.
-                    let (dx, dy) = if Modifiers::current().shift && delta.x == 0.0 { (delta.y, 0.0) } else { (delta.x, delta.y) };
+                    let (dx, dy) = if Modifiers::current().shift && delta.x == 0.0 {
+                        (delta.y, 0.0)
+                    } else {
+                        (delta.x, delta.y)
+                    };
                     // A wheel's delta counts device pixels of text, as it does in a scrollable.
                     let device_scale = self.device_scale.get();
                     let vertical = self.scroll_vertical(dy / device_scale);
@@ -348,11 +328,7 @@ impl EventElement for RawTextField {
                     }
                     self.insert_text(text)
                 }
-                ElementEvent::KeyInput {
-                    key,
-                    action,
-                    modifiers,
-                } => {
+                ElementEvent::KeyInput { key, action, modifiers } => {
                     if !self.is_focused() {
                         return false;
                     }
@@ -408,9 +384,7 @@ impl EventElement for RawTextField {
                                 }
                                 true
                             }
-                            NamedKey::Other(k)
-                                if k == "z" && !modifiers.shift && !self.read_only =>
-                            {
+                            NamedKey::Other(k) if k == "z" && !modifiers.shift && !self.read_only => {
                                 // Undo
                                 if self.controller.undo() {
                                     self.sync_cursor_from_controller();
@@ -418,9 +392,7 @@ impl EventElement for RawTextField {
                                 }
                                 true
                             }
-                            NamedKey::Other(k)
-                                if k == "z" && modifiers.shift && !self.read_only =>
-                            {
+                            NamedKey::Other(k) if k == "z" && modifiers.shift && !self.read_only => {
                                 // Redo (Ctrl+Shift+Z)
                                 if self.controller.redo() {
                                     self.sync_cursor_from_controller();
@@ -454,50 +426,49 @@ impl EventElement for RawTextField {
                     // Movement and the deletes that reach by word or line: see `navigation_for`.
                     let navigated = navigation_for(key, modifiers, PLATFORM_IS_MAC)
                         .is_some_and(|navigation| self.navigate(navigation, modifiers.shift));
-                    let result = navigated || match key {
-                        NamedKey::Backspace if !self.read_only => {
-                            self.delete_backward();
-                            true
-                        }
-                        NamedKey::Delete if !self.read_only => {
-                            self.delete_forward();
-                            true
-                        }
-                        // The key reaches the field only when it claimed it (see the focus node):
-                        // it indents, and a selection is replaced as typed text would.
-                        NamedKey::Tab
-                            if !modifiers.shift
-                                && !self.read_only
-                                && self.max_lines != Some(1)
-                                && self.tab_spaces.is_some() =>
-                        {
-                            let spaces = " ".repeat(self.tab_spaces.unwrap_or(0));
-                            self.insert_text(&spaces);
-                            true
-                        }
-                        NamedKey::Enter
-                            if !self.read_only && self.max_lines.is_none_or(|max| max > 1) =>
-                        {
-                            // Multi-line mode: Enter inserts newline. `max_lines` is how many
-                            // lines are shown, and past them the field scrolls: it is not a limit
-                            // on the lines the text may have.
-                            let prefix = self.line_break_continuation();
-                            self.insert_text(&format!("\n{prefix}"));
-                            true
-                        }
-                        NamedKey::Enter => {
-                            // Single-line mode (or Ctrl+Enter in multi-line): submit
-                            self.cursor.clear_selection();
-                            self.on_submitted.call_with(|| self.controller.text());
-                            true
-                        }
-                        NamedKey::Escape => {
-                            self.cursor.clear_selection();
-                            self.focus_node.unfocus();
-                            true
-                        }
-                        _ => false,
-                    };
+                    let result = navigated
+                        || match key {
+                            NamedKey::Backspace if !self.read_only => {
+                                self.delete_backward();
+                                true
+                            }
+                            NamedKey::Delete if !self.read_only => {
+                                self.delete_forward();
+                                true
+                            }
+                            // The key reaches the field only when it claimed it (see the focus node):
+                            // it indents, and a selection is replaced as typed text would.
+                            NamedKey::Tab
+                                if !modifiers.shift
+                                    && !self.read_only
+                                    && self.max_lines != Some(1)
+                                    && self.tab_spaces.is_some() =>
+                            {
+                                let spaces = " ".repeat(self.tab_spaces.unwrap_or(0));
+                                self.insert_text(&spaces);
+                                true
+                            }
+                            NamedKey::Enter if !self.read_only && self.max_lines.is_none_or(|max| max > 1) => {
+                                // Multi-line mode: Enter inserts newline. `max_lines` is how many
+                                // lines are shown, and past them the field scrolls: it is not a limit
+                                // on the lines the text may have.
+                                let prefix = self.line_break_continuation();
+                                self.insert_text(&format!("\n{prefix}"));
+                                true
+                            }
+                            NamedKey::Enter => {
+                                // Single-line mode (or Ctrl+Enter in multi-line): submit
+                                self.cursor.clear_selection();
+                                self.on_submitted.call_with(|| self.controller.text());
+                                true
+                            }
+                            NamedKey::Escape => {
+                                self.cursor.clear_selection();
+                                self.focus_node.unfocus();
+                                true
+                            }
+                            _ => false,
+                        };
                     if result {
                         self.sync_selection_to_controller();
                         self.cursor.reset_blink();
@@ -513,7 +484,8 @@ impl EventElement for RawTextField {
                     if (self.on_force_click.is_some() || self.on_force_click_at.is_some())
                         && *stage == aimer_events::element::PressureStage::Force
                         && before != aimer_events::element::PressureStage::Force
-                        && aimer_events::element::PressureStage::previous() != aimer_events::element::PressureStage::Force
+                        && aimer_events::element::PressureStage::previous()
+                            != aimer_events::element::PressureStage::Force
                         && self.cached_bounds.is_inside(pos.x, pos.y)
                         && !self.popup_at(*pos)
                         && !self.hole_at(*pos)
@@ -532,7 +504,9 @@ impl EventElement for RawTextField {
                     // An icon in the margin and what hangs from the caret are pressed like buttons: they
                     // show an arrow, as a button does, and not the text cursor of the field they are on.
                     // A selection that is being dragged keeps the text cursor wherever the pointer goes.
-                    let over_a_button = self.mouse_held.get().is_none() && is_inside && (self.gutter_marker_at(*pos).is_some() || self.popup_at(*pos) || self.hole_at(*pos));
+                    let over_a_button = self.mouse_held.get().is_none()
+                        && is_inside
+                        && (self.gutter_marker_at(*pos).is_some() || self.popup_at(*pos) || self.hole_at(*pos));
                     // A button of a label after a line is pointed at: it is a link and not an icon.
                     let over_a_label = over_a_button && self.label_at(*pos);
                     let label_before = self.hovered_label();
@@ -581,8 +555,7 @@ impl EventElement for RawTextField {
                     // A finger that rested long enough asks for the menu, and
                     // stops being a drag.
                     let pointer = PointerKey::new(info.source, info.id);
-                    if self.touch_hold.moved(pointer, *pos, self.now()) == HoldOutcome::Held
-                    {
+                    if self.touch_hold.moved(pointer, *pos, self.now()) == HoldOutcome::Held {
                         self.select_word_under(*pos);
                         self.request_menu(MenuOrigin::Hold);
                         if let Some(selection) = self.area_participant() {
@@ -610,8 +583,7 @@ impl EventElement for RawTextField {
                 }
                 ElementEvent::PointerUp(info) => {
                     let pointer = PointerKey::new(info.source, info.id);
-                    let held =
-                        self.touch_hold.release(pointer, info.pos, self.now()) == HoldOutcome::Held;
+                    let held = self.touch_hold.release(pointer, info.pos, self.now()) == HoldOutcome::Held;
                     if held {
                         self.select_word_under(info.pos);
                         self.request_menu(MenuOrigin::Hold);
@@ -710,9 +682,7 @@ impl EventElement for RawTextField {
             (Some(pointer), before, Some(after)) if before != Some(after) && pointer == after => {
                 result.with_pointer_capture(pointer)
             }
-            (Some(pointer), Some(before), None) if pointer == before => {
-                result.with_pointer_release(pointer)
-            }
+            (Some(pointer), Some(before), None) if pointer == before => result.with_pointer_release(pointer),
             _ => result,
         }
     }
@@ -725,10 +695,10 @@ mod hover_tests {
     use aimer_events::pointer::{PointerButton, PointerInfo, PointerSource};
     use aimer_widget::{Element, EventElement, FocusNode, Rebuildable};
 
-    use super::test_support::{field_config, focused_field};
     use super::RawTextField;
-    use crate::input_field::caret::CaretBlink;
+    use super::test_support::{field_config, focused_field};
     use crate::TextEditingController;
+    use crate::input_field::caret::CaretBlink;
 
     #[test]
     fn pointer_exit_clears_a_field_hover() {
@@ -760,11 +730,7 @@ mod hover_tests {
         )));
         assert!(old.is_hovered());
 
-        let rebuilt = RawTextField::new(
-            field_config(controller),
-            CaretBlink::new(),
-            FocusNode::new(),
-        );
+        let rebuilt = RawTextField::new(field_config(controller), CaretBlink::new(), FocusNode::new());
         rebuilt.adopt_runtime_state_from(&old as &dyn Element);
 
         assert!(!rebuilt.is_hovered());
@@ -785,16 +751,25 @@ mod hover_tests {
         };
 
         let entering = move_to(10.0, 10.0);
-        assert!(entering.is_consumed() && entering.needs_redraw(), "the hover changed: repaint");
+        assert!(
+            entering.is_consumed() && entering.needs_redraw(),
+            "the hover changed: repaint"
+        );
         for x in [20.0, 21.0, 40.0] {
             let within = move_to(x, 10.0);
             assert!(within.is_consumed(), "a move at x={x} inside the field is consumed");
             assert!(!within.needs_redraw(), "and costs no frame: nothing changed");
         }
         let leaving = move_to(300.0, 10.0);
-        assert!(leaving.is_consumed() && leaving.needs_redraw(), "the hover ended: the field resets its own cursor");
+        assert!(
+            leaving.is_consumed() && leaving.needs_redraw(),
+            "the hover ended: the field resets its own cursor"
+        );
         let outside = move_to(310.0, 10.0);
-        assert!(!outside.is_consumed(), "outside the field, the framework resets the cursor");
+        assert!(
+            !outside.is_consumed(),
+            "outside the field, the framework resets the cursor"
+        );
     }
 
     #[test]
@@ -816,7 +791,7 @@ mod hover_tests {
     #[test]
     fn a_field_left_late_does_not_take_back_the_cursor_its_neighbour_just_set() {
         use aimer_utils::cursor::{
-            restore_thread_cursor_handler, set_cursor, set_thread_cursor_handler, Cursor, CursorIcon,
+            Cursor, CursorIcon, restore_thread_cursor_handler, set_cursor, set_thread_cursor_handler,
         };
         use std::{cell::RefCell, rc::Rc};
 
@@ -842,7 +817,7 @@ mod hover_tests {
     #[test]
     fn a_move_outside_a_field_that_set_nothing_leaves_the_cursor_alone() {
         use aimer_utils::cursor::{
-            restore_thread_cursor_handler, set_cursor, set_thread_cursor_handler, Cursor, CursorIcon,
+            Cursor, CursorIcon, restore_thread_cursor_handler, set_cursor, set_thread_cursor_handler,
         };
         use std::{cell::RefCell, rc::Rc};
 
@@ -864,9 +839,7 @@ mod hover_tests {
 
     #[test]
     fn leaving_a_field_that_holds_the_cursor_gives_the_default_back() {
-        use aimer_utils::cursor::{
-            restore_thread_cursor_handler, set_thread_cursor_handler, Cursor, CursorIcon,
-        };
+        use aimer_utils::cursor::{Cursor, CursorIcon, restore_thread_cursor_handler, set_thread_cursor_handler};
         use std::{cell::RefCell, rc::Rc};
 
         let requests = Rc::new(RefCell::new(Vec::new()));
@@ -928,7 +901,9 @@ mod key_event_tests {
             field.line_break_prefix = Some(Rc::new(move |before: &str| {
                 recorded.borrow_mut().push(before.to_owned());
                 let trimmed = before.trim_start();
-                trimmed.starts_with("///").then(|| format!("{}/// ", &before[..before.len() - trimmed.len()]))
+                trimmed
+                    .starts_with("///")
+                    .then(|| format!("{}/// ", &before[..before.len() - trimmed.len()]))
             }));
             controller.select(caret, caret);
             field.sync_cursor_from_controller();
@@ -951,8 +926,8 @@ mod focus_tests {
 
     use super::test_support::{commit, field_config, focused_field};
     use super::{RawTextField, TextFieldCallback};
-    use crate::input_field::caret::CaretBlink;
     use crate::TextEditingController as TextFieldController;
+    use crate::input_field::caret::CaretBlink;
 
     /// A focused field routes what is typed into its controller, and reports
     /// each focus edge exactly once.
@@ -1007,11 +982,7 @@ mod focus_tests {
         let controller = TextFieldController::new();
         let focused = focused_field(controller.clone());
 
-        let rebuilt = RawTextField::new(
-            field_config(controller.clone()),
-            CaretBlink::new(),
-            FocusNode::new(),
-        );
+        let rebuilt = RawTextField::new(field_config(controller.clone()), CaretBlink::new(), FocusNode::new());
         // No `FocusGained` is redelivered to `rebuilt` here — exactly like a
         // real reconciliation, where the node's ownership never changed.
         rebuilt.adopt_runtime_state_from(&focused as &dyn Element);
@@ -1028,16 +999,8 @@ mod focus_tests {
             counted.set(counted.get() + 1);
         });
         let controller = TextFieldController::new();
-        let _first = RawTextField::new(
-            field_config(controller.clone()),
-            CaretBlink::new(),
-            FocusNode::new(),
-        );
-        let _second = RawTextField::new(
-            field_config(controller.clone()),
-            CaretBlink::new(),
-            FocusNode::new(),
-        );
+        let _first = RawTextField::new(field_config(controller.clone()), CaretBlink::new(), FocusNode::new());
+        let _second = RawTextField::new(field_config(controller.clone()), CaretBlink::new(), FocusNode::new());
 
         controller.set_text("updated");
 
@@ -1096,30 +1059,34 @@ mod native_delta_tests {
         let controller = TextFieldController::with_text("A👩‍💻B");
         let field = focused_field(controller.clone());
         let session_id = field.native_session.get();
-        let selection_delta = |revision| ElementEvent::TextEditingDelta(TextEditingDelta {
-            session_id,
-            revision,
-            replacement: NativeTextRange::new(6, 6),
-            replacement_text: String::new(),
-            selection: NativeTextRange::new(1, 1),
-            composing: None,
-        });
+        let selection_delta = |revision| {
+            ElementEvent::TextEditingDelta(TextEditingDelta {
+                session_id,
+                revision,
+                replacement: NativeTextRange::new(6, 6),
+                replacement_text: String::new(),
+                selection: NativeTextRange::new(1, 1),
+                composing: None,
+            })
+        };
 
-        assert!(!field
-            .on_event(&selection_delta(controller.revision() + 1))
-            .is_consumed());
+        assert!(
+            !field
+                .on_event(&selection_delta(controller.revision() + 1))
+                .is_consumed()
+        );
         let mut wrong_session = match selection_delta(controller.revision()) {
             ElementEvent::TextEditingDelta(delta) => delta,
             _ => unreachable!(),
         };
         wrong_session.session_id += 1;
-        assert!(!field
-            .on_event(&ElementEvent::TextEditingDelta(wrong_session))
-            .is_consumed());
+        assert!(
+            !field
+                .on_event(&ElementEvent::TextEditingDelta(wrong_session))
+                .is_consumed()
+        );
         assert_eq!(field.cursor.offset(), 3);
-        assert!(field
-            .on_event(&selection_delta(controller.revision()))
-            .is_consumed());
+        assert!(field.on_event(&selection_delta(controller.revision())).is_consumed());
 
         assert_eq!(controller.value().text(), "A👩‍💻B");
         assert_eq!(field.cursor.offset(), 1);
@@ -1133,16 +1100,18 @@ mod native_delta_tests {
         assert_eq!(controller.input_language(), None);
 
         simulate_keyboard_language(Some("zh-Hans"));
-        assert!(field
-            .on_event(&native_delta(
-                &field,
-                controller.revision(),
-                (0, 0),
-                "你好",
-                (2, 2),
-                None,
-            ))
-            .is_consumed());
+        assert!(
+            field
+                .on_event(&native_delta(
+                    &field,
+                    controller.revision(),
+                    (0, 0),
+                    "你好",
+                    (2, 2),
+                    None,
+                ))
+                .is_consumed()
+        );
 
         assert_eq!(controller.input_language(), Some(TextLanguage::Chinese));
         simulate_keyboard_language(None);
@@ -1155,13 +1124,24 @@ mod native_delta_tests {
         let field = focused_field(controller.clone());
 
         simulate_keyboard_language(Some("zh-Hans"));
-        assert!(field
-            .on_event(&native_delta(&field, controller.revision(), (0, 0), "你好", (2, 2), None))
-            .is_consumed());
+        assert!(
+            field
+                .on_event(&native_delta(
+                    &field,
+                    controller.revision(),
+                    (0, 0),
+                    "你好",
+                    (2, 2),
+                    None
+                ))
+                .is_consumed()
+        );
         simulate_keyboard_language(Some("en-US"));
-        assert!(field
-            .on_event(&native_delta(&field, controller.revision(), (2, 2), "!", (3, 3), None))
-            .is_consumed());
+        assert!(
+            field
+                .on_event(&native_delta(&field, controller.revision(), (2, 2), "!", (3, 3), None))
+                .is_consumed()
+        );
 
         assert_eq!(controller.value().text(), "你好!");
         assert_eq!(controller.input_language(), Some(TextLanguage::Chinese));
@@ -1175,13 +1155,17 @@ mod native_delta_tests {
         let field = focused_field(controller.clone());
 
         simulate_keyboard_language(Some("ja-JP"));
-        assert!(field
-            .on_event(&native_delta(&field, controller.revision(), (0, 0), "あ", (1, 1), None))
-            .is_consumed());
+        assert!(
+            field
+                .on_event(&native_delta(&field, controller.revision(), (0, 0), "あ", (1, 1), None))
+                .is_consumed()
+        );
         simulate_keyboard_language(None);
-        assert!(field
-            .on_event(&native_delta(&field, controller.revision(), (1, 1), "!", (2, 2), None))
-            .is_consumed());
+        assert!(
+            field
+                .on_event(&native_delta(&field, controller.revision(), (1, 1), "!", (2, 2), None))
+                .is_consumed()
+        );
 
         assert_eq!(controller.input_language(), Some(TextLanguage::Japanese));
     }
@@ -1192,9 +1176,18 @@ mod native_delta_tests {
         let controller = TextFieldController::new();
         let field = focused_field(controller.clone());
         simulate_keyboard_language(Some("zh-Hans"));
-        assert!(field
-            .on_event(&native_delta(&field, controller.revision(), (0, 0), "你好", (2, 2), None))
-            .is_consumed());
+        assert!(
+            field
+                .on_event(&native_delta(
+                    &field,
+                    controller.revision(),
+                    (0, 0),
+                    "你好",
+                    (2, 2),
+                    None
+                ))
+                .is_consumed()
+        );
         simulate_keyboard_language(None);
 
         assert!(field.on_event(&ElementEvent::FocusLost).is_consumed());
@@ -1219,9 +1212,7 @@ mod native_delta_tests {
             composing: None,
         };
 
-        assert!(field
-            .on_event(&ElementEvent::TextEditingDelta(delta))
-            .is_consumed());
+        assert!(field.on_event(&ElementEvent::TextEditingDelta(delta)).is_consumed());
 
         assert_eq!(controller.value().text(), "ab 👩‍💻");
         assert_eq!(field.cursor.offset(), 4);
@@ -1237,11 +1228,7 @@ mod native_delta_tests {
         // the editor bases every delta of the burst on the same revision. Each
         // one is computed against the text the previous one produced, which is
         // exactly the controller text as long as none of them is dropped.
-        let deltas = [
-            ((2usize, 3usize), (2usize, 2usize)),
-            ((1, 2), (1, 1)),
-            ((0, 1), (0, 0)),
-        ];
+        let deltas = [((2usize, 3usize), (2usize, 2usize)), ((1, 2), (1, 1)), ((0, 1), (0, 0))];
         for (replacement, selection) in deltas {
             let delta = native_delta(&field, base, replacement, "", selection, None);
             assert!(field.on_event(&delta).is_consumed());
@@ -1298,14 +1285,7 @@ mod native_delta_tests {
         // that produces no transaction still has to move the revision forward,
         // otherwise the next delta of the burst is discarded as coming from
         // the future.
-        let noop = native_delta(
-            &field,
-            revision,
-            (focus, focus),
-            "",
-            (anchor, focus),
-            None,
-        );
+        let noop = native_delta(&field, revision, (focus, focus), "", (anchor, focus), None);
         assert!(field.on_event(&noop).is_consumed());
 
         assert_eq!(controller.text(), "ab");

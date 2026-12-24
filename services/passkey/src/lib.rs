@@ -110,16 +110,15 @@ mod status;
 mod android;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod apple;
+mod unavailable;
 #[cfg(target_os = "windows")]
 mod windows;
-mod unavailable;
 
 pub use crate::error::{InvalidRequest, PasskeyCapability, PasskeyError, PasskeyResult};
 pub use crate::passkeys::{PasskeyFuture, Passkeys};
 pub use crate::request::{
-    Algorithm, Attestation, CreateRequest, CredentialId, GetRequest, MAX_CHALLENGE_BYTES,
-    MAX_CREDENTIAL_ID_BYTES, MAX_CREDENTIALS, MAX_USER_ID_BYTES, RelyingParty, User,
-    UserVerification,
+    Algorithm, Attestation, CreateRequest, CredentialId, GetRequest, MAX_CHALLENGE_BYTES, MAX_CREDENTIAL_ID_BYTES,
+    MAX_CREDENTIALS, MAX_USER_ID_BYTES, RelyingParty, User, UserVerification,
 };
 pub use crate::response::{Assertion, Registration};
 
@@ -127,9 +126,9 @@ pub use crate::response::{Assertion, Registration};
 pub use crate::android::CredentialManagerPasskeys;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use crate::apple::AuthenticationServicesPasskeys;
+pub use crate::unavailable::UnavailablePasskeys;
 #[cfg(target_os = "windows")]
 pub use crate::windows::WindowsHelloPasskeys;
-pub use crate::unavailable::UnavailablePasskeys;
 
 /// The adapter for the current target.
 #[cfg(target_os = "android")]
@@ -144,10 +143,5 @@ pub type PlatformPasskeys = AuthenticationServicesPasskeys;
 pub type PlatformPasskeys = WindowsHelloPasskeys;
 
 /// The adapter for the current target.
-#[cfg(not(any(
-    target_os = "macos",
-    target_os = "ios",
-    target_os = "windows",
-    target_os = "android"
-)))]
+#[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "windows", target_os = "android")))]
 pub type PlatformPasskeys = UnavailablePasskeys;

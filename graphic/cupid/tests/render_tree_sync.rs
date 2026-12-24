@@ -1,6 +1,4 @@
-use aimer_cupid::draw_cmd::{
-    DrawCommand, Rect, RenderNodeSpec, RenderOp, RenderTree, RenderTreeError,
-};
+use aimer_cupid::draw_cmd::{DrawCommand, Rect, RenderNodeSpec, RenderOp, RenderTree, RenderTreeError};
 use aimer_cupid::utilities::Color;
 
 #[test]
@@ -43,10 +41,7 @@ fn sync_keeps_ids_and_local_paint_while_reordering_and_resizing_nodes() {
     assert_eq!(reordered_ids, [root, right, left]);
     assert_eq!(tree.parent_of(right).unwrap(), Some(root));
     assert_eq!(tree.parent_of(left).unwrap(), Some(root));
-    assert_eq!(
-        tree.element_bounds(left).unwrap(),
-        Rect::new(20.0, 10.0, 60.0, 30.0)
-    );
+    assert_eq!(tree.element_bounds(left).unwrap(), Rect::new(20.0, 10.0, 60.0, 30.0));
     assert_eq!(tree.draw_list_revision(left).unwrap(), 1);
     let draw_order = tree
         .render_all()
@@ -115,10 +110,7 @@ fn moved_leaf_outcome(
         .unwrap();
     let _ = tree.take_damage();
     apply(&tree, &ids);
-    let bounds = ids
-        .iter()
-        .map(|id| tree.element_bounds(*id).unwrap())
-        .collect();
+    let bounds = ids.iter().map(|id| tree.element_bounds(*id).unwrap()).collect();
     (bounds, tree.take_damage())
 }
 
@@ -173,11 +165,7 @@ fn geometry_sync_leaves_an_unchanged_node_without_damage() {
 fn geometry_sync_rejects_what_the_structure_sync_rejects() {
     let tree = RenderTree::new();
     let ids = tree
-        .sync_structure(&[RenderNodeSpec::new(
-            None,
-            None,
-            Rect::new(0.0, 0.0, 10.0, 10.0),
-        )])
+        .sync_structure(&[RenderNodeSpec::new(None, None, Rect::new(0.0, 0.0, 10.0, 10.0))])
         .unwrap();
     let geometry = |bounds, clip, clip_radius| aimer_cupid::draw_cmd::NodeGeometry {
         node: ids[0],
@@ -187,11 +175,7 @@ fn geometry_sync_rejects_what_the_structure_sync_rejects() {
     };
 
     assert_eq!(
-        tree.sync_geometry(&[geometry(
-            Rect::new(0.0, 0.0, f32::NAN, 10.0),
-            None,
-            [0.0; 4]
-        )]),
+        tree.sync_geometry(&[geometry(Rect::new(0.0, 0.0, f32::NAN, 10.0), None, [0.0; 4])]),
         Err(RenderTreeError::InvalidBounds)
     );
     assert_eq!(

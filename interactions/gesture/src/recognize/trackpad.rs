@@ -56,11 +56,7 @@ fn update(session: &PlatformTransform, delta_scale: f32, delta_rotation: f32) ->
 
 /// The open transform session, opening one at `pos` first if there is none and
 /// reporting that start into `output`.
-fn session_at<'a>(
-    state: &'a mut GestureState,
-    pos: Vec2d,
-    output: &mut GestureOutput,
-) -> &'a mut PlatformTransform {
+fn session_at<'a>(state: &'a mut GestureState, pos: Vec2d, output: &mut GestureOutput) -> &'a mut PlatformTransform {
     state.platform_transform.get_or_insert_with(|| {
         output.push(GestureEvent::ScaleStart {
             focal_x: pos.x,
@@ -102,11 +98,7 @@ pub fn pinch(state: &mut GestureState, pos: Vec2d, delta: f32, phase: TouchPhase
     let delta = finite(delta);
     let mut output = GestureOutput::new();
 
-    if phase == TouchPhase::Started
-        && state
-            .platform_transform
-            .is_some_and(|session| session.pinching)
-    {
+    if phase == TouchPhase::Started && state.platform_transform.is_some_and(|session| session.pinching) {
         // The previous pinch never ended: its end went to some other element, or
         // was lost with the window. Close it so the consumer is not left
         // believing in two gestures at once.
@@ -118,10 +110,7 @@ pub fn pinch(state: &mut GestureState, pos: Vec2d, delta: f32, phase: TouchPhase
 
     if matches!(phase, TouchPhase::Started | TouchPhase::Moved) {
         session_at(state, pos, &mut output).pinching = true;
-    } else if !state
-        .platform_transform
-        .is_some_and(|session| session.pinching)
-    {
+    } else if !state.platform_transform.is_some_and(|session| session.pinching) {
         // The end of a pinch this detector never saw begin.
         return output;
     }
@@ -156,11 +145,7 @@ pub fn rotate(state: &mut GestureState, pos: Vec2d, delta: f32, phase: TouchPhas
     let delta = finite(delta);
     let mut output = GestureOutput::new();
 
-    if phase == TouchPhase::Started
-        && state
-            .platform_transform
-            .is_some_and(|session| session.rotating)
-    {
+    if phase == TouchPhase::Started && state.platform_transform.is_some_and(|session| session.rotating) {
         if let Some(session) = state.platform_transform.as_mut() {
             session.rotating = false;
         }
@@ -169,10 +154,7 @@ pub fn rotate(state: &mut GestureState, pos: Vec2d, delta: f32, phase: TouchPhas
 
     if matches!(phase, TouchPhase::Started | TouchPhase::Moved) {
         session_at(state, pos, &mut output).rotating = true;
-    } else if !state
-        .platform_transform
-        .is_some_and(|session| session.rotating)
-    {
+    } else if !state.platform_transform.is_some_and(|session| session.rotating) {
         return output;
     }
 
@@ -271,10 +253,7 @@ mod tests {
     }
 
     fn approx(actual: f32, expected: f32) {
-        assert!(
-            (actual - expected).abs() < 1e-5,
-            "expected {expected}, got {actual}"
-        );
+        assert!((actual - expected).abs() < 1e-5, "expected {expected}, got {actual}");
     }
 
     #[test]
@@ -407,10 +386,7 @@ mod tests {
 
         let crushed = events(pinch(&mut state, AT, -3.0, TouchPhase::Moved));
 
-        let Some(GestureEvent::ScaleUpdate {
-            scale, delta_scale, ..
-        }) = crushed.first().copied()
-        else {
+        let Some(GestureEvent::ScaleUpdate { scale, delta_scale, .. }) = crushed.first().copied() else {
             panic!("expected an update, got {crushed:?}");
         };
         assert!(scale > 0.0 && delta_scale > 0.0);
@@ -444,10 +420,7 @@ mod tests {
             "the second joins it instead of starting another"
         );
         assert_eq!(twist, vec![scale_update(1.0, 1.0, 0.5, 0.5)]);
-        assert!(
-            end_pinch.is_empty(),
-            "the session stays open while the rotation runs"
-        );
+        assert!(end_pinch.is_empty(), "the session stays open while the rotation runs");
         assert_eq!(end_rotate, vec![GestureEvent::ScaleEnd]);
     }
 
@@ -460,10 +433,7 @@ mod tests {
 
         let twist = events(rotate(&mut state, AT, 0.5, TouchPhase::Moved));
 
-        let Some(GestureEvent::ScaleUpdate {
-            scale, rotation, ..
-        }) = twist.first().copied()
-        else {
+        let Some(GestureEvent::ScaleUpdate { scale, rotation, .. }) = twist.first().copied() else {
             panic!("expected an update, got {twist:?}");
         };
         approx(scale, 2.0);
@@ -495,12 +465,7 @@ mod tests {
         let mut state = GestureState::default();
 
         let started = events(pan(&mut state, AT, Vec2d::ZERO, TouchPhase::Started));
-        let moved = events(pan(
-            &mut state,
-            AT,
-            Vec2d { x: 3.0, y: -4.0 },
-            TouchPhase::Moved,
-        ));
+        let moved = events(pan(&mut state, AT, Vec2d { x: 3.0, y: -4.0 }, TouchPhase::Moved));
         let ended = events(pan(&mut state, AT, Vec2d::ZERO, TouchPhase::Ended));
 
         assert_eq!(started, vec![GestureEvent::PanStart { x: 40.0, y: 60.0 }]);
@@ -542,10 +507,7 @@ mod tests {
 
         assert_eq!(
             restarted,
-            vec![
-                GestureEvent::PanEnd,
-                GestureEvent::PanStart { x: 40.0, y: 60.0 }
-            ]
+            vec![GestureEvent::PanEnd, GestureEvent::PanStart { x: 40.0, y: 60.0 }]
         );
     }
 
@@ -579,10 +541,7 @@ mod tests {
         let mut output = GestureOutput::new();
         cancel(&mut state, &mut output);
 
-        assert_eq!(
-            events(output),
-            vec![GestureEvent::ScaleEnd, GestureEvent::PanEnd]
-        );
+        assert_eq!(events(output), vec![GestureEvent::ScaleEnd, GestureEvent::PanEnd]);
         assert!(!state.is_engaged());
     }
 

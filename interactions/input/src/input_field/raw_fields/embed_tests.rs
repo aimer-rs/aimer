@@ -7,14 +7,17 @@ use std::rc::Rc;
 use aimer_attribute::{ResolvedSize, Vec2d};
 use aimer_events::element::ElementEvent;
 use aimer_widget::base::BuildContext;
-use aimer_widget::{AnyElement, Drawable, Element, EventDispatcher, EventElement, FocusNode, LayoutElement, RawFocusable, Rebuildable, VisitorElement, Widget};
+use aimer_widget::{
+    AnyElement, Drawable, Element, EventDispatcher, EventElement, FocusNode, LayoutElement, RawFocusable, Rebuildable,
+    VisitorElement, Widget,
+};
 
 use super::test_support::{commit, dummy_build_context, field_config};
 use super::{RawTextField, RawTextFieldHost};
+use crate::TextEditingController;
 use crate::input_field::caret::CaretBlink;
 use crate::input_field::embed::{TextEmbed, TextEmbedder};
 use crate::input_field::highlight::HighlightContext;
-use crate::TextEditingController;
 
 /// An embedded widget that is `height` tall at any width, notes the size it is
 /// updated at, and counts the presses it receives.
@@ -39,13 +42,30 @@ pub(super) struct Probe {
 
 impl Probe {
     pub(super) fn new(height: f32, updated_at: Rc<Cell<(f32, f32)>>) -> Self {
-        Self { height, updated_at, presses: Rc::default(), consumes: true, consumes_release: false, armed: Rc::default(), only_below: Rc::default() }
+        Self {
+            height,
+            updated_at,
+            presses: Rc::default(),
+            consumes: true,
+            consumes_release: false,
+            armed: Rc::default(),
+            only_below: Rc::default(),
+        }
     }
 }
 
 impl Widget for Probe {
     fn to_element(self, _ctx: &BuildContext) -> AnyElement {
-        ProbeElement { height: self.height, updated_at: self.updated_at, presses: self.presses, consumes: self.consumes, consumes_release: self.consumes_release, armed: self.armed, only_below: self.only_below }.boxed()
+        ProbeElement {
+            height: self.height,
+            updated_at: self.updated_at,
+            presses: self.presses,
+            consumes: self.consumes,
+            consumes_release: self.consumes_release,
+            armed: self.armed,
+            only_below: self.only_below,
+        }
+        .boxed()
     }
 }
 
@@ -79,7 +99,8 @@ impl EventElement for ProbeElement {
     }
 
     fn on_event(&self, event: &aimer_events::element::ElementEvent) -> aimer_widget::EventResult {
-        if let aimer_events::element::ElementEvent::PointerDown(info) | aimer_events::element::ElementEvent::PointerUp(info) = event
+        if let aimer_events::element::ElementEvent::PointerDown(info)
+        | aimer_events::element::ElementEvent::PointerUp(info) = event
             && info.pos.y < self.only_below.get()
         {
             return aimer_widget::EventResult::ignored();
@@ -91,7 +112,10 @@ impl EventElement for ProbeElement {
                 return aimer_widget::EventResult::consumed();
             }
         }
-        if self.consumes_release && matches!(event, aimer_events::element::ElementEvent::PointerUp(_)) && self.armed.replace(false) {
+        if self.consumes_release
+            && matches!(event, aimer_events::element::ElementEvent::PointerUp(_))
+            && self.armed.replace(false)
+        {
             return aimer_widget::EventResult::consumed();
         }
         aimer_widget::EventResult::ignored()
@@ -105,7 +129,10 @@ impl LayoutElement for ProbeElement {
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        ResolvedSize { width: ctx.box_constraint.max_width, height: self.height }
+        ResolvedSize {
+            width: ctx.box_constraint.max_width,
+            height: self.height,
+        }
     }
 }
 
@@ -126,17 +153,38 @@ fn block_embedder(height: f32, updated_at: Rc<Cell<(f32, f32)>>) -> TextEmbedder
 
 /// The stand-in for the caret's element that a host is made with.
 pub(super) fn caret_stub() -> AnyElement {
-    ProbeElement { height: 1.0, updated_at: Rc::default(), presses: Rc::default(), consumes: true, consumes_release: false, armed: Rc::default(), only_below: Rc::default() }.boxed()
+    ProbeElement {
+        height: 1.0,
+        updated_at: Rc::default(),
+        presses: Rc::default(),
+        consumes: true,
+        consumes_release: false,
+        armed: Rc::default(),
+        only_below: Rc::default(),
+    }
+    .boxed()
 }
 
-fn host(embedder: Option<TextEmbedder>, controller: TextEditingController) -> (RawTextFieldHost, BuildContext<'static>) {
+fn host(
+    embedder: Option<TextEmbedder>,
+    controller: TextEditingController,
+) -> (RawTextFieldHost, BuildContext<'static>) {
     let mut config = field_config(controller);
     config.embedder = embedder;
     let field = RawTextField::new(config, CaretBlink::new(), FocusNode::new());
     // The cursor only counts as being somewhere in a field that has focus.
     let _ = field.on_event(&aimer_events::element::ElementEvent::FocusGained);
     let context = dummy_build_context(400.0, 600.0);
-    let caret = ProbeElement { height: 1.0, updated_at: Rc::default(), presses: Rc::default(), consumes: true, consumes_release: false, armed: Rc::default(), only_below: Rc::default() }.boxed();
+    let caret = ProbeElement {
+        height: 1.0,
+        updated_at: Rc::default(),
+        presses: Rc::default(),
+        consumes: true,
+        consumes_release: false,
+        armed: Rc::default(),
+        only_below: Rc::default(),
+    }
+    .boxed();
     (RawTextFieldHost::new(field, caret), context)
 }
 
@@ -148,7 +196,10 @@ fn unbounded(mut context: BuildContext<'static>) -> BuildContext<'static> {
 #[test]
 fn an_embed_reserves_a_full_width_box_as_tall_as_its_widget() {
     let (plain, context) = host(None, TextEditingController::with_text(TEXT));
-    let (embedded, _) = host(Some(block_embedder(60.0, Rc::default())), TextEditingController::with_text(TEXT));
+    let (embedded, _) = host(
+        Some(block_embedder(60.0, Rc::default())),
+        TextEditingController::with_text(TEXT),
+    );
     let context = unbounded(context);
 
     let plain_height = plain.computed_size(&context).height;
@@ -169,23 +220,41 @@ fn an_embed_reserves_a_full_width_box_as_tall_as_its_widget() {
 #[test]
 fn the_widget_is_placed_over_its_box_and_updated_at_its_size() {
     let updated_at = Rc::new(Cell::new((0.0, 0.0)));
-    let (host, context) = host(Some(block_embedder(60.0, Rc::clone(&updated_at))), TextEditingController::with_text(TEXT));
+    let (host, context) = host(
+        Some(block_embedder(60.0, Rc::clone(&updated_at))),
+        TextEditingController::with_text(TEXT),
+    );
     let context = unbounded(context);
     assert!(host.sync_paint_state(&context));
 
     let (offset, size) = host.field.embeds.placement_of(7).expect("the embedded widget exists");
 
-    assert!((size.height - 60.0).abs() < 0.5 && (size.width - 392.0).abs() < 0.5, "{size:?}");
-    assert!((offset.x - 4.0).abs() < 0.5, "it starts at the content's left edge: {offset:?}");
-    assert!(offset.y > 4.0 + 10.0 && offset.y < 4.0 + 40.0, "below the title line: {offset:?}");
+    assert!(
+        (size.height - 60.0).abs() < 0.5 && (size.width - 392.0).abs() < 0.5,
+        "{size:?}"
+    );
+    assert!(
+        (offset.x - 4.0).abs() < 0.5,
+        "it starts at the content's left edge: {offset:?}"
+    );
+    assert!(
+        offset.y > 4.0 + 10.0 && offset.y < 4.0 + 40.0,
+        "below the title line: {offset:?}"
+    );
     host.update(&context);
     let seen = updated_at.get();
-    assert!((seen.0 - 392.0).abs() < 0.5 && (seen.1 - 60.0).abs() < 0.5, "updated at {seen:?}");
+    assert!(
+        (seen.0 - 392.0).abs() < 0.5 && (seen.1 - 60.0).abs() < 0.5,
+        "updated at {seen:?}"
+    );
 }
 
 #[test]
 fn the_embed_is_a_child_of_the_host() {
-    let (host, context) = host(Some(block_embedder(60.0, Rc::default())), TextEditingController::with_text(TEXT));
+    let (host, context) = host(
+        Some(block_embedder(60.0, Rc::default())),
+        TextEditingController::with_text(TEXT),
+    );
     let context = unbounded(context);
     assert!(host.sync_paint_state(&context));
 
@@ -208,7 +277,11 @@ struct Logged {
 
 impl Widget for Logged {
     fn to_element(self, _ctx: &BuildContext) -> AnyElement {
-        LoggedElement { name: self.name, log: self.log }.boxed()
+        LoggedElement {
+            name: self.name,
+            log: self.log,
+        }
+        .boxed()
     }
 }
 
@@ -239,7 +312,10 @@ impl LayoutElement for LoggedElement {
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        ResolvedSize { width: ctx.box_constraint.max_width, height: 60.0 }
+        ResolvedSize {
+            width: ctx.box_constraint.max_width,
+            height: 60.0,
+        }
     }
 }
 
@@ -248,7 +324,10 @@ fn the_caret_is_drawn_over_the_embeds_so_what_hangs_from_it_is_not_covered_by_on
     // A completion menu hangs from the caret and reaches down over the lines below it, which may be a
     // rendered block: the widget of a block drawn after the caret would be on top of the menu.
     let log: Rc<std::cell::RefCell<Vec<&'static str>>> = Rc::default();
-    let embedded = Logged { name: "embed", log: Rc::clone(&log) };
+    let embedded = Logged {
+        name: "embed",
+        log: Rc::clone(&log),
+    };
     let embedder = TextEmbedder::new(move |_, _| {
         let embedded = embedded.clone();
         vec![TextEmbed::new(BLOCK, 7, move || embedded.clone())]
@@ -256,7 +335,11 @@ fn the_caret_is_drawn_over_the_embeds_so_what_hangs_from_it_is_not_covered_by_on
     let mut config = field_config(TextEditingController::with_text(TEXT));
     config.embedder = Some(embedder);
     let field = RawTextField::new(config, CaretBlink::new(), FocusNode::new());
-    let caret = Logged { name: "caret", log: Rc::clone(&log) }.to_element(&dummy_build_context(400.0, 600.0));
+    let caret = Logged {
+        name: "caret",
+        log: Rc::clone(&log),
+    }
+    .to_element(&dummy_build_context(400.0, 600.0));
     let host = RawTextFieldHost::new(field, caret);
     let context = unbounded(dummy_build_context(400.0, 600.0));
     assert!(host.sync_paint_state(&context));
@@ -267,15 +350,26 @@ fn the_caret_is_drawn_over_the_embeds_so_what_hangs_from_it_is_not_covered_by_on
     let mut structure = Vec::new();
     host.structural_children(&mut |child| structure.push(child.name()));
 
-    assert_eq!(*log.borrow(), ["embed", "caret"], "the order they are updated in is the order they are drawn in");
+    assert_eq!(
+        *log.borrow(),
+        ["embed", "caret"],
+        "the order they are updated in is the order they are drawn in"
+    );
     // Each is held in a placement wrapper of its own, which is what the host has as a child.
     assert_eq!(visited, ["TextFieldEmbedPlacement", "TextFieldCaretPlacement"]);
-    assert_eq!(structure.last().copied(), Some("TextFieldCaretPlacement"), "{structure:?}");
+    assert_eq!(
+        structure.last().copied(),
+        Some("TextFieldCaretPlacement"),
+        "{structure:?}"
+    );
 }
 
 #[test]
 fn an_embed_goes_when_the_cursor_enters_its_block_and_returns_when_it_leaves() {
-    let (host, context) = host(Some(block_embedder(60.0, Rc::default())), TextEditingController::with_text(TEXT));
+    let (host, context) = host(
+        Some(block_embedder(60.0, Rc::default())),
+        TextEditingController::with_text(TEXT),
+    );
     let context = unbounded(context);
     assert!(host.sync_paint_state(&context));
     assert_eq!(host.field.embeds.len(), 1);
@@ -283,8 +377,15 @@ fn an_embed_goes_when_the_cursor_enters_its_block_and_returns_when_it_leaves() {
     let generation = aimer_widget::live_children_generation();
     host.field.cursor.set_offset(10);
     assert!(host.sync_paint_state(&context));
-    assert_eq!(host.field.embeds.len(), 0, "the block shows its source under the cursor");
-    assert!(aimer_widget::live_children_generation() > generation, "and the tree is told its children changed");
+    assert_eq!(
+        host.field.embeds.len(),
+        0,
+        "the block shows its source under the cursor"
+    );
+    assert!(
+        aimer_widget::live_children_generation() > generation,
+        "and the tree is told its children changed"
+    );
     let source_height = host.field.computed_size(&context).height;
 
     host.field.cursor.set_offset(0);
@@ -316,15 +417,24 @@ fn an_embed_moves_with_the_text_when_the_field_scrolls_sideways() {
     let (host, context) = wide_host(Rc::default());
     assert!(host.sync_paint_state(&context));
     let (still, _) = host.field.embeds.placement_of(7).expect("the embedded widget exists");
-    assert!((still.x - 4.0).abs() < 0.5, "unscrolled, it starts at the content's left edge: {still:?}");
+    assert!(
+        (still.x - 4.0).abs() < 0.5,
+        "unscrolled, it starts at the content's left edge: {still:?}"
+    );
     let widest = host.field.geometry_cache.latest().expect("laid out").text_width;
-    assert!(widest > 392.0 + 50.0, "the first line is wider than the field: {widest}");
+    assert!(
+        widest > 392.0 + 50.0,
+        "the first line is wider than the field: {widest}"
+    );
 
     host.field.scroll_x.set(50.0);
     assert!(host.sync_paint_state(&context));
     let (scrolled, size) = host.field.embeds.placement_of(7).expect("the embedded widget exists");
 
-    assert!((scrolled.x - (4.0 - 50.0)).abs() < 0.5, "it goes left with the text: {scrolled:?}");
+    assert!(
+        (scrolled.x - (4.0 - 50.0)).abs() < 0.5,
+        "it goes left with the text: {scrolled:?}"
+    );
     assert!((scrolled.y - still.y).abs() < 0.5, "and stays on its line");
     assert!((size.width - 392.0).abs() < 0.5, "at the same width: {size:?}");
 }
@@ -338,7 +448,10 @@ fn an_embed_is_clipped_to_the_text_so_it_does_not_cover_what_is_beside_it() {
     let (x, _, width, _) = host.field.embeds.clip_of(7).expect("the embedded widget exists");
 
     // The text's own box: the field's padding in from the left, as wide as the content.
-    assert!((x - 4.0).abs() < 0.5 && (width - 392.0).abs() < 0.5, "x {x}, width {width}");
+    assert!(
+        (x - 4.0).abs() < 0.5 && (width - 392.0).abs() < 0.5,
+        "x {x}, width {width}"
+    );
 }
 
 #[test]
@@ -357,7 +470,10 @@ fn a_press_beside_the_text_does_not_reach_an_embed_that_has_scrolled_under_it() 
 
 #[test]
 fn a_field_without_focus_shows_every_embed() {
-    let (host, context) = host(Some(block_embedder(60.0, Rc::default())), TextEditingController::with_text(TEXT));
+    let (host, context) = host(
+        Some(block_embedder(60.0, Rc::default())),
+        TextEditingController::with_text(TEXT),
+    );
     let context = unbounded(context);
     host.field.cursor.set_offset(10);
     host.field.set_focused(false);
@@ -381,13 +497,19 @@ fn a_fixed_height_needs_no_measuring() {
 
     let (_, size) = host.field.embeds.placement_of(7).unwrap();
 
-    assert!((size.height - 30.0).abs() < 0.5, "the widget says 999 but the embed says 30: {size:?}");
+    assert!(
+        (size.height - 30.0).abs() < 0.5,
+        "the widget says 999 but the embed says 30: {size:?}"
+    );
 }
 
 #[test]
 fn the_measured_height_follows_the_width_of_the_field() {
     let narrow_probe = Rc::new(Cell::new((0.0, 0.0)));
-    let (narrow, context) = host(Some(block_embedder(60.0, Rc::clone(&narrow_probe))), TextEditingController::with_text(TEXT));
+    let (narrow, context) = host(
+        Some(block_embedder(60.0, Rc::clone(&narrow_probe))),
+        TextEditingController::with_text(TEXT),
+    );
     let mut narrow_context = unbounded(context);
     narrow_context.box_constraint.max_width = 200.0;
     narrow_context.parent_size.width = 200.0;
@@ -395,7 +517,10 @@ fn the_measured_height_follows_the_width_of_the_field() {
     assert!(narrow.sync_paint_state(&narrow_context));
     let (_, size) = narrow.field.embeds.placement_of(7).unwrap();
 
-    assert!((size.width - 192.0).abs() < 0.5, "the embed takes the width the field has: {size:?}");
+    assert!(
+        (size.width - 192.0).abs() < 0.5,
+        "the embed takes the width the field has: {size:?}"
+    );
 }
 
 #[test]
@@ -409,11 +534,20 @@ fn a_highlighted_range_under_an_embed_is_dropped_and_the_embed_wins() {
         StyledRange::new(5..9, SpanStyle::new()),
         StyledRange::new(12..14, SpanStyle::new()),
     ]);
-    let boxes = [EmbedBox { key: 1, range: 4..10, width: 100.0, height: 40.0, descent: 0.0 }];
+    let boxes = [EmbedBox {
+        key: 1,
+        range: 4..10,
+        width: 100.0,
+        height: 40.0,
+        descent: 0.0,
+    }];
 
     let merged = with_embed_boxes(Some(ranges), &boxes).unwrap();
 
-    let spans: Vec<_> = merged.iter().map(|styled| (styled.range.clone(), styled.style.inline_box.is_some())).collect();
+    let spans: Vec<_> = merged
+        .iter()
+        .map(|styled| (styled.range.clone(), styled.style.inline_box.is_some()))
+        .collect();
     assert_eq!(spans, [(0..3, false), (12..14, false), (4..10, true)]);
     let inline_box = merged.last().unwrap().style.inline_box.unwrap();
     assert_eq!(inline_box, InlineBox::new(99.99, 40.0));
@@ -436,9 +570,27 @@ fn a_highlighted_range_that_reaches_into_an_embed_keeps_the_parts_outside_it() {
         StyledRange::new(40..60, style(5)),
     ]);
     let boxes = [
-        EmbedBox { key: 1, range: 4..10, width: 100.0, height: 40.0, descent: 0.0 },
-        EmbedBox { key: 2, range: 20..25, width: 100.0, height: 40.0, descent: 0.0 },
-        EmbedBox { key: 3, range: 50..55, width: 100.0, height: 40.0, descent: 0.0 },
+        EmbedBox {
+            key: 1,
+            range: 4..10,
+            width: 100.0,
+            height: 40.0,
+            descent: 0.0,
+        },
+        EmbedBox {
+            key: 2,
+            range: 20..25,
+            width: 100.0,
+            height: 40.0,
+            descent: 0.0,
+        },
+        EmbedBox {
+            key: 3,
+            range: 50..55,
+            width: 100.0,
+            height: 40.0,
+            descent: 0.0,
+        },
     ];
 
     let merged = with_embed_boxes(Some(ranges), &boxes).unwrap();
@@ -462,11 +614,21 @@ fn a_highlighted_range_that_reaches_into_an_embed_keeps_the_parts_outside_it() {
             (55..60, colour(5)),
         ]
     );
-    let boxes: Vec<_> = merged.iter().filter(|styled| styled.style.inline_box.is_some()).map(|styled| styled.range.clone()).collect();
+    let boxes: Vec<_> = merged
+        .iter()
+        .filter(|styled| styled.style.inline_box.is_some())
+        .map(|styled| styled.range.clone())
+        .collect();
     assert_eq!(boxes, [4..10, 20..25, 50..55]);
     // Nothing is left that overlaps an embed, so the text is laid out with a box and not through one.
     for piece in merged.iter().filter(|styled| styled.style.inline_box.is_none()) {
-        assert!(!boxes.iter().any(|embed| piece.range.start < embed.end && embed.start < piece.range.end), "{:?}", piece.range);
+        assert!(
+            !boxes
+                .iter()
+                .any(|embed| piece.range.start < embed.end && embed.start < piece.range.end),
+            "{:?}",
+            piece.range
+        );
     }
 }
 
@@ -499,7 +661,10 @@ fn a_press_on_an_embedded_widget_reaches_it_and_not_the_text() {
     use aimer_events::pointer::{PointerButton, PointerInfo};
 
     let presses = Rc::new(Cell::new(0));
-    let probe = Probe { presses: Rc::clone(&presses), ..Probe::new(60.0, Rc::default()) };
+    let probe = Probe {
+        presses: Rc::clone(&presses),
+        ..Probe::new(60.0, Rc::default())
+    };
     let embedder = TextEmbedder::new(move |_, context| {
         if context.is_active(&BLOCK) {
             return Vec::new();
@@ -516,14 +681,21 @@ fn a_press_on_an_embedded_widget_reaches_it_and_not_the_text() {
     root.update(&context);
     let (offset, size) = embeds.placement_of(7).expect("the embed is placed");
 
-    let inside = Vec2d { x: offset.x + size.width / 2.0, y: offset.y + size.height / 2.0 };
+    let inside = Vec2d {
+        x: offset.x + size.width / 2.0,
+        y: offset.y + size.height / 2.0,
+    };
     let result = aimer_widget::dispatch_event(
         root.as_ref(),
         inside,
         &ElementEvent::PointerDown(PointerInfo::mouse(inside, PointerButton::Primary)),
     );
 
-    assert_eq!(presses.get(), 1, "the press reached the embedded widget (placed at {offset:?} {size:?})");
+    assert_eq!(
+        presses.get(),
+        1,
+        "the press reached the embedded widget (placed at {offset:?} {size:?})"
+    );
     assert!(result.is_consumed());
     let _ = field_cursor;
 }
@@ -538,7 +710,11 @@ fn a_press_the_embedded_widget_does_not_consume_still_does_not_reach_the_text() 
     use aimer_events::pointer::{PointerButton, PointerInfo};
 
     let presses = Rc::new(Cell::new(0));
-    let probe = Probe { presses: Rc::clone(&presses), consumes: false, ..Probe::new(60.0, Rc::default()) };
+    let probe = Probe {
+        presses: Rc::clone(&presses),
+        consumes: false,
+        ..Probe::new(60.0, Rc::default())
+    };
     let embedder = TextEmbedder::new(move |_, context| {
         if context.is_active(&BLOCK) {
             return Vec::new();
@@ -554,7 +730,10 @@ fn a_press_the_embedded_widget_does_not_consume_still_does_not_reach_the_text() 
     root.sync_paint_state(&context);
     root.update(&context);
     let (offset, size) = embeds.placement_of(7).expect("the embed is placed");
-    let inside = Vec2d { x: offset.x + size.width / 2.0, y: offset.y + size.height / 2.0 };
+    let inside = Vec2d {
+        x: offset.x + size.width / 2.0,
+        y: offset.y + size.height / 2.0,
+    };
     let (_, before_end) = controller.selection_graphemes();
 
     let result = aimer_widget::dispatch_event(
@@ -564,16 +743,34 @@ fn a_press_the_embedded_widget_does_not_consume_still_does_not_reach_the_text() 
     );
     root.sync_paint_state(&context);
 
-    assert!(result.is_consumed(), "the host claims it, so nothing above the text sees it");
+    assert!(
+        result.is_consumed(),
+        "the host claims it, so nothing above the text sees it"
+    );
     assert_eq!(presses.get(), 1, "the widget still got to see the press");
-    assert_eq!(controller.selection_graphemes().1, before_end, "the cursor did not move");
+    assert_eq!(
+        controller.selection_graphemes().1,
+        before_end,
+        "the cursor did not move"
+    );
     assert_eq!(embeds.len(), 1, "so the widget is still there for the tap");
 }
 
 /// Presses and releases at `y` over the embedded widget placed at key 7, as a
 /// click does, and returns the cursor offset afterwards.
-fn click_embed(host: RawTextFieldHost, context: &BuildContext<'static>, y_fraction: f32, release_x_shift: f32) -> (usize, usize) {
-    click_embed_with(host, context, y_fraction, release_x_shift, aimer_events::pointer::PointerButton::Primary)
+fn click_embed(
+    host: RawTextFieldHost,
+    context: &BuildContext<'static>,
+    y_fraction: f32,
+    release_x_shift: f32,
+) -> (usize, usize) {
+    click_embed_with(
+        host,
+        context,
+        y_fraction,
+        release_x_shift,
+        aimer_events::pointer::PointerButton::Primary,
+    )
 }
 
 /// [`click_embed`] with the button `button`.
@@ -593,17 +790,35 @@ fn click_embed_with(
     root.sync_paint_state(context);
     root.update(context);
     let (offset, size) = embeds.placement_of(7).expect("the embed is placed");
-    let down = Vec2d { x: offset.x + size.width / 2.0, y: offset.y + size.height * y_fraction };
-    let up = Vec2d { x: down.x + release_x_shift, y: down.y };
+    let down = Vec2d {
+        x: offset.x + size.width / 2.0,
+        y: offset.y + size.height * y_fraction,
+    };
+    let up = Vec2d {
+        x: down.x + release_x_shift,
+        y: down.y,
+    };
 
-    let _ = aimer_widget::dispatch_event(root.as_ref(), down, &ElementEvent::PointerDown(PointerInfo::mouse(down, button)));
-    let _ = aimer_widget::dispatch_event(root.as_ref(), up, &ElementEvent::PointerUp(PointerInfo::mouse(up, button)));
+    let _ = aimer_widget::dispatch_event(
+        root.as_ref(),
+        down,
+        &ElementEvent::PointerDown(PointerInfo::mouse(down, button)),
+    );
+    let _ = aimer_widget::dispatch_event(
+        root.as_ref(),
+        up,
+        &ElementEvent::PointerUp(PointerInfo::mouse(up, button)),
+    );
     root.sync_paint_state(context);
     (controller.selection_graphemes().1, embeds.len())
 }
 
 fn clickable_embedder(consumes_release: bool) -> TextEmbedder {
-    let probe = Probe { consumes: false, consumes_release, ..Probe::new(60.0, Rc::default()) };
+    let probe = Probe {
+        consumes: false,
+        consumes_release,
+        ..Probe::new(60.0, Rc::default())
+    };
     TextEmbedder::new(move |_, context| {
         if context.is_active(&BLOCK) {
             return Vec::new();
@@ -656,7 +871,10 @@ impl LayoutElement for PointingElement {
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        ResolvedSize { width: ctx.box_constraint.max_width, height: 60.0 }
+        ResolvedSize {
+            width: ctx.box_constraint.max_width,
+            height: 60.0,
+        }
     }
 }
 
@@ -664,7 +882,7 @@ impl LayoutElement for PointingElement {
 fn the_pointer_cursor_an_embedded_widget_asks_for_is_not_replaced_by_the_text_cursor_of_the_field() {
     use aimer_events::element::ElementEvent;
     use aimer_events::pointer::{PointerButton, PointerInfo};
-    use aimer_utils::cursor::{restore_thread_cursor_handler, set_thread_cursor_handler, Cursor, CursorIcon};
+    use aimer_utils::cursor::{Cursor, CursorIcon, restore_thread_cursor_handler, set_thread_cursor_handler};
 
     let requests = Rc::new(std::cell::RefCell::new(Vec::new()));
     let recorded = Rc::clone(&requests);
@@ -687,19 +905,38 @@ fn the_pointer_cursor_an_embedded_widget_asks_for_is_not_replaced_by_the_text_cu
     root.update(&context);
     let (offset, size) = embeds.placement_of(7).expect("the embed is placed");
     top.set(offset.y);
-    let on_embed = Vec2d { x: offset.x + size.width / 2.0, y: offset.y + size.height / 2.0 };
+    let on_embed = Vec2d {
+        x: offset.x + size.width / 2.0,
+        y: offset.y + size.height / 2.0,
+    };
     let on_text = Vec2d { x: 4.0, y: 4.0 };
     let move_to = |at: Vec2d| {
-        let _ = aimer_widget::dispatch_event(root.as_ref(), at, &ElementEvent::PointerMove(PointerInfo::mouse(at, PointerButton::Primary)));
+        let _ = aimer_widget::dispatch_event(
+            root.as_ref(),
+            at,
+            &ElementEvent::PointerMove(PointerInfo::mouse(at, PointerButton::Primary)),
+        );
     };
     let last = || requests.borrow().last().cloned();
 
     move_to(on_text);
-    assert_eq!(last(), Some(Cursor::Icon(CursorIcon::Text)), "over the text, the text cursor");
+    assert_eq!(
+        last(),
+        Some(Cursor::Icon(CursorIcon::Text)),
+        "over the text, the text cursor"
+    );
     move_to(on_embed);
-    assert_eq!(last(), Some(Cursor::Icon(CursorIcon::Pointer)), "over a widget that points, the pointer is the last word");
+    assert_eq!(
+        last(),
+        Some(Cursor::Icon(CursorIcon::Pointer)),
+        "over a widget that points, the pointer is the last word"
+    );
     move_to(on_text);
-    assert_eq!(last(), Some(Cursor::Icon(CursorIcon::Text)), "and the text cursor again off it");
+    assert_eq!(
+        last(),
+        Some(Cursor::Icon(CursorIcon::Text)),
+        "and the text cursor again off it"
+    );
 
     restore_thread_cursor_handler(previous);
 }
@@ -744,7 +981,11 @@ fn only_a_primary_click_enters_the_source_of_an_embed() {
 
         let (cursor, embeds) = click_embed_with(host, &context, 0.5, 0.0, button);
 
-        assert_eq!(cursor, TEXT.chars().count(), "{button:?}: the cursor stayed where it was");
+        assert_eq!(
+            cursor,
+            TEXT.chars().count(),
+            "{button:?}: the cursor stayed where it was"
+        );
         assert_eq!(embeds, 1, "{button:?}: and the widget is still there");
     }
 }
@@ -763,11 +1004,22 @@ fn release_after(pressed: aimer_events::pointer::PointerButton, down: f32, up: f
     root.sync_paint_state(&context);
     root.update(&context);
     let (offset, size) = embeds.placement_of(7).expect("the embed is placed");
-    let at = |fraction: f32, shift: f32| Vec2d { x: offset.x + size.width / 2.0 + shift, y: offset.y + size.height * fraction };
+    let at = |fraction: f32, shift: f32| Vec2d {
+        x: offset.x + size.width / 2.0 + shift,
+        y: offset.y + size.height * fraction,
+    };
     let (down, up) = (at(down, 0.0), at(up, drift));
 
-    let _ = aimer_widget::dispatch_event(root.as_ref(), down, &ElementEvent::PointerDown(PointerInfo::mouse(down, pressed)));
-    let _ = aimer_widget::dispatch_event(root.as_ref(), up, &ElementEvent::PointerUp(PointerInfo::mouse(up, PointerButton::Primary)));
+    let _ = aimer_widget::dispatch_event(
+        root.as_ref(),
+        down,
+        &ElementEvent::PointerDown(PointerInfo::mouse(down, pressed)),
+    );
+    let _ = aimer_widget::dispatch_event(
+        root.as_ref(),
+        up,
+        &ElementEvent::PointerUp(PointerInfo::mouse(up, PointerButton::Primary)),
+    );
     controller.selection_graphemes().1
 }
 
@@ -778,17 +1030,32 @@ fn a_release_whose_own_press_went_to_a_menu_does_not_enter_an_embed() {
     use aimer_events::pointer::PointerButton;
 
     let untouched = TEXT.chars().count();
-    assert_eq!(release_after(PointerButton::Secondary, 0.5, 0.5, 0.0), untouched, "after a right press, in the same place");
-    assert_eq!(release_after(PointerButton::Secondary, 0.2, 0.8, 0.0), untouched, "after a right press, elsewhere");
+    assert_eq!(
+        release_after(PointerButton::Secondary, 0.5, 0.5, 0.0),
+        untouched,
+        "after a right press, in the same place"
+    );
+    assert_eq!(
+        release_after(PointerButton::Secondary, 0.2, 0.8, 0.0),
+        untouched,
+        "after a right press, elsewhere"
+    );
     // A finger that rests opens the menu too, and the tap that closes it is somewhere else.
-    assert_eq!(release_after(PointerButton::Primary, 0.2, 0.8, 0.0), untouched, "after a press that was held for a menu");
+    assert_eq!(
+        release_after(PointerButton::Primary, 0.2, 0.8, 0.0),
+        untouched,
+        "after a press that was held for a menu"
+    );
 }
 
 #[test]
 fn a_click_that_drifts_a_little_still_enters_an_embed() {
     use aimer_events::pointer::PointerButton;
 
-    assert_ne!(release_after(PointerButton::Primary, 0.5, 0.5, 3.0), TEXT.chars().count());
+    assert_ne!(
+        release_after(PointerButton::Primary, 0.5, 0.5, 3.0),
+        TEXT.chars().count()
+    );
 }
 
 #[test]
@@ -819,15 +1086,30 @@ fn a_release_over_an_embed_ends_a_drag_that_began_on_the_text() {
     root.update(&context);
     let (offset, size) = embeds.placement_of(7).expect("the embed is placed");
     let on_text = Vec2d { x: 4.0, y: 4.0 };
-    let over_embed = Vec2d { x: offset.x + size.width / 2.0, y: offset.y + size.height / 2.0 };
+    let over_embed = Vec2d {
+        x: offset.x + size.width / 2.0,
+        y: offset.y + size.height / 2.0,
+    };
 
-    let down = aimer_widget::dispatch_event(root.as_ref(), on_text, &ElementEvent::PointerDown(PointerInfo::mouse(on_text, PointerButton::Primary)));
+    let down = aimer_widget::dispatch_event(
+        root.as_ref(),
+        on_text,
+        &ElementEvent::PointerDown(PointerInfo::mouse(on_text, PointerButton::Primary)),
+    );
     let CaptureRequest::Capture(pointer) = down.capture_request() else {
         panic!("the press on the text starts a drag: {:?}", down.capture_request());
     };
-    let up = aimer_widget::dispatch_event(root.as_ref(), over_embed, &ElementEvent::PointerUp(PointerInfo::mouse(over_embed, PointerButton::Primary)));
+    let up = aimer_widget::dispatch_event(
+        root.as_ref(),
+        over_embed,
+        &ElementEvent::PointerUp(PointerInfo::mouse(over_embed, PointerButton::Primary)),
+    );
 
-    assert_eq!(up.capture_request(), CaptureRequest::Release(pointer), "the release ended the drag");
+    assert_eq!(
+        up.capture_request(),
+        CaptureRequest::Release(pointer),
+        "the release ended the drag"
+    );
 }
 
 /// A widget that acts on its tap, such as a button, consumes the release, so the host never sees the
@@ -841,7 +1123,12 @@ fn a_tap_the_widget_handles_does_not_leave_the_next_click_on_the_text_without_it
     use aimer_widget::CaptureRequest;
 
     let only_below = Rc::new(Cell::new(0.0));
-    let probe = Probe { consumes: false, consumes_release: true, only_below: Rc::clone(&only_below), ..Probe::new(60.0, Rc::default()) };
+    let probe = Probe {
+        consumes: false,
+        consumes_release: true,
+        only_below: Rc::clone(&only_below),
+        ..Probe::new(60.0, Rc::default())
+    };
     let embedder = TextEmbedder::new(move |_, context| {
         if context.is_active(&BLOCK) {
             return Vec::new();
@@ -857,24 +1144,47 @@ fn a_tap_the_widget_handles_does_not_leave_the_next_click_on_the_text_without_it
     root.update(&context);
     let (offset, size) = embeds.placement_of(7).expect("the embed is placed");
     only_below.set(offset.y);
-    let on_embed = Vec2d { x: offset.x + size.width / 2.0, y: offset.y + size.height / 2.0 };
+    let on_embed = Vec2d {
+        x: offset.x + size.width / 2.0,
+        y: offset.y + size.height / 2.0,
+    };
     let on_text = Vec2d { x: 4.0, y: 4.0 };
     let dispatch = |at: Vec2d, event: ElementEvent| aimer_widget::dispatch_event(root.as_ref(), at, &event);
 
     // The tap on the widget, which handles it.
-    let _ = dispatch(on_embed, ElementEvent::PointerDown(PointerInfo::mouse(on_embed, PointerButton::Primary)));
-    let _ = dispatch(on_embed, ElementEvent::PointerUp(PointerInfo::mouse(on_embed, PointerButton::Primary)));
+    let _ = dispatch(
+        on_embed,
+        ElementEvent::PointerDown(PointerInfo::mouse(on_embed, PointerButton::Primary)),
+    );
+    let _ = dispatch(
+        on_embed,
+        ElementEvent::PointerUp(PointerInfo::mouse(on_embed, PointerButton::Primary)),
+    );
     root.sync_paint_state(&context);
-    assert_eq!(embeds.len(), 1, "the widget is still there: it was a tap and not an edit");
+    assert_eq!(
+        embeds.len(),
+        1,
+        "the widget is still there: it was a tap and not an edit"
+    );
 
     // A click on the text after it.
-    let down = dispatch(on_text, ElementEvent::PointerDown(PointerInfo::mouse(on_text, PointerButton::Primary)));
+    let down = dispatch(
+        on_text,
+        ElementEvent::PointerDown(PointerInfo::mouse(on_text, PointerButton::Primary)),
+    );
     let CaptureRequest::Capture(pointer) = down.capture_request() else {
         panic!("the press on the text starts a drag: {:?}", down.capture_request());
     };
-    let up = dispatch(on_text, ElementEvent::PointerUp(PointerInfo::mouse(on_text, PointerButton::Primary)));
+    let up = dispatch(
+        on_text,
+        ElementEvent::PointerUp(PointerInfo::mouse(on_text, PointerButton::Primary)),
+    );
 
-    assert_eq!(up.capture_request(), CaptureRequest::Release(pointer), "the field saw the release and the drag ended");
+    assert_eq!(
+        up.capture_request(),
+        CaptureRequest::Release(pointer),
+        "the field saw the release and the drag ended"
+    );
 }
 
 /// Dragging a selection across an embedded widget points the head at the widget's
@@ -888,7 +1198,11 @@ fn a_point_inside_an_embed_box_resolves_to_the_edge_of_its_source() {
     host.sync_paint_state(&context);
     host.update(&context);
     let geometry = host.field.geometry_cache.latest().expect("the field laid its text out");
-    let rect = geometry.embed_rects().into_iter().find(|rect| rect.key == 7).expect("the embed has a box");
+    let rect = geometry
+        .embed_rects()
+        .into_iter()
+        .find(|rect| rect.key == 7)
+        .expect("the embed has a box");
     let (first, last) = (BLOCK.start, BLOCK.end);
 
     for (fx, fy) in [(0.5, 0.1), (0.5, 0.5), (0.5, 0.9), (0.95, 0.5), (0.05, 0.5)] {
@@ -911,14 +1225,19 @@ fn a_point_inside_an_embed_box_resolves_to_the_edge_of_its_source() {
 fn a_drag_over_an_embed_does_not_swap_it_for_its_source_until_it_is_let_go() {
     use aimer_widget::PointerKey;
 
-    let (host, context) = host(Some(block_embedder(60.0, Rc::default())), TextEditingController::with_text(TEXT));
+    let (host, context) = host(
+        Some(block_embedder(60.0, Rc::default())),
+        TextEditingController::with_text(TEXT),
+    );
     let context = unbounded(context);
     assert!(host.sync_paint_state(&context));
     assert_eq!(host.field.embeds.len(), 1);
     let end = TEXT.chars().count();
 
     // The press began on the last line and the head is now inside the block.
-    host.field.mouse_held.set(Some(PointerKey::new(aimer_events::pointer::PointerSource::Mouse, 0)));
+    host.field
+        .mouse_held
+        .set(Some(PointerKey::new(aimer_events::pointer::PointerSource::Mouse, 0)));
     host.field.cursor.set_selection_anchor(Some(end));
     host.field.cursor.set_offset(10);
     host.sync_paint_state(&context);
@@ -938,19 +1257,28 @@ fn a_drag_over_an_embed_does_not_swap_it_for_its_source_until_it_is_let_go() {
 fn a_drag_decides_what_shows_by_the_press_even_when_the_area_swaps_anchor_and_head() {
     use aimer_widget::PointerKey;
 
-    let (host, context) = host(Some(block_embedder(60.0, Rc::default())), TextEditingController::with_text(TEXT));
+    let (host, context) = host(
+        Some(block_embedder(60.0, Rc::default())),
+        TextEditingController::with_text(TEXT),
+    );
     let context = unbounded(context);
     assert!(host.sync_paint_state(&context));
     assert_eq!(host.field.embeds.len(), 1);
     let end = TEXT.chars().count();
 
-    host.field.mouse_held.set(Some(PointerKey::new(aimer_events::pointer::PointerSource::Mouse, 0)));
+    host.field
+        .mouse_held
+        .set(Some(PointerKey::new(aimer_events::pointer::PointerSource::Mouse, 0)));
     host.field.drag_origin.set(Some(end));
     host.field.cursor.set_selection_anchor(Some(10));
     host.field.cursor.set_offset(end);
     host.sync_paint_state(&context);
 
-    assert_eq!(host.field.embeds.len(), 1, "the press was on the last line, so the widget stays");
+    assert_eq!(
+        host.field.embeds.len(),
+        1,
+        "the press was on the last line, so the widget stays"
+    );
 }
 
 /// Positions are resolved to offsets when a frame draws, so a press and the moves
@@ -970,18 +1298,36 @@ fn moves_that_arrive_before_the_press_is_drawn_do_not_replace_it() {
     root.update(&context);
     let (offset, size) = embeds.placement_of(7).expect("the embed is placed");
     // On the last line ("after", graphemes 19..24), then up in the title line.
-    let press = Vec2d { x: 4.0, y: offset.y + size.height + 8.0 };
+    let press = Vec2d {
+        x: 4.0,
+        y: offset.y + size.height + 8.0,
+    };
     let title = Vec2d { x: 4.0, y: 4.0 };
     let past = Vec2d { x: 30.0, y: 2.0 };
 
-    let _ = aimer_widget::dispatch_event(root.as_ref(), press, &ElementEvent::PointerDown(PointerInfo::mouse(press, PointerButton::Primary)));
-    let _ = aimer_widget::dispatch_event(root.as_ref(), title, &ElementEvent::PointerMove(PointerInfo::mouse(title, PointerButton::Primary)));
-    let _ = aimer_widget::dispatch_event(root.as_ref(), past, &ElementEvent::PointerMove(PointerInfo::mouse(past, PointerButton::Primary)));
+    let _ = aimer_widget::dispatch_event(
+        root.as_ref(),
+        press,
+        &ElementEvent::PointerDown(PointerInfo::mouse(press, PointerButton::Primary)),
+    );
+    let _ = aimer_widget::dispatch_event(
+        root.as_ref(),
+        title,
+        &ElementEvent::PointerMove(PointerInfo::mouse(title, PointerButton::Primary)),
+    );
+    let _ = aimer_widget::dispatch_event(
+        root.as_ref(),
+        past,
+        &ElementEvent::PointerMove(PointerInfo::mouse(past, PointerButton::Primary)),
+    );
     root.sync_paint_state(&context);
     root.update(&context);
 
     let (anchor, focus) = controller.selection_graphemes();
-    assert!(anchor >= 19, "the drag began on the last line, but is anchored at {anchor} (head {focus})");
+    assert!(
+        anchor >= 19,
+        "the drag began on the last line, but is anchored at {anchor} (head {focus})"
+    );
     assert!(focus < 6, "and its head followed the pointer up to the title: {focus}");
 }
 
@@ -1023,14 +1369,31 @@ fn the_boxes_of_many_embeds_are_where_a_search_for_the_cluster_of_each_puts_them
     let y_base = geometry.window.as_ref().map_or(0.0, |window| window.y_base);
     for (index, range) in blocks.iter().enumerate() {
         // The reference is the search from the front.
-        let cluster = layout.clusters.iter().find(|cluster| cluster.text_range.start == range.start).expect("a cluster starts the block");
-        let rect = rects.iter().find(|rect| rect.key == index as u64 + 1).expect("the embed has a box");
+        let cluster = layout
+            .clusters
+            .iter()
+            .find(|cluster| cluster.text_range.start == range.start)
+            .expect("a cluster starts the block");
+        let rect = rects
+            .iter()
+            .find(|rect| rect.key == index as u64 + 1)
+            .expect("the embed has a box");
         assert_eq!(rect.x, cluster.start_x.min(cluster.end_x), "block {index}");
         // The row it stands on: the embeds above make each a row of their lines, so it is found by its baseline.
-        let line = layout.lines.iter().find(|line| (line.baseline - cluster.start_y).abs() < 0.01).expect("the row of the box");
-        assert!((rect.top + rect.height - (cluster.start_y - line.descent + y_base)).abs() < 0.01, "block {index}");
+        let line = layout
+            .lines
+            .iter()
+            .find(|line| (line.baseline - cluster.start_y).abs() < 0.01)
+            .expect("the row of the box");
+        assert!(
+            (rect.top + rect.height - (cluster.start_y - line.descent + y_base)).abs() < 0.01,
+            "block {index}"
+        );
     }
-    assert!(rects.windows(2).all(|pair| pair[0].top < pair[1].top), "boxes go down the text in the order of the embeds");
+    assert!(
+        rects.windows(2).all(|pair| pair[0].top < pair[1].top),
+        "boxes go down the text in the order of the embeds"
+    );
 }
 
 /// A widget stands for whole rows, so what is drawn beside a row (a bar, a background of the field) and the
@@ -1039,7 +1402,11 @@ fn the_boxes_of_many_embeds_are_where_a_search_for_the_cluster_of_each_puts_them
 #[test]
 fn the_row_of_an_embed_is_as_tall_as_its_widget() {
     // Followed by a line, at the end of the text, and at the start of it.
-    for (text, range) in [("title\nblock\nafter", 6..11), ("title\nblock", 6..11), ("block\nafter", 0..5)] {
+    for (text, range) in [
+        ("title\nblock\nafter", 6..11),
+        ("title\nblock", 6..11),
+        ("block\nafter", 0..5),
+    ] {
         let embedded = range.clone();
         let embedder = TextEmbedder::new(move |_, _| {
             let probe = Probe::new(60.0, Rc::default());
@@ -1057,8 +1424,14 @@ fn the_row_of_an_embed_is_as_tall_as_its_widget() {
         let top = line.baseline - line.ascent - line.line_gap * 0.5;
         let height = line.ascent - line.descent + line.line_gap;
 
-        assert!((rect.top - top).abs() < 0.01, "{text:?}: the widget starts its row: {rect:?}, {top}");
-        assert!((rect.height - height).abs() < 0.01, "{text:?}: the row is {height} tall, the widget {rect:?}");
+        assert!(
+            (rect.top - top).abs() < 0.01,
+            "{text:?}: the widget starts its row: {rect:?}, {top}"
+        );
+        assert!(
+            (rect.height - height).abs() < 0.01,
+            "{text:?}: the row is {height} tall, the widget {rect:?}"
+        );
     }
 }
 
@@ -1069,8 +1442,8 @@ fn the_row_of_an_embed_is_as_tall_as_its_widget() {
 /// tree revisit it alone.
 mod placement {
     use aimer_widget::{
-        element_tree_generation, live_children_generation, retained_render_structure_generation,
-        scoped_rebuild_cursor, scoped_rebuilds_since, unscoped_element_tree_generation,
+        element_tree_generation, live_children_generation, retained_render_structure_generation, scoped_rebuild_cursor,
+        scoped_rebuilds_since, unscoped_element_tree_generation,
     };
 
     use super::*;
@@ -1115,11 +1488,17 @@ mod placement {
         root.update(&context);
 
         let (after_at, _) = embeds.placement_of(7).expect("the embedded widget exists");
-        assert!(after_at.y > before_at.y + 1.0, "premise: it moved down: {before_at:?} to {after_at:?}");
+        assert!(
+            after_at.y > before_at.y + 1.0,
+            "premise: it moved down: {before_at:?} to {after_at:?}"
+        );
         assert_eq!(generations(), before, "no element was added, dropped or replaced");
         let logged = scoped_rebuilds_since(cursor).expect("the log reaches back");
         assert!(!logged.is_empty(), "the host said that it changed in place");
-        assert!(logged.iter().all(|logged| *logged == root.id()), "and it named itself: {logged:?}");
+        assert!(
+            logged.iter().all(|logged| *logged == root.id()),
+            "and it named itself: {logged:?}"
+        );
     }
 
     #[test]
@@ -1132,7 +1511,11 @@ mod placement {
         host.sync_paint_state(&context);
 
         assert_eq!(generations(), before);
-        assert_eq!(scoped_rebuilds_since(cursor), Some(Vec::new()), "nothing moved, so nothing is said");
+        assert_eq!(
+            scoped_rebuilds_since(cursor),
+            Some(Vec::new()),
+            "nothing moved, so nothing is said"
+        );
     }
 
     #[test]
@@ -1148,7 +1531,11 @@ mod placement {
         host.sync_paint_state(&context);
 
         assert_eq!(host.field.embeds.len(), 0, "premise: the embed is gone");
-        assert_ne!(live_children_generation(), before.1, "the children of the field changed, and it was said");
+        assert_ne!(
+            live_children_generation(),
+            before.1,
+            "the children of the field changed, and it was said"
+        );
     }
 }
 
@@ -1183,7 +1570,10 @@ fn embed_height_timing() {
         }
     }
     let per_ask = started.elapsed() / (FRAMES * ASKS * EMBEDS) as u32;
-    println!("EmbedStore::height: {per_ask:?} per ask ({EMBEDS} embeds, {} asks per frame) [{total}]", ASKS * EMBEDS);
+    println!(
+        "EmbedStore::height: {per_ask:?} per ask ({EMBEDS} embeds, {} asks per frame) [{total}]",
+        ASKS * EMBEDS
+    );
 }
 
 /// A text field embedded in a field, wrapped in a focusable region as a mounted one is.
@@ -1219,8 +1609,14 @@ struct Nesting {
 impl Nesting {
     fn new() -> Self {
         let (outer, inner) = (FocusNode::new(), FocusNode::new());
-        let (outer_text, inner_text) = (TextEditingController::with_text(TEXT), TextEditingController::with_text("inside"));
-        let nested = NestedField { node: inner.clone(), controller: inner_text.clone() };
+        let (outer_text, inner_text) = (
+            TextEditingController::with_text(TEXT),
+            TextEditingController::with_text("inside"),
+        );
+        let nested = NestedField {
+            node: inner.clone(),
+            controller: inner_text.clone(),
+        };
         let mut config = field_config(outer_text.clone());
         config.auto_focus = false;
         config.embedder = Some(TextEmbedder::new(move |_, _| {
@@ -1243,7 +1639,10 @@ impl Nesting {
             outer_text,
             inner_text,
             on_outer: Vec2d { x: 4.0, y: 4.0 },
-            on_inner: Vec2d { x: offset.x + 4.0, y: offset.y + size.height / 2.0 },
+            on_inner: Vec2d {
+                x: offset.x + 4.0,
+                y: offset.y + size.height / 2.0,
+            },
         }
     }
 
@@ -1268,7 +1667,9 @@ impl Nesting {
     /// Types, and says which of the two took what was typed.
     fn typed(&mut self) -> (bool, bool) {
         let before = (self.outer_text.text(), self.inner_text.text());
-        let _ = self.dispatcher.dispatch(self.root.as_ref(), Vec2d::default(), &commit("z"));
+        let _ = self
+            .dispatcher
+            .dispatch(self.root.as_ref(), Vec2d::default(), &commit("z"));
         self.root.sync_paint_state(&self.context);
         self.root.update(&self.context);
         (self.outer_text.text() != before.0, self.inner_text.text() != before.1)
@@ -1296,7 +1697,9 @@ fn the_keyboard_moves_to_an_embedded_field_that_is_pressed_and_back() {
 
     // Whatever has the dispatcher look at who may be focused again, such as a rebuild or a request elsewhere.
     FocusNode::new().request_focus();
-    let _ = nesting.dispatcher.dispatch(nesting.root.as_ref(), Vec2d::default(), &ElementEvent::Cancel);
+    let _ = nesting
+        .dispatcher
+        .dispatch(nesting.root.as_ref(), Vec2d::default(), &ElementEvent::Cancel);
     assert_eq!(nesting.focused(), (false, true), "it keeps the keyboard");
     assert_eq!(nesting.typed(), (false, true));
 
@@ -1345,7 +1748,10 @@ impl LayoutElement for TallElement {
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        ResolvedSize { width: ctx.box_constraint.max_width, height: 2000.0 }
+        ResolvedSize {
+            width: ctx.box_constraint.max_width,
+            height: 2000.0,
+        }
     }
 }
 
@@ -1382,11 +1788,17 @@ fn an_embed_in_a_field_that_scrolls_itself_is_told_what_part_of_it_is_seen() {
         host.update(&context);
 
         let text_box = host.field.embeds.clip_of(7).expect("the embedded widget exists");
-        let told = seen.get().expect("the field is all that says what is seen of its widgets");
+        let told = seen
+            .get()
+            .expect("the field is all that says what is seen of its widgets");
         assert_eq!(told, in_the_widget(&host, text_box), "scrolled by {scroll}");
         assert!(told.3 <= 600.0, "no more than the field shows: {told:?}");
     }
-    assert!(seen.get().is_some_and(|told| told.1 > 400.0), "the part scrolled past is not seen: {:?}", seen.get());
+    assert!(
+        seen.get().is_some_and(|told| told.1 > 400.0),
+        "the part scrolled past is not seen: {:?}",
+        seen.get()
+    );
 }
 
 #[test]
@@ -1432,7 +1844,10 @@ fn no_caret_is_drawn_on_the_lines_an_embed_is_shown_in_place_of() {
         }
         // Where the widget stands in for the line break too, a place just before it is taken for the one after it.
         if block == BLOCK {
-            assert!(!drawn_at(BLOCK.end), "at the end of the last line of the embedded lines");
+            assert!(
+                !drawn_at(BLOCK.end),
+                "at the end of the last line of the embedded lines"
+            );
         }
         assert!(drawn_at(BLOCK.end + 1), "on the line below {block:?}");
     }

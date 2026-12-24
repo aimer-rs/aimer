@@ -244,10 +244,7 @@ mod tests {
     }
 
     /// Awaits `handle` in a task of its own and returns where the result lands.
-    fn watch<T: 'static>(
-        venus: &Venus,
-        handle: JoinHandle<T>,
-    ) -> Rc<RefCell<Option<Result<T, JoinError>>>> {
+    fn watch<T: 'static>(venus: &Venus, handle: JoinHandle<T>) -> Rc<RefCell<Option<Result<T, JoinError>>>> {
         let slot = Rc::new(RefCell::new(None));
         let output = slot.clone();
         venus.spawn(async move { *output.borrow_mut() = Some(handle.await) });

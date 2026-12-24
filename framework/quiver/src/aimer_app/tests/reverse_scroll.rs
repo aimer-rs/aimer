@@ -25,19 +25,17 @@ impl Widget for Transcript {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let height = self.height;
         let tapped = self.tapped.clone();
-        let rows = Column::new()
-            .list(0..self.count)
-            .builder(move |&index| {
-                let tapped = tapped.clone();
-                GestureDetector::new()
-                    .behavior(GestureDetectorBehavior::BlockChild)
-                    .on_tap(move || tapped.set(Some(index)))
-                    .child(
-                        SizedBox::new()
-                            .width(Dimension::Px(200.0))
-                            .height(Dimension::Px(height(index))),
-                    )
-            });
+        let rows = Column::new().list(0..self.count).builder(move |&index| {
+            let tapped = tapped.clone();
+            GestureDetector::new()
+                .behavior(GestureDetectorBehavior::BlockChild)
+                .on_tap(move || tapped.set(Some(index)))
+                .child(
+                    SizedBox::new()
+                        .width(Dimension::Px(200.0))
+                        .height(Dimension::Px(height(index))),
+                )
+        });
         SizedBox::new()
             .width(Dimension::Px(200.0))
             .height(Dimension::Px(VIEWPORT))
@@ -118,9 +116,7 @@ impl Chat {
 
 #[test]
 fn a_transcript_opens_on_its_newest_row() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut chat = start(200, uniform);
 
     assert_eq!(chat.controller.offset().y, 0.0, "the end is position zero");
@@ -131,9 +127,7 @@ fn a_transcript_opens_on_its_newest_row() {
 
 #[test]
 fn a_position_is_a_distance_from_the_end() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut chat = start(200, uniform);
 
     chat.controller.jump_to(Vec2d { x: 0.0, y: 1200.0 });
@@ -151,9 +145,7 @@ fn a_position_is_a_distance_from_the_end() {
 
 #[test]
 fn a_short_transcript_sits_at_the_bottom() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut chat = start(3, uniform);
 
     // Three 60 px rows occupy y 220..400.
@@ -164,9 +156,7 @@ fn a_short_transcript_sits_at_the_bottom() {
 
 #[test]
 fn estimated_heights_above_the_view_do_not_move_it() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut chat = start(500, varying);
 
     chat.controller.jump_to(Vec2d { x: 0.0, y: 3000.0 });
@@ -215,7 +205,6 @@ impl State<Rebuilding> for RebuildingState {
             poke: widget.poke,
         }
     }
-
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         *this.poke.borrow_mut() = Some(this.updater());
@@ -287,9 +276,7 @@ fn offset_across_a_parent_rebuild(reverse: bool, with_controller: bool) -> (f32,
 
 #[test]
 fn a_parent_rebuild_keeps_a_forward_offset() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (before, after) = offset_across_a_parent_rebuild(false, true);
     assert_eq!(before, 1200.0);
     assert_eq!(after, before);
@@ -297,9 +284,7 @@ fn a_parent_rebuild_keeps_a_forward_offset() {
 
 #[test]
 fn a_parent_rebuild_keeps_a_reverse_offset() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (before, after) = offset_across_a_parent_rebuild(true, true);
     assert_eq!(before, 1200.0);
     assert_eq!(after, before, "the rebuild moved the view");
@@ -370,9 +355,7 @@ fn row_across_a_parent_rebuild(reverse: bool) -> (Option<usize>, Option<usize>) 
 
 #[test]
 fn a_parent_rebuild_keeps_the_row_on_screen_without_a_controller() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     for reverse in [false, true] {
         let (before, after) = row_across_a_parent_rebuild(reverse);
         let row = before.expect("a row is under the point");

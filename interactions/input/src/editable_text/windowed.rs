@@ -13,9 +13,7 @@
 use std::ops::Range;
 use std::rc::Rc;
 
-use aimer_cupid::text_layout::{
-    ParagraphMetrics, TextCluster, TextInteractionLayout, TextLine, TextWritingMode,
-};
+use aimer_cupid::text_layout::{ParagraphMetrics, TextCluster, TextInteractionLayout, TextLine, TextWritingMode};
 
 use crate::editable_text::line_index::LineIndex;
 
@@ -74,7 +72,9 @@ pub(crate) fn refine_from_layout(index: &LineIndex, lines: Range<usize>, layout:
     for (offset, line) in lines.enumerate() {
         let from = first_visual[offset];
         let top_of = |visual: usize| layout.lines.get(visual).map_or(window_height, top);
-        let next = first_visual.get(offset + 1).map_or(window_height, |&visual| top_of(visual));
+        let next = first_visual
+            .get(offset + 1)
+            .map_or(window_height, |&visual| top_of(visual));
         index.refine(line, (next - top_of(from)).max(0.0));
     }
 }
@@ -160,7 +160,8 @@ pub(crate) fn lay_out_lines(
         if own == 1 {
             // A line that did not wrap: its width over its graphemes is how wide one is.
             let graphemes = index.graphemes_before(line + 1) - index.graphemes_before(line);
-            let line_feed = usize::from(index.text().byte_at(bytes.end.saturating_sub(1)) == Some(b'\n') && !bytes.is_empty());
+            let line_feed =
+                usize::from(index.text().byte_at(bytes.end.saturating_sub(1)) == Some(b'\n') && !bytes.is_empty());
             index.observe(graphemes.saturating_sub(line_feed), layout.lines[0].width);
         }
         y_offset += height;
@@ -206,27 +207,18 @@ mod tests {
     const FONT_SIZE: f32 = 16.0;
 
     fn full(ctx: &BuildContext, text: &str) -> EditableGeometry {
-        let layout = ctx.canvas.layout_text_styled(
-            text,
-            FONT_SIZE,
-            WIDTH,
-            FontFamily::SANS_SERIF,
-            FontStyle::Normal,
-            400,
-        );
+        let layout =
+            ctx.canvas
+                .layout_text_styled(text, FONT_SIZE, WIDTH, FontFamily::SANS_SERIF, FontStyle::Normal, 400);
         EditableGeometry::from_interaction(Arc::from(text), Vec::new(), layout, WIDTH, TextAlign::TopLeft)
     }
 
-    fn layout_line<'a>(ctx: &'a BuildContext) -> impl Fn(&str) -> Rc<aimer_cupid::text_layout::TextInteractionLayout> + 'a {
+    fn layout_line<'a>(
+        ctx: &'a BuildContext,
+    ) -> impl Fn(&str) -> Rc<aimer_cupid::text_layout::TextInteractionLayout> + 'a {
         move |line| {
-            ctx.canvas.layout_text_styled_shared(
-                line,
-                FONT_SIZE,
-                WIDTH,
-                FontFamily::SANS_SERIF,
-                FontStyle::Normal,
-                400,
-            )
+            ctx.canvas
+                .layout_text_styled_shared(line, FONT_SIZE, WIDTH, FontFamily::SANS_SERIF, FontStyle::Normal, 400)
         }
     }
 
@@ -237,8 +229,15 @@ mod tests {
 
     /// An index whose every line is exact, as it is once the whole text has been laid out.
     fn exact_index(ctx: &BuildContext, text: &str) -> Rc<LineIndex> {
-        let metrics = LineMetrics { content_width: WIDTH, line_height: 20.0, advance: 8.0 };
-        let index = Rc::new(LineIndex::new(aimer_text_buffer::TextSnapshot::from_text(text), metrics));
+        let metrics = LineMetrics {
+            content_width: WIDTH,
+            line_height: 20.0,
+            advance: 8.0,
+        };
+        let index = Rc::new(LineIndex::new(
+            aimer_text_buffer::TextSnapshot::from_text(text),
+            metrics,
+        ));
         let _ = lay_out_lines(&index, 0..index.len(), &layout_line(ctx));
         index
     }
@@ -264,12 +263,25 @@ mod tests {
     }
 
     fn near(a: f32, b: f32, what: &str) {
-        assert!((a - b).abs() <= 0.02 + 1e-5 * a.abs().max(b.abs()), "{what}: {a} against {b}");
+        assert!(
+            (a - b).abs() <= 0.02 + 1e-5 * a.abs().max(b.abs()),
+            "{what}: {a} against {b}"
+        );
     }
 
     fn windows(index: &LineIndex) -> Vec<Range<usize>> {
         let n = index.len();
-        vec![0..n, 0..1, 0..3, n - 1..n, n - 3..n, 5..6, 5..12, 10..n - 4, n / 2..n / 2 + 7]
+        vec![
+            0..n,
+            0..1,
+            0..3,
+            n - 1..n,
+            n - 3..n,
+            5..6,
+            5..12,
+            10..n - 4,
+            n / 2..n / 2 + 7,
+        ]
     }
 
     #[test]
@@ -285,7 +297,11 @@ mod tests {
             let info = window.window.as_ref().expect("a windowed geometry");
             let what = format!("window {lines:?}");
 
-            near(window.content_height(20.0), whole.content_height(20.0), &format!("{what}: content height"));
+            near(
+                window.content_height(20.0),
+                whole.content_height(20.0),
+                &format!("{what}: content height"),
+            );
             assert_eq!(window.grapheme_count(), text.graphemes(true).count());
 
             // Every caret in the window.
@@ -307,11 +323,7 @@ mod tests {
             let mut y = top;
             while y < bottom {
                 for x in [-5.0, 3.0, 40.0, 117.0, 300.0] {
-                    assert_eq!(
-                        window.hit_test(x, y),
-                        whole.hit_test(x, y),
-                        "{what}: point ({x}, {y})"
-                    );
+                    assert_eq!(window.hit_test(x, y), whole.hit_test(x, y), "{what}: point ({x}, {y})");
                 }
                 y += 7.0;
             }
@@ -358,16 +370,32 @@ mod tests {
         let window = windowed(&ctx, &index, 10..16);
         let info = window.window.as_ref().unwrap();
 
-        for offset in [0, info.grapheme_base - 1, info.grapheme_base + info.grapheme_len + 1, index.total_graphemes()] {
+        for offset in [
+            0,
+            info.grapheme_base - 1,
+            info.grapheme_base + info.grapheme_len + 1,
+            index.total_graphemes(),
+        ] {
             let got = window.caret_geometry(offset).expect("a caret anywhere");
             let want = whole.caret_geometry(offset).expect("a caret");
             // With every line exact the estimate of a line's top is its top.
             let line = index.line_of_grapheme(offset).0;
-            near(got.y, index.top(line) as f32, &format!("caret {offset}: where its line is"));
-            assert!(got.y <= want.y + 0.5 && want.y <= got.y + index.height(line) + 0.5, "caret {offset}: in its line");
+            near(
+                got.y,
+                index.top(line) as f32,
+                &format!("caret {offset}: where its line is"),
+            );
+            assert!(
+                got.y <= want.y + 0.5 && want.y <= got.y + index.height(line) + 0.5,
+                "caret {offset}: in its line"
+            );
             let span = window.reveal_span(offset, 20.0);
             near(span.0, index.top(line) as f32, &format!("caret {offset}: reveal top"));
-            near(span.1 - span.0, index.height(line), &format!("caret {offset}: reveal height"));
+            near(
+                span.1 - span.0,
+                index.height(line),
+                &format!("caret {offset}: reveal height"),
+            );
         }
     }
 
@@ -375,8 +403,15 @@ mod tests {
     fn laying_out_lines_teaches_the_index_their_heights() {
         let ctx = dummy_build_context(400.0, 300.0);
         let text = note();
-        let metrics = LineMetrics { content_width: WIDTH, line_height: 20.0, advance: 8.0 };
-        let index = Rc::new(LineIndex::new(aimer_text_buffer::TextSnapshot::from_text(text.as_str()), metrics));
+        let metrics = LineMetrics {
+            content_width: WIDTH,
+            line_height: 20.0,
+            advance: 8.0,
+        };
+        let index = Rc::new(LineIndex::new(
+            aimer_text_buffer::TextSnapshot::from_text(text.as_str()),
+            metrics,
+        ));
         let estimated = index.total_height();
         assert!(!index.is_exact(1));
 
@@ -386,7 +421,11 @@ mod tests {
         // The long line wraps: its estimate was a guess and is now what it measured.
         let _ = windowed(&ctx, &index, 0..index.len());
         let whole = full(&ctx, &text);
-        near(index.total_height() as f32 + 0.0, whole.content_height(20.0) - whole.interaction.as_ref().unwrap().metrics.line_gap, "total height");
+        near(
+            index.total_height() as f32 + 0.0,
+            whole.content_height(20.0) - whole.interaction.as_ref().unwrap().metrics.line_gap,
+            "total height",
+        );
         assert!(estimated > 0.0);
     }
 
@@ -404,8 +443,16 @@ mod tests {
         // The heights stack: each hard line starts where the one before it ended.
         for line in 1..index.len() {
             let top = index.top(line) as f32;
-            let first = layout.lines.iter().find(|visual| visual.text_range.start >= index.line_bytes(line).start).unwrap();
-            near(first.baseline - first.ascent, top, &format!("line {line} starts where the line above ends"));
+            let first = layout
+                .lines
+                .iter()
+                .find(|visual| visual.text_range.start >= index.line_bytes(line).start)
+                .unwrap();
+            near(
+                first.baseline - first.ascent,
+                top,
+                &format!("line {line} starts where the line above ends"),
+            );
         }
         for offset in 0..=index.total_graphemes() {
             assert!(window.caret_geometry(offset).is_some());

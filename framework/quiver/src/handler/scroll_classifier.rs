@@ -57,11 +57,7 @@ impl ScrollClassifier {
             return self.current;
         }
 
-        let samples = self
-            .history
-            .iter()
-            .map(|sample| sample.delta)
-            .collect::<Vec<_>>();
+        let samples = self.history.iter().map(|sample| sample.delta).collect::<Vec<_>>();
         let total_gap_ms = self
             .history
             .iter()
@@ -104,9 +100,7 @@ impl ScrollClassifier {
             .filter(|sample| (sample.y - samples[0].y).abs() <= 0.01)
             .count();
         let repeat_ratio = repeated as f64 / samples.len() as f64;
-        if (samples.len() >= 3 && repeat_ratio >= 0.8)
-            || (repeat_ratio >= 0.5 && avg_gap_ms >= 25.0)
-        {
+        if (samples.len() >= 3 && repeat_ratio >= 0.8) || (repeat_ratio >= 0.5 && avg_gap_ms >= 25.0) {
             ScrollSource::Wheel
         } else if avg_gap_ms < 20.0 {
             ScrollSource::Trackpad
@@ -163,9 +157,9 @@ impl ContactTracker {
         match phase {
             TouchPhase::Started => {
                 let opens_momentum = !self.last_was_start
-                    && self.contact_ended_at.is_some_and(|at| {
-                        Instant::now().duration_since(at).as_millis() <= MOMENTUM_BEGIN_GAP_MS
-                    });
+                    && self
+                        .contact_ended_at
+                        .is_some_and(|at| Instant::now().duration_since(at).as_millis() <= MOMENTUM_BEGIN_GAP_MS);
                 self.contact = !opens_momentum;
                 self.last_was_start = true;
                 self.contact_ended_at = None;
@@ -637,7 +631,10 @@ mod tests {
         // However long the machine took between them, 10 ms apart is a
         // trackpad cadence and 40 ms apart is a wheel's.
         assert_eq!(source_of_second_notch(fast, real), ScrollSource::Trackpad);
-        assert_eq!(source_of_second_notch(slow, std::time::Duration::ZERO), ScrollSource::Wheel);
+        assert_eq!(
+            source_of_second_notch(slow, std::time::Duration::ZERO),
+            ScrollSource::Wheel
+        );
     }
 
     #[test]
@@ -665,10 +662,7 @@ mod tests {
             PhysicalPosition::new(0.0, -8.00048828125),
         ];
 
-        assert_eq!(
-            ScrollClassifier::classify_samples(&samples, 32.0),
-            ScrollSource::Wheel
-        );
+        assert_eq!(ScrollClassifier::classify_samples(&samples, 32.0), ScrollSource::Wheel);
     }
 
     #[test]
@@ -679,19 +673,13 @@ mod tests {
             PhysicalPosition::new(0.0, -8.00048828125),
         ];
 
-        assert_eq!(
-            ScrollClassifier::classify_samples(&samples, 8.0),
-            ScrollSource::Wheel
-        );
+        assert_eq!(ScrollClassifier::classify_samples(&samples, 8.0), ScrollSource::Wheel);
     }
 
     #[test]
     fn isolated_ambiguous_pixel_delta_is_emitted_without_trackpad_momentum() {
         let mut scroller = DualScroller::new();
-        scroller.on_pixel_delta(
-            PhysicalPosition::new(0.0, -8.00048828125),
-            TouchPhase::Moved,
-        );
+        scroller.on_pixel_delta(PhysicalPosition::new(0.0, -8.00048828125), TouchPhase::Moved);
 
         let frame = scroller.tick();
 
@@ -714,10 +702,7 @@ mod tests {
     #[test]
     fn non_finite_pixel_delta_is_ignored() {
         let mut scroller = DualScroller::new();
-        scroller.on_pixel_delta(
-            PhysicalPosition::new(f64::NAN, f64::INFINITY),
-            TouchPhase::Moved,
-        );
+        scroller.on_pixel_delta(PhysicalPosition::new(f64::NAN, f64::INFINITY), TouchPhase::Moved);
 
         let frame = scroller.tick();
 
@@ -768,13 +753,7 @@ mod tests {
 
         assert_eq!(phases.first(), Some(&TouchPhase::Started));
         assert_eq!(phases.last(), Some(&TouchPhase::Ended));
-        assert_eq!(
-            phases
-                .iter()
-                .filter(|phase| **phase == TouchPhase::Ended)
-                .count(),
-            1
-        );
+        assert_eq!(phases.iter().filter(|phase| **phase == TouchPhase::Ended).count(), 1);
     }
 
     #[test]
@@ -823,10 +802,7 @@ mod tests {
         scroller.on_pixel_delta(PhysicalPosition::new(1.5, -12.0), TouchPhase::Moved);
         scroller.on_pixel_delta(PhysicalPosition::new(1.5, -12.0), TouchPhase::Moved);
 
-        let step = scroller
-            .tick()
-            .trackpad
-            .expect("trackpad distance must be delivered");
+        let step = scroller.tick().trackpad.expect("trackpad distance must be delivered");
         assert!(
             step.is_direct_manipulation,
             "contact belongs to the device, not to a smoothing channel"
@@ -879,10 +855,7 @@ mod tests {
         scroller.on_pixel_delta(PhysicalPosition::new(2.0, -6.0), TouchPhase::Started);
         scroller.on_pixel_delta(PhysicalPosition::new(2.0, -6.0), TouchPhase::Started);
 
-        let step = scroller
-            .tick()
-            .trackpad
-            .expect("the new gesture must be delivered");
+        let step = scroller.tick().trackpad.expect("the new gesture must be delivered");
         assert!(step.is_direct_manipulation);
     }
 
@@ -899,10 +872,7 @@ mod tests {
         // Momentum cannot follow momentum, so the next opening phase is a touch.
         scroller.on_pixel_delta(PhysicalPosition::new(2.0, -30.0), TouchPhase::Started);
 
-        let step = scroller
-            .tick()
-            .trackpad
-            .expect("the new gesture must be delivered");
+        let step = scroller.tick().trackpad.expect("the new gesture must be delivered");
         assert!(step.is_direct_manipulation);
     }
 
@@ -980,10 +950,7 @@ mod tests {
         scroller.on_pixel_delta(PhysicalPosition::new(2.0, -40.0), TouchPhase::Started);
         scroller.on_pixel_delta(PhysicalPosition::new(2.0, -40.0), TouchPhase::Moved);
 
-        let step = scroller
-            .tick()
-            .trackpad
-            .expect("the new gesture must be delivered");
+        let step = scroller.tick().trackpad.expect("the new gesture must be delivered");
         assert!(step.is_direct_manipulation);
     }
 
@@ -1025,10 +992,7 @@ mod tests {
             "the deferred gesture opens on the frame after the end"
         );
         assert_eq!(
-            phases
-                .iter()
-                .filter(|phase| **phase == TouchPhase::Ended)
-                .count(),
+            phases.iter().filter(|phase| **phase == TouchPhase::Ended).count(),
             1,
             "the deferred gesture stays open until its own boundary is injected"
         );
@@ -1073,14 +1037,8 @@ mod tests {
 
         let frame = scroller.tick();
 
-        assert_eq!(
-            frame.trackpad.map(|step| step.phase),
-            Some(TouchPhase::Started)
-        );
-        assert_eq!(
-            frame.wheel.map(|step| step.phase),
-            Some(TouchPhase::Started)
-        );
+        assert_eq!(frame.trackpad.map(|step| step.phase), Some(TouchPhase::Started));
+        assert_eq!(frame.wheel.map(|step| step.phase), Some(TouchPhase::Started));
     }
     /// The wheel channel eases over a fixed time on Linux, where a notch used to
     /// land in about three frames and at a different pace on every display.
@@ -1092,5 +1050,4 @@ mod tests {
         // Trackpads report their own gesture and keep their momentum model.
         assert!(scroller.trackpad.time_constant.is_none());
     }
-
 }

@@ -8,8 +8,7 @@ use std::pin::Pin;
 use std::task::{Context, Poll, Waker};
 
 use aimer_passkey::{
-    CreateRequest, GetRequest, PasskeyCapability, PasskeyError, Passkeys, PlatformPasskeys,
-    RelyingParty, User,
+    CreateRequest, GetRequest, PasskeyCapability, PasskeyError, Passkeys, PlatformPasskeys, RelyingParty, User,
 };
 
 fn now<F: Future>(future: F) -> F::Output {

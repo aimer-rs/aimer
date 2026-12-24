@@ -42,7 +42,12 @@ struct Reading {
 
 impl State<Cell> for Reading {
     fn create(widget: Cell) -> Self {
-        Self { kind: widget.kind, align: widget.align, text: "28.3 ms", handle: widget.handle }
+        Self {
+            kind: widget.kind,
+            align: widget.align,
+            text: "28.3 ms",
+            handle: widget.handle,
+        }
     }
 
     fn build(this: StateView<Self>, _: &BuildContext) -> impl Widget {
@@ -51,13 +56,19 @@ impl State<Cell> for Reading {
         let text = match this.kind {
             Kind::Plain => text.boxed(),
             Kind::Paragraph => text.letter_spacing(1.0).boxed(),
-            Kind::Italic => text.text_style(aimer_style::TextStyle::new().font_style(aimer_style::FontStyle::Italic)).boxed(),
+            Kind::Italic => text
+                .text_style(aimer_style::TextStyle::new().font_style(aimer_style::FontStyle::Italic))
+                .boxed(),
             Kind::Selectable => text.boxed(),
             Kind::Rich => RichText::new(TextSpan::new(this.text)).text_align(this.align).boxed(),
         };
         let cell = aimer_container::Container::new().width(BOX.0).height(BOX.1).child(text);
         // Text in a selection area is another element.
-        if matches!(this.kind, Kind::Selectable) { SelectionArea::new().child(cell).boxed() } else { cell.boxed() }
+        if matches!(this.kind, Kind::Selectable) {
+            SelectionArea::new().child(cell).boxed()
+        } else {
+            cell.boxed()
+        }
     }
 }
 
@@ -65,16 +76,37 @@ impl State<Cell> for Reading {
 fn repainted(kind: Kind, align: TextAlign) -> [f32; 4] {
     let handle = Handle::default();
     let mut app = AimerApp::start_headless_with(
-        Cell { kind, align, handle: handle.clone() },
-        HeadlessOptions { size: PhysicalSize::new(800, 600), scale_factor: 1.0 },
+        Cell {
+            kind,
+            align,
+            handle: handle.clone(),
+        },
+        HeadlessOptions {
+            size: PhysicalSize::new(800, 600),
+            scale_factor: 1.0,
+        },
     );
     app.pump_frames(4);
-    handle.borrow().as_ref().expect("built").set_state(|state| state.text = "11 ms");
+    handle
+        .borrow()
+        .as_ref()
+        .expect("built")
+        .set_state(|state| state.text = "11 ms");
     let (_, packet) = direct_headless_frame_packet(&mut app);
-    packet.metadata().damage().regions().iter().fold([f32::MAX, f32::MAX, 0.0, 0.0], |all, region| {
-        let (x, y) = (region.x as f32, region.y as f32);
-        [all[0].min(x), all[1].min(y), all[2].max(x + region.width as f32), all[3].max(y + region.height as f32)]
-    })
+    packet
+        .metadata()
+        .damage()
+        .regions()
+        .iter()
+        .fold([f32::MAX, f32::MAX, 0.0, 0.0], |all, region| {
+            let (x, y) = (region.x as f32, region.y as f32);
+            [
+                all[0].min(x),
+                all[1].min(y),
+                all[2].max(x + region.width as f32),
+                all[3].max(y + region.height as f32),
+            ]
+        })
 }
 
 const ALIGNS: [(TextAlign, f32, f32); 9] = [
@@ -94,14 +126,26 @@ const ALIGNS: [(TextAlign, f32, f32); 9] = [
 /// where it is painted: all of the old text and no further.
 fn check(kind: Kind) {
     let [_, _, width, height] = repainted(kind, TextAlign::TopLeft);
-    assert!(width > 30.0 && width < 100.0 && height > 10.0 && height < 40.0, "{kind:?}: {width} x {height}");
+    assert!(
+        width > 30.0 && width < 100.0 && height > 10.0 && height < 40.0,
+        "{kind:?}: {width} x {height}"
+    );
     let mut wrong = Vec::new();
     for (align, across, down) in ALIGNS {
-        let expected = [0.0, 0.0, width + (BOX.0 - width) * across, height + (BOX.1 - height) * down];
+        let expected = [
+            0.0,
+            0.0,
+            width + (BOX.0 - width) * across,
+            height + (BOX.1 - height) * down,
+        ];
         let got = repainted(kind, align);
         // Italics lean out of their box by half their size, and pixels round outward.
         let near = if matches!(kind, Kind::Italic) { 8.0 } else { 2.0 };
-        if expected.iter().zip(got).any(|(expected, got)| (expected - got).abs() > near) {
+        if expected
+            .iter()
+            .zip(got)
+            .any(|(expected, got)| (expected - got).abs() > near)
+        {
             wrong.push(format!("{align:?}: expected {expected:?}, repainted {got:?}"));
         }
     }

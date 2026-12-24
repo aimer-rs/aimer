@@ -2,13 +2,14 @@ use std::time::Duration;
 
 use aimer::Dimension::Percent;
 use aimer::animation::{AnimatedSwitcher, curves};
-use aimer::screen::MediaQuery;
-use aimer::style::{
-    FontWeight, LayoutSpacing, TextDecoration, TextStyle, Theme, ThemeData,
-};
-use aimer::{AnyWidget, BoxAlignment, BuildContext, Column, Container, Dimension, Row, SizedBox, State, StateView, StateUpdater, StatefulWidget, Widget};
 use aimer::image::{Image, ImageSource};
+use aimer::screen::MediaQuery;
+use aimer::style::{FontWeight, LayoutSpacing, TextDecoration, TextStyle, Theme, ThemeData};
 use aimer::text::{Text, TextButton};
+use aimer::{
+    AnyWidget, BoxAlignment, BuildContext, Column, Container, Dimension, Row, SizedBox, State,
+    StateUpdater, StateView, StatefulWidget, Widget,
+};
 
 #[derive(StatefulWidget)]
 #[state(SameLookingSectionState)]
@@ -47,9 +48,7 @@ impl State<TestFadingAnimation> for SameLookingSectionState {
         // (e.g. a window resize) by adopting it during reconciliation, so the
         // selected tab survives without any manual persistence — this only
         // needs to provide the initial value.
-        SameLookingSectionState {
-            current_index: 0,
-        }
+        SameLookingSectionState { current_index: 0 }
     }
 
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
@@ -99,7 +98,11 @@ impl State<TestFadingAnimation> for SameLookingSectionState {
 }
 
 impl SameLookingSectionState {
-    fn build_platform_button_list(&self, updater: StateUpdater<Self>, app_theme: ThemeData) -> Vec<AnyWidget> {
+    fn build_platform_button_list(
+        &self,
+        updater: StateUpdater<Self>,
+        app_theme: ThemeData,
+    ) -> Vec<AnyWidget> {
         let selected = self.current_index;
         PLATFORMS
             .iter()

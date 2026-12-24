@@ -275,10 +275,7 @@ mod tests {
             touch,
             "removing an absent source changes nothing"
         );
-        assert_eq!(
-            touch.without(OverscrollSource::Touch),
-            OverscrollSources::NONE
-        );
+        assert_eq!(touch.without(OverscrollSource::Touch), OverscrollSources::NONE);
     }
 
     #[test]
@@ -291,10 +288,7 @@ mod tests {
                 .with(OverscrollSource::Touch)
                 .with(OverscrollSource::Mouse)
         );
-        assert_eq!(
-            pair | OverscrollSource::Wheel,
-            pair.with(OverscrollSource::Wheel)
-        );
+        assert_eq!(pair | OverscrollSource::Wheel, pair.with(OverscrollSource::Wheel));
         assert_eq!(
             pair | OverscrollSources::ALL,
             OverscrollSources::ALL,
@@ -313,10 +307,7 @@ mod tests {
 
     #[test]
     fn unknown_bits_are_dropped_when_wrapping_a_raw_pattern() {
-        assert_eq!(
-            OverscrollSources::from_bits_truncate(u8::MAX),
-            OverscrollSources::ALL
-        );
+        assert_eq!(OverscrollSources::from_bits_truncate(u8::MAX), OverscrollSources::ALL);
         assert_eq!(
             OverscrollSources::from_bits_truncate(0b1111_0000),
             OverscrollSources::NONE

@@ -20,17 +20,16 @@
 //! `pointer dispatch` is the full production dispatcher path and is reported
 //! separately so the two costs are not confused.
 
-use std::hint::black_box;
 use aimer_time::Instant;
+use std::hint::black_box;
 
 use aimer::events::element::ElementEvent;
 use aimer::events::pointer::PointerButton;
 use aimer::events::pointer::PointerInfo;
 use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer::{
-    AnyElement, AnyWidget, BuildContext, Color, Column, Drawable, Element,
-    EventDispatcher, EventElement, LayoutElement, Rebuildable, SizedBox, StatelessElement, Vec2d,
-    VisitorElement, Widget, broadcast_event,
+    AnyElement, AnyWidget, BuildContext, Color, Column, Drawable, Element, EventDispatcher, EventElement,
+    LayoutElement, Rebuildable, SizedBox, StatelessElement, Vec2d, VisitorElement, Widget, broadcast_event,
 };
 use aimer_canvas::{FrameCanvas, InnerCanvas};
 use aimer_widget::base::WindowHandle;
@@ -44,11 +43,7 @@ const TREE_SIZES: [usize; 3] = [32, 256, 2_048];
 
 fn row(index: usize) -> AnyWidget {
     let height = 20.0 + (index % 5) as f32;
-    let color = if index % 2 == 0 {
-        Color::WHITE
-    } else {
-        Color::BLACK
-    };
+    let color = if index % 2 == 0 { Color::WHITE } else { Color::BLACK };
     aimer::Container::new()
         .color(color)
         .box_child(SizedBox::new().width(800.0).height(height))
@@ -69,10 +64,7 @@ fn context(runtime: &tokio::runtime::Runtime) -> BuildContext<'static> {
         1.0,
         Vec2d::default(),
         Vec2d::default(),
-        WindowHandle::headless(
-            PhysicalSize::new(FRAME_WIDTH as u32, FRAME_HEIGHT as u32),
-            1.0,
-        ),
+        WindowHandle::headless(PhysicalSize::new(FRAME_WIDTH as u32, FRAME_HEIGHT as u32), 1.0),
         runtime.handle().clone(),
     );
     context.box_constraint.max_width = FRAME_WIDTH;
@@ -110,10 +102,7 @@ fn percentile(values: &[f64], fraction: f64) -> f64 {
     values[index]
 }
 
-fn build_tree(
-    count: usize,
-    runtime: &tokio::runtime::Runtime,
-) -> (BuildContext<'static>, AnyElement) {
+fn build_tree(count: usize, runtime: &tokio::runtime::Runtime) -> (BuildContext<'static>, AnyElement) {
     let context = context(runtime);
     let root = phase_widget(count).into_element(&context);
     (context, root)
@@ -288,7 +277,6 @@ impl VisitorElement for TraversalElement {
         }
     }
 
-
     fn structural_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         for child in &self.children {
             visitor(child.as_ref());
@@ -337,20 +325,13 @@ fn traversal_tree(count: usize, focusable: bool) -> (AnyElement, Option<aimer::F
         })
         .collect();
 
-    (
-        TraversalElement {
-            children,
-            node: None,
-        }
-        .boxed(),
-        first_node,
-    )
+    (TraversalElement { children, node: None }.boxed(), first_node)
 }
 
 fn contains(element: &dyn Element, pos: Vec2d) -> bool {
-    element.pos_start_end().is_none_or(|(start, end)| {
-        pos.x >= start.x && pos.x <= end.x && pos.y >= start.y && pos.y <= end.y
-    })
+    element
+        .pos_start_end()
+        .is_none_or(|(start, end)| pos.x >= start.x && pos.x <= end.x && pos.y >= start.y && pos.y <= end.y)
 }
 
 fn hit_test_only(element: &dyn Element, pos: Vec2d, visited: &mut usize) {
@@ -435,11 +416,7 @@ fn measure_event_delivery(count: usize, retained: bool) {
             .values
             .push(start.elapsed().as_secs_f64() * 1e6 / MEASURED_OPERATIONS as f64);
     }
-    let path = if retained {
-        "cached broadcast"
-    } else {
-        "broadcast"
-    };
+    let path = if retained { "cached broadcast" } else { "broadcast" };
     samples.print(&format!("{count} nodes: event delivery ({path})"));
 }
 
@@ -455,11 +432,7 @@ fn measure_focus(count: usize) {
         let mut dispatcher = EventDispatcher::new();
         if let Some(node) = first_node {
             node.request_focus();
-            let _ = black_box(dispatcher.dispatch(
-                root.as_ref(),
-                Vec2d::default(),
-                &ElementEvent::Cancel,
-            ));
+            let _ = black_box(dispatcher.dispatch(root.as_ref(), Vec2d::default(), &ElementEvent::Cancel));
         }
         for _ in 0..WARMUP_OPERATIONS {
             let _ = black_box(dispatcher.dispatch(root.as_ref(), Vec2d::default(), &event));
@@ -477,11 +450,7 @@ fn measure_focus(count: usize) {
 }
 
 fn main() {
-    let profile = if cfg!(debug_assertions) {
-        "debug"
-    } else {
-        "release"
-    };
+    let profile = if cfg!(debug_assertions) { "debug" } else { "release" };
     let runtime = runtime();
     let _runtime_guard = runtime.enter();
 

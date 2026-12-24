@@ -10,9 +10,7 @@ type FirstFrameCallback = Box<dyn FnOnce() + Send + 'static>;
 static FIRST_FRAME_CALLBACK: Mutex<Option<FirstFrameCallback>> = Mutex::new(None);
 
 fn first_frame_callback() -> MutexGuard<'static, Option<FirstFrameCallback>> {
-    FIRST_FRAME_CALLBACK
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+    FIRST_FRAME_CALLBACK.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Registers a system callback that runs after the first frame is successfully

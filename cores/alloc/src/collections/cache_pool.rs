@@ -253,7 +253,11 @@ impl<K, V, S: BuildHasher> CachePool<K, V, S> {
             .collect::<Vec<_>>();
         for slot in leaving {
             let entry = self.entries.get(slot).expect("it was just found");
-            let list = if entry.in_main { &mut self.main } else { &mut self.probation };
+            let list = if entry.in_main {
+                &mut self.main
+            } else {
+                &mut self.probation
+            };
             list.remove(entry.node.expect("a kept entry is linked"));
             self.forget(slot);
         }
@@ -300,7 +304,15 @@ impl<K, V, S: BuildHasher> CachePool<K, V, S> {
     /// Keeps a new entry, which `cost` says fits the budget, and makes room for it.
     fn keep(&mut self, hash: u64, key: K, value: V, cost: usize, round: u64) {
         let in_main = self.ghosts.remove(&hash);
-        let slot = self.entries.insert(PoolEntry { key, value, hash, cost, round, node: None, in_main });
+        let slot = self.entries.insert(PoolEntry {
+            key,
+            value,
+            hash,
+            cost,
+            round,
+            node: None,
+            in_main,
+        });
         let list = if in_main { &mut self.main } else { &mut self.probation };
         let node = list.push_front(slot);
         self.entries.get_mut(slot).expect("it was just put in").node = Some(node);
@@ -319,9 +331,12 @@ impl<K, V, S: BuildHasher> CachePool<K, V, S> {
             // The newest entry on probation is not a reason to take from probation: it has had no
             // chance of being used.
             let from_probation = self.main.is_empty()
-                || (self.probation_bytes > limit / PROBATION_SHARE
-                    && self.probation.len() > usize::from(spare_newest));
-            let list = if from_probation { &mut self.probation } else { &mut self.main };
+                || (self.probation_bytes > limit / PROBATION_SHARE && self.probation.len() > usize::from(spare_newest));
+            let list = if from_probation {
+                &mut self.probation
+            } else {
+                &mut self.main
+            };
             let slot = list.pop_back().expect("there are bytes, so there is an entry to take");
             let entry = self.forget(slot);
             if !entry.in_main {
@@ -407,7 +422,11 @@ mod tests {
         assert_ne!(hash(&["ab", "c"]), hash(&["a", "bc"]));
         assert_ne!(hash(&["ab"]), hash(&["ab", ""]));
         assert_ne!(hash(&["a text"]), hash(&["a texu"]));
-        assert_ne!(hash(&["a text"]), Pool::new(UNIT).hash_texts(&["a text"]), "each pool has its own seed");
+        assert_ne!(
+            hash(&["a text"]),
+            Pool::new(UNIT).hash_texts(&["a text"]),
+            "each pool has its own seed"
+        );
     }
 
     #[test]
@@ -615,7 +634,11 @@ mod tests {
         let drops = Rc::new(Cell::new(0));
         let mut pool: CachePool<u32, Rc<Counted>> = CachePool::new(4 * (CachePool::<u32, Rc<Counted>>::ENTRY_OVERHEAD));
         for key in 0..10 {
-            pool.get_or_insert_with(pool.hash_of(&key), |kept| *kept == key, || (key, Rc::new(Counted::new(key, &drops)), 0));
+            pool.get_or_insert_with(
+                pool.hash_of(&key),
+                |kept| *kept == key,
+                || (key, Rc::new(Counted::new(key, &drops)), 0),
+            );
         }
         assert_eq!(drops.get(), 6);
 

@@ -12,23 +12,21 @@ pub mod widgets;
 #[doc(hidden)]
 pub use control::PlaybackWatch;
 pub use control::{
-    AnimationController, AnimationStatus, DEFAULT_MAX_DT, Keyframe, KeyframeAnimation, KeyframeBuilder,
-    KeyframeError, KeyframeTimeline, KeyframeTrack, ParallelAnimation, SdfAnimation, SdfFrame,
-    SdfLook, SdfShape, SequentialAnimation,
-    StaggeredAnimation, StatusListener, TickerController, TickerFrame, TimedKeyframeAnimation,
-    TimedKeyframeBuilder, TimelineFrame, TweenAnimation,
+    AnimationController, AnimationStatus, DEFAULT_MAX_DT, Keyframe, KeyframeAnimation, KeyframeBuilder, KeyframeError,
+    KeyframeTimeline, KeyframeTrack, ParallelAnimation, SdfAnimation, SdfFrame, SdfLook, SdfShape, SequentialAnimation,
+    StaggeredAnimation, StatusListener, TickerController, TickerFrame, TimedKeyframeAnimation, TimedKeyframeBuilder,
+    TimelineFrame, TweenAnimation,
 };
 pub use primitives::{
-    AnimInstant, Animatable, AnimatableExt, AnyCurve, AnyMotion, Curve, Motion,
-    MotionState, Ramp, Spring, Tween, curves, motions,
+    AnimInstant, Animatable, AnimatableExt, AnyCurve, AnyMotion, Curve, Motion, MotionState, Ramp, Spring, Tween,
+    curves, motions,
 };
 // Widget layer
 pub use widgets::AnimatedBuilder;
 pub use widgets::{
-    Animated, AnimatedPaint, AnimatedSwitcher, AnimationEffect, ContainerTransformFrame,
-    ContainerTransformSpec, ElementBounds, ExpandSpec, FadeTransition, StageSpans,
-    ImplicitAnimatedBuilder, MorphStyle, MorphTransition, PaintPresentation, PresentationClip,
-    RotationTransition, ScaleTransition, SharedElement, SlideTransition, Ticker, last_shared_element,
-    last_shared_element_bounds, shared_element_bounds, SharedContent, SharedElementSnapshot,
-    CopyScope, Flight, FlightPaint, clear_flight, flight, set_flight,
+    Animated, AnimatedPaint, AnimatedSwitcher, AnimationEffect, ContainerTransformFrame, ContainerTransformSpec,
+    CopyScope, ElementBounds, ExpandSpec, FadeTransition, Flight, FlightPaint, ImplicitAnimatedBuilder, MorphStyle,
+    MorphTransition, PaintPresentation, PresentationClip, RotationTransition, ScaleTransition, SharedContent,
+    SharedElement, SharedElementSnapshot, SlideTransition, StageSpans, Ticker, clear_flight, flight,
+    last_shared_element, last_shared_element_bounds, set_flight, shared_element_bounds,
 };

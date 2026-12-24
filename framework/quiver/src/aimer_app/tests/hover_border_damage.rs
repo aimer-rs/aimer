@@ -98,11 +98,7 @@ fn painted_fill<W: Widget + 'static>(
     }
 }
 
-fn covers(
-    damage: &aimer_cupid::damage_region::DamageSet,
-    rect: aimer_cupid::utilities::Rect,
-    scale: f32,
-) -> bool {
+fn covers(damage: &aimer_cupid::damage_region::DamageSet, rect: aimer_cupid::utilities::Rect, scale: f32) -> bool {
     let (left, top) = ((rect.x * scale).floor(), (rect.y * scale).floor());
     let (right, bottom) = (
         ((rect.x + rect.width) * scale).ceil(),
@@ -119,9 +115,7 @@ fn covers(
 
 #[test]
 fn a_hovered_card_repaints_its_whole_border() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     for (width, scale) in [(1003u32, 2.0f32), (1001, 2.0), (1000, 1.0)] {
         let mut app = AimerApp::start_headless_with(
             Cards,
@@ -190,20 +184,14 @@ impl Widget for Padded {
                             .color(Color::Rgb(240, 100, 70)),
                     )),
             )
-            .child(
-                SizedBox::new()
-                    .width(Dimension::Px(50.0))
-                    .height(Dimension::Px(50.0)),
-            )
+            .child(SizedBox::new().width(Dimension::Px(50.0)).height(Dimension::Px(50.0)))
             .to_element(ctx)
     }
 }
 
 #[test]
 fn a_decorated_node_covers_what_it_paints() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = AimerApp::start_headless_with(
         Padded,
         HeadlessOptions {

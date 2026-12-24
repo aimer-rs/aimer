@@ -5,10 +5,10 @@
 //! storage contract.
 
 use aimer::console::SyncFuture;
-use aimer::storage::{MemoryStorage, Storage, StorageResult};
-use aimer::{AnyElement, BuildContext, Column, Container, Widget};
 use aimer::quiver::AimerApp;
+use aimer::storage::{MemoryStorage, Storage, StorageResult};
 use aimer::text::Text;
+use aimer::{AnyElement, BuildContext, Column, Container, Widget};
 
 /// Performs a namespaced memory round trip for the visible example and tests.
 pub fn memory_storage_round_trip() -> StorageResult<Option<Vec<u8>>> {
@@ -77,4 +77,3 @@ impl Widget for StorageExample {
         "StorageExample"
     }
 }
-

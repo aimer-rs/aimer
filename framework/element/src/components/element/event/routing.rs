@@ -1,6 +1,5 @@
 use super::*;
 
-
 pub(super) struct RoutedEventResult {
     pub(super) result: EventResult,
     pub(super) capture_owner: Option<ElementId>,
@@ -8,10 +7,7 @@ pub(super) struct RoutedEventResult {
 }
 
 /// Gathers every focusable attachment of the tree, in traversal order.
-pub(super) fn collect_focus_candidates(
-    element: &dyn Element,
-    candidates: &mut FocusCandidates<ElementId>,
-) {
+pub(super) fn collect_focus_candidates(element: &dyn Element, candidates: &mut FocusCandidates<ElementId>) {
     if let (Some(id), Some(node)) = (element.element_id(), element.focus_node()) {
         candidates.push(FocusCandidate::new(id, node.clone(), element.autofocus()));
     }
@@ -20,9 +16,9 @@ pub(super) fn collect_focus_candidates(
 
 pub(super) fn event_pointer_key(event: &ElementEvent) -> Option<PointerKey> {
     match event {
-        ElementEvent::PointerDown(pointer)
-        | ElementEvent::PointerUp(pointer)
-        | ElementEvent::PointerMove(pointer) => Some(PointerKey::new(pointer.source, pointer.id)),
+        ElementEvent::PointerDown(pointer) | ElementEvent::PointerUp(pointer) | ElementEvent::PointerMove(pointer) => {
+            Some(PointerKey::new(pointer.source, pointer.id))
+        }
         ElementEvent::PointerExited(source, id) => Some(PointerKey::new(*source, *id)),
         _ => None,
     }
@@ -75,14 +71,7 @@ pub(super) fn build_indexed_event_tree(
         } else {
             None
         };
-        build_indexed_event_tree(
-            child,
-            parent,
-            parent_branch,
-            tree,
-            target_by_element,
-            path_indices,
-        );
+        build_indexed_event_tree(child, parent, parent_branch, tree, target_by_element, path_indices);
         if is_indexed_hit_test_boundary(role)
             && let (Some(boundary), Some(branch)) = (parent, child.element_id())
         {
@@ -90,9 +79,7 @@ pub(super) fn build_indexed_event_tree(
         }
     });
 
-    if is_indexed_target
-        && let Some(target) = parent
-    {
+    if is_indexed_target && let Some(target) = parent {
         tree.finish_subtree(target);
     }
 }
@@ -117,10 +104,7 @@ pub(super) fn index_element_links(
     scope: &mut Option<ElementId>,
 ) {
     let link_index = links.len();
-    links.push(ElementPath {
-        parent,
-        child_index,
-    });
+    links.push(ElementPath { parent, child_index });
     indexed_elements.push(IndexedElement {
         element: retained_element_pointer(element),
         has_structural_children: false,
@@ -138,9 +122,7 @@ pub(super) fn index_element_links(
     element.structural_children(&mut |child| {
         has_structural_children = true;
         let index = child_index;
-        child_index = child_index
-            .checked_add(1)
-            .expect("exhausted structural child indexes");
+        child_index = child_index.checked_add(1).expect("exhausted structural child indexes");
         index_element_links(
             child,
             Some(link_index),
@@ -221,12 +203,7 @@ impl EventDispatcher {
     /// tree below `root`. Both must be known to the index; an element it does
     /// not know is related to nothing.
     #[doc(hidden)]
-    pub fn is_ancestor_or_self(
-        &mut self,
-        root: &dyn Element,
-        ancestor: ElementId,
-        descendant: ElementId,
-    ) -> bool {
+    pub fn is_ancestor_or_self(&mut self, root: &dyn Element, ancestor: ElementId, descendant: ElementId) -> bool {
         self.synchronize_path_index_for_current_tree(root);
         let (Some(&ancestor), Some(&mut_descendant)) =
             (self.path_indices.get(&ancestor), self.path_indices.get(&descendant))
@@ -253,9 +230,7 @@ impl EventDispatcher {
     /// way the log of replacements does not fully describe, or a replaced
     /// subtree is not shaped exactly as before; the caller rebuilds the index.
     pub(super) fn patch_path_index(&mut self, root: &dyn Element) -> bool {
-        if self.indexed_root != root.element_id()
-            || unscoped_element_tree_generation() != self.indexed_unscoped
-        {
+        if self.indexed_root != root.element_id() || unscoped_element_tree_generation() != self.indexed_unscoped {
             return false;
         }
         let Some(replaced) = scoped_rebuilds_since(self.scoped_cursor) else {
@@ -270,8 +245,7 @@ impl EventDispatcher {
         // shape. A generation that moved with nothing logged is a change nobody
         // described.
         if replaced.is_empty()
-            || self.indexed_tree_generation.checked_add(replaced.len() as u64)
-                < Some(element_tree_generation())
+            || self.indexed_tree_generation.checked_add(replaced.len() as u64) < Some(element_tree_generation())
         {
             return false;
         }
@@ -567,14 +541,12 @@ fn dispatch_indexed_event(
                     branch_ranges.push((range.start, range.end));
                 }
             });
-            dispatcher.event_hit_frames[frame_index]
-                .mark_boundary_filtered(root_target, epoch);
+            dispatcher.event_hit_frames[frame_index].mark_boundary_filtered(root_target, epoch);
             for (start, end) in branch_ranges.into_iter().rev() {
                 if end == start + 1 {
                     let target = EventTargetId::from_index(start);
                     if event_tree.target_contains(target, pos.x, pos.y) {
-                        dispatcher.event_hit_frames[frame_index]
-                            .mark_hit_path(event_tree, target, epoch);
+                        dispatcher.event_hit_frames[frame_index].mark_hit_path(event_tree, target, epoch);
                     }
                     continue;
                 }
@@ -604,15 +576,7 @@ fn dispatch_indexed_event(
     let active_root_count = dispatcher.event_hit_frames[frame_index].roots.len();
     for root_index in 0..active_root_count {
         let root_target = dispatcher.event_hit_frames[frame_index].roots[root_index];
-        let child = dispatch_indexed_target_inner(
-            dispatcher,
-            frame_index,
-            epoch,
-            root,
-            root_target,
-            pos,
-            event,
-        );
+        let child = dispatch_indexed_target_inner(dispatcher, frame_index, epoch, root, root_target, pos, event);
         result.result = result.result.merge(child.result);
         if result.focus_owner.is_none() {
             result.focus_owner = child.focus_owner;
@@ -648,9 +612,7 @@ pub(super) fn dispatch_nested_event(
         return dispatch_indexed_event_subtree(dispatcher, path_root, target, pos, event);
     }
 
-    if let Some(target) = boundary
-        .and_then(|id| dispatcher.event_target_by_element.get(&id).copied())
-    {
+    if let Some(target) = boundary.and_then(|id| dispatcher.event_target_by_element.get(&id).copied()) {
         return dispatch_indexed_event_children(
             dispatcher,
             path_root,
@@ -728,15 +690,7 @@ fn dispatch_indexed_event_subtree(
     dispatcher.event_hit_frames[frame_index].roots.clear();
     dispatcher.event_hit_frames[frame_index].roots.push(target);
 
-    dispatch_indexed_target_inner(
-        dispatcher,
-        frame_index,
-        epoch,
-        path_root,
-        target,
-        pos,
-        event,
-    )
+    dispatch_indexed_target_inner(dispatcher, frame_index, epoch, path_root, target, pos, event)
 }
 
 fn dispatch_indexed_event_children(
@@ -808,23 +762,14 @@ fn dispatch_indexed_event_children(
     let child_count = dispatcher.event_hit_frames[frame_index].active_children[boundary.index()].len();
     for child_index in 0..child_count {
         let child = dispatcher.event_hit_frames[frame_index].active_children[boundary.index()][child_index];
-        let child_outcome = dispatch_indexed_target_inner(
-            dispatcher,
-            frame_index,
-            epoch,
-            path_root,
-            child,
-            pos,
-            event,
-        );
+        let child_outcome = dispatch_indexed_target_inner(dispatcher, frame_index, epoch, path_root, child, pos, event);
         outcome.result = outcome.result.merge(child_outcome.result);
         if outcome.focus_owner.is_none() {
             outcome.focus_owner = child_outcome.focus_owner;
         }
         if outcome.capture_owner.is_none() {
             outcome.capture_owner = child_outcome.capture_owner.or_else(|| {
-                (!matches!(child_outcome.result.capture_request(), CaptureRequest::None))
-                    .then_some(boundary_id)
+                (!matches!(child_outcome.result.capture_request(), CaptureRequest::None)).then_some(boundary_id)
             });
         }
         if child_outcome.result.is_consumed() {
@@ -836,9 +781,7 @@ fn dispatch_indexed_event_children(
         let mut context = EventDispatchContext::new(dispatcher, path_root, Some(boundary_id), pos);
         root.on_event_with_context(event, &mut context)
     };
-    if outcome.capture_owner.is_none()
-        && !matches!(child_result.capture_request(), CaptureRequest::None)
-    {
+    if outcome.capture_owner.is_none() && !matches!(child_result.capture_request(), CaptureRequest::None) {
         outcome.capture_owner = root.element_id();
     }
     outcome.result = outcome.result.merge(child_result);
@@ -873,8 +816,7 @@ fn dispatch_indexed_target_inner(
         };
     };
     let id = target_element.element_id();
-    let Some(element) = resolve_indexed_event_element(path_root, dispatcher, target, id)
-    else {
+    let Some(element) = resolve_indexed_event_element(path_root, dispatcher, target, id) else {
         return RoutedEventResult {
             result: EventResult::ignored(),
             capture_owner: None,
@@ -910,8 +852,8 @@ fn dispatch_indexed_target_inner(
     let hit_child_count = if hit_test_boundary {
         (0..child_count)
             .filter(|child_index| {
-                let child_target = dispatcher.event_hit_frames[frame_index].active_children
-                    [target.index()][*child_index];
+                let child_target =
+                    dispatcher.event_hit_frames[frame_index].active_children[target.index()][*child_index];
                 dispatcher
                     .event_tree
                     .get(child_target)
@@ -937,23 +879,15 @@ fn dispatch_indexed_target_inner(
         {
             continue;
         }
-        let child = dispatch_indexed_target_inner(
-            dispatcher,
-            frame_index,
-            epoch,
-            path_root,
-            child_target,
-            pos,
-            event,
-        );
+        let child = dispatch_indexed_target_inner(dispatcher, frame_index, epoch, path_root, child_target, pos, event);
         outcome.result = outcome.result.merge(child.result);
         if outcome.focus_owner.is_none() {
             outcome.focus_owner = child.focus_owner;
         }
         if outcome.capture_owner.is_none() {
-            outcome.capture_owner = child.capture_owner.or_else(|| {
-                (!matches!(child.result.capture_request(), CaptureRequest::None)).then_some(id)
-            });
+            outcome.capture_owner = child
+                .capture_owner
+                .or_else(|| (!matches!(child.result.capture_request(), CaptureRequest::None)).then_some(id));
         }
         if child.result.is_consumed() {
             break;
@@ -968,9 +902,7 @@ fn dispatch_indexed_target_inner(
             let mut context = EventDispatchContext::new(dispatcher, path_root, Some(id), pos);
             element.on_event_with_context(event, &mut context)
         };
-        if outcome.capture_owner.is_none()
-            && !matches!(own_result.capture_request(), CaptureRequest::None)
-        {
+        if outcome.capture_owner.is_none() && !matches!(own_result.capture_request(), CaptureRequest::None) {
             outcome.capture_owner = Some(id);
         }
         outcome.result = outcome.result.merge(own_result);
@@ -990,9 +922,7 @@ fn resolve_indexed_event_element<'a>(
 ) -> Option<&'a dyn Element> {
     let root_id = root.element_id()?;
     let root_address = root as *const dyn Element as *const ();
-    if dispatcher.indexed_root != Some(root_id)
-        || dispatcher.indexed_root_address != Some(root_address)
-    {
+    if dispatcher.indexed_root != Some(root_id) || dispatcher.indexed_root_address != Some(root_address) {
         return None;
     }
     dispatcher.resolve_indexed_slot(root, dispatcher.event_tree.path_slot(target), id)
@@ -1019,14 +949,7 @@ pub(super) fn dispatch_cached_hit_chain_inner(
     let mut stopped = false;
 
     if index + 1 < elements.len() {
-        let child_outcome = dispatch_cached_hit_chain_inner(
-            dispatcher,
-            path_root,
-            elements,
-            index + 1,
-            pos,
-            event,
-        );
+        let child_outcome = dispatch_cached_hit_chain_inner(dispatcher, path_root, elements, index + 1, pos, event);
         result = result.merge(child_outcome.result);
         if focus_owner.is_none() {
             focus_owner = child_outcome.focus_owner;
@@ -1083,9 +1006,9 @@ pub(super) fn dispatch_cached_hit_chain_inner(
 /// the subtree it stands for.
 #[inline]
 pub(super) fn contains(element: &dyn Element, pos: Vec2d) -> bool {
-    element.pos_start_end().is_none_or(|(start, end)| {
-        pos.x >= start.x && pos.x <= end.x && pos.y >= start.y && pos.y <= end.y
-    })
+    element
+        .pos_start_end()
+        .is_none_or(|(start, end)| pos.x >= start.x && pos.x <= end.x && pos.y >= start.y && pos.y <= end.y)
 }
 
 /// Offers `element` as the focus target of a press at `pos`, if it is one.
@@ -1151,18 +1074,11 @@ fn broadcast_indexed_target(
     };
     let mut result = EventResult::ignored();
     for child in entry.children().iter().rev().copied() {
-        result = result.merge(broadcast_indexed_target(
-            root,
-            dispatcher,
-            child,
-            event,
-        ));
+        result = result.merge(broadcast_indexed_target(root, dispatcher, child, event));
     }
-    if let Some(element) = dispatcher.resolve_indexed_slot(
-        root,
-        dispatcher.event_tree.path_slot(target),
-        entry.element_id(),
-    ) {
+    if let Some(element) =
+        dispatcher.resolve_indexed_slot(root, dispatcher.event_tree.path_slot(target), entry.element_id())
+    {
         result.merge(element.on_event(event))
     } else {
         result
@@ -1220,14 +1136,7 @@ fn dispatch_focused_indexed_target(
         return EventResult::ignored();
     }
     for child in entry.children().iter().rev().copied() {
-        let result = dispatch_focused_indexed_target(
-            root,
-            tree,
-            path_indices,
-            path_links,
-            child,
-            event,
-        );
+        let result = dispatch_focused_indexed_target(root, tree, path_indices, path_links, child, event);
         if result.is_consumed() {
             return result;
         }

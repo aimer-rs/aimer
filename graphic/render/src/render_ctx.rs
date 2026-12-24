@@ -38,8 +38,7 @@ fn choose_native_backend(
 }
 
 /// Set when a frame was built but did not reach the screen.
-static FRAME_NOT_PRESENTED: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
+static FRAME_NOT_PRESENTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Records that the last frame was built and then lost, so the next one must
 /// repaint the whole target.
@@ -129,11 +128,7 @@ pub use vulkan_ctx::render_ctx::VulkanApi;
 
 #[cfg(all(target_arch = "wasm32", not(feature = "wgpu"), not(feature = "web")))]
 compile_error!("enable the `web` or `wgpu` feature for wasm rendering");
-#[cfg(all(
-    not(target_arch = "wasm32"),
-    not(feature = "wgpu"),
-    not(feature = "native")
-))]
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "wgpu"), not(feature = "native")))]
 compile_error!("enable the `native` or `wgpu` feature for native rendering");
 #[cfg(all(
     not(feature = "wgpu"),
@@ -334,11 +329,7 @@ impl PresentOutcome {
     /// Interpret a synchronous present result.
     #[inline]
     pub fn from_presented(presented: bool) -> Self {
-        if presented {
-            Self::Presented
-        } else {
-            Self::Dropped
-        }
+        if presented { Self::Presented } else { Self::Dropped }
     }
 }
 
@@ -380,6 +371,19 @@ mod tests {
 pub mod native_ctx;
 #[cfg(not(target_arch = "wasm32"))]
 pub use native_ctx::{CompletionStatus, NativeRenderContext as AimerRenderContext};
+/// Copying a finished frame out through the backend trait, for every native renderer.
+#[cfg(all(
+    not(feature = "wgpu"),
+    feature = "native",
+    any(
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "linux",
+        target_os = "android",
+        target_os = "windows"
+    )
+))]
+mod capture_readback;
 #[cfg(all(
     not(feature = "wgpu"),
     feature = "native",
@@ -392,13 +396,6 @@ mod frame_report;
     any(target_os = "macos", target_os = "ios")
 ))]
 mod metal_worker;
-/// Copying a finished frame out through the backend trait, for every native renderer.
-#[cfg(all(
-    not(feature = "wgpu"),
-    feature = "native",
-    any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "android", target_os = "windows")
-))]
-mod capture_readback;
 #[cfg(all(
     not(feature = "wgpu"),
     feature = "native",
@@ -407,10 +404,7 @@ mod capture_readback;
 mod present_gate;
 
 #[doc(hidden)]
-pub fn configured_context(
-    antialiasing: aimer_cupid::AntiAlias,
-    mode: crate::RenderMode,
-) -> AimerRenderContext {
+pub fn configured_context(antialiasing: aimer_cupid::AntiAlias, mode: crate::RenderMode) -> AimerRenderContext {
     #[cfg(not(target_arch = "wasm32"))]
     {
         AimerRenderContext::new(antialiasing).with_render_mode(mode)

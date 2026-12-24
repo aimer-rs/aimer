@@ -102,8 +102,7 @@ pub trait Motion: Send + Sync + 'static {
     /// The default is within [`REST_DISPLACEMENT`] of the target and slower than
     /// [`REST_VELOCITY`].
     fn is_settled(&self, state: MotionState, target: f32) -> bool {
-        (state.value - target).abs() <= REST_DISPLACEMENT
-            && state.velocity.abs() <= REST_VELOCITY
+        (state.value - target).abs() <= REST_DISPLACEMENT && state.velocity.abs() <= REST_VELOCITY
     }
 
     /// Whether the motion's parameters are usable, such as a finite, positive

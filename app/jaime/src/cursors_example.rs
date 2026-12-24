@@ -11,13 +11,13 @@
 //! The tiles are the cursors a driven app's virtual mouse can draw as well (see
 //! `aimer_prendre`), which makes this page the place to see them change.
 
-use aimer::quiver::HeadlessOptions;
-use aimer::text::Text;
 use aimer::input::mouse_region::MouseRegion;
+use aimer::quiver::AimerApp;
+use aimer::quiver::HeadlessOptions;
 use aimer::quiver::winit::window::CursorIcon;
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
-use aimer::quiver::AimerApp;
 
 /// How wide a tile is drawn, in logical pixels.
 const TILE_WIDTH: f32 = 150.0;
@@ -38,22 +38,70 @@ pub(crate) struct Tile {
 /// The tiles, in reading order: pointing and text, then dragging, then the states a
 /// program is in, then the resize arrows.
 pub(crate) const TILES: [Tile; 16] = [
-    Tile { name: "Pointer", icon: CursorIcon::Pointer },
-    Tile { name: "Text", icon: CursorIcon::Text },
-    Tile { name: "Crosshair", icon: CursorIcon::Crosshair },
-    Tile { name: "Help", icon: CursorIcon::Help },
-    Tile { name: "Grab", icon: CursorIcon::Grab },
-    Tile { name: "Grabbing", icon: CursorIcon::Grabbing },
-    Tile { name: "Move", icon: CursorIcon::Move },
-    Tile { name: "Zoom in", icon: CursorIcon::ZoomIn },
-    Tile { name: "Wait", icon: CursorIcon::Wait },
-    Tile { name: "Progress", icon: CursorIcon::Progress },
-    Tile { name: "Not allowed", icon: CursorIcon::NotAllowed },
-    Tile { name: "Zoom out", icon: CursorIcon::ZoomOut },
-    Tile { name: "Resize ↔", icon: CursorIcon::EwResize },
-    Tile { name: "Resize ↕", icon: CursorIcon::NsResize },
-    Tile { name: "Resize ⤢", icon: CursorIcon::NeswResize },
-    Tile { name: "Resize ⤡", icon: CursorIcon::NwseResize },
+    Tile {
+        name: "Pointer",
+        icon: CursorIcon::Pointer,
+    },
+    Tile {
+        name: "Text",
+        icon: CursorIcon::Text,
+    },
+    Tile {
+        name: "Crosshair",
+        icon: CursorIcon::Crosshair,
+    },
+    Tile {
+        name: "Help",
+        icon: CursorIcon::Help,
+    },
+    Tile {
+        name: "Grab",
+        icon: CursorIcon::Grab,
+    },
+    Tile {
+        name: "Grabbing",
+        icon: CursorIcon::Grabbing,
+    },
+    Tile {
+        name: "Move",
+        icon: CursorIcon::Move,
+    },
+    Tile {
+        name: "Zoom in",
+        icon: CursorIcon::ZoomIn,
+    },
+    Tile {
+        name: "Wait",
+        icon: CursorIcon::Wait,
+    },
+    Tile {
+        name: "Progress",
+        icon: CursorIcon::Progress,
+    },
+    Tile {
+        name: "Not allowed",
+        icon: CursorIcon::NotAllowed,
+    },
+    Tile {
+        name: "Zoom out",
+        icon: CursorIcon::ZoomOut,
+    },
+    Tile {
+        name: "Resize ↔",
+        icon: CursorIcon::EwResize,
+    },
+    Tile {
+        name: "Resize ↕",
+        icon: CursorIcon::NsResize,
+    },
+    Tile {
+        name: "Resize ⤢",
+        icon: CursorIcon::NeswResize,
+    },
+    Tile {
+        name: "Resize ⤡",
+        icon: CursorIcon::NwseResize,
+    },
 ];
 
 /// What the readout above the grid says while the pointer is over `hovered`.
@@ -95,7 +143,11 @@ impl CursorsExampleState {
         let app_theme = crate::theme::app_theme();
         let hovered = self.hovered == Some(tile.name);
         let (enter, exit, name) = (self.updater, self.updater, tile.name);
-        let border = if hovered { app_theme.primary_color } else { Color::Transparent };
+        let border = if hovered {
+            app_theme.primary_color
+        } else {
+            Color::Transparent
+        };
         MouseRegion::new()
             .cursor(tile.icon)
             .on_hover_enter(move || enter.set_state(move |state| state.hovered = Some(name)))
@@ -130,7 +182,11 @@ impl CursorsExampleState {
                     .box_child(
                         Text::new(tile.name)
                             .text_align(TextAlign::MidCenter)
-                            .text_style(TextStyle::new().font_size(16).color(app_theme.on_surface_color)),
+                            .text_style(
+                                TextStyle::new()
+                                    .font_size(16)
+                                    .color(app_theme.on_surface_color),
+                            ),
                     ),
             )
     }
@@ -142,7 +198,10 @@ impl State<CursorsExample> for CursorsExampleState {
     }
 
     fn create(_widget: CursorsExample) -> Self {
-        CursorsExampleState { updater: StateUpdater::empty(), hovered: None }
+        CursorsExampleState {
+            updater: StateUpdater::empty(),
+            hovered: None,
+        }
     }
 
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
@@ -152,7 +211,11 @@ impl State<CursorsExample> for CursorsExampleState {
             .map(|row| {
                 Row::new()
                     .gaps(LayoutSpacing::new().right(16))
-                    .children(row.iter().map(|tile| this.tile(tile)).collect::<Vec<_>>())
+                    .children(
+                        row.iter()
+                            .map(|tile| this.tile(tile))
+                            .collect::<Vec<_>>(),
+                    )
                     .boxed()
             })
             .collect::<Vec<_>>();
@@ -211,7 +274,10 @@ mod tests {
     fn page() -> HeadlessApp<impl Widget + 'static> {
         let mut app = AimerApp::start_headless_with(
             crate::theme::provide(CursorsExample::new().boxed()),
-            HeadlessOptions { size: PhysicalSize::new(WINDOW.0, WINDOW.1), scale_factor: 1.0 },
+            HeadlessOptions {
+                size: PhysicalSize::new(WINDOW.0, WINDOW.1),
+                scale_factor: 1.0,
+            },
         );
         app.pump_frames(3);
         app
@@ -224,7 +290,8 @@ mod tests {
         for y in (0..WINDOW.1).step_by(20) {
             for x in (0..WINDOW.0).step_by(20) {
                 let icon = hover(app, x as f64 + 1.0, y as f64 + 1.0);
-                seen.entry(icon).or_insert((x as f64 + 1.0, y as f64 + 1.0));
+                seen.entry(icon)
+                    .or_insert((x as f64 + 1.0, y as f64 + 1.0));
             }
         }
         seen
@@ -235,7 +302,12 @@ mod tests {
         let mut app = page();
         let seen = sweep(&mut app);
         for tile in &TILES {
-            assert!(seen.contains_key(&tile.icon), "no tile showed {} ({:?}); saw {seen:?}", tile.name, tile.icon);
+            assert!(
+                seen.contains_key(&tile.icon),
+                "no tile showed {} ({:?}); saw {seen:?}",
+                tile.name,
+                tile.icon
+            );
         }
     }
 
@@ -248,8 +320,18 @@ mod tests {
             // Back to the default so the next move enters the tile afresh.
             hover(&mut app, 2.0, 2.0);
             assert_eq!(hover(&mut app, x, y), tile.icon, "entering {}", tile.name);
-            assert_eq!(hover(&mut app, x + 3.0, y + 2.0), tile.icon, "a second move inside {}", tile.name);
-            assert_eq!(hover(&mut app, x + 6.0, y + 4.0), tile.icon, "a third move inside {}", tile.name);
+            assert_eq!(
+                hover(&mut app, x + 3.0, y + 2.0),
+                tile.icon,
+                "a second move inside {}",
+                tile.name
+            );
+            assert_eq!(
+                hover(&mut app, x + 6.0, y + 4.0),
+                tile.icon,
+                "a third move inside {}",
+                tile.name
+            );
         }
     }
 
@@ -264,7 +346,10 @@ mod tests {
 
     #[test]
     fn each_tile_asks_for_a_different_icon() {
-        let mut icons: Vec<_> = TILES.iter().map(|tile| tile.icon).collect();
+        let mut icons: Vec<_> = TILES
+            .iter()
+            .map(|tile| tile.icon)
+            .collect();
         icons.sort_by_key(|icon| *icon as usize);
         icons.dedup();
         assert_eq!(icons.len(), TILES.len());

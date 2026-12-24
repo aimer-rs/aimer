@@ -95,10 +95,7 @@ fn with_vibrator<T>(
     .map_err(describe)
 }
 
-fn find_vibrator(
-    env: &mut jni::Env,
-    context_ptr: jni::sys::jobject,
-) -> Result<Option<Vibrator>, jni::errors::Error> {
+fn find_vibrator(env: &mut jni::Env, context_ptr: jni::sys::jobject) -> Result<Option<Vibrator>, jni::errors::Error> {
     if context_ptr.is_null() {
         return Err(jni::errors::Error::NullPtr("application context"));
     }
@@ -125,11 +122,7 @@ fn find_vibrator(
         return Ok(None);
     }
     let sdk_int = env
-        .get_static_field(
-            jni_str!("android/os/Build$VERSION"),
-            jni_str!("SDK_INT"),
-            jni_sig!("I"),
-        )?
+        .get_static_field(jni_str!("android/os/Build$VERSION"), jni_str!("SDK_INT"), jni_sig!("I"))?
         .i()?;
     Ok(Some(Vibrator {
         object: env.new_global_ref(&service)?,
@@ -151,20 +144,14 @@ fn play(effect: &Effect) {
                 .l()?;
             vibrate_effect(env, vibrator, &effect)
         }
-        Effect::Predefined { fallback, .. } | Effect::Timeline(fallback) => {
-            play_segments(env, vibrator, fallback)
-        }
+        Effect::Predefined { fallback, .. } | Effect::Timeline(fallback) => play_segments(env, vibrator, fallback),
     });
     if let Err(failure) = result {
         report("Vibrator.vibrate", &failure);
     }
 }
 
-fn vibrate_effect(
-    env: &mut jni::Env,
-    vibrator: &Vibrator,
-    effect: &JObject<'_>,
-) -> Result<(), jni::errors::Error> {
+fn vibrate_effect(env: &mut jni::Env, vibrator: &Vibrator, effect: &JObject<'_>) -> Result<(), jni::errors::Error> {
     env.call_method(
         &vibrator.object,
         jni_str!("vibrate"),
@@ -174,11 +161,7 @@ fn vibrate_effect(
     Ok(())
 }
 
-fn play_segments(
-    env: &mut jni::Env,
-    vibrator: &Vibrator,
-    segments: &[Segment],
-) -> Result<(), jni::errors::Error> {
+fn play_segments(env: &mut jni::Env, vibrator: &Vibrator, segments: &[Segment]) -> Result<(), jni::errors::Error> {
     if vibrator.sdk_int < VIBRATION_EFFECT_API {
         return play_legacy(env, vibrator, segments);
     }
@@ -214,11 +197,7 @@ fn play_segments(
 }
 
 /// API 24 and 25: wait/vibrate durations only, no amplitude.
-fn play_legacy(
-    env: &mut jni::Env,
-    vibrator: &Vibrator,
-    segments: &[Segment],
-) -> Result<(), jni::errors::Error> {
+fn play_legacy(env: &mut jni::Env, vibrator: &Vibrator, segments: &[Segment]) -> Result<(), jni::errors::Error> {
     let timings = long_array(env, &legacy_timings(segments))?;
     env.call_method(
         &vibrator.object,
@@ -229,19 +208,13 @@ fn play_legacy(
     Ok(())
 }
 
-fn long_array<'local>(
-    env: &mut jni::Env<'local>,
-    values: &[i64],
-) -> Result<JLongArray<'local>, jni::errors::Error> {
+fn long_array<'local>(env: &mut jni::Env<'local>, values: &[i64]) -> Result<JLongArray<'local>, jni::errors::Error> {
     let array = JLongArray::new(env, values.len())?;
     array.set_region(env, 0, values)?;
     Ok(array)
 }
 
-fn int_array<'local>(
-    env: &mut jni::Env<'local>,
-    values: &[i32],
-) -> Result<JIntArray<'local>, jni::errors::Error> {
+fn int_array<'local>(env: &mut jni::Env<'local>, values: &[i32]) -> Result<JIntArray<'local>, jni::errors::Error> {
     let array = JIntArray::new(env, values.len())?;
     array.set_region(env, 0, values)?;
     Ok(array)

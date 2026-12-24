@@ -49,8 +49,11 @@ impl CurrentBuildContext {
     /// Changes the current node's ancestor-clip escape policy during state sync.
     #[doc(hidden)]
     pub fn set_clip_escape(&self, enabled: bool) -> bool {
-        RenderTree { draw_cmd: self.draw_cmd.clone() }
-            .set_clip_escape(self.element, enabled).is_ok()
+        RenderTree {
+            draw_cmd: self.draw_cmd.clone(),
+        }
+        .set_clip_escape(self.element, enabled)
+        .is_ok()
     }
 }
 

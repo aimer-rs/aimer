@@ -2,13 +2,13 @@ use aimer_cupid::AntiAlias;
 use aimer_cupid::canvas::CupidCanvas;
 use aimer_cupid::damage_region::DamageSet;
 use aimer_cupid::frame::{Frame, FramePacket};
-use winit::dpi::PhysicalSize;
 use std::sync::Arc;
+use winit::dpi::PhysicalSize;
 use winit::window::Window;
 
 use crate::render_ctx::{
-    NativeBackendChoice, OpenGlApi, PresentOutcome, RENDER_BACKEND_ENV, VulkanApi,
-    choose_native_backend, parse_backend_override,
+    NativeBackendChoice, OpenGlApi, PresentOutcome, RENDER_BACKEND_ENV, VulkanApi, choose_native_backend,
+    parse_backend_override,
 };
 
 enum ActiveBackend {

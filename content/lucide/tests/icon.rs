@@ -42,7 +42,10 @@ fn size_of(icon: impl Widget + 'static, ctx: &BuildContext) -> (f32, f32) {
 }
 
 /// The per-node overrides of the single SVG an icon paints.
-fn overrides(element: &AnyElement, ctx: &BuildContext) -> Vec<(Option<Option<SvgColor>>, Option<Option<SvgColor>>, Option<f32>)> {
+fn overrides(
+    element: &AnyElement,
+    ctx: &BuildContext,
+) -> Vec<(Option<Option<SvgColor>>, Option<Option<SvgColor>>, Option<f32>)> {
     let _ = element.layout(ctx);
     element.update(ctx);
     let recorded = record_retained_paint(element.as_ref(), ctx);
@@ -158,16 +161,16 @@ async fn style_replaces_what_color_set_earlier() {
         .to_element(&ctx);
     let styled = overrides(&element, &ctx);
     assert!(!styled.is_empty());
-    assert!(styled.iter().all(|entry| entry.1.is_none() && entry.2 == Some(0.25)), "{styled:?}");
+    assert!(
+        styled.iter().all(|entry| entry.1.is_none() && entry.2 == Some(0.25)),
+        "{styled:?}"
+    );
 }
 
 #[tokio::test]
 async fn any_parsed_document_works_not_only_the_bundled_icons() {
     let ctx = context();
-    let document = SvgDocument::from_svg(
-        br#"<svg viewBox="0 0 10 10"><path d="M1 1h8v8z"/></svg>"#,
-    )
-    .unwrap();
+    let document = SvgDocument::from_svg(br#"<svg viewBox="0 0 10 10"><path d="M1 1h8v8z"/></svg>"#).unwrap();
     let element = Icon::new().data(document).size(20).color(BLUE).to_element(&ctx);
     let size = element.layout(&ctx);
     assert_eq!((size.width, size.height), (20.0, 20.0));

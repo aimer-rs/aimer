@@ -206,7 +206,9 @@ mod tests {
             std::future::pending::<()>().await;
         });
         let scope = venus.scope();
-        venus.spawn_in(scope.id(), async move { let _ = task.await; });
+        venus.spawn_in(scope.id(), async move {
+            let _ = task.await;
+        });
         venus.run_microtasks();
 
         drop(scope);

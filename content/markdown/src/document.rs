@@ -2,8 +2,8 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt::{Display, Formatter};
 
-use aimer_text::Emphasis;
 use aimer_rubick::ShareRef;
+use aimer_text::Emphasis;
 use aimer_utils::error;
 use markdown::mdast::{AlignKind, Node};
 use markdown::unist::Position;
@@ -194,14 +194,10 @@ impl Conversion<'_> {
     }
 }
 
-fn validate_rules(
-    block_rules: &[BlockRule],
-    inline_rules: &[InlineRule],
-) -> Result<(), MarkdownError> {
+fn validate_rules(block_rules: &[BlockRule], inline_rules: &[InlineRule]) -> Result<(), MarkdownError> {
     for (index, rule) in block_rules.iter().enumerate() {
         let (opening, closing) = rule.delimiters();
-        if rule.name().is_empty() || opening.is_empty() || closing.is_empty() || opening == closing
-        {
+        if rule.name().is_empty() || opening.is_empty() || closing.is_empty() || opening == closing {
             return Err(MarkdownError::new(format!(
                 "Custom block rule '{}' has invalid delimiters",
                 rule.name()
@@ -219,8 +215,7 @@ fn validate_rules(
     }
     for (index, rule) in inline_rules.iter().enumerate() {
         let (opening, closing) = rule.delimiters();
-        if rule.name().is_empty() || opening.is_empty() || closing.is_empty() || opening == closing
-        {
+        if rule.name().is_empty() || opening.is_empty() || closing.is_empty() || opening == closing {
             return Err(MarkdownError::new(format!(
                 "Custom inline rule '{}' has invalid delimiters",
                 rule.name()
@@ -292,10 +287,7 @@ fn prepare_source<'a>(
             }
         }
         if !closed {
-            return Err(MarkdownError::new(format!(
-                "Unclosed custom block '{}'",
-                rule.name()
-            )));
+            return Err(MarkdownError::new(format!("Unclosed custom block '{}'", rule.name())));
         }
 
         let raw_body = &source[body_start..body_end];
@@ -371,20 +363,12 @@ fn split_custom_inlines(
     loop {
         let remaining = &source[offset..];
         if start > 0 {
-            result.push(Inline::Text(share_ref_range(
-                &value,
-                offset,
-                offset + start,
-            )));
+            result.push(Inline::Text(share_ref_range(&value, offset, offset + start)));
         }
         let (opening, closing) = rule.delimiters();
         let value_start = start + opening.len();
-        let Some(relative_end) = find_unescaped(remaining[value_start..].as_bytes(), closing)
-        else {
-            return Err(MarkdownError::new(format!(
-                "Unclosed custom inline '{}'",
-                rule.name()
-            )));
+        let Some(relative_end) = find_unescaped(remaining[value_start..].as_bytes(), closing) else {
+            return Err(MarkdownError::new(format!("Unclosed custom inline '{}'", rule.name())));
         };
         let value_end = value_start + relative_end;
         let custom_value = &remaining[value_start..value_end];
@@ -417,15 +401,10 @@ fn split_custom_inlines(
     Ok(())
 }
 
-fn find_custom_opening<'a>(
-    value: &str,
-    rules: &'a [InlineRule],
-) -> Option<(usize, &'a InlineRule)> {
+fn find_custom_opening<'a>(value: &str, rules: &'a [InlineRule]) -> Option<(usize, &'a InlineRule)> {
     rules
         .iter()
-        .filter_map(|rule| {
-            find_unescaped(value.as_bytes(), rule.delimiters().0).map(|start| (start, rule))
-        })
+        .filter_map(|rule| find_unescaped(value.as_bytes(), rule.delimiters().0).map(|start| (start, rule)))
         .min_by_key(|(start, _)| *start)
 }
 
@@ -497,9 +476,7 @@ impl Document {
         let root = markdown::to_mdast(prepared.source.as_ref(), &options)
             .map_err(|error| MarkdownError::new(error.to_string()))?;
         let Node::Root(root) = root else {
-            return Err(MarkdownError::new(
-                "Markdown parser did not produce a document root",
-            ));
+            return Err(MarkdownError::new("Markdown parser did not produce a document root"));
         };
         let mut root = Node::Root(root);
         resolve_references(&mut root);
@@ -525,7 +502,9 @@ impl Document {
 fn resolve_references(root: &mut Node) {
     fn collect(node: &Node, found: &mut HashMap<String, (String, Option<String>)>) {
         if let Node::Definition(definition) = node {
-            found.entry(definition.identifier.clone()).or_insert_with(|| (definition.url.clone(), definition.title.clone()));
+            found
+                .entry(definition.identifier.clone())
+                .or_insert_with(|| (definition.url.clone(), definition.title.clone()));
         }
         for child in node.children().into_iter().flatten() {
             collect(child, found);
@@ -552,11 +531,20 @@ fn resolve_references(root: &mut Node) {
                     }
                     None => {
                         // The words, in the brackets they were written in.
-                        let mut words = Node::Paragraph(markdown::mdast::Paragraph { children: reference.children, position: None });
+                        let mut words = Node::Paragraph(markdown::mdast::Paragraph {
+                            children: reference.children,
+                            position: None,
+                        });
                         rewrite(&mut words, found);
-                        children.push(Node::Text(markdown::mdast::Text { value: "[".to_owned(), position: None }));
+                        children.push(Node::Text(markdown::mdast::Text {
+                            value: "[".to_owned(),
+                            position: None,
+                        }));
                         children.extend(words.children_mut().map(std::mem::take).unwrap_or_default());
-                        children.push(Node::Text(markdown::mdast::Text { value: "]".to_owned(), position: None }));
+                        children.push(Node::Text(markdown::mdast::Text {
+                            value: "]".to_owned(),
+                            position: None,
+                        }));
                     }
                 },
                 Node::ImageReference(reference) => match found.get(&reference.identifier) {
@@ -566,7 +554,10 @@ fn resolve_references(root: &mut Node) {
                         url: url.clone(),
                         title: title.clone(),
                     })),
-                    None => children.push(Node::Text(markdown::mdast::Text { value: format!("[{}]", reference.alt), position: None })),
+                    None => children.push(Node::Text(markdown::mdast::Text {
+                        value: format!("[{}]", reference.alt),
+                        position: None,
+                    })),
                 },
                 _ => {
                     rewrite(&mut child, found);
@@ -580,16 +571,10 @@ fn resolve_references(root: &mut Node) {
     rewrite(root, &found);
 }
 
-fn convert_blocks(
-    nodes: Vec<Node>,
-    conversion: Conversion<'_>,
-) -> Result<Vec<Block>, MarkdownError> {
+fn convert_blocks(nodes: Vec<Node>, conversion: Conversion<'_>) -> Result<Vec<Block>, MarkdownError> {
     // What is without HTML is converted one block at a time, as it always was.
     if !nodes.iter().any(|node| matches!(node, Node::Html(_))) {
-        return nodes
-            .into_iter()
-            .map(|node| convert_block(node, conversion))
-            .collect();
+        return nodes.into_iter().map(|node| convert_block(node, conversion)).collect();
     }
     // HTML is opened in one block and closed in another, with Markdown between: the blocks are given in order to what keeps what is open.
     let mut builder = BlockBuilder::new();
@@ -608,14 +593,8 @@ fn convert_block(node: Node, conversion: Conversion<'_>) -> Result<Block, Markdo
             depth: heading.depth,
             content: convert_inlines(heading.children, conversion)?,
         }),
-        Node::Paragraph(paragraph) => Ok(Block::Paragraph(convert_inlines(
-            paragraph.children,
-            conversion,
-        )?)),
-        Node::Blockquote(quote) => Ok(Block::Blockquote(convert_blocks(
-            quote.children,
-            conversion,
-        )?)),
+        Node::Paragraph(paragraph) => Ok(Block::Paragraph(convert_inlines(paragraph.children, conversion)?)),
+        Node::Blockquote(quote) => Ok(Block::Blockquote(convert_blocks(quote.children, conversion)?)),
         Node::List(list) => {
             let ordered = list.ordered;
             let start = list.start;
@@ -624,9 +603,7 @@ fn convert_block(node: Node, conversion: Conversion<'_>) -> Result<Block, Markdo
                 .into_iter()
                 .map(|node| {
                     let Node::ListItem(item) = node else {
-                        return Err(MarkdownError::new(
-                            "Markdown list contains a non-list-item node",
-                        ));
+                        return Err(MarkdownError::new("Markdown list contains a non-list-item node"));
                     };
                     Ok(ListItem {
                         checked: item.checked,
@@ -634,11 +611,7 @@ fn convert_block(node: Node, conversion: Conversion<'_>) -> Result<Block, Markdo
                     })
                 })
                 .collect::<Result<_, MarkdownError>>()?;
-            Ok(Block::List {
-                ordered,
-                start,
-                items,
-            })
+            Ok(Block::List { ordered, start, items })
         }
         Node::Code(code) => {
             let position = code.position.as_ref();
@@ -663,9 +636,7 @@ fn convert_block(node: Node, conversion: Conversion<'_>) -> Result<Block, Markdo
                         .into_iter()
                         .map(|node| {
                             let Node::TableCell(cell) = node else {
-                                return Err(MarkdownError::new(
-                                    "Markdown table row contains a non-cell node",
-                                ));
+                                return Err(MarkdownError::new("Markdown table row contains a non-cell node"));
                             };
                             convert_inlines(cell.children, conversion)
                         })
@@ -692,10 +663,7 @@ fn convert_block(node: Node, conversion: Conversion<'_>) -> Result<Block, Markdo
     }
 }
 
-fn convert_inlines(
-    nodes: Vec<Node>,
-    conversion: Conversion<'_>,
-) -> Result<Vec<Inline>, MarkdownError> {
+fn convert_inlines(nodes: Vec<Node>, conversion: Conversion<'_>) -> Result<Vec<Inline>, MarkdownError> {
     let mut result = InlineBuilder::new();
     for node in nodes {
         match node {
@@ -704,21 +672,10 @@ fn convert_inlines(
                 push_text_with_soft_breaks(result.top(), value, conversion.inline_rules)?
             }
             Node::Break(_) => result.push(Inline::HardBreak),
-            Node::Emphasis(emphasis) => result.push(Inline::Emphasis(convert_inlines(
-                emphasis.children,
-                conversion,
-            )?)),
-            Node::Strong(strong) => result.push(Inline::Strong(convert_inlines(
-                strong.children,
-                conversion,
-            )?)),
-            Node::Delete(delete) => result.push(Inline::Delete(convert_inlines(
-                delete.children,
-                conversion,
-            )?)),
-            Node::InlineCode(code) => {
-                result.push(Inline::Code(conversion.text(code.value, code.position.as_ref())))
-            }
+            Node::Emphasis(emphasis) => result.push(Inline::Emphasis(convert_inlines(emphasis.children, conversion)?)),
+            Node::Strong(strong) => result.push(Inline::Strong(convert_inlines(strong.children, conversion)?)),
+            Node::Delete(delete) => result.push(Inline::Delete(convert_inlines(delete.children, conversion)?)),
+            Node::InlineCode(code) => result.push(Inline::Code(conversion.text(code.value, code.position.as_ref()))),
             Node::Link(link) => {
                 let position = link.position.as_ref();
                 result.push(Inline::Link {
@@ -800,9 +757,7 @@ fn push_extended_image_text(
     inline_rules: &[InlineRule],
 ) -> Result<(), MarkdownError> {
     let source = value.as_ref();
-    let Some((mut start, mut alt_end, mut destination_start, mut destination_end)) =
-        find_extended_image(source)
-    else {
+    let Some((mut start, mut alt_end, mut destination_start, mut destination_end)) = find_extended_image(source) else {
         return split_custom_inlines(result, value, inline_rules);
     };
     let mut offset = 0;
@@ -811,16 +766,11 @@ fn push_extended_image_text(
         let raw_destination_start = destination_start;
         let raw_destination_end = destination_end;
         let raw_destination = &remaining[raw_destination_start..raw_destination_end];
-        let destination_start_offset = offset + raw_destination_start + raw_destination.len()
-            - raw_destination.trim_start().len();
-        let destination_end_offset =
-            offset + raw_destination_start + raw_destination.trim_end().len();
+        let destination_start_offset =
+            offset + raw_destination_start + raw_destination.len() - raw_destination.trim_start().len();
+        let destination_end_offset = offset + raw_destination_start + raw_destination.trim_end().len();
         if start > 0 {
-            result.push(Inline::Text(share_ref_range(
-                &value,
-                offset,
-                offset + start,
-            )));
+            result.push(Inline::Text(share_ref_range(&value, offset, offset + start)));
         }
         result.push(Inline::Image {
             url: share_ref_range(&value, destination_start_offset, destination_end_offset),
@@ -840,11 +790,7 @@ fn push_extended_image_text(
         destination_end = next_destination_end;
     }
     if offset < source.len() {
-        split_custom_inlines(
-            result,
-            share_ref_range(&value, offset, source.len()),
-            inline_rules,
-        )?;
+        split_custom_inlines(result, share_ref_range(&value, offset, source.len()), inline_rules)?;
     }
     Ok(())
 }
@@ -916,7 +862,9 @@ mod tests {
                 match inline {
                     Inline::Text(value) | Inline::Code(value) => found.push(value.clone()),
                     Inline::SoftBreak | Inline::HardBreak => {}
-                    Inline::Emphasis(content) | Inline::Strong(content) | Inline::Delete(content) => inlines(content, found),
+                    Inline::Emphasis(content) | Inline::Strong(content) | Inline::Delete(content) => {
+                        inlines(content, found)
+                    }
                     Inline::Highlight { content, .. } => inlines(content, found),
                     Inline::Link { url, title, content } => {
                         found.push(url.clone());
@@ -946,7 +894,9 @@ mod tests {
                     }
                     Block::ThematicBreak => {}
                     Block::Table { rows, .. } => {
-                        rows.iter().flat_map(|row| &row.cells).for_each(|cell| inlines(cell, found));
+                        rows.iter()
+                            .flat_map(|row| &row.cells)
+                            .for_each(|cell| inlines(cell, found));
                     }
                     Block::FootnoteDefinition { identifier, blocks, .. } => {
                         found.push(identifier.clone());
@@ -984,7 +934,11 @@ mod tests {
 
         let document = Document::parse_shared(source.clone()).expect("fixture should parse");
 
-        assert_eq!(document, parse(AS_WRITTEN), "borrowing changes where text is, not what it is");
+        assert_eq!(
+            document,
+            parse(AS_WRITTEN),
+            "borrowing changes where text is, not what it is"
+        );
         let texts = texts_of(&document.blocks);
         assert!(texts.len() > 20, "{texts:?}");
         let copied: Vec<_> = texts.iter().filter(|text| !lies_in(text, &source)).collect();
@@ -996,7 +950,11 @@ mod tests {
         assert_eq!(place_of("word and more", "word"), Some(0));
         assert_eq!(place_of("```\ncode\n```", "code\n"), Some(4));
         assert_eq!(place_of("`é code`", "code"), Some(4));
-        assert_eq!(place_of("```code\nother\n```", "code"), Some(3), "on the first line, not the second");
+        assert_eq!(
+            place_of("```code\nother\n```", "code"),
+            Some(3),
+            "on the first line, not the second"
+        );
         assert_eq!(place_of("é\n", ""), Some(0));
         assert_eq!(place_of("last line\n", "none"), None);
         assert_eq!(place_of("short", "much longer than it"), None);
@@ -1004,7 +962,8 @@ mod tests {
 
     #[test]
     fn text_that_differs_from_what_is_written_is_a_copy() {
-        let written = "fish &amp; chips \\* here\n\n> quoted over\n> two lines\n\n    indented\n    code\n\n<p>some   html</p>\n";
+        let written =
+            "fish &amp; chips \\* here\n\n> quoted over\n> two lines\n\n    indented\n    code\n\n<p>some   html</p>\n";
         let source = ShareRef::<str>::from(written.to_owned());
 
         let document = Document::parse_shared(source.clone()).expect("fixture should parse");
@@ -1012,7 +971,10 @@ mod tests {
         assert_eq!(document, parse(written));
         let texts = texts_of(&document.blocks);
         for expected in ["fish & chips * here", "quoted over", "indented\ncode", "some html"] {
-            let text = texts.iter().find(|text| &***text == expected).unwrap_or_else(|| panic!("{expected} in {texts:?}"));
+            let text = texts
+                .iter()
+                .find(|text| &***text == expected)
+                .unwrap_or_else(|| panic!("{expected} in {texts:?}"));
             assert!(!lies_in(text, &source), "{expected}");
         }
     }
@@ -1036,14 +998,29 @@ mod tests {
 
     #[test]
     fn a_source_with_custom_syntax_parses_to_the_same_document() {
-        let blocks = [BlockRule::new("note", BlockSyntax::Paired { opening: ":::note", closing: ":::" })];
-        let inlines = [InlineRule::new("tag", InlineSyntax::Paired { opening: "{{", closing: "}}" })];
+        let blocks = [BlockRule::new(
+            "note",
+            BlockSyntax::Paired {
+                opening: ":::note",
+                closing: ":::",
+            },
+        )];
+        let inlines = [InlineRule::new(
+            "tag",
+            InlineSyntax::Paired {
+                opening: "{{",
+                closing: "}}",
+            },
+        )];
         let written = "before {{one}} after\n\n:::note\ninside *the* {{two}} note\n:::\n\nthe *end*\n";
         let source = ShareRef::<str>::from(written.to_owned());
 
         let document = Document::parse_shared_with_rules(source, &blocks, &inlines).expect("fixture should parse");
 
-        assert_eq!(document, Document::parse_with_rules(written, &blocks, &inlines).expect("fixture should parse"));
+        assert_eq!(
+            document,
+            Document::parse_with_rules(written, &blocks, &inlines).expect("fixture should parse")
+        );
     }
 
     fn push_text_storage(value: &ShareRef<str>, output: &mut Vec<(*const u8, usize)>) {
@@ -1055,15 +1032,11 @@ mod tests {
             match inline {
                 Inline::Text(value) | Inline::Code(value) => push_text_storage(value, output),
                 Inline::SoftBreak | Inline::HardBreak => {}
-                Inline::Emphasis(children)
-                | Inline::Strong(children)
-                | Inline::Delete(children) => collect_inline_text_storage(children, output),
+                Inline::Emphasis(children) | Inline::Strong(children) | Inline::Delete(children) => {
+                    collect_inline_text_storage(children, output)
+                }
                 Inline::Highlight { content, .. } => collect_inline_text_storage(content, output),
-                Inline::Link {
-                    url,
-                    title,
-                    content,
-                } => {
+                Inline::Link { url, title, content } => {
                     push_text_storage(url, output);
                     if let Some(title) = title {
                         push_text_storage(title, output);
@@ -1101,11 +1074,7 @@ mod tests {
                         collect_block_text_storage(&item.blocks, output);
                     }
                 }
-                Block::Code {
-                    value,
-                    language,
-                    meta,
-                } => {
+                Block::Code { value, language, meta } => {
                     push_text_storage(value, output);
                     if let Some(language) = language {
                         push_text_storage(language, output);
@@ -1157,8 +1126,7 @@ mod tests {
             panic!("expected a fenced code block")
         };
         let Block::Code {
-            value: cloned_value,
-            ..
+            value: cloned_value, ..
         } = &cloned.blocks[0]
         else {
             panic!("expected a cloned fenced code block")
@@ -1251,13 +1219,12 @@ mod tests {
                 closing: ":::",
             },
         );
-        let duplicate =
-            Document::parse_with_rules(":::alert\nbody\n:::", &[rule.clone(), rule.clone()], &[])
-                .expect_err("duplicate rules must be rejected");
+        let duplicate = Document::parse_with_rules(":::alert\nbody\n:::", &[rule.clone(), rule.clone()], &[])
+            .expect_err("duplicate rules must be rejected");
         assert!(duplicate.message().contains("Duplicate custom block rule"));
 
-        let unclosed = Document::parse_with_rules(":::alert\nbody", &[rule], &[])
-            .expect_err("unclosed blocks must be rejected");
+        let unclosed =
+            Document::parse_with_rules(":::alert\nbody", &[rule], &[]).expect_err("unclosed blocks must be rejected");
         assert!(unclosed.message().contains("Unclosed custom block"));
 
         let unclosed_inline = Document::parse_with_rules(
@@ -1281,9 +1248,9 @@ mod tests {
             .map(|inline| match inline {
                 Inline::Text(value) | Inline::Code(value) => value.to_string(),
                 Inline::SoftBreak | Inline::HardBreak => "\n".to_string(),
-                Inline::Emphasis(children)
-                | Inline::Strong(children)
-                | Inline::Delete(children) => inline_text(children),
+                Inline::Emphasis(children) | Inline::Strong(children) | Inline::Delete(children) => {
+                    inline_text(children)
+                }
                 Inline::Highlight { content, .. } => inline_text(content),
                 Inline::Link { content, .. } => inline_text(content),
                 Inline::Image { alt, .. } => alt.to_string(),
@@ -1295,9 +1262,8 @@ mod tests {
 
     #[test]
     fn parses_headings_and_all_emphasis_forms() {
-        let document = parse(
-            "# H1\n## H2\n### H3\n#### H4\n##### H5\n###### H6\n\n*italic* **bold** ***both*** ~~gone~~",
-        );
+        let document =
+            parse("# H1\n## H2\n### H3\n#### H4\n##### H5\n###### H6\n\n*italic* **bold** ***both*** ~~gone~~");
         for (index, block) in document.blocks[..6].iter().enumerate() {
             assert!(matches!(block, Block::Heading { depth, .. } if *depth == index as u8 + 1));
         }
@@ -1305,16 +1271,8 @@ mod tests {
             panic!("expected paragraph")
         };
         assert!(matches!(&inlines[0], Inline::Emphasis(_)));
-        assert!(
-            inlines
-                .iter()
-                .any(|inline| matches!(inline, Inline::Strong(_)))
-        );
-        assert!(
-            inlines
-                .iter()
-                .any(|inline| matches!(inline, Inline::Delete(_)))
-        );
+        assert!(inlines.iter().any(|inline| matches!(inline, Inline::Strong(_))));
+        assert!(inlines.iter().any(|inline| matches!(inline, Inline::Delete(_))));
         assert!(
             matches!(inlines.iter().find(|inline| inline_text(std::slice::from_ref(inline)) == "both"), Some(Inline::Emphasis(children)) if matches!(children.as_slice(), [Inline::Strong(_)]))
         );
@@ -1323,12 +1281,7 @@ mod tests {
     #[test]
     fn parses_lists_tasks_and_nested_blocks() {
         let document = parse("- plain\n- [x] done\n- [ ] todo\n  1. nested\n  2. second");
-        let Block::List {
-            ordered,
-            start,
-            items,
-        } = &document.blocks[0]
-        else {
+        let Block::List { ordered, start, items } = &document.blocks[0] else {
             panic!("expected list")
         };
         assert!(!ordered);
@@ -1355,12 +1308,18 @@ mod tests {
         let Block::Paragraph(inlines) = &document.blocks[0] else {
             panic!("expected paragraph")
         };
-        assert!(inlines.iter().any(|inline| matches!(inline, Inline::Link { url, title: None, .. } if url.as_ref() == "https://example.com")));
         assert!(inlines.iter().any(
-            |inline| matches!(inline, Inline::Link { title: Some(title), .. } if title.as_ref() == "title")
+            |inline| matches!(inline, Inline::Link { url, title: None, .. } if url.as_ref() == "https://example.com")
         ));
+        assert!(
+            inlines
+                .iter()
+                .any(|inline| matches!(inline, Inline::Link { title: Some(title), .. } if title.as_ref() == "title"))
+        );
         assert!(inlines.iter().any(|inline| matches!(inline, Inline::Image { url, title: Some(title), alt } if url.as_ref() == "image.jpg" && title.as_ref() == "caption" && alt.as_ref() == "alt")));
-        assert!(inlines.iter().any(|inline| matches!(inline, Inline::FootnoteReference { identifier, .. } if identifier.as_ref() == "one")));
+        assert!(inlines.iter().any(
+            |inline| matches!(inline, Inline::FootnoteReference { identifier, .. } if identifier.as_ref() == "one")
+        ));
         assert!(
             matches!(&document.blocks[1], Block::FootnoteDefinition { identifier, .. } if identifier.as_ref() == "one")
         );
@@ -1372,7 +1331,12 @@ mod tests {
         let document = parse(
             "See [`Instant`] and [the other][o] and [Again][o].\n\n[`Instant`]: https://x.test/Instant\n[o]: https://x.test/o \"Title\"\n",
         );
-        assert_eq!(document.blocks.len(), 1, "the definitions are not blocks: {:?}", document.blocks);
+        assert_eq!(
+            document.blocks.len(),
+            1,
+            "the definitions are not blocks: {:?}",
+            document.blocks
+        );
         let Block::Paragraph(inlines) = &document.blocks[0] else {
             panic!("expected paragraph")
         };
@@ -1383,11 +1347,21 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(links, [("https://x.test/Instant", None), ("https://x.test/o", Some("Title")), ("https://x.test/o", Some("Title"))]);
+        assert_eq!(
+            links,
+            [
+                ("https://x.test/Instant", None),
+                ("https://x.test/o", Some("Title")),
+                ("https://x.test/o", Some("Title"))
+            ]
+        );
         let Inline::Link { content, .. } = &inlines[1] else {
             panic!("expected the link after the first words: {inlines:?}")
         };
-        assert!(matches!(content.as_slice(), [Inline::Code(code)] if code.as_ref() == "Instant"), "its words are what it said: {content:?}");
+        assert!(
+            matches!(content.as_slice(), [Inline::Code(code)] if code.as_ref() == "Instant"),
+            "its words are what it said: {content:?}"
+        );
     }
 
     #[test]
@@ -1403,23 +1377,38 @@ mod tests {
     }
 
     #[test]
-    fn a_definition_in_a_list_or_a_quote_is_found_by_a_link_outside_it_and_words_in_brackets_that_name_none_stay_words() {
-        let document = parse("> [far]: https://x.test/far\n\nGo [far] or [near] or [never].\n\n- [near]: https://x.test/near");
+    fn a_definition_in_a_list_or_a_quote_is_found_by_a_link_outside_it_and_words_in_brackets_that_name_none_stay_words()
+    {
+        let document =
+            parse("> [far]: https://x.test/far\n\nGo [far] or [near] or [never].\n\n- [near]: https://x.test/near");
         let paragraph = document.blocks.iter().find_map(|block| match block {
             Block::Paragraph(inlines) => Some(inlines),
             _ => None,
         });
         let inlines = paragraph.expect("a paragraph");
-        let urls: Vec<&str> = inlines.iter().filter_map(|inline| match inline {
-            Inline::Link { url, .. } => Some(url.as_ref()),
-            _ => None,
-        }).collect();
-        assert_eq!(urls, ["https://x.test/far", "https://x.test/near"], "definitions are for the whole document");
-        let text: String = inlines.iter().filter_map(|inline| match inline {
-            Inline::Text(text) => Some(text.as_ref()),
-            _ => None,
-        }).collect();
-        assert!(text.contains("[never]"), "brackets that name nothing are words: {text:?}");
+        let urls: Vec<&str> = inlines
+            .iter()
+            .filter_map(|inline| match inline {
+                Inline::Link { url, .. } => Some(url.as_ref()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            urls,
+            ["https://x.test/far", "https://x.test/near"],
+            "definitions are for the whole document"
+        );
+        let text: String = inlines
+            .iter()
+            .filter_map(|inline| match inline {
+                Inline::Text(text) => Some(text.as_ref()),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            text.contains("[never]"),
+            "brackets that name nothing are words: {text:?}"
+        );
     }
 
     #[test]
@@ -1453,52 +1442,37 @@ mod tests {
         assert!(
             matches!(&document.blocks[5], Block::Paragraph(inlines) if inlines.iter().any(|inline| matches!(inline, Inline::HardBreak)) && inlines.iter().any(|inline| matches!(inline, Inline::SoftBreak)))
         );
-        assert!(
-            matches!(&document.blocks[6], Block::Paragraph(inlines) if inline_text(inlines) == "*literal*")
-        );
+        assert!(matches!(&document.blocks[6], Block::Paragraph(inlines) if inline_text(inlines) == "*literal*"));
     }
 
     #[test]
     fn parses_table_alignment_and_inline_cell_content() {
-        let document = parse(
-            "| Left | Center | Right | None |\n|:-----|:------:|------:|------|\n| *a* | **b** | `c` | d |",
-        );
+        let document =
+            parse("| Left | Center | Right | None |\n|:-----|:------:|------:|------|\n| *a* | **b** | `c` | d |");
         let Block::Table { alignments, rows } = &document.blocks[0] else {
             panic!("expected table")
         };
         assert_eq!(
             alignments,
-            &[
-                Alignment::Left,
-                Alignment::Center,
-                Alignment::Right,
-                Alignment::None
-            ]
+            &[Alignment::Left, Alignment::Center, Alignment::Right, Alignment::None]
         );
         assert_eq!(rows.len(), 2);
         assert!(matches!(rows[1].cells[0].as_slice(), [Inline::Emphasis(_)]));
         assert!(matches!(rows[1].cells[1].as_slice(), [Inline::Strong(_)]));
-        assert!(
-            matches!(rows[1].cells[2].as_slice(), [Inline::Code(value)] if value.as_ref() == "c")
-        );
+        assert!(matches!(rows[1].cells[2].as_slice(), [Inline::Code(value)] if value.as_ref() == "c"));
     }
 
     #[test]
     fn rejects_raw_html_without_silently_dropping_it() {
-        let error = Document::parse("<script>alert('no')</script>")
-            .expect_err("raw HTML is intentionally unsupported");
+        let error = Document::parse("<script>alert('no')</script>").expect_err("raw HTML is intentionally unsupported");
         assert!(error.to_string().contains("HTML"));
     }
 
     #[test]
     fn preparing_source_without_custom_blocks_borrows_the_shared_source() {
         let source = ShareRef::from_static("plain Markdown");
-        let prepared =
-            prepare_source(&source, Some(&source), &[], &[]).expect("plain source should prepare");
+        let prepared = prepare_source(&source, Some(&source), &[], &[]).expect("plain source should prepare");
 
-        assert!(matches!(
-            prepared.source,
-            std::borrow::Cow::Borrowed("plain Markdown")
-        ));
+        assert!(matches!(prepared.source, std::borrow::Cow::Borrowed("plain Markdown")));
     }
 }

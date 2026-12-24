@@ -64,11 +64,7 @@ pub(crate) fn finish_overscroll_recovery(ctrl: &ScrollState, offset: Vec2d) {
 /// frame is applied.
 #[cfg(not(target_arch = "wasm32"))]
 #[inline]
-pub(crate) fn scroll_frame_dropped(
-    _ctrl: &ScrollState,
-    _is_direct_manipulation: bool,
-    _phase: TouchPhase,
-) -> bool {
+pub(crate) fn scroll_frame_dropped(_ctrl: &ScrollState, _is_direct_manipulation: bool, _phase: TouchPhase) -> bool {
     false
 }
 
@@ -82,12 +78,9 @@ pub(crate) fn scroll_frame_dropped(
 /// at once.
 #[cfg(target_arch = "wasm32")]
 #[inline]
-pub(crate) fn scroll_frame_dropped(
-    ctrl: &ScrollState,
-    is_direct_manipulation: bool,
-    phase: TouchPhase,
-) -> bool {
-    ctrl.overscroll.web_recovery_end
+pub(crate) fn scroll_frame_dropped(ctrl: &ScrollState, is_direct_manipulation: bool, phase: TouchPhase) -> bool {
+    ctrl.overscroll
+        .web_recovery_end
         .drops_frame(is_direct_manipulation, phase)
 }
 

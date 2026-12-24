@@ -28,17 +28,17 @@ use objc2::runtime::{Bool, ProtocolObject};
 use objc2::{AnyThread, DefinedClass, MainThreadMarker, define_class, msg_send};
 use objc2_foundation::{NSArray, NSBundle, NSError, NSObject, NSObjectProtocol, NSSet, NSString};
 use objc2_user_notifications::{
-    UNAuthorizationOptions, UNAuthorizationStatus, UNMutableNotificationContent, UNNotification,
-    UNNotificationAction, UNNotificationActionOptions, UNNotificationCategory,
-    UNNotificationCategoryOptions, UNNotificationPresentationOptions, UNNotificationRequest,
-    UNNotificationResponse, UNNotificationSettings, UNNotificationSound, UNNotificationTrigger,
-    UNTimeIntervalNotificationTrigger, UNUserNotificationCenter, UNUserNotificationCenterDelegate,
+    UNAuthorizationOptions, UNAuthorizationStatus, UNMutableNotificationContent, UNNotification, UNNotificationAction,
+    UNNotificationActionOptions, UNNotificationCategory, UNNotificationCategoryOptions,
+    UNNotificationPresentationOptions, UNNotificationRequest, UNNotificationResponse, UNNotificationSettings,
+    UNNotificationSound, UNNotificationTrigger, UNTimeIntervalNotificationTrigger, UNUserNotificationCenter,
+    UNUserNotificationCenterDelegate,
 };
 
 use super::Backend;
 use crate::{
-    Notification, NotificationAction, NotificationActionId, NotificationError, NotificationEvent,
-    NotificationHandler, NotificationId, Permission, PermissionCallback,
+    Notification, NotificationAction, NotificationActionId, NotificationError, NotificationEvent, NotificationHandler,
+    NotificationId, Permission, PermissionCallback,
 };
 
 /// The system refuses triggers shorter than this.
@@ -129,7 +129,9 @@ struct AppleBackend {
 
 /// Connects to the center, provided the process is inside an app bundle.
 pub(super) fn create(handler: NotificationHandler) -> Result<Box<dyn Backend>, NotificationError> {
-    let has_bundle = NSBundle::mainBundle().bundleIdentifier().is_some_and(|id| id.length() > 0);
+    let has_bundle = NSBundle::mainBundle()
+        .bundleIdentifier()
+        .is_some_and(|id| id.length() > 0);
     if !has_bundle {
         return Err(NotificationError::Platform(
             "notifications need an app bundle: run the application from a .app (or an iOS app), not a bare executable"
@@ -139,7 +141,11 @@ pub(super) fn create(handler: NotificationHandler) -> Result<Box<dyn Backend>, N
     let center = UNUserNotificationCenter::currentNotificationCenter();
     let delegate = Delegate::new(handler);
     center.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
-    Ok(Box::new(AppleBackend { center, delegate, categories: Mutex::new(Vec::new()) }))
+    Ok(Box::new(AppleBackend {
+        center,
+        delegate,
+        categories: Mutex::new(Vec::new()),
+    }))
 }
 
 impl Drop for AppleBackend {
@@ -218,7 +224,8 @@ impl Backend for AppleBackend {
         let block = RcBlock::new(move |error: *mut NSError| {
             let _ = sender.try_send(error_result(error));
         });
-        self.center.addNotificationRequest_withCompletionHandler(&request, Some(&block));
+        self.center
+            .addNotificationRequest_withCompletionHandler(&request, Some(&block));
         match receiver.recv_timeout(ACCEPT_TIMEOUT) {
             Ok(result) => result,
             Err(_) => Ok(()),
@@ -227,7 +234,8 @@ impl Backend for AppleBackend {
 
     fn close(&self, id: NotificationId) -> Result<(), NotificationError> {
         let identifiers = NSArray::from_retained_slice(&[NSString::from_str(&id.0.to_string())]);
-        self.center.removePendingNotificationRequestsWithIdentifiers(&identifiers);
+        self.center
+            .removePendingNotificationRequestsWithIdentifiers(&identifiers);
         self.center.removeDeliveredNotificationsWithIdentifiers(&identifiers);
         Ok(())
     }
@@ -246,7 +254,14 @@ impl Backend for AppleBackend {
     fn request_permission(&self, done: PermissionCallback) {
         let done = Mutex::new(Some(done));
         let block = RcBlock::new(move |granted: Bool, _error: *mut NSError| {
-            take_and_call(&done, if granted.as_bool() { Permission::Granted } else { Permission::Denied });
+            take_and_call(
+                &done,
+                if granted.as_bool() {
+                    Permission::Granted
+                } else {
+                    Permission::Denied
+                },
+            );
         });
         self.center.requestAuthorizationWithOptions_completionHandler(
             UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound | UNAuthorizationOptions::Badge,
@@ -293,9 +308,9 @@ fn error_result(error: *mut NSError) -> Result<(), NotificationError> {
 fn map_status(status: UNAuthorizationStatus) -> Permission {
     match status {
         UNAuthorizationStatus::NotDetermined => Permission::NotDetermined,
-        UNAuthorizationStatus::Authorized
-        | UNAuthorizationStatus::Provisional
-        | UNAuthorizationStatus::Ephemeral => Permission::Granted,
+        UNAuthorizationStatus::Authorized | UNAuthorizationStatus::Provisional | UNAuthorizationStatus::Ephemeral => {
+            Permission::Granted
+        }
         _ => Permission::Denied,
     }
 }
@@ -332,7 +347,10 @@ fn response_event(action: &str, id: u64, default: &str, dismiss: &str) -> Option
         Some(NotificationEvent::Dismissed(notification))
     } else {
         let action = parse_id(action).and_then(|value| u32::try_from(value).ok())?;
-        Some(NotificationEvent::Action { notification, action: NotificationActionId(action) })
+        Some(NotificationEvent::Action {
+            notification,
+            action: NotificationActionId(action),
+        })
     }
 }
 
@@ -418,7 +436,10 @@ mod tests {
 
     #[test]
     fn authorization_status_maps_to_permission() {
-        assert_eq!(map_status(UNAuthorizationStatus::NotDetermined), Permission::NotDetermined);
+        assert_eq!(
+            map_status(UNAuthorizationStatus::NotDetermined),
+            Permission::NotDetermined
+        );
         assert_eq!(map_status(UNAuthorizationStatus::Denied), Permission::Denied);
         assert_eq!(map_status(UNAuthorizationStatus::Authorized), Permission::Granted);
         assert_eq!(map_status(UNAuthorizationStatus::Provisional), Permission::Granted);

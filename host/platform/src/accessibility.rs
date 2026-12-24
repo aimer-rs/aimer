@@ -32,7 +32,9 @@ impl ActionQueue {
 
     /// Creates an empty queue.
     pub const fn new() -> Self {
-        Self { requests: Mutex::new(VecDeque::new()) }
+        Self {
+            requests: Mutex::new(VecDeque::new()),
+        }
     }
 
     /// Queues `request` for the window identified by `window`, returning whether
@@ -208,9 +210,7 @@ pub fn ios_traits(role: aimer_accessibility::Role) -> &'static [IosTrait] {
     use aimer_accessibility::Role;
 
     match role {
-        Role::Button | Role::Checkbox | Role::Radio | Role::Switch | Role::Tab | Role::MenuItem => {
-            &[IosTrait::Button]
-        }
+        Role::Button | Role::Checkbox | Role::Radio | Role::Switch | Role::Tab | Role::MenuItem => &[IosTrait::Button],
         Role::Link => &[IosTrait::Link],
         Role::Image => &[IosTrait::Image],
         Role::Heading => &[IosTrait::Header],
@@ -282,11 +282,20 @@ mod tests {
 
     #[test]
     fn roles_map_to_their_appkit_names() {
-        assert_eq!(apple_role(Role::Button), AppleRole { role: "AXButton", subrole: None });
+        assert_eq!(
+            apple_role(Role::Button),
+            AppleRole {
+                role: "AXButton",
+                subrole: None
+            }
+        );
         assert_eq!(apple_role(Role::Text).role, "AXStaticText");
         assert_eq!(
             apple_role(Role::Switch),
-            AppleRole { role: "AXCheckBox", subrole: Some("AXSwitch") }
+            AppleRole {
+                role: "AXCheckBox",
+                subrole: Some("AXSwitch")
+            }
         );
         assert_eq!(apple_role(Role::Generic).role, "AXGroup");
     }

@@ -251,10 +251,7 @@ where
     }
 
     /// Replaces rows atomically and preserves selection for keys that remain.
-    pub fn set_rows(
-        &mut self,
-        rows: impl IntoIterator<Item = TableRow<K, R>>,
-    ) -> Result<(), TableError<K>> {
+    pub fn set_rows(&mut self, rows: impl IntoIterator<Item = TableRow<K, R>>) -> Result<(), TableError<K>> {
         let rows: Vec<_> = rows.into_iter().collect();
         let mut keys = HashSet::with_capacity(rows.len());
         for row in &rows {
@@ -347,12 +344,10 @@ where
         let mut view = Vec::with_capacity(self.rows.len());
         for (index, row) in self.rows.iter().enumerate() {
             let matches = query.is_empty()
-                || self.columns.iter().any(|column| {
-                    column
-                        .render(&row.value)
-                        .to_ascii_lowercase()
-                        .contains(&query)
-                });
+                || self
+                    .columns
+                    .iter()
+                    .any(|column| column.render(&row.value).to_ascii_lowercase().contains(&query));
             if matches {
                 view.push(index);
             }
@@ -386,10 +381,7 @@ where
     ///
     /// Call [`DataTable::refresh`] after changing rows, sorting, or filtering.
     pub fn visible_keys(&self) -> Vec<K> {
-        self.view
-            .iter()
-            .map(|index| self.rows[*index].key.clone())
-            .collect()
+        self.view.iter().map(|index| self.rows[*index].key.clone()).collect()
     }
 
     /// Returns cached source indices in filtered/sorted view order.

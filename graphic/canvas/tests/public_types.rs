@@ -9,7 +9,10 @@ use aimer_cupid::draw_cmd::{DrawCommand, RenderTree};
 #[test]
 fn the_types_the_canvas_draws_with_are_exported_and_are_the_renderers_own() {
     assert_eq!(TypeId::of::<Rect>(), TypeId::of::<aimer_cupid::utilities::Rect>());
-    assert_eq!(TypeId::of::<RenderColor>(), TypeId::of::<aimer_cupid::utilities::Color>());
+    assert_eq!(
+        TypeId::of::<RenderColor>(),
+        TypeId::of::<aimer_cupid::utilities::Color>()
+    );
     assert_eq!(TypeId::of::<Mat3>(), TypeId::of::<aimer_cupid::utilities::Mat3>());
 }
 

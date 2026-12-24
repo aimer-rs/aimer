@@ -151,11 +151,7 @@ impl Magnification {
     /// one still permits independently enabled bulge and edge refraction.
     #[inline]
     pub fn zoom(mut self, zoom: f32) -> Self {
-        self.zoom = if zoom.is_finite() {
-            zoom.clamp(1.0, 8.0)
-        } else {
-            1.5
-        };
+        self.zoom = if zoom.is_finite() { zoom.clamp(1.0, 8.0) } else { 1.5 };
         self
     }
 
@@ -194,16 +190,14 @@ impl Decoration for Magnification {
         if size.width <= 0.0 || size.height <= 0.0 || !active {
             return;
         }
-        let mut request =
-            MaterialDrawRequest::from_layout(MaterialKind::Magnification, origin, size);
+        let mut request = MaterialDrawRequest::from_layout(MaterialKind::Magnification, origin, size);
         request.magnification = self.zoom;
         request.bevel_radius = self.thickness;
         request.magnification_style = self.style;
         request.bulge_strength = self.bulge;
         request.bulge_radius = self.bulge_radius;
         request.bevel_width = self.bevel_width;
-        request.corner_radii =
-            declared_corner_radii(canvas, MaterialDrawRequest::MAX_CORNER_RADIUS);
+        request.corner_radii = declared_corner_radii(canvas, MaterialDrawRequest::MAX_CORNER_RADIUS);
         request.blur_radius = 0.0;
         request.tint = [0.0; 4];
         request.opacity = 1.0;

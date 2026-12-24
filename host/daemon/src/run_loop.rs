@@ -15,9 +15,7 @@ mod imp {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use objc2::MainThreadMarker;
-    use objc2_app_kit::{
-        NSApplication, NSApplicationActivationPolicy, NSEvent, NSEventModifierFlags, NSEventType,
-    };
+    use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSEvent, NSEventModifierFlags, NSEventType};
     use objc2_foundation::NSPoint;
 
     use super::{DaemonError, Shared};
@@ -26,11 +24,7 @@ mod imp {
         /// The main dispatch queue (`dispatch_get_main_queue()` is a macro over
         /// this symbol).
         static _dispatch_main_q: c_void;
-        fn dispatch_async_f(
-            queue: *const c_void,
-            context: *mut c_void,
-            work: extern "C" fn(*mut c_void),
-        );
+        fn dispatch_async_f(queue: *const c_void, context: *mut c_void, work: extern "C" fn(*mut c_void));
     }
 
     /// Whether the system event loop is (about to be) running under
@@ -40,7 +34,11 @@ mod imp {
     pub(crate) fn prepare(show_in_dock: bool, has_tray: bool) -> Result<(), DaemonError> {
         let Some(mtm) = MainThreadMarker::new() else {
             // The status bar may only be touched from the main thread.
-            return if has_tray { Err(DaemonError::NotMainThread) } else { Ok(()) };
+            return if has_tray {
+                Err(DaemonError::NotMainThread)
+            } else {
+                Ok(())
+            };
         };
         let policy = if show_in_dock {
             NSApplicationActivationPolicy::Regular
@@ -86,17 +84,18 @@ mod imp {
         app.stop(None);
         // `stop:` only takes effect once the loop handles another event, and a
         // loop with nothing to do would sleep through it.
-        let wake = NSEvent::otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2(
-            NSEventType::ApplicationDefined,
-            NSPoint::new(0.0, 0.0),
-            NSEventModifierFlags::empty(),
-            0.0,
-            0,
-            None,
-            0,
-            0,
-            0,
-        );
+        let wake =
+            NSEvent::otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2(
+                NSEventType::ApplicationDefined,
+                NSPoint::new(0.0, 0.0),
+                NSEventModifierFlags::empty(),
+                0.0,
+                0,
+                None,
+                0,
+                0,
+                0,
+            );
         if let Some(wake) = wake {
             app.postEvent_atStart(&wake, true);
         }

@@ -20,127 +20,42 @@ use arborium::advanced::Span;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CaptureSpan {
     // --- Code ---
-    Keyword {
-        start: u32,
-        end: u32,
-    },
-    Function {
-        start: u32,
-        end: u32,
-    },
-    String {
-        start: u32,
-        end: u32,
-    },
-    Comment {
-        start: u32,
-        end: u32,
-    },
-    Type {
-        start: u32,
-        end: u32,
-    },
-    Variable {
-        start: u32,
-        end: u32,
-    },
-    Constant {
-        start: u32,
-        end: u32,
-    },
-    Number {
-        start: u32,
-        end: u32,
-    },
-    Operator {
-        start: u32,
-        end: u32,
-    },
-    Punctuation {
-        start: u32,
-        end: u32,
-    },
-    Property {
-        start: u32,
-        end: u32,
-    },
-    Attribute {
-        start: u32,
-        end: u32,
-    },
-    Tag {
-        start: u32,
-        end: u32,
-    },
-    Macro {
-        start: u32,
-        end: u32,
-    },
-    Label {
-        start: u32,
-        end: u32,
-    },
-    Namespace {
-        start: u32,
-        end: u32,
-    },
-    Constructor {
-        start: u32,
-        end: u32,
-    },
+    Keyword { start: u32, end: u32 },
+    Function { start: u32, end: u32 },
+    String { start: u32, end: u32 },
+    Comment { start: u32, end: u32 },
+    Type { start: u32, end: u32 },
+    Variable { start: u32, end: u32 },
+    Constant { start: u32, end: u32 },
+    Number { start: u32, end: u32 },
+    Operator { start: u32, end: u32 },
+    Punctuation { start: u32, end: u32 },
+    Property { start: u32, end: u32 },
+    Attribute { start: u32, end: u32 },
+    Tag { start: u32, end: u32 },
+    Macro { start: u32, end: u32 },
+    Label { start: u32, end: u32 },
+    Namespace { start: u32, end: u32 },
+    Constructor { start: u32, end: u32 },
 
     // --- Markup (Markdown, AsciiDoc, etc.) ---
-    Title {
-        start: u32,
-        end: u32,
-    },
-    Strong {
-        start: u32,
-        end: u32,
-    },
-    Emphasis {
-        start: u32,
-        end: u32,
-    },
-    Link {
-        start: u32,
-        end: u32,
-    },
-    Literal {
-        start: u32,
-        end: u32,
-    },
-    Strikethrough {
-        start: u32,
-        end: u32,
-    },
+    Title { start: u32, end: u32 },
+    Strong { start: u32, end: u32 },
+    Emphasis { start: u32, end: u32 },
+    Link { start: u32, end: u32 },
+    Literal { start: u32, end: u32 },
+    Strikethrough { start: u32, end: u32 },
 
     // --- Diff ---
-    DiffAdd {
-        start: u32,
-        end: u32,
-    },
-    DiffDelete {
-        start: u32,
-        end: u32,
-    },
+    DiffAdd { start: u32, end: u32 },
+    DiffDelete { start: u32, end: u32 },
 
     // --- Special ---
-    Embedded {
-        start: u32,
-        end: u32,
-    },
-    Error {
-        start: u32,
-        end: u32,
-    },
+    Embedded { start: u32, end: u32 },
+    Error { start: u32, end: u32 },
 
     // --- Fallback for anything not covered above ---
-    Other {
-        start: u32,
-        end: u32,
-        capture: String,
-    },
+    Other { start: u32, end: u32, capture: String },
 }
 
 impl CaptureSpan {
@@ -206,9 +121,7 @@ impl CaptureSpan {
         };
 
         match base {
-            "keyword" | "kw" | "include" | "conditional" | "repeat" => {
-                CaptureSpan::Keyword { start, end }
-            }
+            "keyword" | "kw" | "include" | "conditional" | "repeat" => CaptureSpan::Keyword { start, end },
             "function" | "method" => CaptureSpan::Function { start, end },
             "string" | "character" => CaptureSpan::String { start, end },
             "comment" => CaptureSpan::Comment { start, end },

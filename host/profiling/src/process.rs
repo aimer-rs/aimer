@@ -74,10 +74,7 @@ fn resident_bytes() -> Option<u64> {
     use std::io::Read;
 
     let mut buffer = [0u8; 128];
-    let read = std::fs::File::open("/proc/self/statm")
-        .ok()?
-        .read(&mut buffer)
-        .ok()?;
+    let read = std::fs::File::open("/proc/self/statm").ok()?.read(&mut buffer).ok()?;
     let pages: u64 = std::str::from_utf8(&buffer[..read])
         .ok()?
         .split_ascii_whitespace()
@@ -93,9 +90,7 @@ fn resident_bytes() -> Option<u64> {
 /// The working set, which is the Windows name for resident memory.
 #[cfg(windows)]
 fn resident_bytes() -> Option<u64> {
-    use windows_sys::Win32::System::ProcessStatus::{
-        K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS,
-    };
+    use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
     use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
     let mut counters = std::mem::MaybeUninit::<PROCESS_MEMORY_COUNTERS>::zeroed();
@@ -114,12 +109,7 @@ fn resident_bytes() -> Option<u64> {
     Some(unsafe { counters.assume_init() }.WorkingSetSize as u64)
 }
 
-#[cfg(not(any(
-    target_vendor = "apple",
-    target_os = "linux",
-    target_os = "android",
-    windows
-)))]
+#[cfg(not(any(target_vendor = "apple", target_os = "linux", target_os = "android", windows)))]
 fn resident_bytes() -> Option<u64> {
     None
 }
@@ -160,24 +150,13 @@ fn cpu_time() -> Option<Duration> {
     let (mut created, mut exited, mut kernel, mut user) = (zero, zero, zero, zero);
     // SAFETY: all four out-pointers refer to live `FILETIME`s, and the
     // pseudo-handle from `GetCurrentProcess` is always valid.
-    let ok = unsafe {
-        GetProcessTimes(
-            GetCurrentProcess(),
-            &mut created,
-            &mut exited,
-            &mut kernel,
-            &mut user,
-        )
-    };
+    let ok = unsafe { GetProcessTimes(GetCurrentProcess(), &mut created, &mut exited, &mut kernel, &mut user) };
     if ok == 0 {
         return None;
     }
     let ticks = |time: FILETIME| (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime);
     let total = ticks(kernel).checked_add(ticks(user))?;
-    Some(Duration::new(
-        total / 10_000_000,
-        ((total % 10_000_000) * 100) as u32,
-    ))
+    Some(Duration::new(total / 10_000_000, ((total % 10_000_000) * 100) as u32))
 }
 
 #[cfg(not(any(unix, windows)))]

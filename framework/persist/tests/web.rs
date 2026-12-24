@@ -11,8 +11,8 @@ use std::cell::Cell;
 use std::time::Duration;
 
 use aimer_persist::{
-    AppStorage, Document, FlushOutcome, Persisted, Preferences, StorageLocation,
-    flush_all_blocking, has_unsaved_changes, impl_storage_value,
+    AppStorage, Document, FlushOutcome, Persisted, Preferences, StorageLocation, flush_all_blocking,
+    has_unsaved_changes, impl_storage_value,
 };
 use aimer_venus::{FrameBudget, Lifecycle, Venus, notify_lifecycle};
 use js_sys::{Function, Promise};
@@ -39,7 +39,9 @@ fn app_id(test: &str) -> String {
 async fn tick() {
     let promise = Promise::new(&mut |resolve: Function, _| {
         let schedule = Function::new_with_args("resolve", "setTimeout(resolve, 1)");
-        schedule.call1(&wasm_bindgen::JsValue::NULL, &resolve).expect("setTimeout");
+        schedule
+            .call1(&wasm_bindgen::JsValue::NULL, &resolve)
+            .expect("setTimeout");
     });
     JsFuture::from(promise).await.expect("timer");
 }
@@ -57,7 +59,11 @@ async fn locations_are_backed_by_the_right_stores() {
     let app = AppStorage::new(&app_id("locations")).expect("app storage");
 
     app.data().write("ns", "k", b"data").await.expect("data");
-    app.cache().expect("cache").write("ns", "k", b"cache").await.expect("cache");
+    app.cache()
+        .expect("cache")
+        .write("ns", "k", b"cache")
+        .await
+        .expect("cache");
     app.temp().expect("temp").write("ns", "k", b"temp").await.expect("temp");
 
     assert_eq!(app.data().read("ns", "k").await.expect("read"), Some(b"data".to_vec()));
@@ -66,7 +72,11 @@ async fn locations_are_backed_by_the_right_stores() {
         Some(b"cache".to_vec())
     );
     assert_eq!(
-        app.at(StorageLocation::Roaming).expect("roaming").read("ns", "k").await.expect("read"),
+        app.at(StorageLocation::Roaming)
+            .expect("roaming")
+            .read("ns", "k")
+            .await
+            .expect("read"),
         Some(b"data".to_vec()),
         "there is no roaming store on the web, so it is the data store"
     );
@@ -77,12 +87,25 @@ async fn data_and_cache_persist_but_temp_is_only_memory() {
     let id = app_id("persistence");
     let first = AppStorage::new(&id).expect("app storage");
     first.data().write("ns", "k", b"data").await.expect("data");
-    first.cache().expect("cache").write("ns", "k", b"cache").await.expect("cache");
-    first.temp().expect("temp").write("ns", "k", b"temp").await.expect("temp");
+    first
+        .cache()
+        .expect("cache")
+        .write("ns", "k", b"cache")
+        .await
+        .expect("cache");
+    first
+        .temp()
+        .expect("temp")
+        .write("ns", "k", b"temp")
+        .await
+        .expect("temp");
     drop(first);
 
     let second = AppStorage::new(&id).expect("app storage again");
-    assert_eq!(second.data().read("ns", "k").await.expect("read"), Some(b"data".to_vec()));
+    assert_eq!(
+        second.data().read("ns", "k").await.expect("read"),
+        Some(b"data".to_vec())
+    );
     assert_eq!(
         second.cache().expect("cache").read("ns", "k").await.expect("read"),
         Some(b"cache".to_vec())
@@ -138,7 +161,9 @@ async fn a_document_round_trips_and_migrates_in_the_browser() {
         .migrate(1, 2, |old| Ok(old.to_vec()));
     assert_eq!(
         v2.load().await.expect("load"),
-        Some(Notes { titles: vec!["a".to_owned(), "b".to_owned()] })
+        Some(Notes {
+            titles: vec!["a".to_owned(), "b".to_owned()]
+        })
     );
 
     // And a newer app's data is refused, here as everywhere.
@@ -255,8 +280,5 @@ async fn flush_works_without_a_runtime_by_saving_inline() {
 
     assert!(!prefs.has_unsaved_changes());
     let reopened = AppStorage::new(&id).expect("app storage again");
-    assert_eq!(
-        reopened.preferences().await.expect("load").get::<u8>("a"),
-        Ok(Some(1))
-    );
+    assert_eq!(reopened.preferences().await.expect("load").get::<u8>("a"), Ok(Some(1)));
 }

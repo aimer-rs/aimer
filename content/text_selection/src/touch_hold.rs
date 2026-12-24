@@ -166,14 +166,7 @@ impl TouchHoldGate {
     /// [`Self::poll_stationary`], keeping the application idle outside the
     /// finite hold interval.
     #[inline]
-    pub fn press(
-        &self,
-        pointer: PointerKey,
-        offset: usize,
-        at: Vec2d,
-        origin: Vec2d,
-        now: AnimInstant,
-    ) {
+    pub fn press(&self, pointer: PointerKey, offset: usize, at: Vec2d, origin: Vec2d, now: AnimInstant) {
         self.promoted.set(None);
         self.pending.set(Some(PendingTouch {
             pointer,
@@ -417,10 +410,7 @@ pub fn press_touch(
 /// must not disagree because the window is on a retina display.
 #[inline]
 pub fn frame_origin(abs_x: f32, abs_y: f32) -> Vec2d {
-    Vec2d {
-        x: abs_x,
-        y: abs_y,
-    }
+    Vec2d { x: abs_x, y: abs_y }
 }
 
 /// Opens the selection a completed hold earned, with the word under the finger
@@ -429,12 +419,7 @@ pub fn frame_origin(abs_x: f32, abs_y: f32) -> Vec2d {
 /// The gesture stays open and owned by `pointer`, so the finger can go on to
 /// extend the selection into the next participant. A light haptic confirms the
 /// single transition from waiting to active selection.
-pub fn enter_hold(
-    session: &Rc<SelectionSession>,
-    slot: &Rc<SelectionSlot>,
-    offset: usize,
-    pointer: PointerKey,
-) {
+pub fn enter_hold(session: &Rc<SelectionSession>, slot: &Rc<SelectionSlot>, offset: usize, pointer: PointerKey) {
     let word = word_range_at(&slot.text(), offset);
     session.begin_range(
         SelectionPoint::new(Rc::clone(slot), word.start),
@@ -497,10 +482,7 @@ mod tests {
         let now = AnimInstant::now();
         gate.press(pointer(0), 3, at(10.0, 10.0), at(0.0, 0.0), now);
 
-        assert_eq!(
-            gate.poll(pointer(0), at(10.0, 10.0), now),
-            TouchHold::Waiting
-        );
+        assert_eq!(gate.poll(pointer(0), at(10.0, 10.0), now), TouchHold::Waiting);
     }
 
     #[test]
@@ -523,14 +505,8 @@ mod tests {
         gate.press(pointer(0), 3, at(10.0, 10.0), at(0.0, 0.0), now);
         let later = now + TOUCH_SELECTION_HOLD;
 
-        assert_eq!(
-            gate.poll(pointer(0), at(10.0, 10.0), later),
-            TouchHold::Entered(3)
-        );
-        assert_eq!(
-            gate.poll(pointer(0), at(10.0, 10.0), later),
-            TouchHold::Idle
-        );
+        assert_eq!(gate.poll(pointer(0), at(10.0, 10.0), later), TouchHold::Entered(3));
+        assert_eq!(gate.poll(pointer(0), at(10.0, 10.0), later), TouchHold::Idle);
     }
 
     #[test]
@@ -590,10 +566,7 @@ mod tests {
     #[test]
     fn the_hold_thresholds_are_the_shared_recognizers() {
         assert_eq!(TOUCH_SELECTION_HOLD, aimer_gesture::LONG_PRESS_DURATION);
-        assert_eq!(
-            TOUCH_SELECTION_SLOP,
-            aimer_gesture::tap_slop(PointerSource::Touch)
-        );
+        assert_eq!(TOUCH_SELECTION_SLOP, aimer_gesture::tap_slop(PointerSource::Touch));
     }
 
     #[test]

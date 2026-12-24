@@ -109,10 +109,7 @@ impl Mat3 {
     /// Transform a 2D point by this matrix.
     pub const fn transform_point(&self, x: f32, y: f32) -> (f32, f32) {
         let c = &self.cols;
-        (
-            c[0][0] * x + c[1][0] * y + c[2][0],
-            c[0][1] * x + c[1][1] * y + c[2][1],
-        )
+        (c[0][0] * x + c[1][0] * y + c[2][0], c[0][1] * x + c[1][1] * y + c[2][1])
     }
 
     /// Inverts this affine transform at one point.
@@ -275,11 +272,7 @@ mod tests {
 
     #[test]
     fn inverse_transform_point_rejects_singular_transforms() {
-        assert!(
-            Mat3::scale(0.0, 2.0)
-                .inverse_transform_point(1.0, 1.0)
-                .is_none()
-        );
+        assert!(Mat3::scale(0.0, 2.0).inverse_transform_point(1.0, 1.0).is_none());
     }
 
     #[test]

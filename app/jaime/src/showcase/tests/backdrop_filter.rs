@@ -1,11 +1,11 @@
 use super::*;
 
 use aimer::quiver::AimerApp;
-use aimer_cupid::draw_cmd::{DrawCommand, Rect};
-use aimer_cupid::material::{MaterialKind, MaterialRequest};
+use aimer::quiver::HeadlessOptions;
 use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer::{Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
-use aimer::quiver::HeadlessOptions;
+use aimer_cupid::draw_cmd::{DrawCommand, Rect};
+use aimer_cupid::material::{MaterialKind, MaterialRequest};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -102,12 +102,7 @@ fn collect_bounds(element: &dyn Element, ctx: &BuildContext, bounds: &mut Vec<Re
         y: ctx.parent_pos().y + position.y,
     };
     if element.can_paint(ctx) {
-        bounds.push(Rect::new(
-            origin.x,
-            origin.y,
-            size.width,
-            size.height,
-        ));
+        bounds.push(Rect::new(origin.x, origin.y, size.width, size.height));
     }
     let mut base = ctx.clone();
     base.parent_size = size;

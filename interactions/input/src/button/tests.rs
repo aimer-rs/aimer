@@ -3,15 +3,15 @@ use aimer_widget::CreateState;
 use std::cell::Cell;
 use std::rc::Rc;
 
+use super::ButtonState;
 use aimer_attribute::size::ResolvedSize;
 use aimer_events::element::ElementEvent;
 use aimer_events::pointer::{PointerButton, PointerInfo};
 use aimer_style::BoxDecoration;
 use aimer_widget::base::{Color, WindowHandle};
-use super::ButtonState;
 use aimer_widget::{
-    AnyElement, Drawable, Element, ErrorWidget, EventElement, Key, LayoutElement, Rebuildable,
-    State, VisitorElement, Widget, dispatch_event,
+    AnyElement, Drawable, Element, ErrorWidget, EventElement, Key, LayoutElement, Rebuildable, State, VisitorElement,
+    Widget, dispatch_event,
 };
 
 use super::{BuildContext, Button};
@@ -38,10 +38,7 @@ struct EventProbe {
 
 impl Widget for EventProbe {
     fn to_element(self, _ctx: &BuildContext) -> AnyElement {
-        EventProbeElement {
-            events: self.events,
-        }
-        .boxed()
+        EventProbeElement { events: self.events }.boxed()
     }
 }
 
@@ -114,22 +111,13 @@ async fn every_rebuild_reaches_the_same_child() {
 async fn button_blocks_events_from_its_child_by_default() {
     let events = Rc::new(Cell::new(0));
     let state = Button::new()
-        .child(EventProbe {
-            events: events.clone(),
-        })
+        .child(EventProbe { events: events.clone() })
         .create_state::<ButtonState<_>>();
     let ctx = context();
     let element = state.build_element(&ctx);
 
-    let pointer = PointerInfo::mouse(
-        aimer_widget::base::Vec2d { x: 1.0, y: 1.0 },
-        PointerButton::Primary,
-    );
-    let _ = dispatch_event(
-        element.as_ref(),
-        pointer.pos,
-        &ElementEvent::PointerDown(pointer),
-    );
+    let pointer = PointerInfo::mouse(aimer_widget::base::Vec2d { x: 1.0, y: 1.0 }, PointerButton::Primary);
+    let _ = dispatch_event(element.as_ref(), pointer.pos, &ElementEvent::PointerDown(pointer));
 
     assert_eq!(events.get(), 0);
 }
@@ -173,10 +161,7 @@ fn explicit_key_sets_reconciliation_identity() {
         .child(aimer_widget::ErrorWidget::new("button"))
         .key("platform-button");
 
-    assert_eq!(
-        Widget::key(&button),
-        Some(Key::Value("platform-button".to_owned()))
-    );
+    assert_eq!(Widget::key(&button), Some(Key::Value("platform-button".to_owned())));
 }
 
 #[test]
@@ -229,8 +214,8 @@ fn state_specific_decorations_follow_disabled_pressed_hover_precedence() {
     assert_eq!(state.active_decoration(), normal);
 }
 
-mod retained;
 mod custom;
-mod no_decor;
 mod gestures;
+mod no_decor;
+mod retained;
 mod semantics;

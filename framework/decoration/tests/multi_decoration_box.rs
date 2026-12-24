@@ -8,9 +8,7 @@ use aimer_container::{SizedBox, ZeroSizedBox};
 use aimer_cupid::draw_cmd::{DrawCommand, Rect, RenderTree};
 use aimer_decoration::{BoxDecoration, Decoration, LightEdge, MultiDecorationBox};
 use aimer_widget::base::{BuildContext, WindowHandle};
-use aimer_widget::{
-    Drawable, Element, EventDispatcher, EventTreeRole, FocusNode, Focusable, Widget,
-};
+use aimer_widget::{Drawable, Element, EventDispatcher, EventTreeRole, FocusNode, Focusable, Widget};
 
 fn context(inner: &InnerCanvas, scale: f32) -> BuildContext<'_> {
     let mut ctx = BuildContext::new(
@@ -37,9 +35,7 @@ fn context(inner: &InnerCanvas, scale: f32) -> BuildContext<'_> {
 fn record(element: &dyn Element, ctx: &BuildContext) -> Vec<DrawCommand> {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 200.0, 160.0)).unwrap();
-    ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| {
-        element.paint(ctx)
-    });
+    ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| element.paint(ctx));
     tree.draw_list_snapshot(root).unwrap().commands.to_vec()
 }
 
@@ -71,8 +67,12 @@ async fn multi_decoration_appends_typed_iterator_and_boxed_layers_before_child()
         assert!(matches!(commands[index], DrawCommand::FillRect { color, .. } if color.r == red));
     }
     assert!(matches!(commands[4], DrawCommand::DrawCustom { .. }));
-    assert!(paints[1..].iter().flat_map(|paint| paint.commands.iter()).any(|command|
-        matches!(command, DrawCommand::FillRect { color, .. } if color.b == 255 && color.r == 0)));
+    assert!(
+        paints[1..]
+            .iter()
+            .flat_map(|paint| paint.commands.iter())
+            .any(|command| matches!(command, DrawCommand::FillRect { color, .. } if color.b == 255 && color.r == 0))
+    );
     let mut children = 0;
     element.visit_children(&mut |_| children += 1);
     assert_eq!(children, 1, "one wrapper, without a wrapper per decoration");
@@ -159,10 +159,7 @@ async fn multi_decoration_unions_sanitized_outsets_and_uses_one_logical_origin()
                     .child(SizedBox::new().width(40).height(20))
                     .to_element(&ctx)
             };
-            assert_eq!(
-                element.paint_outsets(&ctx),
-                Some([2.0, 3.0, 5.0, 4.0])
-            );
+            assert_eq!(element.paint_outsets(&ctx), Some([2.0, 3.0, 5.0, 4.0]));
             assert_eq!(
                 element.computed_size(&ctx),
                 ResolvedSize {
@@ -266,4 +263,3 @@ async fn multi_decoration_preserves_child_events_and_focus() {
     assert!(!result.is_consumed());
     assert!(focus.has_focus());
 }
-

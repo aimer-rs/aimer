@@ -12,9 +12,7 @@ fn is_color_fill(command: &LocalCommand, rgb: (u8, u8, u8)) -> bool {
 
 #[test]
 fn foreground_decoration_headless_paints_after_its_child_without_moving_it() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let source = Rc::new(BoxDecoration::new().background_color(Color::RED));
     let widget = Stack::new().add_child(
         Positioned::new().left(20).top(30).child(
@@ -89,9 +87,7 @@ fn widest(app: &HeadlessAimerApp<impl Widget + 'static>) -> f32 {
 
 #[test]
 fn a_foreground_decoration_follows_the_window_through_resizes() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let widget = Stack::new().add_child(
         Positioned::new().left(20).top(30).child(
             ForegroundDecorationBox::new()

@@ -85,11 +85,7 @@ pub(crate) fn cache_window(visible_start: f32, viewport_extent: f32, travel: f32
     let travel = if travel.is_finite() { travel } else { 0.0 };
     let lead = (base + travel.abs() * CACHE_EXTENT_LEAD_FRAMES).min(cap);
 
-    let (before, after) = if travel < 0.0 {
-        (lead, base)
-    } else {
-        (base, lead)
-    };
+    let (before, after) = if travel < 0.0 { (lead, base) } else { (base, lead) };
 
     CacheWindow {
         start: visible_start - before,
@@ -191,10 +187,7 @@ mod tests {
         for travel in [-500.0, -1.0, 0.0, 1.0, 500.0] {
             let window = cache_window(100.0, VIEWPORT, travel);
 
-            assert!(
-                window.start <= 100.0,
-                "culling visible content shows blanks"
-            );
+            assert!(window.start <= 100.0, "culling visible content shows blanks");
             assert!(window.start + window.extent >= 100.0 + VIEWPORT);
         }
     }

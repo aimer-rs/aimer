@@ -66,10 +66,17 @@ impl RawTextField {
         LayoutKey {
             text_epoch: aimer_widget::text_layout_epoch(),
             scale: ctx.device_scale.to_bits(),
-            constraint: [constraint.min_width, constraint.min_height, constraint.max_width, constraint.max_height]
-                .map(f32::to_bits),
+            constraint: [
+                constraint.min_width,
+                constraint.min_height,
+                constraint.max_width,
+                constraint.max_height,
+            ]
+            .map(f32::to_bits),
             parent: [ctx.parent_size.width.to_bits(), ctx.parent_size.height.to_bits()],
-            visible: ctx.visible_rect().map(|(x, y, width, height)| [x, y, width, height].map(f32::to_bits)),
+            visible: ctx
+                .visible_rect()
+                .map(|(x, y, width, height)| [x, y, width, height].map(f32::to_bits)),
             revision: self.controller.revision(),
             cursor: self.cursor.offset(),
             anchor: self.cursor.selection_anchor(),
@@ -107,7 +114,11 @@ impl RawTextField {
         let geometry = self.compute_editable_geometry(ctx, content_width);
         // As for a layout: finding it can move the scroll and choose the lines of the window.
         let key = self.layout_key(ctx);
-        *self.geometry_memo.borrow_mut() = Some(GeometryMemo { key, width, geometry: Rc::clone(&geometry) });
+        *self.geometry_memo.borrow_mut() = Some(GeometryMemo {
+            key,
+            width,
+            geometry: Rc::clone(&geometry),
+        });
         geometry
     }
 
@@ -127,7 +138,10 @@ impl RawTextField {
         // Laying a window out can move the scroll, to keep what is on screen where it is, and choose
         // the lines of the window: it is the layout for what those are now.
         let key = self.layout_key(ctx);
-        *self.layout_memo.borrow_mut() = Some(LayoutMemo { key, layout: Rc::clone(&layout) });
+        *self.layout_memo.borrow_mut() = Some(LayoutMemo {
+            key,
+            layout: Rc::clone(&layout),
+        });
         Some(layout)
     }
 }
@@ -141,7 +155,13 @@ mod tests {
     /// 90 lines, each sixth of which is shown as a widget unless the cursor is in it.
     fn field(windowed: bool, max_lines: Option<usize>) -> RawTextField {
         let text: String = (0..90)
-            .map(|line| if line % 6 == 2 { format!("@{line}\n") } else { format!("line {line} with words that wrap in a narrow field\n") })
+            .map(|line| {
+                if line % 6 == 2 {
+                    format!("@{line}\n")
+                } else {
+                    format!("line {line} with words that wrap in a narrow field\n")
+                }
+            })
             .collect();
         let mut config = field_config(TextEditingController::with_text(&text));
         config.max_lines = max_lines;
@@ -152,7 +172,10 @@ mod tests {
             for line in text.split_inclusive('\n') {
                 let range = start..start + line.trim_end_matches('\n').len();
                 start += line.len();
-                if let Some(number) = line.trim_end().strip_prefix('@').and_then(|number| number.parse::<u64>().ok())
+                if let Some(number) = line
+                    .trim_end()
+                    .strip_prefix('@')
+                    .and_then(|number| number.parse::<u64>().ok())
                     && !context.is_active(&range)
                 {
                     embeds.push(TextEmbed::new(range, number + 1, || Probe::new(40.0, Rc::default())));
@@ -263,7 +286,8 @@ mod tests {
         for seed in [1, 2, 3, 5, 8, 13, 21, 34] {
             let mut random = Random(seed);
             let field = field(random.below(2) == 0, [None, Some(8)][random.below(2) as usize]);
-            let contexts = [(300.0, 400.0), (180.0, 400.0), (300.0, 200.0)].map(|(width, height)| dummy_build_context(width, height));
+            let contexts = [(300.0, 400.0), (180.0, 400.0), (300.0, 200.0)]
+                .map(|(width, height)| dummy_build_context(width, height));
             let mut width = 0;
             for step in 0..60 {
                 let operation = random.below(10);
@@ -280,7 +304,11 @@ mod tests {
                     }
                     5 => field.set_hovered(random.below(2) == 0),
                     6 => {
-                        let event = if field.is_focused() { ElementEvent::FocusLost } else { ElementEvent::FocusGained };
+                        let event = if field.is_focused() {
+                            ElementEvent::FocusLost
+                        } else {
+                            ElementEvent::FocusGained
+                        };
                         let _ = field.on_event(&event);
                     }
                     7 => width = random.below(3) as usize,
@@ -308,13 +336,19 @@ mod tests {
                         (Some(is), Some(should)) => is.is_same_as(should),
                         (is, should) => is.is_none() && should.is_none(),
                     };
-                    assert!(same, "seed {seed}, step {step} (operation {operation}), ask {ask}: a layout out of date");
+                    assert!(
+                        same,
+                        "seed {seed}, step {step} (operation {operation}), ask {ask}: a layout out of date"
+                    );
                     if ask == 1 {
                         field.sync_paint_state(ctx);
                     }
                 }
             }
         }
-        assert!(remembered > 400, "premise: most asks are answered from memory, {remembered} were");
+        assert!(
+            remembered > 400,
+            "premise: most asks are answered from memory, {remembered} were"
+        );
     }
 }

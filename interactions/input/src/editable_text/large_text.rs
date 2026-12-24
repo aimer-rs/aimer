@@ -21,7 +21,12 @@ pub(crate) fn large_text_bytes() -> usize {
     #[cfg(test)]
     {
         static LIMIT: OnceLock<usize> = OnceLock::new();
-        *LIMIT.get_or_init(|| std::env::var("AIMER_LARGE_TEXT_BYTES").ok().and_then(|value| value.parse().ok()).unwrap_or(4096))
+        *LIMIT.get_or_init(|| {
+            std::env::var("AIMER_LARGE_TEXT_BYTES")
+                .ok()
+                .and_then(|value| value.parse().ok())
+                .unwrap_or(4096)
+        })
     }
     #[cfg(not(test))]
     {
@@ -30,7 +35,11 @@ pub(crate) fn large_text_bytes() -> usize {
 }
 
 /// What the grapheme index needs of its metrics: nothing, since heights are not used.
-const NO_METRICS: LayoutMetrics = LayoutMetrics { content_width: 0.0, line_height: 1.0, advance: 1.0 };
+const NO_METRICS: LayoutMetrics = LayoutMetrics {
+    content_width: 0.0,
+    line_height: 1.0,
+    advance: 1.0,
+};
 
 #[derive(Clone)]
 pub(crate) struct LargeText {
@@ -46,7 +55,10 @@ impl LargeText {
     }
 
     pub(crate) fn from_snapshot(snapshot: TextSnapshot) -> Self {
-        Self { snapshot, units: Arc::new(OnceLock::new()) }
+        Self {
+            snapshot,
+            units: Arc::new(OnceLock::new()),
+        }
     }
 
     #[inline]
@@ -64,11 +76,16 @@ impl LargeText {
     }
 
     fn units(&self) -> &LayoutIndex {
-        self.units.get_or_init(|| LayoutIndex::build(&self.snapshot, NO_METRICS))
+        self.units
+            .get_or_init(|| LayoutIndex::build(&self.snapshot, NO_METRICS))
     }
 
     pub(crate) fn grapheme_count(&self) -> usize {
-        if self.is_one_byte() { self.len() } else { self.units().total_graphemes() }
+        if self.is_one_byte() {
+            self.len()
+        } else {
+            self.units().total_graphemes()
+        }
     }
 
     pub(crate) fn byte_of_grapheme(&self, offset: usize) -> usize {
@@ -116,7 +133,10 @@ impl LargeText {
             index.apply_edit(&delta, &snapshot);
             let _ = units.set(index);
         }
-        Self { snapshot, units: Arc::new(units) }
+        Self {
+            snapshot,
+            units: Arc::new(units),
+        }
     }
 }
 
@@ -132,7 +152,9 @@ pub(crate) fn byte_of_grapheme_in(snapshot: &TextSnapshot, units: &LayoutIndex, 
     if is_one_byte_graphemes(&text) {
         return range.start + local.min(text.len());
     }
-    text.grapheme_indices(true).nth(local).map_or(range.end, |(at, _)| range.start + at)
+    text.grapheme_indices(true)
+        .nth(local)
+        .map_or(range.end, |(at, _)| range.start + at)
 }
 
 /// How many graphemes come before the byte `byte`, which is on a grapheme boundary of `snapshot`,
@@ -142,7 +164,11 @@ pub(crate) fn grapheme_of_byte_in(snapshot: &TextSnapshot, units: &LayoutIndex, 
     let unit = units.unit_of_byte(byte);
     let start = units.unit_bytes(unit).start;
     let before = snapshot.slice(start..byte);
-    let count = if is_one_byte_graphemes(&before) { before.len() } else { before.graphemes(true).count() };
+    let count = if is_one_byte_graphemes(&before) {
+        before.len()
+    } else {
+        before.graphemes(true).count()
+    };
     units.graphemes_before(unit) + count
 }
 
@@ -151,5 +177,9 @@ pub(crate) fn grapheme_of_byte_in(snapshot: &TextSnapshot, units: &LayoutIndex, 
 /// widgets, so the area never reads it and a copy of megabytes for each rebuild is not made.
 pub(crate) fn selection_source(controller: &super::TextEditingController) -> std::rc::Rc<str> {
     let value = controller.value();
-    if value.len() >= large_text_bytes() { std::rc::Rc::from("") } else { std::rc::Rc::from(&*value.text()) }
+    if value.len() >= large_text_bytes() {
+        std::rc::Rc::from("")
+    } else {
+        std::rc::Rc::from(&*value.text())
+    }
 }

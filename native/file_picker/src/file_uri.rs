@@ -37,7 +37,10 @@ mod tests {
 
     #[test]
     fn plain_paths_are_taken_as_they_are() {
-        assert_eq!(path_from_uri("file:///home/me/a.txt"), Some(PathBuf::from("/home/me/a.txt")));
+        assert_eq!(
+            path_from_uri("file:///home/me/a.txt"),
+            Some(PathBuf::from("/home/me/a.txt"))
+        );
         assert_eq!(path_from_uri("file://localhost/tmp/a"), Some(PathBuf::from("/tmp/a")));
     }
 

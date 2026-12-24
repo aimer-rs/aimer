@@ -37,10 +37,7 @@ impl<T> LocalCell<T> {
     }
 
     fn borrow(&self) -> BorrowGuard<'_> {
-        assert!(
-            !self.borrowed.replace(true),
-            "LocalCell is already borrowed"
-        );
+        assert!(!self.borrowed.replace(true), "LocalCell is already borrowed");
         BorrowGuard(&self.borrowed)
     }
 }

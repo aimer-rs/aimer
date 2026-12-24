@@ -77,11 +77,18 @@ mod tests {
         last_used
             .iter()
             .enumerate()
-            .map(|(key, &last_used)| Candidate { last_used, key, bytes: 10 })
+            .map(|(key, &last_used)| Candidate {
+                last_used,
+                key,
+                bytes: 10,
+            })
             .collect()
     }
 
-    const LIMITS: Limits = Limits { meshes: 80, bytes: 1_000_000 };
+    const LIMITS: Limits = Limits {
+        meshes: 80,
+        bytes: 1_000_000,
+    };
 
     #[test]
     fn a_cache_inside_its_limits_is_not_over() {
@@ -130,9 +137,16 @@ mod tests {
 
     #[test]
     fn the_byte_limit_drives_eviction_on_its_own() {
-        let limits = Limits { meshes: 1_000, bytes: 1_000 };
+        let limits = Limits {
+            meshes: 1_000,
+            bytes: 1_000,
+        };
         let mut all: Vec<_> = (0..20)
-            .map(|key| Candidate { last_used: key as u64, key, bytes: 100 })
+            .map(|key| Candidate {
+                last_used: key as u64,
+                key,
+                bytes: 100,
+            })
             .collect();
         // 2,000 bytes held against 1,000: stop at 875, so ten go (to 1,000), then
         // two more (to 800).

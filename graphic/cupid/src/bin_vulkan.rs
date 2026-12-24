@@ -1,5 +1,5 @@
-use std::sync::Arc;
 use aimer_time::{Duration, Instant};
+use std::sync::Arc;
 
 use aimer_cupid::canvas::CupidCanvas;
 use aimer_cupid::renderer::RendererImpl;
@@ -37,11 +37,9 @@ impl VulkanDemo {
     }
 
     fn draw(&mut self, event_loop: &ActiveEventLoop) {
-        let (Some(backend), Some(surface), Some(renderer)) = (
-            self.backend.as_ref(),
-            self.surface.as_mut(),
-            self.renderer.as_mut(),
-        ) else {
+        let (Some(backend), Some(surface), Some(renderer)) =
+            (self.backend.as_ref(), self.surface.as_mut(), self.renderer.as_mut())
+        else {
             return;
         };
         let is_srgb = surface.is_srgb();
@@ -63,14 +61,7 @@ impl VulkanDemo {
             return;
         }
         record_demo_frame(&self.canvas, width as f32, height as f32);
-        renderer.render(
-            backend,
-            frame.view(),
-            width,
-            height,
-            is_srgb,
-            &self.canvas.draw_list(),
-        );
+        renderer.render(backend, frame.view(), width, height, is_srgb, &self.canvas.draw_list());
         frame.present().expect("present the Vulkan frame");
         self.retry_redraw_at = None;
         event_loop.set_control_flow(ControlFlow::Wait);
@@ -98,9 +89,8 @@ impl ApplicationHandler for VulkanDemo {
                 .expect("create Vulkan demo window"),
         );
         let size = window.inner_size();
-        let (backend, surface) =
-            VulkanBackend::new_windowed(window.clone(), (size.width, size.height))
-                .expect("create Vulkan backend and surface");
+        let (backend, surface) = VulkanBackend::new_windowed(window.clone(), (size.width, size.height))
+            .expect("create Vulkan backend and surface");
         let format = surface.format();
         self.renderer = Some(RendererImpl::new(&backend, format));
         self.backend = Some(backend);
@@ -113,12 +103,7 @@ impl ApplicationHandler for VulkanDemo {
         }
     }
 
-    fn window_event(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-        _window_id: WindowId,
-        event: WindowEvent,
-    ) {
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _window_id: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {

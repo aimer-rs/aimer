@@ -93,10 +93,10 @@
 //! the payload against the budget, exactly as the third reading says — and it is
 //! tunable from either end.
 
+use aimer_time::Instant;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::hint::black_box;
-use aimer_time::Instant;
 
 use aimer_laboratory::experiment::Shadow;
 
@@ -159,16 +159,7 @@ const REBUILDS: usize = 20_000;
 /// Two entries is what a real card uses, and it is the value the borrowing
 /// conversion has to clone.
 fn shadows() -> Vec<Shadow> {
-    vec![
-        Shadow {
-            blur: 4.0,
-            spread: 1.0,
-        },
-        Shadow {
-            blur: 8.0,
-            spread: 2.0,
-        },
-    ]
+    vec![Shadow { blur: 4.0, spread: 1.0 }, Shadow { blur: 8.0, spread: 2.0 }]
 }
 
 /// The conversion as it was before the migration.
@@ -367,9 +358,7 @@ mod borrowing {
         /// Creates a self-rebuilding node around a shared child.
         #[inline]
         pub fn new(child: W) -> Self {
-            Self {
-                child: Rc::new(child),
-            }
+            Self { child: Rc::new(child) }
         }
     }
 
@@ -535,12 +524,8 @@ fn duel(
 
     let (borrowed, borrowed_median) = summarize(&mut borrowing_samples);
     let (consumed, consumed_median) = summarize(&mut consuming_samples);
-    println!(
-        "{borrowing_name:<46} {borrowed:>9.2} {borrowed_median:>9.2} {borrowing_allocations:>9.2}"
-    );
-    println!(
-        "{consuming_name:<46} {consumed:>9.2} {consumed_median:>9.2} {consuming_allocations:>9.2}"
-    );
+    println!("{borrowing_name:<46} {borrowed:>9.2} {borrowed_median:>9.2} {borrowing_allocations:>9.2}");
+    println!("{consuming_name:<46} {consumed:>9.2} {consumed_median:>9.2} {consuming_allocations:>9.2}");
 
     let best = (consumed - borrowed) / borrowed * 100.0;
     let median = (consumed_median - borrowed_median) / borrowed_median * 100.0;
@@ -574,9 +559,7 @@ fn header(scenario: &str) {
 /// shadow list `Decorated` carries, which is the value the old implementation
 /// cloned.
 fn bench_allocation_price() {
-    header(&format!(
-        "calibration: one shadow-list allocation, {LEAVES} times"
-    ));
+    header(&format!("calibration: one shadow-list allocation, {LEAVES} times"));
 
     solo("malloc + memcpy + free a two-entry Vec", LEAVES, || {
         for _ in 0..LEAVES {
@@ -605,9 +588,7 @@ fn consuming_tree() -> aimer_laboratory::AnyWidget {
 }
 
 fn bench_decorated_tree() {
-    header(&format!(
-        "decorated tree: {DEPTH} nodes owning a Vec, {FRAMES} frames"
-    ));
+    header(&format!("decorated tree: {DEPTH} nodes owning a Vec, {FRAMES} frames"));
 
     duel(
         DEPTH * FRAMES,
@@ -627,9 +608,7 @@ fn bench_decorated_tree() {
 }
 
 fn bench_scalar() {
-    header(&format!(
-        "scalar widget: no heap field, {LEAVES} conversions"
-    ));
+    header(&format!("scalar widget: no heap field, {LEAVES} conversions"));
 
     duel(
         LEAVES,
@@ -670,9 +649,7 @@ fn bench_scalar() {
 /// before the concrete method runs, where the borrowing conversion read the
 /// fields where they already were.
 fn bench_bulky<const N: usize>(storage: &str) {
-    header(&format!(
-        "{N}-word widget ({storage}): {LEAVES} conversions"
-    ));
+    header(&format!("{N}-word widget ({storage}): {LEAVES} conversions"));
 
     duel(
         LEAVES,
@@ -754,11 +731,7 @@ fn report_layout() {
 }
 
 fn main() {
-    let profile = if cfg!(debug_assertions) {
-        "debug"
-    } else {
-        "release"
-    };
+    let profile = if cfg!(debug_assertions) { "debug" } else { "release" };
     println!("consuming vs borrowing conversion benchmark ({profile} profile)\n");
     report_layout();
     bench_allocation_price();

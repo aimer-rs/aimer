@@ -1,16 +1,14 @@
 //! Composable visual parts used by [`Slider`](super::Slider) controls.
 
-use aimer_widget::CreatedAt;
-use aimer_widget::{ContentHash, ContentHasher};
-use std::hash::Hash;
 use aimer_attribute::{Dimension, ResolvedSize, Size, Vec2d};
 use aimer_canvas::Canvas;
 use aimer_cupid::utilities::{Color as V2Color, Rect};
+use aimer_widget::CreatedAt;
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::{BuildContext, Color};
-use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget,
-};
+use aimer_widget::{AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget};
+use aimer_widget::{ContentHash, ContentHasher};
+use std::hash::Hash;
 
 /// Interaction state used to configure a slider's built-in visual children.
 #[derive(Clone, Copy, Debug, Default)]
@@ -80,9 +78,7 @@ impl Drawable for RawSliderTrack {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("SliderTrack")
     }
 
@@ -130,8 +126,7 @@ impl LayoutElement for RawSliderTrack {
                 .box_constraint
                 .max_width
                 .clamp(ctx.box_constraint.min_width, ctx.box_constraint.max_width),
-            height: 4.0_f32
-                .clamp(ctx.box_constraint.min_height, ctx.box_constraint.max_height),
+            height: 4.0_f32.clamp(ctx.box_constraint.min_height, ctx.box_constraint.max_height),
         }
     }
 
@@ -311,9 +306,7 @@ impl Drawable for RawSliderThumb {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("SliderThumb")
     }
 
@@ -322,10 +315,7 @@ impl Drawable for RawSliderThumb {
         let (x, y) = ctx.canvas.get_transform_translation();
         self.bounds.save(x, y, size.width, size.height);
 
-        let radius = self.radius
-            .min(size.width / 2.0)
-            .min(size.height / 2.0)
-            .max(0.0);
+        let radius = self.radius.min(size.width / 2.0).min(size.height / 2.0).max(0.0);
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
@@ -538,9 +528,7 @@ impl Drawable for RawSliderTrail {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("SliderTrail")
     }
 
@@ -549,10 +537,7 @@ impl Drawable for RawSliderTrail {
         let (x, y) = ctx.canvas.get_transform_translation();
         self.bounds.save(x, y, size.width, size.height);
 
-        let radius = self.radius
-            .min(size.width / 2.0)
-            .min(size.height / 2.0)
-            .max(0.0);
+        let radius = self.radius.min(size.width / 2.0).min(size.height / 2.0).max(0.0);
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
@@ -597,10 +582,7 @@ impl LayoutElement for RawSliderTrail {
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        let width = self
-            .width
-            .resolve(ctx.box_constraint.max_width)
-            .max(0.0);
+        let width = self.width.resolve(ctx.box_constraint.max_width).max(0.0);
         let height = self.height.max(0.0);
         ResolvedSize {
             width: width.clamp(ctx.box_constraint.min_width, ctx.box_constraint.max_width),

@@ -33,8 +33,8 @@ use markdown::{Constructs, ParseOptions};
 use crate::MarkdownTheme;
 use aimer_text_buffer::TextSnapshot;
 
-use crate::live_cuts::CutIndex;
 use crate::cache::with_cache;
+use crate::live_cuts::CutIndex;
 use crate::live_segments::{Piece, ShownPieces, WINDOWED_BYTES, segment_cuts};
 
 /// The parse of the last text a highlighter saw. The tree does not depend on
@@ -228,7 +228,12 @@ impl LivePreview {
     /// are the ones [`ranges`](Self::ranges) would give for those bytes, except that a link
     /// reference or a footnote is found only in its own piece; see [`crate::live_cuts`].
     /// A short text is read whole.
-    pub fn ranges_window(&self, text: &TextSnapshot, range: Range<usize>, context: &HighlightContext) -> Vec<StyledRange> {
+    pub fn ranges_window(
+        &self,
+        text: &TextSnapshot,
+        range: Range<usize>,
+        context: &HighlightContext,
+    ) -> Vec<StyledRange> {
         if text.len() < WINDOWED_BYTES {
             return self.ranges(&text.slice(0..text.len()), context);
         }
@@ -256,14 +261,19 @@ impl LivePreview {
                 .filter(|lines| lines.start <= length)
                 .map(|lines| (lines.start, lines.end.min(length)));
             let piece_text = text_of(span);
-            let painted = piece.ranges(self.styles.id, active, |root| paint(&piece_text, &local, &self.styles, root));
+            let painted = piece.ranges(self.styles.id, active, |root| {
+                paint(&piece_text, &local, &self.styles, root)
+            });
             match (span.start, self.title) {
                 // The title is the first line, which the first piece holds.
                 (0, Some(title)) => {
                     ranges.extend(with_title(painted.to_vec(), &piece_text, title));
                 }
                 _ => ranges.extend(painted.iter().map(|range| {
-                    StyledRange::new(range.range.start + span.start..range.range.end + span.start, range.style)
+                    StyledRange::new(
+                        range.range.start + span.start..range.range.end + span.start,
+                        range.style,
+                    )
                 })),
             }
         }
@@ -295,7 +305,14 @@ impl LivePreview {
             && let Some(pieces) = self.pieces(text, &cuts)
         {
             for (span, piece) in &pieces {
-                self.embeds_of(&text[span.clone()], span.start, &piece.root, context, &mut seen, &mut embeds);
+                self.embeds_of(
+                    &text[span.clone()],
+                    span.start,
+                    &piece.root,
+                    context,
+                    &mut seen,
+                    &mut embeds,
+                );
             }
             return embeds;
         }
@@ -305,7 +322,12 @@ impl LivePreview {
     /// The embeds of the pieces of a text held as a snapshot that hold `range`, each whole: the
     /// ones a field needs to lay out those bytes. A short text is read whole. Identical blocks of
     /// the pieces read are told apart by their order among them.
-    pub fn embeds_window(&self, text: &TextSnapshot, range: Range<usize>, context: &HighlightContext) -> Vec<TextEmbed> {
+    pub fn embeds_window(
+        &self,
+        text: &TextSnapshot,
+        range: Range<usize>,
+        context: &HighlightContext,
+    ) -> Vec<TextEmbed> {
         if text.len() < WINDOWED_BYTES {
             return self.embeds(&text.slice(0..text.len()), context);
         }
@@ -316,7 +338,14 @@ impl LivePreview {
         let mut seen: std::collections::HashMap<u64, u64> = std::collections::HashMap::new();
         let mut embeds = Vec::new();
         for (span, piece) in &pieces {
-            self.embeds_of(&text.slice(span.clone()), span.start, &piece.root, context, &mut seen, &mut embeds);
+            self.embeds_of(
+                &text.slice(span.clone()),
+                span.start,
+                &piece.root,
+                context,
+                &mut seen,
+                &mut embeds,
+            );
         }
         embeds
     }
@@ -327,7 +356,14 @@ impl LivePreview {
             return Vec::new();
         };
         let mut embeds = Vec::new();
-        self.embeds_of(text, 0, &root, context, &mut std::collections::HashMap::new(), &mut embeds);
+        self.embeds_of(
+            text,
+            0,
+            &root,
+            context,
+            &mut std::collections::HashMap::new(),
+            &mut embeds,
+        );
         embeds
     }
 
@@ -378,10 +414,8 @@ impl LivePreview {
             if let Some(svg_markup) = inline_svg {
                 if let Ok(doc) = aimer_svg::SvgDocument::from_svg(svg_markup.as_bytes()) {
                     let h = svg_display_height(&doc, image_height);
-                    let embed = TextEmbed::new(range, key, move || {
-                        aimer_svg::Svg::new(doc.clone()).height(h)
-                    })
-                    .fixed_height(h);
+                    let embed =
+                        TextEmbed::new(range, key, move || aimer_svg::Svg::new(doc.clone()).height(h)).fixed_height(h);
                     embeds.push(embed);
                 }
                 continue;
@@ -394,11 +428,13 @@ impl LivePreview {
                     .theme(theme)
                     .scrollable(false)
                     .padding(aimer_style::LayoutSpacing::all(0_u32))
-                    .image_resolver(move |image| {
-                        picture_widget(image, image_height, base_dir.as_deref())
-                    })
+                    .image_resolver(move |image| picture_widget(image, image_height, base_dir.as_deref()))
             });
-            embeds.push(if picture { embed.fixed_height(self.image_height) } else { embed });
+            embeds.push(if picture {
+                embed.fixed_height(self.image_height)
+            } else {
+                embed
+            });
         }
     }
 
@@ -534,7 +570,10 @@ fn picture_widget(
 
     let source = image.source.to_string();
     if source.starts_with("http://") || source.starts_with("https://") {
-        aimer_image::Image::network(&source).height(height).fit(BoxFit::Contain).boxed()
+        aimer_image::Image::network(&source)
+            .height(height)
+            .fit(BoxFit::Contain)
+            .boxed()
     } else {
         // A path on disk, resolved relative to the markdown file's directory when relative.
         let path = resolve_image_path(&source, base_dir);
@@ -552,7 +591,10 @@ fn picture_widget(
             };
             return aimer_text::Text::new(fallback).boxed();
         }
-        aimer_image::Image::file(path).height(height).fit(BoxFit::Contain).boxed()
+        aimer_image::Image::file(path)
+            .height(height)
+            .fit(BoxFit::Contain)
+            .boxed()
     }
 }
 
@@ -648,7 +690,9 @@ impl Styles {
         // Headings change size and weight only, so a field keeps its own colours.
         let heading = |index: usize| {
             let style = &theme.headings[index];
-            SpanStyle::new().font_size(style.font_size).font_weight(style.font_weight)
+            SpanStyle::new()
+                .font_size(style.font_size)
+                .font_weight(style.font_weight)
         };
         static LOOKS: AtomicU64 = AtomicU64::new(0);
         Self {
@@ -663,8 +707,14 @@ impl Styles {
                 .font_family(theme.code_block.font_family)
                 .background_color(theme.code_background),
             marker: merged(colored(theme.icon_color), bold()),
-            muted: merged(colored(theme.comment_color), decoration_style(TextDecorationLine::LINE_THROUGH)),
-            rule: merged(colored(theme.rule_color), decoration_style(TextDecorationLine::LINE_THROUGH)),
+            muted: merged(
+                colored(theme.comment_color),
+                decoration_style(TextDecorationLine::LINE_THROUGH),
+            ),
+            rule: merged(
+                colored(theme.rule_color),
+                decoration_style(TextDecorationLine::LINE_THROUGH),
+            ),
         }
     }
 
@@ -674,7 +724,12 @@ impl Styles {
 }
 
 fn paint(text: &str, context: &HighlightContext, styles: &Styles, root: &Node) -> Vec<StyledRange> {
-    let mut painter = Painter { text, context, styles, items: Vec::new() };
+    let mut painter = Painter {
+        text,
+        context,
+        styles,
+        items: Vec::new(),
+    };
     painter.block(root, SpanStyle::new());
     flatten(painter.items)
 }
@@ -741,7 +796,10 @@ impl Painter<'_> {
 
     fn heading(&mut self, heading: &Heading, range: Range<usize>, base: SpanStyle) {
         let style = self.styles.heading(heading.depth);
-        let size = SpanStyle { font_size: style.font_size, ..SpanStyle::new() };
+        let size = SpanStyle {
+            font_size: style.font_size,
+            ..SpanStyle::new()
+        };
         let (Some(first), Some(last)) = (
             heading.children.first().and_then(range_of),
             heading.children.last().and_then(range_of),
@@ -789,7 +847,9 @@ impl Painter<'_> {
         let bytes = self.text.as_bytes();
         let mut line_start = self.text[..range.start].rfind('\n').map_or(0, |newline| newline + 1);
         while line_start < range.end {
-            let line_end = self.text[line_start..].find('\n').map_or(self.text.len(), |newline| line_start + newline);
+            let line_end = self.text[line_start..]
+                .find('\n')
+                .map_or(self.text.len(), |newline| line_start + newline);
             let mut at = line_start.max(range.start);
             while at < line_end && bytes[at] == b' ' && at < line_start + 3 {
                 at += 1;
@@ -830,7 +890,9 @@ impl Painter<'_> {
         };
         let bytes = self.text.as_bytes();
         let line_start = self.text[..range.start].rfind('\n').map_or(0, |newline| newline + 1);
-        let line_end = self.text[range.start..].find('\n').map_or(self.text.len(), |newline| range.start + newline);
+        let line_end = self.text[range.start..]
+            .find('\n')
+            .map_or(self.text.len(), |newline| range.start + newline);
         let mut content = base;
         if !self.active(&(line_start..line_end)) {
             let marker = marker_len(&self.text[range.start..line_end]);
@@ -851,14 +913,23 @@ impl Painter<'_> {
         for child in &item.children {
             // The struck-through style belongs to the item's own text, not to
             // the lists nested under it.
-            self.block(child, if matches!(child, Node::Paragraph(_)) { content } else { base });
+            self.block(
+                child,
+                if matches!(child, Node::Paragraph(_)) {
+                    content
+                } else {
+                    base
+                },
+            );
         }
     }
 
     fn code(&mut self, range: Range<usize>) {
         let active = self.active(&range);
         let source = &self.text[range.clone()];
-        let fence = ["```", "~~~"].into_iter().find(|fence| source.trim_start().starts_with(fence));
+        let fence = ["```", "~~~"]
+            .into_iter()
+            .find(|fence| source.trim_start().starts_with(fence));
         let mut start = range.start;
         let lines: Vec<Range<usize>> = source
             .split('\n')
@@ -875,7 +946,11 @@ impl Painter<'_> {
             // The fence of a block the cursor is not in keeps its size and goes
             // transparent: the line stays as a blank gap above and below the
             // code instead of collapsing and reappearing.
-            let style = if is_fence && !active { colored(HIDDEN) } else { self.styles.code_line };
+            let style = if is_fence && !active {
+                colored(HIDDEN)
+            } else {
+                self.styles.code_line
+            };
             self.push(line.clone(), style);
         }
     }
@@ -893,7 +968,9 @@ impl Painter<'_> {
                 let Some(children) = cell.children() else {
                     continue;
                 };
-                if let (Some(first), Some(last)) = (children.first().and_then(range_of), children.last().and_then(range_of)) {
+                if let (Some(first), Some(last)) =
+                    (children.first().and_then(range_of), children.last().and_then(range_of))
+                {
                     self.push(first.start..last.end, base);
                 }
                 self.inlines(children, base);
@@ -920,7 +997,12 @@ impl Painter<'_> {
         match node {
             Node::Strong(strong) => self.span(&strong.children, range, base, bold()),
             Node::Emphasis(emphasis) => self.span(&emphasis.children, range, base, italic()),
-            Node::Delete(delete) => self.span(&delete.children, range, base, decoration_style(TextDecorationLine::LINE_THROUGH)),
+            Node::Delete(delete) => self.span(
+                &delete.children,
+                range,
+                base,
+                decoration_style(TextDecorationLine::LINE_THROUGH),
+            ),
             Node::Link(link) => self.span(&link.children, range, base, self.styles.link),
             Node::LinkReference(link) => self.span(&link.children, range, base, self.styles.link),
             Node::InlineCode(_) => self.code_span(range, base),
@@ -940,7 +1022,8 @@ impl Painter<'_> {
         let style = if active { base } else { merged(base, own) };
         if !active {
             self.push(range.clone(), style);
-            if let (Some(first), Some(last)) = (children.first().and_then(range_of), children.last().and_then(range_of)) {
+            if let (Some(first), Some(last)) = (children.first().and_then(range_of), children.last().and_then(range_of))
+            {
                 self.conceal(range.start..first.start);
                 self.conceal(last.end..range.end);
             }
@@ -952,7 +1035,10 @@ impl Painter<'_> {
         if self.active(&range) {
             return;
         }
-        let ticks = self.text[range.clone()].bytes().take_while(|&byte| byte == b'`').count();
+        let ticks = self.text[range.clone()]
+            .bytes()
+            .take_while(|&byte| byte == b'`')
+            .count();
         if range.len() <= ticks * 2 {
             return;
         }
@@ -1000,7 +1086,8 @@ fn flatten(mut items: Vec<StyledRange>) -> Vec<StyledRange> {
 }
 
 fn range_of(node: &Node) -> Option<Range<usize>> {
-    node.position().map(|position| position.start.offset..position.end.offset)
+    node.position()
+        .map(|position| position.start.offset..position.end.offset)
 }
 
 /// The length of the list marker (`-`, `*`, `+`, `12.`, `3)`) at the start of
@@ -1053,7 +1140,10 @@ fn is_plain(style: &SpanStyle) -> bool {
 /// so an italic quote can hold an underlined link.
 fn merged(base: SpanStyle, over: SpanStyle) -> SpanStyle {
     let text_decoration = match (base.text_decoration, over.text_decoration) {
-        (Some(base), Some(over)) => Some(TextDecoration { line: base.line | over.line, ..over }),
+        (Some(base), Some(over)) => Some(TextDecoration {
+            line: base.line | over.line,
+            ..over
+        }),
         (base, over) => over.or(base),
     };
     SpanStyle {
@@ -1098,7 +1188,10 @@ mod tests {
 
     /// The style `text[at]` gets, if any range holds it.
     fn style_at(styled: &[StyledRange], at: usize) -> Option<SpanStyle> {
-        styled.iter().find(|range| range.range.contains(&at)).map(|range| range.style)
+        styled
+            .iter()
+            .find(|range| range.range.contains(&at))
+            .map(|range| range.style)
     }
 
     fn is_concealed(styled: &[StyledRange], at: usize) -> bool {
@@ -1106,11 +1199,14 @@ mod tests {
     }
 
     fn offset(text: &str, needle: &str) -> usize {
-        text.find(needle).unwrap_or_else(|| panic!("{needle:?} is not in {text:?}"))
+        text.find(needle)
+            .unwrap_or_else(|| panic!("{needle:?} is not in {text:?}"))
     }
 
     fn has_decoration(style: SpanStyle, line: TextDecorationLine) -> bool {
-        style.text_decoration.is_some_and(|decoration| decoration.line.contains(line))
+        style
+            .text_decoration
+            .is_some_and(|decoration| decoration.line.contains(line))
     }
 
     #[test]
@@ -1143,7 +1239,10 @@ mod tests {
         let text = "### Third\nbody";
         let styled = with_cursor(text, text.len());
 
-        assert_eq!(style_at(&styled, offset(text, "Third")).unwrap().font_size, Some(theme().headings[2].font_size));
+        assert_eq!(
+            style_at(&styled, offset(text, "Third")).unwrap().font_size,
+            Some(theme().headings[2].font_size)
+        );
     }
 
     #[test]
@@ -1186,12 +1285,26 @@ mod tests {
         assert!(is_concealed(&styled, offset(text, "**bold")));
         assert!(style_at(&styled, offset(text, "bold")).unwrap().font_weight.is_some());
         assert!(is_concealed(&styled, offset(text, "*it")));
-        assert!(has_decoration(style_at(&styled, offset(text, "it*")).unwrap(), TextDecorationLine::ITALIC));
+        assert!(has_decoration(
+            style_at(&styled, offset(text, "it*")).unwrap(),
+            TextDecorationLine::ITALIC
+        ));
         assert!(is_concealed(&styled, offset(text, "~~old")));
-        assert!(has_decoration(style_at(&styled, offset(text, "old~~")).unwrap(), TextDecorationLine::LINE_THROUGH));
+        assert!(has_decoration(
+            style_at(&styled, offset(text, "old~~")).unwrap(),
+            TextDecorationLine::LINE_THROUGH
+        ));
         assert!(is_concealed(&styled, offset(text, "`code")));
-        assert!(style_at(&styled, offset(text, "code`")).unwrap().background_color.is_some());
-        assert!(style_at(&styled, offset(text, "some")).is_none(), "plain words stay unstyled");
+        assert!(
+            style_at(&styled, offset(text, "code`"))
+                .unwrap()
+                .background_color
+                .is_some()
+        );
+        assert!(
+            style_at(&styled, offset(text, "some")).is_none(),
+            "plain words stay unstyled"
+        );
     }
 
     #[test]
@@ -1204,7 +1317,10 @@ mod tests {
         assert!(has_decoration(both, TextDecorationLine::ITALIC), "and adds italic");
         assert!(is_concealed(&styled, offset(text, "*both")));
         assert!(is_concealed(&styled, offset(text, "_em")));
-        assert!(has_decoration(style_at(&styled, offset(text, "em_")).unwrap(), TextDecorationLine::ITALIC));
+        assert!(has_decoration(
+            style_at(&styled, offset(text, "em_")).unwrap(),
+            TextDecorationLine::ITALIC
+        ));
         assert!(is_concealed(&styled, offset(text, "__st")));
         assert!(style_at(&styled, offset(text, "st__")).unwrap().font_weight.is_some());
     }
@@ -1215,9 +1331,17 @@ mod tests {
         let styled = with_cursor(text, 0);
 
         assert!(is_concealed(&styled, offset(text, "``a")));
-        assert!(is_concealed(&styled, offset(text, "``")) );
-        assert!(style_at(&styled, offset(text, "a`b")).unwrap().background_color.is_some());
-        assert!(!is_concealed(&styled, offset(text, "**c")), "markdown inside a code span is text");
+        assert!(is_concealed(&styled, offset(text, "``")));
+        assert!(
+            style_at(&styled, offset(text, "a`b"))
+                .unwrap()
+                .background_color
+                .is_some()
+        );
+        assert!(
+            !is_concealed(&styled, offset(text, "**c")),
+            "markdown inside a code span is text"
+        );
     }
 
     #[test]
@@ -1254,7 +1378,14 @@ mod tests {
 
     #[test]
     fn delimiters_the_parser_leaves_as_text_are_not_collapsed() {
-        for text in ["title\n2 * 3 = 6", "title\nan **unclosed bold", "title\nlone `tick", "title\n[not a link] (x)", "title\n** not bold **", "title\nsnake_case_name"] {
+        for text in [
+            "title\n2 * 3 = 6",
+            "title\nan **unclosed bold",
+            "title\nlone `tick",
+            "title\n[not a link] (x)",
+            "title\n** not bold **",
+            "title\nsnake_case_name",
+        ] {
             let styled = with_cursor(text, 0);
             assert!(
                 styled.iter().all(|range| range.style.font_size != Some(1)),
@@ -1273,7 +1404,10 @@ mod tests {
         assert!(is_concealed(&styled, offset(text, "> second")));
         assert!(is_concealed(&styled, offset(text, "> > nested")));
         assert!(is_concealed(&styled, offset(text, "> nested")));
-        assert!(!is_concealed(&styled, offset(text, ">\n")), "an empty quote line keeps its marker");
+        assert!(
+            !is_concealed(&styled, offset(text, ">\n")),
+            "an empty quote line keeps its marker"
+        );
         let quoted = style_at(&styled, offset(text, "quoted")).unwrap();
         assert!(quoted.color.is_some() && has_decoration(quoted, TextDecorationLine::ITALIC));
         let strong = style_at(&styled, offset(text, "strong")).unwrap();
@@ -1301,7 +1435,10 @@ mod tests {
         }
         assert!(style_at(&styled, offset(text, "one")).is_none());
         assert!(style_at(&styled, offset(text, "nested")).is_none());
-        assert!(style_at(&styled, offset(text, "12.") + 2).is_some(), "the whole of `12.` is the marker");
+        assert!(
+            style_at(&styled, offset(text, "12.") + 2).is_some(),
+            "the whole of `12.` is the marker"
+        );
     }
 
     #[test]
@@ -1313,8 +1450,14 @@ mod tests {
         assert!(has_decoration(done, TextDecorationLine::LINE_THROUGH));
         assert!(style_at(&styled, offset(text, "todo")).is_none());
         assert!(style_at(&styled, offset(text, "[x]")).unwrap().color.is_some());
-        assert!(has_decoration(style_at(&styled, offset(text, "inner")).unwrap(), TextDecorationLine::LINE_THROUGH));
-        assert!(style_at(&styled, offset(text, "sub")).is_none(), "the strike does not leak to siblings");
+        assert!(has_decoration(
+            style_at(&styled, offset(text, "inner")).unwrap(),
+            TextDecorationLine::LINE_THROUGH
+        ));
+        assert!(
+            style_at(&styled, offset(text, "sub")).is_none(),
+            "the strike does not leak to siblings"
+        );
     }
 
     #[test]
@@ -1325,12 +1468,18 @@ mod tests {
         assert!(style_at(&away, offset(text, "let")).unwrap().font_family.is_some());
         let fence = style_at(&away, offset(text, "```rust")).unwrap();
         assert!(fence.color.is_some(), "a hidden fence is transparent");
-        assert!(fence.font_size.is_none(), "and keeps its size, so the line keeps its height");
+        assert!(
+            fence.font_size.is_none(),
+            "and keeps its size, so the line keeps its height"
+        );
 
         for cursor in [offset(text, "```rust"), offset(text, "let"), text.rfind("```").unwrap()] {
             let inside = with_cursor(text, cursor);
             let fence = style_at(&inside, offset(text, "```rust")).unwrap();
-            assert!(fence.color.is_none(), "the fence shows while the cursor is in the block (cursor {cursor})");
+            assert!(
+                fence.color.is_none(),
+                "the fence shows while the cursor is in the block (cursor {cursor})"
+            );
         }
     }
 
@@ -1347,16 +1496,29 @@ mod tests {
     #[test]
     fn an_unclosed_fence_runs_to_the_end_and_an_indented_block_is_code() {
         let text = "title\n```\ncode one\ncode two";
-        assert!(style_at(&with_cursor(text, 0), offset(text, "code two")).unwrap().font_family.is_some());
+        assert!(
+            style_at(&with_cursor(text, 0), offset(text, "code two"))
+                .unwrap()
+                .font_family
+                .is_some()
+        );
 
         let text = "title\n\n    indented code\n\nafter";
-        assert!(style_at(&with_cursor(text, text.len()), offset(text, "indented")).unwrap().font_family.is_some());
+        assert!(
+            style_at(&with_cursor(text, text.len()), offset(text, "indented"))
+                .unwrap()
+                .font_family
+                .is_some()
+        );
     }
 
     #[test]
     fn a_rule_is_struck_through_until_the_cursor_reaches_it() {
         let text = "title\n\n---\n\nafter";
-        assert!(has_decoration(style_at(&with_cursor(text, text.len()), offset(text, "---")).unwrap(), TextDecorationLine::LINE_THROUGH));
+        assert!(has_decoration(
+            style_at(&with_cursor(text, text.len()), offset(text, "---")).unwrap(),
+            TextDecorationLine::LINE_THROUGH
+        ));
         assert!(style_at(&with_cursor(text, offset(text, "---")), offset(text, "---")).is_none());
     }
 
@@ -1369,7 +1531,10 @@ mod tests {
         assert!(style_at(&away, offset(text, "1 |")).is_none());
         assert!(style_at(&away, offset(text, "|---")).unwrap().color.is_some());
         let inside = with_cursor(text, offset(text, "| 1"));
-        assert!(style_at(&inside, offset(text, "|---")).is_none(), "the table the cursor is in shows its source");
+        assert!(
+            style_at(&inside, offset(text, "|---")).is_none(),
+            "the table the cursor is in shows its source"
+        );
     }
 
     #[test]
@@ -1397,10 +1562,19 @@ mod tests {
         for cursor in (0..=text.len()).filter(|&at| text.is_char_boundary(at)) {
             let styled = with_cursor(text, cursor);
             for pair in styled.windows(2) {
-                assert!(pair[0].range.end <= pair[1].range.start, "{:?} overlaps {:?} (cursor {cursor})", pair[0].range, pair[1].range);
+                assert!(
+                    pair[0].range.end <= pair[1].range.start,
+                    "{:?} overlaps {:?} (cursor {cursor})",
+                    pair[0].range,
+                    pair[1].range
+                );
             }
             for range in &styled {
-                assert!(text.is_char_boundary(range.range.start) && text.is_char_boundary(range.range.end), "{:?} cuts a character", range.range);
+                assert!(
+                    text.is_char_boundary(range.range.start) && text.is_char_boundary(range.range.end),
+                    "{:?} cuts a character",
+                    range.range
+                );
                 assert!(range.range.start < range.range.end && range.range.end <= text.len());
             }
         }
@@ -1436,7 +1610,12 @@ mod tests {
         let rendered = heights(&unfocused(text));
 
         for line in &lines {
-            assert_eq!(heights(&with_cursor(text, line.start)), rendered, "the cursor on {:?} reflowed the lines", &text[line.clone()]);
+            assert_eq!(
+                heights(&with_cursor(text, line.start)),
+                rendered,
+                "the cursor on {:?} reflowed the lines",
+                &text[line.clone()]
+            );
         }
     }
 
@@ -1453,7 +1632,13 @@ mod tests {
         let table = offset(NOTE, "| a");
         let fence = offset(NOTE, "```rust");
         let ranges: Vec<_> = embeds.iter().map(|embed| embed.range()).collect();
-        assert_eq!(ranges, [table..offset(NOTE, "\n\ntext"), fence..fence + "```rust\nlet x = 1;\n```".len()]);
+        assert_eq!(
+            ranges,
+            [
+                table..offset(NOTE, "\n\ntext"),
+                fence..fence + "```rust\nlet x = 1;\n```".len()
+            ]
+        );
         assert_ne!(embeds[0].key(), embeds[1].key());
     }
 
@@ -1463,7 +1648,11 @@ mod tests {
         let in_code = embeds_at(NOTE, offset(NOTE, "let x"));
 
         assert_eq!(in_table.len(), 1);
-        assert_eq!(in_table[0].range().start, offset(NOTE, "```rust"), "only the code block remains");
+        assert_eq!(
+            in_table[0].range().start,
+            offset(NOTE, "```rust"),
+            "only the code block remains"
+        );
         assert_eq!(in_code.len(), 1);
         assert_eq!(in_code[0].range().start, offset(NOTE, "| a"), "only the table remains");
     }
@@ -1483,10 +1672,16 @@ mod tests {
         assert_ne!(keys[0], keys[1], "two blocks of the same source need two widgets");
 
         let again: Vec<_> = embeds_at(twice, twice.len()).iter().map(|embed| embed.key()).collect();
-        assert_eq!(keys, again, "the same text gives the same keys, so the widgets are kept");
+        assert_eq!(
+            keys, again,
+            "the same text gives the same keys, so the widgets are kept"
+        );
 
         let edited = twice.replace("same\n```\nend", "other\n```\nend");
-        let after: Vec<_> = embeds_at(&edited, edited.len()).iter().map(|embed| embed.key()).collect();
+        let after: Vec<_> = embeds_at(&edited, edited.len())
+            .iter()
+            .map(|embed| embed.key())
+            .collect();
         assert_eq!(after[0], keys[0], "an untouched block keeps its widget");
         assert_ne!(after[1], keys[1], "an edited one gets a new one");
     }
@@ -1497,7 +1692,11 @@ mod tests {
         let embeds = embeds_at(text, text.len());
 
         assert_eq!(embeds.len(), 1);
-        assert_eq!(embeds[0].range().start, offset(text, "  ```"), "the indent is part of the box, not text before it");
+        assert_eq!(
+            embeds[0].range().start,
+            offset(text, "  ```"),
+            "the indent is part of the box, not text before it"
+        );
     }
 
     #[test]
@@ -1518,9 +1717,15 @@ mod tests {
 
         assert_eq!(embeds.len(), 1);
         assert_eq!(embeds[0].range(), image..image + "![a cat](/tmp/cat.png)".len());
-        assert_eq!(embeds[0].height(), EmbedHeight::Fixed(280.0), "an image has no height until it loads, so the box is fixed");
+        assert_eq!(
+            embeds[0].height(),
+            EmbedHeight::Fixed(280.0),
+            "an image has no height until it loads, so the box is fixed"
+        );
 
-        let short = LivePreview::new(&theme()).image_height(150.0).embeds(PICTURE, &HighlightContext::default());
+        let short = LivePreview::new(&theme())
+            .image_height(150.0)
+            .embeds(PICTURE, &HighlightContext::default());
         assert_eq!(short[0].height(), EmbedHeight::Fixed(150.0));
     }
 
@@ -1533,7 +1738,11 @@ mod tests {
 
     #[test]
     fn an_image_among_words_stays_text() {
-        for text in ["title\n\nsee ![a](b.png) here\n\nend", "title\n\n![a](b.png) caption\n\nend", "title\n\n![a](b.png)\nnext line\n\nend"] {
+        for text in [
+            "title\n\nsee ![a](b.png) here\n\nend",
+            "title\n\n![a](b.png) caption\n\nend",
+            "title\n\n![a](b.png)\nnext line\n\nend",
+        ] {
             assert!(embeds_at(text, text.len()).is_empty(), "{text:?}");
         }
     }
@@ -1606,7 +1815,9 @@ mod tests {
 
     fn titled(text: &str, cursor: usize) -> Vec<StyledRange> {
         let title = SpanStyle::new().font_size(24).font_weight(FontWeight::Bold);
-        LivePreview::new(&theme()).title(title).ranges(text, &HighlightContext::new(text, cursor..cursor))
+        LivePreview::new(&theme())
+            .title(title)
+            .ranges(text, &HighlightContext::new(text, cursor..cursor))
     }
 
     #[test]
@@ -1617,7 +1828,10 @@ mod tests {
             assert_eq!(style.font_size, Some(24), "cursor at {cursor}");
             assert!(style.font_weight.is_some());
         }
-        assert!(style_at(&titled(text, 0), offset(text, "body")).is_none(), "and only the first line");
+        assert!(
+            style_at(&titled(text, 0), offset(text, "body")).is_none(),
+            "and only the first line"
+        );
     }
 
     #[test]
@@ -1638,7 +1852,10 @@ mod tests {
         let bold = style_at(&styled, offset(text, "big")).unwrap();
         assert_eq!(bold.font_size, Some(24), "bold inside the title is still title-sized");
         assert!(bold.font_weight.is_some());
-        assert!(is_concealed(&styled, offset(text, "**big")), "markers inside it still collapse");
+        assert!(
+            is_concealed(&styled, offset(text, "**big")),
+            "markers inside it still collapse"
+        );
         assert_eq!(style_at(&styled, offset(text, "A")).unwrap().font_size, Some(24));
     }
 
@@ -1647,7 +1864,10 @@ mod tests {
         let text = "### Third\nbody";
         let styled = titled(text, text.len());
 
-        assert_eq!(style_at(&styled, offset(text, "Third")).unwrap().font_size, Some(theme().headings[2].font_size));
+        assert_eq!(
+            style_at(&styled, offset(text, "Third")).unwrap().font_size,
+            Some(theme().headings[2].font_size)
+        );
     }
 
     #[test]
@@ -1680,7 +1900,12 @@ mod tests {
         let text = "title\n# Hello";
 
         // Unfocused: the heading is rendered.
-        assert!(highlighter.highlight(text).iter().any(|range| range.style.font_size == Some(1)));
+        assert!(
+            highlighter
+                .highlight(text)
+                .iter()
+                .any(|range| range.style.font_size == Some(1))
+        );
     }
 
     // ── Reading a note in pieces ─────────────────────────────────────────────────
@@ -1700,22 +1925,53 @@ mod tests {
     /// make cutting hard: lists with blank lines in them, fences that hold blank lines, HTML
     /// that a closing tag ends, indented lines after a blank line, and the rest.
     fn block(random: &mut Random, index: usize) -> String {
-        let words = |count: usize| (0..count).map(|n| format!("w{}x{n}", random_word(index, n))).collect::<Vec<_>>().join(" ");
+        let words = |count: usize| {
+            (0..count)
+                .map(|n| format!("w{}x{n}", random_word(index, n)))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
         let long = |random: &mut Random, count: usize| words(count + random.next(20));
         let body = match random.next(16) {
             0 => format!("# Heading {index}\n"),
             1 => format!("## Section {index} {}\n", long(random, 4)),
-            2 => format!("{} **bold {index}** and `code` and [a link](https://example.com/{index}) and _em_.\n", long(random, 60)),
-            3 => format!("- one {}\n- two {}\n  - nested {}\n", long(random, 8), long(random, 8), long(random, 8)),
-            4 => format!("- loose {}\n\n- items {}\n\n  continued {}\n\n- end {}\n", long(random, 20), long(random, 20), long(random, 20), long(random, 20)),
-            5 => format!("1. first {}\n\n2. second {}\n\n3. third {}\n", long(random, 20), long(random, 20), long(random, 20)),
-            6 => format!("```rust\nfn demo_{index}() {{\n    let a = {index};\n\n    a + 1 // {}\n}}\n```\n", long(random, 6)),
+            2 => format!(
+                "{} **bold {index}** and `code` and [a link](https://example.com/{index}) and _em_.\n",
+                long(random, 60)
+            ),
+            3 => format!(
+                "- one {}\n- two {}\n  - nested {}\n",
+                long(random, 8),
+                long(random, 8),
+                long(random, 8)
+            ),
+            4 => format!(
+                "- loose {}\n\n- items {}\n\n  continued {}\n\n- end {}\n",
+                long(random, 20),
+                long(random, 20),
+                long(random, 20),
+                long(random, 20)
+            ),
+            5 => format!(
+                "1. first {}\n\n2. second {}\n\n3. third {}\n",
+                long(random, 20),
+                long(random, 20),
+                long(random, 20)
+            ),
+            6 => format!(
+                "```rust\nfn demo_{index}() {{\n    let a = {index};\n\n    a + 1 // {}\n}}\n```\n",
+                long(random, 6)
+            ),
             7 => format!("~~~\nplain {}\n\n\nafter two blanks\n~~~\n", long(random, 10)),
             8 => format!("| a | b |\n|---|---|\n| {index} | {} |\n| x | y |\n", long(random, 3)),
             9 => format!("> quoted {}\n> more {}\n", long(random, 20), long(random, 20)),
             10 => format!("<!--\nA comment {}\n\nwith a blank line in it\n-->\n", long(random, 5)),
             11 => format!("<pre>\nraw {}\n\nraw again\n</pre>\n", long(random, 5)),
-            12 => format!("    indented code {}\n\n    more of it {}\n", long(random, 10), long(random, 10)),
+            12 => format!(
+                "    indented code {}\n\n    more of it {}\n",
+                long(random, 10),
+                long(random, 10)
+            ),
             13 => format!("Setext {index}\n===\n"),
             14 => "---\n".to_owned(),
             _ => format!("{}\n", long(random, 40)),
@@ -1774,7 +2030,12 @@ mod tests {
                     "round {round}: ranges, with the cursor on {:?}\n{text}",
                     context.active_lines()
                 );
-                let embeds = |embeds: Vec<TextEmbed>| embeds.iter().map(|embed| (embed.range(), embed.key())).collect::<Vec<_>>();
+                let embeds = |embeds: Vec<TextEmbed>| {
+                    embeds
+                        .iter()
+                        .map(|embed| (embed.range(), embed.key()))
+                        .collect::<Vec<_>>()
+                };
                 assert_eq!(
                     embeds(preview.embeds(&text, &context)),
                     embeds(preview.embeds_whole(&text, &context)),
@@ -1788,7 +2049,10 @@ mod tests {
 
     /// What `ranges` overlap `window`, as text to compare.
     fn overlapping(ranges: &[StyledRange], window: &Range<usize>) -> String {
-        let kept: Vec<_> = ranges.iter().filter(|r| r.range.start < window.end && window.start < r.range.end).collect();
+        let kept: Vec<_> = ranges
+            .iter()
+            .filter(|r| r.range.start < window.end && window.start < r.range.end)
+            .collect();
         format!("{kept:?}")
     }
 
@@ -1853,7 +2117,10 @@ mod tests {
         text.push_str("\nSee [the site][site].\n\n[site]: https://example.com\n");
         assert!(segment_cuts(&text).is_none());
         let context = HighlightContext::default();
-        assert_eq!(format!("{:?}", preview.ranges(&text, &context)), format!("{:?}", preview.ranges_whole(&text, &context)));
+        assert_eq!(
+            format!("{:?}", preview.ranges(&text, &context)),
+            format!("{:?}", preview.ranges_whole(&text, &context))
+        );
     }
 
     #[test]
@@ -1869,7 +2136,10 @@ mod tests {
         let before = crate::live_segments::pieces_parsed();
         let _ = preview.ranges(&text, &context);
         let first = crate::live_segments::pieces_parsed() - before;
-        assert!(first >= pieces - 1 && first <= pieces, "the first reading parses every piece: {first} of {pieces}");
+        assert!(
+            first >= pieces - 1 && first <= pieces,
+            "the first reading parses every piece: {first} of {pieces}"
+        );
 
         // A character typed in the middle of the note, in a piece that is a paragraph.
         let middle = cuts[cuts.len() / 2] + 3;
@@ -1877,29 +2147,52 @@ mod tests {
         edited.insert(middle, 'x');
         let before = crate::live_segments::pieces_parsed();
         let ranges = preview.ranges(&edited, &context);
-        assert!(crate::live_segments::pieces_parsed() - before <= 2, "the edit read {} pieces", crate::live_segments::pieces_parsed() - before);
-        assert_eq!(format!("{ranges:?}"), format!("{:?}", preview.ranges_whole(&edited, &context)));
+        assert!(
+            crate::live_segments::pieces_parsed() - before <= 2,
+            "the edit read {} pieces",
+            crate::live_segments::pieces_parsed() - before
+        );
+        assert_eq!(
+            format!("{ranges:?}"),
+            format!("{:?}", preview.ranges_whole(&edited, &context))
+        );
 
         // A line added above: every piece after it moved, and none of them is read again.
         let mut shifted = edited.clone();
         shifted.insert_str(0, "A new first line\n\n");
         let before = crate::live_segments::pieces_parsed();
         let ranges = preview.ranges(&shifted, &context);
-        assert!(crate::live_segments::pieces_parsed() - before <= 3, "a line above read {} pieces", crate::live_segments::pieces_parsed() - before);
-        assert_eq!(format!("{ranges:?}"), format!("{:?}", preview.ranges_whole(&shifted, &context)));
+        assert!(
+            crate::live_segments::pieces_parsed() - before <= 3,
+            "a line above read {} pieces",
+            crate::live_segments::pieces_parsed() - before
+        );
+        assert_eq!(
+            format!("{ranges:?}"),
+            format!("{:?}", preview.ranges_whole(&shifted, &context))
+        );
 
         // Moving the cursor between pieces paints the two that changed, and parses nothing.
         let before = crate::live_segments::pieces_parsed();
         for at in [cuts[1] + 2, cuts[4] + 2, cuts[1] + 2] {
             let _ = preview.ranges(&shifted, &HighlightContext::new(&shifted, at..at));
         }
-        assert_eq!(crate::live_segments::pieces_parsed(), before, "a cursor move does not parse");
+        assert_eq!(
+            crate::live_segments::pieces_parsed(),
+            before,
+            "a cursor move does not parse"
+        );
     }
 
     /// A note long enough to be read in pieces, of paragraphs with a link and styled words.
     fn linked_paragraphs() -> String {
         (0..12)
-            .map(|index| format!("{}\n\n", format!("part {index} [link](https://example.com) and *style*. ").repeat(25)))
+            .map(|index| {
+                format!(
+                    "{}\n\n",
+                    format!("part {index} [link](https://example.com) and *style*. ").repeat(25)
+                )
+            })
             .collect()
     }
 
@@ -1917,7 +2210,11 @@ mod tests {
         let before = crate::live_segments::pieces_parsed();
         let second = format!("{:?}", two.ranges(&text, &context));
 
-        assert_eq!(crate::live_segments::pieces_parsed(), before, "the second preview parsed pieces again");
+        assert_eq!(
+            crate::live_segments::pieces_parsed(),
+            before,
+            "the second preview parsed pieces again"
+        );
         assert_ne!(first, second);
         assert_eq!(second, format!("{:?}", two.ranges_whole(&text, &context)));
         assert_eq!(first, format!("{:?}", one.ranges(&text, &context)));
@@ -1934,7 +2231,11 @@ mod tests {
         let before = crate::live_segments::pieces_parsed();
         let _ = preview.embeds(&text, &context);
         let _ = preview.ranges(&text, &context);
-        assert_eq!(crate::live_segments::pieces_parsed(), before, "the same text was parsed again");
+        assert_eq!(
+            crate::live_segments::pieces_parsed(),
+            before,
+            "the same text was parsed again"
+        );
 
         let mut edited = text.clone();
         edited.insert(text.len() / 2, 'x');
@@ -1964,7 +2265,10 @@ mod tests {
             let _ = preview.embeds(&edited, &context);
         }
 
-        assert!(aimer_rubick::Shared::ptr_eq(&document, &again()), "typing evicted the document");
+        assert!(
+            aimer_rubick::Shared::ptr_eq(&document, &again()),
+            "typing evicted the document"
+        );
         crate::set_cache_budget(crate::cache::CACHE_BUDGET);
     }
 
@@ -1990,7 +2294,10 @@ mod tests {
             let _ = preview.embeds_window(&snapshot, at..at + 2000, &context);
         }
 
-        assert!(aimer_rubick::Shared::ptr_eq(&document, &again()), "typing evicted the document");
+        assert!(
+            aimer_rubick::Shared::ptr_eq(&document, &again()),
+            "typing evicted the document"
+        );
         crate::set_cache_budget(crate::cache::CACHE_BUDGET);
     }
 
@@ -2079,7 +2386,10 @@ mod tests {
                 let _ = preview.embeds_window(&snapshot, window(at), &context);
                 total += started.elapsed();
             }
-            println!("{megabytes:>3} MB   first window {first:>10.2?}   each keystroke {:>10.2?}", total / 20);
+            println!(
+                "{megabytes:>3} MB   first window {first:>10.2?}   each keystroke {:>10.2?}",
+                total / 20
+            );
         }
     }
 

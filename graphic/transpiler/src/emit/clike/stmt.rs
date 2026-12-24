@@ -33,7 +33,14 @@ impl<'a> Emitter<'a> {
 
     pub(super) fn declare_local(&mut self, source: &str, ty: Ty, mutable: bool) -> String {
         let emitted = self.alloc_name(source);
-        self.env.declare(source, Var { ty, mutable, emitted: emitted.clone() });
+        self.env.declare(
+            source,
+            Var {
+                ty,
+                mutable,
+                emitted: emitted.clone(),
+            },
+        );
         emitted
     }
 
@@ -112,19 +119,29 @@ impl<'a> Emitter<'a> {
     }
 
     fn needs_statements(e: &Expr) -> bool {
-        matches!(e, Expr::If { select: false, .. } | Expr::Match { .. } | Expr::Block(_) | Expr::Loop(_))
+        matches!(
+            e,
+            Expr::If { select: false, .. } | Expr::Match { .. } | Expr::Block(_) | Expr::Loop(_)
+        )
     }
 
     fn emit_stmt(&mut self, s: &Stmt) -> Result<()> {
         match s {
             Stmt::Expr(e) => self.emit_into(e, &Dest::Discard),
-            Stmt::Let { mutable, name, ty, init } => {
+            Stmt::Let {
+                mutable,
+                name,
+                ty,
+                init,
+            } => {
                 let declared = ty.as_ref().map(|t| self.g.resolve_type(t)).transpose()?;
                 let Some(init) = init else {
                     if !*mutable {
                         bail!("`let {name};` without a value must be `let mut {name}: T;`");
                     }
-                    let Some(t) = declared else { bail!("`let mut {name};` needs a type") };
+                    let Some(t) = declared else {
+                        bail!("`let mut {name};` needs a type")
+                    };
                     let emitted = self.declare_local(name, t.clone(), true);
                     let decl = self.decl(&t, &emitted)?;
                     let zero = self.zero_init(&t)?;
@@ -150,7 +167,9 @@ impl<'a> Emitter<'a> {
                     let emitted = self.declare_local(name, var_ty.clone(), *mutable);
                     let decl = self.decl(&var_ty, &emitted)?;
                     if self.d == Dialect::Glsl {
-                        let Ty::Array(e, n) = &var_ty else { bail!("`{name}` is not an array") };
+                        let Ty::Array(e, n) = &var_ty else {
+                            bail!("`{name}` is not an array")
+                        };
                         let (et, n) = (self.ty_text(e)?, self.array_size(n)?);
                         self.push(format!("{decl} = {et}[{n}]({});", texts.join(", ")));
                     } else {
@@ -163,7 +182,14 @@ impl<'a> Emitter<'a> {
                     let decl = self.decl(&var_ty, &emitted)?;
                     self.push(format!("{decl};"));
                     self.emit_into(init, &Dest::Assign(emitted.clone()))?;
-                    self.env.declare(name, Var { ty: var_ty, mutable: *mutable, emitted });
+                    self.env.declare(
+                        name,
+                        Var {
+                            ty: var_ty,
+                            mutable: *mutable,
+                            emitted,
+                        },
+                    );
                 } else {
                     let text = self.emit_expr(init)?;
                     if text.is_empty() {
@@ -188,7 +214,12 @@ impl<'a> Emitter<'a> {
                 self.push("}");
                 Ok(())
             }
-            Expr::If { select: false, cond, then, els } => {
+            Expr::If {
+                select: false,
+                cond,
+                then,
+                els,
+            } => {
                 let c = self.emit_expr(cond)?;
                 self.emit_if_rest(&c, then, els, dest)
             }
@@ -228,7 +259,13 @@ impl<'a> Emitter<'a> {
                 self.push("}");
                 Ok(())
             }
-            Expr::For { var, lo, hi, inclusive, body } => {
+            Expr::For {
+                var,
+                lo,
+                hi,
+                inclusive,
+                body,
+            } => {
                 let ty = self.type_of(lo)?;
                 let texts = self.emit_operands(&[lo, hi])?;
                 let hi_text = if self.is_stable(hi) {
@@ -258,7 +295,11 @@ impl<'a> Emitter<'a> {
                     Some(x) => {
                         let vt = self.type_of(x)?;
                         if vt != self.ret && vt != Ty::Never {
-                            bail!("`return` of {}, but the function returns {}", vt.describe(), self.ret.describe());
+                            bail!(
+                                "`return` of {}, but the function returns {}",
+                                vt.describe(),
+                                self.ret.describe()
+                            );
                         }
                         if self.ret == Ty::Unit {
                             bail!("`return` with a value in a function that returns ()");
@@ -268,7 +309,10 @@ impl<'a> Emitter<'a> {
                     }
                     None => {
                         if self.ret != Ty::Unit {
-                            bail!("`return` without a value in a function that returns {}", self.ret.describe());
+                            bail!(
+                                "`return` without a value in a function that returns {}",
+                                self.ret.describe()
+                            );
                         }
                         self.push("return;");
                     }
@@ -276,7 +320,9 @@ impl<'a> Emitter<'a> {
                 Ok(())
             }
             Expr::Break(v) => {
-                let Some(ctx) = self.loops.last().cloned() else { bail!("`break` outside of a loop") };
+                let Some(ctx) = self.loops.last().cloned() else {
+                    bail!("`break` outside of a loop")
+                };
                 match (v, ctx) {
                     (Some(x), Some(d)) => {
                         self.emit_into(x, &d)?;
@@ -350,7 +396,12 @@ impl<'a> Emitter<'a> {
             return Ok(());
         };
         match &**e {
-            Expr::If { select: false, cond, then, els: els2 } => {
+            Expr::If {
+                select: false,
+                cond,
+                then,
+                els: els2,
+            } => {
                 self.indent += 1;
                 let (c, lines) = self.capture(|s| s.emit_expr(cond))?;
                 self.indent -= 1;
@@ -412,7 +463,9 @@ impl<'a> Emitter<'a> {
         });
         let switchable = st != Ty::bool()
             && !arm_breaks
-            && arms.iter().all(|a| a.pats.iter().all(|p| matches!(p, Pat::Wild | Pat::Value(_))));
+            && arms
+                .iter()
+                .all(|a| a.pats.iter().all(|p| matches!(p, Pat::Wild | Pat::Value(_))));
         let scr = self.emit_expr(scrutinee)?;
 
         if switchable {
@@ -492,7 +545,11 @@ impl<'a> Emitter<'a> {
                 let c = if conds.len() == 1 {
                     conds.remove(0).0
                 } else {
-                    conds.into_iter().map(|(t, range)| if range { format!("({t})") } else { t }).collect::<Vec<_>>().join(" || ")
+                    conds
+                        .into_iter()
+                        .map(|(t, range)| if range { format!("({t})") } else { t })
+                        .collect::<Vec<_>>()
+                        .join(" || ")
                 };
                 if first {
                     self.push(format!("if ({c}) {{"));

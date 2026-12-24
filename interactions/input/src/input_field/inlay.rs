@@ -51,7 +51,14 @@ pub struct Inlay {
 impl Inlay {
     /// A label that goes before the byte `offset` of the text.
     pub fn new(offset: usize, label: impl Into<Arc<str>>, color: Color) -> Self {
-        Self { offset, label: label.into(), color, background: None, pad_left: false, pad_right: false }
+        Self {
+            offset,
+            label: label.into(),
+            color,
+            background: None,
+            pad_left: false,
+            pad_right: false,
+        }
     }
 
     /// Whether the label is a little apart from the text before it and from the text after it.
@@ -312,7 +319,15 @@ pub(crate) fn place(
         }
         let widths: Vec<f32> = items[group_start..next].iter().map(&mut *measure).collect();
         let gap = widths.iter().sum();
-        found.push(Placed { at, span: base + span.start..base + span.end, gap, widths, eol: spot == Spot::End, word: spot == Spot::Space, items: group_start..next });
+        found.push(Placed {
+            at,
+            span: base + span.start..base + span.end,
+            gap,
+            widths,
+            eol: spot == Spot::End,
+            word: spot == Spot::Space,
+            items: group_start..next,
+        });
     }
     found
 }
@@ -462,7 +477,9 @@ mod tests {
 
     /// Every label is as wide as it has characters, and a padded side adds the pad.
     fn width(inlay: &Inlay) -> f32 {
-        inlay.label().chars().count() as f32 + if inlay.pad_left() { 4.0 } else { 0.0 } + if inlay.pad_right() { 4.0 } else { 0.0 }
+        inlay.label().chars().count() as f32
+            + if inlay.pad_left() { 4.0 } else { 0.0 }
+            + if inlay.pad_right() { 4.0 } else { 0.0 }
     }
 
     fn placed(inlays: &[Inlay], text: &str, base: usize) -> Vec<Placed> {
@@ -496,13 +513,35 @@ mod tests {
         let found = placed(&[hint(5, ": i32")], "let x = 1", 0);
         // After `(`, before `1`: neither is a space, so the room is spread after `(`.
         let found = placed(&[hint(4, ": i32")], "foo(1)", 0);
-        assert_eq!(found, vec![Placed { at: 4, span: 3..4, gap: 5.0, widths: vec![5.0], eol: false, word: false, items: 0..1 }]);
+        assert_eq!(
+            found,
+            vec![Placed {
+                at: 4,
+                span: 3..4,
+                gap: 5.0,
+                widths: vec![5.0],
+                eol: false,
+                word: false,
+                items: 0..1
+            }]
+        );
     }
 
     #[test]
     fn a_label_before_a_space_has_its_room_in_the_space_and_leaves_the_character_before_it_alone() {
         let found = placed(&[hint(5, ": i32")], "let x = 1", 0);
-        assert_eq!(found, vec![Placed { at: 5, span: 5..6, gap: 5.0, widths: vec![5.0], eol: false, word: true, items: 0..1 }]);
+        assert_eq!(
+            found,
+            vec![Placed {
+                at: 5,
+                span: 5..6,
+                gap: 5.0,
+                widths: vec![5.0],
+                eol: false,
+                word: true,
+                items: 0..1
+            }]
+        );
         // A tab is a space, and a no-break one too; a line break is not, and is the end of a line.
         assert!(placed(&[hint(5, "x")], "let x\t= 1", 0)[0].word);
         assert!(placed(&[hint(5, "x")], "let x\u{a0}= 1", 0)[0].word);
@@ -513,7 +552,18 @@ mod tests {
     #[test]
     fn the_labels_of_one_byte_share_the_room_and_keep_their_order() {
         let found = placed(&[hint(5, "bb"), hint(5, "c").padded(true, true)], "let x = 1", 0);
-        assert_eq!(found, vec![Placed { at: 5, span: 5..6, gap: 2.0 + 9.0, widths: vec![2.0, 9.0], eol: false, word: true, items: 0..2 }]);
+        assert_eq!(
+            found,
+            vec![Placed {
+                at: 5,
+                span: 5..6,
+                gap: 2.0 + 9.0,
+                widths: vec![2.0, 9.0],
+                eol: false,
+                word: true,
+                items: 0..2
+            }]
+        );
     }
 
     #[test]
@@ -527,16 +577,36 @@ mod tests {
     #[test]
     fn a_label_at_the_end_of_a_line_is_after_its_last_character_and_takes_no_room() {
         // Nothing follows it on its line, so there is nothing to make room from: a line break is not shaped with the text.
-        let end = |at, span: Range<usize>| Placed { at, span, gap: 1.0, widths: vec![1.0], eol: true, word: false, items: 0..1 };
+        let end = |at, span: Range<usize>| Placed {
+            at,
+            span,
+            gap: 1.0,
+            widths: vec![1.0],
+            eol: true,
+            word: false,
+            items: 0..1,
+        };
         assert_eq!(placed(&[hint(2, "x")], "ab\ncd", 0), vec![end(2, 1..2)]);
         assert_eq!(placed(&[hint(2, "x")], "ab\r\ncd", 0), vec![end(2, 1..2)]);
-        assert_eq!(placed(&[hint(2, "x")], "ab", 0), vec![end(2, 1..2)], "the end of the text is the end of a line");
+        assert_eq!(
+            placed(&[hint(2, "x")], "ab", 0),
+            vec![end(2, 1..2)],
+            "the end of the text is the end of a line"
+        );
         assert_eq!(placed(&[hint(2, "x")], "ab\n", 0), vec![end(2, 1..2)]);
     }
 
     #[test]
     fn the_room_of_a_label_at_the_end_of_a_line_is_not_asked_of_the_layout() {
-        let end = Placed { at: 2, span: 1..2, gap: 5.0, widths: vec![5.0], eol: true, word: false, items: 0..1 };
+        let end = Placed {
+            at: 2,
+            span: 1..2,
+            gap: 5.0,
+            widths: vec![5.0],
+            eol: true,
+            word: false,
+            items: 0..1,
+        };
         let ranges: Rc<[StyledRange]> = vec![range(0, 9, red())].into();
         let found = with_gaps(Some(ranges.clone()), &[end.clone()], 0);
         assert_eq!(found.as_deref(), Some(&*ranges), "what was styled is as it was");
@@ -548,30 +618,80 @@ mod tests {
         assert!(placed(&[hint(0, "x")], "ab", 0).is_empty(), "the start of the text");
         assert!(placed(&[hint(3, "x")], "ab\ncd", 0).is_empty(), "the start of a line");
         assert!(placed(&[hint(9, "x")], "ab", 0).is_empty(), "past the end");
-        assert!(placed(&[hint(2, "x")], "ab\n\ncd", 0).iter().all(|place| place.at != 3), "the start of an empty line");
-        assert!(placed(&[hint(3, "x")], "ab\r\ncd", 0).is_empty(), "in the middle of a line break");
+        assert!(
+            placed(&[hint(2, "x")], "ab\n\ncd", 0).iter().all(|place| place.at != 3),
+            "the start of an empty line"
+        );
+        assert!(
+            placed(&[hint(3, "x")], "ab\r\ncd", 0).is_empty(),
+            "in the middle of a line break"
+        );
     }
 
     #[test]
     fn what_is_in_the_middle_of_a_character_is_left_out() {
         // `é` is two bytes, and `e` with an accent is a character of two code points.
         assert!(placed(&[hint(1, "x")], "é = 1", 0).is_empty(), "inside a character");
-        assert!(placed(&[hint(2, "x")], "e\u{301} = 1", 0).is_empty(), "inside a cluster");
-        assert_eq!(placed(&[hint(2, "x")], "é = 1", 0), vec![Placed { at: 2, span: 2..3, gap: 1.0, widths: vec![1.0], eol: false, word: true, items: 0..1 }]);
-        assert_eq!(placed(&[hint(3, "x")], "e\u{301} = 1", 0), vec![Placed { at: 3, span: 3..4, gap: 1.0, widths: vec![1.0], eol: false, word: true, items: 0..1 }]);
+        assert!(
+            placed(&[hint(2, "x")], "e\u{301} = 1", 0).is_empty(),
+            "inside a cluster"
+        );
+        assert_eq!(
+            placed(&[hint(2, "x")], "é = 1", 0),
+            vec![Placed {
+                at: 2,
+                span: 2..3,
+                gap: 1.0,
+                widths: vec![1.0],
+                eol: false,
+                word: true,
+                items: 0..1
+            }]
+        );
+        assert_eq!(
+            placed(&[hint(3, "x")], "e\u{301} = 1", 0),
+            vec![Placed {
+                at: 3,
+                span: 3..4,
+                gap: 1.0,
+                widths: vec![1.0],
+                eol: false,
+                word: true,
+                items: 0..1
+            }]
+        );
     }
 
     #[test]
     fn a_label_whose_room_would_be_in_the_room_of_the_one_before_is_left_out() {
         let found = placed(&[hint(5, "a"), hint(6, "b"), hint(8, "c")], "let x = 1", 0);
-        assert_eq!(found.iter().map(|place| place.at).collect::<Vec<_>>(), [5, 8], "the one at 6 is next to the one at 5");
+        assert_eq!(
+            found.iter().map(|place| place.at).collect::<Vec<_>>(),
+            [5, 8],
+            "the one at 6 is next to the one at 5"
+        );
         assert_eq!(found[1].items, 2..3);
     }
 
     #[test]
     fn a_window_of_the_text_is_placed_in_the_offsets_of_the_whole() {
-        let found = placed(&[hint(50, "before"), hint(105, "in"), hint(500, "after")], "let x = 1", 100);
-        assert_eq!(found, vec![Placed { at: 105, span: 105..106, gap: 2.0, widths: vec![2.0], eol: false, word: true, items: 1..2 }]);
+        let found = placed(
+            &[hint(50, "before"), hint(105, "in"), hint(500, "after")],
+            "let x = 1",
+            100,
+        );
+        assert_eq!(
+            found,
+            vec![Placed {
+                at: 105,
+                span: 105..106,
+                gap: 2.0,
+                widths: vec![2.0],
+                eol: false,
+                word: true,
+                items: 1..2
+            }]
+        );
         // The label at the very start of the window is at the start of a line only when the window starts one.
         assert!(placed(&[hint(100, "x")], "let x = 1", 100).is_empty());
     }
@@ -583,7 +703,11 @@ mod tests {
         let set = Inlays::new(vec![]).radius(7.0).inset(3.0);
         assert_eq!((set.corner_radius(), set.text_inset()), (7.0, 3.0));
         assert_eq!(Inlays::new(vec![]).radius(-1.0).corner_radius(), 0.0, "never negative");
-        assert_ne!(Inlays::new(vec![]).id(), Inlays::new(vec![]).id(), "each set is its own");
+        assert_ne!(
+            Inlays::new(vec![]).id(),
+            Inlays::new(vec![]).id(),
+            "each set is its own"
+        );
     }
 
     #[test]
@@ -591,7 +715,11 @@ mod tests {
         // `let x = 1;` became `let abc x = 1;`: three bytes and a space were put in at 4, and the hint was at 5.
         let text = "let abcd x = 1;";
         let hints = [hint(5, "a"), hint(9, "b")];
-        assert_eq!(moved(&hints, text, (4..4, 4..9)), vec![(10, 0..1), (14, 1..2)], "both are after it");
+        assert_eq!(
+            moved(&hints, text, (4..4, 4..9)),
+            vec![(10, 0..1), (14, 1..2)],
+            "both are after it"
+        );
         assert_eq!(moved(&[hint(3, "a")], text, (4..4, 4..9)), vec![(3, 0..1)], "before it");
         // Text that was taken out: `let abcd x = 1;` was `let x = 1;`.
         assert_eq!(moved(&[hint(10, "a")], "let x = 1;", (4..9, 4..4)), vec![(5, 0..1)]);
@@ -616,11 +744,23 @@ mod tests {
         let hints = Inlays::new(vec![hint(5, "a"), hint(16, "b")]).of_text(before.clone());
         let after = TextSnapshot::from_text("let xs = 1;\nlet y = 2;");
         let found = place_in(&hints, &after, &mut width);
-        assert_eq!(found.iter().map(|place| place.at).collect::<Vec<_>>(), [6, 17], "an `s` was put in at 5");
+        assert_eq!(
+            found.iter().map(|place| place.at).collect::<Vec<_>>(),
+            [6, 17],
+            "an `s` was put in at 5"
+        );
         let same = place_in(&hints, &before, &mut width);
-        assert_eq!(same.iter().map(|place| place.at).collect::<Vec<_>>(), [5, 16], "and the text they were made for is as it was");
+        assert_eq!(
+            same.iter().map(|place| place.at).collect::<Vec<_>>(),
+            [5, 16],
+            "and the text they were made for is as it was"
+        );
         let unknown = Inlays::new(vec![hint(5, "a")]);
-        assert_eq!(place_in(&unknown, &after, &mut width).first().map(|place| place.at), Some(5), "no text, no moving");
+        assert_eq!(
+            place_in(&unknown, &after, &mut width).first().map(|place| place.at),
+            Some(5),
+            "no text, no moving"
+        );
     }
 
     #[test]
@@ -634,7 +774,15 @@ mod tests {
     }
 
     fn gap_of(from: usize, to: usize, gap: f32) -> Placed {
-        Placed { at: to, span: from..to, gap, widths: vec![gap], eol: false, word: false, items: 0..1 }
+        Placed {
+            at: to,
+            span: from..to,
+            gap,
+            widths: vec![gap],
+            eol: false,
+            word: false,
+            items: 0..1,
+        }
     }
 
     fn summary(ranges: &Option<Rc<[StyledRange]>>) -> Vec<(Range<usize>, Option<Color>, Option<f32>)> {
@@ -659,7 +807,10 @@ mod tests {
         let ranges: Rc<[StyledRange]> = vec![range(0, 9, red())].into();
         let found = with_gaps(Some(ranges), &[gap_of(4, 5, 5.0)], 0);
         let red = red().color;
-        assert_eq!(summary(&found), vec![(0..4, red, None), (4..5, red, Some(5.0)), (5..9, red, None)]);
+        assert_eq!(
+            summary(&found),
+            vec![(0..4, red, None), (4..5, red, Some(5.0)), (5..9, red, None)]
+        );
     }
 
     #[test]
@@ -667,7 +818,10 @@ mod tests {
         let ranges: Rc<[StyledRange]> = vec![range(0, 3, red()), range(4, 5, blue()), range(5, 9, red())].into();
         let found = with_gaps(Some(ranges), &[gap_of(4, 5, 5.0)], 0);
         let (red, blue) = (red().color, blue().color);
-        assert_eq!(summary(&found), vec![(0..3, red, None), (4..5, blue, Some(5.0)), (5..9, red, None)]);
+        assert_eq!(
+            summary(&found),
+            vec![(0..3, red, None), (4..5, blue, Some(5.0)), (5..9, red, None)]
+        );
     }
 
     #[test]
@@ -676,7 +830,15 @@ mod tests {
         let found = with_gaps(Some(ranges), &[gap_of(3, 4, 2.0)], 0);
         let (red, blue) = (red().color, blue().color);
         // The red one starts first, so it has the bytes up to 5 and the blue one what is after.
-        assert_eq!(summary(&found), vec![(0..3, red, None), (3..4, red, Some(2.0)), (4..5, red, None), (5..8, blue, None)]);
+        assert_eq!(
+            summary(&found),
+            vec![
+                (0..3, red, None),
+                (3..4, red, Some(2.0)),
+                (4..5, red, None),
+                (5..8, blue, None)
+            ]
+        );
     }
 
     #[test]
@@ -684,27 +846,47 @@ mod tests {
         let ranges: Rc<[StyledRange]> = vec![range(0, 9, red())].into();
         let found = with_gaps(Some(ranges), &[gap_of(104, 105, 5.0)], 100);
         let red = red().color;
-        assert_eq!(summary(&found), vec![(0..4, red, None), (4..5, red, Some(5.0)), (5..9, red, None)]);
+        assert_eq!(
+            summary(&found),
+            vec![(0..4, red, None), (4..5, red, Some(5.0)), (5..9, red, None)]
+        );
     }
 
     fn word_gap_of(at: usize, gap: f32) -> Placed {
-        Placed { at, span: at..at + 1, gap, widths: vec![gap], eol: false, word: true, items: 0..1 }
+        Placed {
+            at,
+            span: at..at + 1,
+            gap,
+            widths: vec![gap],
+            eol: false,
+            word: true,
+            items: 0..1,
+        }
     }
 
     #[test]
     fn the_room_in_a_space_is_the_word_spacing_of_the_space_alone_in_the_style_the_space_has() {
         // A name that is underlined, and the space after it that is not part of the name.
-        let underlined = SpanStyle::new().color(Color::Rgba(255, 0, 0, 255)).text_decoration(aimer_style::TextDecoration::Underline);
+        let underlined = SpanStyle::new()
+            .color(Color::Rgba(255, 0, 0, 255))
+            .text_decoration(aimer_style::TextDecoration::Underline);
         let ranges: Rc<[StyledRange]> = vec![StyledRange::new(4..5, underlined.clone())].into();
         let found = with_gaps(Some(ranges), &[word_gap_of(5, 6.0)], 0).expect("styled");
         let mut found: Vec<_> = found.iter().cloned().collect();
         found.sort_by_key(|run| run.range.start);
         assert_eq!(found.len(), 2, "the name, which is as it was, and the space");
-        assert_eq!((found[0].range.clone(), found[0].style.clone()), (4..5, underlined), "the name is not touched");
+        assert_eq!(
+            (found[0].range.clone(), found[0].style.clone()),
+            (4..5, underlined),
+            "the name is not touched"
+        );
         assert_eq!(found[1].range, 5..6);
         assert_eq!(found[1].style.word_spacing, Some(6.0), "in logical pixels");
         assert_eq!(found[1].style.letter_spacing, None);
-        assert_eq!(found[1].style.text_decoration, None, "and it is not underlined with the name");
+        assert_eq!(
+            found[1].style.text_decoration, None,
+            "and it is not underlined with the name"
+        );
     }
 
     #[test]
@@ -712,7 +894,10 @@ mod tests {
         let ranges: Rc<[StyledRange]> = vec![StyledRange::new(0..9, red())].into();
         let found = with_gaps(Some(ranges), &[word_gap_of(5, 3.0)], 0);
         let red = red().color;
-        assert_eq!(summary(&found), vec![(0..5, red, None), (5..6, red, None), (6..9, red, None)]);
+        assert_eq!(
+            summary(&found),
+            vec![(0..5, red, None), (5..6, red, None), (6..9, red, None)]
+        );
         let spaced = found.unwrap().iter().find(|run| run.range == (5..6)).cloned().unwrap();
         assert_eq!(spaced.style.word_spacing, Some(3.0));
     }
@@ -730,7 +915,13 @@ mod tests {
         let red = red().color;
         assert_eq!(
             summary(&found),
-            vec![(0..2, red, None), (2..3, red, Some(1.0)), (3..8, red, None), (8..9, red, Some(2.0)), (9..12, red, None)]
+            vec![
+                (0..2, red, None),
+                (2..3, red, Some(1.0)),
+                (3..8, red, None),
+                (8..9, red, Some(2.0)),
+                (9..12, red, None)
+            ]
         );
     }
 }

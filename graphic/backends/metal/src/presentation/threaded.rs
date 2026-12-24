@@ -52,10 +52,7 @@ impl MetalDrawableSource {
 ///
 /// The observer runs on a Metal thread after the frame is shown, so it must be
 /// cheap and may not touch UI state. Register it before presenting.
-fn observe_drawable_presentation(
-    drawable: &ProtocolObject<dyn MTLDrawable>,
-    observer: impl Fn(f64) + 'static,
-) {
+fn observe_drawable_presentation(drawable: &ProtocolObject<dyn MTLDrawable>, observer: impl Fn(f64) + 'static) {
     let handler = RcBlock::new(move |shown: NonNull<ProtocolObject<dyn MTLDrawable>>| {
         // SAFETY: Metal passes the live drawable the handler was added to.
         observer(unsafe { shown.as_ref() }.presentedTime());
@@ -116,10 +113,7 @@ impl MetalSurfaceFrame {
     /// Render and call this method without interleaving another frame on the
     /// same backend. The encoder remains local to that thread throughout.
     #[doc(hidden)]
-    pub fn schedule_transactional_presentation(
-        self,
-        backend: &MetalBackend,
-    ) -> ScheduledMetalDrawable {
+    pub fn schedule_transactional_presentation(self, backend: &MetalBackend) -> ScheduledMetalDrawable {
         let size = self.size();
         let _submission = backend.wait_for_render_submission();
         ScheduledMetalDrawable {
@@ -163,9 +157,7 @@ mod tests {
     use objc2_quartz_core::CAMetalLayer;
 
     use super::*;
-    use crate::backend::{
-        GpuBackend, LoadOp, RenderPassColorAttachment, RenderPassDescriptor, StoreOp,
-    };
+    use crate::backend::{GpuBackend, LoadOp, RenderPassColorAttachment, RenderPassDescriptor, StoreOp};
     use objc2_metal::MTLPixelFormat;
 
     /// A direct presentation must not wait for the GPU to schedule the frame:
@@ -177,9 +169,7 @@ mod tests {
         let backend = MetalBackend::new().expect("native Metal regression test requires a GPU");
         let layer = CAMetalLayer::new();
         let surface = MetalSurface::new(&backend, layer, MTLPixelFormat::BGRA8Unorm);
-        surface
-            .layer()
-            .setDrawableSize(CGSize::new(16.0, 16.0));
+        surface.layer().setDrawableSize(CGSize::new(16.0, 16.0));
         let source = surface.drawable_source();
 
         let frame = source
@@ -212,9 +202,6 @@ mod tests {
         let still_recorded = backend
             .wait_for_render_submission()
             .expect("a direct present leaves the submission for whoever waits next");
-        assert_eq!(
-            Retained::as_ptr(&still_recorded),
-            Retained::as_ptr(&rendered)
-        );
+        assert_eq!(Retained::as_ptr(&still_recorded), Retained::as_ptr(&rendered));
     }
 }

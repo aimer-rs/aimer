@@ -100,10 +100,7 @@ mod tests {
             INLINE_CAPACITY + OWNER_OVERHEAD,
             "no storage tag and no per-instance operation table"
         );
-        assert_eq!(
-            size_of::<Rubick<dyn Value>>(),
-            INLINE_CAPACITY + OWNER_OVERHEAD
-        );
+        assert_eq!(size_of::<Rubick<dyn Value>>(), INLINE_CAPACITY + OWNER_OVERHEAD);
         assert_eq!(align_of::<Rubick<u32>>(), align_of::<usize>());
     }
 
@@ -111,10 +108,7 @@ mod tests {
     fn capacity_is_selected_per_alias() {
         assert_eq!(size_of::<Rubick<dyn Value, 1>>(), 2 * size_of::<usize>());
         assert_eq!(size_of::<Rubick<dyn Value, 8>>(), 9 * size_of::<usize>());
-        assert_eq!(
-            <Rubick<dyn Value, 8>>::INLINE_CAPACITY / size_of::<usize>(),
-            8
-        );
+        assert_eq!(<Rubick<dyn Value, 8>>::INLINE_CAPACITY / size_of::<usize>(), 8);
 
         let thin: Rubick<dyn Value, 1> = Rubick::erase(ExactBoundary([1; INLINE_CAPACITY]));
         let roomy: Rubick<dyn Value, 8> = Rubick::erase(ExactBoundary([1; INLINE_CAPACITY]));
@@ -207,21 +201,15 @@ mod tests {
     #[test]
     fn erasing_stores_no_adapters_alongside_the_value() {
         let erased: Rubick<dyn Value> = Rubick::erase(ExactBoundary([0; INLINE_CAPACITY]));
-        let projected: Rubick<dyn Value> = Rubick::new_projected(
-            ExactBoundary([0; INLINE_CAPACITY]),
-            project_value,
-            project_value_mut,
-        );
+        let projected: Rubick<dyn Value> =
+            Rubick::new_projected(ExactBoundary([0; INLINE_CAPACITY]), project_value, project_value_mut);
 
         assert!(
             erased.is_inline(),
             "a payload at the capacity boundary stays inline when erased"
         );
         assert!(!projected.is_direct());
-        assert!(
-            projected.is_inline(),
-            "zero sized adapters do not consume capacity"
-        );
+        assert!(projected.is_inline(), "zero sized adapters do not consume capacity");
     }
 
     #[test]
@@ -246,16 +234,10 @@ mod tests {
 
     #[test]
     fn projected_trait_values_dispatch_inline_and_on_heap() {
-        let mut inline: Rubick<dyn Value> = Rubick::new_projected(
-            ExactBoundary([3; INLINE_CAPACITY]),
-            project_value,
-            project_value_mut,
-        );
-        let mut heap: Rubick<dyn Value> = Rubick::new_projected(
-            Oversized([5; INLINE_CAPACITY + 1]),
-            project_value,
-            project_value_mut,
-        );
+        let mut inline: Rubick<dyn Value> =
+            Rubick::new_projected(ExactBoundary([3; INLINE_CAPACITY]), project_value, project_value_mut);
+        let mut heap: Rubick<dyn Value> =
+            Rubick::new_projected(Oversized([5; INLINE_CAPACITY + 1]), project_value, project_value_mut);
 
         inline.set_value(11);
         heap.set_value(13);
@@ -269,11 +251,8 @@ mod tests {
     #[test]
     fn moves_swaps_and_collection_growth_rebuild_projection() {
         let first: Rubick<dyn Value> = Rubick::erase(ExactBoundary([1; INLINE_CAPACITY]));
-        let second: Rubick<dyn Value> = Rubick::new_projected(
-            Oversized([2; INLINE_CAPACITY + 1]),
-            project_value,
-            project_value_mut,
-        );
+        let second: Rubick<dyn Value> =
+            Rubick::new_projected(Oversized([2; INLINE_CAPACITY + 1]), project_value, project_value_mut);
         let mut values = Vec::with_capacity(1);
         values.extend([first, second]);
         values.swap(0, 1);
@@ -384,9 +363,7 @@ mod tests {
         value
     }
 
-    fn project_drop_target_mut<U: DropTarget + 'static>(
-        value: &mut U,
-    ) -> &mut (dyn DropTarget + 'static) {
+    fn project_drop_target_mut<U: DropTarget + 'static>(value: &mut U) -> &mut (dyn DropTarget + 'static) {
         value
     }
 
@@ -571,10 +548,7 @@ mod tests {
             bytes: [],
         });
         let outer = Rubick::new(inner);
-        assert!(
-            outer.is_heap(),
-            "a five word owner does not fit four words of capacity"
-        );
+        assert!(outer.is_heap(), "a five word owner does not fit four words of capacity");
         drop(outer);
         assert_eq!(nested_drops.get(), 1);
     }

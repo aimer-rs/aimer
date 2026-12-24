@@ -48,7 +48,13 @@ pub(crate) fn save_offset(key: &Key, logical_offset: Vec2d) {
         match m.get_mut(key) {
             Some(stored) => stored.offset = logical_offset,
             None => {
-                m.insert(key.clone(), Stored { offset: logical_offset, item: None });
+                m.insert(
+                    key.clone(),
+                    Stored {
+                        offset: logical_offset,
+                        item: None,
+                    },
+                );
             }
         }
     });
@@ -62,7 +68,13 @@ pub(crate) fn save_item(key: &Key, item: AnchorItem, at: Vec2d) {
         match m.get_mut(key) {
             Some(stored) => stored.item = Some((item, at)),
             None => {
-                m.insert(key.clone(), Stored { offset: at, item: Some((item, at)) });
+                m.insert(
+                    key.clone(),
+                    Stored {
+                        offset: at,
+                        item: Some((item, at)),
+                    },
+                );
             }
         }
     });

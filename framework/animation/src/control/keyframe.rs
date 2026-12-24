@@ -13,7 +13,10 @@ pub struct Keyframe<T: Animatable + Clone> {
 
 impl<T: Animatable + Clone> Keyframe<T> {
     pub fn new(value: T, curve: impl Curve) -> Self {
-        Self { value, curve: curve.into_any() }
+        Self {
+            value,
+            curve: curve.into_any(),
+        }
     }
 
     pub fn linear(value: T) -> Self {
@@ -53,10 +56,7 @@ impl<T: Animatable + Clone> KeyframeAnimation<T> {
     /// Panics if `frames` is empty. Frames are sorted by fraction
     /// automatically.
     pub fn new(mut frames: Vec<(f32, Keyframe<T>)>) -> Self {
-        assert!(
-            !frames.is_empty(),
-            "KeyframeAnimation requires at least one keyframe"
-        );
+        assert!(!frames.is_empty(), "KeyframeAnimation requires at least one keyframe");
         frames.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
         Self { frames }
     }
@@ -64,10 +64,7 @@ impl<T: Animatable + Clone> KeyframeAnimation<T> {
     /// Create a keyframe animation from (fraction, value) pairs using linear
     /// interpolation between each pair.
     pub fn from_values(values: &[(f32, T)]) -> Self {
-        let frames = values
-            .iter()
-            .map(|(f, v)| (*f, Keyframe::linear(v.clone())))
-            .collect();
+        let frames = values.iter().map(|(f, v)| (*f, Keyframe::linear(v.clone()))).collect();
         Self::new(frames)
     }
 
@@ -154,9 +151,7 @@ impl std::fmt::Display for KeyframeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Empty => f.write_str("a keyframe animation needs at least one keyframe"),
-            Self::InvalidFraction => {
-                f.write_str("keyframe fractions must be finite and within 0.0..=1.0")
-            }
+            Self::InvalidFraction => f.write_str("keyframe fractions must be finite and within 0.0..=1.0"),
         }
     }
 }
@@ -228,11 +223,7 @@ impl<T: Animatable + Clone> KeyframeBuilder<T> {
         if self.frames.is_empty() {
             return Err(KeyframeError::Empty);
         }
-        if self
-            .frames
-            .iter()
-            .any(|(fraction, _)| !(0.0..=1.0).contains(fraction))
-        {
+        if self.frames.iter().any(|(fraction, _)| !(0.0..=1.0).contains(fraction)) {
             return Err(KeyframeError::InvalidFraction);
         }
         Ok(KeyframeAnimation::new(self.frames))
@@ -241,8 +232,8 @@ impl<T: Animatable + Clone> KeyframeBuilder<T> {
 
 #[cfg(test)]
 mod tests {
-    use std::hint::black_box;
     use aimer_time::Instant;
+    use std::hint::black_box;
 
     use super::*;
     use crate::primitives::curve::curves;
@@ -375,8 +366,7 @@ mod tests {
 
     #[test]
     fn test_tuple_keyframes() {
-        let anim =
-            KeyframeAnimation::from_values(&[(0.0, (0.0f32, 0.0f32)), (1.0, (100.0, 200.0))]);
+        let anim = KeyframeAnimation::from_values(&[(0.0, (0.0f32, 0.0f32)), (1.0, (100.0, 200.0))]);
         let r = anim.at(0.5);
         assert!((r.0 - 50.0).abs() < 1e-9);
         assert!((r.1 - 100.0).abs() < 1e-9);

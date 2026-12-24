@@ -5,7 +5,8 @@ fn scene() -> (RenderTree, RenderNodeId, RenderNodeId, RenderNodeId, RenderNodeI
     let viewport = tree.add_root(Rect::new(0.0, 0.0, 120.0, 60.0)).unwrap();
     tree.set_clip(viewport, Some(Rect::new(0.0, 0.0, 120.0, 60.0))).unwrap();
     let container = tree.add_child(viewport, Rect::new(0.0, 0.0, 100.0, 40.0)).unwrap();
-    tree.set_clip(container, Some(Rect::new(0.0, 0.0, 100.0, 40.0))).unwrap();
+    tree.set_clip(container, Some(Rect::new(0.0, 0.0, 100.0, 40.0)))
+        .unwrap();
     let scalable = tree.add_child(container, Rect::new(0.0, 0.0, 100.0, 40.0)).unwrap();
     tree.set_clip_escape(scalable, true).unwrap();
     let child = tree.add_child(scalable, Rect::new(0.0, 0.0, 100.0, 40.0)).unwrap();
@@ -14,10 +15,13 @@ fn scene() -> (RenderTree, RenderNodeId, RenderNodeId, RenderNodeId, RenderNodeI
 }
 
 fn draw(tree: &RenderTree, id: RenderNodeId) -> RenderItem {
-    tree.render_all().into_iter().find_map(|op| match op {
-        RenderOp::Draw(item) if item.element == id => Some(item),
-        _ => None,
-    }).expect("the node must draw")
+    tree.render_all()
+        .into_iter()
+        .find_map(|op| match op {
+            RenderOp::Draw(item) if item.element == id => Some(item),
+            _ => None,
+        })
+        .expect("the node must draw")
 }
 
 #[test]
@@ -29,7 +33,8 @@ fn escaping_ancestor_clips_preserves_descendant_clips_and_sibling_clipping() {
 
     // An explicit ancestor clip is escaped, but a clip inside the scaled
     // subtree remains local to that descendant.
-    tree.set_clip(container, Some(Rect::new(0.0, 0.0, 110.0, 50.0))).unwrap();
+    tree.set_clip(container, Some(Rect::new(0.0, 0.0, 110.0, 50.0)))
+        .unwrap();
     assert_eq!(draw(&tree, child).clip, None);
     tree.set_clip(child, Some(Rect::new(0.0, 0.0, 20.0, 10.0))).unwrap();
     assert_eq!(draw(&tree, child).clip, Some(Rect::new(0.0, 0.0, 40.0, 20.0)));
@@ -77,6 +82,8 @@ fn repeated_policies_preserve_geometry_revision_and_damage() {
     }
     assert_eq!(tree.geometry_revision(), revision);
     assert!(tree.take_damage().is_empty());
-    assert_eq!(tree.set_clip(container, Some(Rect::new(f32::NAN, 0.0, 1.0, 1.0))),
-        Err(RenderTreeError::InvalidBounds));
+    assert_eq!(
+        tree.set_clip(container, Some(Rect::new(f32::NAN, 0.0, 1.0, 1.0))),
+        Err(RenderTreeError::InvalidBounds)
+    );
 }

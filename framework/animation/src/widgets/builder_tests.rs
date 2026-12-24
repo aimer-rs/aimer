@@ -2,9 +2,7 @@ use std::sync::OnceLock;
 
 use aimer_attribute::BoxConstraint;
 use aimer_widget::base::{BuildContext, ResolvedSize, Vec2d, WindowHandle};
-use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget,
-};
+use aimer_widget::{AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget};
 
 use super::{Animated, AnimatedBuilder, AnimationEffect};
 use crate::{AnimationController, curves};
@@ -141,9 +139,7 @@ fn animated_exposes_its_child_to_the_retained_render_tree() {
     assert_eq!(visited, 1, "the animated child must be visible to paint");
 
     let mut retained = 0;
-    element
-        .as_ref()
-        .visit_retained_children(&mut |_, _| retained += 1);
+    element.as_ref().visit_retained_children(&mut |_, _| retained += 1);
     assert_eq!(retained, 1, "the animated child must get a render node");
 }
 
@@ -188,11 +184,7 @@ fn animated_builder_updates_its_child_while_preserving_retained_identity() {
     let mut unchanged_child = None;
     element.visit_retained_children(&mut |_, child| unchanged_child = child.element_id());
     assert_eq!(unchanged_child, rebuilt_child);
-    assert_eq!(
-        *values.borrow(),
-        [0.0, 0.5],
-        "a stable value reuses its child"
-    );
+    assert_eq!(*values.borrow(), [0.0, 0.5], "a stable value reuses its child");
 }
 
 #[test]
@@ -216,9 +208,7 @@ mod typed_constructors {
     use aimer_widget::Widget;
 
     use super::{AnimatedBuilder, StableLeaf, context};
-    use crate::{
-        curves, KeyframeTimeline, KeyframeTrack, TimedKeyframeAnimation, TweenAnimation,
-    };
+    use crate::{KeyframeTimeline, KeyframeTrack, TimedKeyframeAnimation, TweenAnimation, curves};
 
     fn ms(millis: u64) -> Duration {
         Duration::from_millis(millis)
@@ -291,9 +281,7 @@ mod typed_constructors {
             .at(ms(400), 20.0)
             .build()
             .unwrap();
-        let timeline = KeyframeTimeline::new(Duration::ZERO)
-            .including(&fade)
-            .including(&grow);
+        let timeline = KeyframeTimeline::new(Duration::ZERO).including(&fade).including(&grow);
         timeline.controller().set_value(0.5);
         let seen = Rc::new(RefCell::new(None));
         let recorded = Rc::clone(&seen);

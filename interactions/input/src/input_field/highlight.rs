@@ -372,7 +372,10 @@ impl HighlightContext {
         if last > first && text.byte_at(last - 1) == Some(b'\n') {
             last -= 1;
         }
-        Self { selection: Some(start..end), active_lines: Some(first..last) }
+        Self {
+            selection: Some(start..end),
+            active_lines: Some(first..last),
+        }
     }
 
     /// The selected bytes, empty for a plain caret, or `None` without focus.
@@ -476,11 +479,7 @@ impl HighlightCache {
     ///
     /// This asks as a field without focus would. See [`Self::resolve_in`].
     #[inline]
-    pub(crate) fn resolve(
-        &self,
-        highlighter: Option<&TextHighlighter>,
-        text: &Arc<str>,
-    ) -> Option<Rc<[StyledRange]>> {
+    pub(crate) fn resolve(&self, highlighter: Option<&TextHighlighter>, text: &Arc<str>) -> Option<Rc<[StyledRange]>> {
         self.resolve_in(highlighter, text, &HighlightContext::default())
     }
 
@@ -588,8 +587,10 @@ impl HighlightCache {
         {
             return (!hit.ranges.is_empty()).then(|| Rc::clone(&hit.ranges));
         }
-        let ranges: Rc<[StyledRange]> =
-            highlighter.highlight_window(text, range.clone(), context).unwrap_or_default().into();
+        let ranges: Rc<[StyledRange]> = highlighter
+            .highlight_window(text, range.clone(), context)
+            .unwrap_or_default()
+            .into();
         *cached = Some(CachedWindow {
             highlighter: highlighter.id(),
             text: text.clone(),
@@ -852,8 +853,16 @@ mod tests {
         const TEXT: &str = "one\ntwo\nthree";
 
         assert_eq!(HighlightContext::new(TEXT, 5..5).active_lines(), Some(4..7));
-        assert_eq!(HighlightContext::new(TEXT, 3..3).active_lines(), Some(0..3), "the end of a line is on it");
-        assert_eq!(HighlightContext::new(TEXT, 4..4).active_lines(), Some(4..7), "and the start of the next is on that one");
+        assert_eq!(
+            HighlightContext::new(TEXT, 3..3).active_lines(),
+            Some(0..3),
+            "the end of a line is on it"
+        );
+        assert_eq!(
+            HighlightContext::new(TEXT, 4..4).active_lines(),
+            Some(4..7),
+            "and the start of the next is on that one"
+        );
         assert_eq!(HighlightContext::new(TEXT, 5..9).active_lines(), Some(4..13));
         assert_eq!(HighlightContext::new(TEXT, 5..9).selection(), Some(5..9));
         assert_eq!(HighlightContext::new("", 0..0).active_lines(), Some(0..0));
@@ -867,7 +876,10 @@ mod tests {
         assert!(context.is_active(&(5..6)));
         assert!(!context.is_active(&(0..3)));
         assert!(!context.is_active(&(8..13)));
-        assert!(!HighlightContext::default().is_active(&(0..3)), "an unfocused field has no active line");
+        assert!(
+            !HighlightContext::default().is_active(&(0..3)),
+            "an unfocused field has no active line"
+        );
     }
 
     #[test]
@@ -912,20 +924,40 @@ mod tests {
             counted.set(counted.get() + 1);
             context
                 .selection()
-                .map(|sel| vec![StyledRange::new(sel.start..sel.end.max(sel.start + 1), SpanStyle::new())])
+                .map(|sel| {
+                    vec![StyledRange::new(
+                        sel.start..sel.end.max(sel.start + 1),
+                        SpanStyle::new(),
+                    )]
+                })
                 .unwrap_or_default()
         })
         .track_selection();
         let cache = HighlightCache::default();
         let snap = TextSnapshot::from_text("const NOT_ENCODE = 1;\n");
 
-        cache.resolve_window(&highlighter, &snap, 0..snap.len(), &HighlightContext::new("const NOT_ENCODE = 1;\n", 2..2));
+        cache.resolve_window(
+            &highlighter,
+            &snap,
+            0..snap.len(),
+            &HighlightContext::new("const NOT_ENCODE = 1;\n", 2..2),
+        );
         assert_eq!(runs.get(), 1);
         // Same selection -> cached.
-        cache.resolve_window(&highlighter, &snap, 0..snap.len(), &HighlightContext::new("const NOT_ENCODE = 1;\n", 2..2));
+        cache.resolve_window(
+            &highlighter,
+            &snap,
+            0..snap.len(),
+            &HighlightContext::new("const NOT_ENCODE = 1;\n", 2..2),
+        );
         assert_eq!(runs.get(), 1);
         // Caret moves within the same line -> re-runs.
-        cache.resolve_window(&highlighter, &snap, 0..snap.len(), &HighlightContext::new("const NOT_ENCODE = 1;\n", 8..8));
+        cache.resolve_window(
+            &highlighter,
+            &snap,
+            0..snap.len(),
+            &HighlightContext::new("const NOT_ENCODE = 1;\n", 8..8),
+        );
         assert_eq!(runs.get(), 2);
     }
 }

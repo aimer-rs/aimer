@@ -92,9 +92,8 @@ impl WindowRenderTree {
         fn walk(tree: &WindowRenderTree, element: &dyn Element, out: &mut PaintOwnerCensus) {
             out.elements += 1;
             let node = tree.node_for_element(element.id());
-            let resolved = node.is_some_and(|node| {
-                tree.tree.paint_source(node).ok() == Some(RenderPaintSource::LocalV2)
-            });
+            let resolved =
+                node.is_some_and(|node| tree.tree.paint_source(node).ok() == Some(RenderPaintSource::LocalV2));
             let commands = match node {
                 Some(node) if resolved => tree
                     .tree
@@ -133,16 +132,8 @@ impl WindowRenderTree {
         if self.last_census.as_ref() == Some(&census) {
             return;
         }
-        let unresolved: Vec<&'static str> = census
-            .unresolved_roots
-            .iter()
-            .map(|root| root.debug_name)
-            .collect();
-        let drawn_unmapped: Vec<&'static str> = census
-            .drawn_unmapped
-            .iter()
-            .map(|root| root.debug_name)
-            .collect();
+        let unresolved: Vec<&'static str> = census.unresolved_roots.iter().map(|root| root.debug_name).collect();
+        let drawn_unmapped: Vec<&'static str> = census.drawn_unmapped.iter().map(|root| root.debug_name).collect();
         aimer_utils::debug!(
             "render census: local_v2={} unresolved={} (unmapped={}) unresolved_roots={:?} drawn_unmapped={:?} sync_error={:?}",
             census.local_v2,
@@ -175,34 +166,19 @@ impl WindowRenderTree {
         let still_unmapped: Vec<CensusElement> = aimer_widget::take_unmapped_draws()
             .into_iter()
             .filter(|(id, _)| self.node_for_element(*id).is_none())
-            .map(|(element, debug_name)| CensusElement {
-                element,
-                debug_name,
-            })
+            .map(|(element, debug_name)| CensusElement { element, debug_name })
             .collect();
         self.drawn_unmapped = still_unmapped;
         for (element, debug_name) in aimer_widget::take_declined_paint_elements() {
-            if !self
-                .declined_paint
-                .iter()
-                .any(|seen| seen.element == element)
-            {
-                self.declined_paint.push(CensusElement {
-                    element,
-                    debug_name,
-                });
+            if !self.declined_paint.iter().any(|seen| seen.element == element) {
+                self.declined_paint.push(CensusElement { element, debug_name });
             }
         }
     }
 
     // Uses the same retained paint-order traversal as `collect_render_tree_nodes`
     // so the census sees exactly the nodes the render tree was built from.
-    fn census_node(
-        &self,
-        element: &dyn Element,
-        parent_unresolved: bool,
-        census: &mut PaintSourceCensus,
-    ) {
+    fn census_node(&self, element: &dyn Element, parent_unresolved: bool, census: &mut PaintSourceCensus) {
         let mut unresolved = false;
         let node = self.node_for_element(element.id());
         if node.is_none() {

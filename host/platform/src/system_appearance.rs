@@ -146,10 +146,7 @@ mod tests {
 
     #[test]
     fn an_unspecified_uikit_style_is_no_answer() {
-        assert_eq!(
-            from_user_interface_style(UI_USER_INTERFACE_STYLE_UNSPECIFIED),
-            None
-        );
+        assert_eq!(from_user_interface_style(UI_USER_INTERFACE_STYLE_UNSPECIFIED), None);
     }
 
     #[test]

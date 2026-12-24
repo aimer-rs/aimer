@@ -34,15 +34,9 @@ fn headless(widget: impl Widget + 'static) -> HeadlessAimerApp<impl Widget + 'st
 
 #[test]
 fn an_autofocus_field_hears_it_gained_focus_without_any_input() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let gained = counter();
-    let mut app = headless(
-        TextField::new()
-            .auto_focus(true)
-            .on_focus(counting(&gained)),
-    );
+    let mut app = headless(TextField::new().auto_focus(true).on_focus(counting(&gained)));
 
     app.pump_frames(3);
 
@@ -55,9 +49,7 @@ fn an_autofocus_field_hears_it_gained_focus_without_any_input() {
 
 #[test]
 fn a_field_that_does_not_autofocus_is_left_alone() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let gained = counter();
     let mut app = headless(TextField::new().on_focus(counting(&gained)));
 
@@ -68,15 +60,9 @@ fn a_field_that_does_not_autofocus_is_left_alone() {
 
 #[test]
 fn settling_reports_the_gain_once_however_many_frames_follow() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let gained = counter();
-    let mut app = headless(
-        TextField::new()
-            .auto_focus(true)
-            .on_focus(counting(&gained)),
-    );
+    let mut app = headless(TextField::new().auto_focus(true).on_focus(counting(&gained)));
 
     app.pump_frames(10);
 
@@ -140,14 +126,10 @@ mod focus_ring {
 
     #[test]
     fn the_focus_animation_of_an_autofocus_field_plays_without_any_input() {
-        let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let values = Rc::new(RefCell::new(Vec::new()));
         let mut app = AimerApp::start_headless_with(
-            FocusProbe {
-                values: values.clone(),
-            },
+            FocusProbe { values: values.clone() },
             HeadlessOptions {
                 size: PhysicalSize::new(400, 200),
                 scale_factor: 1.0,
@@ -161,10 +143,7 @@ mod focus_ring {
         }
 
         let seen = values.borrow();
-        let between = seen
-            .iter()
-            .filter(|value| **value > 0.05 && **value < 0.95)
-            .count();
+        let between = seen.iter().filter(|value| **value > 0.05 && **value < 0.95).count();
         assert!(
             between >= 5,
             "the ring never animated in: the field built with {seen:?}"

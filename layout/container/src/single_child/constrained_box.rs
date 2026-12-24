@@ -8,8 +8,8 @@ use aimer_attribute::{BoxConstraint, DimensionRange};
 use aimer_macro::Rebuildable;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, ContentHash, ContentHasher, Drawable, Element, EventElement,
-    EventTreeRole, InteractionBounds, LayoutElement, RequiredChild, VisitorElement, Widget,
+    AnyElement, AnyWidget, ContentHash, ContentHasher, Drawable, Element, EventElement, EventTreeRole,
+    InteractionBounds, LayoutElement, RequiredChild, VisitorElement, Widget,
 };
 
 use super::sized_box::with_child_reach;
@@ -172,9 +172,7 @@ impl RawConstrainedBox {
         let resolve = |size: Dimension| match size {
             // A number that is no size (`f32::MAX`, infinity, NaN) limits nothing.
             Dimension::Px(value) if value <= LARGEST_LIMIT => Some(value.max(0.0)),
-            Dimension::Percent(percent) if outer_max <= LARGEST_LIMIT => {
-                Some((outer_max * (percent / 100.0)).max(0.0))
-            }
+            Dimension::Percent(percent) if outer_max <= LARGEST_LIMIT => Some((outer_max * (percent / 100.0)).max(0.0)),
             _ => None,
         };
         let max = resolve(range.max).map_or(outer_max, |max| max.min(outer_max));
@@ -189,10 +187,8 @@ impl RawConstrainedBox {
     #[inline]
     fn layout_child<'a>(&self, ctx: &BuildContext<'a>) -> (ResolvedSize, BuildContext<'a>) {
         let outer = ctx.box_constraint;
-        let (min_width, max_width, own_min_width) =
-            Self::axis(self.width, outer.min_width, outer.max_width);
-        let (min_height, max_height, own_min_height) =
-            Self::axis(self.height, outer.min_height, outer.max_height);
+        let (min_width, max_width, own_min_width) = Self::axis(self.width, outer.min_width, outer.max_width);
+        let (min_height, max_height, own_min_height) = Self::axis(self.height, outer.min_height, outer.max_height);
         let mut child_ctx = ctx.clone();
         child_ctx.box_constraint = BoxConstraint {
             min_width,
@@ -212,8 +208,7 @@ impl RawConstrainedBox {
     #[inline]
     fn measure(&self, ctx: &BuildContext, size: ResolvedSize) {
         if self.can_paint(ctx) {
-            self.bounds
-                .measure(&ctx.canvas, size.width, size.height);
+            self.bounds.measure(&ctx.canvas, size.width, size.height);
         }
     }
 }
@@ -236,11 +231,7 @@ impl Drawable for RawConstrainedBox {
 
     fn paint(&self, _ctx: &BuildContext) {}
 
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        _child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, _child: &dyn Element) -> Option<BuildContext<'a>> {
         Some(self.layout_child(ctx).1)
     }
 
@@ -421,7 +412,10 @@ mod tests {
     async fn with_no_limits_it_is_the_size_of_its_child() {
         let ctx = context(1.0, 800.0, 600.0);
 
-        assert_eq!(measured(ConstrainedBox::new().child(sized(50.0, 20.0)), &ctx), (50.0, 20.0));
+        assert_eq!(
+            measured(ConstrainedBox::new().child(sized(50.0, 20.0)), &ctx),
+            (50.0, 20.0)
+        );
         assert_eq!(measured(ConstrainedBox::new().child(filling()), &ctx), (800.0, 600.0));
     }
 
@@ -432,14 +426,23 @@ mod tests {
         let element = ConstrainedBox::new()
             .width(..100.0)
             .height(..=40.0)
-            .child(Probe { natural: None, room: room.clone() })
+            .child(Probe {
+                natural: None,
+                room: room.clone(),
+            })
             .to_element(&ctx);
 
         ctx.canvas.begin_frame();
         element.update(&ctx);
 
         assert_eq!(room.get(), (100.0, 40.0));
-        assert_eq!(element.computed_size(&ctx), ResolvedSize { width: 100.0, height: 40.0 });
+        assert_eq!(
+            element.computed_size(&ctx),
+            ResolvedSize {
+                width: 100.0,
+                height: 40.0
+            }
+        );
     }
 
     #[tokio::test]
@@ -486,7 +489,10 @@ mod tests {
     async fn a_single_value_is_the_exact_size() {
         let ctx = context(2.0, 800.0, 600.0);
 
-        let widget = ConstrainedBox::new().width(100).height(Dimension::Px(40.0)).child(filling());
+        let widget = ConstrainedBox::new()
+            .width(100)
+            .height(Dimension::Px(40.0))
+            .child(filling());
         assert_eq!(measured(widget, &ctx), (100.0, 40.0));
         let widget = ConstrainedBox::new().width(100.0).child(sized(30.0, 10.0));
         assert_eq!(measured(widget, &ctx), (100.0, 10.0));
@@ -498,7 +504,10 @@ mod tests {
     async fn a_percentage_is_of_the_parents_room_and_nothing_where_that_is_unbounded() {
         let ctx = context(2.0, 800.0, f32::MAX);
 
-        let widget = ConstrainedBox::new().width(50.pc()).height(50.pc()).child(sized(30.0, 10.0));
+        let widget = ConstrainedBox::new()
+            .width(50.pc())
+            .height(50.pc())
+            .child(sized(30.0, 10.0));
         assert_eq!(measured(widget, &ctx), (400.0, 10.0));
         let widget = ConstrainedBox::new().width(..25.pc()).child(filling());
         assert_eq!(measured(widget, &ctx).0, 200.0);

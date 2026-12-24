@@ -5,8 +5,8 @@ use aimer_attribute::{ResolvedSize, Size, Vec2d};
 use aimer_events::element::{ElementEvent, KeyAction, NamedKey};
 use aimer_widget::base::{BuildContext, Color};
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventResult, FocusNode, LayoutElement, PointerKey,
-    RawFocusable, Rebuildable, RequiredChild, VisitorElement, Widget,
+    AnyElement, Drawable, Element, EventElement, EventResult, FocusNode, LayoutElement, PointerKey, RawFocusable,
+    Rebuildable, RequiredChild, VisitorElement, Widget,
 };
 
 use aimer_ctxmenu::ContextMenuStyle;
@@ -158,15 +158,9 @@ impl<W> SelectionArea<W> {
 
 impl<W: Widget + 'static> Widget for SelectionArea<W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        let session = SelectionSession::new(
-            ctx.window().clone(),
-            selection_coordinator(ctx),
-            self.selection_color,
-        );
+        let session = SelectionSession::new(ctx.window().clone(), selection_coordinator(ctx), self.selection_color);
         session.ui.set_menu_style(self.context_menu_style);
-        let child = ctx.with_state(SelectionScope(Rc::clone(&session)), |ctx| {
-            self.child.to_element(ctx)
-        });
+        let child = ctx.with_state(SelectionScope(Rc::clone(&session)), |ctx| self.child.to_element(ctx));
         let region = SelectionAreaElement::new(Rc::clone(&session), child).boxed();
         if self.focus_selection {
             focus_target(&session, region)
@@ -467,8 +461,7 @@ mod tests {
         let text: Rc<str> = Rc::from("a");
         let geometry = Rc::new(TextGeometry::new(window));
         let slot = session.register(Rc::clone(&text), Rc::downgrade(&geometry) as _);
-        *geometry.regions.borrow_mut() =
-            vec![TextHitRegion::new(0..1, Bounds::new(0.0, 0.0, 10.0, 20.0))];
+        *geometry.regions.borrow_mut() = vec![TextHitRegion::new(0..1, Bounds::new(0.0, 0.0, 10.0, 20.0))];
         geometry.bounds.save(0.0, 0.0, 10.0, 20.0);
         slot.stamp();
         session.begin_frame();
@@ -557,12 +550,7 @@ mod tests {
     /// participant's geometry is handed back with it: the session holds it
     /// weakly, and a dropped one leaves the selection without the carets its
     /// furniture is placed against.
-    fn page_with_region() -> (
-        AnyElement,
-        Rc<SelectionSession>,
-        Rc<SelectionSlot>,
-        Rc<TextGeometry>,
-    ) {
+    fn page_with_region() -> (AnyElement, Rc<SelectionSession>, Rc<SelectionSlot>, Rc<TextGeometry>) {
         let (region, slot, geometry) = region();
         let session = Rc::clone(&region.session);
         let page = Page {
@@ -589,11 +577,7 @@ mod tests {
         assert_eq!(slot.selected_range(), Some(0..1));
 
         let mut dispatcher = EventDispatcher::new();
-        let _ = dispatcher.dispatch(
-            page.as_ref(),
-            Vec2d { x: 450.0, y: 450.0 },
-            &press_at(450.0, 450.0),
-        );
+        let _ = dispatcher.dispatch(page.as_ref(), Vec2d { x: 450.0, y: 450.0 }, &press_at(450.0, 450.0));
 
         assert_eq!(
             slot.selected_range(),
@@ -614,13 +598,8 @@ mod tests {
         let (page, session, slot, _geometry) = page_with_region();
         session.select_all();
         session.ui.set_touch(true);
-        let (start, _) = session
-            .handle_circles()
-            .expect("a touch selection has knobs");
-        assert!(
-            start.center_y < 0.0,
-            "the start knob hangs above the text it marks"
-        );
+        let (start, _) = session.handle_circles().expect("a touch selection has knobs");
+        assert!(start.center_y < 0.0, "the start knob hangs above the text it marks");
 
         let mut dispatcher = EventDispatcher::new();
         let pos = Vec2d {
@@ -653,10 +632,7 @@ mod tests {
         let (region, _slot, _geometry) = region();
         region.session.select_all();
 
-        assert!(
-            region.session.handle_circles().is_none(),
-            "a mouse selection"
-        );
+        assert!(region.session.handle_circles().is_none(), "a mouse selection");
         assert_eq!(
             region.pos_start_end(),
             region.child.pos_start_end(),
@@ -714,11 +690,7 @@ mod tests {
         session.select_all();
 
         let mut dispatcher = EventDispatcher::new();
-        let _ = dispatcher.dispatch(
-            page.as_ref(),
-            Vec2d { x: 450.0, y: 450.0 },
-            &press_at(450.0, 450.0),
-        );
+        let _ = dispatcher.dispatch(page.as_ref(), Vec2d { x: 450.0, y: 450.0 }, &press_at(450.0, 450.0));
         let _ = dispatcher.dispatch(
             page.as_ref(),
             Vec2d { x: 450.0, y: 450.0 },
@@ -787,10 +759,9 @@ mod tests {
     fn the_press_that_started_the_regions_own_gesture_keeps_the_selection() {
         let (region, slot, _geometry) = region();
         let pointer = PointerKey::new(PointerSource::Mouse, 0);
-        region.session.begin(
-            crate::SelectionPoint::new(Rc::clone(&slot), 0),
-            pointer,
-        );
+        region
+            .session
+            .begin(crate::SelectionPoint::new(Rc::clone(&slot), 0), pointer);
         region.session.extend_to_position(9.0, 10.0, pointer);
         assert_eq!(slot.selected_range(), Some(0..1));
 
@@ -798,5 +769,4 @@ mod tests {
 
         assert_eq!(slot.selected_range(), Some(0..1));
     }
-
 }

@@ -32,14 +32,20 @@ fn releasing_and_dropping_remove_the_path() {
     let released = KeepReachable::new();
     with_pass_path(&path, || released.hold());
     released.release();
-    assert!(path.iter().all(|id| !dirty_path_contains(*id)), "release leaves a path behind");
+    assert!(
+        path.iter().all(|id| !dirty_path_contains(*id)),
+        "release leaves a path behind"
+    );
 
     {
         let dropped = KeepReachable::new();
         with_pass_path(&path, || dropped.hold());
         assert!(dirty_path_contains(path[0]));
     }
-    assert!(path.iter().all(|id| !dirty_path_contains(*id)), "drop leaves a path behind");
+    assert!(
+        path.iter().all(|id| !dirty_path_contains(*id)),
+        "drop leaves a path behind"
+    );
 }
 
 #[test]
@@ -52,7 +58,10 @@ fn holding_every_frame_registers_once_and_follows_a_path_that_moves() {
         with_pass_path(&first, || held.hold());
     }
     held.release();
-    assert!(!dirty_path_contains(first[0]), "repeated holds must register the path once");
+    assert!(
+        !dirty_path_contains(first[0]),
+        "repeated holds must register the path once"
+    );
 
     with_pass_path(&first, || held.hold());
     with_pass_path(&second, || held.hold());
@@ -114,7 +123,10 @@ fn a_holder_that_was_given_a_new_id_keeps_the_path_from_the_root_and_the_index()
         DIRTY_PATHS_READY.with(Cell::get),
         "the same place under a new id is not a move, and must not discard the index"
     );
-    assert!(ids[..3].iter().all(|id| dirty_path_contains(*id)), "the ancestors stay registered");
+    assert!(
+        ids[..3].iter().all(|id| dirty_path_contains(*id)),
+        "the ancestors stay registered"
+    );
     assert!(dirty_path_contains(renamed), "the new id is on the index");
     assert!(!dirty_path_contains(ids[3]), "the old id is gone");
     held.release();
@@ -137,8 +149,14 @@ fn a_walk_from_the_root_replaces_a_tail_registered_by_a_nested_walk() {
     let full = [ids[0], ids[1], ids[2], renamed];
     with_pass_path(&full, || held.hold());
 
-    assert!(DIRTY_PATHS_READY.with(Cell::get), "the root's walk completes the path, it does not move it");
-    assert!(full.iter().all(|id| dirty_path_contains(*id)), "every ancestor is registered now");
+    assert!(
+        DIRTY_PATHS_READY.with(Cell::get),
+        "the root's walk completes the path, it does not move it"
+    );
+    assert!(
+        full.iter().all(|id| dirty_path_contains(*id)),
+        "every ancestor is registered now"
+    );
     assert!(!dirty_path_contains(ids[3]));
     held.release();
 }
@@ -153,7 +171,10 @@ fn a_holder_that_moved_under_another_root_asks_for_a_full_pass() {
     DIRTY_PATHS_READY.with(|ready| ready.set(true));
     with_pass_path(&new, || held.hold());
 
-    assert!(!DIRTY_PATHS_READY.with(Cell::get), "the index cannot answer a different root");
+    assert!(
+        !DIRTY_PATHS_READY.with(Cell::get),
+        "the index cannot answer a different root"
+    );
     for id in &new {
         assert!(dirty_path_contains(*id));
     }
@@ -219,7 +240,6 @@ fn a_dirty_source_keeps_the_path_from_the_root_when_a_nested_walk_sees_its_tail(
     assert!(!DIRTY_PATHS_READY.with(Cell::get));
 }
 
-
 /// Runs `body` as if inside a rebuild traversal rooted at `root`, with the index
 /// either covering that root (the pass prunes by it) or not (the pass visits
 /// everything).
@@ -257,7 +277,11 @@ fn a_walk_that_visits_everything_upgrades_a_tail_without_discarding_the_index() 
         !invalidated,
         "a walk that prunes nothing reaches every source, so it can complete the index itself"
     );
-    assert_eq!(source.path.borrow().as_deref(), Some(&ids[..]), "the full path replaces the tail");
+    assert_eq!(
+        source.path.borrow().as_deref(),
+        Some(&ids[..]),
+        "the full path replaces the tail"
+    );
 }
 
 #[test]

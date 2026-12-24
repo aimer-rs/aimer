@@ -65,10 +65,9 @@ impl BrowserSleep {
                 waker.wake();
             }
         });
-        let id = window.set_timeout_with_callback_and_timeout_and_arguments_0(
-            callback.as_ref().unchecked_ref(),
-            millis as i32,
-        ).ok()?;
+        let id = window
+            .set_timeout_with_callback_and_timeout_and_arguments_0(callback.as_ref().unchecked_ref(), millis as i32)
+            .ok()?;
         Some(Self {
             window,
             id,

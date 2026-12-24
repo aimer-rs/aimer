@@ -10,8 +10,7 @@ use objc2::MainThreadMarker;
 use objc2::MainThreadOnly;
 use objc2::rc::Retained;
 use objc2_av_foundation::{
-    AVPlayer, AVPlayerItem, AVPlayerItemStatus, AVPlayerTimeControlStatus,
-    NSValueAVFoundationExtensions,
+    AVPlayer, AVPlayerItem, AVPlayerItemStatus, AVPlayerTimeControlStatus, NSValueAVFoundationExtensions,
 };
 use objc2_core_media::CMTime;
 use objc2_foundation::{NSString, NSURL};
@@ -132,10 +131,8 @@ impl Voice for StreamVoice {
         for index in 0..ranges.len() {
             // SAFETY: the array holds `NSValue`s wrapping `CMTimeRange`s.
             let range = unsafe { ranges.objectAtIndex(index).CMTimeRangeValue() };
-            let (Some(start), Some(stop)) = (
-                finite_seconds(range.start),
-                finite_seconds(unsafe { range.end() }),
-            ) else {
+            let (Some(start), Some(stop)) = (finite_seconds(range.start), finite_seconds(unsafe { range.end() }))
+            else {
                 continue;
             };
             if start <= position + COMPLETE_SLACK && stop > end {

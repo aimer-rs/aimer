@@ -169,11 +169,7 @@ impl SafeAreaInsets {
 
 #[inline]
 fn sanitize(value: f32) -> f32 {
-    if value.is_finite() && value > 0.0 {
-        value
-    } else {
-        0.0
-    }
+    if value.is_finite() && value > 0.0 { value } else { 0.0 }
 }
 
 /// Address of this static is the dependency identity of the safe area.
@@ -366,9 +362,7 @@ fn subscribe_in(consumer: &Rc<BuildConsumer>, window: Option<WindowKey>) {
         id
     });
     SUBSCRIBERS.with(|subscribers| {
-        subscribers
-            .borrow_mut()
-            .insert(id, (window, Rc::downgrade(consumer)));
+        subscribers.borrow_mut().insert(id, (window, Rc::downgrade(consumer)));
     });
     consumer.add_cleanup(move || {
         SUBSCRIBERS.with(|subscribers| {

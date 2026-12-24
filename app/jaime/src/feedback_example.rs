@@ -13,13 +13,15 @@ use aimer::feedback::{
     ToastKind, ToastQueue, ToastQueueEvent, Tooltip, TooltipController, TooltipEvent,
 };
 use aimer::input::button::Button;
-use aimer::style::{
-    AnimatedTheme, BoxDecoration, FontWeight, LayoutSpacing, TextAlign, TextStyle, Theme,
-    ThemeData,
-};
-use aimer::{AnyWidget, BuildContext, Column, Container, Dimension, Row, ScrollAxis, Scrollable, State, StateView, StateUpdater, StatefulWidget, Widget};
 use aimer::quiver::AimerApp;
+use aimer::style::{
+    AnimatedTheme, BoxDecoration, FontWeight, LayoutSpacing, TextAlign, TextStyle, Theme, ThemeData,
+};
 use aimer::text::Text;
+use aimer::{
+    AnyWidget, BuildContext, Column, Container, Dimension, Row, ScrollAxis, Scrollable, State,
+    StateUpdater, StateView, StatefulWidget, Widget,
+};
 
 /// Builds the feedback showcase without starting an application.
 pub fn feedback_example() -> impl Widget {
@@ -235,7 +237,8 @@ impl State<FeedbackExample> for FeedbackExampleState {
                     .primary_color
                     .with_alpha(0.62),
             );
-        let spinner = this.spinner
+        let spinner = this
+            .spinner
             .size(32.0)
             .color(app_theme.primary_color);
 
@@ -306,7 +309,8 @@ impl State<FeedbackExample> for FeedbackExampleState {
         };
         let tooltip_summary = format!(
             "{} · last event: {:?} · overlays hosted: {}",
-            if this.tooltip
+            if this
+                .tooltip
                 .is_visible()
             {
                 "Visible"
@@ -318,7 +322,8 @@ impl State<FeedbackExample> for FeedbackExampleState {
                 .overlays
                 .len()
         );
-        let announcement_summary = this.announcer
+        let announcement_summary = this
+            .announcer
             .last
             .as_deref()
             .map_or_else(

@@ -51,7 +51,10 @@ impl ButtonPlacement {
     /// `spacing` is the native distance from the close button to the
     /// minimize and zoom buttons, which AppKit never changes.
     pub(super) fn new(position: TrafficLightPosition, spacing: [f64; 2]) -> Self {
-        Self { x: [position.x, position.x + spacing[0], position.x + spacing[1]], top: position.y }
+        Self {
+            x: [position.x, position.x + spacing[0], position.x + spacing[1]],
+            top: position.y,
+        }
     }
 
     /// How far the top of the buttons is from the top of their container.
@@ -142,7 +145,11 @@ fn place_buttons(window: &NSWindow, placement: ButtonPlacement) {
     if is_full_screen(window) {
         return;
     }
-    let buttons = [NSWindowButton::CloseButton, NSWindowButton::MiniaturizeButton, NSWindowButton::ZoomButton];
+    let buttons = [
+        NSWindowButton::CloseButton,
+        NSWindowButton::MiniaturizeButton,
+        NSWindowButton::ZoomButton,
+    ];
     for (index, which) in buttons.into_iter().enumerate() {
         let Some(button) = window.standardWindowButton(which) else {
             return;
@@ -185,7 +192,10 @@ mod tests {
         // of a 40 high titlebar and of a 28 high one alike.
         assert_eq!(placement.y(40.0, 12.0), 14.0);
         assert_eq!(placement.y(28.0, 12.0), 2.0);
-        assert_eq!(40.0 - placement.y(40.0, 12.0) - 12.0, 28.0 - placement.y(28.0, 12.0) - 12.0);
+        assert_eq!(
+            40.0 - placement.y(40.0, 12.0) - 12.0,
+            28.0 - placement.y(28.0, 12.0) - 12.0
+        );
     }
 
     #[test]

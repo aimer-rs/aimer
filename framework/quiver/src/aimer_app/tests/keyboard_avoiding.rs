@@ -47,11 +47,7 @@ fn start(root: impl Widget + 'static) -> HeadlessAimerApp<impl Widget + 'static>
 
 /// The height of the first element named `SizedBox` that fills the window.
 fn filler_height(app: &HeadlessAimerApp<impl Widget + 'static>) -> f32 {
-    fn go(
-        element: &dyn Element,
-        app: &HeadlessAimerApp<impl Widget + 'static>,
-        found: &mut Option<f32>,
-    ) {
+    fn go(element: &dyn Element, app: &HeadlessAimerApp<impl Widget + 'static>, found: &mut Option<f32>) {
         if found.is_none() && element.name() == "SizedBox" {
             let tree = app.app.render_tree();
             let bounds = app
@@ -143,9 +139,17 @@ fn the_child_is_not_remounted_when_the_keyboard_starts_to_animate() {
 
     report(KeyboardInsets::new(120.0, Duration::from_millis(250)));
     app.pump_frames(3);
-    assert_eq!(filler_id(&app), before, "the child was mounted again as the keyboard rose");
+    assert_eq!(
+        filler_id(&app),
+        before,
+        "the child was mounted again as the keyboard rose"
+    );
 
     report(KeyboardInsets::HIDDEN);
     app.pump_frames(3);
-    assert_eq!(filler_id(&app), before, "the child was mounted again as the keyboard left");
+    assert_eq!(
+        filler_id(&app),
+        before,
+        "the child was mounted again as the keyboard left"
+    );
 }

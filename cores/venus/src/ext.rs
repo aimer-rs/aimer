@@ -34,10 +34,7 @@ pub trait FutureExt: Future + Sized {
     ///
     /// The deadline starts now, not at first poll.
     #[inline]
-    fn timeout(
-        self,
-        duration: Duration,
-    ) -> impl Future<Output = Result<Self::Output, TimeoutError>> {
+    fn timeout(self, duration: Duration) -> impl Future<Output = Result<Self::Output, TimeoutError>> {
         crate::delay::timeout(duration, self)
     }
 
@@ -135,7 +132,9 @@ mod tests {
         venus.install();
         let ran = Rc::new(Cell::new(false));
         let flag = ran.clone();
-        let handle = async move { flag.set(true) }.into_handle().expect("a runtime is installed");
+        let handle = async move { flag.set(true) }
+            .into_handle()
+            .expect("a runtime is installed");
         Venus::uninstall();
 
         drop(handle);

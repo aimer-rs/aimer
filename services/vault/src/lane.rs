@@ -23,9 +23,7 @@ impl Lane {
         F: FnOnce() -> VaultResult<T> + Send + 'static,
     {
         match self.0.submit(move |_| work()) {
-            Some(completion) => Box::pin(async move {
-                completion.await.unwrap_or(Err(VaultError::Interrupted))
-            }),
+            Some(completion) => Box::pin(async move { completion.await.unwrap_or(Err(VaultError::Interrupted)) }),
             None => ready(Err(VaultError::Unavailable {
                 capability: VaultCapability::Runtime,
             })),

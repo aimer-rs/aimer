@@ -73,10 +73,15 @@ fn a_refusal_from_the_operating_system_registers_nothing() {
     refuse.set(true);
     let (count, action) = counter();
 
-    assert_eq!(registry.register(chord("Ctrl+K"), Rc::new(action)), Err(GlobalShortcutError::Taken));
+    assert_eq!(
+        registry.register(chord("Ctrl+K"), Rc::new(action)),
+        Err(GlobalShortcutError::Taken)
+    );
 
     refuse.set(false);
-    let id = registry.register(chord("Ctrl+K"), Rc::new(|| {})).expect("the chord is free again");
+    let id = registry
+        .register(chord("Ctrl+K"), Rc::new(|| {}))
+        .expect("the chord is free again");
     registry.fire(id);
     assert_eq!(count.get(), 0);
 }
@@ -89,7 +94,10 @@ fn unregistering_releases_the_chord_and_silences_the_id() {
 
     registry.unregister(id);
 
-    assert_eq!(log.borrow().last().map(String::as_str), Some(format!("-{}", id.as_raw()).as_str()));
+    assert_eq!(
+        log.borrow().last().map(String::as_str),
+        Some(format!("-{}", id.as_raw()).as_str())
+    );
     assert!(!registry.fire(id));
     assert_eq!(count.get(), 0);
     assert!(registry.register(chord("Ctrl+K"), Rc::new(|| {})).is_ok());
@@ -109,7 +117,10 @@ fn unregistering_twice_or_an_unknown_id_is_harmless() {
 fn a_chord_the_platform_cannot_express_is_rejected_before_asking_it() {
     let (mut registry, log, _) = registry();
     let bare = KeyChord::new(ChordMods::NONE, Key::Char('k'));
-    assert_eq!(registry.register(bare, Rc::new(|| {})), Err(GlobalShortcutError::NeedsModifier));
+    assert_eq!(
+        registry.register(bare, Rc::new(|| {})),
+        Err(GlobalShortcutError::NeedsModifier)
+    );
     assert!(log.borrow().is_empty());
 }
 
@@ -121,11 +132,14 @@ fn an_action_may_unregister_its_own_shortcut() {
     let (inner, cell) = (Rc::clone(&registry), Rc::clone(&slot));
     let id = registry
         .borrow_mut()
-        .register(chord("Ctrl+K"), Rc::new(move || {
-            if let Some(id) = cell.get() {
-                inner.borrow_mut().unregister(id);
-            }
-        }))
+        .register(
+            chord("Ctrl+K"),
+            Rc::new(move || {
+                if let Some(id) = cell.get() {
+                    inner.borrow_mut().unregister(id);
+                }
+            }),
+        )
         .unwrap();
     slot.set(Some(id));
 

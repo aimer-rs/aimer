@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use aimer_attribute::{Bounds, Dimension, ResolvedSize};
 use aimer_cupid::svg::{
-    SvgAspectMode, SvgFillRule, SvgFitPolicy, SvgGeometry, SvgNode, SvgNodeId,
-    SvgNodeStyleOverride, SvgPathCommand, SvgScene, SvgTransform, SvgViewport,
+    SvgAspectMode, SvgFillRule, SvgFitPolicy, SvgGeometry, SvgNode, SvgNodeId, SvgNodeStyleOverride, SvgPathCommand,
+    SvgScene, SvgTransform, SvgViewport,
 };
 use aimer_events::element::ElementEvent;
 use aimer_events::pointer::{PointerInfo, PointerSource};
@@ -14,8 +14,8 @@ use aimer_utils::callback::{Callback, CallbackExecutor};
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, LayoutElement, PointerKey,
-    Rebuildable, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, LayoutElement, PointerKey, Rebuildable,
+    VisitorElement, Widget,
 };
 
 use crate::source::load_source;
@@ -170,11 +170,7 @@ impl Svg {
     ///
     /// See [`Svg::style`] for matching and override semantics.
     #[track_caller]
-    pub fn try_style(
-        mut self,
-        selector: impl AsRef<str>,
-        style: SvgStyle,
-    ) -> Result<Self, SvgError> {
+    pub fn try_style(mut self, selector: impl AsRef<str>, style: SvgStyle) -> Result<Self, SvgError> {
         let selector = selector.as_ref().parse()?;
         self.styles.push(StyleRule { selector, style });
         Ok(self)
@@ -195,11 +191,7 @@ impl Svg {
     ///
     /// See [`Svg::hover_style`] for interaction and override semantics.
     #[track_caller]
-    pub fn try_hover_style(
-        mut self,
-        selector: impl AsRef<str>,
-        style: SvgStyle,
-    ) -> Result<Self, SvgError> {
+    pub fn try_hover_style(mut self, selector: impl AsRef<str>, style: SvgStyle) -> Result<Self, SvgError> {
         let selector = selector.as_ref().parse()?;
         self.hover_styles.push(StyleRule { selector, style });
         Ok(self)
@@ -221,11 +213,7 @@ impl Svg {
     ///
     /// See [`Svg::pressed_style`] for interaction and override semantics.
     #[track_caller]
-    pub fn try_pressed_style(
-        mut self,
-        selector: impl AsRef<str>,
-        style: SvgStyle,
-    ) -> Result<Self, SvgError> {
+    pub fn try_pressed_style(mut self, selector: impl AsRef<str>, style: SvgStyle) -> Result<Self, SvgError> {
         let selector = selector.as_ref().parse()?;
         self.pressed_styles.push(StyleRule { selector, style });
         Ok(self)
@@ -237,11 +225,7 @@ impl Svg {
     /// down and pointer up hit the same node. An invalid selector is
     /// ignored; use [`Svg::try_on_path_press`] to receive an error.
     #[track_caller]
-    pub fn on_path_press(
-        mut self,
-        selector: impl AsRef<str>,
-        callback: impl Into<SvgCallback>,
-    ) -> Self {
+    pub fn on_path_press(mut self, selector: impl AsRef<str>, callback: impl Into<SvgCallback>) -> Self {
         if let Ok(selector) = selector.as_ref().parse() {
             self.callbacks.push(CallbackRule {
                 selector,
@@ -392,11 +376,7 @@ impl SvgAsset {
     ///
     /// See [`SvgAsset::style`] for matching and override semantics.
     #[track_caller]
-    pub fn try_style(
-        mut self,
-        selector: impl AsRef<str>,
-        style: SvgStyle,
-    ) -> Result<Self, SvgError> {
+    pub fn try_style(mut self, selector: impl AsRef<str>, style: SvgStyle) -> Result<Self, SvgError> {
         let selector = selector.as_ref().parse()?;
         self.styles.push(StyleRule { selector, style });
         Ok(self)
@@ -417,11 +397,7 @@ impl SvgAsset {
     ///
     /// See [`SvgAsset::hover_style`] for interaction semantics.
     #[track_caller]
-    pub fn try_hover_style(
-        mut self,
-        selector: impl AsRef<str>,
-        style: SvgStyle,
-    ) -> Result<Self, SvgError> {
+    pub fn try_hover_style(mut self, selector: impl AsRef<str>, style: SvgStyle) -> Result<Self, SvgError> {
         let selector = selector.as_ref().parse()?;
         self.hover_styles.push(StyleRule { selector, style });
         Ok(self)
@@ -443,11 +419,7 @@ impl SvgAsset {
     ///
     /// See [`SvgAsset::pressed_style`] for interaction semantics.
     #[track_caller]
-    pub fn try_pressed_style(
-        mut self,
-        selector: impl AsRef<str>,
-        style: SvgStyle,
-    ) -> Result<Self, SvgError> {
+    pub fn try_pressed_style(mut self, selector: impl AsRef<str>, style: SvgStyle) -> Result<Self, SvgError> {
         let selector = selector.as_ref().parse()?;
         self.pressed_styles.push(StyleRule { selector, style });
         Ok(self)
@@ -459,11 +431,7 @@ impl SvgAsset {
     /// down and pointer up hit the same node. An invalid selector is
     /// ignored; use [`SvgAsset::try_on_path_press`] to receive an error.
     #[track_caller]
-    pub fn on_path_press(
-        mut self,
-        selector: impl AsRef<str>,
-        callback: impl Into<SvgCallback>,
-    ) -> Self {
+    pub fn on_path_press(mut self, selector: impl AsRef<str>, callback: impl Into<SvgCallback>) -> Self {
         if let Ok(selector) = selector.as_ref().parse() {
             self.callbacks.push(CallbackRule {
                 selector,
@@ -532,10 +500,7 @@ impl Widget for SvgAsset {
                 });
             }
             None => {
-                let state = report_load_result(
-                    &source,
-                    SvgLoadState::Error(Arc::from("Venus runtime is unavailable")),
-                );
+                let state = report_load_result(&source, SvgLoadState::Error(Arc::from("Venus runtime is unavailable")));
                 updates.send(state);
                 window.request_redraw();
             }
@@ -570,8 +535,7 @@ impl Widget for SvgAsset {
         if let SvgLoadState::Ready(document) = initial {
             asset.install(document, ctx);
         }
-        asset.boxed()
-        .created_at(self.created_at)
+        asset.boxed().created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -680,7 +644,6 @@ impl VisitorElement for RawSvgAsset {
         }
     }
 
-
     fn event_children<'a>(&'a self, _visitor: &mut dyn FnMut(&'a dyn Element)) {}
 }
 
@@ -728,10 +691,7 @@ impl Drawable for RawSvgAsset {
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        self.phase.get() == SvgAssetPhase::Ready
-            && self
-                .active_element()
-                .is_some_and(|element| element.can_paint(ctx))
+        self.phase.get() == SvgAssetPhase::Ready && self.active_element().is_some_and(|element| element.can_paint(ctx))
     }
 
     fn paint(&self, ctx: &BuildContext) {
@@ -761,10 +721,7 @@ impl Rebuildable for RawSvgAsset {
     /// re-read the asset. `phase` is left fresh — `refresh` re-evaluates the
     /// carried loader on the next draw and builds the element from it.
     fn adopt_runtime_state_from(&self, old: &dyn Element) {
-        let Some(old) = old
-            .option_any()
-            .and_then(|value| value.downcast_ref::<Self>())
-        else {
+        let Some(old) = old.option_any().and_then(|value| value.downcast_ref::<Self>()) else {
             return;
         };
         *self.loader.borrow_mut() = old.loader.borrow().clone();
@@ -807,16 +764,17 @@ fn document_paint_is_bounded(document: &SvgDocument) -> bool {
     }
 
     let scene = document.scene();
-    let Ok(compensation) = document.fit_compensation(scene.viewport.width, scene.viewport.height)
-    else {
+    let Ok(compensation) = document.fit_compensation(scene.viewport.width, scene.viewport.height) else {
         return false;
     };
     let viewport = scene.viewport;
     let epsilon = f32::EPSILON * viewport.width.max(viewport.height).max(1.0) * 16.0;
 
-    for node in scene.nodes.iter().filter(|node| {
-        node.visible && !node.is_definition && node.opacity > 0.0 && node.geometry.is_some()
-    }) {
+    for node in scene
+        .nodes
+        .iter()
+        .filter(|node| node.visible && !node.is_definition && node.opacity > 0.0 && node.geometry.is_some())
+    {
         let Some(geometry) = scene.geometry(node) else {
             return false;
         };
@@ -824,19 +782,14 @@ fn document_paint_is_bounded(document: &SvgDocument) -> bool {
         if !transform.is_finite() {
             return false;
         }
-        let transform_scale = transform
-            .sx
-            .hypot(transform.ky)
-            .hypot(transform.kx.hypot(transform.sy));
+        let transform_scale = transform.sx.hypot(transform.ky).hypot(transform.kx.hypot(transform.sy));
         if !transform_scale.is_finite() {
             return false;
         }
         let stroke_padding = node
             .stroke
             .as_ref()
-            .map(|stroke| {
-                stroke.width.abs() * stroke.miter_limit.abs().max(1.0) * 0.5 * transform_scale
-            })
+            .map(|stroke| stroke.width.abs() * stroke.miter_limit.abs().max(1.0) * 0.5 * transform_scale)
             .unwrap_or(0.0);
         if !stroke_padding.is_finite() {
             return false;
@@ -876,11 +829,7 @@ fn document_paint_is_bounded(document: &SvgDocument) -> bool {
                     control2_y,
                     x,
                     y,
-                } => {
-                    include(control1_x, control1_y)
-                        && include(control2_x, control2_y)
-                        && include(x, y)
-                }
+                } => include(control1_x, control1_y) && include(control2_x, control2_y) && include(x, y),
                 SvgPathCommand::Close => true,
             };
             if !valid {
@@ -904,12 +853,8 @@ fn document_paint_is_bounded(document: &SvgDocument) -> bool {
 impl RawSvg {
     fn resolved_size(&self, ctx: &BuildContext) -> ResolvedSize {
         let viewport = self.document.scene().viewport;
-        let width = self
-            .width
-            .map(|value| value.resolve(ctx.parent_size.width));
-        let height = self
-            .height
-            .map(|value| value.resolve(ctx.parent_size.height));
+        let width = self.width.map(|value| value.resolve(ctx.parent_size.width));
+        let height = self.height.map(|value| value.resolve(ctx.parent_size.height));
         let (width, height) = resolved_svg_size(viewport, width, height);
         ResolvedSize {
             width: width.clamp(ctx.box_constraint.min_width, ctx.box_constraint.max_width),
@@ -958,10 +903,7 @@ impl RawSvg {
             .iter()
             .filter(|node| !node.is_definition && node.geometry.is_some())
         {
-            if let Some(override_) = overrides
-                .iter_mut()
-                .find(|override_| override_.node_id == node.node_id)
-            {
+            if let Some(override_) = overrides.iter_mut().find(|override_| override_.node_id == node.node_id) {
                 let transform = override_.transform.unwrap_or(node.transform);
                 override_.transform = Some(compensation.mul(transform));
             } else {
@@ -1015,11 +957,7 @@ impl RawSvg {
         let Some(node) = self.document.scene().node(hit.node_id) else {
             return;
         };
-        for rule in self
-            .callbacks
-            .iter()
-            .filter(|rule| rule.selector.matches(node))
-        {
+        for rule in self.callbacks.iter().filter(|rule| rule.selector.matches(node)) {
             rule.callback.execute(hit.clone());
         }
     }
@@ -1081,9 +1019,7 @@ impl Drawable for RawSvg {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("Svg")
     }
 
@@ -1109,8 +1045,7 @@ impl Drawable for RawSvg {
 
     fn paint(&self, ctx: &BuildContext) {
         let size = self.resolved_size(ctx);
-        let destination =
-            aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, size.width, size.height);
+        let destination = aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, size.width, size.height);
         let canvas = aimer_canvas::Canvas::of(ctx);
         if !self.paint_bounded {
             canvas.push_clip(destination, [0.0; 4]);
@@ -1148,10 +1083,7 @@ impl EventElement for RawSvg {
                 }
             }
             ElementEvent::PointerExited(PointerSource::Mouse, _) => {
-                let hovered = self
-                    .hovered
-                    .get()
-                    .is_some_and(|_| !self.hover_styles.is_empty());
+                let hovered = self.hovered.get().is_some_and(|_| !self.hover_styles.is_empty());
                 self.set_hovered(None);
                 let pressed = self.clear_pressed() && !self.pressed_styles.is_empty();
                 let result = if hovered || pressed {
@@ -1241,12 +1173,8 @@ pub(crate) fn svg_pointer_capture_effect(
         ElementEvent::PointerDown(pointer) if capture_on_down => {
             result.with_pointer_capture(PointerKey::new(pointer.source, pointer.id))
         }
-        ElementEvent::PointerUp(pointer) => {
-            result.with_pointer_release(PointerKey::new(pointer.source, pointer.id))
-        }
-        ElementEvent::PointerExited(source, id) => {
-            result.with_pointer_release(PointerKey::new(*source, *id))
-        }
+        ElementEvent::PointerUp(pointer) => result.with_pointer_release(PointerKey::new(pointer.source, pointer.id)),
+        ElementEvent::PointerExited(source, id) => result.with_pointer_release(PointerKey::new(*source, *id)),
         _ => result,
     }
 }
@@ -1273,11 +1201,7 @@ impl SvgInteraction {
     }
 }
 
-pub(crate) fn resolved_svg_size(
-    viewport: SvgViewport,
-    width: Option<f32>,
-    height: Option<f32>,
-) -> (f32, f32) {
+pub(crate) fn resolved_svg_size(viewport: SvgViewport, width: Option<f32>, height: Option<f32>) -> (f32, f32) {
     let ratio = viewport.width / viewport.height.max(f32::EPSILON);
     match (width, height) {
         (Some(width), Some(height)) => (width, height),
@@ -1287,10 +1211,7 @@ pub(crate) fn resolved_svg_size(
     }
 }
 
-pub(crate) fn overrides_for_rules(
-    scene: &SvgScene,
-    rules: &[(SvgSelector, SvgStyle)],
-) -> Vec<SvgNodeStyleOverride> {
+pub(crate) fn overrides_for_rules(scene: &SvgScene, rules: &[(SvgSelector, SvgStyle)]) -> Vec<SvgNodeStyleOverride> {
     scene
         .nodes
         .iter()
@@ -1319,12 +1240,9 @@ pub(crate) fn overrides_for_rules(
                 let Some(ancestor) = scene.node(ancestor_id) else {
                     continue;
                 };
-                let is_group_ancestor = ancestor.node_id != node.node_id
-                    && ancestor.element == aimer_cupid::svg::SvgElementKind::Group;
-                for (_, style) in rules
-                    .iter()
-                    .filter(|(selector, _)| selector.matches(ancestor))
-                {
+                let is_group_ancestor =
+                    ancestor.node_id != node.node_id && ancestor.element == aimer_cupid::svg::SvgElementKind::Group;
+                for (_, style) in rules.iter().filter(|(selector, _)| selector.matches(ancestor)) {
                     matched = true;
                     if is_group_ancestor {
                         if style.fill.is_some() {
@@ -1377,8 +1295,7 @@ pub(crate) fn overrides_for_rules(
                 result.opacity = Some(result.opacity.unwrap_or(node.opacity) * group_opacity);
             }
             if group_transform != SvgTransform::default() {
-                result.transform =
-                    Some(group_transform.mul(result.transform.unwrap_or(node.transform)));
+                result.transform = Some(group_transform.mul(result.transform.unwrap_or(node.transform)));
             }
             matched.then_some(result)
         })
@@ -1412,11 +1329,7 @@ pub(crate) fn hit_test_scene(
         .filter(|node| node.visible && !node.is_definition && node.geometry.is_some())
     {
         let node_override = overrides.iter().find(|value| value.node_id == node.node_id);
-        if node_override
-            .and_then(|value| value.opacity)
-            .unwrap_or(node.opacity)
-            <= 0.0
-        {
+        if node_override.and_then(|value| value.opacity).unwrap_or(node.opacity) <= 0.0 {
             continue;
         }
         let transform = node_override
@@ -1455,11 +1368,7 @@ fn hits_geometry(
         Some(Some(Some(_))) => true,
         Some(None) | None => node.fill.is_some(),
     };
-    let fill_rule = node
-        .fill
-        .as_ref()
-        .map(|fill| fill.rule)
-        .unwrap_or(SvgFillRule::NonZero);
+    let fill_rule = node.fill.as_ref().map(|fill| fill.rule).unwrap_or(SvgFillRule::NonZero);
     if fill_visible && contains_point(&contours, point, fill_rule) {
         return true;
     }
@@ -1593,8 +1502,7 @@ fn point_segment_distance(point: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f3
     if length_squared <= f32::EPSILON {
         return (point.0 - a.0).hypot(point.1 - a.1);
     }
-    let t = (((point.0 - a.0) * segment.0 + (point.1 - a.1) * segment.1) / length_squared)
-        .clamp(0.0, 1.0);
+    let t = (((point.0 - a.0) * segment.0 + (point.1 - a.1) * segment.1) / length_squared).clamp(0.0, 1.0);
     (point.0 - (a.0 + t * segment.0)).hypot(point.1 - (a.1 + t * segment.1))
 }
 
@@ -1668,8 +1576,8 @@ mod tests {
     // made every pass after it walk the whole page.
     #[tokio::test]
     async fn an_asset_that_loaded_before_is_ready_when_made_and_announces_no_change() {
-        use crate::source::finish_load;
         use crate::SvgAsset;
+        use crate::source::finish_load;
 
         let venus = aimer_venus::Venus::new();
         venus.install();
@@ -1685,7 +1593,10 @@ mod tests {
 
         let mut children = 0;
         element.visit_children(&mut |_| children += 1);
-        assert_eq!(children, 1, "the loaded icon is the element's child as soon as it is made");
+        assert_eq!(
+            children, 1,
+            "the loaded icon is the element's child as soon as it is made"
+        );
         let before = aimer_widget::element_tree_generation();
         element.layout(&ctx);
         assert_eq!(
@@ -1716,18 +1627,12 @@ mod tests {
 
         new.adopt_runtime_state_from(&old as &dyn Element);
 
-        assert!(matches!(
-            new.loader.borrow().state(),
-            SvgLoadState::Ready(_)
-        ));
+        assert!(matches!(new.loader.borrow().state(), SvgLoadState::Ready(_)));
         aimer_venus::Venus::uninstall();
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn recorded_commands(
-        element: &dyn Element,
-        context: &BuildContext,
-    ) -> aimer_cupid::draw_cmd::DrawListSnapshot {
+    fn recorded_commands(element: &dyn Element, context: &BuildContext) -> aimer_cupid::draw_cmd::DrawListSnapshot {
         use aimer_cupid::draw_cmd::{Rect, RenderTree};
 
         let tree = RenderTree::new();
@@ -1776,9 +1681,6 @@ mod tests {
         let element = Svg::new(document).to_element(&context);
 
         let snapshot = recorded_commands(element.as_ref(), &context);
-        assert!(matches!(
-            snapshot.commands.as_ref(),
-            [DrawCommand::Svg { .. }]
-        ));
+        assert!(matches!(snapshot.commands.as_ref(), [DrawCommand::Svg { .. }]));
     }
 }

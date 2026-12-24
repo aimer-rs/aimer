@@ -307,9 +307,7 @@ mod tests {
         let (consumer, dirty) = consumer();
         let window = window(1000);
 
-        let compact = subscribe_selected(&consumer, &window, |metrics| {
-            metrics.logical_size().width < 600.0
-        });
+        let compact = subscribe_selected(&consumer, &window, |metrics| metrics.logical_size().width < 600.0);
         assert!(!compact);
 
         resize(&window, 999);
@@ -325,9 +323,7 @@ mod tests {
     fn a_selected_answer_rebuilds_the_widget_when_it_changes() {
         let (consumer, dirty) = consumer();
         let window = window(1000);
-        subscribe_selected(&consumer, &window, |metrics| {
-            metrics.logical_size().width < 600.0
-        });
+        subscribe_selected(&consumer, &window, |metrics| metrics.logical_size().width < 600.0);
 
         resize(&window, 500);
         notify_window_metrics_changed();
@@ -339,9 +335,7 @@ mod tests {
     fn a_selected_answer_reports_every_later_change() {
         let (consumer, dirty) = consumer();
         let window = window(1000);
-        subscribe_selected(&consumer, &window, |metrics| {
-            metrics.logical_size().width < 600.0
-        });
+        subscribe_selected(&consumer, &window, |metrics| metrics.logical_size().width < 600.0);
 
         resize(&window, 500);
         notify_window_metrics_changed();

@@ -13,8 +13,7 @@ use fixtures::*;
 #[test]
 fn magnification_composable_styles() {
     let backend = MetalBackend::new().expect("Metal GPU for magnification style validation");
-    let mut renderer =
-        RendererImpl::<MetalBackend>::new(&backend, MetalBackend::rgba8_unorm_format());
+    let mut renderer = RendererImpl::<MetalBackend>::new(&backend, MetalBackend::rgba8_unorm_format());
     styles::styles_match_sampling_and_preserve_disabled_axes(|packet| {
         render_packet_and_read(&backend, &mut renderer, packet)
     });
@@ -23,58 +22,42 @@ fn magnification_composable_styles() {
 #[test]
 fn magnification_native_metal_centered_zoom_depth_and_alpha() {
     let backend = MetalBackend::new().expect("Metal GPU for magnification validation");
-    let mut renderer =
-        RendererImpl::<MetalBackend>::new(&backend, MetalBackend::rgba8_unorm_format());
-    pixels::centered_zoom_depth_and_alpha(|packet| {
-        render_packet_and_read(&backend, &mut renderer, packet)
-    });
+    let mut renderer = RendererImpl::<MetalBackend>::new(&backend, MetalBackend::rgba8_unorm_format());
+    pixels::centered_zoom_depth_and_alpha(|packet| render_packet_and_read(&backend, &mut renderer, packet));
 }
 
 #[test]
 fn magnification_native_metal_rounded_clip_foreground_and_fresh_capture() {
     let backend = MetalBackend::new().expect("Metal GPU for magnification validation");
-    let mut renderer =
-        RendererImpl::<MetalBackend>::new(&backend, MetalBackend::rgba8_unorm_format());
-    pixels::rounded_clip_foreground_and_fresh_capture(|packet| {
-        render_packet_and_read(&backend, &mut renderer, packet)
-    });
+    let mut renderer = RendererImpl::<MetalBackend>::new(&backend, MetalBackend::rgba8_unorm_format());
+    pixels::rounded_clip_foreground_and_fresh_capture(|packet| render_packet_and_read(&backend, &mut renderer, packet));
 }
 
 #[test]
 fn magnification_corner_refraction() {
     let backend = MetalBackend::new().expect("Metal GPU for magnification validation");
-    let mut renderer =
-        RendererImpl::<MetalBackend>::new(&backend, MetalBackend::rgba8_unorm_format());
-    pixels::rounded_corner_uses_device_space_normal(|packet| {
-        render_packet_and_read(&backend, &mut renderer, packet)
-    });
+    let mut renderer = RendererImpl::<MetalBackend>::new(&backend, MetalBackend::rgba8_unorm_format());
+    pixels::rounded_corner_uses_device_space_normal(|packet| render_packet_and_read(&backend, &mut renderer, packet));
 }
 
 #[test]
 fn magnification_wide_action_bar() {
     let backend = MetalBackend::new().expect("Metal GPU for wide magnification validation");
-    let mut renderer =
-        RendererImpl::<MetalBackend>::new(&backend, MetalBackend::rgba8_unorm_format());
-    pixels::wide_action_bar_magnifies_backdrop(|packet| {
-        render_packet_and_read(&backend, &mut renderer, packet)
-    });
+    let mut renderer = RendererImpl::<MetalBackend>::new(&backend, MetalBackend::rgba8_unorm_format());
+    pixels::wide_action_bar_magnifies_backdrop(|packet| render_packet_and_read(&backend, &mut renderer, packet));
 }
 
 #[test]
 fn magnification_nested_filters_and_budget_fallback() {
     let backend = MetalBackend::new().expect("Metal GPU for magnification validation");
-    let mut renderer =
-        RendererImpl::<MetalBackend>::new(&backend, MetalBackend::rgba8_unorm_format());
-    pixels::nested_filters_and_budget_fallback(|packet| {
-        render_packet_and_read(&backend, &mut renderer, packet)
-    });
+    let mut renderer = RendererImpl::<MetalBackend>::new(&backend, MetalBackend::rgba8_unorm_format());
+    pixels::nested_filters_and_budget_fallback(|packet| render_packet_and_read(&backend, &mut renderer, packet));
 }
 
 #[test]
 fn magnification_thick_rounded_corners_have_no_seam() {
     let backend = MetalBackend::new().expect("Metal GPU for rounded lens validation");
-    let mut renderer =
-        RendererImpl::<MetalBackend>::new(&backend, MetalBackend::rgba8_unorm_format());
+    let mut renderer = RendererImpl::<MetalBackend>::new(&backend, MetalBackend::rgba8_unorm_format());
     pixels::thick_rounded_corners_have_no_interior_normal_seam(|packet| {
         render_packet_and_read(&backend, &mut renderer, packet)
     });

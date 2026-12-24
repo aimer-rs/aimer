@@ -3,8 +3,8 @@
 //! [`Server::handle`] maps a parsed request to a response and touches nothing
 //! else, so the whole protocol is testable without a network.
 
-use std::sync::{Mutex, PoisonError};
 use aimer_time::Instant;
+use std::sync::{Mutex, PoisonError};
 
 use ring::rand::SystemRandom;
 use serde_json::{Value as Json, json};
@@ -52,7 +52,9 @@ impl Response {
     fn json(status: u16, value: Json) -> Self {
         Self {
             status,
-            body: value.to_string().into_bytes(),
+            body: value
+                .to_string()
+                .into_bytes(),
         }
     }
 
@@ -86,7 +88,14 @@ impl Server {
 
     /// [`Server::handle`] with the clock supplied, so expiry is testable.
     pub fn handle_at(&self, request: &Request, now: Instant) -> Response {
-        match (request.method.as_str(), request.path.as_str()) {
+        match (
+            request
+                .method
+                .as_str(),
+            request
+                .path
+                .as_str(),
+        ) {
             ("GET", "/health") => Response::json(
                 200,
                 json!({ "ok": true, "rpId": self.config.rp_id, "rpName": self.config.rp_name }),
@@ -114,7 +123,9 @@ impl Server {
     fn store(&self) -> std::sync::MutexGuard<'_, Store> {
         // A panic mid-request leaves the maps consistent (each operation is a
         // single insert or remove), so a poisoned lock is safe to reuse.
-        self.store.lock().unwrap_or_else(PoisonError::into_inner)
+        self.store
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     fn users(&self) -> Response {
@@ -128,7 +139,11 @@ impl Server {
     }
 
     fn apple_association(&self) -> Response {
-        if self.config.apple_app_ids.is_empty() {
+        if self
+            .config
+            .apple_app_ids
+            .is_empty()
+        {
             return Response::error(404, "no --apple-app-id configured");
         }
         Response::json(
@@ -159,13 +174,21 @@ impl Server {
             Ok(json) => json,
             Err(response) => return response,
         };
-        let Some(username) = json.get("username").and_then(Json::as_str) else {
+        let Some(username) = json
+            .get("username")
+            .and_then(Json::as_str)
+        else {
             return Response::error(400, "missing username");
         };
         let username = username.trim();
         if username.is_empty()
-            || username.chars().count() > MAX_USERNAME_CHARS
-            || username.chars().any(char::is_control)
+            || username
+                .chars()
+                .count()
+                > MAX_USERNAME_CHARS
+            || username
+                .chars()
+                .any(char::is_control)
         {
             return Response::error(400, "username must be 1-64 printable characters");
         }
@@ -255,7 +278,10 @@ impl Server {
     }
 
     fn login_options(&self, now: Instant) -> Response {
-        match self.store().issue(Purpose::Login, now, &self.rng) {
+        match self
+            .store()
+            .issue(Purpose::Login, now, &self.rng)
+        {
             // No allow list: passkeys are discoverable, so the platform lists
             // the ones it holds for this relying party.
             Ok(challenge) => Response::json(
@@ -344,7 +370,8 @@ fn parse_object(body: &[u8]) -> Result<Json, Response> {
 }
 
 fn text<'a>(json: &'a Json, key: &str) -> Option<&'a str> {
-    json.get(key).and_then(Json::as_str)
+    json.get(key)
+        .and_then(Json::as_str)
 }
 
 /// A base64url field, decoded.

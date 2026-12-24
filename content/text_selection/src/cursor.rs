@@ -45,12 +45,7 @@ impl HoverCursor {
     /// `selectable` and `over_link` describe the element, `over_glyphs` whether
     /// the pointer is over real glyph geometry rather than merely inside the
     /// element's bounds.
-    pub fn resolve(
-        selectable: bool,
-        over_link: bool,
-        over_glyphs: bool,
-        event: &ElementEvent,
-    ) -> Option<CursorIcon> {
+    pub fn resolve(selectable: bool, over_link: bool, over_glyphs: bool, event: &ElementEvent) -> Option<CursorIcon> {
         if let Some(pointer) = event.pointer() {
             if pointer.source != PointerSource::Mouse {
                 return None;
@@ -64,9 +59,7 @@ impl HoverCursor {
             };
         }
         match event {
-            ElementEvent::PointerExited(PointerSource::Mouse, _) | ElementEvent::Cancel => {
-                Some(CursorIcon::Default)
-            }
+            ElementEvent::PointerExited(PointerSource::Mouse, _) | ElementEvent::Cancel => Some(CursorIcon::Default),
             _ => None,
         }
     }
@@ -257,7 +250,13 @@ mod tests {
         link.apply(&window, &moved(PointerSource::Mouse), true, true, true);
         assert_eq!(window.headless_cursor(), Some(CursorIcon::Pointer));
 
-        text.apply(&window, &ElementEvent::PointerExited(PointerSource::Mouse, 0), true, false, false);
+        text.apply(
+            &window,
+            &ElementEvent::PointerExited(PointerSource::Mouse, 0),
+            true,
+            false,
+            false,
+        );
 
         assert_eq!(window.headless_cursor(), Some(CursorIcon::Pointer));
     }
@@ -269,7 +268,13 @@ mod tests {
         text.apply(&window, &moved(PointerSource::Mouse), true, false, true);
         assert_eq!(window.headless_cursor(), Some(CursorIcon::Text));
 
-        text.apply(&window, &ElementEvent::PointerExited(PointerSource::Mouse, 0), true, false, false);
+        text.apply(
+            &window,
+            &ElementEvent::PointerExited(PointerSource::Mouse, 0),
+            true,
+            false,
+            false,
+        );
 
         assert_eq!(window.headless_cursor(), Some(CursorIcon::Default));
     }

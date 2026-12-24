@@ -523,10 +523,7 @@ impl FormField {
         request: &AsyncValidationRequest,
         result: AsyncValidationResult,
     ) -> AsyncValidationResolution {
-        if request.field != self.id
-            || request.generation != self.generation
-            || request.value != self.value
-        {
+        if request.field != self.id || request.generation != self.generation || request.value != self.value {
             return AsyncValidationResolution::IgnoredStale;
         }
 
@@ -622,20 +619,12 @@ impl Form {
     }
 
     /// Replaces a field value without marking it touched.
-    pub fn set_value(
-        &mut self,
-        id: impl AsRef<str>,
-        value: impl Into<String>,
-    ) -> Result<bool, FormError> {
+    pub fn set_value(&mut self, id: impl AsRef<str>, value: impl Into<String>) -> Result<bool, FormError> {
         self.field_mut(id).map(|field| field.set_value(value))
     }
 
     /// Applies a user edit to a field and marks it touched.
-    pub fn set_user_value(
-        &mut self,
-        id: impl AsRef<str>,
-        value: impl Into<String>,
-    ) -> Result<bool, FormError> {
+    pub fn set_user_value(&mut self, id: impl AsRef<str>, value: impl Into<String>) -> Result<bool, FormError> {
         self.field_mut(id).map(|field| field.set_user_value(value))
     }
 
@@ -710,10 +699,7 @@ impl Form {
     }
 
     /// Begins asynchronous validation for a field.
-    pub fn begin_async_validation(
-        &mut self,
-        id: impl AsRef<str>,
-    ) -> Result<AsyncValidationRequest, FormError> {
+    pub fn begin_async_validation(&mut self, id: impl AsRef<str>) -> Result<AsyncValidationRequest, FormError> {
         self.field_mut(id).map(FormField::begin_async_validation)
     }
 
@@ -751,9 +737,7 @@ pub fn required() -> impl Validator {
 pub fn min_length(minimum: usize) -> impl Validator {
     move |value: &str| {
         if value.chars().count() < minimum {
-            Err(ValidationError::new(format!(
-                "Use at least {minimum} characters"
-            )))
+            Err(ValidationError::new(format!("Use at least {minimum} characters")))
         } else {
             Ok(())
         }
@@ -867,10 +851,7 @@ mod tests {
         assert!(form.submitted());
         assert!(form.field("email").unwrap().touched());
         assert!(form.field("name").unwrap().touched());
-        assert_eq!(
-            form.first_error_focus_target().unwrap().as_str(),
-            "email-focus"
-        );
+        assert_eq!(form.first_error_focus_target().unwrap().as_str(), "email-focus");
     }
 
     #[test]
@@ -886,11 +867,8 @@ mod tests {
         form.set_user_value("username", "new").unwrap();
 
         assert_eq!(
-            form.resolve_async_validation(
-                &old_request,
-                Err(vec![ValidationError::new("old value is taken")]),
-            )
-            .unwrap(),
+            form.resolve_async_validation(&old_request, Err(vec![ValidationError::new("old value is taken")]),)
+                .unwrap(),
             AsyncValidationResolution::IgnoredStale
         );
         assert_eq!(form.field("username").unwrap().value(), "new");
@@ -907,10 +885,7 @@ mod tests {
     #[test]
     fn registration_and_lookup_errors_are_explicit() {
         let mut form = Form::new();
-        assert_eq!(
-            form.add_field(FormField::new("", "")),
-            Err(FormError::EmptyFieldId)
-        );
+        assert_eq!(form.add_field(FormField::new("", "")), Err(FormError::EmptyFieldId));
         form.add_field(FormField::new("name", "Ada")).unwrap();
         assert_eq!(
             form.add_field(FormField::new("name", "Grace")),
@@ -924,9 +899,7 @@ mod tests {
 
     #[test]
     fn utility_validators_cover_boundaries_without_inventing_input_validity() {
-        let mut field = FormField::new("amount", "")
-            .validator(required())
-            .validator(number());
+        let mut field = FormField::new("amount", "").validator(required()).validator(number());
         assert_eq!(field.validate(), ValidationState::Invalid);
 
         field.set_value("0");

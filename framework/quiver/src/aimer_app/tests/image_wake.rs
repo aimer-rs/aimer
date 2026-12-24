@@ -22,10 +22,7 @@ struct Probe {
 
 impl Widget for Probe {
     fn to_element(self, _ctx: &BuildContext) -> AnyElement {
-        ProbeElement {
-            updates: self.updates,
-        }
-        .boxed()
+        ProbeElement { updates: self.updates }.boxed()
     }
 }
 
@@ -207,9 +204,7 @@ fn settle(build: impl FnOnce(Image<ImageSource>) -> aimer_widget::AnyWidget) -> 
 
 #[test]
 fn a_finished_load_revisits_the_image_alone() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
 
     let settled = settle(|image| image.boxed());
 
@@ -221,9 +216,7 @@ fn a_finished_load_revisits_the_image_alone() {
 
 #[test]
 fn a_finished_load_behind_a_loading_widget_shows_the_picture() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
 
     let settled = settle(|image| {
         image
@@ -247,9 +240,7 @@ fn a_finished_load_behind_a_loading_widget_shows_the_picture() {
 
 #[test]
 fn a_finished_load_rebuilds_a_built_image_alone() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
 
     let settled = settle(|image| {
         image
@@ -271,9 +262,7 @@ fn a_finished_load_rebuilds_a_built_image_alone() {
 /// picture must still reach the screen.
 #[test]
 fn a_finished_load_inside_a_settled_cross_fade_is_shown() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
 
     let settled = settle(|image| {
         AnimatedSwitcher::new(Duration::from_millis(1), curves::LINEAR, image.boxed())
@@ -290,9 +279,7 @@ fn a_finished_load_inside_a_settled_cross_fade_is_shown() {
 /// image loads, cross-faded to the picture once it is ready.
 #[test]
 fn a_finished_load_fades_a_built_image_in_without_walking_the_tree() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
 
     let settled = settle(|image| {
         image
@@ -344,9 +331,7 @@ fn image_top<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Option<f32> {
 /// last whole-window synchronization saw it.
 #[test]
 fn a_built_image_settling_in_a_scrolled_list_stays_where_the_list_was_scrolled() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     const LEAD: f32 = 300.0;
     const SCROLLED: f32 = 100.0;
 
@@ -405,7 +390,11 @@ fn a_built_image_settling_in_a_scrolled_list_stays_where_the_list_was_scrolled()
     }
 
     let expected = LEAD - SCROLLED;
-    assert_eq!(first_shown, Some(expected), "the frame that shows the picture keeps the scroll");
+    assert_eq!(
+        first_shown,
+        Some(expected),
+        "the frame that shows the picture keeps the scroll"
+    );
     assert_eq!(image_top(&app), Some(expected), "and so does every frame after it");
 }
 
@@ -414,9 +403,7 @@ fn a_built_image_settling_in_a_scrolled_list_stays_where_the_list_was_scrolled()
 /// not brought up to date again on every frame of the fade.
 #[test]
 fn the_frames_of_a_cross_fade_leave_the_faded_children_alone() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
 
     let inner = Rc::new(Cell::new(0));
     let counted = inner.clone();
@@ -434,8 +421,12 @@ fn the_frames_of_a_cross_fade_leave_the_faded_children_alone() {
                     }
                     .boxed()
                 }));
-                AnimatedSwitcher::new(Duration::from_millis(200), curves::LINEAR, Column::new().children(content))
-                    .child_key(key)
+                AnimatedSwitcher::new(
+                    Duration::from_millis(200),
+                    curves::LINEAR,
+                    Column::new().children(content),
+                )
+                .child_key(key)
             })
             .boxed()
     });

@@ -13,17 +13,17 @@ use aimer_input::gesture::gesture_detector::GestureDetector;
 use aimer_input::mouse_region::MouseRegion;
 use aimer_widget::base::{BuildContext, Color, Colors};
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, State, StateView, StateUpdater,
+    AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, State, StateUpdater, StateView,
     StatefulElement, VisitorElement, Widget,
 };
 
-use crate::ScrollAxis;
 use super::thumb_layout::{
     Fade, MOBILE, growth_log_line, rest_strip_width, thumb_cross_layout, touch_strip_width, widened_strip,
 };
+use crate::ScrollAxis;
 use crate::scrollable::constants::{
-    SCROLLBAR_HIDE_DURATION_MS, SCROLLBAR_IDLE_HOLD_MS, SCROLLBAR_SHOW_DURATION_MS,
-    SCROLLBAR_THUMB_GROW_MS, SCROLLBAR_TRACK_FADE_MS,
+    SCROLLBAR_HIDE_DURATION_MS, SCROLLBAR_IDLE_HOLD_MS, SCROLLBAR_SHOW_DURATION_MS, SCROLLBAR_THUMB_GROW_MS,
+    SCROLLBAR_TRACK_FADE_MS,
 };
 use crate::scrollable::controller::{DragMode, ScrollState};
 
@@ -165,7 +165,8 @@ impl State<ScrollBar> for ScrollBarState {
         // the content it floats above. A standalone bar has no scroll state to
         // report to and keeps a private cell.
         let vertical = matches!(this.config.axis, ScrollAxis::Vertical);
-        let pointer = this.config
+        let pointer = this
+            .config
             .ctrl
             .as_ref()
             .map(|ctrl| {
@@ -226,19 +227,11 @@ impl ScrollBarRuntime {
     /// for as long as it lasts, a pointer resting on it or a drag: the bar
     /// stays fully shown, and the idle delay before it fades only starts when
     /// it lets go.
-    fn update(
-        &self,
-        offset: Vec2d,
-        active: bool,
-        held: bool,
-        now: aimer_utils::AnimInstant,
-    ) -> f32 {
+    fn update(&self, offset: Vec2d, active: bool, held: bool, now: aimer_utils::AnimInstant) -> f32 {
         let moved = self
             .last_offset
             .replace(Some(offset))
-            .is_some_and(|previous| {
-                (previous.x - offset.x).abs() > 0.01 || (previous.y - offset.y).abs() > 0.01
-            });
+            .is_some_and(|previous| (previous.x - offset.x).abs() > 0.01 || (previous.y - offset.y).abs() > 0.01);
 
         let was_held = self.held.replace(held);
         let activity = active || moved || held;
@@ -253,9 +246,10 @@ impl ScrollBarRuntime {
                 alpha = self.advance_transition(now);
             }
         } else if self.showing.get()
-            && self.last_activity.get().is_some_and(|last| {
-                now.duration_since(last) > Duration::from_millis(SCROLLBAR_IDLE_HOLD_MS)
-            })
+            && self
+                .last_activity
+                .get()
+                .is_some_and(|last| now.duration_since(last) > Duration::from_millis(SCROLLBAR_IDLE_HOLD_MS))
         {
             self.begin_transition(now, false, alpha);
             alpha = self.advance_transition(now);
@@ -328,7 +322,10 @@ impl ScrollBarRuntime {
     fn arm_wake(&self, now: aimer_utils::AnimInstant) -> bool {
         use aimer_events::window::{active_window, request_scroll_frame, with_window_scope};
 
-        let idle = self.last_activity.get().map_or(Duration::ZERO, |last| now.duration_since(last));
+        let idle = self
+            .last_activity
+            .get()
+            .map_or(Duration::ZERO, |last| now.duration_since(last));
         // The fade waits for the delay to be over, not merely reached.
         let left = Duration::from_millis(SCROLLBAR_IDLE_HOLD_MS + 1).saturating_sub(idle);
         let armed = Rc::downgrade(&self.wake_armed);
@@ -370,8 +367,7 @@ impl ScrollBarRuntime {
         } else {
             Duration::from_millis(SCROLLBAR_HIDE_DURATION_MS)
         };
-        let progress =
-            (now.duration_since(start).as_secs_f32() / duration.as_secs_f32()).clamp(0.0, 1.0);
+        let progress = (now.duration_since(start).as_secs_f32() / duration.as_secs_f32()).clamp(0.0, 1.0);
         let from = self.transition_from.get();
         let target = if self.showing.get() { 1.0 } else { 0.0 };
         let alpha = from + (target - from) * progress;
@@ -430,11 +426,7 @@ pub(crate) fn reserved_viewport_2d(
     )
 }
 
-pub(crate) fn track_width(
-    scroll_bar: &ScrollBar,
-    cross_extent: f32,
-    placement: ScrollBarPlacement,
-) -> f32 {
+pub(crate) fn track_width(scroll_bar: &ScrollBar, cross_extent: f32, placement: ScrollBarPlacement) -> f32 {
     match scroll_bar.track.width {
         Dimension::Px(value) => value,
         Dimension::Percent(percent) => cross_extent * (percent / 100.0),
@@ -504,9 +496,10 @@ impl Drawable for RawScrollBar {
 
     fn paint(&self, ctx: &BuildContext) {
         let canvas = Canvas::of(ctx);
-        let paint = self.ctrl.as_ref().and_then(|ctrl| {
-            prepare_scrollbar_paint(ctx, ctrl, &self.config, self.runtime.as_ref())
-        });
+        let paint = self
+            .ctrl
+            .as_ref()
+            .and_then(|ctrl| prepare_scrollbar_paint(ctx, ctrl, &self.config, self.runtime.as_ref()));
         if let Some(paint) = paint {
             paint_scrollbar_local_v2(&canvas, paint);
         }
@@ -515,9 +508,10 @@ impl Drawable for RawScrollBar {
     }
 
     fn paint_needs_recording(&self, ctx: &BuildContext) -> bool {
-        let paint = self.ctrl.as_ref().and_then(|ctrl| {
-            prepare_scrollbar_paint(ctx, ctrl, &self.config, self.runtime.as_ref())
-        });
+        let paint = self
+            .ctrl
+            .as_ref()
+            .and_then(|ctrl| prepare_scrollbar_paint(ctx, ctrl, &self.config, self.runtime.as_ref()));
         self.runtime.v2_paint_snapshot.get() != paint
     }
 }
@@ -546,17 +540,8 @@ struct ScrollBarPaint {
     is_vertical: bool,
 }
 
-fn resolve_button_extent(
-    button: &ScrollButton,
-    is_vertical: bool,
-    track_width: f32,
-    track_length: f32,
-) -> f32 {
-    let dimension = if is_vertical {
-        button.height
-    } else {
-        button.width
-    };
+fn resolve_button_extent(button: &ScrollButton, is_vertical: bool, track_width: f32, track_length: f32) -> f32 {
+    let dimension = if is_vertical { button.height } else { button.width };
     match dimension {
         Dimension::Px(value) => value,
         Dimension::Percent(percent) => track_length * (percent / 100.0),
@@ -631,22 +616,17 @@ fn scrollbar_geometry(
         Dimension::Percent(percent) => sizing_strip * (percent / 100.0),
         Dimension::Auto => (sizing_strip * 0.6).max(4.0),
     };
-    let (thumb_width, thumb_cross_offset) =
-        thumb_cross_layout(track_width, rest_thumb_width, grab_mix, widened);
+    let (thumb_width, thumb_cross_offset) = thumb_cross_layout(track_width, rest_thumb_width, grab_mix, widened);
     let button_extent = (
         scroll_bar
             .up_button
             .as_ref()
-            .map(|button| {
-                resolve_button_extent(button, is_vertical, track_width, track_length)
-            })
+            .map(|button| resolve_button_extent(button, is_vertical, track_width, track_length))
             .unwrap_or(0.0),
         scroll_bar
             .down_button
             .as_ref()
-            .map(|button| {
-                resolve_button_extent(button, is_vertical, track_width, track_length)
-            })
+            .map(|button| resolve_button_extent(button, is_vertical, track_width, track_length))
             .unwrap_or(0.0),
     );
     let thumb_radius = match scroll_bar.thumb.radius {
@@ -677,10 +657,9 @@ fn scrollbar_geometry(
         0.0
     };
     let thumb_offset = button_extent.0 + scroll_ratio * max_thumb_move;
-    let cross_offset = ctrl.scroll_bar_placement.cross_offset(
-        if is_vertical { viewport_w } else { viewport_h },
-        track_width,
-    );
+    let cross_offset = ctrl
+        .scroll_bar_placement
+        .cross_offset(if is_vertical { viewport_w } else { viewport_h }, track_width);
     let is_active = if is_vertical {
         ctrl.drag_mode.get() == DragMode::VerticalScrollbar
     } else {
@@ -740,11 +719,7 @@ fn scrollbar_geometry(
     };
     let button_paint = |button: Option<&ScrollButton>, start: bool| {
         button.map(|button| {
-            let extent = if start {
-                button_extent.0
-            } else {
-                button_extent.1
-            };
+            let extent = if start { button_extent.0 } else { button_extent.1 };
             let (pos, size) = if is_vertical {
                 (
                     if start {
@@ -811,14 +786,7 @@ fn scrollbar_geometry(
         || [up_button, down_button]
             .into_iter()
             .flatten()
-            .flat_map(|button| {
-                [
-                    button.pos.x,
-                    button.pos.y,
-                    button.size.width,
-                    button.size.height,
-                ]
-            })
+            .flat_map(|button| [button.pos.x, button.pos.y, button.size.width, button.size.height])
             .any(|value| !value.is_finite() || !value.is_finite())
     {
         return Err(());
@@ -952,25 +920,13 @@ fn blend_colors(from: Colors, to: Colors, t: f32) -> Color {
     if alpha <= 0.0 {
         return Colors::Rgba(0, 0, 0, 0).into();
     }
-    let channel = |from: u8, to: u8| {
-        ((f32::from(from) * from_weight + f32::from(to) * to_weight) / alpha).round() as u8
-    };
-    Colors::Rgba(
-        channel(fr, tr),
-        channel(fg, tg),
-        channel(fb, tb),
-        alpha.round() as u8,
-    )
-    .into()
+    let channel =
+        |from: u8, to: u8| ((f32::from(from) * from_weight + f32::from(to) * to_weight) / alpha).round() as u8;
+    Colors::Rgba(channel(fr, tr), channel(fg, tg), channel(fb, tb), alpha.round() as u8).into()
 }
 
 fn local_rect(pos: Vec2d, size: ResolvedSize) -> Rect {
-    Rect::new(
-        pos.x,
-        pos.y,
-        size.width,
-        size.height,
-    )
+    Rect::new(pos.x, pos.y, size.width, size.height)
 }
 
 fn paint_scrollbar_local_v2(canvas: &Canvas, paint: ScrollBarPaint) {
@@ -993,10 +949,7 @@ fn paint_scrollbar_local_v2(canvas: &Canvas, paint: ScrollBarPaint) {
     );
     for button in [paint.up_button, paint.down_button].into_iter().flatten() {
         let (red, green, blue, alpha) = button.color.to_rgba();
-        canvas.fill_rect(
-            local_rect(button.pos, button.size),
-            [red, green, blue, alpha],
-        );
+        canvas.fill_rect(local_rect(button.pos, button.size), [red, green, blue, alpha]);
     }
     let (thumb_red, thumb_green, thumb_blue, thumb_alpha) = paint.thumb_color.to_rgba();
     canvas.fill_rect_styled(
@@ -1013,8 +966,8 @@ fn paint_scrollbar_local_v2(canvas: &Canvas, paint: ScrollBarPaint) {
 
 #[cfg(test)]
 mod tests {
-    use aimer_widget::CreateState;
     use super::*;
+    use aimer_widget::CreateState;
 
     fn accepts_stateful_widget<W: Widget>() {}
 
@@ -1123,20 +1076,19 @@ mod tests {
         let almost = released + Duration::from_millis(SCROLLBAR_IDLE_HOLD_MS - 1);
         assert_eq!(runtime.update(Vec2d::ZERO, false, false, almost), 1.0);
         let gone = released + Duration::from_millis(SCROLLBAR_IDLE_HOLD_MS + SCROLLBAR_HIDE_DURATION_MS + 2);
-        runtime.update(Vec2d::ZERO, false, false, released + Duration::from_millis(SCROLLBAR_IDLE_HOLD_MS + 1));
+        runtime.update(
+            Vec2d::ZERO,
+            false,
+            false,
+            released + Duration::from_millis(SCROLLBAR_IDLE_HOLD_MS + 1),
+        );
         assert_eq!(runtime.update(Vec2d::ZERO, false, false, gone), 0.0);
     }
 
     #[test]
     fn vertical_scrollbar_reserves_width_from_the_content_viewport() {
         assert_eq!(
-            reserved_viewport(
-                ScrollAxis::Vertical,
-                320.0,
-                500.0,
-                12.0,
-                ScrollBarPlacement::Inline,
-            ),
+            reserved_viewport(ScrollAxis::Vertical, 320.0, 500.0, 12.0, ScrollBarPlacement::Inline,),
             (308.0, 500.0)
         );
     }
@@ -1144,13 +1096,7 @@ mod tests {
     #[test]
     fn horizontal_scrollbar_reserves_height_from_the_content_viewport() {
         assert_eq!(
-            reserved_viewport(
-                ScrollAxis::Horizontal,
-                320.0,
-                500.0,
-                12.0,
-                ScrollBarPlacement::Inline,
-            ),
+            reserved_viewport(ScrollAxis::Horizontal, 320.0, 500.0, 12.0, ScrollBarPlacement::Inline,),
             (320.0, 488.0)
         );
     }
@@ -1158,23 +1104,11 @@ mod tests {
     #[test]
     fn floating_scrollbars_do_not_reserve_viewport_space() {
         assert_eq!(
-            reserved_viewport(
-                ScrollAxis::Vertical,
-                320.0,
-                500.0,
-                12.0,
-                ScrollBarPlacement::Floating,
-            ),
+            reserved_viewport(ScrollAxis::Vertical, 320.0, 500.0, 12.0, ScrollBarPlacement::Floating,),
             (320.0, 500.0)
         );
         assert_eq!(
-            reserved_viewport(
-                ScrollAxis::Horizontal,
-                320.0,
-                500.0,
-                12.0,
-                ScrollBarPlacement::Floating,
-            ),
+            reserved_viewport(ScrollAxis::Horizontal, 320.0, 500.0, 12.0, ScrollBarPlacement::Floating,),
             (320.0, 500.0)
         );
     }
@@ -1212,11 +1146,13 @@ mod tests {
         let held = scrollbar_geometry(&ctx, &ctrl, &bar, 1.0).unwrap().unwrap();
 
         assert!(held.thumb_size.width > resting.thumb_size.width);
-        assert_eq!(held.thumb_size.height, resting.thumb_size.height, "only the width grows");
+        assert_eq!(
+            held.thumb_size.height, resting.thumb_size.height,
+            "only the width grows"
+        );
         assert!(held.hit_rect.2 > resting.hit_rect.2, "and so does the target");
         assert!(
-            ((held.hit_rect.0 + held.hit_rect.2) - (resting.hit_rect.0 + resting.hit_rect.2)).abs()
-                < 1e-3,
+            ((held.hit_rect.0 + held.hit_rect.2) - (resting.hit_rect.0 + resting.hit_rect.2)).abs() < 1e-3,
             "from the edge against the viewport"
         );
     }
@@ -1316,8 +1252,7 @@ mod tests {
             width: 100.0,
             height: 400.0,
         });
-        ctrl.bar.pointer
-            .set(aimer_input::mouse_region::PointerState::Inside);
+        ctrl.bar.pointer.set(aimer_input::mouse_region::PointerState::Inside);
         let mut bar = ScrollBar::default();
         bar.track.hover_color = Colors::Rgba(10, 20, 30, 40);
         let ctx = geometry_ctx();
@@ -1367,7 +1302,11 @@ mod tests {
             let timers = Timers::default();
             venus.set_poll_context(timers.clone());
             venus.install();
-            Self { venus, timers, frames: count_frames() }
+            Self {
+                venus,
+                timers,
+                frames: count_frames(),
+            }
         }
 
         fn timer_count(&self) -> usize {
@@ -1439,7 +1378,11 @@ mod tests {
         runtime.update(Vec2d::ZERO, false, false, after);
         assert!(!runtime.showing.get(), "the fade has begun");
         runtime.schedule_visibility_frame(after);
-        assert_eq!((host.frames.get(), host.timer_count()), (2, 1), "a fade is made of frames");
+        assert_eq!(
+            (host.frames.get(), host.timer_count()),
+            (2, 1),
+            "a fade is made of frames"
+        );
     }
 
     #[test]
@@ -1457,7 +1400,10 @@ mod tests {
         assert!(runtime.showing.get(), "the delay began again when the content moved");
         assert_eq!(host.timer_count(), 2);
         let left = host.timer_duration(1);
-        assert!(left > HOLD / 2 && left <= HOLD / 2 + Duration::from_millis(2), "{left:?}");
+        assert!(
+            left > HOLD / 2 && left <= HOLD / 2 + Duration::from_millis(2),
+            "{left:?}"
+        );
     }
 
     #[test]

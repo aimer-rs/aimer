@@ -83,11 +83,7 @@ impl PersistentTargetKey {
     /// target whose dimensions are local to one retained group.
     #[inline]
     pub(crate) const fn with_size(self, width: u32, height: u32) -> Self {
-        Self {
-            width,
-            height,
-            ..self
-        }
+        Self { width, height, ..self }
     }
 
     #[inline]
@@ -197,8 +193,7 @@ impl<B: GpuBackend> PersistentTargetGeneric<B> {
             return TargetEnsureResult::Unavailable;
         }
 
-        let resource_matches =
-            self.texture.is_some() && self.format == Some(format) && self.state.same_resource(key);
+        let resource_matches = self.texture.is_some() && self.format == Some(format) && self.state.same_resource(key);
         if resource_matches {
             return if self.state.can_reuse_contents(key) {
                 TargetEnsureResult::ReusedValid

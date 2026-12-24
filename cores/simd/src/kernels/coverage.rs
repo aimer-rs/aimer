@@ -1,7 +1,4 @@
-#[cfg(all(
-    not(feature = "force-scalar"),
-    any(target_arch = "aarch64", target_arch = "x86_64")
-))]
+#[cfg(all(not(feature = "force-scalar"), any(target_arch = "aarch64", target_arch = "x86_64")))]
 use crate::simd_traits::{Simd, SimdAdd};
 
 /// Adds a constant to every byte in place using the target's SIMD backend.
@@ -36,10 +33,7 @@ pub fn add_u8_in_place(values: &mut [u8], amount: u8) {
     {
         add_constant_with::<crate::backend::Sse2>(values, amount);
     }
-    #[cfg(any(
-        feature = "force-scalar",
-        not(any(target_arch = "aarch64", target_arch = "x86_64"))
-    ))]
+    #[cfg(any(feature = "force-scalar", not(any(target_arch = "aarch64", target_arch = "x86_64"))))]
     {
         for value in values {
             *value += amount;
@@ -47,10 +41,7 @@ pub fn add_u8_in_place(values: &mut [u8], amount: u8) {
     }
 }
 
-#[cfg(all(
-    not(feature = "force-scalar"),
-    any(target_arch = "aarch64", target_arch = "x86_64")
-))]
+#[cfg(all(not(feature = "force-scalar"), any(target_arch = "aarch64", target_arch = "x86_64")))]
 #[inline]
 fn add_constant_with<K: Simd<u8, 16> + SimdAdd<u8, 16>>(values: &mut [u8], amount: u8) {
     let vector_end = values.len() / 16 * 16;
@@ -112,20 +103,11 @@ pub fn normalize_coverage_u8(counts: &mut [u8], sample_grid: u32) {
 
 #[inline]
 fn normalize_power_of_two<const SHIFT: i32>(counts: &mut [u8]) {
-    #[cfg(all(
-        not(feature = "force-scalar"),
-        any(target_arch = "aarch64", target_arch = "x86_64")
-    ))]
+    #[cfg(all(not(feature = "force-scalar"), any(target_arch = "aarch64", target_arch = "x86_64")))]
     let mut index = 0;
-    #[cfg(any(
-        feature = "force-scalar",
-        not(any(target_arch = "aarch64", target_arch = "x86_64"))
-    ))]
+    #[cfg(any(feature = "force-scalar", not(any(target_arch = "aarch64", target_arch = "x86_64"))))]
     let index = 0;
-    #[cfg(all(
-        not(feature = "force-scalar"),
-        any(target_arch = "aarch64", target_arch = "x86_64")
-    ))]
+    #[cfg(all(not(feature = "force-scalar"), any(target_arch = "aarch64", target_arch = "x86_64")))]
     {
         let vector_end = counts.len() / 16 * 16;
         let pointer = counts.as_mut_ptr();
@@ -206,10 +188,7 @@ mod tests {
                         })
                         .collect();
                     normalize_coverage_u8(values, grid);
-                    assert_eq!(
-                        values, expected,
-                        "grid {grid}, length {len}, offset {offset}"
-                    );
+                    assert_eq!(values, expected, "grid {grid}, length {len}, offset {offset}");
                     assert!(
                         storage[..offset]
                             .iter()

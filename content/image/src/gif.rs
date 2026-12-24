@@ -175,9 +175,7 @@ impl GifController {
     /// takes proportionally longer; the old frame stays on screen meanwhile.
     pub fn seek_to_frame(&self, frame: usize) {
         self.state.finished.store(false, Ordering::Release);
-        self.state
-            .seek
-            .store(frame.min(NO_SEEK - 1), Ordering::Release);
+        self.state.seek.store(frame.min(NO_SEEK - 1), Ordering::Release);
         self.state.wake();
     }
 
@@ -305,21 +303,13 @@ fn frame_resource(image: image::RgbaImage, limit: u32) -> Option<Arc<ImageResour
     let rgba = if (upload_width, upload_height) == (width, height) {
         image.into_raw()
     } else {
-        crate::decode::downscale_rgba(
-            image.as_raw(),
-            width,
-            height,
-            upload_width,
-            upload_height,
-        )
+        crate::decode::downscale_rgba(image.as_raw(), width, height, upload_width, upload_height)
     };
     #[cfg(target_arch = "wasm32")]
     let rgba = image.into_raw();
 
-    let texture_id =
-        aimer_cupid::draw_cmd::ImageResource::texture_id_for(&rgba, upload_width, upload_height);
-    let revision =
-        aimer_cupid::draw_cmd::ImageResource::content_revision_for(&rgba, upload_width, upload_height);
+    let texture_id = aimer_cupid::draw_cmd::ImageResource::texture_id_for(&rgba, upload_width, upload_height);
+    let revision = aimer_cupid::draw_cmd::ImageResource::content_revision_for(&rgba, upload_width, upload_height);
     ImageResource::rgba8_with_intrinsic_size(
         texture_id,
         revision,
@@ -365,13 +355,7 @@ struct FrameSource {
 }
 
 impl FrameSource {
-    fn new(
-        bytes: Arc<[u8]>,
-        loops: GifLoops,
-        limit: u32,
-        controller: Arc<ControllerState>,
-        skip: usize,
-    ) -> Self {
+    fn new(bytes: Arc<[u8]>, loops: GifLoops, limit: u32, controller: Arc<ControllerState>, skip: usize) -> Self {
         Self {
             bytes,
             loops,
@@ -390,11 +374,7 @@ impl FrameSource {
     fn emit(&mut self, index: usize, frame: image::Frame) -> Option<DecodedFrame> {
         let delay = frame_delay(&frame);
         match frame_resource(frame.into_buffer(), self.limit) {
-            Some(resource) => Some(DecodedFrame {
-                index,
-                delay,
-                resource,
-            }),
+            Some(resource) => Some(DecodedFrame { index, delay, resource }),
             None => {
                 self.done = true;
                 None
@@ -419,9 +399,7 @@ impl FrameSource {
                     (GifLoops::Count(count), _) => Some(count.get()),
                     (GifLoops::FromFile, LoopCount::Infinite) => None,
                     // The file counts repeats after the first play.
-                    (GifLoops::FromFile, LoopCount::Finite(count)) => {
-                        Some(count.get().saturating_add(1))
-                    }
+                    (GifLoops::FromFile, LoopCount::Finite(count)) => Some(count.get().saturating_add(1)),
                 };
                 self.frames = Some(frames);
                 self.index = 0;
@@ -448,9 +426,7 @@ impl FrameSource {
                         self.done = true;
                         return None;
                     }
-                    self.controller
-                        .frame_count
-                        .store(self.index, Ordering::Release);
+                    self.controller.frame_count.store(self.index, Ordering::Release);
                     self.frames = None;
                     self.skip = 0;
                     self.play += 1;
@@ -554,12 +530,7 @@ pub(crate) struct GifPlayer {
 }
 
 impl GifPlayer {
-    pub(crate) fn new(
-        bytes: Arc<[u8]>,
-        options: &GifOptions,
-        limit: u32,
-        window: &WindowHandle,
-    ) -> Self {
+    pub(crate) fn new(bytes: Arc<[u8]>, options: &GifOptions, limit: u32, window: &WindowHandle) -> Self {
         let controller = options
             .controller
             .as_ref()
@@ -591,11 +562,7 @@ impl GifPlayer {
         let controller = Arc::clone(&self.controller);
         #[cfg(any(target_arch = "wasm32", test))]
         let feed = Some(Feed::Inline(Box::new(FrameSource::new(
-            bytes,
-            self.loops,
-            self.limit,
-            controller,
-            skip,
+            bytes, self.loops, self.limit, controller, skip,
         ))));
         #[cfg(not(any(target_arch = "wasm32", test)))]
         let feed = spawn_feed(bytes, self.loops, self.limit, controller, skip);
@@ -619,9 +586,7 @@ impl GifPlayer {
     /// current one has been up long enough, and says whether another frame is
     /// wanted.
     pub(crate) fn tick(&mut self, now: AnimInstant) -> Tick {
-        let elapsed = self
-            .last_tick
-            .map_or(Duration::ZERO, |last| now.duration_since(last));
+        let elapsed = self.last_tick.map_or(Duration::ZERO, |last| now.duration_since(last));
         self.last_tick = Some(now);
 
         let seek = self.controller.seek.swap(NO_SEEK, Ordering::AcqRel);
@@ -678,9 +643,7 @@ impl GifPlayer {
                     }
                 }
             }
-            if changed
-                && let Some(delay) = self.current.as_ref().map(|c| effective_delay(c.delay))
-            {
+            if changed && let Some(delay) = self.current.as_ref().map(|c| effective_delay(c.delay)) {
                 self.elapsed = self.elapsed.min(delay);
             }
         }
@@ -735,11 +698,7 @@ impl GifSlot {
 
     /// Advances the animation. `bytes` is asked at most once, when the still
     /// image has settled: that is when its GIF bytes, if any, are known.
-    pub(crate) fn sync(
-        &self,
-        ctx: &BuildContext,
-        bytes: impl FnOnce() -> Option<Arc<[u8]>>,
-    ) -> Tick {
+    pub(crate) fn sync(&self, ctx: &BuildContext, bytes: impl FnOnce() -> Option<Arc<[u8]>>) -> Tick {
         let mut state = self.state.borrow_mut();
         if matches!(*state, SlotState::Unchecked) {
             *state = match bytes() {

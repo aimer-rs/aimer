@@ -10,9 +10,9 @@
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 
-use aimer::text::Text;
 use aimer::events::file_open;
 use aimer::style::{FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData};
+use aimer::text::Text;
 use aimer::*;
 
 /// Files kept in the log.
@@ -44,13 +44,30 @@ fn record(paths: &[PathBuf]) {
 /// folder it is in on a line of its own, since a path is one long word that does
 /// not wrap.
 fn describe(path: &Path) -> (String, String) {
-    let name = path.file_name().map_or_else(|| path.display().to_string(), |name| name.to_string_lossy().into_owned());
+    let name = path
+        .file_name()
+        .map_or_else(
+            || {
+                path.display()
+                    .to_string()
+            },
+            |name| {
+                name.to_string_lossy()
+                    .into_owned()
+            },
+        );
     let what = match std::fs::metadata(path) {
         Ok(meta) if meta.is_dir() => "a folder".to_owned(),
         Ok(meta) => format!("{} bytes", meta.len()),
         Err(error) => format!("cannot read: {error}"),
     };
-    let folder = path.parent().map_or_else(String::new, |parent| parent.display().to_string());
+    let folder = path
+        .parent()
+        .map_or_else(String::new, |parent| {
+            parent
+                .display()
+                .to_string()
+        });
     (format!("{name}  ({what})"), folder)
 }
 
@@ -85,17 +102,31 @@ impl State<OpenedFilesExample> for OpenedFilesExampleState {
         PAGE.set(Some(this.updater()));
         let theme = ThemeData::copied(ctx);
         let line = |text: String, color, size| {
-            Text::new(text).wrapped().text_style(TextStyle::new().font_size(size).color(color)).boxed()
+            Text::new(text)
+                .wrapped()
+                .text_style(
+                    TextStyle::new()
+                        .font_size(size)
+                        .color(color),
+                )
+                .boxed()
         };
         let muted = crate::theme::muted_text(&theme);
         let opened: Vec<AnyWidget> = OPENED.with_borrow(|log| {
             if log.is_empty() {
-                vec![line("Nothing yet. Drop a file on the app's icon.".to_owned(), muted, 15)]
+                vec![line(
+                    "Nothing yet. Drop a file on the app's icon.".to_owned(),
+                    muted,
+                    15,
+                )]
             } else {
                 log.iter()
                     .rev()
                     .flat_map(|(what, folder)| {
-                        [line(what.clone(), theme.on_background_color, 16), line(folder.clone(), muted, 12)]
+                        [
+                            line(what.clone(), theme.on_background_color, 16),
+                            line(folder.clone(), muted, 12),
+                        ]
                     })
                     .collect()
             }

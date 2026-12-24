@@ -22,12 +22,7 @@ pub(crate) fn last(len: usize, available: impl Fn(usize) -> bool) -> Option<usiz
 /// With no current index, moving forward lands on the first available row and
 /// moving backward on the last. If `from` is the only available row it is
 /// returned again, so the caller can tell "nowhere to go" (`None`) from "stay".
-pub(crate) fn step(
-    len: usize,
-    from: Option<usize>,
-    forward: bool,
-    available: impl Fn(usize) -> bool,
-) -> Option<usize> {
+pub(crate) fn step(len: usize, from: Option<usize>, forward: bool, available: impl Fn(usize) -> bool) -> Option<usize> {
     if len == 0 {
         return None;
     }

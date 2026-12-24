@@ -6,15 +6,12 @@ use std::rc::Rc;
 use aimer_attribute::BoxConstraint;
 use aimer_attribute::size::ResolvedSize;
 use aimer_cupid::draw_cmd::DrawCommand;
-use aimer_events::element::{
-    ElementEvent, KeyAction, Modifiers, NamedKey, ScrollDeltaKind, TouchPhase,
-};
+use aimer_events::element::{ElementEvent, KeyAction, Modifiers, NamedKey, ScrollDeltaKind, TouchPhase};
 use aimer_events::pointer::{PointerButton, PointerInfo};
 use aimer_modal::ModalHost;
 use aimer_picker::{
-    Calendar, CalendarView, ColorPicker, ColorPickerView, Date, DateBounds, DatePicker,
-    DatePickerView, DateSelection, DateSelectionMode, DateTimePickerView, Hsva, Swatch, SwatchId,
-    TimeOfDay, TimePicker, TimePickerView,
+    Calendar, CalendarView, ColorPicker, ColorPickerView, Date, DateBounds, DatePicker, DatePickerView, DateSelection,
+    DateSelectionMode, DateTimePickerView, Hsva, Swatch, SwatchId, TimeOfDay, TimePicker, TimePickerView,
 };
 use aimer_style::{AnimatedTheme, ThemeData, ThemeTokens};
 use aimer_widget::base::Color;
@@ -78,9 +75,7 @@ async fn calendar_view_selects_through_its_public_widget_event_boundary() {
     let selected = Rc::new(RefCell::new(Vec::new()));
     let observed = Rc::clone(&selected);
     let view = CalendarView::new()
-        .calendar(
-            Calendar::try_new(focused, DateBounds::unbounded(), DateSelectionMode::Single).unwrap(),
-        )
+        .calendar(Calendar::try_new(focused, DateBounds::unbounded(), DateSelectionMode::Single).unwrap())
         .on_selection(move |selection| observed.borrow_mut().push(selection));
 
     let ctx = context();
@@ -91,11 +86,7 @@ async fn calendar_view_selects_through_its_public_widget_event_boundary() {
 
     assert!(
         dispatcher
-            .dispatch(
-                element.as_ref(),
-                Vec2d::default(),
-                &key(NamedKey::ArrowRight)
-            )
+            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::ArrowRight))
             .is_consumed()
     );
     assert!(
@@ -106,9 +97,7 @@ async fn calendar_view_selects_through_its_public_widget_event_boundary() {
 
     assert_eq!(
         selected.borrow().as_slice(),
-        &[DateSelection::Single(Some(
-            Date::try_new(2024, 5, 16).unwrap()
-        ))]
+        &[DateSelection::Single(Some(Date::try_new(2024, 5, 16).unwrap()))]
     );
 }
 
@@ -154,21 +143,13 @@ async fn calendar_range_paints_endpoints_opaque_and_interior_dates_dimmed() {
         .as_slice()
         .iter()
         .filter_map(|command| match command {
-            DrawCommand::FillRect { color, .. }
-                if color.r == 255 && color.g == 0 && color.b == 0 =>
-            {
+            DrawCommand::FillRect { color, .. } if color.r == 255 && color.g == 0 && color.b == 0 => {
                 Some(f32::from(color.a) / 255.0)
             }
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(
-        selected_alphas
-            .iter()
-            .filter(|alpha| **alpha > 0.99)
-            .count(),
-        2
-    );
+    assert_eq!(selected_alphas.iter().filter(|alpha| **alpha > 0.99).count(), 2);
     assert_eq!(
         selected_alphas
             .iter()
@@ -201,8 +182,7 @@ async fn calendar_view_bridges_legacy_theme_data_into_semantic_tokens() {
 #[tokio::test]
 async fn date_picker_view_stays_compact_when_its_overlay_is_closed() {
     let initial = Date::try_new(2024, 5, 15).unwrap();
-    let view = DatePickerView::new()
-        .picker(DatePicker::new(Some(initial)));
+    let view = DatePickerView::new().picker(DatePicker::new(Some(initial)));
     let ctx = context();
     let element = view.to_element(&ctx);
 
@@ -254,7 +234,12 @@ async fn color_picker_view_stays_compact_when_its_overlay_is_closed() {
 #[tokio::test]
 async fn picker_fields_are_laid_out_when_the_least_is_more_than_the_most() {
     let mut ctx = context();
-    ctx.box_constraint = BoxConstraint { min_width: 312.0, min_height: 100.0, max_width: 280.0, max_height: 68.0 };
+    ctx.box_constraint = BoxConstraint {
+        min_width: 312.0,
+        min_height: 100.0,
+        max_width: 280.0,
+        max_height: 68.0,
+    };
     let fields = [
         ColorPickerView::new().to_element(&ctx),
         DatePickerView::new().to_element(&ctx),
@@ -262,16 +247,18 @@ async fn picker_fields_are_laid_out_when_the_least_is_more_than_the_most() {
         DateTimePickerView::new().to_element(&ctx),
     ];
     for field in fields {
-        assert_eq!(field.layout(&ctx).width, 312.0, "the least wins, as it does in the panels");
+        assert_eq!(
+            field.layout(&ctx).width,
+            312.0,
+            "the least wins, as it does in the panels"
+        );
     }
 }
 
 #[tokio::test]
 async fn date_time_picker_overlay_paints_a_separating_border() {
     let ctx = context();
-    let element = ModalHost::new()
-        .child(DateTimePickerView::new())
-        .to_element(&ctx);
+    let element = ModalHost::new().child(DateTimePickerView::new()).to_element(&ctx);
     element.layout(&ctx);
     element.update(&ctx);
     let mut dispatcher = EventDispatcher::new();
@@ -286,33 +273,26 @@ async fn date_time_picker_overlay_paints_a_separating_border() {
 
     let outline = ThemeTokens::light().colors.outline;
     let (outline_r, outline_g, outline_b, outline_a) = outline.to_rgba();
-    assert!(
-        painted(&element, &ctx)
-            .as_slice()
-            .iter()
-            .any(|command| matches!(
-                command,
-                DrawCommand::FillRect {
-                    rect,
-                    border_width,
-                    border_color,
-                    ..
-                } if rect.height > 42.0
-                    && border_width.iter().all(|width| *width > 0.0)
-                    && border_color.r == outline_r
-                    && border_color.g == outline_g
-                    && border_color.b == outline_b
-                    && border_color.a == outline_a
-            ))
-    );
+    assert!(painted(&element, &ctx).as_slice().iter().any(|command| matches!(
+        command,
+        DrawCommand::FillRect {
+            rect,
+            border_width,
+            border_color,
+            ..
+        } if rect.height > 42.0
+            && border_width.iter().all(|width| *width > 0.0)
+            && border_color.r == outline_r
+            && border_color.g == outline_g
+            && border_color.b == outline_b
+            && border_color.a == outline_a
+    )));
 }
 
 #[tokio::test]
 async fn color_picker_overlay_paints_a_separating_border() {
     let ctx = context();
-    let element = ModalHost::new()
-        .child(ColorPickerView::new())
-        .to_element(&ctx);
+    let element = ModalHost::new().child(ColorPickerView::new()).to_element(&ctx);
     element.layout(&ctx);
     element.update(&ctx);
     let mut dispatcher = EventDispatcher::new();
@@ -327,25 +307,20 @@ async fn color_picker_overlay_paints_a_separating_border() {
 
     let outline = ThemeTokens::light().colors.outline;
     let (outline_r, outline_g, outline_b, outline_a) = outline.to_rgba();
-    assert!(
-        painted(&element, &ctx)
-            .as_slice()
-            .iter()
-            .any(|command| matches!(
-                command,
-                DrawCommand::FillRect {
-                    rect,
-                    border_width,
-                    border_color,
-                    ..
-                } if rect.height > 42.0
-                    && border_width.iter().all(|width| *width > 0.0)
-                    && border_color.r == outline_r
-                    && border_color.g == outline_g
-                    && border_color.b == outline_b
-                    && border_color.a == outline_a
-            ))
-    );
+    assert!(painted(&element, &ctx).as_slice().iter().any(|command| matches!(
+        command,
+        DrawCommand::FillRect {
+            rect,
+            border_width,
+            border_color,
+            ..
+        } if rect.height > 42.0
+            && border_width.iter().all(|width| *width > 0.0)
+            && border_color.r == outline_r
+            && border_color.g == outline_g
+            && border_color.b == outline_b
+            && border_color.a == outline_a
+    )));
 }
 
 /// A mounted color picker whose panel is open, and what it selected.
@@ -370,7 +345,12 @@ impl OpenPicker {
         let element = ModalHost::new().child(view).to_element(&ctx);
         element.layout(&ctx);
         element.update(&ctx);
-        let mut this = Self { element, ctx, dispatcher: EventDispatcher::new(), selected };
+        let mut this = Self {
+            element,
+            ctx,
+            dispatcher: EventDispatcher::new(),
+            selected,
+        };
         this.press(10.0, 10.0);
         this
     }
@@ -388,7 +368,15 @@ impl OpenPicker {
     }
 
     fn drag(&mut self, from: (f32, f32), to: (f32, f32)) {
-        let at = |(x, y): (f32, f32)| PointerInfo::mouse(Vec2d { x, y: y + Self::PANEL_TOP }, PointerButton::Primary);
+        let at = |(x, y): (f32, f32)| {
+            PointerInfo::mouse(
+                Vec2d {
+                    x,
+                    y: y + Self::PANEL_TOP,
+                },
+                PointerButton::Primary,
+            )
+        };
         assert!(self.send(at(from).pos, &ElementEvent::PointerDown(at(from))));
         assert!(self.send(at(to).pos, &ElementEvent::PointerMove(at(to))));
         assert!(self.send(at(to).pos, &ElementEvent::PointerUp(at(to))));
@@ -404,9 +392,15 @@ async fn color_picker_view_takes_an_enabled_swatch_and_not_a_disabled_one() {
     let enabled = Hsva::try_new(240, 100, 100, 100).unwrap();
     let mut picker = red_picker();
     picker
-        .add_swatch(Swatch::new(SwatchId::new(1), Hsva::try_new(120, 100, 100, 100).unwrap(), true))
+        .add_swatch(Swatch::new(
+            SwatchId::new(1),
+            Hsva::try_new(120, 100, 100, 100).unwrap(),
+            true,
+        ))
         .unwrap();
-    picker.add_swatch(Swatch::new(SwatchId::new(2), enabled, false)).unwrap();
+    picker
+        .add_swatch(Swatch::new(SwatchId::new(2), enabled, false))
+        .unwrap();
     let mut open = OpenPicker::new(picker);
     // The swatches are the last row of the panel: under the area, the bars and the text.
     let row = OpenPicker::PANEL_TOP + 12.0 + 140.0 + 10.0 + 34.0 + 10.0 + 28.0 + 10.0 + 9.0;
@@ -445,9 +439,7 @@ async fn calendar_view_maps_pointer_selection_to_its_clamped_layout_size() {
     let selected = Rc::new(RefCell::new(Vec::new()));
     let observed = Rc::clone(&selected);
     let view = CalendarView::new()
-        .calendar(
-            Calendar::try_new(focused, DateBounds::unbounded(), DateSelectionMode::Single).unwrap(),
-        )
+        .calendar(Calendar::try_new(focused, DateBounds::unbounded(), DateSelectionMode::Single).unwrap())
         .width(320.0)
         .height(300.0)
         .on_selection(move |selection| observed.borrow_mut().push(selection));
@@ -464,18 +456,11 @@ async fn calendar_view_maps_pointer_selection_to_its_clamped_layout_size() {
     let mut dispatcher = EventDispatcher::new();
     assert!(
         dispatcher
-            .dispatch(
-                element.as_ref(),
-                pointer.pos,
-                &ElementEvent::PointerDown(pointer),
-            )
+            .dispatch(element.as_ref(), pointer.pos, &ElementEvent::PointerDown(pointer),)
             .is_consumed()
     );
 
-    assert_eq!(
-        selected.borrow().as_slice(),
-        &[DateSelection::Single(Some(focused))]
-    );
+    assert_eq!(selected.borrow().as_slice(), &[DateSelection::Single(Some(focused))]);
 }
 
 #[tokio::test]
@@ -485,7 +470,10 @@ async fn color_picker_view_opens_edits_and_confirms_through_keyboard() {
     for name in [NamedKey::Tab, NamedKey::ArrowRight, NamedKey::Enter] {
         open.send(Vec2d::default(), &key(name));
     }
-    assert_eq!(open.selected.borrow().as_slice(), &[Hsva::try_new(1, 100, 100, 100).unwrap()]);
+    assert_eq!(
+        open.selected.borrow().as_slice(),
+        &[Hsva::try_new(1, 100, 100, 100).unwrap()]
+    );
 }
 
 /// A mounted field whose panel is open, and what it confirmed.
@@ -503,7 +491,12 @@ impl<T: 'static> OpenField<T> {
         let element = ModalHost::new().child(view(Rc::clone(&selected))).to_element(&ctx);
         element.layout(&ctx);
         element.update(&ctx);
-        let mut this = Self { element, ctx, dispatcher: EventDispatcher::new(), selected };
+        let mut this = Self {
+            element,
+            ctx,
+            dispatcher: EventDispatcher::new(),
+            selected,
+        };
         this.press(10.0, 10.0);
         this
     }
@@ -522,13 +515,20 @@ impl<T: 'static> OpenField<T> {
 
     fn keys(&mut self, keys: impl IntoIterator<Item = NamedKey>) {
         for name in keys {
-            assert!(self.send(Vec2d::default(), &key(name.clone())), "{name:?} was not taken");
+            assert!(
+                self.send(Vec2d::default(), &key(name.clone())),
+                "{name:?} was not taken"
+            );
         }
     }
 
     fn type_text(&mut self, text: &str) {
         for ch in text.chars() {
-            let event = ElementEvent::CharInput { ch, action: KeyAction::Pressed, modifiers: Modifiers::default() };
+            let event = ElementEvent::CharInput {
+                ch,
+                action: KeyAction::Pressed,
+                modifiers: Modifiers::default(),
+            };
             assert!(self.send(Vec2d::default(), &event), "{ch:?} was not taken");
         }
     }
@@ -551,7 +551,9 @@ fn time(hour: u8, minute: u8, second: u8) -> TimeOfDay {
 
 fn open_date(picker: DatePicker) -> OpenField<DateSelection> {
     OpenField::new(|selected| {
-        DatePickerView::new().picker(picker).on_selection(move |selection| selected.borrow_mut().push(selection))
+        DatePickerView::new()
+            .picker(picker)
+            .on_selection(move |selection| selected.borrow_mut().push(selection))
     })
 }
 
@@ -563,7 +565,10 @@ async fn date_picker_view_confirms_a_navigated_date() {
     assert!(open.selected.borrow().is_empty(), "not before the panel is closed");
     assert!(open.shows("2024-05-16"), "the field shows what is being picked");
     open.keys([NamedKey::Enter]);
-    assert_eq!(open.selected.borrow().as_slice(), &[DateSelection::Single(Some(date(2024, 5, 16)))]);
+    assert_eq!(
+        open.selected.borrow().as_slice(),
+        &[DateSelection::Single(Some(date(2024, 5, 16)))]
+    );
     assert!(!aimer_modal::ModalController::is_showing());
 }
 
@@ -586,27 +591,51 @@ async fn date_picker_view_is_confirmed_by_a_press_outside_and_not_by_escape() {
 
 #[tokio::test]
 async fn date_picker_view_gives_up_a_range_with_one_end() {
-    let before = DateSelection::Range { start: Some(date(2024, 5, 10)), end: Some(date(2024, 5, 15)) };
-    let picker = || DatePicker::try_range(before, DateBounds::unbounded(), aimer_picker::DateRangePolicy::inclusive()).unwrap();
+    let before = DateSelection::Range {
+        start: Some(date(2024, 5, 10)),
+        end: Some(date(2024, 5, 15)),
+    };
+    let picker = || {
+        DatePicker::try_range(
+            before,
+            DateBounds::unbounded(),
+            aimer_picker::DateRangePolicy::inclusive(),
+        )
+        .unwrap()
+    };
     let mut open = open_date(picker());
     // The focus is on the last day of the range, so the next one begins another.
     open.keys([NamedKey::ArrowRight, NamedKey::Enter]);
-    assert!(aimer_modal::ModalController::is_showing(), "the second end is still to come");
+    assert!(
+        aimer_modal::ModalController::is_showing(),
+        "the second end is still to come"
+    );
     open.press(410.0, 590.0);
     open.element.update(&open.ctx);
     assert!(open.selected.borrow().is_empty());
     assert!(open.shows("2024-05-10 – 2024-05-15"));
 
     let mut open = open_date(picker());
-    open.keys([NamedKey::ArrowRight, NamedKey::Enter, NamedKey::ArrowDown, NamedKey::Enter, NamedKey::Enter]);
-    let after = DateSelection::Range { start: Some(date(2024, 5, 16)), end: Some(date(2024, 5, 23)) };
+    open.keys([
+        NamedKey::ArrowRight,
+        NamedKey::Enter,
+        NamedKey::ArrowDown,
+        NamedKey::Enter,
+        NamedKey::Enter,
+    ]);
+    let after = DateSelection::Range {
+        start: Some(date(2024, 5, 16)),
+        end: Some(date(2024, 5, 23)),
+    };
     assert_eq!(open.selected.borrow().as_slice(), &[after]);
 }
 
 #[tokio::test]
 async fn date_time_view_opens_edits_and_confirms_through_keyboard() {
     let mut open = OpenField::new(|selected| {
-        DateTimePickerView::new().use_24_hours(true).on_selection(move |value| selected.borrow_mut().push(value))
+        DateTimePickerView::new()
+            .use_24_hours(true)
+            .on_selection(move |value| selected.borrow_mut().push(value))
     });
     assert!(open.shows("1970-01-01 00:00:00 UTC"));
     open.keys([NamedKey::ArrowRight, NamedKey::Tab, NamedKey::ArrowUp, NamedKey::Tab]);
@@ -670,7 +699,10 @@ async fn time_picker_view_goes_to_the_other_half_of_the_day_with_a_press_or_its_
 async fn time_picker_view_scrolls_the_segment_under_the_pointer() {
     let mut open = open_time(time(9, 30, 0), true, true);
     // In the 24-hour clock the numbers and the stepper are 132 wide, in the middle of 208.
-    let minute = Vec2d { x: 38.0 + 38.0 + 14.0, y: 46.0 + 12.0 + 15.0 };
+    let minute = Vec2d {
+        x: 38.0 + 38.0 + 14.0,
+        y: 46.0 + 12.0 + 15.0,
+    };
     let hover = PointerInfo::mouse(minute, PointerButton::Primary);
     open.send(minute, &ElementEvent::PointerMove(hover));
     let scroll = |y: f32, kind| ElementEvent::Scroll {
@@ -679,9 +711,15 @@ async fn time_picker_view_scrolls_the_segment_under_the_pointer() {
         kind,
         is_direct_manipulation: false,
     };
-    // Two halves of a step are one, and a notch of a wheel is one too.
-    for (delta, kind) in [(8.0, ScrollDeltaKind::Pixel), (8.0, ScrollDeltaKind::Pixel), (3.0, ScrollDeltaKind::Line)] {
+    // Two halves of a step are one, and a notch of a wheel is one too, which comes in the parts of it that each frame goes.
+    let notch = [4.0, 9.0, 5.0, 2.0].map(|part| (part, ScrollDeltaKind::Line));
+    for (delta, kind) in [(8.0, ScrollDeltaKind::Pixel); 2].into_iter().chain(notch) {
+        let _ = aimer_events::pointer::take_scroll_used();
         assert!(open.send(minute, &scroll(delta, kind)));
+        assert!(
+            aimer_events::pointer::take_scroll_used(),
+            "the page around it stays where it is"
+        );
     }
     open.keys([NamedKey::Enter]);
     assert_eq!(open.selected.borrow().as_slice(), &[time(9, 32, 0)]);
@@ -699,11 +737,39 @@ async fn time_picker_view_takes_digits_that_come_together() {
     // The first of these leaves the hour before its second digit, and the other two after it.
     for text in ["1:45", "1745", "17:45"] {
         open.send(Vec2d::default(), &event(text));
-        assert!(open.shows(&format!("{}:45:00", if text.len() == 4 && text.contains(':') { "01" } else { "17" })), "{text}");
+        assert!(
+            open.shows(&format!(
+                "{}:45:00",
+                if text.len() == 4 && text.contains(':') {
+                    "01"
+                } else {
+                    "17"
+                }
+            )),
+            "{text}"
+        );
         open.keys([NamedKey::ArrowLeft, NamedKey::ArrowLeft]);
     }
     // Nothing in this is for a time.
     open.send(Vec2d::default(), &event("né"));
     open.keys([NamedKey::Enter]);
     assert_eq!(open.selected.borrow().as_slice(), &[time(17, 45, 0)]);
+}
+
+/// The value is where the wheel will rest, so it can be confirmed while the drums are still on their way.
+#[tokio::test]
+async fn time_picker_view_opens_a_wheel_that_is_confirmed_as_it_turns() {
+    let mut open = OpenField::new(|selected| {
+        TimePickerView::new()
+            .picker(TimePicker::new(Some(time(9, 30, 0))))
+            .seconds(false)
+            .wheel(true)
+            .on_selection(move |value| selected.borrow_mut().push(value))
+    });
+    // The rows above and below the time are there too.
+    assert!(open.shows("29") && open.shows("31") && open.shows("PM"));
+    open.keys([NamedKey::ArrowDown]);
+    open.type_text("1115");
+    open.keys([NamedKey::Enter]);
+    assert_eq!(open.selected.borrow().as_slice(), &[time(11, 15, 0)]);
 }

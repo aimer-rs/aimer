@@ -4,8 +4,8 @@ use aimer_attribute::{ResolvedSize, Vec2d};
 use aimer_canvas::{Canvas, MaterialDrawRequest, MaterialKind};
 use aimer_color::prelude::Color;
 
-use aimer_cupid::utilities::clamp_radius;
 use super::{Decoration, fitted_corner_radii};
+use aimer_cupid::utilities::clamp_radius;
 
 /// Paints a softly blended glass highlight around the edges of a box.
 ///
@@ -140,9 +140,7 @@ impl Decoration for LightEdge {
         }
         let limit = size.width.min(size.height) * 0.5;
         let mut request = MaterialDrawRequest::from_layout(MaterialKind::LightEdge, origin, size);
-        let color = self
-            .color
-            .unwrap_or_else(|| contrast_color(canvas.background_color()));
+        let color = self.color.unwrap_or_else(|| contrast_color(canvas.background_color()));
         request.border_color = aimer_cupid::utilities::Color::from(color).to_array();
         request.border_width = self.width.min(limit);
         request.specular_highlight = self.strength;
@@ -164,9 +162,7 @@ impl Decoration for LightEdge {
 
     #[inline]
     fn is_empty(&self) -> bool {
-        self.width == 0.0
-            || self.strength == 0.0
-            || self.color.is_some_and(|color| color.as_u32() >> 24 == 0)
+        self.width == 0.0 || self.strength == 0.0 || self.color.is_some_and(|color| color.as_u32() >> 24 == 0)
     }
 }
 

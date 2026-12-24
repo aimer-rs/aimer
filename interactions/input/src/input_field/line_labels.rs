@@ -60,13 +60,23 @@ impl LineLabel {
 
     /// An empty label in `color`.
     pub fn new(color: impl Into<Color>) -> Self {
-        Self { parts: Vec::new(), color: color.into(), size: Self::DEFAULT_SIZE, family: None, hover: None }
+        Self {
+            parts: Vec::new(),
+            color: color.into(),
+            size: Self::DEFAULT_SIZE,
+            family: None,
+            hover: None,
+        }
     }
 
     /// The same label, its text `size` times as large as the field's: from half to one and a half.
     #[inline]
     pub fn size(mut self, size: f32) -> Self {
-        self.size = if size.is_finite() { size.clamp(0.5, 1.5) } else { Self::DEFAULT_SIZE };
+        self.size = if size.is_finite() {
+            size.clamp(0.5, 1.5)
+        } else {
+            Self::DEFAULT_SIZE
+        };
         self
     }
 
@@ -97,13 +107,19 @@ impl LineLabel {
 
     /// Adds text that is not pressed.
     pub fn text(mut self, text: impl Into<String>) -> Self {
-        self.parts.push(LabelPart { text: text.into(), press: None });
+        self.parts.push(LabelPart {
+            text: text.into(),
+            press: None,
+        });
         self
     }
 
     /// Adds text that is a button: pressing it calls `on_press` with where it is.
     pub fn button(mut self, text: impl Into<String>, on_press: impl Fn(FieldSpot) + 'static) -> Self {
-        self.parts.push(LabelPart { text: text.into(), press: Some(Rc::new(on_press)) });
+        self.parts.push(LabelPart {
+            text: text.into(),
+            press: Some(Rc::new(on_press)),
+        });
         self
     }
 
@@ -161,7 +177,10 @@ pub struct LineLabels {
 impl LineLabels {
     /// Labels `gap` logical pixels after the text of the lines `of_line` gives one.
     pub fn new(gap: u32, of_line: impl Fn(usize) -> Option<Rc<LineLabel>> + 'static) -> Self {
-        Self { of_line: Rc::new(of_line), gap: gap as f32 }
+        Self {
+            of_line: Rc::new(of_line),
+            gap: gap as f32,
+        }
     }
 }
 
@@ -171,7 +190,10 @@ mod tests {
 
     #[test]
     fn a_label_is_its_parts_in_order_and_only_the_buttons_are_pressed() {
-        let label = LineLabel::new(Color::Rgba(1, 2, 3, 255)).button("a", |_| {}).text(" | ").button("b", |_| {});
+        let label = LineLabel::new(Color::Rgba(1, 2, 3, 255))
+            .button("a", |_| {})
+            .text(" | ")
+            .button("b", |_| {});
         assert_eq!(label.plain_text(), "a | b");
         let pressed: Vec<bool> = label.parts.iter().map(|part| part.press.is_some()).collect();
         assert_eq!(pressed, [true, false, true]);
@@ -184,7 +206,13 @@ mod tests {
         let label = LineLabel::new(Color::Rgba(1, 2, 3, 255))
             .button("a", move |spot| record.borrow_mut().push(spot.x))
             .text(" | ");
-        let spot = FieldSpot { x: 7.0, y: 0.0, width: 1.0, height: 1.0, extent: None };
+        let spot = FieldSpot {
+            x: 7.0,
+            y: 0.0,
+            width: 1.0,
+            height: 1.0,
+            extent: None,
+        };
         assert!(label.press(0, spot));
         assert!(!label.press(1, spot), "text");
         assert!(!label.press(2, spot), "no such part");

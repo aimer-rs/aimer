@@ -74,9 +74,13 @@ struct Shell {
 
 impl State<Shell> for ShellState {
     fn create(widget: Shell) -> Self {
-        ShellState { placement: widget.placement, mode: ThemeMode::Dark, built: widget.built, updater: widget.updater }
+        ShellState {
+            placement: widget.placement,
+            mode: ThemeMode::Dark,
+            built: widget.built,
+            updater: widget.updater,
+        }
     }
-
 
     fn adopt_config_from(&mut self, _new: Self) {}
 
@@ -88,17 +92,16 @@ impl State<Shell> for ShellState {
             .duration(Duration::from_millis(150))
             .curve(curves::EASE_IN_OUT)
             .child(match this.placement {
-                Placement::Plain => Card { built: this.built.clone() }.boxed(),
+                Placement::Plain => Card {
+                    built: this.built.clone(),
+                }
+                .boxed(),
                 Placement::ListRow => {
                     let built = this.built.clone();
                     Scrollable::new()
-                        .child(
-                            Column::new()
-                                .list(vec![0usize, 1, 2])
-                                .builder(move |_: &usize| {
-                                    aimer_container::Container::new().child(Card { built: built.clone() })
-                                }),
-                        )
+                        .child(Column::new().list(vec![0usize, 1, 2]).builder(move |_: &usize| {
+                            aimer_container::Container::new().child(Card { built: built.clone() })
+                        }))
                         .boxed()
                 }
             })
@@ -107,7 +110,9 @@ impl State<Shell> for ShellState {
 
 impl Widget for Shell {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        StatefulElement::new_with_name::<Self, ShellState>(self, ctx, "SharedThemeShell", None).0.boxed()
+        StatefulElement::new_with_name::<Self, ShellState>(self, ctx, "SharedThemeShell", None)
+            .0
+            .boxed()
     }
 }
 
@@ -132,14 +137,24 @@ fn follows_the_theme(placement: Placement) {
     let built: Built = Rc::new(Cell::new(None));
     let updater = Rc::new(RefCell::new(None));
     let mut app = AimerApp::start_headless_with(
-        Shell { placement, built: built.clone(), updater: updater.clone() },
-        HeadlessOptions { size: PhysicalSize::new(300, 300), scale_factor: 2.0 },
+        Shell {
+            placement,
+            built: built.clone(),
+            updater: updater.clone(),
+        },
+        HeadlessOptions {
+            size: PhysicalSize::new(300, 300),
+            scale_factor: 2.0,
+        },
     );
     app.pump_frames(3);
     assert_eq!(copy_tone(&built), Some(235), "the dark theme's copy to begin with");
 
     for (mode, tone) in [(ThemeMode::Light, 30), (ThemeMode::Dark, 235), (ThemeMode::Light, 30)] {
-        updater.borrow().expect("initialised").set_state(move |state| state.mode = mode);
+        updater
+            .borrow()
+            .expect("initialised")
+            .set_state(move |state| state.mode = mode);
         run_for(&mut app, 400);
         assert_eq!(copy_tone(&built), Some(tone), "after switching to {mode:?}");
     }

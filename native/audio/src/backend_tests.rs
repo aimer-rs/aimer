@@ -9,7 +9,10 @@ use crate::{AudioError, AudioLoops, AudioPlayer, AudioSource, PlaybackState, Sou
 
 /// Mono, 16-bit, 8 kHz PCM silence of the given length.
 // Only platforms that run the real-player tests use the fixtures.
-#[cfg_attr(not(any(target_os = "ios", target_os = "macos", target_os = "linux")), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "ios", target_os = "macos", target_os = "linux")),
+    allow(dead_code)
+)]
 fn silent_wav(seconds: f32) -> Vec<u8> {
     const RATE: u32 = 8000;
     let samples = (RATE as f32 * seconds) as u32;
@@ -31,7 +34,10 @@ fn silent_wav(seconds: f32) -> Vec<u8> {
     wav
 }
 
-#[cfg_attr(not(any(target_os = "ios", target_os = "macos", target_os = "linux")), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "ios", target_os = "macos", target_os = "linux")),
+    allow(dead_code)
+)]
 fn temp_file(name: &str, bytes: &[u8]) -> PathBuf {
     let path = std::env::temp_dir().join(format!("aimer_audio_{}_{name}", std::process::id()));
     std::fs::write(&path, bytes).expect("temp file should be writable");
@@ -186,9 +192,7 @@ mod real {
     fn a_track_plays_to_the_end_and_play_restarts_it() {
         let player = silent_player("end.wav", 0.3);
         player.play();
-        wait_until("the track to finish", || {
-            player.state() == PlaybackState::Finished
-        });
+        wait_until("the track to finish", || player.state() == PlaybackState::Finished);
         assert!(!player.is_playing());
         assert_eq!(Some(player.position()), player.duration());
 
@@ -211,9 +215,7 @@ mod real {
         player.set_loops(AudioLoops::Count(2));
         let started = Instant::now();
         player.play();
-        wait_until("both plays to finish", || {
-            player.state() == PlaybackState::Finished
-        });
+        wait_until("both plays to finish", || player.state() == PlaybackState::Finished);
         assert!(
             started.elapsed() >= Duration::from_millis(500),
             "two 0.3 s plays took {:?}",
@@ -229,9 +231,7 @@ mod real {
         player.load(AudioSource::File(path));
         player.play(); // still loading
         assert_eq!(player.state(), PlaybackState::Playing);
-        wait_until("the track to finish", || {
-            player.state() == PlaybackState::Finished
-        });
+        wait_until("the track to finish", || player.state() == PlaybackState::Finished);
     }
 
     #[test]
@@ -241,7 +241,11 @@ mod real {
         wait_loaded(&player);
 
         assert_eq!(player.state(), PlaybackState::Failed);
-        assert!(matches!(player.error(), Some(AudioError::Decode(_))), "{:?}", player.error());
+        assert!(
+            matches!(player.error(), Some(AudioError::Decode(_))),
+            "{:?}",
+            player.error()
+        );
     }
 
     #[test]
@@ -310,7 +314,10 @@ mod linux_stream {
             }
             let mut stream = stream;
             let header = if with_length {
-                format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len())
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                )
             } else {
                 "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n".to_string()
             };
@@ -342,16 +349,18 @@ mod linux_stream {
         assert_eq!(player.error(), None);
     }
 
-
     #[test]
     fn a_stream_that_is_not_audio_fails() {
         let url = serve("page.html", b"<html>not audio</html>".to_vec(), true);
         let player = AudioPlayer::from_source(AudioSource::stream(url));
         player.play();
         wait_until("the failure", || player.state() == PlaybackState::Failed);
-        assert!(matches!(player.error(), Some(AudioError::Decode(_))), "{:?}", player.error());
+        assert!(
+            matches!(player.error(), Some(AudioError::Decode(_))),
+            "{:?}",
+            player.error()
+        );
     }
-
 
     #[test]
     fn a_url_source_downloads_first_and_plays() {

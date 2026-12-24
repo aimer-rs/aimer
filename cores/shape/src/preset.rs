@@ -3,8 +3,7 @@ use std::sync::{Arc, OnceLock};
 use core::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
 use crate::rounded::{
-    self, Contour, Pt, Rounding, Vertex, circle, map_points, rotate_about, rounded_polygon, star,
-    symmetric,
+    self, Contour, Pt, Rounding, Vertex, circle, map_points, rotate_about, rounded_polygon, star, symmetric,
 };
 use crate::{ShapeCommand, ShapePath};
 
@@ -239,8 +238,7 @@ impl ShapePreset {
     /// lets a renderer recognise the path by identity instead of by comparing
     /// commands.
     pub fn shared(self) -> Arc<ShapePath> {
-        static PATHS: [OnceLock<Arc<ShapePath>>; ShapePreset::COUNT] =
-            [const { OnceLock::new() }; ShapePreset::COUNT];
+        static PATHS: [OnceLock<Arc<ShapePath>>; ShapePreset::COUNT] = [const { OnceLock::new() }; ShapePreset::COUNT];
         Arc::clone(PATHS[self.index()].get_or_init(|| {
             Arc::new(
                 ShapePath::try_from_commands(self.commands())
@@ -274,9 +272,7 @@ impl ShapePreset {
                 2,
             )),
             Self::Arch => rounded_polygon(&rect(1.0, 1.0, [r(0.5), r(0.5), r(0.12), r(0.12)])),
-            Self::Semicircle => {
-                rounded_polygon(&rect(1.0, 0.6, [r(0.5), r(0.5), r(0.08), r(0.08)]))
-            }
+            Self::Semicircle => rounded_polygon(&rect(1.0, 0.6, [r(0.5), r(0.5), r(0.08), r(0.08)])),
             Self::Oval => {
                 let mut commands = circle((0.0, 0.0), 0.5);
                 map_points(&mut commands, |(x, y)| {
@@ -359,8 +355,7 @@ impl ShapePreset {
                 rounded_polygon(&vertices)
             }
             Self::Puffy => {
-                let mut commands =
-                    rounded_polygon(&star(12, 0.78, r(0.5), Rounding::SHARP));
+                let mut commands = rounded_polygon(&star(12, 0.78, r(0.5), Rounding::SHARP));
                 map_points(&mut commands, |(x, y)| (x, y * 0.7));
                 commands
             }
@@ -545,12 +540,7 @@ mod tests {
     /// Whether `(x, y)` in unit space is inside the scaled path.
     fn filled(path: &ShapePath, x: f32, y: f32) -> bool {
         let fill = FillStyle::solid(ShapeColor::rgba8(0, 0, 0, 255));
-        path.hit_test(
-            Point::new(x * SCALE, y * SCALE),
-            ShapeHitTest::Fill,
-            Some(&fill),
-            None,
-        )
+        path.hit_test(Point::new(x * SCALE, y * SCALE), ShapeHitTest::Fill, Some(&fill), None)
     }
 
     fn contains(preset: ShapePreset, x: f32, y: f32) -> bool {
@@ -638,8 +628,14 @@ mod tests {
         for preset in [ShapePreset::Circle, ShapePreset::Square] {
             let radius = preset.corner_radius().expect("a rounded square");
             let middle = radius * (1.0 - std::f32::consts::FRAC_1_SQRT_2);
-            assert!(contains(preset, middle + 0.01, middle + 0.01), "{preset:?} just inside the corner");
-            assert!(!contains(preset, middle - 0.01, middle - 0.01), "{preset:?} just outside the corner");
+            assert!(
+                contains(preset, middle + 0.01, middle + 0.01),
+                "{preset:?} just inside the corner"
+            );
+            assert!(
+                !contains(preset, middle - 0.01, middle - 0.01),
+                "{preset:?} just outside the corner"
+            );
             // And the sides are straight where the corners end, or, for the circle,
             // where there are no sides at all.
             assert!(contains(preset, 0.5, 0.005), "{preset:?} top middle");
@@ -737,7 +733,10 @@ mod tests {
         // Taller than wide: the outline spans x in [0.25, 0.75].
         assert!(!contains(ShapePreset::PixelTriangle, 0.2, 0.5), "left of the flat edge");
         assert!(contains(ShapePreset::PixelTriangle, 0.27, 0.5));
-        assert!(contains(ShapePreset::PixelTriangle, 0.27, 0.02), "flat edge has no steps");
+        assert!(
+            contains(ShapePreset::PixelTriangle, 0.27, 0.02),
+            "flat edge has no steps"
+        );
         assert!(contains(ShapePreset::PixelTriangle, 0.73, 0.5), "tip");
         assert!(!contains(ShapePreset::PixelTriangle, 0.73, 0.05), "steps taper off");
     }

@@ -397,8 +397,10 @@ impl Worker {
             converter.destroy_target(drawing.target);
         }
         let _ = with_env(|env| {
-            env.call_method(&*java.player, jni_str!("release"), jni_sig!("()V"), &[])?.v()?;
-            env.call_method(&*java.texture, jni_str!("release"), jni_sig!("()V"), &[])?.v()
+            env.call_method(&*java.player, jni_str!("release"), jni_sig!("()V"), &[])?
+                .v()?;
+            env.call_method(&*java.texture, jni_str!("release"), jni_sig!("()V"), &[])?
+                .v()
         });
     }
 
@@ -443,7 +445,13 @@ impl Worker {
                 matrix: env.new_global_ref(&matrix)?,
             })
         })
-        .map_err(|why| if self.streaming { VideoError::Network(why) } else { VideoError::Decode(why) })?;
+        .map_err(|why| {
+            if self.streaming {
+                VideoError::Network(why)
+            } else {
+                VideoError::Decode(why)
+            }
+        })?;
         self.apply_after_prepare(&java);
         Ok(java)
     }
@@ -452,10 +460,22 @@ impl Worker {
     /// it turned out to be.
     fn apply_after_prepare(&mut self, java: &Java) {
         let _ = with_env(|env| {
-            let ms = |value: i32| if value > 0 { Some(f64::from(value) / 1000.0) } else { None };
-            let duration = env.call_method(&*java.player, jni_str!("getDuration"), jni_sig!("()I"), &[])?.i()?;
-            let width = env.call_method(&*java.player, jni_str!("getVideoWidth"), jni_sig!("()I"), &[])?.i()?;
-            let height = env.call_method(&*java.player, jni_str!("getVideoHeight"), jni_sig!("()I"), &[])?.i()?;
+            let ms = |value: i32| {
+                if value > 0 {
+                    Some(f64::from(value) / 1000.0)
+                } else {
+                    None
+                }
+            };
+            let duration = env
+                .call_method(&*java.player, jni_str!("getDuration"), jni_sig!("()I"), &[])?
+                .i()?;
+            let width = env
+                .call_method(&*java.player, jni_str!("getVideoWidth"), jni_sig!("()I"), &[])?
+                .i()?;
+            let height = env
+                .call_method(&*java.player, jni_str!("getVideoHeight"), jni_sig!("()I"), &[])?
+                .i()?;
             {
                 let mut snapshot = self.shared.lock();
                 snapshot.duration = ms(duration);
@@ -476,7 +496,8 @@ impl Worker {
             env.call_method(&*java.player, jni_str!("seekTo"), jni_sig!("(I)V"), &[JValue::Int(ms)])?
                 .v()?;
             if self.intent {
-                env.call_method(&*java.player, jni_str!("start"), jni_sig!("()V"), &[])?.v()?;
+                env.call_method(&*java.player, jni_str!("start"), jni_sig!("()V"), &[])?
+                    .v()?;
             }
             Ok(())
         });
@@ -538,8 +559,12 @@ impl Worker {
             let position = env
                 .call_method(&*java.player, jni_str!("getCurrentPosition"), jni_sig!("()I"), &[])?
                 .i()?;
-            let playing = env.call_method(&*java.player, jni_str!("isPlaying"), jni_sig!("()Z"), &[])?.z()?;
-            let duration = env.call_method(&*java.player, jni_str!("getDuration"), jni_sig!("()I"), &[])?.i()?;
+            let playing = env
+                .call_method(&*java.player, jni_str!("isPlaying"), jni_sig!("()Z"), &[])?
+                .z()?;
+            let duration = env
+                .call_method(&*java.player, jni_str!("getDuration"), jni_sig!("()I"), &[])?
+                .i()?;
             Ok((position, playing, duration))
         });
         let (position, playing, duration) = match state {
@@ -561,7 +586,9 @@ impl Worker {
             } else if self.streaming && (duration <= 0 || position < duration - EARLY_STOP_MS) {
                 // A stream that stopped by itself lost its connection;
                 // `MediaPlayer` only tells a Java listener so.
-                snapshot.error.get_or_insert(VideoError::Network("the stream stopped".into()));
+                snapshot
+                    .error
+                    .get_or_insert(VideoError::Network("the stream stopped".into()));
                 self.intent = false;
             } else if !self.streaming {
                 snapshot.ended = true;
@@ -637,7 +664,10 @@ impl Worker {
         if !self.ring.can_grow() {
             return None;
         }
-        let pool = self.pool.get_or_insert_with(|| Arc::new(external_pool::register())).clone();
+        let pool = self
+            .pool
+            .get_or_insert_with(|| Arc::new(external_pool::register()))
+            .clone();
         let made = HardwareBuffer::new(size.0, size.1).and_then(|buffer| {
             let target = converter.target(&buffer)?;
             Ok((buffer, target))
@@ -669,7 +699,12 @@ fn set_source(env: &mut Env, player: &JObject, target: &Origin) -> JniResult<()>
             let in_place = (|| {
                 let assets = context(env)?;
                 let assets = env
-                    .call_method(&assets, jni_str!("getAssets"), jni_sig!("()Landroid/content/res/AssetManager;"), &[])?
+                    .call_method(
+                        &assets,
+                        jni_str!("getAssets"),
+                        jni_sig!("()Landroid/content/res/AssetManager;"),
+                        &[],
+                    )?
                     .l()?;
                 let name = env.new_string(key)?;
                 let fd = env
@@ -681,9 +716,16 @@ fn set_source(env: &mut Env, player: &JObject, target: &Origin) -> JniResult<()>
                     )?
                     .l()?;
                 let descriptor = env
-                    .call_method(&fd, jni_str!("getFileDescriptor"), jni_sig!("()Ljava/io/FileDescriptor;"), &[])?
+                    .call_method(
+                        &fd,
+                        jni_str!("getFileDescriptor"),
+                        jni_sig!("()Ljava/io/FileDescriptor;"),
+                        &[],
+                    )?
                     .l()?;
-                let offset = env.call_method(&fd, jni_str!("getStartOffset"), jni_sig!("()J"), &[])?.j()?;
+                let offset = env
+                    .call_method(&fd, jni_str!("getStartOffset"), jni_sig!("()J"), &[])?
+                    .j()?;
                 let length = env.call_method(&fd, jni_str!("getLength"), jni_sig!("()J"), &[])?.j()?;
                 let set = env.call_method(
                     player,
@@ -722,15 +764,28 @@ fn copy_asset(env: &mut Env, key: &str) -> JniResult<String> {
         .call_method(&context, jni_str!("getCacheDir"), jni_sig!("()Ljava/io/File;"), &[])?
         .l()?;
     let directory = env
-        .call_method(&cache, jni_str!("getAbsolutePath"), jni_sig!("()Ljava/lang/String;"), &[])?
+        .call_method(
+            &cache,
+            jni_str!("getAbsolutePath"),
+            jni_sig!("()Ljava/lang/String;"),
+            &[],
+        )?
         .l()?;
     let directory: JString = env.cast_local::<JString>(directory)?;
     let directory = directory.try_to_string(env)?;
-    let name: String = key.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' { c } else { '_' }).collect();
+    let name: String = key
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '.' { c } else { '_' })
+        .collect();
     let path = PathBuf::from(directory).join(format!("aimer-video-{name}"));
     if !path.is_file() {
         let assets = env
-            .call_method(&context, jni_str!("getAssets"), jni_sig!("()Landroid/content/res/AssetManager;"), &[])?
+            .call_method(
+                &context,
+                jni_str!("getAssets"),
+                jni_sig!("()Landroid/content/res/AssetManager;"),
+                &[],
+            )?
             .l()?;
         let asset = env.new_string(key)?;
         let stream = env

@@ -36,12 +36,10 @@ impl MemoryBudget {
             if next > self.limit {
                 return false;
             }
-            match self.committed.compare_exchange_weak(
-                current,
-                next,
-                Ordering::Relaxed,
-                Ordering::Relaxed,
-            ) {
+            match self
+                .committed
+                .compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed)
+            {
                 Ok(_) => return true,
                 Err(actual) => current = actual,
             }
@@ -50,10 +48,7 @@ impl MemoryBudget {
 
     fn release(&self, amount: usize) {
         let previous = self.committed.fetch_sub(amount, Ordering::Relaxed);
-        debug_assert!(
-            previous >= amount,
-            "released more UI memory than was committed"
-        );
+        debug_assert!(previous >= amount, "released more UI memory than was committed");
     }
 }
 
@@ -424,12 +419,7 @@ fn return_wasm_region(base: *mut u8, size: usize, page_size: usize) {
         let node = base.cast::<FreeRegion>();
         // SAFETY: the region is no longer owned by a heap and has enough
         // committed bytes for this intrusive free-list header.
-        unsafe {
-            node.write(FreeRegion {
-                pages,
-                next: current,
-            })
-        };
+        unsafe { node.write(FreeRegion { pages, next: current }) };
         if previous.is_null() {
             free_regions.set(node);
         } else {
@@ -448,9 +438,7 @@ fn return_wasm_region(base: *mut u8, size: usize, page_size: usize) {
         }
 
         if !previous.is_null() {
-            let previous_end = unsafe {
-                (previous as usize).checked_add((*previous).pages.saturating_mul(page_size))
-            };
+            let previous_end = unsafe { (previous as usize).checked_add((*previous).pages.saturating_mul(page_size)) };
             if previous_end == Some(node as usize) {
                 // SAFETY: the preceding region ends exactly where this one
                 // starts, so merge them into the preceding list node.
@@ -510,8 +498,7 @@ mod os {
 mod os {
     use std::mem::MaybeUninit;
     use windows_sys::Win32::System::Memory::{
-        MEM_COMMIT, MEM_DECOMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc,
-        VirtualFree,
+        MEM_COMMIT, MEM_DECOMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc, VirtualFree,
     };
     use windows_sys::Win32::System::SystemInformation::{GetSystemInfo, SYSTEM_INFO};
 
@@ -531,15 +518,7 @@ mod os {
 
     pub(super) unsafe fn allocate(size: usize) -> *mut u8 {
         // SAFETY: VirtualAlloc reserves and commits a fresh read/write region.
-        unsafe {
-            VirtualAlloc(
-                std::ptr::null_mut(),
-                size,
-                MEM_RESERVE | MEM_COMMIT,
-                PAGE_READWRITE,
-            )
-            .cast()
-        }
+        unsafe { VirtualAlloc(std::ptr::null_mut(), size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE).cast() }
     }
 
     pub(super) unsafe fn release(ptr: *mut u8, _size: usize) -> bool {
@@ -571,7 +550,5 @@ pub(crate) fn growth_granularity(limit: usize, page_size: usize) -> usize {
         return DEFAULT_GROWTH;
     }
     let highest_power = 1usize << (usize::BITS - cap.leading_zeros() - 1);
-    highest_power
-        .max(page_size)
-        .max(2 * std::mem::size_of::<usize>())
+    highest_power.max(page_size).max(2 * std::mem::size_of::<usize>())
 }

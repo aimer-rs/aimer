@@ -22,6 +22,5 @@ pub(super) fn get_text() -> Result<String, ClipboardError> {
     let pasteboard = UIPasteboard::generalPasteboard();
     // SAFETY: `string` returns an owned, autorelease-safe `NSString` or `nil`.
     let text = unsafe { pasteboard.string() };
-    text.map(|text| text.to_string())
-        .ok_or(ClipboardError::Unsupported)
+    text.map(|text| text.to_string()).ok_or(ClipboardError::Unsupported)
 }

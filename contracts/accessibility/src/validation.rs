@@ -16,12 +16,7 @@ impl Bounds {
         if width < 0.0 || height < 0.0 {
             return Err(BoundsError::NegativeSize { width, height });
         }
-        Ok(Self {
-            x,
-            y,
-            width,
-            height,
-        })
+        Ok(Self { x, y, width, height })
     }
 
     /// Returns the horizontal origin.
@@ -77,10 +72,7 @@ impl Color {
         if !red.is_finite() || !green.is_finite() || !blue.is_finite() {
             return Err(ColorError::NonFinite);
         }
-        if !(0.0..=1.0).contains(&red)
-            || !(0.0..=1.0).contains(&green)
-            || !(0.0..=1.0).contains(&blue)
-        {
+        if !(0.0..=1.0).contains(&red) || !(0.0..=1.0).contains(&green) || !(0.0..=1.0).contains(&blue) {
             return Err(ColorError::OutOfRange);
         }
         Ok(Self { red, green, blue })
@@ -125,15 +117,9 @@ impl TouchTargetPolicy {
             return Err(TouchTargetPolicyError::NonFinite);
         }
         if min_width <= 0.0 || min_height <= 0.0 {
-            return Err(TouchTargetPolicyError::NotPositive {
-                min_width,
-                min_height,
-            });
+            return Err(TouchTargetPolicyError::NotPositive { min_width, min_height });
         }
-        Ok(Self {
-            min_width,
-            min_height,
-        })
+        Ok(Self { min_width, min_height })
     }
 
     /// Returns the minimum width.
@@ -192,10 +178,7 @@ pub struct TouchTargetError {
 }
 
 /// Checks both dimensions against a minimum touch-target policy.
-pub fn validate_touch_target(
-    bounds: Bounds,
-    policy: TouchTargetPolicy,
-) -> Result<(), TouchTargetError> {
+pub fn validate_touch_target(bounds: Bounds, policy: TouchTargetPolicy) -> Result<(), TouchTargetError> {
     if bounds.width() < policy.min_width() {
         return Err(TouchTargetError {
             axis: TouchTargetAxis::Width,
@@ -241,11 +224,7 @@ pub fn contrast_ratio(first: Color, second: Color) -> Result<f32, ColorError> {
 }
 
 /// Validates a contrast ratio against a finite WCAG-possible minimum.
-pub fn validate_contrast(
-    foreground: Color,
-    background: Color,
-    minimum: f32,
-) -> Result<(), ContrastError> {
+pub fn validate_contrast(foreground: Color, background: Color, minimum: f32) -> Result<(), ContrastError> {
     if !minimum.is_finite() || !(1.0..=21.0).contains(&minimum) {
         return Err(ContrastError::InvalidMinimum(minimum));
     }
@@ -265,7 +244,5 @@ fn relative_luminance(color: Color) -> f32 {
         }
     }
 
-    0.2126 * linearize(color.red())
-        + 0.7152 * linearize(color.green())
-        + 0.0722 * linearize(color.blue())
+    0.2126 * linearize(color.red()) + 0.7152 * linearize(color.green()) + 0.0722 * linearize(color.blue())
 }

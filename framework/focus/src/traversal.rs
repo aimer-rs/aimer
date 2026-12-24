@@ -27,11 +27,7 @@ impl<Id: Copy + Eq> FocusCandidate<Id> {
     /// Creates a candidate for `id`, attached to `node`.
     #[inline]
     pub fn new(id: Id, node: FocusNode, autofocus: bool) -> Self {
-        Self {
-            id,
-            node,
-            autofocus,
-        }
+        Self { id, node, autofocus }
     }
 
     /// Returns whether this candidate is the same attachment as `id` + `node`.

@@ -7,7 +7,10 @@ use aimer_cupid::draw_cmd::{DrawCommand, Rect, RenderTree};
 use aimer_cupid::material::MaterialRequest;
 
 /// Box size used by [`stacked`].
-pub(super) const BOX: ResolvedSize = ResolvedSize { width: 80.0, height: 40.0 };
+pub(super) const BOX: ResolvedSize = ResolvedSize {
+    width: 80.0,
+    height: 40.0,
+};
 
 /// Paints `layers` in order through one canvas at scale 2, as a decoration
 /// stack does, and decodes the one material packet they record.

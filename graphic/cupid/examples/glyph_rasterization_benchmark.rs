@@ -10,8 +10,8 @@
 //! cargo run --release --example glyph_rasterization_benchmark
 //! ```
 
-use std::hint::black_box;
 use aimer_time::{Duration, Instant};
+use std::hint::black_box;
 
 use aimer_cupid::text_pipeline::glyph_rasterizer::GlyphRasterizer;
 
@@ -31,11 +31,7 @@ fn average(duration: Duration, iterations: usize) -> Duration {
 fn main() {
     let iterations = std::env::args()
         .nth(1)
-        .map(|value| {
-            value
-                .parse()
-                .expect("iterations must be a positive integer")
-        })
+        .map(|value| value.parse().expect("iterations must be a positive integer"))
         .unwrap_or(DEFAULT_ITERATIONS);
     assert!(iterations > 0, "iterations must be greater than zero");
 
@@ -88,22 +84,13 @@ fn main() {
     let in_runs = average(runs, iterations);
     let key_preparation = average(key_total, iterations);
 
-    let profile = if cfg!(debug_assertions) {
-        "debug"
-    } else {
-        "release"
-    };
-    println!(
-        "{profile} cold glyph rasterization: {glyphs_per_pass} distinct glyphs, {iterations} iterations"
-    );
+    let profile = if cfg!(debug_assertions) { "debug" } else { "release" };
+    println!("{profile} cold glyph rasterization: {glyphs_per_pass} distinct glyphs, {iterations} iterations");
     println!(
         "one glyph at a time: {one_at_a_time:?} ({:?} per glyph)",
         one_at_a_time / glyphs
     );
-    println!(
-        "in runs:             {in_runs:?} ({:?} per glyph)",
-        in_runs / glyphs
-    );
+    println!("in runs:             {in_runs:?} ({:?} per glyph)", in_runs / glyphs);
     println!(
         "key preparation:     {key_preparation:?} ({:?} per glyph)",
         key_preparation / glyphs

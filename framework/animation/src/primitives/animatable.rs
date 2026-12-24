@@ -115,8 +115,8 @@ impl Animatable for (f32, f32, f32) {
 
 #[cfg(test)]
 mod tests {
-    use std::hint::black_box;
     use aimer_time::Instant;
+    use std::hint::black_box;
 
     use super::*;
 
@@ -206,18 +206,9 @@ mod tests {
 
     #[test]
     fn derived_nested_and_generic_structs_preserve_recursive_bounds() {
-        let begin = GenericValue {
-            value: NonClone(2.0),
-        };
-        let end = GenericValue {
-            value: NonClone(10.0),
-        };
-        assert_eq!(
-            begin.lerp(&end, 0.25),
-            GenericValue {
-                value: NonClone(4.0),
-            }
-        );
+        let begin = GenericValue { value: NonClone(2.0) };
+        let end = GenericValue { value: NonClone(10.0) };
+        assert_eq!(begin.lerp(&end, 0.25), GenericValue { value: NonClone(4.0) });
 
         let begin = Composite {
             insets: Insets {
@@ -286,19 +277,13 @@ mod tests {
         let end = LabelState::Visible(String::from("ready"));
 
         assert_eq!(begin.lerp(&end, 0.499), LabelState::Hidden);
-        assert_eq!(
-            begin.lerp(&end, 0.5),
-            LabelState::Visible(String::from("ready"))
-        );
+        assert_eq!(begin.lerp(&end, 0.5), LabelState::Visible(String::from("ready")));
         assert_eq!(begin.lerp(&end, f32::NEG_INFINITY), LabelState::Hidden);
         assert_eq!(
             begin.lerp(&end, f32::INFINITY),
             LabelState::Visible(String::from("ready"))
         );
-        assert_eq!(
-            begin.lerp(&end, f32::NAN),
-            LabelState::Visible(String::from("ready"))
-        );
+        assert_eq!(begin.lerp(&end, f32::NAN), LabelState::Visible(String::from("ready")));
     }
 
     #[test]

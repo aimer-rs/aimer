@@ -2,10 +2,10 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use aimer_container::ZeroSizedBox;
 use aimer_cupid::draw_cmd::{DrawCommand, DrawListSnapshot, Rect, RenderTree};
 use aimer_venus::Venus;
 use aimer_widget::base::BuildContext;
-use aimer_container::ZeroSizedBox;
 use aimer_widget::{AnyElement, Element, Widget};
 
 use super::*;
@@ -69,12 +69,7 @@ fn frame(element: &AnyElement, ctx: &BuildContext, venus: &Venus) {
 }
 
 /// Runs frames until `done` or a generous limit.
-fn run_until(
-    element: &AnyElement,
-    ctx: &BuildContext,
-    venus: &Venus,
-    done: impl Fn() -> bool,
-) -> bool {
+fn run_until(element: &AnyElement, ctx: &BuildContext, venus: &Venus, done: impl Fn() -> bool) -> bool {
     for _ in 0..5_000 {
         frame(element, ctx, venus);
         if done() {
@@ -186,11 +181,7 @@ fn a_failed_image_gives_its_builder_the_reason() {
     let venus = Venus::new();
     venus.install();
     let seen = Seen::default();
-    let element = observed(
-        Image::memory(Arc::<[u8]>::from(&b"not an image"[..])),
-        &seen,
-    )
-    .to_element(&ctx);
+    let element = observed(Image::memory(Arc::<[u8]>::from(&b"not an image"[..])), &seen).to_element(&ctx);
 
     assert!(run_until(&element, &ctx, &venus, || seen.phases().len() == 2));
     assert_eq!(seen.phases(), [ImagePhase::Loading, ImagePhase::Failed]);

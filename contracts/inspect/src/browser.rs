@@ -141,7 +141,9 @@ impl Browser {
     }
 
     fn closed(&self, row: &Row) -> bool {
-        self.view.nodes[row.first].id.is_some_and(|id| self.collapsed.contains(&id))
+        self.view.nodes[row.first]
+            .id
+            .is_some_and(|id| self.collapsed.contains(&id))
     }
 
     /// Selects the element `id`, for [`Browser::properties`] to describe.
@@ -216,7 +218,9 @@ impl Browser {
                 has_children: row.below > 0,
                 collapsed,
                 selected: self.selected.is_some()
-                    && self.view.nodes[row.first..=row.last].iter().any(|node| node.id == self.selected),
+                    && self.view.nodes[row.first..=row.last]
+                        .iter()
+                        .any(|node| node.id == self.selected),
             });
         }
         items
@@ -227,17 +231,27 @@ impl Browser {
     /// Empty when nothing is selected or the element is gone from the app.
     pub fn selection(&self) -> &[Node] {
         let nodes = &self.tree.nodes;
-        let Some(index) = self.selected.and_then(|id| nodes.iter().position(|node| node.id == Some(id))) else {
+        let Some(index) = self
+            .selected
+            .and_then(|id| nodes.iter().position(|node| node.id == Some(id)))
+        else {
             return &[];
         };
-        let line = self.tree.rows(self.folded()).into_iter().find(|row| row.first <= index && index <= row.last);
+        let line = self
+            .tree
+            .rows(self.folded())
+            .into_iter()
+            .find(|row| row.first <= index && index <= row.last);
         &nodes[index..=line.map_or(index, |row| row.last)]
     }
 
     /// The lines from the root down to the one holding the selected element.
     pub fn breadcrumb(&self) -> Vec<Crumb> {
         let nodes = &self.tree.nodes;
-        let Some(index) = self.selected.and_then(|id| nodes.iter().position(|node| node.id == Some(id))) else {
+        let Some(index) = self
+            .selected
+            .and_then(|id| nodes.iter().position(|node| node.id == Some(id)))
+        else {
             return Vec::new();
         };
         let mut way = Vec::new();
@@ -248,7 +262,12 @@ impl Browser {
                 break;
             }
         }
-        way.into_iter().map(|head| Crumb { id: nodes[head].id, name: nodes[head].name.clone() }).collect()
+        way.into_iter()
+            .map(|head| Crumb {
+                id: nodes[head].id,
+                name: nodes[head].name.clone(),
+            })
+            .collect()
     }
 
     /// What there is to say about the selected element, as name and value.
@@ -305,7 +324,11 @@ impl Browser {
     }
 
     fn refilter(&mut self) {
-        let mut view = if self.show_offscreen { self.tree.clone() } else { self.tree.on_screen() };
+        let mut view = if self.show_offscreen {
+            self.tree.clone()
+        } else {
+            self.tree.on_screen()
+        };
         if !self.query.is_empty() {
             view = view.matching(&self.query);
         }
@@ -330,7 +353,11 @@ fn siblings(rows: &[Row]) -> (Vec<bool>, Vec<bool>) {
         seen.resize(level + 1, false);
         std::mem::replace(&mut seen[level], true)
     };
-    let alone = rows.iter().zip(&after).map(|(row, &after)| !walk(row.level) && !after).collect();
+    let alone = rows
+        .iter()
+        .zip(&after)
+        .map(|(row, &after)| !walk(row.level) && !after)
+        .collect();
     (after, alone)
 }
 
@@ -363,7 +390,12 @@ mod tests {
             id: Some(id),
             name: name.into(),
             type_name: format!("Raw{name}"),
-            bounds: Some(Bounds { x: 0.0, y, width, height: 10.0 }),
+            bounds: Some(Bounds {
+                x: 0.0,
+                y,
+                width,
+                height: 10.0,
+            }),
             ..Node::default()
         }
     }
@@ -392,15 +424,25 @@ mod tests {
     }
 
     fn titles(browser: &Browser) -> Vec<String> {
-        browser.items().into_iter().map(|item| format!("{}{}", "  ".repeat(item.level), item.title)).collect()
+        browser
+            .items()
+            .into_iter()
+            .map(|item| format!("{}{}", "  ".repeat(item.level), item.title))
+            .collect()
     }
 
     #[test]
     fn what_is_on_screen_is_listed_with_chains_folded() {
-        assert_eq!(titles(&browser()), ["App", "  Column", "    Button › Box › Text", "    Row"]);
+        assert_eq!(
+            titles(&browser()),
+            ["App", "  Column", "    Button › Box › Text", "    Row"]
+        );
         assert_eq!(browser().counts(), (6, 7));
         let text = &browser().items()[2];
-        assert_eq!((text.text.as_str(), text.id, text.has_children), ("Save", Some(3), false));
+        assert_eq!(
+            (text.text.as_str(), text.id, text.has_children),
+            ("Save", Some(3), false)
+        );
     }
 
     #[test]
@@ -408,9 +450,15 @@ mod tests {
         let mut browser = browser();
         browser.set_folded(false);
         assert!(!browser.folded());
-        assert_eq!(titles(&browser), ["App", "  Column", "    Button", "      Box", "        Text", "    Row"]);
+        assert_eq!(
+            titles(&browser),
+            ["App", "  Column", "    Button", "      Box", "        Text", "    Row"]
+        );
         browser.set_folded(true);
-        assert_eq!(titles(&browser), ["App", "  Column", "    Button › Box › Text", "    Row"]);
+        assert_eq!(
+            titles(&browser),
+            ["App", "  Column", "    Button › Box › Text", "    Row"]
+        );
     }
 
     #[test]
@@ -436,7 +484,12 @@ mod tests {
         browser.select(4);
         assert_eq!(browser.selection().len(), 1);
         browser.set_folded(true);
-        let lit: Vec<String> = browser.items().into_iter().filter(|item| item.selected).map(|item| item.title).collect();
+        let lit: Vec<String> = browser
+            .items()
+            .into_iter()
+            .filter(|item| item.selected)
+            .map(|item| item.title)
+            .collect();
         assert_eq!(lit, ["Button › Box › Text"]);
         assert_eq!(browser.selection().first().and_then(|node| node.id), Some(4));
     }
@@ -473,7 +526,11 @@ mod tests {
     fn a_long_chain_is_named_by_its_ends() {
         let mut browser = Browser::default();
         browser.set_tree(Tree {
-            nodes: ["A", "B", "C", "D", "E"].iter().enumerate().map(|(i, name)| node(i as u32, i as u64 + 1, name, 5.0, 0.0)).collect(),
+            nodes: ["A", "B", "C", "D", "E"]
+                .iter()
+                .enumerate()
+                .map(|(i, name)| node(i as u32, i as u64 + 1, name, 5.0, 0.0))
+                .collect(),
         });
         assert_eq!(titles(&browser), ["A › … › E"]);
     }
@@ -483,9 +540,19 @@ mod tests {
         let names = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"];
         let mut browser = Browser::default();
         browser.set_tree(Tree {
-            nodes: names.iter().enumerate().map(|(i, name)| node(i as u32, i as u64 + 1, name, 5.0, 0.0)).collect(),
+            nodes: names
+                .iter()
+                .enumerate()
+                .map(|(i, name)| node(i as u32, i as u64 + 1, name, 5.0, 0.0))
+                .collect(),
         });
-        let path = |browser: &Browser| browser.properties().into_iter().find(|(name, _)| *name == "Path").map(|(_, value)| value);
+        let path = |browser: &Browser| {
+            browser
+                .properties()
+                .into_iter()
+                .find(|(name, _)| *name == "Path")
+                .map(|(_, value)| value)
+        };
         browser.select(9);
         assert_eq!(path(&browser).as_deref(), Some("A › B › C › D › E › F › G › H"));
         browser.select(11);
@@ -528,7 +595,12 @@ mod tests {
         browser.set_tree(sample());
         assert!(browser.items()[2].selected);
         let properties = browser.properties();
-        let get = |key| properties.iter().find(|(name, _)| *name == key).map(|(_, value)| value.as_str());
+        let get = |key| {
+            properties
+                .iter()
+                .find(|(name, _)| *name == key)
+                .map(|(_, value)| value.as_str())
+        };
         assert_eq!(get("Name"), Some("Button"));
         assert_eq!(get("Type"), Some("RawButton"));
         assert_eq!(get("Id"), Some("3"));
@@ -543,11 +615,24 @@ mod tests {
 
     /// Root(1) > [ A(2) > [ A1(3), A2(4) > [ Only(5) > [ Deep(6) ] ] ], B(7), C(8) > [ C1(9) ] ]
     fn forest() -> Browser {
-        let shape = [(0, 1, "Root"), (1, 2, "A"), (2, 3, "A1"), (2, 4, "A2"), (3, 5, "Only"), (4, 6, "Deep"), (1, 7, "B"), (1, 8, "C"), (2, 9, "C1")];
+        let shape = [
+            (0, 1, "Root"),
+            (1, 2, "A"),
+            (2, 3, "A1"),
+            (2, 4, "A2"),
+            (3, 5, "Only"),
+            (4, 6, "Deep"),
+            (1, 7, "B"),
+            (1, 8, "C"),
+            (2, 9, "C1"),
+        ];
         let mut browser = Browser::default();
         browser.set_tree(Tree {
             // A width apart each, so that no two share a line.
-            nodes: shape.iter().map(|&(depth, id, name)| node(depth, id, name, 100.0 - id as f32, 0.0)).collect(),
+            nodes: shape
+                .iter()
+                .map(|&(depth, id, name)| node(depth, id, name, 100.0 - id as f32, 0.0))
+                .collect(),
         });
         browser
     }
@@ -555,7 +640,11 @@ mod tests {
     #[test]
     fn lines_join_the_children_of_an_element_that_has_several() {
         use Guide::{Blank, Branch, End, Pass};
-        let drawn: Vec<(String, Vec<Guide>)> = forest().items().into_iter().map(|item| (item.title, item.guides)).collect();
+        let drawn: Vec<(String, Vec<Guide>)> = forest()
+            .items()
+            .into_iter()
+            .map(|item| (item.title, item.guides))
+            .collect();
         let expected: [(&str, &[Guide]); 9] = [
             ("Root", &[]),
             ("A", &[Branch]),
@@ -602,7 +691,18 @@ mod tests {
         assert!(browser.breadcrumb().is_empty());
         // Box(4) is folded into the Button's line.
         browser.select(4);
-        let crumbs: Vec<(Option<u64>, String)> = browser.breadcrumb().into_iter().map(|crumb| (crumb.id, crumb.name)).collect();
-        assert_eq!(crumbs, [(Some(1), "App".into()), (Some(2), "Column".into()), (Some(3), "Button".into())]);
+        let crumbs: Vec<(Option<u64>, String)> = browser
+            .breadcrumb()
+            .into_iter()
+            .map(|crumb| (crumb.id, crumb.name))
+            .collect();
+        assert_eq!(
+            crumbs,
+            [
+                (Some(1), "App".into()),
+                (Some(2), "Column".into()),
+                (Some(3), "Button".into())
+            ]
+        );
     }
 }

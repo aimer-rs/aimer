@@ -28,9 +28,7 @@ const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
 pub(super) fn native_error(operation: StorageOperation, error: io::Error) -> StorageError {
     match error.kind() {
         io::ErrorKind::PermissionDenied => StorageError::PermissionDenied { operation },
-        io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof => {
-            StorageError::Corrupt { operation }
-        }
+        io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof => StorageError::Corrupt { operation },
         io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => StorageError::Io {
             operation,
             kind: StorageIoKind::StorageFull,
@@ -148,19 +146,11 @@ pub(super) fn scan_disk(root: &Path, operation: StorageOperation) -> StorageResu
         if !file_type.is_dir() {
             return Err(corrupt());
         }
-        let encoded_namespace = namespace_entry
-            .file_name()
-            .into_string()
-            .map_err(|_| corrupt())?;
+        let encoded_namespace = namespace_entry.file_name().into_string().map_err(|_| corrupt())?;
         decode_component(&encoded_namespace, operation)?;
-        for value_entry in
-            fs::read_dir(namespace_entry.path()).map_err(|error| native_error(operation, error))?
-        {
+        for value_entry in fs::read_dir(namespace_entry.path()).map_err(|error| native_error(operation, error))? {
             let value_entry = value_entry.map_err(|error| native_error(operation, error))?;
-            let name = value_entry
-                .file_name()
-                .into_string()
-                .map_err(|_| corrupt())?;
+            let name = value_entry.file_name().into_string().map_err(|_| corrupt())?;
             if name.starts_with(TEMP_PREFIX) {
                 continue;
             }
@@ -188,10 +178,7 @@ pub(super) fn namespace_entries(
     let mut entries = Vec::new();
     for value_entry in values {
         let value_entry = value_entry.map_err(|error| native_error(operation, error))?;
-        let name = value_entry
-            .file_name()
-            .into_string()
-            .map_err(|_| corrupt())?;
+        let name = value_entry.file_name().into_string().map_err(|_| corrupt())?;
         if name.starts_with(TEMP_PREFIX) {
             continue;
         }
@@ -229,10 +216,7 @@ fn write_via_temp(path: &Path, value: &[u8], durable: bool) -> io::Result<()> {
         NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed)
     ));
     let result = (|| {
-        let mut file = OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&temporary)?;
+        let mut file = OpenOptions::new().create_new(true).write(true).open(&temporary)?;
         file.write_all(value)?;
         if durable {
             file.sync_all()?;
@@ -265,10 +249,7 @@ mod tests {
                     .bytes()
                     .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
             );
-            assert_eq!(
-                decode_component(&encoded, operation).as_deref(),
-                Ok(original)
-            );
+            assert_eq!(decode_component(&encoded, operation).as_deref(), Ok(original));
         }
     }
 

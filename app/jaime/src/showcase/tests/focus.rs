@@ -6,10 +6,13 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use aimer::quiver::AimerApp;
+use aimer::quiver::HeadlessOptions;
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
-use aimer::{AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, ResolvedSize, Vec2d, VisitorElement};
-use aimer::quiver::HeadlessOptions;
+use aimer::{
+    AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, ResolvedSize, Vec2d,
+    VisitorElement,
+};
 
 type Targets = Rc<RefCell<Vec<(FocusNode, Vec2d, Vec2d)>>>;
 

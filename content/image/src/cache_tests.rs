@@ -11,8 +11,7 @@ fn source(name: &str) -> ImageSource {
 fn decoded(width: u32, height: u32, intrinsic: (u32, u32)) -> Decoded {
     let rgba = vec![7_u8; (width * height * 4) as usize];
     Decoded {
-        resource: resource_from_rgba(rgba, width, height, intrinsic.0, intrinsic.1)
-            .expect("sizes match"),
+        resource: resource_from_rgba(rgba, width, height, intrinsic.0, intrinsic.1).expect("sizes match"),
         animation: None,
     }
 }
@@ -27,10 +26,7 @@ fn acquire(store: &mut Store, source: &ImageSource, target: Target) -> SlotKey {
 }
 
 fn small() -> Target {
-    Target {
-        width: 32,
-        height: 32,
-    }
+    Target { width: 32, height: 32 }
 }
 
 fn large() -> Target {
@@ -330,12 +326,15 @@ fn clearing_releases_everything_idle_and_frees_shown_images_later() {
     assert_eq!(store.stats().entries, 1);
     assert!(matches!(store.view(shown), View::Unlinked));
     store.release(shown);
-    assert_eq!(store.stats(), ImageCacheStats {
-        hits: 0,
-        misses: 3,
-        evictions: 0,
-        ..ImageCacheStats::default()
-    });
+    assert_eq!(
+        store.stats(),
+        ImageCacheStats {
+            hits: 0,
+            misses: 3,
+            evictions: 0,
+            ..ImageCacheStats::default()
+        }
+    );
 }
 
 #[test]

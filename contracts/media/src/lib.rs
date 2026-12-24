@@ -180,9 +180,9 @@ impl fmt::Display for MediaError {
         match self {
             Self::Unsupported { reason, .. } => write!(formatter, "unsupported media: {reason}"),
             Self::Disposed => formatter.write_str("media element is disposed"),
-            Self::InvalidState { message }
-            | Self::InvalidSource { message }
-            | Self::ResourceLimit { message } => formatter.write_str(message),
+            Self::InvalidState { message } | Self::InvalidSource { message } | Self::ResourceLimit { message } => {
+                formatter.write_str(message)
+            }
         }
     }
 }
@@ -250,29 +250,17 @@ impl MediaElement {
     }
 
     /// Creates an audio element.
-    pub fn audio(
-        id: MediaId,
-        source: MediaSource,
-        capabilities: CapabilitySet,
-    ) -> Result<Self, MediaError> {
+    pub fn audio(id: MediaId, source: MediaSource, capabilities: CapabilitySet) -> Result<Self, MediaError> {
         Self::new(id, MediaKind::Audio, source, capabilities)
     }
 
     /// Creates a video element.
-    pub fn video(
-        id: MediaId,
-        source: MediaSource,
-        capabilities: CapabilitySet,
-    ) -> Result<Self, MediaError> {
+    pub fn video(id: MediaId, source: MediaSource, capabilities: CapabilitySet) -> Result<Self, MediaError> {
         Self::new(id, MediaKind::Video, source, capabilities)
     }
 
     /// Creates a WebView element.
-    pub fn web_view(
-        id: MediaId,
-        source: MediaSource,
-        capabilities: CapabilitySet,
-    ) -> Result<Self, MediaError> {
+    pub fn web_view(id: MediaId, source: MediaSource, capabilities: CapabilitySet) -> Result<Self, MediaError> {
         Self::new(id, MediaKind::WebView, source, capabilities)
     }
 
@@ -352,10 +340,7 @@ impl MediaElement {
             });
         }
         self.ensure_supported()?;
-        if matches!(
-            self.state,
-            MediaState::Ready | MediaState::Paused | MediaState::Stopped
-        ) {
+        if matches!(self.state, MediaState::Ready | MediaState::Paused | MediaState::Stopped) {
             self.state = MediaState::Playing;
             Ok(())
         } else {
@@ -470,11 +455,7 @@ pub struct MediaFile {
 
 impl MediaFile {
     /// Creates file metadata and rejects empty names/types.
-    pub fn new(
-        name: impl Into<String>,
-        mime_type: impl Into<String>,
-        bytes: u64,
-    ) -> Result<Self, MediaError> {
+    pub fn new(name: impl Into<String>, mime_type: impl Into<String>, bytes: u64) -> Result<Self, MediaError> {
         let name = name.into();
         let mime_type = mime_type.into();
         if name.trim().is_empty() || mime_type.trim().is_empty() {
@@ -487,11 +468,7 @@ impl MediaFile {
                 message: "captured file names cannot contain path separators".to_owned(),
             });
         }
-        Ok(Self {
-            name,
-            mime_type,
-            bytes,
-        })
+        Ok(Self { name, mime_type, bytes })
     }
 
     /// Returns the display name.
@@ -590,9 +567,7 @@ pub struct UnsupportedCaptureAdapter {
 impl UnsupportedCaptureAdapter {
     /// Creates an adapter with a visible platform-specific explanation.
     pub fn new(reason: impl Into<String>) -> Self {
-        Self {
-            reason: reason.into(),
-        }
+        Self { reason: reason.into() }
     }
 
     /// Returns the platform explanation.

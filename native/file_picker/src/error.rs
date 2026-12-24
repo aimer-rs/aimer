@@ -35,9 +35,7 @@ impl fmt::Display for PickError {
             Self::InvalidRequest(reason) => write!(f, "invalid picker request: {reason}"),
             Self::Unsupported => f.write_str("this platform has no system file picker"),
             Self::NoWindow => f.write_str("there is no window to present the picker over"),
-            Self::BridgeMissing => {
-                f.write_str("the Android bridge com.aimer.FilePickerBridge is not part of the app")
-            }
+            Self::BridgeMissing => f.write_str("the Android bridge com.aimer.FilePickerBridge is not part of the app"),
             Self::Io(kind) => write!(f, "reading the picked file failed: {kind}"),
             Self::Platform(message) => write!(f, "the system picker failed: {message}"),
             Self::Interrupted => f.write_str("the picker was interrupted before it answered"),

@@ -7,10 +7,10 @@
 
 use std::time::Duration;
 
-pub use aimer_shape::{SdfFrame, SdfLook, SdfShape};
 #[cfg(test)]
 use aimer_shape::SDF_SPREAD;
 use aimer_shape::ShapePreset;
+pub use aimer_shape::{SdfFrame, SdfLook, SdfShape};
 
 use crate::control::controller::AnimationController;
 use crate::control::playback::controller_playback;
@@ -86,12 +86,7 @@ impl SdfAnimation {
     /// Creates a morph from `from` to `to` over `duration`, eased by `curve`.
     ///
     /// It starts stopped at `from`; call [`forward`](Self::forward) to play it.
-    pub fn new(
-        from: impl Into<SdfShape>,
-        to: impl Into<SdfShape>,
-        duration: Duration,
-        curve: impl Curve,
-    ) -> Self {
+    pub fn new(from: impl Into<SdfShape>, to: impl Into<SdfShape>, duration: Duration, curve: impl Curve) -> Self {
         Self {
             stops: vec![
                 Stop {
@@ -150,7 +145,11 @@ impl SdfAnimation {
     /// Progress outside that range, and `NaN`, is clamped. This does not touch
     /// the controller.
     pub fn frame_at(&self, progress: f32) -> SdfFrame {
-        let progress = if progress.is_nan() { 0.0 } else { progress.clamp(0.0, 1.0) };
+        let progress = if progress.is_nan() {
+            0.0
+        } else {
+            progress.clamp(0.0, 1.0)
+        };
         let hops = self.stops.len() - 1;
         let scaled = progress * hops as f32;
         let index = (scaled as usize).min(hops - 1);
@@ -251,20 +250,38 @@ mod tests {
 
     #[test]
     fn the_look_blends_between_shapes_and_stays_inside_the_spread() {
-        let glow = SdfLook { softness: 0.0, outline: 0.0, glow: 0.1 };
+        let glow = SdfLook {
+            softness: 0.0,
+            outline: 0.0,
+            glow: 0.1,
+        };
         let morph = circle_to_cookie().look_at(1, glow).look_at(9, glow);
         assert_eq!(morph.frame_at(0.0).look, SdfLook::CRISP);
         assert!((morph.frame_at(0.5).look.glow - 0.05).abs() < 1e-6);
         assert_eq!(morph.frame_at(1.0).look, glow);
 
-        let wild = SdfLook { softness: f32::NAN, outline: -1.0, glow: 9.0 };
+        let wild = SdfLook {
+            softness: f32::NAN,
+            outline: -1.0,
+            glow: 9.0,
+        };
         assert_eq!(
             wild.clamped(),
-            SdfLook { softness: 0.0, outline: 0.0, glow: SDF_SPREAD }
+            SdfLook {
+                softness: 0.0,
+                outline: 0.0,
+                glow: SDF_SPREAD
+            }
         );
         // An overshooting curve cannot push a look out of range.
-        let spring = SdfAnimation::new(ShapePreset::Circle, ShapePreset::Heart, MS(100), Overshoot)
-            .look_at(1, SdfLook { softness: SDF_SPREAD, outline: 0.0, glow: 0.0 });
+        let spring = SdfAnimation::new(ShapePreset::Circle, ShapePreset::Heart, MS(100), Overshoot).look_at(
+            1,
+            SdfLook {
+                softness: SDF_SPREAD,
+                outline: 0.0,
+                glow: 0.0,
+            },
+        );
         assert!(spring.frame_at(0.5).look.softness <= SDF_SPREAD);
     }
 

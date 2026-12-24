@@ -70,19 +70,17 @@ pub struct BorderRadius {
 }
 
 impl BorderRadius {
-
     /// Applies the same radius to all four corners.
     #[inline]
     pub fn all(radius: impl Into<Dimension>) -> Self {
         let radius = radius.into();
         Self {
             bottom_left: radius,
-            bottom_right:radius,
+            bottom_right: radius,
             top_left: radius,
             top_right: radius,
             style: CornerStyle::Circular,
         }
-
     }
 
     /// Creates a radius with all corners square.
@@ -199,10 +197,13 @@ mod tests {
     use aimer_attribute::ResolvedSize;
 
     use super::*;
-    use crate::{BoxDecoration, Decoration};
     use crate::border::{BorderSlice, BoxBorder};
+    use crate::{BoxDecoration, Decoration};
 
-    const SIZE: ResolvedSize = ResolvedSize { width: 100.0, height: 100.0 };
+    const SIZE: ResolvedSize = ResolvedSize {
+        width: 100.0,
+        height: 100.0,
+    };
 
     #[test]
     fn corners_are_circular_unless_asked_otherwise() {
@@ -212,7 +213,10 @@ mod tests {
 
     #[test]
     fn a_continuous_corner_resolves_to_a_negative_radius() {
-        let radius = BorderRadius::new().top_left(8.0).bottom_right(4.0).style(CornerStyle::Continuous);
+        let radius = BorderRadius::new()
+            .top_left(8.0)
+            .bottom_right(4.0)
+            .style(CornerStyle::Continuous);
         assert_eq!(radius.resolve(100.0, 100.0), [-8.0, 0.0, -4.0, 0.0]);
         assert_eq!(radius.child_clip_radius(SIZE, 2.0), Some([-8.0, 0.0, -4.0, 0.0]));
     }

@@ -10,20 +10,19 @@
 //! Mobile and web platforms have a single surface and keep the loop in
 //! `handler.rs`; the host is for macOS, Windows and Linux.
 
+use aimer_time::Instant;
 use std::any::Any;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU8;
-use aimer_time::Instant;
 
 use aimer_events::window::{
-    WindowKey, WindowScopeConfig, WindowScopeRegistration, enter_window_scope,
-    register_window_scope_with,
+    WindowKey, WindowScopeConfig, WindowScopeRegistration, enter_window_scope, register_window_scope_with,
 };
 use aimer_rubick::UiMemory;
 use aimer_venus::Venus;
-use aimer_widget::{AnyWidget, Widget};
 use aimer_widget::base::WindowHandle;
+use aimer_widget::{AnyWidget, Widget};
 use tokio::runtime::Handle;
 use winit::application::ApplicationHandler;
 use winit::event::{StartCause, WindowEvent};
@@ -31,21 +30,20 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::window::WindowId;
 
 use crate::aimer_app::{
-    AimerNativePlatformEvent, EVENT_PROXY, complete_frame_ready_request,
-    current_frame_request_kind, frame_ready_delivered, observe_frame_request,
-    try_begin_frame_ready_request,
+    AimerNativePlatformEvent, EVENT_PROXY, complete_frame_ready_request, current_frame_request_kind,
+    frame_ready_delivered, observe_frame_request, try_begin_frame_ready_request,
 };
 use crate::handler::event_handler::WindowEventHandler;
 use crate::handler::user_events::{handle_user_event, request_window_redraw};
 use crate::handler::{AimerApplicationHandler, StartupHook, WindowRenderTree, run_startup_hooks};
 use crate::window_attr::WindowAttr;
 use crate::window_locals::WindowThreadState;
+use aimer_cupid::AntiAlias;
+use aimer_platform::window_drag::{WindowAction, WindowDragPhase, WindowEdge};
+use aimer_utils::info;
+use aimer_window::ExitPolicy;
 use aimer_window::WindowId as AppWindowId;
 use aimer_window::host::{AfterClose, OpenRequest, Request, WindowCommand};
-use aimer_window::ExitPolicy;
-use aimer_cupid::AntiAlias;
-use aimer_utils::info;
-use aimer_platform::window_drag::{WindowAction, WindowDragPhase, WindowEdge};
 
 /// A window's application, with every window's root widget erased to one type
 /// so a single list can hold them all.
@@ -122,9 +120,7 @@ impl Shared {
 fn deliver_without_window(event: AimerNativePlatformEvent) -> bool {
     match event {
         AimerNativePlatformEvent::Tray { id, event } => aimer_platform::tray::dispatch(id, event),
-        AimerNativePlatformEvent::Notification { id, event } => {
-            aimer_platform::notification::dispatch(id, event)
-        }
+        AimerNativePlatformEvent::Notification { id, event } => aimer_platform::notification::dispatch(id, event),
         // A menu-bar application between its windows is still handed the files
         // it is opened with; the handler may ask for a window.
         AimerNativePlatformEvent::OpenFiles => {
@@ -287,12 +283,7 @@ const MIN_DRAGGED_EXTENT: f64 = 100.0;
 
 /// Gives `native` the rectangle dragging `edge` by `delta` logical pixels from
 /// `origin` makes it, and moves it so the side opposite the edge stays put.
-fn resize_to_edge_drag(
-    native: &winit::window::Window,
-    origin: EdgeDragOrigin,
-    edge: WindowEdge,
-    (dx, dy): (f32, f32),
-) {
+fn resize_to_edge_drag(native: &winit::window::Window, origin: EdgeDragOrigin, edge: WindowEdge, (dx, dy): (f32, f32)) {
     let scale = native.scale_factor();
     let from = (
         f64::from(origin.position.x),
@@ -313,12 +304,7 @@ fn resize_to_edge_drag(
 }
 
 impl DesktopHost {
-    pub(crate) fn new(
-        shared: Shared,
-        main: WindowApp,
-        policy: ExitPolicy,
-        startup_hooks: Vec<StartupHook>,
-    ) -> Self {
+    pub(crate) fn new(shared: Shared, main: WindowApp, policy: ExitPolicy, startup_hooks: Vec<StartupHook>) -> Self {
         Self {
             windows: Vec::new(),
             main: Some(main),
@@ -378,7 +364,10 @@ impl DesktopHost {
     /// Maximizes, minimizes or brings back the input target, as its title-bar
     /// buttons would.
     fn window_action(&mut self, action: WindowAction) {
-        let Some(native) = self.input_target().and_then(|window| window.app.native_window().cloned()) else {
+        let Some(native) = self
+            .input_target()
+            .and_then(|window| window.app.native_window().cloned())
+        else {
             return;
         };
         // An edge drag counts from a rectangle this is about to change.
@@ -610,11 +599,9 @@ fn window_requester(id: WindowId, slot: Arc<AtomicU8>) -> impl Fn() + 'static {
             return;
         }
         crate::frame_stats::record_frame_request_accepted();
-        let sent = EVENT_PROXY.get().is_some_and(|proxy| {
-            proxy
-                .send_event(AimerNativePlatformEvent::WindowFrameReady(id))
-                .is_ok()
-        });
+        let sent = EVENT_PROXY
+            .get()
+            .is_some_and(|proxy| proxy.send_event(AimerNativePlatformEvent::WindowFrameReady(id)).is_ok());
         if !sent {
             complete_frame_ready_request(&slot);
         }
@@ -879,7 +866,10 @@ mod tests {
         let subscription = tray::subscribe(move |event| sink.set(Some(event)));
 
         let event = TrayEvent::MenuItem(TrayItemId(7));
-        let delivered = deliver_without_window(AimerNativePlatformEvent::Tray { id: subscription.id(), event });
+        let delivered = deliver_without_window(AimerNativePlatformEvent::Tray {
+            id: subscription.id(),
+            event,
+        });
 
         assert!(delivered);
         assert_eq!(seen.get(), Some(event));

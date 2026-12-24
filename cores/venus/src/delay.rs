@@ -310,10 +310,7 @@ pub(crate) fn spawn_delayed_on(
     }))
 }
 
-async fn delayed_after<T>(
-    sleep: Sleep,
-    action: impl FnOnce() -> T,
-) -> Result<T, TimeoutError> {
+async fn delayed_after<T>(sleep: Sleep, action: impl FnOnce() -> T) -> Result<T, TimeoutError> {
     sleep.await?;
     Ok(action())
 }
@@ -367,10 +364,7 @@ pub fn sleep_until(deadline: Instant) -> Sleep {
 /// Venus::uninstall();
 /// ```
 #[inline]
-pub fn delayed<T, F>(
-    duration: Duration,
-    action: F,
-) -> impl Future<Output = Result<T, TimeoutError>> + use<T, F>
+pub fn delayed<T, F>(duration: Duration, action: F) -> impl Future<Output = Result<T, TimeoutError>> + use<T, F>
 where
     F: FnOnce() -> T,
 {
@@ -394,10 +388,7 @@ pub fn timeout<F: Future>(
 ///
 /// Reports [`TimeoutError::TimerUnavailable`] when none is installed.
 #[inline]
-pub fn spawn_delayed(
-    duration: Duration,
-    action: impl FnOnce() + 'static,
-) -> Result<crate::TaskId, TimeoutError> {
+pub fn spawn_delayed(duration: Duration, action: impl FnOnce() + 'static) -> Result<crate::TaskId, TimeoutError> {
     Venus::current()
         .ok_or(TimeoutError::TimerUnavailable)?
         .spawn_delayed(duration, action)
@@ -412,10 +403,7 @@ pub fn spawn_delayed(
 /// Panics if `period` is zero.
 #[inline]
 pub fn interval(period: Duration) -> Interval {
-    Interval::new(
-        Venus::current().map(|venus| venus.scheduler().clone()),
-        period,
-    )
+    Interval::new(Venus::current().map(|venus| venus.scheduler().clone()), period)
 }
 
 #[cfg(test)]
@@ -733,10 +721,7 @@ mod tests {
         });
         venus.run_microtasks();
 
-        assert_eq!(
-            *results.borrow(),
-            [Err(TimeoutError::TimerUnavailable); 2]
-        );
+        assert_eq!(*results.borrow(), [Err(TimeoutError::TimerUnavailable); 2]);
         assert_eq!(
             spawn_delayed(Duration::ZERO, || {}),
             Err(TimeoutError::TimerUnavailable)

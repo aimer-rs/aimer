@@ -5,24 +5,20 @@ use winit::keyboard::{Key, NamedKey};
 use super::*;
 
 fn overlay_node<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Option<RenderNodeId> {
-    app.app
-        .render_tree()
-        .render_all()
-        .iter()
-        .find_map(|operation| {
-            let RenderOp::Draw(item) = operation else {
-                return None;
-            };
-            item.snapshot()
-                .commands
-                .iter()
-                .any(|command| {
-                    matches!(command,
-                        V2DrawCommand::DrawText { text, .. } if text.starts_with("Aimer debug")
-                    )
-                })
-                .then_some(item.element)
-        })
+    app.app.render_tree().render_all().iter().find_map(|operation| {
+        let RenderOp::Draw(item) = operation else {
+            return None;
+        };
+        item.snapshot()
+            .commands
+            .iter()
+            .any(|command| {
+                matches!(command,
+                    V2DrawCommand::DrawText { text, .. } if text.starts_with("Aimer debug")
+                )
+            })
+            .then_some(item.element)
+    })
 }
 
 #[test]
@@ -50,13 +46,7 @@ fn debug_overlay_is_automatic_retained_and_removed_with_damage() {
     let (scale, packet) = direct_headless_frame_packet(&mut app);
     assert_eq!(scale, 2.0);
     let node = overlay_node(&app).expect("F3 paints a retained overlay in every debug app");
-    assert!(
-        packet
-            .render_plan()
-            .unwrap()
-            .local_v2_revision(node)
-            .is_some()
-    );
+    assert!(packet.render_plan().unwrap().local_v2_revision(node).is_some());
     assert!(!packet.metadata().damage().is_empty());
     assert_eq!(builds.load(Ordering::SeqCst), 1);
     assert!(
@@ -145,11 +135,8 @@ fn debug_overlay_does_not_intercept_pointer_input_under_its_panel() {
 #[cfg(all(feature = "wgpu", target_os = "macos"))]
 #[test]
 fn debug_overlay_gpu_pixels_restore_exactly_after_hiding() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
-    let mut gpu =
-        resize_gpu::ResizeGpu::new().expect("Metal adapter for overlay pixel verification");
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let mut gpu = resize_gpu::ResizeGpu::new().expect("Metal adapter for overlay pixel verification");
     let mut app = AimerApp::start_headless_with(
         aimer_container::Container::new()
             .color(Color::BLUE)

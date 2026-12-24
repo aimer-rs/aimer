@@ -88,11 +88,7 @@ pub fn update(state: &mut GestureState) -> GestureOutput {
     }
 
     let scale = first.distance_to(&second) / pinch.initial_distance;
-    let delta_scale = if pinch.scale > 0.0 {
-        scale / pinch.scale
-    } else {
-        1.0
-    };
+    let delta_scale = if pinch.scale > 0.0 { scale / pinch.scale } else { 1.0 };
     pinch.scale = scale;
 
     // Two contacts on the same point have no direction either; keep the last
@@ -248,10 +244,7 @@ mod tests {
     }
 
     fn approx(actual: f32, expected: f32) {
-        assert!(
-            (actual - expected).abs() < 1e-4,
-            "expected {expected}, got {actual}"
-        );
+        assert!((actual - expected).abs() < 1e-4, "expected {expected}, got {actual}");
     }
 
     fn update_of(output: GestureOutput) -> (f32, f32, f32, f32, f32, f32) {

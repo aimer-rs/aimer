@@ -9,8 +9,7 @@ use aimer_utils::AnimInstant;
 
 use crate::state::{Drag, GestureState, moved_beyond_slop};
 use crate::{
-    GestureEvent, GestureMask, GestureOutput, SWIPE_MAX_DURATION_MS, SWIPE_VELOCITY_THRESHOLD,
-    SwipeDirection,
+    GestureEvent, GestureMask, GestureOutput, SWIPE_MAX_DURATION_MS, SWIPE_VELOCITY_THRESHOLD, SwipeDirection,
 };
 
 /// Advances whatever a movement means for the press in progress.
@@ -19,12 +18,7 @@ use crate::{
 /// both: the long-press stream keeps reporting movement for a selection handle,
 /// while the drag stream starts for anything built on drag — which is how a
 /// long-press-then-drag works without a gesture arena to negotiate it.
-pub fn moved(
-    state: &mut GestureState,
-    pointer: PointerInfo,
-    now: AnimInstant,
-    mask: GestureMask,
-) -> GestureOutput {
+pub fn moved(state: &mut GestureState, pointer: PointerInfo, now: AnimInstant, mask: GestureMask) -> GestureOutput {
     let Some(press) = state.press else {
         return GestureOutput::new();
     };
@@ -64,21 +58,14 @@ pub fn moved(
         // Where the press began, not where the slop was crossed: reporting the
         // crossing point would make the dragged thing jump by the slop distance
         // the moment it picked up.
-        output.push(GestureEvent::DragStart {
-            pointer: press.pointer,
-        });
+        output.push(GestureEvent::DragStart { pointer: press.pointer });
     }
 
     output
 }
 
 /// Concludes a drag: always an end, and a swipe as well if it was a flick.
-pub fn end(
-    drag: &Drag,
-    pointer: PointerInfo,
-    now: AnimInstant,
-    mask: GestureMask,
-) -> GestureOutput {
+pub fn end(drag: &Drag, pointer: PointerInfo, now: AnimInstant, mask: GestureMask) -> GestureOutput {
     let mut output = GestureOutput::once(GestureEvent::DragEnd { pointer });
 
     if mask.intersects(GestureMask::SWIPE)
@@ -210,12 +197,8 @@ mod tests {
         let started_at = AnimInstant::now();
         let drag = dragging(touch(0.0, 0.0), touch(50.0, 0.0), started_at);
 
-        let swipe = swipe(
-            &drag,
-            touch(100.0, 0.0),
-            started_at + Duration::from_millis(100),
-        )
-        .expect("1000 px/s is well over the threshold");
+        let swipe = swipe(&drag, touch(100.0, 0.0), started_at + Duration::from_millis(100))
+            .expect("1000 px/s is well over the threshold");
 
         assert_eq!(
             swipe,
@@ -251,12 +234,7 @@ mod tests {
     fn a_movement_with_no_press_is_ignored() {
         let mut state = GestureState::default();
 
-        let output = moved(
-            &mut state,
-            touch(50.0, 50.0),
-            AnimInstant::now(),
-            GestureMask::ALL,
-        );
+        let output = moved(&mut state, touch(50.0, 50.0), AnimInstant::now(), GestureMask::ALL);
 
         assert!(output.is_empty());
         assert!(!state.is_dragging());
@@ -274,10 +252,7 @@ mod tests {
         let output = moved(&mut state, touch(100.0, 0.0), now, GestureMask::TAP);
 
         assert!(output.is_empty());
-        assert!(
-            !state.is_dragging(),
-            "no state is kept for a gesture nobody wants"
-        );
+        assert!(!state.is_dragging(), "no state is kept for a gesture nobody wants");
     }
 
     // A swipe listener alone is enough: a flick has to be tracked as a drag
@@ -293,10 +268,7 @@ mod tests {
 
         let output = moved(&mut state, touch(100.0, 0.0), now, GestureMask::SWIPE);
 
-        assert_eq!(
-            output.first(),
-            Some(GestureEvent::DragStart { pointer: down })
-        );
+        assert_eq!(output.first(), Some(GestureEvent::DragStart { pointer: down }));
         assert!(state.is_dragging());
     }
 }

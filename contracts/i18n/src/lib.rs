@@ -86,9 +86,7 @@ impl Locale {
         let normalized = tag.replace('_', "-");
         let mut parts = normalized.split('-');
         let language = parts.next().ok_or(LocaleError::Empty)?;
-        if !(2..=8).contains(&language.len())
-            || !language.bytes().all(|byte| byte.is_ascii_alphabetic())
-        {
+        if !(2..=8).contains(&language.len()) || !language.bytes().all(|byte| byte.is_ascii_alphabetic()) {
             return Err(LocaleError::InvalidLanguage);
         }
 
@@ -98,10 +96,7 @@ impl Locale {
             if part.is_empty() {
                 return Err(LocaleError::InvalidTag);
             }
-            if script.is_none()
-                && part.len() == 4
-                && part.bytes().all(|byte| byte.is_ascii_alphabetic())
-            {
+            if script.is_none() && part.len() == 4 && part.bytes().all(|byte| byte.is_ascii_alphabetic()) {
                 script = Some(title_case(part));
             } else if region.is_none()
                 && ((part.len() == 2 && part.bytes().all(|byte| byte.is_ascii_alphabetic()))
@@ -133,11 +128,7 @@ impl Locale {
 
     /// Constructs a locale from already separated language, script, and
     /// region subtags.
-    pub fn from_parts(
-        language: &str,
-        script: Option<&str>,
-        region: Option<&str>,
-    ) -> Result<Self, LocaleError> {
+    pub fn from_parts(language: &str, script: Option<&str>, region: Option<&str>) -> Result<Self, LocaleError> {
         let mut tag = language.to_owned();
         if let Some(script) = script {
             tag.push('-');
@@ -330,9 +321,7 @@ impl DirectionPolicy {
     /// Resolves a physical left/right movement to a logical intent.
     pub const fn logical_for(self, direction: PhysicalNavigation) -> NavigationIntent {
         match (self.mirror_horizontal_navigation, direction) {
-            (false, PhysicalNavigation::Left) | (true, PhysicalNavigation::Right) => {
-                NavigationIntent::Previous
-            }
+            (false, PhysicalNavigation::Left) | (true, PhysicalNavigation::Right) => NavigationIntent::Previous,
             _ => NavigationIntent::Next,
         }
     }
@@ -397,10 +386,7 @@ pub fn plural_category(locale: &Locale, value: i64) -> PluralCategory {
                 PluralCategory::One
             } else if (2..=4).contains(&modulo_10) && !(12..=14).contains(&modulo_100) {
                 PluralCategory::Few
-            } else if modulo_10 == 0
-                || (5..=9).contains(&modulo_10)
-                || (11..=14).contains(&modulo_100)
-            {
+            } else if modulo_10 == 0 || (5..=9).contains(&modulo_10) || (11..=14).contains(&modulo_100) {
                 PluralCategory::Many
             } else {
                 PluralCategory::Other
@@ -516,16 +502,8 @@ impl TranslationCatalog {
     }
 
     /// Adds or replaces one translation entry.
-    pub fn add_translation(
-        &mut self,
-        locale: Locale,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) {
-        self.locales
-            .entry(locale)
-            .or_default()
-            .insert(key.into(), value.into());
+    pub fn add_translation(&mut self, locale: Locale, key: impl Into<String>, value: impl Into<String>) {
+        self.locales.entry(locale).or_default().insert(key.into(), value.into());
     }
 
     /// Adds a group of translation entries for one locale.
@@ -615,12 +593,7 @@ impl Translator {
     }
 
     /// Adds or replaces one translation entry.
-    pub fn add_translation(
-        &mut self,
-        locale: Locale,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) {
+    pub fn add_translation(&mut self, locale: Locale, key: impl Into<String>, value: impl Into<String>) {
         self.catalog.add_translation(locale, key, value);
     }
 
@@ -663,9 +636,7 @@ impl Translator {
                 locale: found_locale,
             }
         } else {
-            TranslationLookup::Missing {
-                key: key.to_owned(),
-            }
+            TranslationLookup::Missing { key: key.to_owned() }
         }
     }
 
@@ -721,12 +692,7 @@ impl Translator {
     }
 
     /// Looks up a select translation and falls back to the `other` category.
-    pub fn select(
-        &self,
-        locale: &Locale,
-        key: &str,
-        category: impl Into<SelectCategory>,
-    ) -> String {
+    pub fn select(&self, locale: &Locale, key: &str, category: impl Into<SelectCategory>) -> String {
         let category = category.into();
         let selector = if category.as_str().is_empty() {
             "other"
@@ -735,11 +701,7 @@ impl Translator {
         };
 
         for candidate_locale in self.locale_candidates(locale) {
-            for candidate_key in [
-                format!("{key}.{selector}"),
-                format!("{key}.other"),
-                key.to_owned(),
-            ] {
+            for candidate_key in [format!("{key}.{selector}"), format!("{key}.other"), key.to_owned()] {
                 if let Some(value) = self.find_exact(&candidate_locale, &candidate_key) {
                     return value.to_owned();
                 }
@@ -909,11 +871,7 @@ impl Default for NumberFormatOptions {
 
 /// Formats a finite number with locale-specific separators and explicit
 /// rounding options.
-pub fn format_number(
-    locale: &Locale,
-    value: f64,
-    options: NumberFormatOptions,
-) -> Result<String, FormatError> {
+pub fn format_number(locale: &Locale, value: f64, options: NumberFormatOptions) -> Result<String, FormatError> {
     if !value.is_finite() {
         return Err(FormatError::NonFiniteNumber);
     }
@@ -925,11 +883,7 @@ pub fn format_number(
     }
 
     let negative = value.is_sign_negative() && value != 0.0;
-    let raw = format!(
-        "{:.*}",
-        usize::from(options.maximum_fraction_digits),
-        value.abs()
-    );
+    let raw = format!("{:.*}", usize::from(options.maximum_fraction_digits), value.abs());
     let (integer, fraction) = raw.split_once('.').unwrap_or((&raw, ""));
     let mut fraction = fraction.to_owned();
     while fraction.len() > usize::from(options.minimum_fraction_digits) && fraction.ends_with('0') {
@@ -1027,11 +981,7 @@ impl CivilTime {
         if hour > 23 || minute > 59 || second > 59 {
             return Err(FormatError::InvalidTime);
         }
-        Ok(Self {
-            hour,
-            minute,
-            second,
-        })
+        Ok(Self { hour, minute, second })
     }
 
     /// Returns the hour in the range 0 through 23.
@@ -1329,29 +1279,17 @@ pub fn format_time(locale: &Locale, time: CivilTime, style: TimeFormatStyle) -> 
         if matches!(style, TimeFormatStyle::Short) {
             format!("{hour}:{:02} {meridiem}", time.minute())
         } else {
-            format!(
-                "{hour}:{:02}:{:02} {meridiem}",
-                time.minute(),
-                time.second()
-            )
+            format!("{hour}:{:02}:{:02} {meridiem}", time.minute(), time.second())
         }
     } else if matches!(style, TimeFormatStyle::Short) {
         format!("{:02}:{:02}", time.hour(), time.minute())
     } else {
-        format!(
-            "{:02}:{:02}:{:02}",
-            time.hour(),
-            time.minute(),
-            time.second()
-        )
+        format!("{:02}:{:02}:{:02}", time.hour(), time.minute(), time.second())
     }
 }
 
 /// Converts a Unix timestamp in seconds using the supplied fixed UTC offset.
-pub fn datetime_from_timestamp(
-    timestamp_seconds: i64,
-    offset: UtcOffset,
-) -> Result<CivilDateTime, FormatError> {
+pub fn datetime_from_timestamp(timestamp_seconds: i64, offset: UtcOffset) -> Result<CivilDateTime, FormatError> {
     let offset_seconds = i64::from(offset.as_minutes()) * 60;
     let local_seconds = timestamp_seconds
         .checked_add(offset_seconds)
@@ -1376,8 +1314,7 @@ fn civil_from_days(days: i64) -> (i64, u8, u8) {
     let z = days + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let day_of_era = z - era * 146_097;
-    let year_of_era =
-        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let year_of_era = (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
     let mut year = year_of_era + era * 400;
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_part = (5 * day_of_year + 2) / 153;

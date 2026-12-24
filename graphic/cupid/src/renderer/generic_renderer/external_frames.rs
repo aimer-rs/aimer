@@ -25,7 +25,13 @@ fn handle_of(frame: &NativeFrame) -> Option<NativeTextureHandle> {
             width: frame.width(),
             height: frame.height(),
         },
-        NativeTexture::Dxgi { pool, slot, texture, fence, value } => NativeTextureHandle::Dxgi {
+        NativeTexture::Dxgi {
+            pool,
+            slot,
+            texture,
+            fence,
+            value,
+        } => NativeTextureHandle::Dxgi {
             pool,
             slot,
             texture,
@@ -34,16 +40,19 @@ fn handle_of(frame: &NativeFrame) -> Option<NativeTextureHandle> {
             width: frame.width(),
             height: frame.height(),
         },
-        NativeTexture::AndroidHardwareBuffer { pool, slot, buffer, serial } => {
-            NativeTextureHandle::AndroidHardwareBuffer {
-                pool,
-                slot,
-                buffer,
-                serial,
-                width: frame.width(),
-                height: frame.height(),
-            }
-        }
+        NativeTexture::AndroidHardwareBuffer {
+            pool,
+            slot,
+            buffer,
+            serial,
+        } => NativeTextureHandle::AndroidHardwareBuffer {
+            pool,
+            slot,
+            buffer,
+            serial,
+            width: frame.width(),
+            height: frame.height(),
+        },
         // Uploaded by the renderer, not imported by the backend.
         NativeTexture::Rgba8 { .. } => return None,
         #[allow(unreachable_patterns)]
@@ -157,13 +166,24 @@ mod tests {
         let frame = unsafe { NativeFrame::new(texture, 1280, 720, Arc::new(())) };
         assert_eq!(
             handle_of(&frame),
-            Some(NativeTextureHandle::WebVideo { id: 3, serial: 9, width: 1280, height: 720 })
+            Some(NativeTextureHandle::WebVideo {
+                id: 3,
+                serial: 9,
+                width: 1280,
+                height: 720
+            })
         );
     }
 
     #[test]
     fn a_shared_texture_frame_names_its_handles_and_fence_value() {
-        let texture = NativeTexture::Dxgi { pool: 2, slot: 1, texture: 0x40, fence: 0x44, value: 7 };
+        let texture = NativeTexture::Dxgi {
+            pool: 2,
+            slot: 1,
+            texture: 0x40,
+            fence: 0x44,
+            value: 7,
+        };
         // SAFETY: the handles are integers; nothing is opened.
         let frame = unsafe { NativeFrame::new(texture, 1920, 1080, Arc::new(())) };
         assert_eq!(
@@ -182,7 +202,12 @@ mod tests {
 
     #[test]
     fn a_hardware_buffer_frame_names_its_buffer_and_picture() {
-        let texture = NativeTexture::AndroidHardwareBuffer { pool: 4, slot: 2, buffer: 0x1000, serial: 9 };
+        let texture = NativeTexture::AndroidHardwareBuffer {
+            pool: 4,
+            slot: 2,
+            buffer: 0x1000,
+            serial: 9,
+        };
         // SAFETY: the buffer is an integer; nothing is dereferenced.
         let frame = unsafe { NativeFrame::new(texture, 640, 360, Arc::new(())) };
         assert_eq!(

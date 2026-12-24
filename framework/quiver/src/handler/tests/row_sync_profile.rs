@@ -27,11 +27,7 @@ fn row(width: f32) -> impl Widget {
 
 /// One frame the way `draw_scoped` runs it: sync, update walk, sync again.
 /// Returns the time spent in each of the two syncs and what the second added.
-fn frame(
-    root: &AnyElement,
-    context: &BuildContext<'_>,
-    window_tree: &mut WindowRenderTree,
-) -> (f64, f64, usize, u64) {
+fn frame(root: &AnyElement, context: &BuildContext<'_>, window_tree: &mut WindowRenderTree) -> (f64, f64, usize, u64) {
     let root_id = root.id();
     root.rebuild_if_dirty(context);
     let _ = aimer_widget::take_unmapped_draws();
@@ -105,7 +101,10 @@ fn row_sync_profile_scrolling_a_windowed_list() {
     let mut moved = [0usize; 3];
     let mut sizes = Vec::new();
     for step in 1..=240 {
-        controller.jump_to(Vec2d { x: 0.0, y: step as f32 * 10.0 });
+        controller.jump_to(Vec2d {
+            x: 0.0,
+            y: step as f32 * 10.0,
+        });
         let generations = || {
             [
                 aimer_widget::unscoped_element_tree_generation(),
@@ -144,10 +143,17 @@ fn row_sync_profile_scrolling_a_windowed_list() {
     println!("tree {nodes} nodes, {LEAVES_PER_ROW}+1 per row, 240 frames of 10px");
     for (label, costs) in [
         ("frames that add nodes", &added_rows),
-        ("full sync, nothing added (rows dropped or layout moved)", &full_without_adds),
+        (
+            "full sync, nothing added (rows dropped or layout moved)",
+            &full_without_adds,
+        ),
         ("no full sync", &no_full_sync),
     ] {
-        println!("{label:>58}: {:3} frames, median sync {:.3} ms", costs.len(), median(costs));
+        println!(
+            "{label:>58}: {:3} frames, median sync {:.3} ms",
+            costs.len(),
+            median(costs)
+        );
     }
 }
 
@@ -190,7 +196,10 @@ fn scrolling_a_windowed_list_reports_each_row_change_once() {
     let mut frames_with_a_report = 0;
     let mut full_syncs_without_a_report = 0;
     for step in 1..=240 {
-        controller.jump_to(Vec2d { x: 0.0, y: step as f32 * 10.0 });
+        controller.jump_to(Vec2d {
+            x: 0.0,
+            y: step as f32 * 10.0,
+        });
         let before = aimer_widget::live_children_generation();
         let (_, _, _, full_syncs) = frame(&root, &context, &mut window_tree);
         let reports = aimer_widget::live_children_generation() - before;

@@ -41,11 +41,7 @@ pub(super) fn element_path(
             } else {
                 number("rx", 0.0)?
             };
-            let ry = if tag == "circle" {
-                rx
-            } else {
-                number("ry", 0.0)?
-            };
+            let ry = if tag == "circle" { rx } else { number("ry", 0.0)? };
             if rx < 0.0 || ry < 0.0 {
                 return Err(SvgParseError::InvalidNumber);
             }
@@ -73,10 +69,15 @@ pub(super) fn element_path(
     }
 }
 
-
 fn rectangle_path(x: f32, y: f32, w: f32, h: f32, rx: f32, ry: f32) -> Vec<SvgPathCommand> {
     if rx == 0.0 || ry == 0.0 {
-        return vec![m(x, y), l(x + w, y), l(x + w, y + h), l(x, y + h), SvgPathCommand::Close];
+        return vec![
+            m(x, y),
+            l(x + w, y),
+            l(x + w, y + h),
+            l(x, y + h),
+            SvgPathCommand::Close,
+        ];
     }
     // The same quarter-ellipse approximation used for circles and ellipses.
     let k = 0.552_284_8;
@@ -85,7 +86,14 @@ fn rectangle_path(x: f32, y: f32, w: f32, h: f32, rx: f32, ry: f32) -> Vec<SvgPa
         l(x + w - rx, y),
         c(x + w - rx + k * rx, y, x + w, y + ry - k * ry, x + w, y + ry),
         l(x + w, y + h - ry),
-        c(x + w, y + h - ry + k * ry, x + w - rx + k * rx, y + h, x + w - rx, y + h),
+        c(
+            x + w,
+            y + h - ry + k * ry,
+            x + w - rx + k * rx,
+            y + h,
+            x + w - rx,
+            y + h,
+        ),
         l(x + rx, y + h),
         c(x + rx - k * rx, y + h, x, y + h - ry + k * ry, x, y + h - ry),
         l(x, y + ry),

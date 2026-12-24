@@ -196,15 +196,11 @@ impl OverscrollState {
     fn raise_peak(&self, stretch: Vec2d, at: AnimInstant) {
         let mut peak = self.peak_stretch();
         let mut raised = false;
-        if stretch.x != 0.0
-            && (stretch.x.signum() != peak.x.signum() || stretch.x.abs() > peak.x.abs())
-        {
+        if stretch.x != 0.0 && (stretch.x.signum() != peak.x.signum() || stretch.x.abs() > peak.x.abs()) {
             peak.x = stretch.x;
             raised = true;
         }
-        if stretch.y != 0.0
-            && (stretch.y.signum() != peak.y.signum() || stretch.y.abs() > peak.y.abs())
-        {
+        if stretch.y != 0.0 && (stretch.y.signum() != peak.y.signum() || stretch.y.abs() > peak.y.abs()) {
             peak.y = stretch.y;
             raised = true;
         }
@@ -232,9 +228,7 @@ impl OverscrollState {
     /// episode went idle is dropped and no longer gates anything.
     fn live_peak_at(&self, now: AnimInstant) -> Option<Vec2d> {
         match self.peak.get() {
-            Some(peak) if now.duration_since(peak.at).as_millis() <= OVERSCROLL_PEAK_IDLE_MS => {
-                Some(peak.stretch)
-            }
+            Some(peak) if now.duration_since(peak.at).as_millis() <= OVERSCROLL_PEAK_IDLE_MS => Some(peak.stretch),
             Some(_) => {
                 self.reset_peak();
                 None
@@ -343,8 +337,7 @@ impl ScrollState {
     /// [`record_overscroll_peak`](Self::record_overscroll_peak) with an explicit
     /// instant, so idle expiry is testable without sleeping.
     pub(crate) fn record_overscroll_peak_at(&self, offset: Vec2d, at: AnimInstant) {
-        self.overscroll
-            .raise_peak(self.overscroll_distance(offset), at);
+        self.overscroll.raise_peak(self.overscroll_distance(offset), at);
     }
 
     /// Clear device-tail suppression at a gesture lifecycle boundary.
@@ -380,12 +373,7 @@ impl ScrollState {
     /// renewed user intent from a decaying device-scroll tail during recovery.
     /// A peak whose episode went idle no longer gates anything, so a gesture
     /// boundary the platform failed to report cannot wedge the edge.
-    pub(super) fn accepts_overscroll_step_at(
-        &self,
-        current: Vec2d,
-        next: Vec2d,
-        now: AnimInstant,
-    ) -> bool {
+    pub(super) fn accepts_overscroll_step_at(&self, current: Vec2d, next: Vec2d, now: AnimInstant) -> bool {
         if !self.bouncy() {
             return true;
         }
@@ -503,5 +491,4 @@ impl ScrollState {
             value
         }
     }
-
 }

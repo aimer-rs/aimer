@@ -10,9 +10,7 @@ mod gradient;
 mod magnification_style;
 mod render;
 
-pub use gradient::{
-    GRADIENT_PACKET_EXTENSION_LEN, GradientShape, MAX_GRADIENT_STOPS, MaterialGradient,
-};
+pub use gradient::{GRADIENT_PACKET_EXTENSION_LEN, GradientShape, MAX_GRADIENT_STOPS, MaterialGradient};
 pub use magnification_style::MagnificationStyle;
 pub use render::MaterialPipeline;
 
@@ -59,11 +57,7 @@ pub const MAX_INTERMEDIATE_PIXELS: u64 = intermediate_pixel_budget(cfg!(target_o
 /// for the blur padding. Textures are sized to the regions actually captured,
 /// so the larger budget costs memory only when such a surface is on screen.
 pub const fn intermediate_pixel_budget(roomy_device: bool) -> u64 {
-    if roomy_device {
-        8 * 1024 * 1024
-    } else {
-        4 * 1024 * 1024
-    }
+    if roomy_device { 8 * 1024 * 1024 } else { 4 * 1024 * 1024 }
 }
 
 /// The intermediate texture dimension limit for a device class.
@@ -276,11 +270,7 @@ impl MaterialRequest {
             interaction: 0.0,
             blob_amount: 0.0,
             blob_seed: 0.5,
-            magnification: if kind == MaterialKind::Magnification {
-                1.5
-            } else {
-                0.45
-            },
+            magnification: if kind == MaterialKind::Magnification { 1.5 } else { 0.45 },
             tip_pull: 0.0,
             chromatic_aberration: 0.3,
             bevel_radius: if kind == MaterialKind::Magnification {
@@ -293,11 +283,7 @@ impl MaterialRequest {
             } else {
                 MagnificationStyle::NONE
             },
-            bulge_strength: if kind == MaterialKind::Magnification {
-                0.25
-            } else {
-                0.0
-            },
+            bulge_strength: if kind == MaterialKind::Magnification { 0.25 } else { 0.0 },
             bulge_radius: 0.0,
             bevel_width: 0.0,
             light_angle: 225.0,
@@ -491,8 +477,7 @@ impl MaterialRequest {
                 actual: bytes.len(),
             });
         }
-        let kind =
-            MaterialKind::from_wire(reader.u8()?).ok_or(MaterialDecodeError::UnsupportedKind)?;
+        let kind = MaterialKind::from_wire(reader.u8()?).ok_or(MaterialDecodeError::UnsupportedKind)?;
         // The ramp rides only in version 4, and version 4 carries only a ramp.
         if (kind == MaterialKind::Gradient) != (version == MATERIAL_GRADIENT_PACKET_VERSION) {
             return Err(MaterialDecodeError::UnsupportedKind);
@@ -502,8 +487,8 @@ impl MaterialRequest {
         if version == MATERIAL_MAGNIFICATION_PACKET_VERSION && kind != MaterialKind::Magnification {
             return Err(MaterialDecodeError::UnsupportedKind);
         }
-        let motion_policy = MaterialMotionPolicy::from_wire(reader.u8()?)
-            .ok_or(MaterialDecodeError::UnsupportedMotionPolicy)?;
+        let motion_policy =
+            MaterialMotionPolicy::from_wire(reader.u8()?).ok_or(MaterialDecodeError::UnsupportedMotionPolicy)?;
         let quality = reader.u8()?;
         let z_order = reader.u32()?;
         let clip_present = reader.u8()?;
@@ -555,8 +540,8 @@ impl MaterialRequest {
                 (MagnificationStyle::NONE, 0.0)
             }
         } else {
-            let style = MagnificationStyle::from_bits(reader.u32()?)
-                .ok_or(MaterialDecodeError::InvalidMagnificationStyle)?;
+            let style =
+                MagnificationStyle::from_bits(reader.u32()?).ok_or(MaterialDecodeError::InvalidMagnificationStyle)?;
             (style, reader.f32()?)
         };
         let light_angle = if version >= 3 { reader.f32()? } else { 225.0 };
@@ -780,20 +765,11 @@ pub struct MaterialStagePlan {
 }
 
 /// Selects a bounded GPU/fallback plan for a request.
-pub fn plan_material(
-    request: MaterialRequest,
-    capabilities: MaterialCapabilities,
-) -> MaterialStagePlan {
+pub fn plan_material(request: MaterialRequest, capabilities: MaterialCapabilities) -> MaterialStagePlan {
     let request = request.normalized();
     let inert_lens = request.kind == MaterialKind::Magnification
-        && !(request
-            .magnification_style
-            .contains(MagnificationStyle::UNIFORM)
-            && request.magnification != 1.0
-            || request
-                .magnification_style
-                .contains(MagnificationStyle::BULGE)
-                && request.bulge_strength > 0.0
+        && !(request.magnification_style.contains(MagnificationStyle::UNIFORM) && request.magnification != 1.0
+            || request.magnification_style.contains(MagnificationStyle::BULGE) && request.bulge_strength > 0.0
             || request
                 .magnification_style
                 .intersects(MagnificationStyle::REFRACTION | MagnificationStyle::RADIAL)
@@ -803,14 +779,9 @@ pub fn plan_material(
             || request.specular_highlight == 0.0
             || request.border_color[3] == 0.0
             || request.opacity == 0.0);
-    let inert_gradient = request.kind == MaterialKind::Gradient
-        && (request.gradient.stop_count == 0 || request.opacity == 0.0);
-    if request.bounds[2] <= 0.0
-        || request.bounds[3] <= 0.0
-        || inert_lens
-        || inert_edge
-        || inert_gradient
-    {
+    let inert_gradient =
+        request.kind == MaterialKind::Gradient && (request.gradient.stop_count == 0 || request.opacity == 0.0);
+    if request.bounds[2] <= 0.0 || request.bounds[3] <= 0.0 || inert_lens || inert_edge || inert_gradient {
         return MaterialStagePlan {
             path: MaterialRenderPath::Skip,
             fallback_reason: None,
@@ -879,16 +850,11 @@ pub fn bounded_intermediate_extent(
     if !request.kind.samples_backdrop() {
         return None;
     }
-    let full_resolution = matches!(
-        request.kind,
-        MaterialKind::BackdropFilter | MaterialKind::Magnification
-    );
+    let full_resolution = matches!(request.kind, MaterialKind::BackdropFilter | MaterialKind::Magnification);
     let max_dimension = if full_resolution {
         capabilities.max_surface_dimension
     } else {
-        capabilities
-            .max_surface_dimension
-            .min(MAX_INTERMEDIATE_DIMENSION)
+        capabilities.max_surface_dimension.min(MAX_INTERMEDIATE_DIMENSION)
     };
     if max_dimension == 0 {
         return None;
@@ -904,21 +870,13 @@ pub fn bounded_intermediate_extent(
     };
     let width = (request.bounds[2] / downsample).ceil().max(1.0);
     let height = (request.bounds[3] / downsample).ceil().max(1.0);
-    if !width.is_finite()
-        || !height.is_finite()
-        || width > max_dimension as f32
-        || height > max_dimension as f32
-    {
+    if !width.is_finite() || !height.is_finite() || width > max_dimension as f32 || height > max_dimension as f32 {
         return None;
     }
     let width = width as u32;
     let height = height as u32;
     let pixels = u64::from(width).checked_mul(u64::from(height))?;
-    if pixels
-        > capabilities
-            .max_intermediate_pixels
-            .min(MAX_INTERMEDIATE_PIXELS)
-    {
+    if pixels > capabilities.max_intermediate_pixels.min(MAX_INTERMEDIATE_PIXELS) {
         return None;
     }
     Some(IntermediateExtent {
@@ -959,27 +917,22 @@ impl<'a> PacketReader<'a> {
     }
 
     fn bytes<const N: usize>(&mut self) -> Result<&'a [u8; N], MaterialDecodeError> {
-        let end = self
-            .position
-            .checked_add(N)
+        let end = self.position.checked_add(N).ok_or(MaterialDecodeError::InvalidLength {
+            expected: MATERIAL_PACKET_LEN,
+            actual: self.bytes.len(),
+        })?;
+        let slice = self
+            .bytes
+            .get(self.position..end)
             .ok_or(MaterialDecodeError::InvalidLength {
                 expected: MATERIAL_PACKET_LEN,
                 actual: self.bytes.len(),
             })?;
-        let slice =
-            self.bytes
-                .get(self.position..end)
-                .ok_or(MaterialDecodeError::InvalidLength {
-                    expected: MATERIAL_PACKET_LEN,
-                    actual: self.bytes.len(),
-                })?;
         self.position = end;
-        slice
-            .try_into()
-            .map_err(|_| MaterialDecodeError::InvalidLength {
-                expected: MATERIAL_PACKET_LEN,
-                actual: self.bytes.len(),
-            })
+        slice.try_into().map_err(|_| MaterialDecodeError::InvalidLength {
+            expected: MATERIAL_PACKET_LEN,
+            actual: self.bytes.len(),
+        })
     }
 
     fn u8(&mut self) -> Result<u8, MaterialDecodeError> {

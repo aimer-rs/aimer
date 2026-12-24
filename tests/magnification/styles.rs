@@ -20,8 +20,7 @@ fn sample(pixels: &[u8], x: f32, y: f32) -> [f32; 4] {
     };
     let (a, b, c, d) = (at(0.0, 0.0), at(1.0, 0.0), at(0.0, 1.0), at(1.0, 1.0));
     std::array::from_fn(|i| {
-        (a[i] as f32 * (1.0 - tx) + b[i] as f32 * tx) * (1.0 - ty)
-            + (c[i] as f32 * (1.0 - tx) + d[i] as f32 * tx) * ty
+        (a[i] as f32 * (1.0 - tx) + b[i] as f32 * tx) * (1.0 - ty) + (c[i] as f32 * (1.0 - tx) + d[i] as f32 * tx) * ty
     })
 }
 
@@ -74,13 +73,9 @@ fn radial(point: [f32; 2], scale: f32) -> [f32; 2] {
     let depth = 12.0 * scale;
     let width = half[0].min(half[1]);
 
-    let edge_q = [
-        point[0].abs() - half[0] + radius,
-        point[1].abs() - half[1] + radius,
-    ];
+    let edge_q = [point[0].abs() - half[0] + radius, point[1].abs() - half[1] + radius];
     let edge_outer = [edge_q[0].max(0.0), edge_q[1].max(0.0)];
-    let inset = (-(edge_outer[0].hypot(edge_outer[1]) + edge_q[0].max(edge_q[1]).min(0.0) - radius))
-        .max(0.0);
+    let inset = (-(edge_outer[0].hypot(edge_outer[1]) + edge_q[0].max(edge_q[1]).min(0.0) - radius)).max(0.0);
 
     let inner_half = [(half[0] - width).max(0.0), (half[1] - width).max(0.0)];
     let inner_radius = radius.min(inner_half[0].min(inner_half[1]));
@@ -107,9 +102,7 @@ fn radial(point: [f32; 2], scale: f32) -> [f32; 2] {
     ]
 }
 
-pub(super) fn styles_match_sampling_and_preserve_disabled_axes(
-    mut render: impl FnMut(&FramePacket) -> Vec<u8>,
-) {
+pub(super) fn styles_match_sampling_and_preserve_disabled_axes(mut render: impl FnMut(&FramePacket) -> Vec<u8>) {
     let (tree, node) = backdrop_tree();
     for scale in [1.0, 2.0] {
         for alpha in [128, 255] {
@@ -187,19 +180,10 @@ pub(super) fn styles_match_sampling_and_preserve_disabled_axes(
                     32.0 * anchor(style, S::TOP, S::BOTTOM) * scale,
                 ];
                 let extent = [
-                    (origin[0] - FILTER_X as f32 * scale)
-                        .max((FILTER_X + 64) as f32 * scale - origin[0]),
+                    (origin[0] - FILTER_X as f32 * scale).max((FILTER_X + 64) as f32 * scale - origin[0]),
                     origin[1].max(32.0 * scale - origin[1]),
                 ];
-                for (dx, dy) in [
-                    (8, 4),
-                    (16, 8),
-                    (24, 12),
-                    (32, 16),
-                    (40, 20),
-                    (52, 26),
-                    (56, 28),
-                ] {
+                for (dx, dy) in [(8, 4), (16, 8), (24, 12), (32, 16), (40, 20), (52, 26), (56, 28)] {
                     let x = ((FILTER_X + dx) as f32 * scale) as u32;
                     let y = (dy as f32 * scale) as u32;
                     let point = [x as f32 + 0.5, y as f32 + 0.5];
@@ -214,10 +198,7 @@ pub(super) fn styles_match_sampling_and_preserve_disabled_axes(
                         1.0
                     };
                     let zoom = if style.contains(S::UNIFORM) { 1.8 } else { 1.0 };
-                    let from_center = [
-                        point[0] - (FILTER_X + 32) as f32 * scale,
-                        point[1] - 16.0 * scale,
-                    ];
+                    let from_center = [point[0] - (FILTER_X + 32) as f32 * scale, point[1] - 16.0 * scale];
                     // Radial decides when both are selected.
                     let offset = if style.contains(S::RADIAL) {
                         radial(from_center, scale)
@@ -227,8 +208,7 @@ pub(super) fn styles_match_sampling_and_preserve_disabled_axes(
                         [0.0; 2]
                     };
                     let source = std::array::from_fn::<_, 2, _>(|i| {
-                        let warped =
-                            origin[i] + (point[i] - origin[i] + offset[i]) / (zoom * bulge);
+                        let warped = origin[i] + (point[i] - origin[i] + offset[i]) / (zoom * bulge);
                         point[i] + (warped - point[i]) * [ax, ay][i]
                     });
                     let expected = sample(&baseline, source[0], source[1]);

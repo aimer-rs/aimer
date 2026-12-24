@@ -25,7 +25,9 @@ impl VisitorElement for BroadcastProbe {
 
     fn structural_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         for child in &self.children {
-            self.traversal.structural_visits.set(self.traversal.structural_visits.get() + 1);
+            self.traversal
+                .structural_visits
+                .set(self.traversal.structural_visits.get() + 1);
             visitor(child.as_ref());
         }
     }
@@ -69,21 +71,20 @@ impl Drawable for BroadcastProbe {
 }
 impl Rebuildable for BroadcastProbe {}
 
-fn broadcast_tree(
-    count: usize,
-    traversal: &Rc<BroadcastTraversal>,
-    events: &Rc<RefCell<Vec<usize>>>,
-) -> AnyElement {
+fn broadcast_tree(count: usize, traversal: &Rc<BroadcastTraversal>, events: &Rc<RefCell<Vec<usize>>>) -> AnyElement {
     let children = (1..=count)
-        .map(|label| BroadcastProbe {
-            label,
-            children: Vec::new(),
-            traversal: traversal.clone(),
-            events: events.clone(),
-            role: EventTreeRole::IndexedTarget,
-            result: Rc::new(Cell::new(EventResult::ignored())),
-            focus: None,
-        }.boxed())
+        .map(|label| {
+            BroadcastProbe {
+                label,
+                children: Vec::new(),
+                traversal: traversal.clone(),
+                events: events.clone(),
+                role: EventTreeRole::IndexedTarget,
+                result: Rc::new(Cell::new(EventResult::ignored())),
+                focus: None,
+            }
+            .boxed()
+        })
         .collect();
     BroadcastProbe {
         label: 0,
@@ -93,7 +94,8 @@ fn broadcast_tree(
         role: EventTreeRole::IndexedTarget,
         result: Rc::new(Cell::new(EventResult::ignored())),
         focus: None,
-    }.boxed()
+    }
+    .boxed()
 }
 
 #[test]
@@ -102,7 +104,10 @@ fn standalone_broadcast_does_not_rescan_siblings_for_each_recipient() {
     let events = Rc::new(RefCell::new(Vec::new()));
     let root = broadcast_tree(128, &traversal, &events);
 
-    assert_eq!(broadcast_event(root.as_ref(), &ElementEvent::Cancel), EventResult::ignored());
+    assert_eq!(
+        broadcast_event(root.as_ref(), &ElementEvent::Cancel),
+        EventResult::ignored()
+    );
     assert_eq!(events.borrow().len(), 129);
     assert!(
         traversal.structural_visits.get() <= 128,
@@ -117,23 +122,38 @@ fn cached_broadcast_reuses_the_tree_across_event_frames() {
     let events = Rc::new(RefCell::new(Vec::new()));
     let root = broadcast_tree(128, &traversal, &events);
     let mut dispatcher = EventDispatcher::new();
-    let _ = dispatcher.dispatch(root.as_ref(), Vec2d::default(), &ElementEvent::DragOver {
-        pos: Vec2d::default(),
-        source: PointerSource::Mouse,
-        id: 0,
-    });
+    let _ = dispatcher.dispatch(
+        root.as_ref(),
+        Vec2d::default(),
+        &ElementEvent::DragOver {
+            pos: Vec2d::default(),
+            source: PointerSource::Mouse,
+            id: 0,
+        },
+    );
     traversal.structural_visits.set(0);
     traversal.event_visits.set(0);
     events.borrow_mut().clear();
 
     for _ in 0..2 {
         begin_event_frame();
-        assert_eq!(dispatcher.broadcast(root.as_ref(), &ElementEvent::Cancel), EventResult::ignored());
+        assert_eq!(
+            dispatcher.broadcast(root.as_ref(), &ElementEvent::Cancel),
+            EventResult::ignored()
+        );
     }
 
     assert_eq!(events.borrow().len(), 258);
-    assert_eq!(traversal.structural_visits.get(), 0, "an unchanged tree needs no structural walk");
-    assert_eq!(traversal.event_visits.get(), 0, "an unchanged event tree needs no reconstruction");
+    assert_eq!(
+        traversal.structural_visits.get(),
+        0,
+        "an unchanged tree needs no structural walk"
+    );
+    assert_eq!(
+        traversal.event_visits.get(),
+        0,
+        "an unchanged event tree needs no reconstruction"
+    );
 }
 
 #[test]
@@ -141,8 +161,10 @@ fn broadcast_keeps_postorder_and_combines_effects_without_applying_requests() {
     let traversal = Rc::new(BroadcastTraversal::default());
     let events = Rc::new(RefCell::new(Vec::new()));
     let pointer = PointerKey::new(PointerSource::Mouse, 0);
-    let expected = EventResult::consumed().with_redraw()
-        .with_pointer_capture(pointer).with_follow_up(FollowUp::DragOver);
+    let expected = EventResult::consumed()
+        .with_redraw()
+        .with_pointer_capture(pointer)
+        .with_follow_up(FollowUp::DragOver);
     let focus = FocusNode::new();
     focus.request_focus();
     let leaf = |label, result, focus| BroadcastProbe {
@@ -183,17 +205,21 @@ fn broadcasting_a_release_does_not_change_existing_capture() {
         role: EventTreeRole::IndexedTarget,
         result: result.clone(),
         focus: None,
-    }.boxed();
+    }
+    .boxed();
     let mut dispatcher = EventDispatcher::new();
-    let _ = dispatcher.dispatch(root.as_ref(), pos, &ElementEvent::PointerDown(
-        PointerInfo::mouse(pos, PointerButton::Primary),
-    ));
+    let _ = dispatcher.dispatch(
+        root.as_ref(),
+        pos,
+        &ElementEvent::PointerDown(PointerInfo::mouse(pos, PointerButton::Primary)),
+    );
     assert_eq!(dispatcher.captured_owner(pointer), Some(root.id()));
 
     result.set(EventResult::consumed().with_pointer_release(pointer));
-    let result = dispatcher.broadcast(root.as_ref(), &ElementEvent::PointerMove(
-        PointerInfo::mouse(pos, PointerButton::Primary),
-    ));
+    let result = dispatcher.broadcast(
+        root.as_ref(),
+        &ElementEvent::PointerMove(PointerInfo::mouse(pos, PointerButton::Primary)),
+    );
 
     assert_eq!(result.capture_request(), CaptureRequest::Release(pointer));
     assert_eq!(dispatcher.captured_owner(pointer), Some(root.id()));
@@ -225,10 +251,14 @@ fn cached_broadcast_ignores_a_tree_without_event_targets() {
         role: EventTreeRole::Transparent,
         result: Rc::new(Cell::new(EventResult::consumed())),
         focus: None,
-    }.boxed();
+    }
+    .boxed();
     let mut dispatcher = EventDispatcher::new();
 
-    assert_eq!(dispatcher.broadcast(root.as_ref(), &ElementEvent::Cancel), EventResult::ignored());
+    assert_eq!(
+        dispatcher.broadcast(root.as_ref(), &ElementEvent::Cancel),
+        EventResult::ignored()
+    );
     assert!(events.borrow().is_empty());
 }
 
@@ -240,7 +270,11 @@ struct ChangingBroadcastRoot {
 
 impl VisitorElement for ChangingBroadcastRoot {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
-        visitor(if self.use_next.get() { self.next.as_ref() } else { self.first.as_ref() });
+        visitor(if self.use_next.get() {
+            self.next.as_ref()
+        } else {
+            self.first.as_ref()
+        });
     }
 }
 
@@ -274,7 +308,8 @@ fn cached_broadcast_refreshes_a_replaced_subtree_in_the_same_event_frame() {
         first: broadcast_tree(1, &traversal, &events),
         next: broadcast_tree(2, &traversal, &events),
         use_next: use_next.clone(),
-    }.boxed();
+    }
+    .boxed();
     let mut dispatcher = EventDispatcher::new();
     begin_event_frame();
     let _ = dispatcher.broadcast(root.as_ref(), &ElementEvent::Cancel);

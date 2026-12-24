@@ -48,8 +48,16 @@ impl Flight {
     /// corner. It is not faded: it is a part of the page, which fades in as it
     /// is, so that it takes over from the item's own part, drawn just under it.
     pub fn presentation(&self, home: (f32, f32)) -> PaintPresentation {
-        let t = if self.progress.is_finite() { self.progress.clamp(0.0, 1.0) } else { 1.0 };
-        let scale_from = if self.scale_from.is_finite() && self.scale_from > 0.0 { self.scale_from } else { 1.0 };
+        let t = if self.progress.is_finite() {
+            self.progress.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        let scale_from = if self.scale_from.is_finite() && self.scale_from > 0.0 {
+            self.scale_from
+        } else {
+            1.0
+        };
         let scale = scale_from + (1.0 - scale_from) * t;
         let dx = (self.from.x - home.0) * (1.0 - t);
         let dy = (self.from.y - home.1) * (1.0 - t);
@@ -115,7 +123,11 @@ impl<W: Widget> FlightPaint<W> {
     #[inline]
     #[track_caller]
     pub fn new(tag: impl Into<Key>, child: W) -> Self {
-        Self { created_at: CreatedAt::here(), tag: tag.into(), child }
+        Self {
+            created_at: CreatedAt::here(),
+            tag: tag.into(),
+            child,
+        }
     }
 }
 
@@ -273,7 +285,11 @@ mod tests {
     use super::*;
 
     fn flight_at(progress: f32) -> Flight {
-        Flight { from: ElementBounds::new(30.0, 200.0, 300.0, 20.0), progress, scale_from: 0.5 }
+        Flight {
+            from: ElementBounds::new(30.0, 200.0, 300.0, 20.0),
+            progress,
+            scale_from: 0.5,
+        }
     }
 
     fn close(a: Mat3, b: Mat3) {
@@ -287,7 +303,10 @@ mod tests {
         let home = (20.0, 80.0);
 
         let start = flight_at(0.0).presentation(home);
-        close(start.transform, Mat3::translate(10.0, 120.0).mul(&Mat3::scale(0.5, 0.5)));
+        close(
+            start.transform,
+            Mat3::translate(10.0, 120.0).mul(&Mat3::scale(0.5, 0.5)),
+        );
 
         let end = flight_at(1.0).presentation(home);
         close(end.transform, Mat3::identity());
@@ -298,7 +317,10 @@ mod tests {
     fn it_scales_and_moves_together_and_leaves_fading_to_the_page() {
         let middle = flight_at(0.5).presentation((20.0, 80.0));
 
-        close(middle.transform, Mat3::translate(5.0, 60.0).mul(&Mat3::scale(0.75, 0.75)));
+        close(
+            middle.transform,
+            Mat3::translate(5.0, 60.0).mul(&Mat3::scale(0.75, 0.75)),
+        );
         for progress in [0.0, 0.2, 0.5, 1.0] {
             assert_eq!(flight_at(progress).presentation((20.0, 80.0)).opacity, 1.0);
         }
@@ -309,9 +331,15 @@ mod tests {
         for progress in [f32::NAN, f32::INFINITY, 4.0, -2.0] {
             assert!(flight_at(progress).presentation((20.0, 80.0)).is_finite());
         }
-        close(flight_at(f32::NAN).presentation((20.0, 80.0)).transform, Mat3::identity());
+        close(
+            flight_at(f32::NAN).presentation((20.0, 80.0)).transform,
+            Mat3::identity(),
+        );
         // A start size that is nothing is no scaling at all.
-        let flat = Flight { scale_from: 0.0, ..flight_at(0.0) };
+        let flat = Flight {
+            scale_from: 0.0,
+            ..flight_at(0.0)
+        };
         assert!(flat.presentation((20.0, 80.0)).is_finite());
     }
 

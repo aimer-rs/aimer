@@ -53,12 +53,7 @@ use crate::state::GestureState;
 ///
 /// Every gesture in `mask` is also taken to own the press it recognizes. Use
 /// [`recognize_claiming`] when some of them are only being observed.
-pub fn recognize(
-    state: &mut GestureState,
-    event: &PointerEvent,
-    now: AnimInstant,
-    mask: GestureMask,
-) -> GestureOutput {
+pub fn recognize(state: &mut GestureState, event: &PointerEvent, now: AnimInstant, mask: GestureMask) -> GestureOutput {
     recognize_claiming(state, event, now, mask, mask)
 }
 
@@ -118,10 +113,7 @@ pub fn recognize_claiming(
                 state.touches.insert(*pointer);
             }
 
-            if state.pinch.is_some()
-                && state.touches.len() >= 2
-                && mask.intersects(GestureMask::SCALE)
-            {
+            if state.pinch.is_some() && state.touches.len() >= 2 && mask.intersects(GestureMask::SCALE) {
                 return scale::update(state);
             }
 
@@ -246,12 +238,8 @@ fn release(
     // Held long enough to be a long press, but nothing ever polled — the whole
     // press collapses into one burst rather than being mistaken for a slow tap.
     if drag.is_none() && tap::is_unreported_long_press(&press, now, mask) {
-        output.push(GestureEvent::LongPress {
-            pointer: press.pointer,
-        });
-        output.push(GestureEvent::LongPressStart {
-            pointer: press.pointer,
-        });
+        output.push(GestureEvent::LongPress { pointer: press.pointer });
+        output.push(GestureEvent::LongPressStart { pointer: press.pointer });
         output.push(GestureEvent::LongPressEnd { pointer });
         if long_press_owns {
             state.last_tap = None;
@@ -323,9 +311,9 @@ fn cancel(state: &mut GestureState) -> GestureOutput {
 /// stay down forever — and the next single tap would land as the second contact
 /// of a pinch. Anything older than a second is treated as gone.
 fn forget_stale_touches(state: &mut GestureState, now: AnimInstant) {
-    let stale = state.press.is_none_or(|press| {
-        now.duration_since(press.down_at).as_millis() > STALE_GESTURE_TOUCH_MS as u128
-    });
+    let stale = state
+        .press
+        .is_none_or(|press| now.duration_since(press.down_at).as_millis() > STALE_GESTURE_TOUCH_MS as u128);
 
     if !state.touches.is_empty() && stale {
         state.touches.clear();
@@ -392,19 +380,12 @@ mod tests {
         let pointer = touch(10.0, 10.0);
 
         let pressed = down(&mut state, pointer, clock.now);
-        let released = up(
-            &mut state,
-            pointer,
-            clock.advance(Duration::from_millis(40)),
-        );
+        let released = up(&mut state, pointer, clock.advance(Duration::from_millis(40)));
 
         assert_eq!(pressed.first(), Some(GestureEvent::TapDown { pointer }));
         assert_eq!(
             released.iter().copied().collect::<Vec<_>>(),
-            vec![
-                GestureEvent::TapUp { pointer },
-                GestureEvent::Tap { pointer },
-            ]
+            vec![GestureEvent::TapUp { pointer }, GestureEvent::Tap { pointer },]
         );
     }
 
@@ -418,11 +399,7 @@ mod tests {
         let pointer = mouse(5.0, 5.0, PointerButton::Secondary);
 
         down(&mut state, pointer, clock.now);
-        let released = up(
-            &mut state,
-            pointer,
-            clock.advance(Duration::from_millis(20)),
-        );
+        let released = up(&mut state, pointer, clock.advance(Duration::from_millis(20)));
 
         let tap = released
             .iter()
@@ -441,11 +418,7 @@ mod tests {
         let pointer = mouse(5.0, 5.0, PointerButton::Middle);
 
         down(&mut state, pointer, clock.now);
-        let released = up(
-            &mut state,
-            pointer,
-            clock.advance(Duration::from_millis(20)),
-        );
+        let released = up(&mut state, pointer, clock.advance(Duration::from_millis(20)));
 
         assert!(released.contains(&GestureEvent::Tap { pointer }));
         assert_eq!(
@@ -464,21 +437,9 @@ mod tests {
         let pointer = touch(10.0, 10.0);
 
         down(&mut state, pointer, clock.now);
-        up(
-            &mut state,
-            pointer,
-            clock.advance(Duration::from_millis(30)),
-        );
-        down(
-            &mut state,
-            pointer,
-            clock.advance(Duration::from_millis(60)),
-        );
-        let second = up(
-            &mut state,
-            pointer,
-            clock.advance(Duration::from_millis(30)),
-        );
+        up(&mut state, pointer, clock.advance(Duration::from_millis(30)));
+        down(&mut state, pointer, clock.advance(Duration::from_millis(60)));
+        let second = up(&mut state, pointer, clock.advance(Duration::from_millis(30)));
 
         assert!(second.contains(&GestureEvent::DoubleTap { pointer }));
         assert!(!second.contains(&GestureEvent::Tap { pointer }));
@@ -491,17 +452,9 @@ mod tests {
         let pointer = touch(10.0, 10.0);
 
         down(&mut state, pointer, clock.now);
-        up(
-            &mut state,
-            pointer,
-            clock.advance(Duration::from_millis(30)),
-        );
+        up(&mut state, pointer, clock.advance(Duration::from_millis(30)));
         down(&mut state, pointer, clock.advance(DOUBLE_TAP_TIMEOUT));
-        let second = up(
-            &mut state,
-            pointer,
-            clock.advance(Duration::from_millis(30)),
-        );
+        let second = up(&mut state, pointer, clock.advance(Duration::from_millis(30)));
 
         assert!(second.contains(&GestureEvent::Tap { pointer }));
         assert!(!second.contains(&GestureEvent::DoubleTap { pointer }));
@@ -602,9 +555,7 @@ mod tests {
 
         assert!(released.contains(&GestureEvent::DragEnd { pointer: end }));
         assert!(
-            !released
-                .iter()
-                .any(|event| matches!(event, GestureEvent::Swipe { .. })),
+            !released.iter().any(|event| matches!(event, GestureEvent::Swipe { .. })),
             "300 px/s is the floor and this is far under it"
         );
     }
@@ -649,11 +600,7 @@ mod tests {
         let crossed = touch(30.0, 0.0);
 
         down(&mut state, start, clock.now);
-        let moves = moved(
-            &mut state,
-            crossed,
-            clock.advance(Duration::from_millis(16)),
-        );
+        let moves = moved(&mut state, crossed, clock.advance(Duration::from_millis(16)));
 
         assert_eq!(
             moves.first(),
@@ -671,16 +618,8 @@ mod tests {
         let further = touch(45.0, 10.0);
 
         down(&mut state, start, clock.now);
-        moved(
-            &mut state,
-            crossed,
-            clock.advance(Duration::from_millis(16)),
-        );
-        let updates = moved(
-            &mut state,
-            further,
-            clock.advance(Duration::from_millis(16)),
-        );
+        moved(&mut state, crossed, clock.advance(Duration::from_millis(16)));
+        let updates = moved(&mut state, further, clock.advance(Duration::from_millis(16)));
 
         assert_eq!(
             updates.first(),
@@ -790,7 +729,10 @@ mod tests {
 
         let released = click(&mut state, &mut clock, start, end, GestureMask::ALL);
 
-        assert!(released.contains(&GestureEvent::DragEnd { pointer: end }), "{released:?}");
+        assert!(
+            released.contains(&GestureEvent::DragEnd { pointer: end }),
+            "{released:?}"
+        );
         assert!(!released.iter().any(|event| matches!(event, GestureEvent::Tap { .. })));
     }
 
@@ -831,16 +773,10 @@ mod tests {
             OBSERVED,
             OWNED,
         );
-        recognize_claiming(
-            state,
-            &PointerEvent::Up(moves_to),
-            clock.advance(held),
-            OBSERVED,
-            OWNED,
-        )
-        .iter()
-        .copied()
-        .collect()
+        recognize_claiming(state, &PointerEvent::Up(moves_to), clock.advance(held), OBSERVED, OWNED)
+            .iter()
+            .copied()
+            .collect()
     }
 
     #[test]
@@ -891,7 +827,10 @@ mod tests {
 
         let released = observed_press(&mut state, &mut clock, at, at, LONG_PRESS_DURATION);
 
-        assert!(released.contains(&GestureEvent::LongPress { pointer: at }), "{released:?}");
+        assert!(
+            released.contains(&GestureEvent::LongPress { pointer: at }),
+            "{released:?}"
+        );
         assert!(released.contains(&GestureEvent::Tap { pointer: at }), "{released:?}");
         assert!(!released.contains(&GestureEvent::TapCancel));
     }
@@ -924,10 +863,12 @@ mod tests {
         let start = mouse(10.0, 10.0, PointerButton::Primary);
         let end = mouse(14.0, 10.0, PointerButton::Primary);
 
-        let released =
-            observed_press(&mut state, &mut clock, start, end, Duration::from_millis(16));
+        let released = observed_press(&mut state, &mut clock, start, end, Duration::from_millis(16));
 
-        assert!(released.contains(&GestureEvent::DragEnd { pointer: end }), "{released:?}");
+        assert!(
+            released.contains(&GestureEvent::DragEnd { pointer: end }),
+            "{released:?}"
+        );
         assert!(released.contains(&GestureEvent::Tap { pointer: end }), "{released:?}");
     }
 
@@ -938,10 +879,12 @@ mod tests {
         let start = mouse(10.0, 10.0, PointerButton::Primary);
         let end = mouse(40.0, 10.0, PointerButton::Primary);
 
-        let released =
-            observed_press(&mut state, &mut clock, start, end, Duration::from_millis(16));
+        let released = observed_press(&mut state, &mut clock, start, end, Duration::from_millis(16));
 
-        assert!(released.contains(&GestureEvent::DragEnd { pointer: end }), "{released:?}");
+        assert!(
+            released.contains(&GestureEvent::DragEnd { pointer: end }),
+            "{released:?}"
+        );
         assert!(released.contains(&GestureEvent::TapCancel), "{released:?}");
         assert!(!released.iter().any(|event| matches!(event, GestureEvent::Tap { .. })));
     }
@@ -992,11 +935,7 @@ mod tests {
             "not yet a long press"
         );
 
-        let held = poll(
-            &mut state,
-            clock.advance(Duration::from_millis(2)),
-            GestureMask::ALL,
-        );
+        let held = poll(&mut state, clock.advance(Duration::from_millis(2)), GestureMask::ALL);
 
         assert_eq!(
             held.iter().copied().collect::<Vec<_>>(),
@@ -1006,12 +945,7 @@ mod tests {
             ]
         );
         assert!(
-            poll(
-                &mut state,
-                clock.advance(Duration::from_secs(1)),
-                GestureMask::ALL
-            )
-            .is_empty(),
+            poll(&mut state, clock.advance(Duration::from_secs(1)), GestureMask::ALL).is_empty(),
             "a long press is reported once per press"
         );
     }
@@ -1023,23 +957,12 @@ mod tests {
         let pointer = touch(10.0, 10.0);
 
         down(&mut state, pointer, clock.now);
-        poll(
-            &mut state,
-            clock.advance(LONG_PRESS_DURATION),
-            GestureMask::ALL,
-        );
-        let released = up(
-            &mut state,
-            pointer,
-            clock.advance(Duration::from_millis(10)),
-        );
+        poll(&mut state, clock.advance(LONG_PRESS_DURATION), GestureMask::ALL);
+        let released = up(&mut state, pointer, clock.advance(Duration::from_millis(10)));
 
         assert_eq!(
             released.iter().copied().collect::<Vec<_>>(),
-            vec![
-                GestureEvent::LongPressEnd { pointer },
-                GestureEvent::TapCancel,
-            ]
+            vec![GestureEvent::LongPressEnd { pointer }, GestureEvent::TapCancel,]
         );
     }
 
@@ -1077,16 +1000,8 @@ mod tests {
         let dragged = touch(40.0, 10.0);
 
         down(&mut state, pointer, clock.now);
-        poll(
-            &mut state,
-            clock.advance(LONG_PRESS_DURATION),
-            GestureMask::ALL,
-        );
-        let moves = moved(
-            &mut state,
-            dragged,
-            clock.advance(Duration::from_millis(16)),
-        );
+        poll(&mut state, clock.advance(LONG_PRESS_DURATION), GestureMask::ALL);
+        let moves = moved(&mut state, dragged, clock.advance(Duration::from_millis(16)));
 
         let recognized: Vec<_> = moves.iter().copied().collect();
 
@@ -1124,11 +1039,7 @@ mod tests {
         let mouse_moved = mouse(5.0, 0.0, PointerButton::Primary);
 
         down(&mut mouse_state, mouse_down, clock.now);
-        let mouse_moves = moved(
-            &mut mouse_state,
-            mouse_moved,
-            clock.advance(Duration::from_millis(16)),
-        );
+        let mouse_moves = moved(&mut mouse_state, mouse_moved, clock.advance(Duration::from_millis(16)));
 
         down(&mut touch_state, touch(0.0, 0.0), clock.now);
         let touch_moves = moved(
@@ -1138,9 +1049,7 @@ mod tests {
         );
 
         assert!(
-            mouse_moves.contains(&GestureEvent::DragStart {
-                pointer: mouse_down
-            }),
+            mouse_moves.contains(&GestureEvent::DragStart { pointer: mouse_down }),
             "5 px of mouse travel is a deliberate drag: {mouse_moves:?}"
         );
         assert!(
@@ -1204,11 +1113,7 @@ mod tests {
         let start = touch(0.0, 0.0);
 
         down(&mut state, start, clock.now);
-        moved(
-            &mut state,
-            touch(40.0, 0.0),
-            clock.advance(Duration::from_millis(16)),
-        );
+        moved(&mut state, touch(40.0, 0.0), clock.advance(Duration::from_millis(16)));
         let cancelled = recognize(
             &mut state,
             &PointerEvent::Cancel,
@@ -1230,12 +1135,7 @@ mod tests {
     fn a_cancel_with_nothing_in_progress_reports_nothing() {
         let mut state = GestureState::default();
 
-        let cancelled = recognize(
-            &mut state,
-            &PointerEvent::Cancel,
-            AnimInstant::now(),
-            GestureMask::ALL,
-        );
+        let cancelled = recognize(&mut state, &PointerEvent::Cancel, AnimInstant::now(), GestureMask::ALL);
 
         assert!(cancelled.is_empty());
     }
@@ -1252,10 +1152,7 @@ mod tests {
         let fresh = second_touch(50.0, 50.0);
         let pressed = down(&mut state, fresh, clock.advance(Duration::from_secs(2)));
 
-        assert_eq!(
-            pressed.first(),
-            Some(GestureEvent::TapDown { pointer: fresh })
-        );
+        assert_eq!(pressed.first(), Some(GestureEvent::TapDown { pointer: fresh }));
         assert_eq!(state.touches.len(), 1);
         assert!(state.pinch.is_none());
     }

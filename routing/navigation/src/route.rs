@@ -148,11 +148,7 @@ impl<R: Route> RouteTabBar<R> {
     /// Synchronizes selection from a deep link, browser back/forward event, or
     /// any other route change by comparing the router's canonical format.
     pub fn sync_from_route(&mut self, route: &R) -> RouteSync {
-        let Some(index) = self
-            .tabs
-            .iter()
-            .position(|tab| tab.route().format() == route.format())
-        else {
+        let Some(index) = self.tabs.iter().position(|tab| tab.route().format() == route.format()) else {
             return RouteSync::NoMatch;
         };
         if self.tabs[index].is_disabled() {
@@ -188,11 +184,7 @@ impl<R: Route> RouteTabBar<R> {
     }
 
     /// Activates an item by pushing it through Aimer's current navigator.
-    pub fn activate_with(
-        &mut self,
-        index: usize,
-        navigator: &NavigatorController<R>,
-    ) -> RouteActivation {
+    pub fn activate_with(&mut self, index: usize, navigator: &NavigatorController<R>) -> RouteActivation {
         self.activate_with_sender(index, |route| navigator.push(route))
     }
 

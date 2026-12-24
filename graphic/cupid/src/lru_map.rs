@@ -140,11 +140,7 @@ mod tests {
             map.insert(key, key);
         }
 
-        assert!(
-            map.len() >= 100 / EVICT_DIVISOR,
-            "held only {} entries",
-            map.len()
-        );
+        assert!(map.len() >= 100 / EVICT_DIVISOR, "held only {} entries", map.len());
         assert!(map.len() <= 100, "held {} entries", map.len());
     }
 
@@ -207,9 +203,6 @@ mod tests {
         let mut map: LruMap<String, usize> = LruMap::new(8);
         map.insert("cached".to_owned(), 7);
 
-        assert_eq!(
-            map.get_by("cached", |stored, lookup| stored == lookup),
-            Some(&7)
-        );
+        assert_eq!(map.get_by("cached", |stored, lookup| stored == lookup), Some(&7));
     }
 }

@@ -124,8 +124,14 @@ mod tests {
         // The box is at 500 in a viewport of 0..300: it is moved up to sit at
         // the bottom edge. In local space the natural slot is the origin, so
         // the viewport is -500..-200.
-        assert_eq!(shift(40.0, bottom(0.0), span(-500.0, 300.0), span(-500.0, 1000.0)), -240.0);
-        assert_eq!(shift(40.0, bottom(8.0), span(-500.0, 300.0), span(-500.0, 1000.0)), -248.0);
+        assert_eq!(
+            shift(40.0, bottom(0.0), span(-500.0, 300.0), span(-500.0, 1000.0)),
+            -240.0
+        );
+        assert_eq!(
+            shift(40.0, bottom(8.0), span(-500.0, 300.0), span(-500.0, 1000.0)),
+            -248.0
+        );
     }
 
     #[test]

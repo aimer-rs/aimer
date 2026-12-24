@@ -13,7 +13,10 @@ pub(crate) struct Ctx {
 
 impl Ctx {
     pub(crate) fn new() -> Self {
-        Self { layer: String::new(), diagnostics: Vec::new() }
+        Self {
+            layer: String::new(),
+            diagnostics: Vec::new(),
+        }
     }
 
     pub(crate) fn unsupported(&mut self, feature: impl Into<String>) {
@@ -24,11 +27,16 @@ impl Ctx {
     }
 
     pub(crate) fn expression(&mut self) {
-        self.diagnostics.push(Diagnostic::Expression { layer: self.layer.clone() });
+        self.diagnostics.push(Diagnostic::Expression {
+            layer: self.layer.clone(),
+        });
     }
 
     pub(crate) fn malformed(&mut self, what: &'static str) {
-        self.diagnostics.push(Diagnostic::Malformed { layer: self.layer.clone(), what });
+        self.diagnostics.push(Diagnostic::Malformed {
+            layer: self.layer.clone(),
+            what,
+        });
     }
 }
 
@@ -112,12 +120,7 @@ impl Value for Bezier {
 
 /// Reads the property object `json`, or `default` when it is absent. `what`
 /// names the property in diagnostics.
-pub(crate) fn property<T: Value>(
-    ctx: &mut Ctx,
-    json: Option<&Json>,
-    default: T,
-    what: &'static str,
-) -> Property<T> {
+pub(crate) fn property<T: Value>(ctx: &mut Ctx, json: Option<&Json>, default: T, what: &'static str) -> Property<T> {
     let Some(json) = json else {
         return Property::Static(default);
     };
@@ -180,7 +183,11 @@ fn keyframes<T: Value>(ctx: &mut Ctx, items: &[Json], what: &'static str) -> Vec
                 _ => Interpolation::Linear,
             }
         };
-        keys.push(Keyframe { time, value, interpolation });
+        keys.push(Keyframe {
+            time,
+            value,
+            interpolation,
+        });
     }
     keys
 }

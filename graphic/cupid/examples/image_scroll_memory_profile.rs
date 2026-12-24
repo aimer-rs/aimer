@@ -71,12 +71,7 @@ fn render_viewport(
         let bytes = image_data(index);
         let texture_id = draw.load_image(&bytes, IMAGE_WIDTH, IMAGE_HEIGHT);
         draw.draw_image(
-            Rect::new(
-                slot as f32 * image_width,
-                0.0,
-                image_width,
-                SURFACE_HEIGHT as f32,
-            ),
+            Rect::new(slot as f32 * image_width, 0.0, image_width, SURFACE_HEIGHT as f32),
             texture_id,
         );
     }

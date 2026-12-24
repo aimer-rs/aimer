@@ -42,14 +42,20 @@ impl EventElement for RecorderElement {
 }
 
 fn native(event: ElementEvent) -> AimerNativePlatformEvent {
-    AimerNativePlatformEvent::NativeInput { event, modifiers: Modifiers::default() }
+    AimerNativePlatformEvent::NativeInput {
+        event,
+        modifiers: Modifiers::default(),
+    }
 }
 
 pub(super) fn start() -> (HeadlessAimerApp<ModalHost<Recorder>>, Arc<Mutex<Vec<ElementEvent>>>) {
     let events = Arc::new(Mutex::new(Vec::new()));
     let mut app = AimerApp::start_headless_with(
         Recorder(events.clone()),
-        HeadlessOptions { size: PhysicalSize::new(800, 600), scale_factor: 2.0 },
+        HeadlessOptions {
+            size: PhysicalSize::new(800, 600),
+            scale_factor: 2.0,
+        },
     );
     app.render_frame();
     (app, events)
@@ -99,21 +105,37 @@ fn a_file_drag_enters_moves_and_drops() {
         Vec2d { x: 10.0, y: 10.0 },
         PointerButton::Primary,
     ))));
-    app.send_user_event(native(ElementEvent::HoveredFile { path: path.clone(), pos: None }));
+    app.send_user_event(native(ElementEvent::HoveredFile {
+        path: path.clone(),
+        pos: None,
+    }));
     app.send_user_event(native(ElementEvent::PointerMove(PointerInfo::mouse(
         Vec2d { x: 40.0, y: 40.0 },
         PointerButton::Primary,
     ))));
-    app.send_user_event(native(ElementEvent::DroppedFile { path: path.clone(), pos: None }));
+    app.send_user_event(native(ElementEvent::DroppedFile {
+        path: path.clone(),
+        pos: None,
+    }));
 
     let events = events.lock().unwrap();
-    assert!(events.iter().any(|e| matches!(e, ElementEvent::HoveredFile { path: p, .. } if *p == path)));
     assert!(
-        events.iter().any(|e| matches!(e, ElementEvent::HoveredFileMoved { paths, pos }
+        events
+            .iter()
+            .any(|e| matches!(e, ElementEvent::HoveredFile { path: p, .. } if *p == path))
+    );
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, ElementEvent::HoveredFileMoved { paths, pos }
             if paths.as_ref() == [path.clone()] && pos.x == 40.0)),
         "moving while dragging reports the batch: {events:?}"
     );
-    assert!(events.iter().any(|e| matches!(e, ElementEvent::DroppedFile { path: p, .. } if *p == path)));
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, ElementEvent::DroppedFile { path: p, .. } if *p == path))
+    );
     assert!(!app.app.file_drag.is_active(), "a drop ends the drag");
 }
 
@@ -127,7 +149,13 @@ fn a_cancelled_file_drag_ends_the_drag() {
     assert!(app.app.file_drag.is_active());
     app.send_user_event(native(ElementEvent::HoveredFileCancelled));
     assert!(!app.app.file_drag.is_active());
-    assert!(events.lock().unwrap().iter().any(|e| matches!(e, ElementEvent::HoveredFileCancelled)));
+    assert!(
+        events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|e| matches!(e, ElementEvent::HoveredFileCancelled))
+    );
 }
 
 trait XPlus {

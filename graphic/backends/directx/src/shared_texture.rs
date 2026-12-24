@@ -116,7 +116,9 @@ impl SharedImports {
 
     /// Drops what belongs to pools that no longer exist.
     pub(crate) fn prune(&mut self) {
-        self.textures.retain(|(pool, _), _| aimer_cupid_gpu::external_pool::is_live(*pool));
-        self.fences.retain(|pool, _| aimer_cupid_gpu::external_pool::is_live(*pool));
+        self.textures
+            .retain(|(pool, _), _| aimer_cupid_gpu::external_pool::is_live(*pool));
+        self.fences
+            .retain(|pool, _| aimer_cupid_gpu::external_pool::is_live(*pool));
     }
 }

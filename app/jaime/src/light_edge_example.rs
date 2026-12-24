@@ -1,11 +1,14 @@
 //! An adjustable glass highlight beside the same surface without a rim.
 
 use aimer::decoration::{BorderRadius, Decoration, DecorationBox, LightEdge};
+use aimer::quiver::AimerApp;
 use aimer::range::Slider;
 use aimer::style::{BoxDecoration, Color, FontWeight, LayoutSpacing, TextStyle};
-use aimer::{AnyWidget, BuildContext, ChildBuilder, Column, Container, Row, State, StateView, StateUpdater, StatefulWidget, Widget};
-use aimer::quiver::AimerApp;
 use aimer::text::Text;
+use aimer::{
+    AnyWidget, BuildContext, ChildBuilder, Column, Container, Row, State, StateUpdater, StateView,
+    StatefulWidget, Widget,
+};
 
 use crate::theme;
 

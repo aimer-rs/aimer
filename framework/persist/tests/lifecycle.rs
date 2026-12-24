@@ -4,20 +4,20 @@
 
 #![cfg(not(target_arch = "wasm32"))]
 
+use aimer_time::{Duration, Instant};
 use std::cell::Cell;
 use std::future::Future;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
-use aimer_time::{Duration, Instant};
 
 use aimer_persist::{
-    Document, FlushOutcome, PersistError, Persisted, Preferences, flush_all_blocking,
-    has_unsaved_changes, set_lifecycle_flush_timeout,
+    Document, FlushOutcome, PersistError, Persisted, Preferences, flush_all_blocking, has_unsaved_changes,
+    set_lifecycle_flush_timeout,
 };
 use aimer_storage::{
-    FileStorage, MemoryStorage, Storage, StorageBatch, StorageError, StorageFuture, StorageLimits,
-    StorageList, StorageMetadata,
+    FileStorage, MemoryStorage, Storage, StorageBatch, StorageError, StorageFuture, StorageLimits, StorageList,
+    StorageMetadata,
 };
 use aimer_venus::{Lifecycle, Venus, notify_lifecycle};
 
@@ -113,7 +113,9 @@ fn quitting_saves_preferences_and_persisted_state_together() {
     let persisted = run(Persisted::load(document.clone(), Vec::new)).unwrap();
 
     prefs.set("dark", &true);
-    persisted.handle().update(|notes| notes.push("typed just before quitting".into()));
+    persisted
+        .handle()
+        .update(|notes| notes.push("typed just before quitting".into()));
     notify_lifecycle(Lifecycle::Exit);
 
     assert!(!has_unsaved_changes());
@@ -217,7 +219,10 @@ fn becoming_inactive_starts_the_write_without_waiting_for_it() {
 
     let started = Instant::now();
     notify_lifecycle(Lifecycle::Inactive);
-    assert!(started.elapsed() < Duration::from_secs(1), "an inactive notification must not wait");
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "an inactive notification must not wait"
+    );
 
     // Not touching the runtime at all: the worker alone puts the value on disk.
     let deadline = Instant::now() + Duration::from_secs(30);
@@ -230,7 +235,9 @@ fn becoming_inactive_starts_the_write_without_waiting_for_it() {
     while prefs.has_unsaved_changes() {
         assert!(Instant::now() < deadline, "the saver never settled");
         runtime.0.run_microtasks();
-        runtime.0.run_idle(&aimer_venus::FrameBudget::from_now(Duration::from_millis(8)));
+        runtime
+            .0
+            .run_idle(&aimer_venus::FrameBudget::from_now(Duration::from_millis(8)));
         std::thread::sleep(Duration::from_millis(1));
     }
     assert_eq!(stored_preferences(&root).get::<u8>("a"), Ok(Some(1)));
@@ -298,7 +305,10 @@ fn a_save_that_never_finishes_cannot_hold_the_app_past_the_timeout() {
     assert_eq!(outcome, FlushOutcome::TimedOut { unsaved: 1 });
     assert!(waited >= Duration::from_millis(100), "gave up after only {waited:?}");
     assert!(waited < Duration::from_secs(2), "overran the deadline: {waited:?}");
-    assert!(prefs.has_unsaved_changes(), "an unsaved change must not be reported as saved");
+    assert!(
+        prefs.has_unsaved_changes(),
+        "an unsaved change must not be reported as saved"
+    );
 }
 
 #[test]
@@ -313,7 +323,10 @@ fn the_notification_honours_the_configured_timeout() {
     let waited = started.elapsed();
     set_lifecycle_flush_timeout(Duration::from_secs(2));
 
-    assert!(waited >= Duration::from_millis(50) && waited < Duration::from_secs(1), "{waited:?}");
+    assert!(
+        waited >= Duration::from_millis(50) && waited < Duration::from_secs(1),
+        "{waited:?}"
+    );
 }
 
 #[test]
@@ -325,7 +338,10 @@ fn a_failed_save_is_reported() {
 
     let outcome = flush_all_blocking(Duration::from_secs(5));
     assert!(
-        matches!(outcome, FlushOutcome::Failed(PersistError::Storage(StorageError::QuotaExceeded { .. }))),
+        matches!(
+            outcome,
+            FlushOutcome::Failed(PersistError::Storage(StorageError::QuotaExceeded { .. }))
+        ),
         "{outcome:?}"
     );
     assert!(prefs.last_save_error().is_some());

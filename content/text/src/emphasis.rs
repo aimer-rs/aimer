@@ -16,9 +16,7 @@ use std::sync::Arc;
 use aimer_attribute::ResolvedSize;
 use aimer_style::{FontFamily, FontStyle};
 use aimer_widget::base::BuildContext;
-use aimer_widget::{
-    Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, VisitorElement,
-};
+use aimer_widget::{Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, VisitorElement};
 
 use crate::selection_shape;
 
@@ -59,7 +57,12 @@ impl Mark {
             }
         }
         for line in &mut lines {
-            *line = [line[0] - SETTLED, line[1] - SETTLED, line[2] + SETTLED, line[3] + SETTLED];
+            *line = [
+                line[0] - SETTLED,
+                line[1] - SETTLED,
+                line[2] + SETTLED,
+                line[3] + SETTLED,
+            ];
         }
         // Where each shape after the first begins.
         let mut breaks = Vec::new();
@@ -102,11 +105,16 @@ impl Mark {
     /// The point the mark scales about: its middle, moved sideways to where every line has words. A shape grown about
     /// such a point still covers what it covered, so no word shows from under it.
     pub fn pivot(&self) -> (f32, f32) {
-        let (x, y) = ((self.bounds[0] + self.bounds[2]) * 0.5, (self.bounds[1] + self.bounds[3]) * 0.5);
+        let (x, y) = (
+            (self.bounds[0] + self.bounds[2]) * 0.5,
+            (self.bounds[1] + self.bounds[3]) * 0.5,
+        );
         let (from, to) = self
             .lines
             .iter()
-            .fold((f32::NEG_INFINITY, f32::INFINITY), |(from, to), line| (from.max(line[0]), to.min(line[2])));
+            .fold((f32::NEG_INFINITY, f32::INFINITY), |(from, to), line| {
+                (from.max(line[0]), to.min(line[2]))
+            });
         if from <= to { (x.clamp(from, to), y) } else { (x, y) }
     }
 
@@ -143,7 +151,11 @@ fn ink_on(red: u8, green: u8, blue: u8) -> (u8, u8, u8) {
     let luminance = |red: u8, green: u8, blue: u8| {
         let linear = |value: u8| {
             let value = f32::from(value) / 255.0;
-            if value <= 0.04045 { value / 12.92 } else { ((value + 0.055) / 1.055).powf(2.4) }
+            if value <= 0.04045 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
         };
         0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
     };
@@ -183,7 +195,12 @@ impl Drawing {
     /// How far the settled mark reaches past its paragraph, as `[left, top, right, bottom]`.
     pub fn outsets(&self) -> [f32; 4] {
         let [left, top, right, bottom] = self.mark.bounds;
-        [(-left).max(0.0), (-top).max(0.0), (right - self.size.0).max(0.0), (bottom - self.size.1).max(0.0)]
+        [
+            (-left).max(0.0),
+            (-top).max(0.0),
+            (right - self.size.0).max(0.0),
+            (bottom - self.size.1).max(0.0),
+        ]
     }
 
     /// The transform of the mark's layer that scales it by `scale` about its pivot.
@@ -209,7 +226,10 @@ pub(crate) struct RawEmphasisMark {
 
 impl RawEmphasisMark {
     pub fn new(drawing: SharedDrawing) -> Self {
-        Self { drawing, recorded: RefCell::new(None) }
+        Self {
+            drawing,
+            recorded: RefCell::new(None),
+        }
     }
 }
 
@@ -231,7 +251,11 @@ impl Rebuildable for RawEmphasisMark {}
 
 impl LayoutElement for RawEmphasisMark {
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        let (width, height) = self.drawing.borrow().as_ref().map_or((0.0, 0.0), |drawing| drawing.size);
+        let (width, height) = self
+            .drawing
+            .borrow()
+            .as_ref()
+            .map_or((0.0, 0.0), |drawing| drawing.size);
         ResolvedSize { width, height }
     }
 }
@@ -289,7 +313,11 @@ impl Drawable for RawEmphasisMark {
                     run.font_weight.max(INK_WEIGHT),
                 );
                 let heavy = heavy.width;
-                if heavy > width && width > 0.0 { fit.min(width / heavy) } else { fit }
+                if heavy > width && width > 0.0 {
+                    fit.min(width / heavy)
+                } else {
+                    fit
+                }
             });
             let ink = ink_on(red, green, blue);
             let ink = Color::rgba8(ink.0, ink.1, ink.2, alpha);
@@ -341,8 +369,13 @@ mod tests {
     #[test]
     fn the_mark_scales_about_its_middle_even_where_it_reaches_past_the_paragraph() {
         let mark = Mark::over([[0.0, 0.0, 60.0, 16.0]]).remove(0);
-        let drawing =
-            Drawing { mark, runs: Vec::new(), color: (0, 0, 0, 255), peak: 1.4, size: (600.0, 16.0) };
+        let drawing = Drawing {
+            mark,
+            runs: Vec::new(),
+            color: (0, 0, 0, 255),
+            peak: 1.4,
+            size: (600.0, 16.0),
+        };
         assert_eq!(drawing.outsets(), [SETTLED, SETTLED, 0.0, SETTLED]);
         let transform = drawing.transform(1.4);
         // The middle of the mark, from the layer's grown corner, does not move.

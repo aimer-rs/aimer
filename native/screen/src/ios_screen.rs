@@ -46,8 +46,7 @@ use crate::keyboard_frame::{animation_duration, bottom_overlap, insets};
 use crate::reserved_region::{DivisionRegion, features_from_divisions};
 use crate::screen_inbox::wake;
 use crate::{
-    DeviceOrientation, HingeState, post_display_features, post_hinge, post_keyboard_insets,
-    set_display_features,
+    DeviceOrientation, HingeState, post_display_features, post_hinge, post_keyboard_insets, set_display_features,
 };
 
 thread_local! {
@@ -108,10 +107,8 @@ unsafe impl RefEncode for CGSize {
     const ENCODING_REF: Encoding = Encoding::Pointer(&<Self as Encode>::ENCODING);
 }
 unsafe impl Encode for CGRect {
-    const ENCODING: Encoding = Encoding::Struct(
-        "CGRect",
-        &[<CGPoint as Encode>::ENCODING, <CGSize as Encode>::ENCODING],
-    );
+    const ENCODING: Encoding =
+        Encoding::Struct("CGRect", &[<CGPoint as Encode>::ENCODING, <CGSize as Encode>::ENCODING]);
 }
 unsafe impl RefEncode for CGRect {
     const ENCODING_REF: Encoding = Encoding::Pointer(&<Self as Encode>::ENCODING);
@@ -202,8 +199,7 @@ fn division_regions(window: &AnyObject) -> Vec<DivisionRegion> {
     // `isActive` properties read here.
     unsafe {
         let kind: Retained<AnyObject> = msg_send![kind_class, divisionRegionKind];
-        let regions: Retained<AnyObject> =
-            msg_send![window, reservedRegionsOfKind: &*kind, options: INCLUDE_INACTIVE];
+        let regions: Retained<AnyObject> = msg_send![window, reservedRegionsOfKind: &*kind, options: INCLUDE_INACTIVE];
         let count: usize = msg_send![&*regions, count];
         (0..count)
             .map(|index| {
@@ -244,8 +240,7 @@ fn ensure_hinge_interaction(window: &Retained<AnyObject>) {
     // window retains the interaction, so neither is kept alive here.
     unsafe {
         let allocated: Allocated<AnyObject> = msg_send![class, alloc];
-        let interaction: Option<Retained<AnyObject>> =
-            msg_send![allocated, initWithUpdateHandler: &*handler];
+        let interaction: Option<Retained<AnyObject>> = msg_send![allocated, initWithUpdateHandler: &*handler];
         let Some(interaction) = interaction else {
             return;
         };
@@ -306,9 +301,7 @@ const IS_LOCAL_KEY: &CStr = c"UIKeyboardIsLocalUserInfoKey";
 /// handling. Does nothing off the main thread, which is the only one UIKit
 /// posts these on, and on a second call.
 pub(super) fn observe_keyboard() {
-    if MainThreadMarker::new().is_none()
-        || KEYBOARD_OBSERVER.with(|observer| observer.borrow().is_some())
-    {
+    if MainThreadMarker::new().is_none() || KEYBOARD_OBSERVER.with(|observer| observer.borrow().is_some()) {
         return;
     }
     let (Some(center_class), Some(name)) = (AnyClass::get(c"NSNotificationCenter"), ns_string(WILL_CHANGE_FRAME))
@@ -367,11 +360,7 @@ fn on_keyboard_frame(notification: *mut AnyObject) {
         // A nil window is the screen: the keyboard's frame is in screen space.
         let frame: CGRect = msg_send![&*window, convertRect: screen_frame, fromWindow: None::<&AnyObject>];
         let bounds: CGRect = msg_send![&*window, bounds];
-        let overlap = bottom_overlap(
-            bounds.size.height,
-            frame.origin.y,
-            frame.origin.y + frame.size.height,
-        );
+        let overlap = bottom_overlap(bounds.size.height, frame.origin.y, frame.origin.y + frame.size.height);
         let seconds = match info_object(&info, DURATION_KEY) {
             Some(duration) => msg_send![&*duration, doubleValue],
             None => 0.0,

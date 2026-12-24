@@ -134,8 +134,7 @@ pub(crate) fn apply_scroll_frame(
     // Platforms that cannot report a lift have it reconstructed from the raw
     // stream, so the rest of this function reads one contact signal whatever
     // the target is.
-    let is_direct_manipulation =
-        device_contact_for_frame(ctrl, is_direct_manipulation, scroll_delta, phase);
+    let is_direct_manipulation = device_contact_for_frame(ctrl, is_direct_manipulation, scroll_delta, phase);
 
     // The leftover of a gesture that already ended must not reach the content.
     if scroll_frame_dropped(ctrl, is_direct_manipulation, phase) {
@@ -165,13 +164,7 @@ pub(crate) fn apply_scroll_frame(
 
     let stretch_before = ctrl.overscroll_distance(offset);
     let stretch_after = ctrl.overscroll_distance(ctrl.scroll_offset.get());
-    match overscroll_hold_action(
-        is_direct_manipulation,
-        applied,
-        stretch_before,
-        stretch_after,
-        phase,
-    ) {
+    match overscroll_hold_action(is_direct_manipulation, applied, stretch_before, stretch_after, phase) {
         OverscrollHoldAction::HoldForContact => {
             ctrl.hold_overscroll_for_direct_manipulation();
         }
@@ -347,13 +340,7 @@ mod tests {
         );
         // The inertial tail never renews the wait.
         assert_eq!(
-            overscroll_hold_action(
-                false,
-                true,
-                first_stretch,
-                extended_stretch,
-                TouchPhase::Moved,
-            ),
+            overscroll_hold_action(false, true, first_stretch, extended_stretch, TouchPhase::Moved,),
             OverscrollHoldAction::Release
         );
     }

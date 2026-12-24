@@ -164,7 +164,6 @@ pub struct SdfFrame {
     pub look: SdfLook,
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,7 +183,10 @@ mod tests {
         assert!(Arc::ptr_eq(&field, &heart.clone().field().expect("shared")));
         assert!(Arc::ptr_eq(&field, &ShapeSdf::preset(ShapePreset::Heart)));
         // Another handle for the same preset finds the same field.
-        assert!(Arc::ptr_eq(&field, &SdfShape::from(ShapePreset::Heart).field().expect("shared")));
+        assert!(Arc::ptr_eq(
+            &field,
+            &SdfShape::from(ShapePreset::Heart).field().expect("shared")
+        ));
     }
 
     #[test]
@@ -203,14 +205,41 @@ mod tests {
         drop(field);
         assert!(ShapeSdf::lookup(shape.id()).is_some(), "the shape itself holds it");
         drop(shape);
-        assert!(ShapeSdf::lookup(ShapePath::builder().move_to(0.0, 0.0).line_to(7.0, 0.0).line_to(7.0, 5.0).close().build().unwrap().id()).is_none());
+        assert!(
+            ShapeSdf::lookup(
+                ShapePath::builder()
+                    .move_to(0.0, 0.0)
+                    .line_to(7.0, 0.0)
+                    .line_to(7.0, 5.0)
+                    .close()
+                    .build()
+                    .unwrap()
+                    .id()
+            )
+            .is_none()
+        );
     }
 
     #[test]
     fn a_look_is_kept_finite_and_inside_the_spread() {
-        let wild = SdfLook { softness: f32::NAN, outline: -1.0, glow: 9.0 };
-        assert_eq!(wild.clamped(), SdfLook { softness: 0.0, outline: 0.0, glow: SDF_SPREAD });
-        let fine = SdfLook { softness: 0.01, outline: 0.02, glow: 0.1 };
+        let wild = SdfLook {
+            softness: f32::NAN,
+            outline: -1.0,
+            glow: 9.0,
+        };
+        assert_eq!(
+            wild.clamped(),
+            SdfLook {
+                softness: 0.0,
+                outline: 0.0,
+                glow: SDF_SPREAD
+            }
+        );
+        let fine = SdfLook {
+            softness: 0.01,
+            outline: 0.02,
+            glow: 0.1,
+        };
         assert_eq!(fine.clamped(), fine);
         assert_eq!(SdfLook::default(), SdfLook::CRISP);
     }

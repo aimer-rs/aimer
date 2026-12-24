@@ -42,12 +42,12 @@ use std::collections::{HashMap, HashSet};
 #[cfg(test)]
 mod tests;
 
+use super::*;
+use aimer_attribute::position::Vec2d;
 use aimer_cupid::draw_cmd::{RenderNodeId, RenderNodeState};
 use aimer_cupid::utilities::IdBuildHasher;
 use aimer_cupid::utilities::Mat3;
-use aimer_attribute::position::Vec2d;
 use animation_only::stale_roots_waiting;
-use super::*;
 
 /// How many records are kept. Ids are handed out in sequence, so a window with
 /// up to this many recorded subtrees maps them to distinct slots.
@@ -115,7 +115,12 @@ struct Reads {
 
 impl Reads {
     #[cfg(test)]
-    const NONE: Self = Self { cursor: false, region: None, transform: false, window: false };
+    const NONE: Self = Self {
+        cursor: false,
+        region: None,
+        transform: false,
+        window: false,
+    };
 }
 
 /// What a subtree can tell of the visible rectangle it is given, as bits.
@@ -355,7 +360,12 @@ fn regions_since(start: usize) -> Option<[u32; 4]> {
         let mut held = regions.get(start..)?.iter();
         let first = *held.next()?;
         let union = held.fold(first, |union, next| {
-            [union[0].min(next[0]), union[1].min(next[1]), union[2].max(next[2]), union[3].max(next[3])]
+            [
+                union[0].min(next[0]),
+                union[1].min(next[1]),
+                union[2].max(next[2]),
+                union[3].max(next[3]),
+            ]
         });
         Some(union.map(f32::to_bits))
     })
@@ -394,15 +404,21 @@ impl TreeKey {
         let relative = RELATIVE_WINDOW.with(Cell::get);
         // What no walk of the subtree asked for is not part of what it saw, and
         // asking the tree for it would cost a query for nothing.
-        let window = if reads.window { retained_visible_window(element) } else { None };
+        let window = if reads.window {
+            retained_visible_window(element)
+        } else {
+            None
+        };
         Self {
             window: match window {
-                Some(window) if relative => {
-                    Some(window.relative_to(ctx.parent_size.width, ctx.parent_size.height))
-                }
+                Some(window) if relative => Some(window.relative_to(ctx.parent_size.width, ctx.parent_size.height)),
                 other => other,
             },
-            world: if reads.cursor || reads.region.is_some() || !relative { world_bounds(element) } else { None },
+            world: if reads.cursor || reads.region.is_some() || !relative {
+                world_bounds(element)
+            } else {
+                None
+            },
         }
     }
 
@@ -419,11 +435,7 @@ impl TreeKey {
 ///
 /// Edges count as inside, as they do when a hit test compares a pointer with a
 /// rectangle. A rectangle that appeared or vanished is a difference.
-fn same_for_the_pointer(
-    before: Option<[u32; 4]>,
-    after: Option<[u32; 4]>,
-    cursor: (f32, f32),
-) -> bool {
+fn same_for_the_pointer(before: Option<[u32; 4]>, after: Option<[u32; 4]>, cursor: (f32, f32)) -> bool {
     if before == after {
         return true;
     }
@@ -442,7 +454,12 @@ fn world_bounds(element: ElementId) -> Option<[u32; 4]> {
     let scope = current_v2_render_context()?;
     let node = scope.node_for_element(element)?;
     let rect = scope.tree.context(node).ok()?.world_bounds()?;
-    Some([rect.x.to_bits(), rect.y.to_bits(), rect.width.to_bits(), rect.height.to_bits()])
+    Some([
+        rect.x.to_bits(),
+        rect.y.to_bits(),
+        rect.width.to_bits(),
+        rect.height.to_bits(),
+    ])
 }
 
 /// What one walk of a subtree left behind.
@@ -661,9 +678,16 @@ pub(crate) fn note_frame_requested() {
             .lines()
             .filter(|line| line.trim_start().starts_with("at "))
             .filter(|line| {
-                !["clean_skip", "window_handle", "aimer_events", "aimer_app.rs", "/rustc/", ".cargo/"]
-                    .iter()
-                    .any(|plumbing| line.contains(plumbing))
+                ![
+                    "clean_skip",
+                    "window_handle",
+                    "aimer_events",
+                    "aimer_app.rs",
+                    "/rustc/",
+                    ".cargo/",
+                ]
+                .iter()
+                .any(|plumbing| line.contains(plumbing))
             })
             .take(3)
             .collect();
@@ -678,7 +702,11 @@ pub(crate) fn note_frame_requested() {
 #[doc(hidden)]
 pub fn clean_skip_frame_requesters() -> Vec<(String, u64)> {
     let mut requesters: Vec<_> = REQUESTERS.with(|requesters| {
-        requesters.borrow().iter().map(|(at, count)| (at.clone(), *count)).collect()
+        requesters
+            .borrow()
+            .iter()
+            .map(|(at, count)| (at.clone(), *count))
+            .collect()
     });
     requesters.sort_by(|left, right| right.1.cmp(&left.1).then(left.0.cmp(&right.0)));
     requesters
@@ -745,11 +773,7 @@ fn invalidated_within(root: ElementId) -> bool {
     let Some(root_node) = scope.node_for_element(root) else {
         return true;
     };
-    scope
-        .element_nodes
-        .dirty_nodes()
-        .borrow_mut()
-        .holds(&scope, root_node)
+    scope.element_nodes.dirty_nodes().borrow_mut().holds(&scope, root_node)
 }
 
 /// The nodes that have a pending paint invalidation at or below them, for one traversal.
@@ -967,7 +991,10 @@ pub(crate) fn try_skip(element: ElementId, ctx: &BuildContext) -> Decision {
         let geometry = geometry_revision_now();
         if geometry != record.geometry {
             let cursor = ctx.cursor_pos_unobserved();
-            if !record.tree_key.matches(&TreeKey::of(ctx, element, record.reads), (cursor.x, cursor.y)) {
+            if !record
+                .tree_key
+                .matches(&TreeKey::of(ctx, element, record.reads), (cursor.x, cursor.y))
+            {
                 miss("skip: the retained tree shows it differently");
                 return None;
             }
@@ -1092,24 +1119,19 @@ pub(crate) struct Fingerprint(Vec<Held>);
 pub(crate) fn fingerprint(root: &dyn Element) -> Fingerprint {
     let scope = current_v2_render_context();
     let mut held = Vec::new();
-    fn collect(
-        element: &dyn Element,
-        scope: Option<&V2RenderContext>,
-        held: &mut Vec<Held>,
-    ) {
+    fn collect(element: &dyn Element, scope: Option<&V2RenderContext>, held: &mut Vec<Held>) {
         let id = element.id();
         held.push(Held {
             element: id,
             name: element.name(),
-            rect: element.pos_start_end().map(|(start, end)| {
-                [start.x.to_bits(), start.y.to_bits(), end.x.to_bits(), end.y.to_bits()]
+            rect: element
+                .pos_start_end()
+                .map(|(start, end)| [start.x.to_bits(), start.y.to_bits(), end.x.to_bits(), end.y.to_bits()]),
+            node: scope.and_then(|scope| {
+                scope
+                    .node_for_element(id)
+                    .and_then(|node| scope.tree.node_state(node).ok())
             }),
-            node: scope
-                .and_then(|scope| {
-                    scope
-                        .node_for_element(id)
-                        .and_then(|node| scope.tree.node_state(node).ok())
-                }),
         });
         element.visit_retained_children(&mut |_, child| collect(child, scope, held));
     }
@@ -1213,10 +1235,13 @@ pub(crate) fn leave(element: ElementId, ctx: &BuildContext, entry: Entry) {
     let lost = compared && REGION_OVERFLOW.with(Cell::get);
     let reads = Reads {
         cursor: CURSOR_READS.with(Cell::get) != entry.cursor || lost,
-        region: if compared && !lost { regions_since(entry.region_start) } else { None },
+        region: if compared && !lost {
+            regions_since(entry.region_start)
+        } else {
+            None
+        },
         // With position independence off, every subtree counts as having read it.
-        transform: aimer_canvas::transform_reads() != entry.transform
-            || !RELATIVE_WINDOW.with(Cell::get),
+        transform: aimer_canvas::transform_reads() != entry.transform || !RELATIVE_WINDOW.with(Cell::get),
         window: WINDOW_READS.with(Cell::get) != entry.window,
     };
     // One word per walk is all a subtree that keeps moving costs: a record is built
@@ -1229,7 +1254,10 @@ pub(crate) fn leave(element: ElementId, ctx: &BuildContext, entry: Entry) {
         }
         let held = &mut seen[slot(element)];
         let steady = held.element == element.get() && held.hash == hash;
-        *held = Seen { element: element.get(), hash };
+        *held = Seen {
+            element: element.get(),
+            hash,
+        };
         steady
     });
     if !steady {

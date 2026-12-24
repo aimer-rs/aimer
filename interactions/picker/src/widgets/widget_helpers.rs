@@ -5,21 +5,15 @@ use crate::{CalendarNavigation, Date, DateTime, DateTimePicker, DateTimePickerPo
 pub(super) fn default_datetime_picker() -> DateTimePicker {
     let value = DateTime::try_new(default_date(), TimeOfDay::midnight(), TimeZonePolicy::Utc)
         .expect("default date-time is valid");
-    DateTimePicker::try_new(
-        Some(value),
-        DateTimePickerPolicy::unbounded(TimeZonePolicy::Utc),
-    )
-    .expect("default date-time policy accepts its value")
+    DateTimePicker::try_new(Some(value), DateTimePickerPolicy::unbounded(TimeZonePolicy::Utc))
+        .expect("default date-time policy accepts its value")
 }
 
 pub(super) fn default_date() -> Date {
     Date::try_new(1970, 1, 1).expect("the epoch is a valid date")
 }
 
-pub(super) fn calendar_navigation(
-    key: &NamedKey,
-    modifiers: &Modifiers,
-) -> Option<CalendarNavigation> {
+pub(super) fn calendar_navigation(key: &NamedKey, modifiers: &Modifiers) -> Option<CalendarNavigation> {
     Some(match key {
         NamedKey::ArrowLeft => CalendarNavigation::PreviousDay,
         NamedKey::ArrowRight => CalendarNavigation::NextDay,

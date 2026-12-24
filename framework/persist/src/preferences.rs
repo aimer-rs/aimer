@@ -281,10 +281,7 @@ pub struct Subscription {
 impl Drop for Subscription {
     fn drop(&mut self) {
         if let Some(shared) = self.shared.upgrade() {
-            shared
-                .listeners
-                .borrow_mut()
-                .retain(|listener| listener.id != self.id);
+            shared.listeners.borrow_mut().retain(|listener| listener.id != self.id);
         }
     }
 }

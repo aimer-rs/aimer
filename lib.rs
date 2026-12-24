@@ -1233,10 +1233,10 @@ mod tests {
 
         #[test]
         fn public_monospace_and_highlighted_rich_text_contracts_compose() {
-            use aimer::text::RichText;
-            use aimer::text::TextSpan;
-            use aimer::text::SpanStyle;
             use aimer::Color;
+            use aimer::text::RichText;
+            use aimer::text::SpanStyle;
+            use aimer::text::TextSpan;
             let family = FontRegistry::register(FontRegistration {
                 family: "Aimer Public Text Test Mono",
                 bytes: TEST_FONT,
@@ -4312,11 +4312,17 @@ mod widget_source_tests {
                     let mut properties = aimer::widget::InspectProperties::default();
                     element.inspect(&mut properties);
                     let expected = format!("{}:{line}", file!());
-                    let said = properties.entries().iter().find(|(name, _)| name == "source").map(|(_, place)| place);
+                    let said = properties
+                        .entries()
+                        .iter()
+                        .find(|(name, _)| name == "source")
+                        .map(|(_, place)| place);
                     let mut checked = self.0.borrow_mut();
                     checked.made += 1;
                     if said != Some(&expected) {
-                        checked.wrong.push(format!("line {line}: {} said {said:?}", stringify!($widget)));
+                        checked
+                            .wrong
+                            .push(format!("line {line}: {} said {said:?}", stringify!($widget)));
                     }
                 }};
             }
@@ -4360,7 +4366,13 @@ mod widget_source_tests {
     fn each_kind_of_widget_says_the_line_it_was_created_on() {
         let checked = std::rc::Rc::new(std::cell::RefCell::new(Checked::default()));
         let size = PhysicalSize::new(400, 300);
-        let mut app = AimerApp::start_headless_with(Made(checked.clone()), HeadlessOptions { size, scale_factor: 1.0 });
+        let mut app = AimerApp::start_headless_with(
+            Made(checked.clone()),
+            HeadlessOptions {
+                size,
+                scale_factor: 1.0,
+            },
+        );
         app.render_frame();
         let checked = checked.borrow();
         assert!(checked.made >= 25, "only {} widgets were checked", checked.made);
@@ -4370,7 +4382,13 @@ mod widget_source_tests {
     #[test]
     fn a_derived_widget_says_where_it_is_defined() {
         let size = PhysicalSize::new(400, 300);
-        let mut app = AimerApp::start_headless_with(Card, HeadlessOptions { size, scale_factor: 1.0 });
+        let mut app = AimerApp::start_headless_with(
+            Card,
+            HeadlessOptions {
+                size,
+                scale_factor: 1.0,
+            },
+        );
         app.render_frame();
         let reply = inspect::request();
         app.send_user_event(AimerNativePlatformEvent::InspectRequested);
@@ -4378,8 +4396,15 @@ mod widget_source_tests {
         let tree = reply.try_recv().expect("answered by the frame").expect("a tree");
 
         let source = |name: &str| {
-            let node = tree.nodes.iter().find(|node| node.name == name).unwrap_or_else(|| panic!("no {name}"));
-            node.properties.iter().find(|(property, _)| property == "source").map(|(_, place)| place.clone())
+            let node = tree
+                .nodes
+                .iter()
+                .find(|node| node.name == name)
+                .unwrap_or_else(|| panic!("no {name}"));
+            node.properties
+                .iter()
+                .find(|(property, _)| property == "source")
+                .map(|(_, place)| place.clone())
         };
         assert_eq!(source("Card"), Some(format!("{}:{CARD}", file!())));
         assert_eq!(source("Counter"), Some(format!("{}:{COUNTER}", file!())));
@@ -4404,10 +4429,21 @@ mod widget_source_coverage {
         ("RoutedShell", "only the router creates it"),
         ("ScrollBar", "derives Default; a scrollable creates it"),
         ("DefaultCaret", "only a text field creates it"),
+        (
+            "DateTimePanel",
+            "hands back the element of the panel it sets up, which notes the place",
+        ),
     ];
 
-    const ROOTS: &[&str] =
-        &["content", "framework", "interactions", "layout", "native", "overlay", "routing"];
+    const ROOTS: &[&str] = &[
+        "content",
+        "framework",
+        "interactions",
+        "layout",
+        "native",
+        "overlay",
+        "routing",
+    ];
 
     fn sources(directory: &Path, found: &mut Vec<PathBuf>) {
         for entry in std::fs::read_dir(directory).expect("a readable source directory") {
@@ -4452,7 +4488,9 @@ mod widget_source_coverage {
     }
 
     fn name_at(text: &str) -> &str {
-        let end = text.find(|c: char| !c.is_alphanumeric() && c != '_').unwrap_or(text.len());
+        let end = text
+            .find(|c: char| !c.is_alphanumeric() && c != '_')
+            .unwrap_or(text.len());
         &text[..end]
     }
 
@@ -4498,13 +4536,24 @@ mod widget_source_coverage {
                     .map(|(at, _)| block(&source, at));
                 let keeps = declared.is_some_and(|declared| declared.contains("created_at: CreatedAt"));
                 if !keeps || !implementation.contains("created_at") {
-                    missing.push(format!("{name} ({})", file.strip_prefix(root).unwrap_or(&file).display()));
+                    missing.push(format!(
+                        "{name} ({})",
+                        file.strip_prefix(root).unwrap_or(&file).display()
+                    ));
                 }
             }
         }
 
-        assert!(seen > 100, "the scan found only {seen} widgets, so it is not looking properly");
+        assert!(
+            seen > 100,
+            "the scan found only {seen} widgets, so it is not looking properly"
+        );
         missing.sort();
-        assert!(missing.is_empty(), "{} widgets note no place:\n{}", missing.len(), missing.join("\n"));
+        assert!(
+            missing.is_empty(),
+            "{} widgets note no place:\n{}",
+            missing.len(),
+            missing.join("\n")
+        );
     }
 }

@@ -12,9 +12,7 @@ use std::sync::Arc;
 fn canvas_commits_commands_to_its_element_local_list() {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 100.0, 80.0)).unwrap();
-    let child = tree
-        .add_child(root, Rect::new(10.0, 12.0, 40.0, 30.0))
-        .unwrap();
+    let child = tree.add_child(root, Rect::new(10.0, 12.0, 40.0, 30.0)).unwrap();
     let context = tree.context(child).unwrap();
 
     let canvas = Canvas::of(&context);
@@ -24,14 +22,8 @@ fn canvas_commits_commands_to_its_element_local_list() {
 
     let child_list = tree.draw_list_snapshot(child).unwrap();
     assert_eq!(child_list.revision, 1);
-    assert!(matches!(
-        child_list.commands[0],
-        DrawCommand::FillRect { .. }
-    ));
-    assert!(matches!(
-        child_list.commands[1],
-        DrawCommand::DrawText { .. }
-    ));
+    assert!(matches!(child_list.commands[0], DrawCommand::FillRect { .. }));
+    assert!(matches!(child_list.commands[1], DrawCommand::DrawText { .. }));
     assert_eq!(tree.draw_list_revision(root).unwrap(), 0);
 }
 
@@ -53,10 +45,7 @@ fn try_finish_reports_invalid_scopes_and_drop_commits_valid_commands() {
     let after = tree.draw_list_snapshot(root).unwrap();
     assert_eq!(after.revision, before.revision);
     assert_eq!(after.commands.len(), before.commands.len());
-    assert!(matches!(
-        after.commands.first(),
-        Some(DrawCommand::FillRect { .. })
-    ));
+    assert!(matches!(after.commands.first(), Some(DrawCommand::FillRect { .. })));
     assert!(tree.dirty_elements().contains(&root));
 
     let dropped = Canvas::of(&context);
@@ -125,10 +114,7 @@ fn canvas_records_builtin_paint_commands_and_balanced_state_scopes() {
     assert_eq!(commands.len(), 16);
     assert!(matches!(commands[0], DrawCommand::FillRect { .. }));
     assert!(matches!(commands[1], DrawCommand::DrawRichText { .. }));
-    assert!(matches!(
-        commands[2],
-        DrawCommand::DrawTextDecoration { .. }
-    ));
+    assert!(matches!(commands[2], DrawCommand::DrawTextDecoration { .. }));
     assert!(matches!(commands[3], DrawCommand::DrawImage { .. }));
     assert!(matches!(commands[4], DrawCommand::DrawShadowRect { .. }));
     assert!(matches!(commands[10], DrawCommand::DrawText { .. }));
@@ -154,10 +140,7 @@ fn canvas_records_custom_shape_and_material_commands_in_the_local_list() {
         canvas.draw_shape(&request, ShapeSize::new(32.0, 32.0)),
         ShapeDrawResult::Submitted
     );
-    canvas.draw_material(MaterialDrawRequest::new(
-        MaterialKind::Glass,
-        [0.0, 0.0, 32.0, 32.0],
-    ));
+    canvas.draw_material(MaterialDrawRequest::new(MaterialKind::Glass, [0.0, 0.0, 32.0, 32.0]));
     canvas.finish();
 
     let commands = tree.draw_list_snapshot(root).unwrap().commands;

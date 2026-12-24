@@ -15,8 +15,8 @@ mod layout_tests;
 #[cfg(test)]
 mod tests;
 
-pub use anchors::{AnchorId, Anchors};
 pub use aimer_sum_tree::Bias;
+pub use anchors::{AnchorId, Anchors};
 pub use buffer::{EditDelta, TextBuffer};
 pub use layout_index::{LayoutIndex, LayoutMetrics, Reindexed};
 pub use rope::{ByteChunks, Chunks, TextSnapshot};

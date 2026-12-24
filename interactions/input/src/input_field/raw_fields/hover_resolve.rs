@@ -87,13 +87,21 @@ impl RawTextField {
         };
         // What was told is about the text as it was.
         let revision = self.controller.revision();
-        if self.hover_shown.borrow().as_ref().is_some_and(|(_, told_of)| *told_of != revision) {
+        if self
+            .hover_shown
+            .borrow()
+            .as_ref()
+            .is_some_and(|(_, told_of)| *told_of != revision)
+        {
             self.hide_hover(false);
         }
         if !self.pending_hover.take() && self.hover_candidate.borrow().is_none() {
             return;
         }
-        let pointer = self.hover_pos.get().filter(|_| !self.hover_blocked.get() && self.mouse_held.get().is_none());
+        let pointer = self
+            .hover_pos
+            .get()
+            .filter(|_| !self.hover_blocked.get() && self.mouse_held.get().is_none());
         let found = pointer.and_then(|pos: Vec2d| {
             let x = pos.x - abs_x - pad_left + self.scroll_x_offset();
             let y = pos.y - abs_y - pad_top - base_y + if is_multiline { self.scroll_y.get() } else { 0.0 };
@@ -109,7 +117,12 @@ impl RawTextField {
             }
             return;
         };
-        if self.hover_shown.borrow().as_ref().is_some_and(|(shown, _)| *shown == name) {
+        if self
+            .hover_shown
+            .borrow()
+            .as_ref()
+            .is_some_and(|(shown, _)| *shown == name)
+        {
             self.hover_candidate.replace(None);
             return;
         }
@@ -141,7 +154,11 @@ impl RawTextField {
             width: right - left,
             height: bottom - top,
             // The box of the field, which is known whether or not it has the focus: the caret says where its text ends only once it is in it.
-            extent: self.cached_bounds.get_bounds().map(|bounds| (bounds.width, bounds.height)).or_else(|| self.caret_context.visible_extent()),
+            extent: self
+                .cached_bounds
+                .get_bounds()
+                .map(|bounds| (bounds.width, bounds.height))
+                .or_else(|| self.caret_context.visible_extent()),
         }));
     }
 }

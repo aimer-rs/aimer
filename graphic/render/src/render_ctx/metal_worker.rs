@@ -1,25 +1,23 @@
 //! Metal encoding on the worker, with layer attachment and transactions on the UI.
 use aimer_cupid::AntiAlias;
 use aimer_cupid::backend::GpuBackend;
-use aimer_cupid::backend::metal::{
-    MetalBackend, MetalDrawableSource, MetalSurface, ScheduledMetalDrawable,
-};
+use aimer_cupid::backend::metal::{MetalBackend, MetalDrawableSource, MetalSurface, ScheduledMetalDrawable};
 use aimer_cupid::frame::FramePacket;
 use aimer_cupid::renderer::RendererImpl;
 use objc2_core_foundation::CGSize;
 use objc2_metal::MTLPixelFormat;
 use objc2_quartz_core::{CAMetalLayer, CATransaction};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use winit::dpi::PhysicalSize;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use winit::dpi::PhysicalSize;
 use winit::window::Window;
 
 use super::frame_report::{self, EncodeClock};
 use super::native_ctx::BackendOutput;
 use super::present_gate::{PresentGate, PresentMode};
-use aimer_frame_stats::{FramePhase, PhaseTimer};
 use crate::raster::WorkerPresenter;
+use aimer_frame_stats::{FramePhase, PhaseTimer};
 
 const FORMAT: MTLPixelFormat = MTLPixelFormat::BGRA8Unorm_sRGB;
 
@@ -62,10 +60,7 @@ impl MetalHost {
         );
         let backend = MetalBackend::new().expect("create the system Metal device and queue");
         let layer = CAMetalLayer::new();
-        let handle = window
-            .window_handle()
-            .expect("Apple window handle")
-            .as_raw();
+        let handle = window.window_handle().expect("Apple window handle").as_raw();
         #[cfg(target_os = "macos")]
         {
             let RawWindowHandle::AppKit(handle) = handle else {
@@ -96,8 +91,8 @@ impl MetalHost {
         let direct = Arc::new(AtomicBool::new(false));
         // `AIMER_TRANSACTIONAL_PRESENT` keeps every frame on the transaction
         // path, for a device where direct presentation misbehaves.
-        let allowed = PresentGate::platform_allows_direct()
-            && std::env::var_os("AIMER_TRANSACTIONAL_PRESENT").is_none();
+        let allowed =
+            PresentGate::platform_allows_direct() && std::env::var_os("AIMER_TRANSACTIONAL_PRESENT").is_none();
         let mut host = Self {
             surface,
             window: window.clone(),
@@ -150,9 +145,7 @@ impl MetalHost {
         }
         #[cfg(target_os = "ios")]
         let view = {
-            let RawWindowHandle::UiKit(handle) =
-                self.window.window_handle().expect("UIKit window").as_raw()
-            else {
+            let RawWindowHandle::UiKit(handle) = self.window.window_handle().expect("UIKit window").as_raw() else {
                 return false;
             };
             // SAFETY: the host and this transaction only run on the main thread.
@@ -166,8 +159,7 @@ impl MetalHost {
                 || scale <= 0.0
                 || !bounds.width.is_finite()
                 || !bounds.height.is_finite()
-                || winit::dpi::LogicalSize::new(bounds.width, bounds.height).to_physical(scale)
-                    != self.size
+                || winit::dpi::LogicalSize::new(bounds.width, bounds.height).to_physical(scale) != self.size
             {
                 return false;
             }
@@ -184,9 +176,7 @@ impl MetalHost {
         #[cfg(target_os = "ios")]
         {
             self.surface.layer().setFrame(view.bounds());
-            self.surface
-                .layer()
-                .setContentsScale(view.contentScaleFactor());
+            self.surface.layer().setContentsScale(view.contentScaleFactor());
         }
         drawable.present();
         aimer_utils::frame_trace("present_called", 0.0, 0.0);
@@ -209,18 +199,13 @@ impl Drop for MetalHost {
         // The worker is stopped before this UI-owned host is removed.
         #[cfg(target_os = "macos")]
         {
-            let RawWindowHandle::AppKit(handle) =
-                self.window.window_handle().expect("AppKit window").as_raw()
-            else {
+            let RawWindowHandle::AppKit(handle) = self.window.window_handle().expect("AppKit window").as_raw() else {
                 return;
             };
             // SAFETY: the window retains this view and the host is UI-owned.
             let view = unsafe { &*handle.ns_view.as_ptr().cast::<objc2_app_kit::NSView>() };
             let owned: &objc2_quartz_core::CALayer = self.surface.layer();
-            if view
-                .layer()
-                .is_some_and(|layer| std::ptr::eq(&*layer, owned))
-            {
+            if view.layer().is_some_and(|layer| std::ptr::eq(&*layer, owned)) {
                 view.setLayer(None);
                 view.setWantsLayer(false);
             }
@@ -341,7 +326,8 @@ impl WorkerPresenter for MetalPresenter {
                 // must be the whole window regardless: redraw the complete retained
                 // plan, as a resize does.
                 let (width, height) = drawable.size();
-                self.renderer.render_packet_at_size(&self.backend, drawable.view(), packet, width, height, true);
+                self.renderer
+                    .render_packet_at_size(&self.backend, drawable.view(), packet, width, height, true);
             } else {
                 self.renderer
                     .render_packet(&self.backend, drawable.view(), packet, true);

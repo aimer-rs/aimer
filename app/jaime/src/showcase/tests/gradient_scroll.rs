@@ -60,5 +60,8 @@ fn the_gradient_page_scrolls_with_the_wheel() {
     }
     app.pump_frames(20);
     let after = card_top(&app).map_or(f32::NEG_INFINITY, |top| top);
-    assert!(after < before, "the cards move up as the page scrolls: {before} -> {after}");
+    assert!(
+        after < before,
+        "the cards move up as the page scrolls: {before} -> {after}"
+    );
 }

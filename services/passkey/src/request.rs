@@ -476,7 +476,13 @@ mod tests {
                 InvalidRequest::Challenge
             );
             assert_eq!(
-                invalid(CreateRequest { challenge: bad, ..create() }.validate()),
+                invalid(
+                    CreateRequest {
+                        challenge: bad,
+                        ..create()
+                    }
+                    .validate()
+                ),
                 InvalidRequest::Challenge
             );
         }
@@ -490,12 +496,18 @@ mod tests {
     fn users_need_a_bounded_handle_and_a_name() {
         let with = |user| CreateRequest { user, ..create() };
 
-        assert_eq!(invalid(with(User::new(Vec::new(), "a")).validate()), InvalidRequest::UserId);
+        assert_eq!(
+            invalid(with(User::new(Vec::new(), "a")).validate()),
+            InvalidRequest::UserId
+        );
         assert_eq!(
             invalid(with(User::new(vec![0; MAX_USER_ID_BYTES + 1], "a")).validate()),
             InvalidRequest::UserId
         );
-        assert_eq!(invalid(with(User::new(vec![1], "")).validate()), InvalidRequest::UserName);
+        assert_eq!(
+            invalid(with(User::new(vec![1], "")).validate()),
+            InvalidRequest::UserName
+        );
         assert_eq!(with(User::new(vec![0; MAX_USER_ID_BYTES], "a")).validate(), Ok(()));
     }
 
@@ -555,10 +567,7 @@ mod tests {
     #[test]
     fn timeouts_default_to_five_minutes_and_saturate() {
         assert_eq!(create().timeout_millis(), 300_000);
-        assert_eq!(
-            create().timeout(Duration::from_millis(1500)).timeout_millis(),
-            1500
-        );
+        assert_eq!(create().timeout(Duration::from_millis(1500)).timeout_millis(), 1500);
         assert_eq!(
             GetRequest::new("example.com", vec![1])
                 .timeout(Duration::from_secs(u64::MAX / 2))

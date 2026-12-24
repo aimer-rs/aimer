@@ -11,10 +11,13 @@
 
 use aimer::canvas::{FrameCanvas, InnerCanvas};
 use aimer::style::LayoutSpacing;
+use aimer::text::Text;
 use aimer::widget::base::WindowHandle;
 use aimer::widget::layout_cache::probe;
-use aimer::{AnyWidget, BoxAlignment, BuildContext, Color, Column, Container, Expanded, LayoutElement, ResolvedSize, Vec2d, Widget};
-use aimer::text::Text;
+use aimer::{
+    AnyWidget, BoxAlignment, BuildContext, Color, Column, Container, Expanded, LayoutElement, ResolvedSize, Vec2d,
+    Widget,
+};
 use aimer::{ScrollAxis, Scrollable};
 use aimer_attribute::BoxConstraint;
 use aimer_time::Instant;
@@ -33,10 +36,7 @@ fn context<'a>(canvas: FrameCanvas<'a>, runtime: &tokio::runtime::Runtime) -> Bu
         1.0,
         Vec2d::default(),
         Vec2d::default(),
-        WindowHandle::headless(
-            winit::dpi::PhysicalSize::new(VIEWPORT_W as u32, VIEWPORT_H as u32),
-            1.0,
-        ),
+        WindowHandle::headless(winit::dpi::PhysicalSize::new(VIEWPORT_W as u32, VIEWPORT_H as u32), 1.0),
         runtime.handle().clone(),
     );
     ctx.box_constraint = BoxConstraint {
@@ -155,9 +155,7 @@ fn deep_column(depth: usize) -> AnyWidget {
 fn deep_expanded(depth: usize) -> AnyWidget {
     let mut widget = leaf();
     for _ in 0..depth {
-        widget = Column::new()
-            .children(vec![Expanded::new().box_child(widget)])
-            .boxed();
+        widget = Column::new().children(vec![Expanded::new().box_child(widget)]).boxed();
     }
     widget
 }
@@ -194,12 +192,7 @@ struct Row {
     warm_update_us: f64,
 }
 
-fn run(
-    runtime: &tokio::runtime::Runtime,
-    label: impl Into<String>,
-    nodes: usize,
-    make: &dyn Fn() -> AnyWidget,
-) -> Row {
+fn run(runtime: &tokio::runtime::Runtime, label: impl Into<String>, nodes: usize, make: &dyn Fn() -> AnyWidget) -> Row {
     let inner = InnerCanvas::new();
     let canvas = FrameCanvas::new(&inner);
     let context = context(canvas, runtime);
@@ -309,13 +302,17 @@ fn cold_layout_profile() {
                 rows.push(run(&runtime, format!("column of {n} rows"), n * 3, &|| wide_column(n)));
             }
             for n in [1_000, 5_000] {
-                rows.push(run(&runtime, format!("scrollable of {n} rows"), n * 3, &|| wide_scroll(n)));
+                rows.push(run(&runtime, format!("scrollable of {n} rows"), n * 3, &|| {
+                    wide_scroll(n)
+                }));
             }
             for n in [1_000, 5_000, 50_000] {
                 rows.push(run(&runtime, format!("list est. {n} rows"), n * 3, &|| wide_list(n)));
             }
             for n in [1_000, 5_000, 50_000] {
-                rows.push(run(&runtime, format!("list declared {n} rows"), n * 3, &|| wide_list_declared(n)));
+                rows.push(run(&runtime, format!("list declared {n} rows"), n * 3, &|| {
+                    wide_list_declared(n)
+                }));
             }
             print(&rows);
 
@@ -353,9 +350,12 @@ fn cold_layout_profile() {
             for (d, f) in [(3, 8), (4, 6), (5, 4), (6, 4)] {
                 let leaves = f_pow(f, d);
                 let columns = (f_pow(f, d) - 1) / (f - 1);
-                rows.push(run(&runtime, format!("balanced d{d} f{f}"), leaves * 3 + columns, &|| {
-                    balanced(d, f)
-                }));
+                rows.push(run(
+                    &runtime,
+                    format!("balanced d{d} f{f}"),
+                    leaves * 3 + columns,
+                    &|| balanced(d, f),
+                ));
             }
             print(&rows);
         })
@@ -373,8 +373,14 @@ fn f_pow(base: usize, exp: usize) -> usize {
 #[test]
 #[ignore = "profile target: run it under a sampler"]
 fn cold_first_update_loop() {
-    let rows: usize = std::env::var("COLD_ROWS").ok().and_then(|v| v.parse().ok()).unwrap_or(5_000);
-    let iters: usize = std::env::var("COLD_ITERS").ok().and_then(|v| v.parse().ok()).unwrap_or(400);
+    let rows: usize = std::env::var("COLD_ROWS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(5_000);
+    let iters: usize = std::env::var("COLD_ITERS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(400);
     std::thread::Builder::new()
         .stack_size(512 * 1024 * 1024)
         .spawn(move || {
@@ -391,7 +397,10 @@ fn cold_first_update_loop() {
                 element.update(&context);
                 inner.take_draw_list();
             }
-            println!("{iters} cold updates of {rows} rows: {:?} each", start.elapsed() / iters as u32);
+            println!(
+                "{iters} cold updates of {rows} rows: {:?} each",
+                start.elapsed() / iters as u32
+            );
         })
         .expect("spawn")
         .join()

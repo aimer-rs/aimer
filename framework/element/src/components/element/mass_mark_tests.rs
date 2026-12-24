@@ -28,7 +28,10 @@ fn a_source_marked_while_the_index_is_unusable_is_registered_by_the_pass_that_re
     );
 
     source.clear();
-    assert!(path.iter().all(|id| !dirty_path_contains(*id)), "clearing leaves a path behind");
+    assert!(
+        path.iter().all(|id| !dirty_path_contains(*id)),
+        "clearing leaves a path behind"
+    );
 }
 
 #[test]

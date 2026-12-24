@@ -8,20 +8,16 @@ use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_events::element::{ElementEvent, KeyAction, NamedKey};
 use aimer_events::pointer::PointerButton;
-use aimer_modal::{
-    Anchor, AnchorHandle, Floating, FloatingAlign, FloatingSide, ModalHandle, OverflowPolicy,
-};
+use aimer_modal::{Anchor, AnchorHandle, Floating, FloatingAlign, FloatingSide, ModalHandle, OverflowPolicy};
 use aimer_style::ThemeTokens;
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventResult, FocusNode, LayoutElement, Rebuildable,
-    State, StateView, StateUpdater, StatefulElement, VisitorElement, Widget,
+    AnyElement, Drawable, Element, EventElement, EventResult, FocusNode, LayoutElement, Rebuildable, State,
+    StateUpdater, StateView, StatefulElement, VisitorElement, Widget,
 };
 
-use super::{
-    ColorPanel, ColorPicker, ColorPickerSemantics, ColorSelectionCallback, Hsva, PickerOutcome,
-};
+use super::{ColorPanel, ColorPicker, ColorPickerSemantics, ColorSelectionCallback, Hsva, PickerOutcome};
 use super::{paint, theme};
 use crate::{CancelReason, ColorNotation, PICKER_FIELD_HEIGHT};
 
@@ -53,10 +49,7 @@ impl ColorPickerView {
     pub fn new() -> Self {
         Self {
             created_at: CreatedAt::here(),
-            picker: ColorPicker::new(
-                Hsva::try_new(0, 0, 0, 100).expect("default color is valid"),
-                true,
-            ),
+            picker: ColorPicker::new(Hsva::try_new(0, 0, 0, 100).expect("default color is valid"), true),
             width: 280.0,
             on_selection: None,
         }
@@ -157,12 +150,8 @@ impl State<ColorPickerView> for ColorPickerViewState {
             anchor: AnchorHandle::new(),
             popup: RefCell::new(None),
         });
-        ColorPickerViewState {
-            model: widget,
-            runtime,
-        }
+        ColorPickerViewState { model: widget, runtime }
     }
-
 
     fn adopt_config_from(&mut self, new: Self) {
         if self.model.picker != new.model.picker {
@@ -260,11 +249,7 @@ impl RawColorPicker {
                 .on_submit(move || submitted.confirm(on_submit.as_ref()))
                 .on_close(move || {
                     // The panel is told of more than its going, such as that a press was taken from it.
-                    let gone = closed
-                        .popup
-                        .borrow()
-                        .as_ref()
-                        .is_some_and(|popup| !popup.is_showing());
+                    let gone = closed.popup.borrow().as_ref().is_some_and(|popup| !popup.is_showing());
                     if gone {
                         closed.confirm(on_close.as_ref());
                     }
@@ -278,10 +263,7 @@ impl RawColorPicker {
             .gap(4.0)
             .overflow(OverflowPolicy::Flip)
             .on_escape(move || {
-                let _ = cancelled
-                    .picker
-                    .borrow_mut()
-                    .cancel(CancelReason::Escape);
+                let _ = cancelled.picker.borrow_mut().cancel(CancelReason::Escape);
                 cancelled.request_rebuild();
             })
             .child(panel)
@@ -311,8 +293,7 @@ impl EventElement for RawColorPicker {
     fn on_event(&self, event: &ElementEvent) -> EventResult {
         match event {
             ElementEvent::PointerDown(pointer)
-                if pointer.button == PointerButton::Primary
-                    && self.hit_test(pointer.pos.x, pointer.pos.y) =>
+                if pointer.button == PointerButton::Primary && self.hit_test(pointer.pos.x, pointer.pos.y) =>
             {
                 self.runtime.focused.set(true);
                 self.open()
@@ -341,12 +322,10 @@ impl LayoutElement for RawColorPicker {
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        let requested = Size::new(self.width, PICKER_FIELD_HEIGHT).resolve(
-            &ResolvedSize {
-                width: ctx.box_constraint.max_width,
-                height: ctx.box_constraint.max_height,
-            },
-        );
+        let requested = Size::new(self.width, PICKER_FIELD_HEIGHT).resolve(&ResolvedSize {
+            width: ctx.box_constraint.max_width,
+            height: ctx.box_constraint.max_height,
+        });
         ResolvedSize {
             width: requested
                 .width
@@ -390,9 +369,7 @@ impl Drawable for RawColorPicker {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("RawColorPicker")
     }
 

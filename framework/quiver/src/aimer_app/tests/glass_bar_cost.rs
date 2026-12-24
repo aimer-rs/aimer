@@ -49,7 +49,6 @@ impl State<Scene> for SceneState {
         }
     }
 
-
     fn adopt_config_from(&mut self, _new: Self) {}
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
@@ -58,36 +57,27 @@ impl State<Scene> for SceneState {
         let glass = this.glass;
         let rows: Vec<aimer_widget::AnyWidget> = (0..this.rows).map(|_| deep_row()).collect();
         aimer_space::Stack::new().children(vec![
-            aimer_space::Positioned::new().layer(3).top(0).box_child(
-                aimer_animation::ImplicitAnimatedBuilder::new(
+            aimer_space::Positioned::new()
+                .layer(3)
+                .top(0)
+                .box_child(aimer_animation::ImplicitAnimatedBuilder::new(
                     opacity,
                     Duration::from_millis(220),
                     aimer_animation::curves::EASE_IN_OUT,
                     move |_opacity| {
                         if glass {
                             Glass::new()
-                                .child(
-                                    SizedBox::new()
-                                        .width(Dimension::Px(200.0))
-                                        .height(Dimension::Px(30.0)),
-                                )
+                                .child(SizedBox::new().width(Dimension::Px(200.0)).height(Dimension::Px(30.0)))
                                 .boxed()
                         } else {
                             aimer_container::Container::new()
                                 .color(Color::Rgb(60, 40, 40))
-                                .child(
-                                    SizedBox::new()
-                                        .width(Dimension::Px(200.0))
-                                        .height(Dimension::Px(30.0)),
-                                )
+                                .child(SizedBox::new().width(Dimension::Px(200.0)).height(Dimension::Px(30.0)))
                                 .boxed()
                         }
                     },
-                ),
-            ),
-            Scrollable::new()
-                .child(Column::new().children(rows))
-                .boxed(),
+                )),
+            Scrollable::new().child(Column::new().children(rows)).boxed(),
         ])
     }
 }
@@ -133,22 +123,14 @@ fn fade_frames(rows: usize, glass: bool) -> (Vec<u64>, u64) {
 
 #[test]
 fn a_fading_bar_does_not_walk_the_page_under_it() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     for glass in [false, true] {
         let (few, _) = fade_frames(20, glass);
         let (many, _) = fade_frames(200, glass);
         // The first frames of an animation legitimately index the tree. After
         // that a frame descends the path to the animation and nothing else, so
         // a page ten times as long costs the same.
-        let settled = |frames: &[u64]| {
-            frames[6..frames.len() - 3]
-                .iter()
-                .copied()
-                .max()
-                .unwrap_or(0)
-        };
+        let settled = |frames: &[u64]| frames[6..frames.len() - 3].iter().copied().max().unwrap_or(0);
         assert!(
             settled(&many) <= settled(&few) + 4,
             "glass={glass}: a frame of the fade descended {} elements over 200 rows and {} over 20; per frame: {many:?} / {few:?}",

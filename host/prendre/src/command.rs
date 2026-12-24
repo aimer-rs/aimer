@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
-use crate::model::{KeyAction, Modifiers, NamedKey, PointerButton, PressureStage, ScrollDeltaKind, TouchPhase, WindowAction, WindowEdge};
+use crate::model::{
+    KeyAction, Modifiers, NamedKey, PointerButton, PressureStage, ScrollDeltaKind, TouchPhase, WindowAction, WindowEdge,
+};
 
 /// An editing shortcut the application menu offers, delivered without a menu.
 ///
@@ -97,18 +99,34 @@ pub enum Command {
     /// The mouse moved to `(x, y)` while `modifiers` were held.
     PointerMove { x: f32, y: f32, modifiers: Modifiers },
     /// `button` went down at `(x, y)` while `modifiers` were held.
-    PointerDown { x: f32, y: f32, button: PointerButton, modifiers: Modifiers },
+    PointerDown {
+        x: f32,
+        y: f32,
+        button: PointerButton,
+        modifiers: Modifiers,
+    },
     /// `button` came up at `(x, y)` while `modifiers` were held.
-    PointerUp { x: f32, y: f32, button: PointerButton, modifiers: Modifiers },
+    PointerUp {
+        x: f32,
+        y: f32,
+        button: PointerButton,
+        modifiers: Modifiers,
+    },
     /// `button` went down where the injected mouse is now, while `modifiers` were
     /// held. The server fills in the position — the end of a glide in progress,
     /// waited for, or wherever the last injected mouse event left it — and
     /// replies with an error if the mouse has not been placed yet. Handed to
     /// [`Command::deliver`] directly, which has no mouse to ask, it does nothing.
-    PointerDownHere { button: PointerButton, modifiers: Modifiers },
+    PointerDownHere {
+        button: PointerButton,
+        modifiers: Modifiers,
+    },
     /// `button` came up where the injected mouse is now; see
     /// [`Command::PointerDownHere`].
-    PointerUpHere { button: PointerButton, modifiers: Modifiers },
+    PointerUpHere {
+        button: PointerButton,
+        modifiers: Modifiers,
+    },
     /// The mouse left the window.
     PointerLeave,
     /// The mouse glides to `(x, y)` instead of appearing there, and the command
@@ -124,7 +142,12 @@ pub enum Command {
     /// because nothing has been injected yet, it is a single move. Handed to
     /// [`Command::deliver`] directly, which has no time to spend, it is that
     /// single move too.
-    PointerGlide { x: f32, y: f32, millis: Option<u32>, modifiers: Modifiers },
+    PointerGlide {
+        x: f32,
+        y: f32,
+        millis: Option<u32>,
+        modifiers: Modifiers,
+    },
     /// Scrolls by `(dx, dy)` pixels the way a trackpad does, smoothly, at the
     /// mouse's current position, and replies when the swipe is over.
     ///
@@ -137,7 +160,13 @@ pub enum Command {
     /// from 1 to [`MAX_STEP_MILLIS`]; without it, 12. A negative `dy` scrolls down: the content moves up. Handed to
     /// [`Command::deliver`] directly, which has no time to spend, it is one pixel
     /// scroll of the whole distance.
-    TrackpadScroll { dx: f32, dy: f32, millis: Option<u32>, every: Option<u32>, modifiers: Modifiers },
+    TrackpadScroll {
+        dx: f32,
+        dy: f32,
+        millis: Option<u32>,
+        every: Option<u32>,
+        modifiers: Modifiers,
+    },
     /// Drags an edge or a corner of the window by `(dx, dy)` logical pixels,
     /// smoothly, as a person resizes it, and replies when the drag is over.
     ///
@@ -153,7 +182,12 @@ pub enum Command {
     /// resized, and the platform may refuse, for a window that is maximized or
     /// fixed in size. Handed to [`Command::deliver`] directly, which has no time
     /// to spend, it is the whole distance at once.
-    ResizeWindow { edge: WindowEdge, dx: f32, dy: f32, millis: Option<u32> },
+    ResizeWindow {
+        edge: WindowEdge,
+        dx: f32,
+        dy: f32,
+        millis: Option<u32>,
+    },
     /// One step of a window edge drag, at a distance from where the edge was
     /// grabbed: what [`Command::ResizeWindow`] is made of, as `move` is to `glide`.
     ///
@@ -164,7 +198,12 @@ pub enum Command {
     /// A step with no grab before it grabs first, so a lone `Ended` is a whole
     /// drag at once. `Cancelled` is read as `Ended`: a window that was resized
     /// stays resized.
-    ResizeStep { edge: WindowEdge, dx: f32, dy: f32, phase: TouchPhase },
+    ResizeStep {
+        edge: WindowEdge,
+        dx: f32,
+        dy: f32,
+        phase: TouchPhase,
+    },
     /// Maximizes, minimizes or brings back the window, as its title-bar buttons do.
     ///
     /// The window input goes to is the one changed. Only a desktop window has
@@ -229,16 +268,37 @@ pub enum Command {
     TouchCancel,
     /// A pinch anchored at `(x, y)` that changed the scale by `delta`, as a
     /// fraction: `0.1` grows the content by 10 %.
-    Pinch { x: f32, y: f32, delta: f32, phase: TouchPhase },
+    Pinch {
+        x: f32,
+        y: f32,
+        delta: f32,
+        phase: TouchPhase,
+    },
     /// A rotation anchored at `(x, y)` by `delta` radians, clockwise positive.
-    Rotate { x: f32, y: f32, delta: f32, phase: TouchPhase },
+    Rotate {
+        x: f32,
+        y: f32,
+        delta: f32,
+        phase: TouchPhase,
+    },
     /// A multi-finger pan anchored at `(x, y)` that moved by `(dx, dy)`.
-    Pan { x: f32, y: f32, dx: f32, dy: f32, phase: TouchPhase },
+    Pan {
+        x: f32,
+        y: f32,
+        dx: f32,
+        dy: f32,
+        phase: TouchPhase,
+    },
     /// A trackpad smart zoom (two-finger double tap) at `(x, y)`.
     SmartZoom { x: f32, y: f32 },
     /// The pressure of a press on a Force Touch trackpad at `(x, y)`: how hard, from `0` to `1`, and what stage of the press
     /// that is. A force click is a press that reaches [`PressureStage::Force`].
-    Pressure { x: f32, y: f32, pressure: f32, stage: PressureStage },
+    Pressure {
+        x: f32,
+        y: f32,
+        pressure: f32,
+        stage: PressureStage,
+    },
     /// A named key changed state.
     Key {
         key: NamedKey,
@@ -250,7 +310,10 @@ pub enum Command {
     /// Text an input method is still composing; empty text ends the composition.
     ///
     /// `cursor` is the byte range of the active segment inside `text`.
-    Preedit { text: String, cursor: Option<(usize, usize)> },
+    Preedit {
+        text: String,
+        cursor: Option<(usize, usize)>,
+    },
     /// The soft keyboard's backspace, which reaches the focused field without
     /// being a key event.
     SoftBackspace,

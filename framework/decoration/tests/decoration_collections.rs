@@ -9,11 +9,13 @@ use aimer_color::prelude::Color;
 use aimer_cupid::draw_cmd::{DrawCommand, Rect, RenderTree};
 use aimer_cupid::material::MaterialRequest;
 use aimer_decoration::{
-    AnyDecor, BorderRadius, BoxShadow, DecorationBox, Decoration, LightEdge, Magnification,
-    MultiDecorationBox,
+    AnyDecor, BorderRadius, BoxShadow, Decoration, DecorationBox, LightEdge, Magnification, MultiDecorationBox,
 };
 
-const SIZE: ResolvedSize = ResolvedSize { width: 80.0, height: 40.0 };
+const SIZE: ResolvedSize = ResolvedSize {
+    width: 80.0,
+    height: 40.0,
+};
 
 fn record(paint: impl FnOnce(&Canvas)) -> Vec<DrawCommand> {
     let tree = RenderTree::new();
@@ -66,17 +68,27 @@ impl Decoration for Layer {
         self.paint(canvas, origin, size, scale);
         canvas.add_background_color(self.background);
     }
-    fn paint_with_background(
-        &self, _: &Canvas, _: Vec2d, _: ResolvedSize, _: f32, _: Option<Color>,
-    ) {
+    fn paint_with_background(&self, _: &Canvas, _: Vec2d, _: ResolvedSize, _: f32, _: Option<Color>) {
         self.calls.set(self.calls.get() | 4);
     }
-    fn paint_outsets(&self, _: ResolvedSize, _: f32) -> [f32; 4] { self.outsets }
-    fn content_insets(&self, _: ResolvedSize, _: f32) -> [f32; 4] { self.insets }
-    fn child_clip_radius(&self, _: ResolvedSize, _: f32) -> Option<[f32; 4]> { self.clip }
-    fn background_color(&self) -> Option<Color> { self.background }
-    fn is_empty(&self) -> bool { self.empty }
-    fn revision(&self) -> u64 { self.revision.get() }
+    fn paint_outsets(&self, _: ResolvedSize, _: f32) -> [f32; 4] {
+        self.outsets
+    }
+    fn content_insets(&self, _: ResolvedSize, _: f32) -> [f32; 4] {
+        self.insets
+    }
+    fn child_clip_radius(&self, _: ResolvedSize, _: f32) -> Option<[f32; 4]> {
+        self.clip
+    }
+    fn background_color(&self) -> Option<Color> {
+        self.background
+    }
+    fn is_empty(&self) -> bool {
+        self.empty
+    }
+    fn revision(&self) -> u64 {
+        self.revision.get()
+    }
 }
 
 #[test]
@@ -101,7 +113,11 @@ fn a_stack_propagates_each_layers_background_exactly_once() {
     // preceding layer's background reached it.
     let light = vec![Color::Rgb(250, 250, 250).notype(), LightEdge::new().notype()];
     let commands = record(|c| light.paint_layer(c, Vec2d::default(), SIZE, 1.0));
-    assert_eq!(material(&commands).border_color[..3], [0.0; 3], "dark rim on a light surface");
+    assert_eq!(
+        material(&commands).border_color[..3],
+        [0.0; 3],
+        "dark rim on a light surface"
+    );
     assert_eq!(
         light.background_color(),
         Some(Color::Rgb(250, 250, 250)),
@@ -115,8 +131,14 @@ fn a_stack_propagates_each_layers_background_exactly_once() {
 #[test]
 fn a_stack_unions_outsets_and_ignores_nonfinite_values() {
     let layers = vec![
-        Layer { outsets: [1.0, 5.0, 2.0, 0.0], ..Layer::default() },
-        Layer { outsets: [4.0, 1.0, f32::NAN, f32::INFINITY], ..Layer::default() },
+        Layer {
+            outsets: [1.0, 5.0, 2.0, 0.0],
+            ..Layer::default()
+        },
+        Layer {
+            outsets: [4.0, 1.0, f32::NAN, f32::INFINITY],
+            ..Layer::default()
+        },
     ];
     assert_eq!(layers.paint_outsets(SIZE, 1.0), [4.0, 5.0, 2.0, 0.0]);
     assert_eq!(Vec::<Layer>::new().paint_outsets(SIZE, 1.0), [0.0; 4]);
@@ -127,8 +149,16 @@ fn a_stack_unions_outsets_and_ignores_nonfinite_values() {
 #[test]
 fn a_stack_reserves_the_largest_inset_and_clips_to_the_tightest_radius() {
     let layers = vec![
-        Layer { insets: [1.0, 5.0, 2.0, 0.0], clip: Some([4.0, 0.0, 2.0, 1.0]), ..Layer::default() },
-        Layer { insets: [3.0, 1.0, f32::NAN, 6.0], clip: Some([1.0, 8.0, 0.0, 1.0]), ..Layer::default() },
+        Layer {
+            insets: [1.0, 5.0, 2.0, 0.0],
+            clip: Some([4.0, 0.0, 2.0, 1.0]),
+            ..Layer::default()
+        },
+        Layer {
+            insets: [3.0, 1.0, f32::NAN, 6.0],
+            clip: Some([1.0, 8.0, 0.0, 1.0]),
+            ..Layer::default()
+        },
         Layer::default(),
     ];
     assert_eq!(layers.content_insets(SIZE, 1.0), [3.0, 5.0, 2.0, 6.0]);
@@ -145,7 +175,10 @@ fn a_stack_reserves_the_largest_inset_and_clips_to_the_tightest_radius() {
 fn a_stack_is_empty_only_when_every_layer_is() {
     // `Vec::is_empty` and `<[T]>::is_empty` are inherent length checks, so name the trait.
     assert!(Decoration::is_empty(&Vec::<AnyDecor>::new()));
-    let empty = || Layer { empty: true, ..Layer::default() };
+    let empty = || Layer {
+        empty: true,
+        ..Layer::default()
+    };
     assert!(Decoration::is_empty(&vec![empty(), empty()]));
     assert!(Decoration::is_empty(&[empty(), empty()][..]));
     assert!(!Decoration::is_empty(&[empty(), Layer::default()]));
@@ -157,8 +190,14 @@ fn a_stack_revision_tracks_every_layer_by_position() {
     let a = Rc::new(Cell::new(1));
     let b = Rc::new(Cell::new(2));
     let layers = vec![
-        Layer { revision: a.clone(), ..Layer::default() },
-        Layer { revision: b.clone(), ..Layer::default() },
+        Layer {
+            revision: a.clone(),
+            ..Layer::default()
+        },
+        Layer {
+            revision: b.clone(),
+            ..Layer::default()
+        },
     ];
     let first = layers.revision();
     assert_eq!(layers.revision(), first, "unchanged layers keep their revision");
@@ -184,7 +223,10 @@ fn a_container_fallback_background_goes_behind_the_first_layer_only() {
     let calls: Vec<_> = (0..3).map(|_| Rc::new(Cell::new(0))).collect();
     let layers: Vec<_> = calls
         .iter()
-        .map(|calls| Layer { calls: calls.clone(), ..Layer::default() })
+        .map(|calls| Layer {
+            calls: calls.clone(),
+            ..Layer::default()
+        })
         .collect();
     record(|c| layers.paint_with_background(c, Vec2d::default(), SIZE, 1.0, Some(Color::RED)));
     assert_eq!(calls.iter().map(|c| c.get()).collect::<Vec<_>>(), [4, 3, 3]);
@@ -194,15 +236,15 @@ fn a_container_fallback_background_goes_behind_the_first_layer_only() {
     record(|c| layers.paint_with_background(c, Vec2d::default(), SIZE, 1.0, None));
     assert_eq!(calls.iter().map(|c| c.get()).collect::<Vec<_>>(), [3, 3, 3]);
     // A stack that supplies its own background has no use for the fallback.
-    let opaque = vec![Layer { background: Some(Color::BLUE), ..Layer::default() }];
-    let commands = record(|c| {
-        opaque.paint_with_background(c, Vec2d::default(), SIZE, 1.0, Some(Color::RED))
-    });
+    let opaque = vec![Layer {
+        background: Some(Color::BLUE),
+        ..Layer::default()
+    }];
+    let commands = record(|c| opaque.paint_with_background(c, Vec2d::default(), SIZE, 1.0, Some(Color::RED)));
     assert!(fill_reds(&commands).is_empty());
     // With no layers the fallback still fills the box.
     let commands = record(|c| {
-        Vec::<AnyDecor>::new()
-            .paint_with_background(c, Vec2d::default(), SIZE, 1.0, Some(Color::Rgb(5, 0, 0)))
+        Vec::<AnyDecor>::new().paint_with_background(c, Vec2d::default(), SIZE, 1.0, Some(Color::Rgb(5, 0, 0)))
     });
     assert_eq!(fill_reds(&commands), [5]);
 }

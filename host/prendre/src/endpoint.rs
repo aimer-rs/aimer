@@ -61,7 +61,10 @@ impl Endpoint {
     /// the one that leads to it, such as a phone's tunnel address.
     #[inline]
     pub fn with_ip(&self, ip: IpAddr) -> Self {
-        Self { addr: SocketAddr::new(ip, self.addr.port()), token: self.token.clone() }
+        Self {
+            addr: SocketAddr::new(ip, self.addr.port()),
+            token: self.token.clone(),
+        }
     }
 
     /// The log line a server writes when it starts listening.

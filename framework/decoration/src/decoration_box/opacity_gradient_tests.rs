@@ -36,12 +36,7 @@ fn an_opacity_gradient_records_a_ramp_of_black_alpha_stops() {
 
 #[test]
 fn opacities_round_to_the_nearest_alpha_and_clamp_to_the_unit_range() {
-    let request = request(
-        OpacityGradient::linear()
-            .stop(0.0, 0.5)
-            .stop(0.5, 2.0)
-            .stop(1.0, -1.0),
-    );
+    let request = request(OpacityGradient::linear().stop(0.0, 0.5).stop(0.5, 2.0).stop(1.0, -1.0));
     assert_eq!(request.gradient.colors[..3], [black(128), black(255), black(0)]);
 }
 
@@ -62,11 +57,7 @@ fn nonfinite_stops_and_a_ninth_stop_are_ignored() {
 
 #[test]
 fn opacities_spread_evenly_and_replace_the_stops() {
-    let request = request(
-        OpacityGradient::linear()
-            .stop(0.3, 1.0)
-            .opacities([0.0, 1.0, 0.0]),
-    );
+    let request = request(OpacityGradient::linear().stop(0.3, 1.0).opacities([0.0, 1.0, 0.0]));
     assert_eq!(request.gradient.stop_count, 3);
     assert_eq!(request.gradient.offsets[..3], [0.0, 0.5, 1.0]);
     assert_eq!(request.gradient.colors[..3], [black(0), black(255), black(0)]);
@@ -88,8 +79,12 @@ fn shapes_and_geometry_match_the_color_gradient() {
         geometry(stacked(&[&colored(Gradient::radial().center(0.2, 0.8).radius(0.5))])),
     );
     assert_eq!(
-        geometry(request(faded(OpacityGradient::conic().from_angle(90.0).center(0.0, 1.0)))),
-        geometry(stacked(&[&colored(Gradient::conic().from_angle(90.0).center(0.0, 1.0))])),
+        geometry(request(faded(
+            OpacityGradient::conic().from_angle(90.0).center(0.0, 1.0)
+        ))),
+        geometry(stacked(&[&colored(
+            Gradient::conic().from_angle(90.0).center(0.0, 1.0)
+        )])),
     );
 }
 
@@ -184,7 +179,10 @@ async fn an_opacity_mask_box_keeps_its_childs_layout_and_events() {
         .decoration(OpacityGradient::linear().opacities([1.0, 0.0]))
         .child(SizedBox::new().width(24.0).height(12.0))
         .to_element(&ctx);
-    let expected = ResolvedSize { width: 24.0, height: 12.0 };
+    let expected = ResolvedSize {
+        width: 24.0,
+        height: 12.0,
+    };
     assert_eq!(sized.computed_size(&ctx), expected);
     sized.visit_children(&mut |child| assert_eq!(child.computed_size(&ctx), expected));
 }

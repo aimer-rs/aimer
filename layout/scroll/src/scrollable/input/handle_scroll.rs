@@ -4,8 +4,8 @@ use aimer_events::element::{ElementEvent, KeyAction, TouchPhase};
 use aimer_events::pointer::PointerSource;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    Element, EventDispatchContext, EventElement, EventResult, EventTreeRole, LayoutElement,
-    PointerKey, VisitorElement, is_pointer_claimed,
+    Element, EventDispatchContext, EventElement, EventResult, EventTreeRole, LayoutElement, PointerKey, VisitorElement,
+    is_pointer_claimed,
 };
 
 use crate::ScrollAxis;
@@ -45,19 +45,12 @@ pub(super) fn owns_pointer(active_pointer: Option<u64>, pointer: u64) -> bool {
     active_pointer == Some(pointer)
 }
 
-fn pending_content_drag_wins(
-    axis: ScrollAxis,
-    start: Vec2d,
-    current: Vec2d,
-    threshold: f32,
-) -> bool {
+fn pending_content_drag_wins(axis: ScrollAxis, start: Vec2d, current: Vec2d, threshold: f32) -> bool {
     let dx = current.x - start.x;
     let dy = current.y - start.y;
     match axis {
         ScrollAxis::Vertical => dy.abs() > threshold && dy.abs() > dx.abs() * AXIS_DOMINANCE_RATIO,
-        ScrollAxis::Horizontal => {
-            dx.abs() > threshold && dx.abs() > dy.abs() * AXIS_DOMINANCE_RATIO
-        }
+        ScrollAxis::Horizontal => dx.abs() > threshold && dx.abs() > dy.abs() * AXIS_DOMINANCE_RATIO,
         // Either direction is a scroll, so travelling far enough in any
         // direction is the start of one.
         ScrollAxis::Both => dx.abs() > threshold || dy.abs() > threshold,
@@ -83,11 +76,7 @@ pub(super) fn content_drag_allowed(pointer: PointerKey) -> bool {
     pointer.source == PointerSource::Touch && !is_pointer_claimed(pointer)
 }
 
-pub(super) fn pointer_drag_delta(
-    last: Vec2d,
-    current: Vec2d,
-    content_drag_just_won: bool,
-) -> Vec2d {
+pub(super) fn pointer_drag_delta(last: Vec2d, current: Vec2d, content_drag_just_won: bool) -> Vec2d {
     if content_drag_just_won {
         return Vec2d::default();
     }
@@ -131,9 +120,9 @@ fn child_dispatch_position(event: &ElementEvent, cursor: Vec2d) -> Vec2d {
 
 fn event_pointer_key(event: &ElementEvent) -> Option<PointerKey> {
     match event {
-        ElementEvent::PointerDown(pointer)
-        | ElementEvent::PointerUp(pointer)
-        | ElementEvent::PointerMove(pointer) => Some(PointerKey::new(pointer.source, pointer.id)),
+        ElementEvent::PointerDown(pointer) | ElementEvent::PointerUp(pointer) | ElementEvent::PointerMove(pointer) => {
+            Some(PointerKey::new(pointer.source, pointer.id))
+        }
         ElementEvent::PointerExited(source, id) => Some(PointerKey::new(*source, *id)),
         _ => None,
     }
@@ -149,8 +138,7 @@ pub(super) fn dispatch_child_event<E: Element>(
     event: &ElementEvent,
 ) -> EventResult {
     let pointer = event_pointer_key(event);
-    let was_captured =
-        pointer.is_some_and(|pointer| scrollable.event_dispatcher.borrow().is_captured(pointer));
+    let was_captured = pointer.is_some_and(|pointer| scrollable.event_dispatcher.borrow().is_captured(pointer));
     // The child is part of the enclosing tree's focus, not a focus of its own: a
     // field inside a scroll is typed into through whoever the enclosing
     // dispatcher says owns the keyboard. See `on_event_with_context`.
@@ -159,8 +147,7 @@ pub(super) fn dispatch_child_event<E: Element>(
         dispatcher.defer_focus_to_parent();
         dispatcher.dispatch(&scrollable.child, pos, event)
     };
-    let is_captured =
-        pointer.is_some_and(|pointer| scrollable.event_dispatcher.borrow().is_captured(pointer));
+    let is_captured = pointer.is_some_and(|pointer| scrollable.event_dispatcher.borrow().is_captured(pointer));
     match (pointer, was_captured, is_captured) {
         (Some(pointer), false, true) => result.with_pointer_capture(pointer),
         (Some(pointer), true, false) => result.with_pointer_release(pointer),
@@ -196,16 +183,12 @@ impl<E: Element> RawScrollableContainer<E> {
     /// Returns `Some` with the result to hand back when a bar owns the event.
     fn route_to_scroll_bar(&self, event: &ElementEvent, cursor: Vec2d) -> Option<EventResult> {
         let pointer = match event {
-            ElementEvent::PointerDown(info)
-            | ElementEvent::PointerUp(info)
-            | ElementEvent::PointerMove(info)
+            ElementEvent::PointerDown(info) | ElementEvent::PointerUp(info) | ElementEvent::PointerMove(info)
                 if info.source == PointerSource::Mouse =>
             {
                 Some(PointerKey::new(info.source, info.id))
             }
-            ElementEvent::PointerExited(PointerSource::Mouse, id) => {
-                Some(PointerKey::new(PointerSource::Mouse, *id))
-            }
+            ElementEvent::PointerExited(PointerSource::Mouse, id) => Some(PointerKey::new(PointerSource::Mouse, *id)),
             ElementEvent::Cancel => None,
             _ => return None,
         };
@@ -285,12 +268,8 @@ impl<E: Element> RawScrollableContainer<E> {
             let pointer = PointerKey::new(info.source, info.id);
             if self.event_dispatcher.borrow().is_hovering(pointer) {
                 let exit = ElementEvent::PointerExited(info.source, info.id);
-                return dispatch_child_event(
-                    self,
-                    child_dispatch_position(&exit, cursor),
-                    &exit,
-                )
-                .without_capture_request();
+                return dispatch_child_event(self, child_dispatch_position(&exit, cursor), &exit)
+                    .without_capture_request();
             }
         }
         EventResult::ignored()
@@ -300,12 +279,7 @@ impl<E: Element> RawScrollableContainer<E> {
     /// press has become a content drag.
     ///
     /// Returns what the child did, and whether the pending drag won.
-    fn dispatch_pending(
-        &self,
-        event: &ElementEvent,
-        pos: Vec2d,
-        mode_before: DragMode,
-    ) -> (EventResult, bool) {
+    fn dispatch_pending(&self, event: &ElementEvent, pos: Vec2d, mode_before: DragMode) -> (EventResult, bool) {
         let mut pending_content_drag_won = false;
         let mut child_result = EventResult::ignored();
         if mode_before == DragMode::None || mode_before == DragMode::Pending {
@@ -321,12 +295,7 @@ impl<E: Element> RawScrollableContainer<E> {
                     .is_none_or(|active| active == pointer.id)
             {
                 pending_content_drag_won = self.ctrl.last_pointer_pos.get().is_some_and(|start| {
-                    pending_content_drag_wins(
-                        self.ctrl.axis,
-                        start,
-                        pointer.pos,
-                        drag_start_threshold(),
-                    )
+                    pending_content_drag_wins(self.ctrl.axis, start, pointer.pos, drag_start_threshold())
                 });
                 if pending_content_drag_won {
                     let pointer_key = PointerKey::new(pointer.source, pointer.id);
@@ -365,8 +334,11 @@ impl<E: Element> RawScrollableContainer<E> {
         // that would make the ancestor scroll at the same time. A
         // passive opaque wrapper can also consume Scroll to occlude a
         // lower stack layer, but it must not hide this ancestor when
-        // no descendant actually moved.
-        if child_result.is_consumed() && child_result.needs_redraw() {
+        // no descendant actually moved. One that did says so: the redraw it
+        // asked for does not come back through a retained child.
+        if aimer_events::pointer::take_scroll_used() || (child_result.is_consumed() && child_result.needs_redraw()) {
+            // For whoever stands in front of this one, as if it had moved.
+            aimer_events::pointer::note_scroll_used();
             return Flow::Return(child_result);
         }
         // The frame that ends a gesture is let through even when it carries
@@ -409,11 +381,7 @@ impl<E: Element> EventElement for RawScrollableContainer<E> {
 
     /// Hands the focus target a press found inside the content to the enclosing
     /// dispatcher, which is the one text and key events are delivered through.
-    fn on_event_with_context(
-        &self,
-        event: &ElementEvent,
-        context: &mut EventDispatchContext<'_, '_>,
-    ) -> EventResult {
+    fn on_event_with_context(&self, event: &ElementEvent, context: &mut EventDispatchContext<'_, '_>) -> EventResult {
         let result = self.on_event(event);
         if matches!(event, ElementEvent::PointerDown(_)) {
             context.adopt_deferred_focus(&mut self.event_dispatcher.borrow_mut());
@@ -439,17 +407,14 @@ impl<E: Element> EventElement for RawScrollableContainer<E> {
         }
 
         // A mouse that has left is no longer on the thumb.
-        if matches!(event, ElementEvent::PointerExited(PointerSource::Mouse, _))
-            && self.ctrl.clear_thumb_hover()
-        {
+        if matches!(event, ElementEvent::PointerExited(PointerSource::Mouse, _)) && self.ctrl.clear_thumb_hover() {
             self.ctrl.request_animation_frame();
         }
 
         let active_drag = self.ctrl.drag_mode.get() != DragMode::None;
         let child_captured = event_pointer_key(event)
             .is_some_and(|pointer| self.event_dispatcher.borrow().is_captured(pointer))
-            || (matches!(event, ElementEvent::Cancel)
-                && self.event_dispatcher.borrow().capture_count() > 0);
+            || (matches!(event, ElementEvent::Cancel) && self.event_dispatcher.borrow().capture_count() > 0);
 
         let inside = self.bounds.is_inside(cursor.x, cursor.y);
         if !child_route_allowed(inside, active_drag, child_captured) {
@@ -463,16 +428,17 @@ impl<E: Element> EventElement for RawScrollableContainer<E> {
             return self.on_pointer_release(event, pos, mode_before);
         }
 
+        if matches!(event, ElementEvent::Scroll { .. }) {
+            // What was said before is not about the content of this one.
+            let _ = aimer_events::pointer::take_scroll_used();
+        }
         // ── Pending scrolls are decided after the child gets this move. ──
-        let (child_result, pending_content_drag_won) =
-            self.dispatch_pending(event, pos, mode_before);
+        let (child_result, pending_content_drag_won) = self.dispatch_pending(event, pos, mode_before);
 
         let handled = match event {
             ElementEvent::Scroll { .. } => self.on_scroll_frame(event, child_result),
             ElementEvent::PointerDown(_) => self.on_pointer_down(event, child_result),
-            ElementEvent::PointerMove(_) => {
-                self.on_pointer_move(event, child_result, pending_content_drag_won)
-            }
+            ElementEvent::PointerMove(_) => self.on_pointer_move(event, child_result, pending_content_drag_won),
             ElementEvent::KeyInput {
                 action: KeyAction::Pressed | KeyAction::Repeat,
                 ..
@@ -525,7 +491,6 @@ impl<E: Element> VisitorElement for RawScrollableContainer<E> {
         }
     }
 
-
     fn event_children<'a>(&'a self, _: &mut dyn FnMut(&'a dyn Element)) {}
 
     /// Event dispatch is handled by the nested dispatcher, but focus and
@@ -570,8 +535,8 @@ mod tests {
     use aimer_widget::PointerKey;
 
     use super::{
-        child_dispatch_position, child_route_allowed, content_drag_allowed, drag_start_threshold,
-        owns_pointer, pending_content_drag_wins, pointer_drag_delta,
+        child_dispatch_position, child_route_allowed, content_drag_allowed, drag_start_threshold, owns_pointer,
+        pending_content_drag_wins, pointer_drag_delta,
     };
     use crate::ScrollAxis;
 
@@ -595,15 +560,26 @@ mod tests {
         let velocity = Vec2d { x: 3.0, y: -4.0 };
 
         assert_eq!(super::axis_velocity(ScrollAxis::Both, velocity), velocity);
-        assert_eq!(super::axis_velocity(ScrollAxis::Vertical, velocity), Vec2d { x: 0.0, y: -4.0 });
+        assert_eq!(
+            super::axis_velocity(ScrollAxis::Vertical, velocity),
+            Vec2d { x: 0.0, y: -4.0 }
+        );
     }
 
     #[test]
     fn either_axis_moving_counts_as_scrolling_for_a_both_axis_scrollable() {
         let before = Vec2d::ZERO;
 
-        assert!(super::active_axis_changed(ScrollAxis::Both, before, Vec2d { x: 1.0, y: 0.0 }));
-        assert!(super::active_axis_changed(ScrollAxis::Both, before, Vec2d { x: 0.0, y: 1.0 }));
+        assert!(super::active_axis_changed(
+            ScrollAxis::Both,
+            before,
+            Vec2d { x: 1.0, y: 0.0 }
+        ));
+        assert!(super::active_axis_changed(
+            ScrollAxis::Both,
+            before,
+            Vec2d { x: 0.0, y: 1.0 }
+        ));
         assert!(!super::active_axis_changed(ScrollAxis::Both, before, before));
         assert!(
             !super::active_axis_changed(ScrollAxis::Vertical, before, Vec2d { x: 1.0, y: 0.0 }),
@@ -687,11 +663,7 @@ mod tests {
 
     #[test]
     fn winning_move_establishes_scroll_origin_without_changing_offset() {
-        let delta = pointer_drag_delta(
-            Vec2d { x: 20.0, y: 110.0 },
-            Vec2d { x: 20.0, y: 150.0 },
-            true,
-        );
+        let delta = pointer_drag_delta(Vec2d { x: 20.0, y: 110.0 }, Vec2d { x: 20.0, y: 150.0 }, true);
 
         assert_eq!(delta.x, 0.0);
         assert_eq!(delta.y, 0.0);
@@ -748,9 +720,6 @@ mod tests {
 
     #[test]
     fn a_mouse_pointer_cannot_start_a_content_scroll_drag() {
-        assert!(!content_drag_allowed(PointerKey::new(
-            PointerSource::Mouse,
-            0
-        )));
+        assert!(!content_drag_allowed(PointerKey::new(PointerSource::Mouse, 0)));
     }
 }

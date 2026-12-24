@@ -2,8 +2,7 @@
 //! and nothing else.
 
 use aimer_widget::{
-    AnyElement, LayoutCache, layout_invalidation_generation, layout_reset_generation,
-    rebuild_layout_root,
+    AnyElement, LayoutCache, layout_invalidation_generation, layout_reset_generation, rebuild_layout_root,
 };
 
 use super::*;
@@ -40,15 +39,8 @@ impl LayoutElement for Row {
             return cached;
         }
         self.measured.set(self.measured.get() + 1);
-        let width = self
-            .children
-            .iter()
-            .map(|child| child.computed_size(ctx).width)
-            .sum();
-        let size = ResolvedSize {
-            width,
-            height: 100.0,
-        };
+        let width = self.children.iter().map(|child| child.computed_size(ctx).width).sum();
+        let size = ResolvedSize { width, height: 100.0 };
         self.cache.set_computed(ctx.box_constraint, scale_bits, size);
         size
     }

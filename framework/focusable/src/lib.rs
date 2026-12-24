@@ -7,5 +7,5 @@ pub mod focusable;
 mod shortcuts;
 
 pub use focus_scope::FocusScope;
-pub use shortcuts::Shortcuts;
 pub use focusable::{Focusable, FocusableState, RawFocusable};
+pub use shortcuts::Shortcuts;

@@ -5,11 +5,15 @@
 //! cannot capture the current backdrop.
 
 use aimer::input::button::Button;
+use aimer::quiver::AimerApp;
 use aimer::shape::{FillStyle, ShapeColor, ShapeFit, ShapePath, ShapePathBuilder};
 use aimer::style::{BoxDecoration, FontWeight, LayoutSpacing, TextAlign, TextStyle};
-use aimer::{AnyWidget, BoxAlignment, BuildContext, Colors, Column, Container, CustomShape, Dimension, Glass, Liquid, MaterialMotionPolicy, Positioned, Row, Stack, State, StateView, StateUpdater, StatefulWidget, Widget, ZeroSizedBox};
-use aimer::quiver::AimerApp;
 use aimer::text::Text;
+use aimer::{
+    AnyWidget, BoxAlignment, BuildContext, Colors, Column, Container, CustomShape, Dimension,
+    Glass, Liquid, MaterialMotionPolicy, Positioned, Row, Stack, State, StateUpdater, StateView,
+    StatefulWidget, Widget, ZeroSizedBox,
+};
 
 const SURFACE_WIDTH: f32 = 720.0;
 const SURFACE_HEIGHT: f32 = 660.0;

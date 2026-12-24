@@ -52,12 +52,7 @@ impl UiBlockCache {
         }
         // SAFETY: every pooled class is large and aligned enough for a pointer;
         // the value in the block has already been dropped.
-        unsafe {
-            block
-                .as_ptr()
-                .cast::<*mut u8>()
-                .write(self.heads[index].get())
-        };
+        unsafe { block.as_ptr().cast::<*mut u8>().write(self.heads[index].get()) };
         self.heads[index].set(block.as_ptr());
         self.counts[index].set(count + 1);
         true
@@ -202,8 +197,7 @@ impl UiAllocator {
 
     pub(crate) fn enter_scope(&self) -> UiAllocatorScope {
         let active = self.clone();
-        let previous_inner =
-            ACTIVE_UI_MEMORY.with(|inner| inner.replace(Rc::as_ptr(&active.inner)));
+        let previous_inner = ACTIVE_UI_MEMORY.with(|inner| inner.replace(Rc::as_ptr(&active.inner)));
         UiAllocatorScope {
             _active: active,
             previous_inner,
@@ -227,11 +221,7 @@ impl UiAllocator {
     /// Allocates storage for a Rubick block, using the per-heap size-class
     /// cache before asking dlmalloc for another block.
     #[inline(always)]
-    pub(crate) fn allocate_rubick(
-        &self,
-        class: u8,
-        layout: Layout,
-    ) -> Result<NonNull<u8>, AllocError> {
+    pub(crate) fn allocate_rubick(&self, class: u8, layout: Layout) -> Result<NonNull<u8>, AllocError> {
         debug_assert_ne!(class, EMPTY, "Rubick blocks always include a header");
         if class != UNPOOLED {
             if let Some(block) = self.inner.rubick_cache.pop(class) {

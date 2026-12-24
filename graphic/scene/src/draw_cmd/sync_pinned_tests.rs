@@ -24,14 +24,27 @@ fn a_pinned_root_stays_through_a_synchronization_that_does_not_list_it() {
     let badge = tree.add_root(Rect::new(1.0, 2.0, 10.0, 10.0)).unwrap();
     tree.pin_root(badge).unwrap();
     tree.set_paint_source(badge, RenderPaintSource::LocalV2).unwrap();
-    tree.context(badge).unwrap().begin_recording().unwrap().commit(Vec::new()).unwrap();
+    tree.context(badge)
+        .unwrap()
+        .begin_recording()
+        .unwrap()
+        .commit(Vec::new())
+        .unwrap();
     let painted = tree.draw_list_snapshot(badge).unwrap().revision;
 
     let again = tree.sync_structure(&chain(3, &ids)).unwrap();
 
     assert_eq!(again, ids, "the ids returned are those of the list, one for each entry");
-    assert_eq!(tree.element_bounds(badge).unwrap(), Rect::new(1.0, 2.0, 10.0, 10.0), "kept as it was");
-    assert_eq!(tree.draw_list_snapshot(badge).unwrap().revision, painted, "with what it had painted");
+    assert_eq!(
+        tree.element_bounds(badge).unwrap(),
+        Rect::new(1.0, 2.0, 10.0, 10.0),
+        "kept as it was"
+    );
+    assert_eq!(
+        tree.draw_list_snapshot(badge).unwrap().revision,
+        painted,
+        "with what it had painted"
+    );
     assert_eq!(tree.paint_source(badge).unwrap(), RenderPaintSource::LocalV2);
 }
 
@@ -54,7 +67,12 @@ fn pinned_roots_paint_above_the_listed_ones_in_the_order_they_were_pinned() {
     tree.pin_root(first).unwrap();
     tree.pin_root(second).unwrap();
 
-    let listed = tree.sync_structure(&[RenderNodeSpec::new(None, None, bounds()), RenderNodeSpec::new(None, None, bounds())]).unwrap();
+    let listed = tree
+        .sync_structure(&[
+            RenderNodeSpec::new(None, None, bounds()),
+            RenderNodeSpec::new(None, None, bounds()),
+        ])
+        .unwrap();
 
     let inner = tree.draw_cmd.borrow();
     assert_eq!(inner.roots, vec![listed[0], listed[1], first, second]);
@@ -66,10 +84,16 @@ fn a_pinned_root_the_list_names_is_not_a_duplicate() {
     let badge = tree.add_root(bounds()).unwrap();
     tree.pin_root(badge).unwrap();
 
-    let ids = tree.sync_structure(&[RenderNodeSpec::new(Some(badge), None, bounds())]).unwrap();
+    let ids = tree
+        .sync_structure(&[RenderNodeSpec::new(Some(badge), None, bounds())])
+        .unwrap();
 
     assert_eq!(ids, vec![badge]);
-    assert_eq!(tree.draw_cmd.borrow().nodes.len(), 1, "one node, not a second for the pin");
+    assert_eq!(
+        tree.draw_cmd.borrow().nodes.len(),
+        1,
+        "one node, not a second for the pin"
+    );
 }
 
 #[test]
@@ -80,8 +104,16 @@ fn only_a_root_without_children_can_be_pinned() {
     let stranger = RenderNodeId(child.0 + 100);
 
     assert_eq!(tree.pin_root(stranger), Err(RenderTreeError::UnknownNode(stranger)));
-    assert_eq!(tree.pin_root(child), Err(RenderTreeError::NotALeafRoot(child)), "it has a parent");
-    assert_eq!(tree.pin_root(root), Err(RenderTreeError::NotALeafRoot(root)), "it has a child");
+    assert_eq!(
+        tree.pin_root(child),
+        Err(RenderTreeError::NotALeafRoot(child)),
+        "it has a parent"
+    );
+    assert_eq!(
+        tree.pin_root(root),
+        Err(RenderTreeError::NotALeafRoot(root)),
+        "it has a child"
+    );
     assert!(tree.draw_cmd.borrow().pinned.is_empty(), "nothing was pinned");
 }
 
@@ -145,7 +177,8 @@ fn a_clip_and_a_bound_the_owner_gave_a_pinned_root_survive_a_synchronization_wit
     tree.set_clip(pointer, Some(window)).unwrap();
     tree.set_bounds(pointer, Rect::new(50.0, 60.0, 20.0, 20.0)).unwrap();
 
-    tree.sync_structure_with_clip_radii(&chain(2, &ids), &[None, None], &[[0.0; 4], [0.0; 4]]).unwrap();
+    tree.sync_structure_with_clip_radii(&chain(2, &ids), &[None, None], &[[0.0; 4], [0.0; 4]])
+        .unwrap();
 
     let state = tree.node_state(pointer).unwrap();
     assert_eq!(state.clip, Some(window));

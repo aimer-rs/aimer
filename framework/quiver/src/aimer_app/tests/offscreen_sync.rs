@@ -45,7 +45,13 @@ impl State<Split> for SplitState {
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         Row::new().children(
             (0..this.parts)
-                .map(|_| SizedBox::new().width(Dimension::Px(6.0)).height(Dimension::Px(20.0)).color(Color::RED).boxed())
+                .map(|_| {
+                    SizedBox::new()
+                        .width(Dimension::Px(6.0))
+                        .height(Dimension::Px(20.0))
+                        .color(Color::RED)
+                        .boxed()
+                })
                 .collect::<Vec<_>>(),
         )
     }
@@ -111,7 +117,11 @@ impl Widget for Sidebar {
                     )
                     .boxed(),
                 aimer_flex::Expanded::new()
-                    .child(aimer_container::Container::new().color(Color::Rgb(160, 160, 200)).child(SizedBox::new()))
+                    .child(
+                        aimer_container::Container::new()
+                            .color(Color::Rgb(160, 160, 200))
+                            .child(SizedBox::new()),
+                    )
                     .boxed(),
             ])
             .to_element(ctx)
@@ -248,9 +258,7 @@ fn run_with(
 
 #[test]
 fn rows_out_of_view_are_left_for_later_and_never_seen_stale() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (scoped, counts) = run(false, 4, 6);
     let (full, _) = run(true, 4, 6);
     assert_eq!(scoped.len(), full.len(), "both applications drew the same frames");
@@ -258,11 +266,7 @@ fn rows_out_of_view_are_left_for_later_and_never_seen_stale() {
         assert_eq!(scoped, full, "frame {frame}: what is on screen diverged");
     }
     assert_ne!(full[0], full[3], "the drag changed what is on screen");
-    assert_ne!(
-        full[3],
-        full[full.len() - 1],
-        "the scroll brought other rows into view"
-    );
+    assert_ne!(full[3], full[full.len() - 1], "the scroll brought other rows into view");
     assert!(
         counts.postponed > 0,
         "the drag left the rows out of view for later: {counts:?}"
@@ -274,9 +278,7 @@ fn rows_out_of_view_are_left_for_later_and_never_seen_stale() {
 /// applications driven the same way would draw a different number of frames.
 #[test]
 fn the_frames_a_scroll_takes_do_not_depend_on_how_long_a_frame_runs() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (fast, _) = run(false, 4, 6);
     let (slow, _) = run_with(false, 4, 6, Duration::from_millis(12));
     assert_eq!(fast.len(), slow.len(), "a slow machine drew the same frames");
@@ -287,9 +289,7 @@ fn the_frames_a_scroll_takes_do_not_depend_on_how_long_a_frame_runs() {
 /// frames, not on whichever ones the wall clock happened to hand it.
 #[test]
 fn an_overscrolled_list_springs_back_the_same_on_a_slow_machine() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     // 20 notches carry the list well past its 1000 px of travel on any target.
     let (fast, _) = run(false, 4, 20);
     let (slow, _) = run_with(false, 4, 20, Duration::from_millis(12));
@@ -301,9 +301,7 @@ fn an_overscrolled_list_springs_back_the_same_on_a_slow_machine() {
 
 #[test]
 fn a_row_rebuilt_out_of_view_during_a_layout_change_gets_its_nodes() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let split = Updater::default();
     let mut app = start_with(false, Sidebar { split: split.clone() });
     cursor_to(&mut app, 78.0, 100.0);
@@ -321,7 +319,10 @@ fn a_row_rebuilt_out_of_view_during_a_layout_change_gets_its_nodes() {
     app.render_frame();
 
     let after = app.app.render_tree.sync_counts;
-    assert!(after.postponed > before.postponed, "the drag left other rows for later: {after:?}");
+    assert!(
+        after.postponed > before.postponed,
+        "the drag left other rows for later: {after:?}"
+    );
     let mut missing = Vec::new();
     fn go(element: &dyn Element, app: &App, missing: &mut Vec<&'static str>) {
         if app.app.render_node_for_element(element.id()).is_none() {
@@ -329,6 +330,10 @@ fn a_row_rebuilt_out_of_view_during_a_layout_change_gets_its_nodes() {
         }
         element.visit_retained_children(&mut |_, child| go(child, app, missing));
     }
-    go(app.app.widget_root.as_ref().expect("mounted").as_ref(), &app, &mut missing);
+    go(
+        app.app.widget_root.as_ref().expect("mounted").as_ref(),
+        &app,
+        &mut missing,
+    );
     assert!(missing.is_empty(), "elements without a render node: {missing:?}");
 }

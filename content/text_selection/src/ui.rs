@@ -177,11 +177,7 @@ impl SelectionUi {
     /// it rather than stay where the gesture happened to end — see
     /// [`track_menu`].
     pub fn show_menu(&self) {
-        let Some(anchor) = self
-            .session
-            .upgrade()
-            .and_then(|session| session.menu_anchor())
-        else {
+        let Some(anchor) = self.session.upgrade().and_then(|session| session.menu_anchor()) else {
             return;
         };
         self.open(ContextMenuShape::Pill, anchor);
@@ -254,10 +250,7 @@ impl SelectionUi {
     /// selection while the press that dismisses it drops the selection too.
     #[inline]
     pub fn is_menu_showing(&self) -> bool {
-        self.open
-            .borrow()
-            .as_ref()
-            .is_some_and(ModalHandle::is_showing)
+        self.open.borrow().as_ref().is_some_and(ModalHandle::is_showing)
     }
 
     /// The shape of the open callout, if one is showing.
@@ -359,10 +352,7 @@ impl SelectionSession {
 ///
 /// Returns [`Some`] when the knobs or the callout took the event, in which case
 /// the caller must return that result unchanged and do nothing else.
-pub fn intercept(
-    session: &Rc<SelectionSession>,
-    event: &ElementEvent,
-) -> Option<EventResult> {
+pub fn intercept(session: &Rc<SelectionSession>, event: &ElementEvent) -> Option<EventResult> {
     // The callout itself is not consulted here: it is a modal, so the host
     // offers it every event before the tree and dismisses it on an outside
     // press. What is left is the knobs, which live in the text's own layer.
@@ -554,20 +544,14 @@ pub fn hit_bounds_with_handles(
 ///
 /// The layer covers the window from its origin, so a knob's absolute logical
 /// bounds are already the coordinates it is recorded at.
-fn paint_handles(
-    ctx: &BuildContext,
-    canvas: &aimer_canvas::Canvas,
-    session: &Rc<SelectionSession>,
-) {
+fn paint_handles(ctx: &BuildContext, canvas: &aimer_canvas::Canvas, session: &Rc<SelectionSession>) {
     let Some((start, end)) = session.handle_circles() else {
         return;
     };
     let _ = ctx;
     let (red, green, blue, alpha) = HANDLE_COLOR.to_rgba();
     let color = aimer_cupid::utilities::Color::rgba8(red, green, blue, alpha);
-    let rect = |bounds: Bounds| {
-        aimer_cupid::draw_cmd::Rect::new(bounds.x, bounds.y, bounds.width, bounds.height)
-    };
+    let rect = |bounds: Bounds| aimer_cupid::draw_cmd::Rect::new(bounds.x, bounds.y, bounds.width, bounds.height);
     for knob in [start, end] {
         canvas.fill_rect(rect(knob.bar_bounds()), [red, green, blue, alpha]);
         canvas.fill_rect_styled(
@@ -617,12 +601,7 @@ mod tests {
         let geometry = Rc::new(TextGeometry::new(window));
         geometry.bounds.save(0.0, 100.0, 100.0, 16.0);
         *geometry.regions.borrow_mut() = (0..text.len())
-            .map(|index| {
-                TextHitRegion::new(
-                    index..index + 1,
-                    Bounds::new(index as f32 * 10.0, 100.0, 10.0, 16.0),
-                )
-            })
+            .map(|index| TextHitRegion::new(index..index + 1, Bounds::new(index as f32 * 10.0, 100.0, 10.0, 16.0)))
             .collect();
         let slot = session.register(Rc::from(text), Rc::downgrade(&geometry) as _);
         slot.stamp();
@@ -634,11 +613,7 @@ mod tests {
         PointerKey::new(PointerSource::Touch, 0)
     }
 
-    fn select(
-        session: &Rc<SelectionSession>,
-        slot: &Rc<SelectionSlot>,
-        range: std::ops::Range<usize>,
-    ) {
+    fn select(session: &Rc<SelectionSession>, slot: &Rc<SelectionSlot>, range: std::ops::Range<usize>) {
         session.begin_range(
             SelectionPoint::new(Rc::clone(slot), range.start),
             SelectionPoint::new(Rc::clone(slot), range.end),
@@ -648,21 +623,11 @@ mod tests {
     }
 
     fn press(x: f32, y: f32, source: PointerSource) -> ElementEvent {
-        ElementEvent::PointerDown(PointerInfo::new(
-            Vec2d { x, y },
-            source,
-            0,
-            PointerButton::Primary,
-        ))
+        ElementEvent::PointerDown(PointerInfo::new(Vec2d { x, y }, source, 0, PointerButton::Primary))
     }
 
     fn moved(x: f32, y: f32, source: PointerSource) -> ElementEvent {
-        ElementEvent::PointerMove(PointerInfo::new(
-            Vec2d { x, y },
-            source,
-            0,
-            PointerButton::Primary,
-        ))
+        ElementEvent::PointerMove(PointerInfo::new(Vec2d { x, y }, source, 0, PointerButton::Primary))
     }
 
     /// Where a pill centred on `anchor` sits, horizontally.
@@ -671,12 +636,7 @@ mod tests {
     }
 
     fn release(x: f32, y: f32, source: PointerSource) -> ElementEvent {
-        ElementEvent::PointerUp(PointerInfo::new(
-            Vec2d { x, y },
-            source,
-            0,
-            PointerButton::Primary,
-        ))
+        ElementEvent::PointerUp(PointerInfo::new(Vec2d { x, y }, source, 0, PointerButton::Primary))
     }
 
     /// A knob marks a glyph, but it is not *drawn* on one: it hangs outside the
@@ -710,10 +670,7 @@ mod tests {
 
         track_handles(&session);
 
-        assert!(
-            !OverlayLayer::is_installed(),
-            "a mouse selection grows none"
-        );
+        assert!(!OverlayLayer::is_installed(), "a mouse selection grows none");
     }
 
     #[test]
@@ -759,10 +716,7 @@ mod tests {
         let node_context = tree.context(overlay).unwrap();
         ctx.with_local_v2_paint_context(node_context, |ctx| {
             let canvas = aimer_canvas::Canvas::of(ctx);
-            assert!(
-                handles_painter(&session)(ctx, &canvas),
-                "the layer stays installed"
-            );
+            assert!(handles_painter(&session)(ctx, &canvas), "the layer stays installed");
             canvas.finish();
         });
 
@@ -828,9 +782,7 @@ mod tests {
         let (session, slot, _geometry) = session();
         select(&session, &slot, 2..5);
 
-        let (start, end) = session
-            .handle_circles()
-            .expect("a touch selection has knobs");
+        let (start, end) = session.handle_circles().expect("a touch selection has knobs");
 
         assert_eq!(start.center_x, 20.0);
         assert_eq!(end.center_x, 50.0);
@@ -922,13 +874,7 @@ mod tests {
         select(&session, &slot, 2..5);
 
         let (_, end) = session.handle_circles().expect("knobs");
-        assert!(
-            intercept(
-                &session,
-                &press(end.center_x, end.center_y, PointerSource::Touch)
-            )
-            .is_some()
-        );
+        assert!(intercept(&session, &press(end.center_x, end.center_y, PointerSource::Touch)).is_some());
         assert!(intercept(&session, &moved(85.0, 108.0, PointerSource::Touch)).is_some());
 
         assert_eq!(slot.selected_range(), Some(2..9));
@@ -940,13 +886,7 @@ mod tests {
         select(&session, &slot, 2..5);
 
         let (start, _) = session.handle_circles().expect("knobs");
-        assert!(
-            intercept(
-                &session,
-                &press(start.center_x, start.center_y, PointerSource::Touch)
-            )
-            .is_some()
-        );
+        assert!(intercept(&session, &press(start.center_x, start.center_y, PointerSource::Touch)).is_some());
         assert!(intercept(&session, &moved(2.0, 108.0, PointerSource::Touch)).is_some());
 
         assert_eq!(slot.selected_range(), Some(0..5));
@@ -965,10 +905,7 @@ mod tests {
         let (session, slot, _geometry) = session();
         select(&session, &slot, 2..5);
         let (_, end) = session.handle_circles().expect("knobs");
-        intercept(
-            &session,
-            &press(end.center_x, end.center_y, PointerSource::Touch),
-        );
+        intercept(&session, &press(end.center_x, end.center_y, PointerSource::Touch));
 
         let other = ElementEvent::PointerMove(PointerInfo::new(
             Vec2d { x: 85.0, y: 108.0 },
@@ -986,10 +923,7 @@ mod tests {
         let (session, slot, _geometry) = session();
         select(&session, &slot, 2..5);
         let (_, end) = session.handle_circles().expect("knobs");
-        intercept(
-            &session,
-            &press(end.center_x, end.center_y, PointerSource::Touch),
-        );
+        intercept(&session, &press(end.center_x, end.center_y, PointerSource::Touch));
         assert!(!session.ui.is_menu_open(), "grabbing hides it");
 
         intercept(&session, &moved(85.0, 108.0, PointerSource::Touch));
@@ -1033,15 +967,28 @@ mod tests {
                 .map(|row| row.hint_text().map(str::to_owned))
                 .collect::<Vec<_>>()
         };
-        assert_eq!(hints(ContextMenuShape::List, true), [Some("\u{2318}C".into()), Some("\u{2318}A".into())]);
-        assert_eq!(hints(ContextMenuShape::List, false), [Some("Ctrl+C".into()), Some("Ctrl+A".into())]);
-        assert_eq!(hints(ContextMenuShape::Pill, true), [None, None], "a finger has no keys, and the pill has no room for them");
+        assert_eq!(
+            hints(ContextMenuShape::List, true),
+            [Some("\u{2318}C".into()), Some("\u{2318}A".into())]
+        );
+        assert_eq!(
+            hints(ContextMenuShape::List, false),
+            [Some("Ctrl+C".into()), Some("Ctrl+A".into())]
+        );
+        assert_eq!(
+            hints(ContextMenuShape::Pill, true),
+            [None, None],
+            "a finger has no keys, and the pill has no room for them"
+        );
     }
 
     #[test]
     fn the_rows_are_the_same_verbs_in_every_shape() {
         for shape in [ContextMenuShape::List, ContextMenuShape::Pill] {
-            let labels: Vec<_> = menu_items(shape, false).iter().map(|row| row.label().to_owned()).collect();
+            let labels: Vec<_> = menu_items(shape, false)
+                .iter()
+                .map(|row| row.label().to_owned())
+                .collect();
             assert_eq!(labels, ["Copy", "Select All"]);
         }
     }
@@ -1050,11 +997,20 @@ mod tests {
     fn the_look_an_app_gave_is_the_look_of_the_list_and_not_of_the_pill() {
         let (session, _slot, _geometry) = session();
         let default_list = ContextMenuStyle::list().row_height;
-        assert_eq!(session.ui.menu_style(ContextMenuShape::List).row_height, default_list, "without one, the default");
+        assert_eq!(
+            session.ui.menu_style(ContextMenuShape::List).row_height,
+            default_list,
+            "without one, the default"
+        );
 
-        session.ui.set_menu_style(Some(ContextMenuStyle::list().row_height(default_list + 11.0)));
+        session
+            .ui
+            .set_menu_style(Some(ContextMenuStyle::list().row_height(default_list + 11.0)));
 
-        assert_eq!(session.ui.menu_style(ContextMenuShape::List).row_height, default_list + 11.0);
+        assert_eq!(
+            session.ui.menu_style(ContextMenuShape::List).row_height,
+            default_list + 11.0
+        );
         assert_eq!(
             session.ui.menu_style(ContextMenuShape::Pill).row_height,
             ContextMenuStyle::pill().row_height,
@@ -1062,7 +1018,11 @@ mod tests {
         );
 
         session.ui.set_menu_style(None);
-        assert_eq!(session.ui.menu_style(ContextMenuShape::List).row_height, default_list, "and it can be taken away");
+        assert_eq!(
+            session.ui.menu_style(ContextMenuShape::List).row_height,
+            default_list,
+            "and it can be taken away"
+        );
     }
 
     #[test]
@@ -1141,10 +1101,7 @@ mod tests {
         session.ui.show_menu();
         // The pill is centred on its anchor, and the anchor covers the knob:
         // its centre is the caret the selection starts at.
-        assert_eq!(
-            session.ui.menu_anchor_bounds().map(anchor_center_x),
-            Some(20.0)
-        );
+        assert_eq!(session.ui.menu_anchor_bounds().map(anchor_center_x), Some(20.0));
 
         // The callout stays up while the selection under it grows, which is
         // exactly what `Select All` from it does.
@@ -1156,10 +1113,7 @@ mod tests {
             session.menu_anchor(),
             "the pill moves with the selection rather than staying behind"
         );
-        assert_eq!(
-            session.ui.menu_anchor_bounds().map(anchor_center_x),
-            Some(0.0)
-        );
+        assert_eq!(session.ui.menu_anchor_bounds().map(anchor_center_x), Some(0.0));
         assert_eq!(slot.selected_range(), Some(0..10));
     }
 

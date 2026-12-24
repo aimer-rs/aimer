@@ -8,8 +8,8 @@
 
 use super::*;
 
-use std::cell::RefCell;
 use aimer_widget::StateUpdater;
+use std::cell::RefCell;
 
 const LEAVES: usize = 24;
 
@@ -79,7 +79,10 @@ struct Counter {
 
 impl State<Rebuilt> for Counter {
     fn create(widget: Rebuilt) -> Self {
-        Counter { value: 0, updater: widget.updater }
+        Counter {
+            value: 0,
+            updater: widget.updater,
+        }
     }
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
@@ -107,7 +110,12 @@ fn start(updates: Rc<Cell<usize>>, updater: Updater) -> HeadlessAimerApp<impl Wi
     let leaves = Column::new()
         .children(
             (0..LEAVES)
-                .map(|_| Leaf { updates: updates.clone() }.boxed())
+                .map(|_| {
+                    Leaf {
+                        updates: updates.clone(),
+                    }
+                    .boxed()
+                })
                 .collect::<Vec<_>>(),
         )
         .boxed();
@@ -133,9 +141,7 @@ fn move_pointer<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, y: f32) {
 
 #[test]
 fn a_rebuilt_root_late_in_the_tree_does_not_keep_the_leaves_before_it_from_being_left_alone() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let updates = Rc::new(Cell::new(0));
     let updater: Updater = Rc::new(RefCell::new(None));
     let mut app = start(updates.clone(), updater.clone());
@@ -166,9 +172,7 @@ fn a_rebuilt_root_late_in_the_tree_does_not_keep_the_leaves_before_it_from_being
 
 #[test]
 fn a_widget_that_rebuilds_every_frame_does_not_make_the_leaves_beside_it_be_walked_every_frame() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let updates = Rc::new(Cell::new(0));
     let updater: Updater = Rc::new(RefCell::new(None));
     let mut app = start(updates.clone(), updater.clone());
@@ -214,7 +218,10 @@ struct Swapping {
 
 impl State<Swap> for Swapping {
     fn create(widget: Swap) -> Self {
-        Swapping { value: 0, updater: widget.updater }
+        Swapping {
+            value: 0,
+            updater: widget.updater,
+        }
     }
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
@@ -229,7 +236,9 @@ impl State<Swap> for Swapping {
         if this.value % 2 == 0 {
             tile(this.value.wrapping_mul(30)).boxed()
         } else {
-            Column::new().children(vec![tile(0), tile(this.value.wrapping_mul(30))]).boxed()
+            Column::new()
+                .children(vec![tile(0), tile(this.value.wrapping_mul(30))])
+                .boxed()
         }
     }
 }
@@ -248,9 +257,7 @@ impl Widget for Swap {
 /// reports any difference.
 #[test]
 fn a_subtree_replaced_under_a_new_identity_is_not_hidden_from_the_subtrees_above_it() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     aimer_widget::set_clean_subtree_skip(true);
     aimer_widget::set_clean_skip_verify(true);
     let updates = Rc::new(Cell::new(0));
@@ -258,11 +265,19 @@ fn a_subtree_replaced_under_a_new_identity_is_not_hidden_from_the_subtrees_above
     let leaves = Column::new()
         .children(
             (0..LEAVES)
-                .map(|_| Leaf { updates: updates.clone() }.boxed())
+                .map(|_| {
+                    Leaf {
+                        updates: updates.clone(),
+                    }
+                    .boxed()
+                })
                 .collect::<Vec<_>>(),
         )
         .boxed();
-    let swap = Swap { updater: updater.clone() }.boxed();
+    let swap = Swap {
+        updater: updater.clone(),
+    }
+    .boxed();
     let mut app = AimerApp::start_headless_with(
         Column::new().children(vec![leaves, swap]),
         HeadlessOptions {

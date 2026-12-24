@@ -1,7 +1,6 @@
 use aimer_picker::{
-    Calendar, CalendarCellId, ColorPicker, Date, DateBounds, DatePicker, DateSelectionMode,
-    DateTime, DateTimePicker, DateTimePickerPolicy, Hsva, Swatch, SwatchId, TimeOfDay,
-    TimeZonePolicy,
+    Calendar, CalendarCellId, ColorPicker, Date, DateBounds, DatePicker, DateSelectionMode, DateTime, DateTimePicker,
+    DateTimePickerPolicy, Hsva, Swatch, SwatchId, TimeOfDay, TimeZonePolicy,
 };
 
 #[test]
@@ -9,10 +8,9 @@ fn calendar_publishes_date_keyed_accessible_cells() {
     let focused = Date::try_new(2024, 5, 15).unwrap();
     let disabled = Date::try_new(2024, 5, 16).unwrap();
     let selected = Date::try_new(2024, 5, 17).unwrap();
-    let mut calendar =
-        Calendar::try_new(focused, DateBounds::unbounded(), DateSelectionMode::Single)
-            .unwrap()
-            .with_disabled_dates([disabled]);
+    let mut calendar = Calendar::try_new(focused, DateBounds::unbounded(), DateSelectionMode::Single)
+        .unwrap()
+        .with_disabled_dates([disabled]);
     calendar.select(selected).unwrap();
 
     let semantics = calendar.semantics();
@@ -48,10 +46,7 @@ fn date_picker_semantics_keep_committed_and_draft_values_distinct() {
         semantics.selection(),
         aimer_picker::DateSelection::Single(Some(initial))
     );
-    assert_eq!(
-        semantics.draft(),
-        aimer_picker::DateSelection::Single(Some(next))
-    );
+    assert_eq!(semantics.draft(), aimer_picker::DateSelection::Single(Some(next)));
     assert_eq!(semantics.calendar().focused_date(), next);
 }
 
@@ -78,16 +73,8 @@ fn datetime_picker_semantics_expose_policy_and_draft_state() {
 #[test]
 fn color_picker_semantics_expose_alpha_and_swatch_states() {
     let initial = Hsva::try_new(0, 100, 100, 100).unwrap();
-    let disabled = Swatch::new(
-        SwatchId::new(1),
-        Hsva::try_new(120, 100, 100, 100).unwrap(),
-        true,
-    );
-    let selected = Swatch::new(
-        SwatchId::new(2),
-        Hsva::try_new(240, 100, 100, 100).unwrap(),
-        false,
-    );
+    let disabled = Swatch::new(SwatchId::new(1), Hsva::try_new(120, 100, 100, 100).unwrap(), true);
+    let selected = Swatch::new(SwatchId::new(2), Hsva::try_new(240, 100, 100, 100).unwrap(), false);
     let mut picker = ColorPicker::new(initial, true);
     picker.add_swatch(disabled).unwrap();
     picker.add_swatch(selected).unwrap();

@@ -87,44 +87,25 @@ mod tests {
     #[test]
     fn slider_validates_finite_configuration_and_has_explicit_reversed_policy() {
         assert!(matches!(
-            Slider::new()
-                .range(10.0..0.0)
-                .step(1.0)
-                .value(5.0)
-                .validate(),
-            Err(RangeError::ReversedBounds {
-                min: 10.0,
-                max: 0.0
-            })
+            Slider::new().range(10.0..0.0).step(1.0).value(5.0).validate(),
+            Err(RangeError::ReversedBounds { min: 10.0, max: 0.0 })
         ));
         assert!(matches!(
-            Slider::new()
-                .range(f64::NAN..10.0)
-                .step(1.0)
-                .value(5.0)
-                .validate(),
+            Slider::new().range(f64::NAN..10.0).step(1.0).value(5.0).validate(),
             Err(RangeError::NonFinite {
                 field: RangeField::Minimum,
                 ..
             })
         ));
         assert!(matches!(
-            Slider::new()
-                .range(0.0..f64::INFINITY)
-                .step(1.0)
-                .value(5.0)
-                .validate(),
+            Slider::new().range(0.0..f64::INFINITY).step(1.0).value(5.0).validate(),
             Err(RangeError::NonFinite {
                 field: RangeField::Maximum,
                 ..
             })
         ));
         assert!(matches!(
-            Slider::new()
-                .range(0.0..10.0)
-                .step(0.0)
-                .value(5.0)
-                .validate(),
+            Slider::new().range(0.0..10.0).step(0.0).value(5.0).validate(),
             Err(RangeError::NonPositiveStep { step: 0.0 })
         ));
 
@@ -136,10 +117,7 @@ mod tests {
         assert_eq!(slider.min(), 0.0);
         assert_eq!(slider.max(), 10.0);
         assert_eq!(slider.current_value(), 8.0);
-        assert_eq!(
-            slider.reversed_bounds_policy_value(),
-            ReversedBoundsPolicy::Normalize
-        );
+        assert_eq!(slider.reversed_bounds_policy_value(), ReversedBoundsPolicy::Normalize);
     }
 
     #[test]
@@ -241,10 +219,7 @@ mod tests {
 
     #[test]
     fn range_slider_keeps_two_ordered_values_and_clamps_crossing_thumbs() {
-        let mut slider = RangeSlider::new()
-            .range(0.0..100.0)
-            .step(10.0)
-            .values(20.0..70.0);
+        let mut slider = RangeSlider::new().range(0.0..100.0).step(10.0).values(20.0..70.0);
 
         assert!(slider.set_lower(90.0).unwrap());
         assert_eq!(slider.lower(), 70.0);
@@ -267,28 +242,13 @@ mod tests {
 
     #[test]
     fn range_slider_has_distinct_thumb_keyboard_pointer_and_semantic_seams() {
-        let mut slider = RangeSlider::new()
-            .range(0.0..100.0)
-            .step(10.0)
-            .values(20.0..70.0);
+        let mut slider = RangeSlider::new().range(0.0..100.0).step(10.0).values(20.0..70.0);
 
-        assert!(
-            slider
-                .handle_key(RangeThumb::Lower, SliderKey::ArrowRight)
-                .unwrap()
-        );
+        assert!(slider.handle_key(RangeThumb::Lower, SliderKey::ArrowRight).unwrap());
         assert_eq!(slider.lower(), 30.0);
-        assert!(
-            slider
-                .set_thumb_from_position(RangeThumb::Upper, 95.0, 100.0)
-                .unwrap()
-        );
+        assert!(slider.set_thumb_from_position(RangeThumb::Upper, 95.0, 100.0).unwrap());
         assert_eq!(slider.upper(), 100.0);
-        assert!(
-            slider
-                .set_thumb_from_position(RangeThumb::Lower, 110.0, 100.0)
-                .unwrap()
-        );
+        assert!(slider.set_thumb_from_position(RangeThumb::Lower, 110.0, 100.0).unwrap());
         assert_eq!(slider.lower(), 100.0);
 
         let semantics = slider.semantics();
@@ -333,10 +293,7 @@ mod tests {
         ));
         assert_eq!(slider.current_value(), 5.0);
 
-        let mut range_slider = RangeSlider::new()
-            .range(0.0..10.0)
-            .step(1.0)
-            .values(2.0..8.0);
+        let mut range_slider = RangeSlider::new().range(0.0..10.0).step(1.0).values(2.0..8.0);
         assert!(matches!(
             range_slider.set_values(f64::INFINITY, 8.0),
             Err(RangeError::NonFinite {
@@ -349,19 +306,12 @@ mod tests {
 
     #[test]
     fn range_slider_equal_bounds_and_zero_length_tracks_are_stable() {
-        let mut slider = RangeSlider::new()
-            .range(6.0..6.0)
-            .step(0.5)
-            .values(-20.0..20.0);
+        let mut slider = RangeSlider::new().range(6.0..6.0).step(0.5).values(-20.0..20.0);
 
         assert_eq!((slider.lower(), slider.upper()), (6.0, 6.0));
         assert_eq!(slider.value_at_position(200.0, 0.0).unwrap(), 6.0);
         assert_eq!(slider.position_for_value(100.0, 0.0).unwrap(), 0.0);
-        assert!(
-            !slider
-                .set_thumb_from_position(RangeThumb::Lower, 0.0, 0.0)
-                .unwrap()
-        );
+        assert!(!slider.set_thumb_from_position(RangeThumb::Lower, 0.0, 0.0).unwrap());
         assert_eq!((slider.lower(), slider.upper()), (6.0, 6.0));
     }
 

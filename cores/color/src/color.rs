@@ -457,18 +457,12 @@ mod tests {
     use super::*;
     #[test]
     fn with_opacity_rgb() {
-        assert_eq!(
-            Color::Rgb(10, 20, 30).with_opacity(128).as_u32(),
-            0x800A141E
-        );
+        assert_eq!(Color::Rgb(10, 20, 30).with_opacity(128).as_u32(), 0x800A141E);
     }
 
     #[test]
     fn with_opacity_rgba_overrides_alpha() {
-        assert_eq!(
-            Color::Rgba(10, 20, 30, 255).with_opacity(0).as_u32(),
-            0x000A141E
-        );
+        assert_eq!(Color::Rgba(10, 20, 30, 255).with_opacity(0).as_u32(), 0x000A141E);
     }
 
     #[test]
@@ -478,10 +472,7 @@ mod tests {
 
     #[test]
     fn with_opacity_hexa_overrides_alpha() {
-        assert_eq!(
-            Color::HexA(0x112233FF).with_opacity(0x80).as_u32(),
-            0x80112233
-        );
+        assert_eq!(Color::HexA(0x112233FF).with_opacity(0x80).as_u32(), 0x80112233);
     }
 
     #[test]
@@ -491,10 +482,7 @@ mod tests {
 
     #[test]
     fn with_opacity_basic() {
-        assert_eq!(
-            Color::Basic(Colors::Red).with_opacity(0x80).as_u32(),
-            0x80FF0000
-        );
+        assert_eq!(Color::Basic(Colors::Red).with_opacity(0x80).as_u32(), 0x80FF0000);
     }
 
     #[test]
@@ -505,18 +493,12 @@ mod tests {
     #[test]
     fn with_opacity_hsl() {
         // Red HSL -> alpha 0.5 * 255 rounds to 128 (0x80)
-        assert_eq!(
-            Color::Hsl(0.0, 1.0, 0.5).with_opacity(128).as_u32(),
-            0x80FF0000
-        );
+        assert_eq!(Color::Hsl(0.0, 1.0, 0.5).with_opacity(128).as_u32(), 0x80FF0000);
     }
 
     #[test]
     fn darken_scales_rgb_only() {
-        assert_eq!(
-            Color::Rgba(100, 150, 200, 128).darken(0.5).as_u32(),
-            0x80324B64
-        );
+        assert_eq!(Color::Rgba(100, 150, 200, 128).darken(0.5).as_u32(), 0x80324B64);
     }
 
     #[test]
@@ -531,10 +513,7 @@ mod tests {
 
     #[test]
     fn multiply_clamps_rgb_and_keeps_alpha() {
-        assert_eq!(
-            Color::Rgba(100, 150, 200, 128).multiply(2.0).as_u32(),
-            0x80C8FFFF
-        );
+        assert_eq!(Color::Rgba(100, 150, 200, 128).multiply(2.0).as_u32(), 0x80C8FFFF);
     }
 
     #[test]
@@ -558,10 +537,7 @@ mod tests {
 
     #[test]
     fn desaturate_moves_channels_toward_gray() {
-        assert_eq!(
-            Color::Rgb(100, 150, 200).desaturate(0.5).as_u32(),
-            0xFF7992AB
-        );
+        assert_eq!(Color::Rgb(100, 150, 200).desaturate(0.5).as_u32(), 0xFF7992AB);
     }
 
     #[test]
@@ -622,9 +598,6 @@ mod tests {
 
     #[test]
     fn debug_prints_the_packed_value() {
-        assert_eq!(
-            format!("{:?}", Color::Rgba(0x0A, 0x14, 0x1E, 0x80)),
-            "Color(#800A141E)"
-        );
+        assert_eq!(format!("{:?}", Color::Rgba(0x0A, 0x14, 0x1E, 0x80)), "Color(#800A141E)");
     }
 }

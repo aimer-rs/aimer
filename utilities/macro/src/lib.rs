@@ -480,8 +480,7 @@ pub fn theme_derive(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(Animatable, attributes(animatable))]
 pub fn animatable_derive(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as syn::DeriveInput);
-    let output =
-        animation_path().and_then(|animation_path| generate_animatable_impl(input, animation_path));
+    let output = animation_path().and_then(|animation_path| generate_animatable_impl(input, animation_path));
     output.unwrap_or_else(syn::Error::into_compile_error).into()
 }
 

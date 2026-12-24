@@ -8,7 +8,9 @@ use super::*;
 impl RawTextField {
     /// The underlines, if the field draws any: not a field that hides its text, which has nothing to point at.
     pub(super) fn effective_underlines(&self) -> Option<&Underlines> {
-        self.underlines.as_ref().filter(|underlines| !underlines.is_empty() && !self.input_type.is_obscured())
+        self.underlines
+            .as_ref()
+            .filter(|underlines| !underlines.is_empty() && !self.input_type.is_obscured())
     }
 
     /// The bytes of the rows of the layout that are in view, from the first to the end of the last: what a window holds is much more
@@ -26,7 +28,9 @@ impl RawTextField {
             if row_top + row_height <= clip_top || row_top >= clip_top + clip_height {
                 continue;
             }
-            seen = Some(seen.map_or((row.byte_start, row.byte_end), |(from, to)| (from.min(row.byte_start), to.max(row.byte_end))));
+            seen = Some(seen.map_or((row.byte_start, row.byte_end), |(from, to)| {
+                (from.min(row.byte_start), to.max(row.byte_end))
+            }));
         }
         seen
     }
@@ -60,7 +64,9 @@ impl RawTextField {
             }
             let (red, green, blue, alpha) = item.color().to_rgba();
             let color = aimer_cupid::utilities::Color::rgba8(red, green, blue, alpha);
-            let rects = layout.geometry.selection_rects(value.grapheme_of_byte(range.start), value.grapheme_of_byte(range.end));
+            let rects = layout
+                .geometry
+                .selection_rects(value.grapheme_of_byte(range.start), value.grapheme_of_byte(range.end));
             for rect in rects {
                 if rect.width <= 0.0 {
                     continue;

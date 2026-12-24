@@ -94,8 +94,7 @@ impl VelocityHistory {
         let mut elapsed = 0.0f32;
 
         for age_rank in 0..self.count {
-            let idx =
-                (self.write_pos + VELOCITY_HISTORY_SIZE - 1 - age_rank) % VELOCITY_HISTORY_SIZE;
+            let idx = (self.write_pos + VELOCITY_HISTORY_SIZE - 1 - age_rank) % VELOCITY_HISTORY_SIZE;
             let sample = self.samples[idx];
             if now.duration_since(sample.at).as_secs_f32() > VELOCITY_HORIZON_S {
                 break;
@@ -124,9 +123,9 @@ impl VelocityHistory {
 
 #[cfg(test)]
 mod tests {
+    use aimer_time::Instant;
     use std::hint::black_box;
     use std::time::Duration;
-    use aimer_time::Instant;
 
     use aimer_attribute::position::Vec2d;
     use aimer_utils::AnimInstant;
@@ -144,8 +143,8 @@ mod tests {
     /// eases down over the last third of the gesture until it is standing
     /// still. Values are the per-frame `y` deltas of the logged positions.
     const COASTS_TO_A_STOP: [f32; 19] = [
-        -10.33, -11.33, -11.0, -10.0, -9.33, -9.0, -7.67, -5.0, -3.67, -2.0, -1.67, -1.33, -0.67,
-        -0.67, 0.0, -0.33, 0.0, 0.0, 1.0,
+        -10.33, -11.33, -11.0, -10.0, -9.33, -9.0, -7.67, -5.0, -3.67, -2.0, -1.67, -1.33, -0.67, -0.67, 0.0, -0.33,
+        0.0, 0.0, 1.0,
     ];
 
     /// Replays `deltas` as one pointer move per host frame and returns the
@@ -156,14 +155,7 @@ mod tests {
         for dy in deltas {
             at += FRAME;
             if let Some((velocity, dt)) = ctrl.accumulate_drag_velocity(0.0, *dy, at) {
-                ctrl.push_velocity(
-                    Vec2d {
-                        x: 0.0,
-                        y: velocity.y,
-                    },
-                    dt,
-                    at,
-                );
+                ctrl.push_velocity(Vec2d { x: 0.0, y: velocity.y }, dt, at);
             }
         }
         (ctrl, at)
@@ -173,14 +165,7 @@ mod tests {
     /// lifted at `release`.
     fn release_velocity(ctrl: &ScrollState, release: AnimInstant) -> Vec2d {
         if let Some((velocity, dt)) = ctrl.flush_drag_velocity(release) {
-            ctrl.push_velocity(
-                Vec2d {
-                    x: 0.0,
-                    y: velocity.y,
-                },
-                dt,
-                release,
-            );
+            ctrl.push_velocity(Vec2d { x: 0.0, y: velocity.y }, dt, release);
         }
         ctrl.smoothed_velocity(release)
     }
@@ -260,10 +245,7 @@ mod tests {
         // Not merely small: the whole swing has fallen out of the horizon and
         // the closing slice measured no travel at all.
         let velocity = release_velocity(&ctrl, release);
-        assert_eq!(
-            velocity.y, 0.0,
-            "a finger brought to a stop must release at rest"
-        );
+        assert_eq!(velocity.y, 0.0, "a finger brought to a stop must release at rest");
     }
 
     // The counterpart contract: a flick that was still moving when it was

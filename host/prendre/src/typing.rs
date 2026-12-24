@@ -40,7 +40,11 @@ pub(crate) struct Plan {
 /// sent. A time outside `1..=3000` is brought inside it.
 pub(crate) fn plan(text: &str, millis: Option<u32>) -> Plan {
     let pieces = clusters(text);
-    let mut waits: Vec<f32> = pieces.iter().enumerate().map(|(index, piece)| natural_wait(index, piece)).collect();
+    let mut waits: Vec<f32> = pieces
+        .iter()
+        .enumerate()
+        .map(|(index, piece)| natural_wait(index, piece))
+        .collect();
     // Nothing follows the last keystroke.
     if let Some(last) = waits.last_mut() {
         *last = 0.0;

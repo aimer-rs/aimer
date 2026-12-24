@@ -7,7 +7,7 @@
 //! [`crate::render_list::DrawList`] as the safe payload fallback; promoted content
 //! is represented by renderer-owned surfaces and composed directly when its
 //! pixels are unchanged.
-//! 
+//!
 use std::cell::RefCell;
 use std::cmp::Reverse;
 use std::rc::Rc;
@@ -425,10 +425,8 @@ impl SurfaceProperties {
                 .transform_point(self.bounds.x + self.bounds.width, self.bounds.y),
             self.transform
                 .transform_point(self.bounds.x, self.bounds.y + self.bounds.height),
-            self.transform.transform_point(
-                self.bounds.x + self.bounds.width,
-                self.bounds.y + self.bounds.height,
-            ),
+            self.transform
+                .transform_point(self.bounds.x + self.bounds.width, self.bounds.y + self.bounds.height),
         ];
         let (mut min_x, mut max_x) = (f32::INFINITY, f32::NEG_INFINITY);
         let (mut min_y, mut max_y) = (f32::INFINITY, f32::NEG_INFINITY);
@@ -642,12 +640,7 @@ impl CompositorScene {
     /// This is intentionally conservative: only explicit retained-layer
     /// commands become surfaces. Every other command stays in the ordered
     /// command stream and can never be accidentally omitted by the compositor.
-    pub fn from_draw_list(
-        draw_list: &DrawList,
-        target_width: u32,
-        target_height: u32,
-        damage: DamageSet,
-    ) -> Self {
+    pub fn from_draw_list(draw_list: &DrawList, target_width: u32, target_height: u32, damage: DamageSet) -> Self {
         let mut scene = Self::with_damage(target_width, target_height, damage);
         let mut transforms = Vec::new();
         let mut transform = Mat3::identity();
@@ -685,8 +678,7 @@ impl CompositorScene {
                     let mut properties = SurfaceProperties::new(*rect, scene.surfaces.len() as u32);
                     properties.transform = transform;
                     properties.opacity = opacity;
-                    let surface =
-                        SurfaceNode::retained_layer(SurfaceId::from_raw(*layer_id), properties);
+                    let surface = SurfaceNode::retained_layer(SurfaceId::from_raw(*layer_id), properties);
                     scene.surfaces.push(surface);
                     scene.items.push(SceneItem::Surface(surface));
                     command_segment_start = command_index + 1;
@@ -800,9 +792,9 @@ impl CompositorScene {
     /// renderer.
     pub fn diff(&self, previous: Option<&Self>) -> SceneDiff {
         let mut damage = DamageSet::new(self.target_width, self.target_height);
-        let Some(previous) = previous.filter(|previous| {
-            previous.target_size() == self.target_size() && previous.recorded == self.recorded
-        }) else {
+        let Some(previous) = previous
+            .filter(|previous| previous.target_size() == self.target_size() && previous.recorded == self.recorded)
+        else {
             damage.mark_full();
             return SceneDiff {
                 changes: self
@@ -974,9 +966,7 @@ fn effective_node_bounds(frame_bounds: Option<Rect>, clips: &ClipChain) -> Optio
     if clips.clips().is_empty() {
         return Some(frame_bounds);
     }
-    clips
-        .effective_bounds()
-        .map(|clip| intersect_rect(frame_bounds, clip))
+    clips.effective_bounds().map(|clip| intersect_rect(frame_bounds, clip))
 }
 
 fn transformed_rect(transform: Mat3, rect: Rect) -> Option<Rect> {
@@ -1175,13 +1165,7 @@ impl SceneRecorder {
             .nodes
             .iter()
             .enumerate()
-            .map(|(index, node)| {
-                (
-                    node.start,
-                    Reverse(node.end.unwrap_or(command_count)),
-                    index,
-                )
-            })
+            .map(|(index, node)| (node.start, Reverse(node.end.unwrap_or(command_count)), index))
             .collect::<Vec<_>>();
         ordered_nodes.sort_unstable();
         let mut open = Vec::new();
@@ -1191,9 +1175,10 @@ impl SceneRecorder {
                 open.push(ordered_nodes[cursor].2);
                 cursor += 1;
             }
-            while open.last().is_some_and(|index| {
-                self.nodes[*index].end.unwrap_or(command_count) <= command_index
-            }) {
+            while open
+                .last()
+                .is_some_and(|index| self.nodes[*index].end.unwrap_or(command_count) <= command_index)
+            {
                 open.pop();
             }
             owners[command_index] = open.last().copied();
@@ -1213,10 +1198,7 @@ impl SceneRecorder {
             node_ids.push(draft.descriptor.id);
         }
         for (index, draft) in self.nodes.iter().enumerate() {
-            let snapshot = draft
-                .state
-                .clone()
-                .unwrap_or_else(|| SceneState::default().snapshot());
+            let snapshot = draft.state.clone().unwrap_or_else(|| SceneState::default().snapshot());
             let frame_bounds = transformed_rect(snapshot.transform, draft.descriptor.bounds);
             let effective_bounds = effective_node_bounds(frame_bounds, &snapshot.clip_chain);
             let parent = draft.parent.map(|parent| self.nodes[parent].descriptor.id);
@@ -1228,9 +1210,7 @@ impl SceneRecorder {
             let mut direct_indices = owners
                 .iter()
                 .enumerate()
-                .filter_map(|(command_index, owner)| {
-                    (*owner == Some(index)).then_some(command_index)
-                })
+                .filter_map(|(command_index, owner)| (*owner == Some(index)).then_some(command_index))
                 .collect::<Vec<_>>();
             let mut paint_events = Vec::new();
             for range in contiguous_ranges(&mut direct_indices) {
@@ -1243,19 +1223,17 @@ impl SceneRecorder {
                 paint_events.push((child_start, ScenePaintOp::Child(node_ids[*child])));
             }
             paint_events.sort_unstable_by_key(|(start, _)| *start);
-            let paint_ops = paint_events
-                .into_iter()
-                .map(|(_, op)| op)
-                .collect::<Vec<_>>();
+            let paint_ops = paint_events.into_iter().map(|(_, op)| op).collect::<Vec<_>>();
 
-            let cached_surface = direct_indices.iter().find_map(|command_index| {
-                match draw_list.commands().get(*command_index) {
-                    Some(DrawCommand::RetainedLayer { layer_id, .. }) => surface_by_command
-                        .get(&SurfaceId::from_raw(*layer_id))
-                        .copied(),
-                    _ => None,
-                }
-            });
+            let cached_surface =
+                direct_indices
+                    .iter()
+                    .find_map(|command_index| match draw_list.commands().get(*command_index) {
+                        Some(DrawCommand::RetainedLayer { layer_id, .. }) => {
+                            surface_by_command.get(&SurfaceId::from_raw(*layer_id)).copied()
+                        }
+                        _ => None,
+                    });
             let content = cached_surface
                 .map(|surface| SceneContent::CachedSurface(surface.id()))
                 .unwrap_or(SceneContent::Live);
@@ -1379,10 +1357,7 @@ fn state_snapshots(nodes: &[NodeDraft], draw_list: &DrawList) -> Vec<SceneStateS
                 state.opacity = opacity_stack.pop().unwrap_or(1.0);
             }
             DrawCommand::SetTransform { matrix } => state.transform = matrix.pixel_aligned(),
-            DrawCommand::PushClip {
-                rect,
-                border_radius,
-            } => state.clip(*rect, *border_radius),
+            DrawCommand::PushClip { rect, border_radius } => state.clip(*rect, *border_radius),
             DrawCommand::PopClip => {
                 state.clips.pop();
             }
@@ -1426,8 +1401,7 @@ fn direct_paint_ops(
     let mut operations = Vec::new();
     let mut command_start = range.0;
     for index in range.0..range.1 {
-        let Some(DrawCommand::RetainedLayer { layer_id, .. }) = draw_list.commands().get(index)
-        else {
+        let Some(DrawCommand::RetainedLayer { layer_id, .. }) = draw_list.commands().get(index) else {
             continue;
         };
         if command_start < index {
@@ -1488,8 +1462,7 @@ fn render_items_from_draw_list(draw_list: &DrawList) -> (Vec<SurfaceNode>, Vec<S
                 let mut properties = SurfaceProperties::new(*rect, surfaces.len() as u32);
                 properties.transform = transform;
                 properties.opacity = opacity;
-                let surface =
-                    SurfaceNode::retained_layer(SurfaceId::from_raw(*layer_id), properties);
+                let surface = SurfaceNode::retained_layer(SurfaceId::from_raw(*layer_id), properties);
                 surfaces.push(surface);
                 items.push(SceneItem::Surface(surface));
                 command_start = command_index + 1;
@@ -1545,11 +1518,7 @@ impl<'a> SceneRenderIter<'a> {
         Self::with_damage(draw_list, scene, Some(damage))
     }
 
-    fn with_damage(
-        draw_list: &'a DrawList,
-        scene: Option<&'a CompositorScene>,
-        damage: Option<DamageRect>,
-    ) -> Self {
+    fn with_damage(draw_list: &'a DrawList, scene: Option<&'a CompositorScene>, damage: Option<DamageRect>) -> Self {
         let items = scene
             .filter(|scene| scene.render_items_cover(draw_list))
             .map(|scene| scene.render_items.as_slice());
@@ -1641,9 +1610,7 @@ impl CompositorScene {
                     cursor = *end;
                 }
                 SceneItem::Surface(surface) => {
-                    let Some(DrawCommand::RetainedLayer { layer_id, .. }) =
-                        draw_list.commands().get(cursor)
-                    else {
+                    let Some(DrawCommand::RetainedLayer { layer_id, .. }) = draw_list.commands().get(cursor) else {
                         return false;
                     };
                     if SurfaceId::from_raw(*layer_id) != surface.id() {
@@ -1734,8 +1701,7 @@ mod tests {
         });
         let scene = CompositorScene::from_draw_list(&draw, 128, 32, DamageSet::new(128, 32));
 
-        let mut iter =
-            SceneRenderIter::new_for_damage(&draw, Some(&scene), DamageRect::new(0, 0, 32, 32));
+        let mut iter = SceneRenderIter::new_for_damage(&draw, Some(&scene), DamageRect::new(0, 0, 32, 32));
         let surfaces = std::iter::from_fn(|| iter.next())
             .filter_map(|item| match item {
                 SceneRenderItem::Surface(surface) => Some(surface.id().get()),
@@ -1808,10 +1774,7 @@ mod tests {
         assert_eq!(child.parent(), Some(SceneNodeId::from_raw(1)));
         assert_eq!(child.clip_chain().clips().len(), 1);
         assert_eq!(child.frame_bounds(), Some(Rect::new(11.0, 22.0, 4.0, 5.0)));
-        assert_eq!(
-            child.effective_bounds(),
-            Some(Rect::new(11.0, 22.0, 4.0, 5.0))
-        );
+        assert_eq!(child.effective_bounds(), Some(Rect::new(11.0, 22.0, 4.0, 5.0)));
     }
 
     #[test]
@@ -1859,20 +1822,12 @@ mod tests {
             draw.push(DrawCommand::SetAlpha { alpha: opacity });
             let mut recorder = SceneRecorder::new();
             let root = recorder.begin_node(
-                SceneNodeDescriptor::new(
-                    SceneNodeId::from_raw(99),
-                    Rect::new(0.0, 0.0, 20.0, 10.0),
-                    0,
-                ),
+                SceneNodeDescriptor::new(SceneNodeId::from_raw(99), Rect::new(0.0, 0.0, 20.0, 10.0), 0),
                 draw.commands().len(),
             );
             for id in order {
                 let child = recorder.begin_node(
-                    SceneNodeDescriptor::new(
-                        SceneNodeId::from_raw(id),
-                        Rect::new(0.0, 0.0, 8.0, 10.0),
-                        0,
-                    ),
+                    SceneNodeDescriptor::new(SceneNodeId::from_raw(id), Rect::new(0.0, 0.0, 8.0, 10.0), 0),
                     draw.commands().len(),
                 );
                 draw.clear_rect(Rect::new(0.0, 0.0, 8.0, 10.0));
@@ -1890,8 +1845,7 @@ mod tests {
             order_diff
                 .changes()
                 .iter()
-                .any(|change| change.id == SceneNodeId::from_raw(99)
-                    && change.kind == SceneChangeKind::Order)
+                .any(|change| change.id == SceneNodeId::from_raw(99) && change.kind == SceneChangeKind::Order)
         );
 
         let clip_diff = scene_at([1, 2], 4.0, 1.0).diff(Some(&old));
@@ -1899,8 +1853,7 @@ mod tests {
             clip_diff
                 .changes()
                 .iter()
-                .any(|change| change.id == SceneNodeId::from_raw(99)
-                    && change.kind == SceneChangeKind::Clip)
+                .any(|change| change.id == SceneNodeId::from_raw(99) && change.kind == SceneChangeKind::Clip)
         );
 
         let opacity_diff = scene_at([1, 2], 0.0, 0.5).diff(Some(&old));
@@ -1908,8 +1861,7 @@ mod tests {
             opacity_diff
                 .changes()
                 .iter()
-                .any(|change| change.id == SceneNodeId::from_raw(99)
-                    && change.kind == SceneChangeKind::Opacity)
+                .any(|change| change.id == SceneNodeId::from_raw(99) && change.kind == SceneChangeKind::Opacity)
         );
         assert!(!order_diff.damage().is_empty());
         assert!(!clip_diff.damage().is_empty());
@@ -1968,13 +1920,7 @@ mod tests {
         assert_eq!(partial.diff().changes().len(), 1);
         assert_eq!(partial.updated_nodes(), 1);
         assert_eq!(partial.reused_nodes(), 1);
-        assert_eq!(
-            tree.node(SceneNodeId::from_raw(2))
-                .unwrap()
-                .revision()
-                .subtree,
-            2
-        );
+        assert_eq!(tree.node(SceneNodeId::from_raw(2)).unwrap().revision().subtree, 2);
     }
 
     // The production command needs a retained payload. Keeping this helper
@@ -1983,9 +1929,7 @@ mod tests {
 
     impl RetainedLayerContentForTest {
         fn content() -> crate::render_list::RetainedLayerContent {
-            crate::render_list::RetainedLayerContent::from_snapshot(
-                DrawList::new().retained_snapshot().unwrap(),
-            )
+            crate::render_list::RetainedLayerContent::from_snapshot(DrawList::new().retained_snapshot().unwrap())
         }
     }
 }

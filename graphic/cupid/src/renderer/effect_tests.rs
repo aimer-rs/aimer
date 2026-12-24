@@ -82,9 +82,19 @@ fn an_effect_is_clipped_and_ordered_with_the_commands_around_it() {
     ]);
     let pixels = render(AntiAlias::Analytic, &tree);
 
-    near(pixel(&pixels, 40, 40), [0, 0, 255, 255], 2, "the blue effect covers the red disc");
+    near(
+        pixel(&pixels, 40, 40),
+        [0, 0, 255, 255],
+        2,
+        "the blue effect covers the red disc",
+    );
     near(pixel(&pixels, 26, 62), [255, 255, 0, 255], 2, "yellow inside its clip");
-    near(pixel(&pixels, 70, 62), [255, 0, 0, 255], 2, "outside the clip only the red disc is there");
+    near(
+        pixel(&pixels, 70, 62),
+        [255, 0, 0, 255],
+        2,
+        "outside the clip only the red disc is there",
+    );
 }
 
 #[test]
@@ -98,6 +108,16 @@ fn an_effect_can_sample_what_was_drawn_behind_it() {
     ]);
     let pixels = render(AntiAlias::Analytic, &tree);
 
-    near(pixel(&pixels, 48, 48), [170, 27, 49, 255], 4, "red seen through the tint");
-    near(pixel(&pixels, 70, 48), [255, 0, 0, 255], 4, "the disc beside the effect is untouched");
+    near(
+        pixel(&pixels, 48, 48),
+        [170, 27, 49, 255],
+        4,
+        "red seen through the tint",
+    );
+    near(
+        pixel(&pixels, 70, 48),
+        [255, 0, 0, 255],
+        4,
+        "the disc beside the effect is untouched",
+    );
 }

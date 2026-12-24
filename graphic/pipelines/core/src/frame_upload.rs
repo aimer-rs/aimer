@@ -92,12 +92,7 @@ impl<T: Pod> FrameUpload<T> {
     /// Backend-agnostic upload that writes `current` into `buffer` via
     /// the given backend. Skips the write when the buffer already holds
     /// the same bytes.
-    pub fn upload<B: aimer_cupid_gpu::GpuBackend>(
-        &mut self,
-        backend: &B,
-        buffer: &B::Buffer,
-        current: &[T],
-    ) -> bool {
+    pub fn upload<B: aimer_cupid_gpu::GpuBackend>(&mut self, backend: &B, buffer: &B::Buffer, current: &[T]) -> bool {
         if current.is_empty() || !self.needs_upload(current) {
             return false;
         }
@@ -109,8 +104,8 @@ impl<T: Pod> FrameUpload<T> {
 
 #[cfg(test)]
 mod tests {
-    use std::hint::black_box;
     use aimer_time::Instant;
+    use std::hint::black_box;
 
     use super::*;
 

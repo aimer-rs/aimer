@@ -1,9 +1,9 @@
 use std::time::Duration;
 
-use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::input::button::Button;
+use aimer::quiver::AimerApp;
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 pub fn start_animated_theme_example() {
@@ -48,7 +48,9 @@ impl StatelessWidget for ThemedPanel {
         // Reading the theme subscribes the panel to it and hands back the
         // controller of the theme that supplied it.
         let theme = ThemeData::of(ctx);
-        let controller = theme.controller().clone();
+        let controller = theme
+            .controller()
+            .clone();
         let is_dark = controller.brightness() == Brightness::Dark;
         #[cfg(test)]
         tests::BUILT_BACKGROUNDS.with(|seen| {

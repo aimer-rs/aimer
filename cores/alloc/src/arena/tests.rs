@@ -44,7 +44,11 @@ fn a_block_larger_than_a_chunk_gets_its_own_and_the_chunk_in_use_stays_in_use() 
     let big = Box::new_in([9u8; 5000], arena.clone());
     assert_eq!(arena.committed_bytes(), 1024 + 5000);
     let second = Box::new_in(2u32, arena.clone());
-    assert_eq!(arena.committed_bytes(), 1024 + 5000, "the small block fits the first chunk");
+    assert_eq!(
+        arena.committed_bytes(),
+        1024 + 5000,
+        "the small block fits the first chunk"
+    );
     assert_eq!((*first, *second, big[4999]), (1, 2, 9));
 }
 
@@ -114,8 +118,14 @@ fn zeroed_memory_is_zeroed_though_it_was_used_before() {
     assert_eq!(again, block, "the same place is given out");
     // SAFETY: all 32 bytes were initialized by `allocate_zeroed`.
     unsafe {
-        assert!(std::slice::from_raw_parts(again.as_ptr(), 32).iter().all(|byte| *byte == 0));
-        let grown = arena.grow_zeroed(again, layout, Layout::from_size_align(64, 8).expect("a valid layout")).expect("memory");
+        assert!(
+            std::slice::from_raw_parts(again.as_ptr(), 32)
+                .iter()
+                .all(|byte| *byte == 0)
+        );
+        let grown = arena
+            .grow_zeroed(again, layout, Layout::from_size_align(64, 8).expect("a valid layout"))
+            .expect("memory");
         assert!(grown.as_ref().iter().all(|byte| *byte == 0));
     }
 }

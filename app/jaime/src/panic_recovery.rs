@@ -1,6 +1,6 @@
+use aimer::macros::StatelessWidget;
 use aimer::quiver::AimerApp;
 use aimer::text::Text;
-use aimer::macros::StatelessWidget;
 use aimer::*;
 
 /// Builds the panic-recovery showcase without starting an application.
@@ -14,8 +14,7 @@ pub fn start_panic_recovery_example() {
 
 struct MissingProviderValue;
 
-#[derive(Clone)]
-#[derive(StatelessWidget)]
+#[derive(Clone, StatelessWidget)]
 struct PanicRecoveryExample {}
 
 impl PanicRecoveryExample {

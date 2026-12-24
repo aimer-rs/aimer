@@ -122,9 +122,7 @@ impl FocusNode {
     /// recent request wins.
     #[inline]
     pub fn request_focus(&self) {
-        self.state
-            .request
-            .set(Some(FocusRequest::Focus(next_focus_request())));
+        self.state.request.set(Some(FocusRequest::Focus(next_focus_request())));
     }
 
     /// Tells the framework that the element holding this node asks for focus

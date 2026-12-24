@@ -17,17 +17,11 @@ type Backend = crate::backend::Neon;
 type Backend = crate::backend::Sse2;
 
 /// Bytes a vector holds.
-#[cfg(all(
-    not(feature = "force-scalar"),
-    any(target_arch = "aarch64", target_arch = "x86_64")
-))]
+#[cfg(all(not(feature = "force-scalar"), any(target_arch = "aarch64", target_arch = "x86_64")))]
 const LANES: usize = 16;
 
 /// Bytes tested for a match with one branch: four vectors.
-#[cfg(all(
-    not(feature = "force-scalar"),
-    any(target_arch = "aarch64", target_arch = "x86_64")
-))]
+#[cfg(all(not(feature = "force-scalar"), any(target_arch = "aarch64", target_arch = "x86_64")))]
 const WIDE: usize = 4 * LANES;
 
 /// The index of the first byte of `bytes` that `block_mask` marks, found sixty-four bytes at a
@@ -37,10 +31,7 @@ const WIDE: usize = 4 * LANES;
 /// `scalar` is true of byte `i` of it. The masks of four vectors are ORed and tested together,
 /// so the common case, no match in sixty-four bytes, costs one test and not four; only a block
 /// with a match is looked at lane by lane.
-#[cfg(all(
-    not(feature = "force-scalar"),
-    any(target_arch = "aarch64", target_arch = "x86_64")
-))]
+#[cfg(all(not(feature = "force-scalar"), any(target_arch = "aarch64", target_arch = "x86_64")))]
 #[inline(always)]
 fn find_first_with<K: Simd<u8, LANES> + SimdMask<u8, LANES>>(
     bytes: &[u8],
@@ -56,7 +47,12 @@ fn find_first_with<K: Simd<u8, LANES> + SimdMask<u8, LANES>>(
     let mut index = 0;
     let wide_end = bytes.len() / WIDE * WIDE;
     while index < wide_end {
-        let masks = [load(index), load(index + LANES), load(index + 2 * LANES), load(index + 3 * LANES)];
+        let masks = [
+            load(index),
+            load(index + LANES),
+            load(index + 2 * LANES),
+            load(index + 3 * LANES),
+        ];
         let any = <K as SimdMask<u8, LANES>>::any(<K as SimdMask<u8, LANES>>::or(
             <K as SimdMask<u8, LANES>>::or(masks[0], masks[1]),
             <K as SimdMask<u8, LANES>>::or(masks[2], masks[3]),
@@ -79,7 +75,10 @@ fn find_first_with<K: Simd<u8, LANES> + SimdMask<u8, LANES>>(
         }
         index += LANES;
     }
-    bytes[index..].iter().position(|&byte| scalar(byte)).map(|found| index + found)
+    bytes[index..]
+        .iter()
+        .position(|&byte| scalar(byte))
+        .map(|found| index + found)
 }
 
 /// Returns the index of the first byte of `haystack` equal to `needle`, or `None`.
@@ -103,10 +102,7 @@ fn find_first_with<K: Simd<u8, LANES> + SimdMask<u8, LANES>>(
 #[cfg_attr(debug_assertions, inline(never))]
 #[cfg_attr(not(debug_assertions), inline)]
 pub fn find_byte(haystack: &[u8], needle: u8) -> Option<usize> {
-    #[cfg(all(
-        not(feature = "force-scalar"),
-        any(target_arch = "aarch64", target_arch = "x86_64")
-    ))]
+    #[cfg(all(not(feature = "force-scalar"), any(target_arch = "aarch64", target_arch = "x86_64")))]
     {
         let target = <Backend as Simd<u8, LANES>>::splat(needle);
         find_first_with::<Backend>(
@@ -115,10 +111,7 @@ pub fn find_byte(haystack: &[u8], needle: u8) -> Option<usize> {
             |byte| byte == needle,
         )
     }
-    #[cfg(any(
-        feature = "force-scalar",
-        not(any(target_arch = "aarch64", target_arch = "x86_64"))
-    ))]
+    #[cfg(any(feature = "force-scalar", not(any(target_arch = "aarch64", target_arch = "x86_64"))))]
     {
         haystack.iter().position(|&byte| byte == needle)
     }
@@ -148,10 +141,7 @@ pub fn find_byte_at_least(haystack: &[u8], threshold: u8) -> Option<usize> {
     if threshold == 0 {
         return (!haystack.is_empty()).then_some(0);
     }
-    #[cfg(all(
-        not(feature = "force-scalar"),
-        any(target_arch = "aarch64", target_arch = "x86_64")
-    ))]
+    #[cfg(all(not(feature = "force-scalar"), any(target_arch = "aarch64", target_arch = "x86_64")))]
     {
         // `gt` is the comparison the backends have, so "at least t" is "greater than t - 1".
         let below = <Backend as Simd<u8, LANES>>::splat(threshold - 1);
@@ -161,10 +151,7 @@ pub fn find_byte_at_least(haystack: &[u8], threshold: u8) -> Option<usize> {
             |byte| byte >= threshold,
         )
     }
-    #[cfg(any(
-        feature = "force-scalar",
-        not(any(target_arch = "aarch64", target_arch = "x86_64"))
-    ))]
+    #[cfg(any(feature = "force-scalar", not(any(target_arch = "aarch64", target_arch = "x86_64"))))]
     {
         haystack.iter().position(|&byte| byte >= threshold)
     }
@@ -193,10 +180,7 @@ pub fn find_byte_outside(haystack: &[u8], low: u8, high: u8) -> Option<usize> {
     if low > high {
         return (!haystack.is_empty()).then_some(0);
     }
-    #[cfg(all(
-        not(feature = "force-scalar"),
-        any(target_arch = "aarch64", target_arch = "x86_64")
-    ))]
+    #[cfg(all(not(feature = "force-scalar"), any(target_arch = "aarch64", target_arch = "x86_64")))]
     {
         let low_vector = <Backend as Simd<u8, LANES>>::splat(low);
         let high_vector = <Backend as Simd<u8, LANES>>::splat(high);
@@ -212,10 +196,7 @@ pub fn find_byte_outside(haystack: &[u8], low: u8, high: u8) -> Option<usize> {
             |byte| byte < low || byte > high,
         )
     }
-    #[cfg(any(
-        feature = "force-scalar",
-        not(any(target_arch = "aarch64", target_arch = "x86_64"))
-    ))]
+    #[cfg(any(feature = "force-scalar", not(any(target_arch = "aarch64", target_arch = "x86_64"))))]
     {
         haystack.iter().position(|&byte| byte < low || byte > high)
     }
@@ -257,10 +238,7 @@ pub fn is_ascii(haystack: &[u8]) -> bool {
 #[cfg_attr(debug_assertions, inline(never))]
 #[cfg_attr(not(debug_assertions), inline)]
 pub fn count_byte(haystack: &[u8], needle: u8) -> usize {
-    #[cfg(all(
-        not(feature = "force-scalar"),
-        any(target_arch = "aarch64", target_arch = "x86_64")
-    ))]
+    #[cfg(all(not(feature = "force-scalar"), any(target_arch = "aarch64", target_arch = "x86_64")))]
     {
         let target = <Backend as Simd<u8, LANES>>::splat(needle);
         let vector_end = haystack.len() / LANES * LANES;
@@ -279,10 +257,7 @@ pub fn count_byte(haystack: &[u8], needle: u8) -> usize {
         }
         count + haystack[index..].iter().filter(|&&byte| byte == needle).count()
     }
-    #[cfg(any(
-        feature = "force-scalar",
-        not(any(target_arch = "aarch64", target_arch = "x86_64"))
-    ))]
+    #[cfg(any(feature = "force-scalar", not(any(target_arch = "aarch64", target_arch = "x86_64"))))]
     {
         haystack.iter().filter(|&&byte| byte == needle).count()
     }
@@ -311,10 +286,7 @@ pub fn count_byte(haystack: &[u8], needle: u8) -> usize {
 #[cfg_attr(debug_assertions, inline(never))]
 #[cfg_attr(not(debug_assertions), inline)]
 pub fn find_nth_byte(haystack: &[u8], needle: u8, nth: usize) -> Option<usize> {
-    #[cfg(all(
-        not(feature = "force-scalar"),
-        any(target_arch = "aarch64", target_arch = "x86_64")
-    ))]
+    #[cfg(all(not(feature = "force-scalar"), any(target_arch = "aarch64", target_arch = "x86_64")))]
     {
         let target = <Backend as Simd<u8, LANES>>::splat(needle);
         let vector_end = haystack.len() / LANES * LANES;
@@ -339,14 +311,21 @@ pub fn find_nth_byte(haystack: &[u8], needle: u8, nth: usize) -> Option<usize> {
             left -= matches;
             index += LANES;
         }
-        haystack[index..].iter().enumerate().filter(|&(_, &byte)| byte == needle).nth(left).map(|(found, _)| index + found)
+        haystack[index..]
+            .iter()
+            .enumerate()
+            .filter(|&(_, &byte)| byte == needle)
+            .nth(left)
+            .map(|(found, _)| index + found)
     }
-    #[cfg(any(
-        feature = "force-scalar",
-        not(any(target_arch = "aarch64", target_arch = "x86_64"))
-    ))]
+    #[cfg(any(feature = "force-scalar", not(any(target_arch = "aarch64", target_arch = "x86_64"))))]
     {
-        haystack.iter().enumerate().filter(|&(_, &byte)| byte == needle).nth(nth).map(|(found, _)| found)
+        haystack
+            .iter()
+            .enumerate()
+            .filter(|&(_, &byte)| byte == needle)
+            .nth(nth)
+            .map(|(found, _)| found)
     }
 }
 
@@ -373,8 +352,15 @@ mod tests {
     /// The results of every kernel against the plain loop it stands for, for `bytes`.
     #[track_caller]
     fn assert_all_agree(bytes: &[u8], needle: u8, threshold: u8, low: u8, high: u8) {
-        let what = format!("len {} needle {needle:#x} threshold {threshold:#x} range {low:#x}..={high:#x}", bytes.len());
-        assert_eq!(find_byte(bytes, needle), bytes.iter().position(|&b| b == needle), "find_byte, {what}");
+        let what = format!(
+            "len {} needle {needle:#x} threshold {threshold:#x} range {low:#x}..={high:#x}",
+            bytes.len()
+        );
+        assert_eq!(
+            find_byte(bytes, needle),
+            bytes.iter().position(|&b| b == needle),
+            "find_byte, {what}"
+        );
         assert_eq!(
             find_byte_at_least(bytes, threshold),
             bytes.iter().position(|&b| b >= threshold),
@@ -386,10 +372,23 @@ mod tests {
             "find_byte_outside, {what}"
         );
         assert_eq!(is_ascii(bytes), bytes.is_ascii(), "is_ascii, {what}");
-        assert_eq!(count_byte(bytes, needle), bytes.iter().filter(|&&b| b == needle).count(), "count_byte, {what}");
-        let every: Vec<usize> = bytes.iter().enumerate().filter(|&(_, &b)| b == needle).map(|(at, _)| at).collect();
+        assert_eq!(
+            count_byte(bytes, needle),
+            bytes.iter().filter(|&&b| b == needle).count(),
+            "count_byte, {what}"
+        );
+        let every: Vec<usize> = bytes
+            .iter()
+            .enumerate()
+            .filter(|&(_, &b)| b == needle)
+            .map(|(at, _)| at)
+            .collect();
         for nth in 0..=every.len() {
-            assert_eq!(find_nth_byte(bytes, needle, nth), every.get(nth).copied(), "find_nth_byte {nth}, {what}");
+            assert_eq!(
+                find_nth_byte(bytes, needle, nth),
+                every.get(nth).copied(),
+                "find_nth_byte {nth}, {what}"
+            );
         }
         assert_eq!(find_nth_byte(bytes, needle, usize::MAX), None, "find_nth_byte, {what}");
     }
@@ -450,7 +449,9 @@ mod tests {
         let mut random = Random(0x0123_4567_89AB_CDEF);
         for len in (0..=70).chain([128, 200, 333]) {
             for thinness in [1, 2, 5, 30] {
-                let bytes: Vec<u8> = (0..len).map(|_| if random.byte() % thinness == 0 { b'\n' } else { b'a' }).collect();
+                let bytes: Vec<u8> = (0..len)
+                    .map(|_| if random.byte() % thinness == 0 { b'\n' } else { b'a' })
+                    .collect();
                 assert_all_agree(&bytes, b'\n', 0x80, b' ', b'~');
             }
         }
@@ -481,7 +482,15 @@ mod tests {
         bytes[299] = 0x80;
         for threshold in [0, 1, 0x20, 0x7F, 0x80, 0xBF, 0xC0, 0xD5, 0xD6, 0xD7, 0xFE, 0xFF] {
             for needle in [0, b'\n', b' ', b'~', 0x7F, 0x80, 0xD6, 0xFF] {
-                for (low, high) in [(b' ', b'~'), (0, 0), (255, 255), (0, 255), (5, 4), (0x7F, 0x80), (b'a', b'a')] {
+                for (low, high) in [
+                    (b' ', b'~'),
+                    (0, 0),
+                    (255, 255),
+                    (0, 255),
+                    (5, 4),
+                    (0x7F, 0x80),
+                    (b'a', b'a'),
+                ] {
                     assert_all_agree(&bytes, needle, threshold, low, high);
                 }
             }
@@ -530,18 +539,56 @@ mod tests {
                 black_box(run());
                 best = best.min(started.elapsed());
             }
-            println!("{what:<34} {best:>10.2?}  ({:.2} GB/s)", 64.0 * 1024.0 / best.as_secs_f64() / 1e9);
+            println!(
+                "{what:<34} {best:>10.2?}  ({:.2} GB/s)",
+                64.0 * 1024.0 / best.as_secs_f64() / 1e9
+            );
         };
         let text = &text;
-        time("find non-ASCII: iter().position", Box::new(move || black_box(text).iter().position(|&b| b >= 0x80).unwrap_or(0)));
-        time("find non-ASCII: find_byte_at_least", Box::new(move || find_byte_at_least(black_box(text), 0x80).unwrap_or(0)));
-        time("is_ascii: std", Box::new(move || usize::from(black_box(text).is_ascii())));
-        time("is_ascii: kernel", Box::new(move || usize::from(is_ascii(black_box(text)))));
-        time("find b'~' (last)", Box::new(move || black_box(text).iter().position(|&b| b == 0xC3).unwrap_or(0)));
-        time("find b'~' (last): kernel", Box::new(move || find_byte(black_box(text), 0xC3).unwrap_or(0)));
-        time("count '\\n': filter().count()", Box::new(move || black_box(text).iter().filter(|&&b| b == b'~').count()));
-        time("count '\\n': kernel", Box::new(move || count_byte(black_box(text), b'~')));
-        time("outside ' '..='~': position", Box::new(move || black_box(text).iter().position(|&b| !(b' '..=b'~').contains(&b)).unwrap_or(0)));
-        time("outside ' '..='~': kernel", Box::new(move || find_byte_outside(black_box(text), b' ', b'~').unwrap_or(0)));
+        time(
+            "find non-ASCII: iter().position",
+            Box::new(move || black_box(text).iter().position(|&b| b >= 0x80).unwrap_or(0)),
+        );
+        time(
+            "find non-ASCII: find_byte_at_least",
+            Box::new(move || find_byte_at_least(black_box(text), 0x80).unwrap_or(0)),
+        );
+        time(
+            "is_ascii: std",
+            Box::new(move || usize::from(black_box(text).is_ascii())),
+        );
+        time(
+            "is_ascii: kernel",
+            Box::new(move || usize::from(is_ascii(black_box(text)))),
+        );
+        time(
+            "find b'~' (last)",
+            Box::new(move || black_box(text).iter().position(|&b| b == 0xC3).unwrap_or(0)),
+        );
+        time(
+            "find b'~' (last): kernel",
+            Box::new(move || find_byte(black_box(text), 0xC3).unwrap_or(0)),
+        );
+        time(
+            "count '\\n': filter().count()",
+            Box::new(move || black_box(text).iter().filter(|&&b| b == b'~').count()),
+        );
+        time(
+            "count '\\n': kernel",
+            Box::new(move || count_byte(black_box(text), b'~')),
+        );
+        time(
+            "outside ' '..='~': position",
+            Box::new(move || {
+                black_box(text)
+                    .iter()
+                    .position(|&b| !(b' '..=b'~').contains(&b))
+                    .unwrap_or(0)
+            }),
+        );
+        time(
+            "outside ' '..='~': kernel",
+            Box::new(move || find_byte_outside(black_box(text), b' ', b'~').unwrap_or(0)),
+        );
     }
 }

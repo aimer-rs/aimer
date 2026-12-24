@@ -36,8 +36,8 @@ use aimer_widget::{AnyElement, AnyWidget, Key, Widget};
 use cache::{ParsedDocument, with_cache};
 pub use cache::{set_cache_budget, trim_cache};
 pub use custom::{
-    BlockRule, BlockSyntax, CustomBlock, CustomBlockBuilder, CustomBlockData, CustomBlockInput,
-    CustomInline, CustomInlineBuilder, CustomInlineData, InlineRule, InlineSyntax,
+    BlockRule, BlockSyntax, CustomBlock, CustomBlockBuilder, CustomBlockData, CustomBlockInput, CustomInline,
+    CustomInlineBuilder, CustomInlineData, InlineRule, InlineSyntax,
 };
 pub use document::{Alignment, Block, Document, Inline, ListItem, MarkdownError, TableRow};
 pub use footnotes::{Footnote, FootnoteSide, footnote_tag};
@@ -52,10 +52,7 @@ fn parse_document(source: ShareRef<str>) -> ParsedDocument {
     with_cache(|cache| cache.document(source))
 }
 
-fn open_web_link_with<E>(
-    target: &str,
-    opener: impl FnOnce(&str) -> Result<(), E>,
-) -> Option<Result<(), E>> {
+fn open_web_link_with<E>(target: &str, opener: impl FnOnce(&str) -> Result<(), E>) -> Option<Result<(), E>> {
     if !target.starts_with("https://") && !target.starts_with("http://") {
         return None;
     }
@@ -172,19 +169,13 @@ impl MarkdownViewer {
     /// stays with the handler the viewer had: the browser opener unless [`on_link`](Self::on_link) replaced it. For an
     /// application that gives a link of its own a target such as `app:7` without taking over the web links.
     #[track_caller]
-    pub fn on_link_with_prefix(
-        mut self,
-        prefix: &'static str,
-        handler: impl Fn(&str) + 'static,
-    ) -> Self {
+    pub fn on_link_with_prefix(mut self, prefix: &'static str, handler: impl Fn(&str) + 'static) -> Self {
         let others = self.link_handler.take();
-        self.link_handler = Some(Rc::new(move |target: Rc<str>| {
-            match target.strip_prefix(prefix) {
-                Some(rest) => handler(rest),
-                None => {
-                    if let Some(others) = &others {
-                        others(target);
-                    }
+        self.link_handler = Some(Rc::new(move |target: Rc<str>| match target.strip_prefix(prefix) {
+            Some(rest) => handler(rest),
+            None => {
+                if let Some(others) = &others {
+                    others(target);
                 }
             }
         }));
@@ -228,10 +219,7 @@ impl MarkdownViewer {
 
     /// Resolves each Markdown image into an arbitrary Aimer widget.
     #[track_caller]
-    pub fn image_resolver(
-        mut self,
-        resolver: impl Fn(&MarkdownImage) -> AnyWidget + 'static,
-    ) -> Self {
+    pub fn image_resolver(mut self, resolver: impl Fn(&MarkdownImage) -> AnyWidget + 'static) -> Self {
         self.image_resolver = Rc::new(resolver);
         self
     }
@@ -276,9 +264,7 @@ impl MarkdownViewer {
                 content: &data.content,
             }) {
                 Ok(props) => T::build(&props, ctx),
-                Err(error) => {
-                    aimer_text::Text::new(format!("custom block '{}': {error}", T::NAME)).boxed()
-                }
+                Err(error) => aimer_text::Text::new(format!("custom block '{}': {error}", T::NAME)).boxed(),
             }
         });
         self.typed_custom_blocks.push((rule, builder));
@@ -295,16 +281,12 @@ impl MarkdownViewer {
                 closing: T::CLOSING,
             },
         );
-        let builder =
-            Rc::new(
-                |data: &CustomInlineData, ctx: &BuildContext| match T::parse(&data.text) {
-                    Ok(props) => T::build(&props, ctx),
-                    Err(error) => {
-                        aimer_text::Text::new(format!("custom inline '{}': {error}", T::NAME))
-                            .boxed()
-                    }
-                },
-            );
+        let builder = Rc::new(
+            |data: &CustomInlineData, ctx: &BuildContext| match T::parse(&data.text) {
+                Ok(props) => T::build(&props, ctx),
+                Err(error) => aimer_text::Text::new(format!("custom inline '{}': {error}", T::NAME)).boxed(),
+            },
+        );
         self.typed_custom_inlines.push((rule, builder));
         self
     }
@@ -318,12 +300,7 @@ impl MarkdownViewer {
     /// them and fades. `pulse` is how far along that is, so give it a linear
     /// curve. It is ticked by the text itself and needs no other driver.
     #[track_caller]
-    pub fn highlight(
-        mut self,
-        quote: impl Into<Shared<str>>,
-        color: Color,
-        pulse: AnimationController,
-    ) -> Self {
+    pub fn highlight(mut self, quote: impl Into<Shared<str>>, color: Color, pulse: AnimationController) -> Self {
         self.highlight = Some((quote.into(), color, pulse));
         self
     }
@@ -380,14 +357,8 @@ impl MarkdownViewer {
             .iter()
             .map(|(rule, _)| rule.clone())
             .collect::<Vec<_>>();
-        let block_rules = block_rules
-            .into_iter()
-            .chain(typed_block_rules)
-            .collect::<Vec<_>>();
-        let inline_rules = inline_rules
-            .into_iter()
-            .chain(typed_inline_rules)
-            .collect::<Vec<_>>();
+        let block_rules = block_rules.into_iter().chain(typed_block_rules).collect::<Vec<_>>();
+        let inline_rules = inline_rules.into_iter().chain(typed_inline_rules).collect::<Vec<_>>();
         let source = self.source.clone().unwrap_or_default().as_share_ref();
         if block_rules.is_empty() && inline_rules.is_empty() {
             parse_document(source)
@@ -422,11 +393,13 @@ impl MarkdownViewer {
         };
         let others = self.link_handler.clone();
         let scope = self.footnote_scope;
-        Some(Rc::new(move |target: Rc<str>| match footnotes::destination(&target, scope) {
-            Some(footnote) => on_footnote(footnote),
-            None => {
-                if let Some(others) = &others {
-                    others(target);
+        Some(Rc::new(move |target: Rc<str>| {
+            match footnotes::destination(&target, scope) {
+                Some(footnote) => on_footnote(footnote),
+                None => {
+                    if let Some(others) = &others {
+                        others(target);
+                    }
                 }
             }
         }))
@@ -437,11 +410,12 @@ impl Widget for MarkdownViewer {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let parsed = self.parsed();
         let marked = match parsed.as_ref() {
-            Ok(document) if self.highlight.is_some() || self.footnote_handler.is_some() || self.footnote_mark.is_some() => {
+            Ok(document)
+                if self.highlight.is_some() || self.footnote_handler.is_some() || self.footnote_mark.is_some() =>
+            {
                 let mut document = document.clone();
                 if let Some((quote, color, pulse)) = &self.highlight {
-                    let emphasis = aimer_text::Emphasis::new(*color, pulse.clone())
-                        .scale(self.highlight_scale);
+                    let emphasis = aimer_text::Emphasis::new(*color, pulse.clone()).scale(self.highlight_scale);
                     let tag = self.highlight_tag.clone();
                     quote_highlight::highlight(&mut document, quote, &emphasis, tag);
                 }
@@ -486,10 +460,7 @@ impl Widget for MarkdownViewer {
                 .child(Container::new().padding(self.padding).child(content))
                 .to_element(ctx)
         } else {
-            Container::new()
-                .padding(self.padding)
-                .child(content)
-                .to_element(ctx)
+            Container::new().padding(self.padding).child(content).to_element(ctx)
         }
         .created_at(self.created_at)
     }
@@ -515,10 +486,16 @@ mod tests {
         use std::time::Instant;
 
         fn reply(index: usize) -> String {
-            format!("## Reply {index}\n\n{}\n\n- one\n- two\n", "Some *styled* text with a `code` span. ".repeat(40))
+            format!(
+                "## Reply {index}\n\n{}\n\n- one\n- two\n",
+                "Some *styled* text with a `code` span. ".repeat(40)
+            )
         }
         fn block(index: usize) -> String {
-            format!("fn block_{index}() {{}}\n{}", "let value = compute(input, 42); // note\n".repeat(15))
+            format!(
+                "fn block_{index}() {{}}\n{}",
+                "let value = compute(input, 42); // note\n".repeat(15)
+            )
         }
         /// Nanoseconds for each lookup of a rebuild that walks every key in order.
         fn walk<T>(keys: &[T], mut look_up: impl FnMut(&T)) -> f64 {
@@ -535,7 +512,9 @@ mod tests {
         }
 
         for count in [16, 64, 200, 256, 300, 600] {
-            let sources: Vec<Shared<str>> = (0..count).map(|index| Shared::from(reply(count * 1000 + index))).collect();
+            let sources: Vec<Shared<str>> = (0..count)
+                .map(|index| Shared::from(reply(count * 1000 + index)))
+                .collect();
             let ns = walk(&sources, |source| {
                 std::hint::black_box(super::parse_document(source.as_share_ref()));
             });
@@ -558,8 +537,16 @@ mod tests {
             let parsed = super::parse_document(source.as_share_ref());
             versions.push((Shared::downgrade(&parsed), source.len()));
         }
-        let alive: Vec<usize> = versions.iter().filter(|(parsed, _)| parsed.upgrade().is_some()).map(|(_, len)| *len).collect();
-        println!("stream x400: {} versions alive, {} KiB of source", alive.len(), alive.iter().sum::<usize>() / 1024);
+        let alive: Vec<usize> = versions
+            .iter()
+            .filter(|(parsed, _)| parsed.upgrade().is_some())
+            .map(|(_, len)| *len)
+            .collect();
+        println!(
+            "stream x400: {} versions alive, {} KiB of source",
+            alive.len(),
+            alive.iter().sum::<usize>() / 1024
+        );
     }
 
     #[test]
@@ -619,13 +606,18 @@ mod tests {
     fn a_link_that_is_not_the_prefix_does_not_reach_the_handler_of_it() {
         let seen = Rc::new(RefCell::new(Vec::new()));
         let inner = Rc::clone(&seen);
-        let viewer = MarkdownViewer::new().on_link_with_prefix("app:", move |rest| inner.borrow_mut().push(rest.to_owned()));
+        let viewer =
+            MarkdownViewer::new().on_link_with_prefix("app:", move |rest| inner.borrow_mut().push(rest.to_owned()));
         let handler = viewer.link_handler.clone().expect("a handler");
 
         handler(Rc::from("#footnote-1"));
         handler(Rc::from("app:x"));
 
-        assert_eq!(*seen.borrow(), ["x"], "a footnote is not the prefix, and the default opens only web links");
+        assert_eq!(
+            *seen.borrow(),
+            ["x"],
+            "a footnote is not the prefix, and the default opens only web links"
+        );
     }
 
     #[test]
@@ -636,7 +628,9 @@ mod tests {
             .footnote_scope(4)
             .on_link(move |target| others.borrow_mut().push(format!("link {target}")))
             .on_footnote(move |footnote| {
-                notes.borrow_mut().push(format!("{:?} {}", footnote.side, footnote.identifier));
+                notes
+                    .borrow_mut()
+                    .push(format!("{:?} {}", footnote.side, footnote.identifier));
                 assert_eq!(footnote.tag, footnote_tag(4, &footnote.identifier, footnote.side));
             });
         let handler = viewer.link_handler_with_footnotes().expect("a handler");
@@ -693,9 +687,6 @@ mod tests {
             }
         }
 
-        let _viewer = MarkdownViewer::new()
-            .typed_block::<Alert>()
-            .typed_inline::<Mention>();
+        let _viewer = MarkdownViewer::new().typed_block::<Alert>().typed_inline::<Mention>();
     }
-
 }

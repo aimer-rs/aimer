@@ -7,20 +7,16 @@
 
 #![cfg(not(target_arch = "wasm32"))]
 
+use aimer_time::{Duration, Instant};
 use std::panic;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::{Context, Poll, Waker};
-use aimer_time::{Duration, Instant};
 
-use aimer_persist::{
-    Document, Persisted, Preferences, set_flush_on_panic, set_lifecycle_flush_timeout,
-};
-use aimer_storage::{
-    FileStorage, MemoryStorage, Storage, StorageBatch, StorageFuture, StorageList, StorageMetadata,
-};
+use aimer_persist::{Document, Persisted, Preferences, set_flush_on_panic, set_lifecycle_flush_timeout};
+use aimer_storage::{FileStorage, MemoryStorage, Storage, StorageBatch, StorageFuture, StorageList, StorageMetadata};
 use aimer_venus::{FrameBudget, Venus, install_panic_hook};
 
 /// A runtime with the panic hook installed, and a quiet one underneath it.
@@ -166,7 +162,10 @@ fn a_panic_with_nothing_pending_costs_nothing() {
     let started = Instant::now();
     panic_now();
 
-    assert!(started.elapsed() < Duration::from_millis(250), "a clean panic was slowed down");
+    assert!(
+        started.elapsed() < Duration::from_millis(250),
+        "a clean panic was slowed down"
+    );
     assert_eq!(root.value_files(), 0);
 }
 
@@ -212,7 +211,11 @@ fn a_panic_on_a_worker_thread_saves_state_held_on_the_ui_thread() {
         runtime.0.run_microtasks();
         std::thread::sleep(Duration::from_millis(1));
     }
-    assert_eq!(root.value_files(), 1, "the worker was released before the save finished");
+    assert_eq!(
+        root.value_files(),
+        1,
+        "the worker was released before the save finished"
+    );
     worker.join().expect("worker");
 
     assert_eq!(

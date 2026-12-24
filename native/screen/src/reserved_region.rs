@@ -74,7 +74,13 @@ mod tests {
     use crate::Posture;
 
     fn region(x: f64, y: f64, width: f64, height: f64, active: bool) -> DivisionRegion {
-        DivisionRegion { x, y, width, height, active }
+        DivisionRegion {
+            x,
+            y,
+            width,
+            height,
+            active,
+        }
     }
 
     #[test]

@@ -300,12 +300,7 @@ pub enum GestureEvent {
     /// The platform began a multi-finger pan.
     PanStart { x: f32, y: f32 },
     /// The platform pan moved.
-    PanUpdate {
-        x: f32,
-        y: f32,
-        delta_x: f32,
-        delta_y: f32,
-    },
+    PanUpdate { x: f32, y: f32, delta_x: f32, delta_y: f32 },
     /// The platform pan ended or was cancelled.
     PanEnd,
     /// The platform's smart-zoom gesture — a two-finger double tap on a macOS
@@ -562,8 +557,7 @@ impl GestureOutput {
 
 impl IntoIterator for GestureOutput {
     type Item = GestureEvent;
-    type IntoIter =
-        std::iter::Flatten<std::array::IntoIter<Option<GestureEvent>, { GestureOutput::CAPACITY }>>;
+    type IntoIter = std::iter::Flatten<std::array::IntoIter<Option<GestureEvent>, { GestureOutput::CAPACITY }>>;
 
     #[inline]
     fn into_iter(self) -> Self::IntoIter {
@@ -683,10 +677,7 @@ mod tests {
             GestureEvent::Tap { pointer: secondary }.button(),
             PointerButton::Secondary
         );
-        assert_eq!(
-            GestureEvent::Tap { pointer: secondary }.pointer(),
-            Some(secondary)
-        );
+        assert_eq!(GestureEvent::Tap { pointer: secondary }.pointer(), Some(secondary));
         // A scroll has no pointer of its own.
         assert_eq!(
             GestureEvent::Scroll {

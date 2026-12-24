@@ -21,8 +21,8 @@ use aimer_widget_core::base::BuildContext;
 use aimer_widget_core::components::element::carry_child_state;
 use aimer_widget_core::widget::stateful::SyncChild;
 use aimer_widget_core::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, Key, LayoutElement, Rebuildable,
-    RequiredChild, State, StateView, StateUpdater, StatefulElement, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, Key, LayoutElement, Rebuildable, RequiredChild, State,
+    StateUpdater, StateView, StatefulElement, VisitorElement, Widget,
 };
 
 /// The current state of an asynchronous operation.
@@ -183,10 +183,7 @@ impl<K, F, T, E> AsyncBuilder<K, FutureFactory<F, T, E>, RequiredChild> {
     /// The closure is called for waiting, successful, and failed snapshots and
     /// must return a type-erased child widget for every variant.
     #[track_caller]
-    pub fn child<B>(
-        self,
-        builder: B,
-    ) -> AsyncBuilder<K, FutureFactory<F, T, E>, SnapshotBuilder<B, T, E>>
+    pub fn child<B>(self, builder: B) -> AsyncBuilder<K, FutureFactory<F, T, E>, SnapshotBuilder<B, T, E>>
     where
         B: Fn(&AsyncSnapshot<T, E>) -> AnyWidget,
     {
@@ -327,8 +324,7 @@ where
     }
 }
 
-impl<K, F, Fut, B, T, E> Widget
-    for AsyncBuilder<K, FutureFactory<F, T, E>, SnapshotBuilder<B, T, E>>
+impl<K, F, Fut, B, T, E> Widget for AsyncBuilder<K, FutureFactory<F, T, E>, SnapshotBuilder<B, T, E>>
 where
     K: Clone + Eq + 'static,
     F: Fn() -> Fut + 'static,
@@ -437,10 +433,7 @@ where
             (self.snapshot_builder)(&inner.snapshot).to_element(ctx)
         };
         carry_child_state(self.current_child(), new_child.as_ref(), ctx);
-        aimer_widget_core::components::element::reconcile_generated_tree(
-            self.current_child(),
-            new_child.as_ref(),
-        );
+        aimer_widget_core::components::element::reconcile_generated_tree(self.current_child(), new_child.as_ref());
         self.replace_child(new_child);
         self.rendered_revision.set(self.runtime.revision());
         deferred.finish(self.current_child(), ctx);
@@ -512,8 +505,7 @@ where
     }
 }
 
-impl<F, Fut, B, T, E> EventElement for AsyncFrameElement<F, Fut, B, T, E> {
-}
+impl<F, Fut, B, T, E> EventElement for AsyncFrameElement<F, Fut, B, T, E> {}
 
 impl<F, Fut, B, T, E> Rebuildable for AsyncFrameElement<F, Fut, B, T, E>
 where
@@ -619,9 +611,12 @@ mod tests {
     use aimer_attribute::ResolvedSize;
     use aimer_venus::Venus;
 
-    use aimer_widget_core::base::{BuildContext, WindowHandle};
     use crate::{AsyncBuilder, AsyncSnapshot};
-    use aimer_widget_core::{AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutCache, LayoutElement, Rebuildable, VisitorElement, Widget};
+    use aimer_widget_core::base::{BuildContext, WindowHandle};
+    use aimer_widget_core::{
+        AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutCache, LayoutElement, Rebuildable,
+        VisitorElement, Widget,
+    };
 
     /// A leaf of a stated height, so a snapshot can be told apart by what it
     /// measures as well as by its name.
@@ -1002,10 +997,7 @@ mod tests {
         venus.run_microtasks();
 
         assert_eq!(venus.task_count(), 0, "the request itself is gone");
-        assert!(matches!(
-            runtime.inner.borrow().snapshot,
-            AsyncSnapshot::Waiting
-        ));
+        assert!(matches!(runtime.inner.borrow().snapshot, AsyncSnapshot::Waiting));
     }
 
     /// An unmounted widget's request is dropped with it, which is the only
@@ -1049,7 +1041,9 @@ mod tests {
 
     impl aimer_widget_core::Widget for Mounting {
         fn to_element(self, ctx: &aimer_widget_core::base::BuildContext) -> aimer_widget_core::AnyElement {
-            aimer_widget_core::StatefulElement::new_with_name::<Self, MountingState>(self, ctx, "Mounting", None).0.boxed()
+            aimer_widget_core::StatefulElement::new_with_name::<Self, MountingState>(self, ctx, "Mounting", None)
+                .0
+                .boxed()
         }
     }
 
@@ -1062,7 +1056,10 @@ mod tests {
             self.0.set(self.0.get() + 1);
         }
 
-        fn build(_this: aimer_widget_core::StateView<Self>, _ctx: &aimer_widget_core::base::BuildContext) -> impl aimer_widget_core::Widget {
+        fn build(
+            _this: aimer_widget_core::StateView<Self>,
+            _ctx: &aimer_widget_core::base::BuildContext,
+        ) -> impl aimer_widget_core::Widget {
             MountingLeaf
         }
     }

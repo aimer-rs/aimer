@@ -4,11 +4,10 @@ use aimer_attribute::{ResolvedSize, Vec2d};
 use aimer_canvas::Canvas;
 use aimer_container::SizedBox;
 use aimer_decoration::{
-    BorderRadius, BoxDecoration, Decoration, DecorationBox, LightEdge, Magnification,
-    MagnificationStyle,
+    BorderRadius, BoxDecoration, Decoration, DecorationBox, LightEdge, Magnification, MagnificationStyle,
 };
-use aimer_widget::base::Color;
 use aimer_widget::AnyWidget;
+use aimer_widget::base::Color;
 
 use super::{AnyIndicatorStyle, IndicatorLayer, IndicatorStyle, LayerPresentation};
 
@@ -68,7 +67,10 @@ pub const LIQUID_GLASS: LiquidGlass = LiquidGlass {
 };
 
 /// The standard flat pill: it never lifts.
-pub const FLAT_PILL: FlatPill = FlatPill { fill: REST_FILL, lift_scale: 1.0 };
+pub const FLAT_PILL: FlatPill = FlatPill {
+    fill: REST_FILL,
+    lift_scale: 1.0,
+};
 
 /// A [`FlatPill`] filled with `fill`.
 pub const fn flat_pill(fill: Color) -> FlatPill {
@@ -263,7 +265,10 @@ impl IndicatorStyle for LiquidGlass {
     fn present(&self, layer: IndicatorLayer, lift: f32) -> LayerPresentation {
         let lift = clamped(lift);
         match layer {
-            IndicatorLayer::Rest => LayerPresentation { scale: 1.0, opacity: 1.0 - lift },
+            IndicatorLayer::Rest => LayerPresentation {
+                scale: 1.0,
+                opacity: 1.0 - lift,
+            },
             IndicatorLayer::Lift => LayerPresentation {
                 scale: 1.0 + (self.lift_scale - 1.0) * lift,
                 opacity: lift,
@@ -370,11 +375,7 @@ mod tests {
                 .decoration(BorderRadius::from(SLOT.height * 0.5))
                 .decoration(
                     Magnification::new()
-                        .style(
-                            MagnificationStyle::UNIFORM
-                                | MagnificationStyle::BULGE
-                                | MagnificationStyle::REFRACTION,
-                        )
+                        .style(MagnificationStyle::UNIFORM | MagnificationStyle::BULGE | MagnificationStyle::REFRACTION)
                         .zoom(2.0)
                         .bulge(0.5)
                         .thickness(4.0),
@@ -382,7 +383,10 @@ mod tests {
                 .decoration(LightEdge::new().width(6.0).strength(0.4).reflection_strength(0.2))
                 .child(sized()),
         );
-        assert_eq!(materials(DecorationBox::new().decoration(glass).child(sized())), expected);
+        assert_eq!(
+            materials(DecorationBox::new().decoration(glass).child(sized())),
+            expected
+        );
     }
 
     #[test]
@@ -444,14 +448,23 @@ mod tests {
         assert_eq!(LIQUID_GLASS.content_insets(SLOT, 1.0), [0.0; 4]);
     }
 
-    const SLOT: ResolvedSize = ResolvedSize { width: 100.0, height: 56.0 };
+    const SLOT: ResolvedSize = ResolvedSize {
+        width: 100.0,
+        height: 56.0,
+    };
 
     #[test]
     fn at_rest_only_the_pill_is_visible() {
         let rest = LIQUID_GLASS.present(IndicatorLayer::Rest, 0.0);
         let lens = LIQUID_GLASS.present(IndicatorLayer::Lift, 0.0);
         assert_eq!(rest, LayerPresentation::OPAQUE);
-        assert_eq!(lens, LayerPresentation { scale: 1.0, opacity: 0.0 });
+        assert_eq!(
+            lens,
+            LayerPresentation {
+                scale: 1.0,
+                opacity: 0.0
+            }
+        );
     }
 
     #[test]
@@ -459,7 +472,13 @@ mod tests {
         let rest = LIQUID_GLASS.present(IndicatorLayer::Rest, 1.0);
         let lens = LIQUID_GLASS.present(IndicatorLayer::Lift, 1.0);
         assert_eq!(rest.opacity, 0.0);
-        assert_eq!(lens, LayerPresentation { scale: 1.18, opacity: 1.0 });
+        assert_eq!(
+            lens,
+            LayerPresentation {
+                scale: 1.18,
+                opacity: 1.0
+            }
+        );
     }
 
     #[test]
@@ -478,7 +497,10 @@ mod tests {
             for layer in [IndicatorLayer::Rest, IndicatorLayer::Lift] {
                 let shown = LIQUID_GLASS.present(layer, lift);
                 assert!((0.0..=1.0).contains(&shown.opacity), "{layer:?} at {lift}: {shown:?}");
-                assert!(shown.scale.is_finite() && shown.scale >= 1.0, "{layer:?} at {lift}: {shown:?}");
+                assert!(
+                    shown.scale.is_finite() && shown.scale >= 1.0,
+                    "{layer:?} at {lift}: {shown:?}"
+                );
             }
         }
     }
@@ -495,7 +517,13 @@ mod tests {
     fn a_flat_pill_stays_opaque_and_swells_only_when_asked() {
         assert_eq!(FLAT_PILL.present(IndicatorLayer::Rest, 1.0), LayerPresentation::OPAQUE);
         let swelling = FLAT_PILL.lift_scale(1.1);
-        assert_eq!(swelling.present(IndicatorLayer::Rest, 1.0), LayerPresentation { scale: 1.1, opacity: 1.0 });
+        assert_eq!(
+            swelling.present(IndicatorLayer::Rest, 1.0),
+            LayerPresentation {
+                scale: 1.1,
+                opacity: 1.0
+            }
+        );
     }
 
     #[test]
@@ -525,7 +553,10 @@ mod tests {
             LIQUID_GLASS.rim(f32::NAN),
         ] {
             assert!(!broken.is_valid(), "{broken:?}");
-            assert!(broken.into_any().layer(IndicatorLayer::Lift, SLOT).is_none(), "{broken:?}");
+            assert!(
+                broken.into_any().layer(IndicatorLayer::Lift, SLOT).is_none(),
+                "{broken:?}"
+            );
         }
     }
 

@@ -37,8 +37,12 @@ fn slot_of(key: &GlyphKey) -> usize {
     // A multiply and a shift of every field that tells two glyphs apart.
     let mut hash = u64::from(key.font_id);
     hash = (hash << 16 | u64::from(key.glyph_id)).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-    hash = (hash ^ (u64::from(key.size_tenths) << 24 | u64::from(key.weight) << 8 | u64::from(key.subpixel_x) << 4 | u64::from(key.subpixel_y)))
-        .wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
+    hash = (hash
+        ^ (u64::from(key.size_tenths) << 24
+            | u64::from(key.weight) << 8
+            | u64::from(key.subpixel_x) << 4
+            | u64::from(key.subpixel_y)))
+    .wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
     hash = (hash ^ u64::from(key.variation_id)).wrapping_mul(0x1656_67B1_9E37_79F9);
     (hash >> 40) as usize & (SLOTS - 1)
 }
@@ -47,7 +51,10 @@ impl MetricsMemo {
     /// The box remembered for `key`, if it is the glyph its slot holds.
     #[inline]
     pub(super) fn get(&mut self, key: &GlyphKey) -> Option<GlyphMetrics> {
-        let found = self.slots[slot_of(key)].as_ref().filter(|(held, _)| held == key).map(|(_, metrics)| *metrics);
+        let found = self.slots[slot_of(key)]
+            .as_ref()
+            .filter(|(held, _)| held == key)
+            .map(|(_, metrics)| *metrics);
         #[cfg(test)]
         if found.is_some() {
             self.hits += 1;
@@ -72,7 +79,14 @@ mod tests {
     use super::*;
 
     fn metrics(width: u32) -> GlyphMetrics {
-        GlyphMetrics { width, height: 12, offset_x: 1.0, offset_y: -2.0, advance_width: 9.5, is_color: false }
+        GlyphMetrics {
+            width,
+            height: 12,
+            offset_x: 1.0,
+            offset_y: -2.0,
+            advance_width: 9.5,
+            is_color: false,
+        }
     }
 
     #[test]
@@ -106,7 +120,11 @@ mod tests {
         memo.put(second, metrics(2));
 
         assert_eq!(memo.get(&second), Some(metrics(2)));
-        assert_eq!(memo.get(&first), None, "its slot was taken, so it is asked of the stores again");
+        assert_eq!(
+            memo.get(&first),
+            None,
+            "its slot was taken, so it is asked of the stores again"
+        );
     }
 
     #[test]
@@ -128,11 +146,24 @@ mod tests {
         let text = "Hello, world! Wavy AVA fi ffl.\nBr\u{fb}l\u{e9}e \u{43f}\u{440}\u{438}\u{432}\u{435}\u{442} \u{4f60}\u{597d} \u{3053}\u{3093}\u{306b}\u{3061}\u{306f} \u{1f680}\n\n last";
         let mut rasterizer = super::super::GlyphRasterizer::new();
         let shape = |rasterizer: &mut super::super::GlyphRasterizer| {
-            let shaped = shape_text_styled(rasterizer, text, 16.0, FontFamily::SANS_SERIF, FontWeight::Normal, FontStyle::Normal, None);
+            let shaped = shape_text_styled(
+                rasterizer,
+                text,
+                16.0,
+                FontFamily::SANS_SERIF,
+                FontWeight::Normal,
+                FontStyle::Normal,
+                None,
+            );
             shaped
                 .clusters
                 .iter()
-                .map(|cluster| format!("{:?} {:?} {} {:?}", cluster.text, cluster.text_range, cluster.width, cluster.glyphs))
+                .map(|cluster| {
+                    format!(
+                        "{:?} {:?} {} {:?}",
+                        cluster.text, cluster.text_range, cluster.width, cluster.glyphs
+                    )
+                })
                 .collect::<Vec<_>>()
         };
 

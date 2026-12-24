@@ -155,7 +155,11 @@ fn a_replacement_that_registers_other_targets_builds_the_event_tree_again() {
     let _old = handle.replace(node(PLAIN, vec![node(TARGET, Vec::new())]));
     synchronize_both(&mut dispatcher, root.as_ref());
 
-    assert_eq!(dispatcher.event_tree_work(), (2, 0), "the targets changed, so it was built again");
+    assert_eq!(
+        dispatcher.event_tree_work(),
+        (2, 0),
+        "the targets changed, so it was built again"
+    );
     assert_eq!(signature(&dispatcher), fresh_signature(root.as_ref()));
 }
 

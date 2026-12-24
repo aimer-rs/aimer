@@ -1,7 +1,7 @@
 use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
-use std::hash::{Hash, Hasher};
 use std::cell::Cell;
+use std::hash::{Hash, Hasher};
 
 use aimer_attribute::dimension::Dimension;
 use aimer_attribute::position::Vec2d;
@@ -13,8 +13,8 @@ use aimer_utils::cursor::{reset_cursor, set_cursor};
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::*;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, LayoutElement, PointerKey,
-    Rebuildable, RequiredChild, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, LayoutElement, PointerKey, Rebuildable,
+    RequiredChild, VisitorElement, Widget,
 };
 
 pub mod band;
@@ -473,8 +473,7 @@ impl<E: Element> RawResizable<E> {
     #[inline]
     fn handle_at(&self, point: Vec2d) -> Option<ResizeHandle> {
         let bounds = self.bounds.get_bounds();
-        let handle = bounds
-            .and_then(|bounds| ResizeHandle::hit_band(bounds, point, self.band, self.direction));
+        let handle = bounds.and_then(|bounds| ResizeHandle::hit_band(bounds, point, self.band, self.direction));
         aimer_utils::pointer_trace!(
             "resizable handle_at ({:.1}, {:.1}) bounds {:?} -> {:?}",
             point.x,
@@ -617,7 +616,6 @@ impl<E: Element> VisitorElement for RawResizable<E> {
         visitor(&self.child);
     }
 
-
     /// Resizing changes handling, not the single-child structural shape.
     #[inline]
     fn structural_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
@@ -653,15 +651,11 @@ impl<E: Element + 'static> Rebuildable for RawResizable<E> {
     /// a sibling's `set_state`, a theme change, a frame of an animation — would
     /// otherwise throw the drag away and snap the box back.
     fn adopt_runtime_state_from(&self, old: &dyn Element) {
-        let Some(old) = old
-            .option_any()
-            .and_then(|value| value.downcast_ref::<Self>())
-        else {
+        let Some(old) = old.option_any().and_then(|value| value.downcast_ref::<Self>()) else {
             return;
         };
 
-        self.size
-            .set(clamp_size(old.size.get(), self.min, self.max));
+        self.size.set(clamp_size(old.size.get(), self.min, self.max));
         self.active.set(old.active.get());
         self.grab.set(old.grab.get());
         self.hovered.set(old.hovered.get());
@@ -740,10 +734,7 @@ impl<E: Element> EventElement for RawResizable<E> {
                 EventResult::consumed().with_pointer_release(PointerKey::new(info.source, info.id))
             }
             ElementEvent::PointerExited(PointerSource::Mouse, _) => {
-                aimer_utils::pointer_trace!(
-                    "resizable received an exit, zone {:?}",
-                    self.hovered.get()
-                );
+                aimer_utils::pointer_trace!("resizable received an exit, zone {:?}", self.hovered.get());
                 let _ = self.show_cursor(None);
                 EventResult::ignored()
             }
@@ -772,8 +763,7 @@ impl<E: Element> LayoutElement for RawResizable<E> {
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
         let size = self.effective_size(ctx);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
-        self.bounds
-            .save(abs_x, abs_y, size.width, size.height);
+        self.bounds.save(abs_x, abs_y, size.width, size.height);
         size
     }
 
@@ -849,19 +839,10 @@ impl<E: Element> Drawable for RawResizable<E> {
             return None;
         }
         let size = self.effective_size(ctx);
-        Some(aimer_cupid::draw_cmd::Rect::new(
-            0.0,
-            0.0,
-            size.width,
-            size.height,
-        ))
+        Some(aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, size.width, size.height))
     }
 
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        _child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, _child: &dyn Element) -> Option<BuildContext<'a>> {
         if !self.can_paint(ctx) {
             return None;
         }
@@ -888,9 +869,7 @@ impl<E: Element> Drawable for RawResizable<E> {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("Resizable")
     }
 
@@ -898,8 +877,7 @@ impl<E: Element> Drawable for RawResizable<E> {
         let size = self.effective_size(ctx);
 
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
-        self.bounds
-            .save(abs_x, abs_y, size.width, size.height);
+        self.bounds.save(abs_x, abs_y, size.width, size.height);
 
         ctx.canvas.save();
 
@@ -922,9 +900,7 @@ mod tests {
     use std::rc::Rc;
 
     use aimer_events::pointer::PointerInfo;
-    use aimer_utils::cursor::{
-        Cursor, CursorIcon, restore_thread_cursor_handler, set_thread_cursor_handler,
-    };
+    use aimer_utils::cursor::{Cursor, CursorIcon, restore_thread_cursor_handler, set_thread_cursor_handler};
     use aimer_widget::{CaptureRequest, dispatch_event};
 
     use super::*;
@@ -1040,10 +1016,7 @@ mod tests {
     }
 
     /// The same box, dragged by `direction` alone.
-    fn resizable_dragged_by(
-        direction: Direction,
-        on_resize: Callback<ResolvedSize>,
-    ) -> RawResizable<StubChild> {
+    fn resizable_dragged_by(direction: Direction, on_resize: Callback<ResolvedSize>) -> RawResizable<StubChild> {
         resizable_with(ResizeBand::inside(8.0), direction, on_resize)
     }
 
@@ -1186,11 +1159,7 @@ mod tests {
         let after = element.size.get();
         let _ = element.on_event(&ElementEvent::PointerMove(mouse_at(400.0, 50.0)));
 
-        assert_eq!(
-            element.size.get(),
-            after,
-            "a released pointer resizes nothing"
-        );
+        assert_eq!(element.size.get(), after, "a released pointer resizes nothing");
     }
 
     #[test]
@@ -1219,11 +1188,7 @@ mod tests {
         let _ = element.on_event(&ElementEvent::PointerMove(mouse_at(700.0, 50.0)));
 
         assert_eq!(
-            sizes
-                .borrow()
-                .iter()
-                .map(|size| size.width)
-                .collect::<Vec<_>>(),
+            sizes.borrow().iter().map(|size| size.width).collect::<Vec<_>>(),
             vec![212.0, 222.0, 300.0]
         );
     }
@@ -1310,9 +1275,7 @@ mod tests {
     fn the_zone_under_the_pointer_is_reported_as_it_changes() {
         let zones = Rc::new(RefCell::new(Vec::new()));
         let recorded = zones.clone();
-        let element = resizable_zoned(Callback::from(move |zone: Direction| {
-            recorded.borrow_mut().push(zone)
-        }));
+        let element = resizable_zoned(Callback::from(move |zone: Direction| recorded.borrow_mut().push(zone)));
 
         let _ = element.on_event(&ElementEvent::PointerMove(mouse_at(198.0, 50.0)));
         let _ = element.on_event(&ElementEvent::PointerMove(mouse_at(198.0, 98.0)));
@@ -1330,9 +1293,7 @@ mod tests {
     fn resting_on_a_zone_reports_it_once() {
         let zones = Rc::new(RefCell::new(Vec::new()));
         let recorded = zones.clone();
-        let element = resizable_zoned(Callback::from(move |zone: Direction| {
-            recorded.borrow_mut().push(zone)
-        }));
+        let element = resizable_zoned(Callback::from(move |zone: Direction| recorded.borrow_mut().push(zone)));
 
         let _ = element.on_event(&ElementEvent::PointerMove(mouse_at(198.0, 40.0)));
         let _ = element.on_event(&ElementEvent::PointerMove(mouse_at(198.0, 50.0)));
@@ -1348,9 +1309,7 @@ mod tests {
     fn a_drag_holds_the_zone_it_started_on() {
         let zones = Rc::new(RefCell::new(Vec::new()));
         let recorded = zones.clone();
-        let element = resizable_zoned(Callback::from(move |zone: Direction| {
-            recorded.borrow_mut().push(zone)
-        }));
+        let element = resizable_zoned(Callback::from(move |zone: Direction| recorded.borrow_mut().push(zone)));
 
         let _ = element.on_event(&ElementEvent::PointerDown(mouse_at(198.0, 50.0)));
         let _ = element.on_event(&ElementEvent::PointerMove(mouse_at(100.0, 50.0)));
@@ -1388,10 +1347,7 @@ mod tests {
     fn leaving_the_box_releases_the_zone_and_the_cursor() {
         let zones = Rc::new(RefCell::new(Vec::new()));
         let recorded = zones.clone();
-        let element = resizable_zoned(Callback::from(move |zone: Direction| {
-            recorded.borrow_mut().push(zone)
-        }))
-        .boxed();
+        let element = resizable_zoned(Callback::from(move |zone: Direction| recorded.borrow_mut().push(zone))).boxed();
 
         let cursors = Rc::new(RefCell::new(Vec::new()));
         let seen = cursors.clone();
@@ -1420,9 +1376,7 @@ mod tests {
         assert!(element.pos_start_end().is_some());
 
         let _ = dispatch_move(element.as_ref(), 198.0, 50.0);
-        let (start, end) = element
-            .pos_start_end()
-            .expect("a hovered handle reports a region");
+        let (start, end) = element.pos_start_end().expect("a hovered handle reports a region");
         assert!(
             start.x < -1.0e6 && start.y < -1.0e6 && end.x > 1.0e6 && end.y > 1.0e6,
             "a hovered handle must hear the move that takes the pointer away"
@@ -1515,10 +1469,7 @@ mod tests {
 
         assert_eq!(
             *requests.borrow(),
-            vec![
-                Cursor::Icon(CursorIcon::EwResize),
-                Cursor::Icon(CursorIcon::EwResize),
-            ]
+            vec![Cursor::Icon(CursorIcon::EwResize), Cursor::Icon(CursorIcon::EwResize),]
         );
     }
 
@@ -1540,10 +1491,7 @@ mod tests {
 
         assert_eq!(
             *requests.borrow(),
-            vec![
-                Cursor::Icon(CursorIcon::EwResize),
-                Cursor::Icon(CursorIcon::Default),
-            ]
+            vec![Cursor::Icon(CursorIcon::EwResize), Cursor::Icon(CursorIcon::Default),]
         );
     }
 
@@ -1553,11 +1501,7 @@ mod tests {
         let recorded = requests.clone();
         let previous = set_thread_cursor_handler(move |cursor| recorded.borrow_mut().push(cursor));
 
-        let element = resizable_with(
-            ResizeBand::new(8.0, 8.0),
-            Direction::ALL,
-            Callback::default(),
-        );
+        let element = resizable_with(ResizeBand::new(8.0, 8.0), Direction::ALL, Callback::default());
         let over_outer_band = element.on_event(&ElementEvent::PointerMove(mouse_at(204.0, 50.0)));
         let past_the_band = element.on_event(&ElementEvent::PointerMove(mouse_at(240.0, 50.0)));
 
@@ -1570,20 +1514,13 @@ mod tests {
         assert!(!past_the_band.is_consumed());
         assert_eq!(
             *requests.borrow(),
-            vec![
-                Cursor::Icon(CursorIcon::EwResize),
-                Cursor::Icon(CursorIcon::Default),
-            ]
+            vec![Cursor::Icon(CursorIcon::EwResize), Cursor::Icon(CursorIcon::Default),]
         );
     }
 
     #[test]
     fn a_press_short_of_the_border_starts_the_drag() {
-        let element = resizable_with(
-            ResizeBand::new(8.0, 8.0),
-            Direction::ALL,
-            Callback::default(),
-        );
+        let element = resizable_with(ResizeBand::new(8.0, 8.0), Direction::ALL, Callback::default());
         let pointer = PointerKey::new(PointerSource::Mouse, 0);
 
         let down = element.on_event(&ElementEvent::PointerDown(mouse_at(204.0, 104.0)));
@@ -1606,11 +1543,7 @@ mod tests {
     // reaches with it.
     #[test]
     fn the_reported_region_covers_the_outer_band() {
-        let element = resizable_with(
-            ResizeBand::new(8.0, 5.0),
-            Direction::ALL,
-            Callback::default(),
-        );
+        let element = resizable_with(ResizeBand::new(8.0, 5.0), Direction::ALL, Callback::default());
 
         let (start, end) = element.pos_start_end().expect("the box is laid out");
 
@@ -1676,10 +1609,7 @@ mod tests {
         restore_thread_cursor_handler(previous);
 
         assert_eq!(element.size.get().width, 200.0);
-        assert_eq!(
-            requests.borrow().last(),
-            Some(&Cursor::Icon(CursorIcon::Default))
-        );
+        assert_eq!(requests.borrow().last(), Some(&Cursor::Icon(CursorIcon::Default)));
     }
 
     #[test]
@@ -1713,4 +1643,3 @@ mod tests {
         assert!((element.snapped_size(3.0).width * 3.0 - 610.0).abs() < 1e-3);
     }
 }
-

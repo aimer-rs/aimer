@@ -116,7 +116,12 @@ pub fn mouse_move(x: f32, y: f32) -> Result<Vec<Command>, ActionError> {
 /// opens only with `meta` held, a drag handle that shows with `alt`) can be driven.
 pub fn mouse_move_with(x: f32, y: f32, modifiers: Modifiers) -> Result<Vec<Command>, ActionError> {
     finite(&[x, y], "a position")?;
-    Ok(vec![Command::PointerGlide { x, y, millis: None, modifiers }])
+    Ok(vec![Command::PointerGlide {
+        x,
+        y,
+        millis: None,
+        modifiers,
+    }])
 }
 
 /// Clicks `button` `count` times (one to three), at `at` or, without one, where
@@ -147,15 +152,30 @@ pub fn click_with(
     }
     let mut commands = Vec::with_capacity(1 + 2 * usize::from(count));
     if let Some((x, y)) = at {
-        commands.push(Command::PointerGlide { x, y, millis: None, modifiers });
+        commands.push(Command::PointerGlide {
+            x,
+            y,
+            millis: None,
+            modifiers,
+        });
     }
     for _ in 0..count {
         commands.push(match at {
-            Some((x, y)) => Command::PointerDown { x, y, button, modifiers },
+            Some((x, y)) => Command::PointerDown {
+                x,
+                y,
+                button,
+                modifiers,
+            },
             None => Command::PointerDownHere { button, modifiers },
         });
         commands.push(match at {
-            Some((x, y)) => Command::PointerUp { x, y, button, modifiers },
+            Some((x, y)) => Command::PointerUp {
+                x,
+                y,
+                button,
+                modifiers,
+            },
             None => Command::PointerUpHere { button, modifiers },
         });
     }
@@ -174,10 +194,30 @@ pub fn drag_with(from: (f32, f32), to: (f32, f32), modifiers: Modifiers) -> Resu
     finite(&[from.0, from.1, to.0, to.1], "a position")?;
     let button = PointerButton::Primary;
     Ok(vec![
-        Command::PointerGlide { x: from.0, y: from.1, millis: None, modifiers },
-        Command::PointerDown { x: from.0, y: from.1, button, modifiers },
-        Command::PointerGlide { x: to.0, y: to.1, millis: None, modifiers },
-        Command::PointerUp { x: to.0, y: to.1, button, modifiers },
+        Command::PointerGlide {
+            x: from.0,
+            y: from.1,
+            millis: None,
+            modifiers,
+        },
+        Command::PointerDown {
+            x: from.0,
+            y: from.1,
+            button,
+            modifiers,
+        },
+        Command::PointerGlide {
+            x: to.0,
+            y: to.1,
+            millis: None,
+            modifiers,
+        },
+        Command::PointerUp {
+            x: to.0,
+            y: to.1,
+            button,
+            modifiers,
+        },
     ])
 }
 
@@ -207,7 +247,15 @@ pub fn scroll_with(
     amount: f32,
     modifiers: Modifiers,
 ) -> Result<Vec<Command>, ActionError> {
-    scroll_by(at, direction, amount, &ScrollOptions { modifiers, ..ScrollOptions::default() })
+    scroll_by(
+        at,
+        direction,
+        amount,
+        &ScrollOptions {
+            modifiers,
+            ..ScrollOptions::default()
+        },
+    )
 }
 
 /// How a scroll is carried out. Every field left out keeps the pace [`scroll`] has.
@@ -252,13 +300,17 @@ pub fn scroll_by(
         finite(&[x, y], "a position")?;
     }
     if amount <= 0.0 || amount > MAX_SCROLL_AMOUNT {
-        return Err(ActionError::new(format!("an amount is above 0 and at most {MAX_SCROLL_AMOUNT}")));
+        return Err(ActionError::new(format!(
+            "an amount is above 0 and at most {MAX_SCROLL_AMOUNT}"
+        )));
     }
     let step = match options.step_pixels {
         Some(step) => {
             finite(&[step], "a step")?;
             if step <= 0.0 || step > MAX_STEP_PIXELS {
-                return Err(ActionError::new(format!("a step is above 0 and at most {MAX_STEP_PIXELS} pixels")));
+                return Err(ActionError::new(format!(
+                    "a step is above 0 and at most {MAX_STEP_PIXELS} pixels"
+                )));
             }
             step
         }
@@ -267,14 +319,19 @@ pub fn scroll_by(
     // The same bound on the distance whatever the size of a step.
     let pixels = amount * step;
     if pixels > MAX_SCROLL_AMOUNT * PIXELS_PER_STEP {
-        return Err(ActionError::new(format!("a scroll is at most {} pixels", MAX_SCROLL_AMOUNT * PIXELS_PER_STEP)));
+        return Err(ActionError::new(format!(
+            "a scroll is at most {} pixels",
+            MAX_SCROLL_AMOUNT * PIXELS_PER_STEP
+        )));
     }
     let max_millis = crate::command::MAX_GLIDE_MILLIS;
     let millis = match (options.duration_millis, options.speed) {
         (Some(_), Some(_)) => return Err(ActionError::new("give a duration or a speed, not both")),
         (Some(millis), None) => {
             if !(1..=max_millis).contains(&millis) {
-                return Err(ActionError::new(format!("a duration is from 1 to {max_millis} milliseconds")));
+                return Err(ActionError::new(format!(
+                    "a duration is from 1 to {max_millis} milliseconds"
+                )));
             }
             Some(millis)
         }
@@ -310,9 +367,24 @@ pub fn scroll_by(
         Direction::Right => (-pixels, 0.0),
     };
     let modifiers = options.modifiers;
-    let scroll = Command::TrackpadScroll { dx, dy, millis, every, modifiers };
+    let scroll = Command::TrackpadScroll {
+        dx,
+        dy,
+        millis,
+        every,
+        modifiers,
+    };
     Ok(match at {
-        Some((x, y)) => vec![Command::PointerGlide { x, y, millis: None, modifiers }, Command::Settle, scroll],
+        Some((x, y)) => vec![
+            Command::PointerGlide {
+                x,
+                y,
+                millis: None,
+                modifiers,
+            },
+            Command::Settle,
+            scroll,
+        ],
         None => vec![scroll],
     })
 }
@@ -349,20 +421,45 @@ pub fn window(action: WindowAction) -> Vec<Command> {
 pub fn tap(x: f32, y: f32) -> Result<Vec<Command>, ActionError> {
     finite(&[x, y], "a position")?;
     Ok(vec![
-        Command::Touch { phase: TouchPhase::Started, id: FINGER, x, y },
-        Command::Touch { phase: TouchPhase::Ended, id: FINGER, x, y },
+        Command::Touch {
+            phase: TouchPhase::Started,
+            id: FINGER,
+            x,
+            y,
+        },
+        Command::Touch {
+            phase: TouchPhase::Ended,
+            id: FINGER,
+            x,
+            y,
+        },
     ])
 }
 
 /// A finger touches `from`, slides to `to`, and lifts.
 pub fn swipe(from: (f32, f32), to: (f32, f32)) -> Result<Vec<Command>, ActionError> {
     finite(&[from.0, from.1, to.0, to.1], "a position")?;
-    let mut commands = vec![Command::Touch { phase: TouchPhase::Started, id: FINGER, x: from.0, y: from.1 }];
+    let mut commands = vec![Command::Touch {
+        phase: TouchPhase::Started,
+        id: FINGER,
+        x: from.0,
+        y: from.1,
+    }];
     for step in 1..=PATH_STEPS {
         let (x, y) = lerp(from, to, step);
-        commands.push(Command::Touch { phase: TouchPhase::Moved, id: FINGER, x, y });
+        commands.push(Command::Touch {
+            phase: TouchPhase::Moved,
+            id: FINGER,
+            x,
+            y,
+        });
     }
-    commands.push(Command::Touch { phase: TouchPhase::Ended, id: FINGER, x: to.0, y: to.1 });
+    commands.push(Command::Touch {
+        phase: TouchPhase::Ended,
+        id: FINGER,
+        x: to.0,
+        y: to.1,
+    });
     Ok(commands)
 }
 
@@ -387,7 +484,10 @@ pub fn pinch(x: f32, y: f32, scale: f32) -> Result<Vec<Command>, ActionError> {
 /// A text too long to type at that pace in [`MAX_GLIDE_MILLIS`](crate::command::MAX_GLIDE_MILLIS)
 /// is typed faster. See [`type_text`] for the instant way.
 pub fn typing(text: &str) -> Command {
-    Command::Typing { text: text.to_owned(), millis: None }
+    Command::Typing {
+        text: text.to_owned(),
+        millis: None,
+    }
 }
 
 /// Types `text` as one edit, as an input method would commit it: all of it at
@@ -427,10 +527,15 @@ impl FromStr for Modifiers {
         for part in text.split(['+', ',']) {
             let name = part.trim().to_ascii_lowercase();
             if name.is_empty() {
-                return Err(ActionError::new("modifiers are joined by `+`, with a name on each side: `ctrl+shift`"));
+                return Err(ActionError::new(
+                    "modifiers are joined by `+`, with a name on each side: `ctrl+shift`",
+                ));
             }
             if !modifier(&name, &mut modifiers) {
-                return Err(ActionError::new(format!("`{}` is not a modifier: ctrl, shift, alt or meta", part.trim())));
+                return Err(ActionError::new(format!(
+                    "`{}` is not a modifier: ctrl, shift, alt or meta",
+                    part.trim()
+                )));
             }
         }
         Ok(modifiers)
@@ -504,7 +609,9 @@ pub fn key(spec: &str) -> Result<Vec<Command>, ActionError> {
     let mut modifiers = Modifiers::default();
     for part in parts {
         if !modifier(&part.to_ascii_lowercase(), &mut modifiers) {
-            return Err(ActionError::new(format!("`{part}` is not a modifier: ctrl, shift, alt or meta")));
+            return Err(ActionError::new(format!(
+                "`{part}` is not a modifier: ctrl, shift, alt or meta"
+            )));
         }
     }
     let lower = name.to_ascii_lowercase();
@@ -516,7 +623,11 @@ pub fn key(spec: &str) -> Result<Vec<Command>, ActionError> {
     let key = if let Some(key) = named(&lower) {
         key
     } else if lower == "space" {
-        if chord { NamedKey::Other("Space".into()) } else { return Ok(vec![type_text(" ")]) }
+        if chord {
+            NamedKey::Other("Space".into())
+        } else {
+            return Ok(vec![type_text(" ")]);
+        }
     } else if name.chars().count() == 1 {
         if chord {
             NamedKey::Other(lower)
@@ -525,12 +636,19 @@ pub fn key(spec: &str) -> Result<Vec<Command>, ActionError> {
         } else {
             return Ok(vec![type_text(name)]);
         }
-    } else if lower.strip_prefix('f').is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
+    } else if lower
+        .strip_prefix('f')
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    {
         NamedKey::Other(name.to_ascii_uppercase())
     } else {
         NamedKey::Other(name.to_owned())
     };
-    let event = |action| Command::Key { key: key.clone(), action, modifiers };
+    let event = |action| Command::Key {
+        key: key.clone(),
+        action,
+        modifiers,
+    };
     Ok(vec![event(KeyAction::Pressed), event(KeyAction::Released)])
 }
 

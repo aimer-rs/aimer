@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
+use aimer::animation::{AnimatedBuilder, AnimationController, curves};
+use aimer::quiver::AimerApp;
 use aimer::shape::{
     FillStyle, ShapeClip, ShapeColor, ShapeFit, ShapeHitTest, ShapePath, StrokeStyle,
 };
-use aimer::animation::{AnimatedBuilder, AnimationController, curves};
 use aimer::style::{LayoutSpacing, TextStyle};
-use aimer::{Colors, Column, Container, CustomShape, Widget};
-use aimer::quiver::AimerApp;
 use aimer::text::Text;
+use aimer::{Colors, Column, Container, CustomShape, Widget};
 
 /// Builds a finite path with lines, a quadratic curve, a cubic curve, and a
 /// closed contour. The pure geometry builder performs all finite and bounded

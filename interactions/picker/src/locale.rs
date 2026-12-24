@@ -5,7 +5,18 @@ use std::rc::Rc;
 use crate::{Date, DateSelection, DateSelectionMode, DateTime, TimeOfDay, Weekday};
 
 const MONTHS: [&str; 12] = [
-    "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
 ];
 const WEEKDAYS: [&str; 7] = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const PERIODS: [&str; 2] = ["AM", "PM"];
@@ -44,7 +55,12 @@ impl PickerLocale {
     /// Creates the English locale, whose weeks begin with Monday.
     #[inline]
     pub const fn new() -> Self {
-        Self { first_weekday: Weekday::Monday, months: None, weekdays: None, periods: None }
+        Self {
+            first_weekday: Weekday::Monday,
+            months: None,
+            weekdays: None,
+            periods: None,
+        }
     }
 
     /// Sets the day the weeks begin with, which is that of the first column.
@@ -94,6 +110,22 @@ impl PickerLocale {
         self.weekdays.as_ref().map_or(WEEKDAYS[index], |names| &names[index])
     }
 
+    /// Whether the half of the day whose name begins with `ch` is the one after noon. Names that begin alike are told apart by the
+    /// arrows.
+    pub(crate) fn period_that_begins(&self, ch: char) -> Option<bool> {
+        let begins = |hour: u8| {
+            self.period_name(hour)
+                .chars()
+                .next()
+                .is_some_and(|first| first.to_lowercase().eq(ch.to_lowercase()))
+        };
+        match (begins(0), begins(12)) {
+            (true, false) => Some(false),
+            (false, true) => Some(true),
+            _ => None,
+        }
+    }
+
     /// Returns the name of the half of the day `hour`, in `0..=23`, is in.
     pub fn period_name(&self, hour: u8) -> &str {
         let index = usize::from(hour >= 12);
@@ -128,8 +160,17 @@ pub(crate) fn parse_date(text: &str, locale: &PickerLocale) -> Option<Date> {
     let mut parts = text
         .split(|ch: char| ch.is_whitespace() || matches!(ch, '-' | '/' | '.' | ','))
         .filter(|part| !part.is_empty());
-    let parts = [parts.next()?, parts.next()?, parts.next().filter(|_| parts.next().is_none())?];
-    let number = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit()).then(|| part.parse::<i32>().ok()).flatten();
+    let parts = [
+        parts.next()?,
+        parts.next()?,
+        parts.next().filter(|_| parts.next().is_none())?,
+    ];
+    let number = |part: &str| {
+        part.bytes()
+            .all(|byte| byte.is_ascii_digit())
+            .then(|| part.parse::<i32>().ok())
+            .flatten()
+    };
     let is_year = |part: &str| part.len() == 4;
     let (year, month, day) = match parts.map(number) {
         [Some(year), Some(month), Some(day)] if is_year(parts[0]) => (year, u8::try_from(month).ok()?, day),
@@ -146,13 +187,18 @@ pub(crate) fn parse_selection(text: &str, mode: DateSelectionMode, locale: &Pick
     if mode == DateSelectionMode::Single {
         return parse_date(text, locale).map(|date| DateSelection::Single(Some(date)));
     }
-    let ends = ["–", " - ", "..", " to "].iter().find_map(|between| text.split_once(between));
+    let ends = ["–", " - ", "..", " to "]
+        .iter()
+        .find_map(|between| text.split_once(between));
     let (start, end) = match ends {
         Some((start, end)) if !end.trim().is_empty() => (start, Some(parse_date(end, locale)?)),
         Some((start, _)) => (start, None),
         None => (text, None),
     };
-    Some(DateSelection::Range { start: Some(parse_date(start, locale)?), end })
+    Some(DateSelection::Range {
+        start: Some(parse_date(start, locale)?),
+        end,
+    })
 }
 
 pub(crate) fn format_date(date: Date) -> String {
@@ -163,15 +209,25 @@ pub(crate) fn format_date(date: Date) -> String {
 pub(crate) fn format_selection(selection: DateSelection) -> String {
     match selection {
         DateSelection::Single(date) => date.map(format_date).unwrap_or_default(),
-        DateSelection::Range { start: Some(start), end: Some(end) } => format!("{} – {}", format_date(start), format_date(end)),
-        DateSelection::Range { start: Some(start), end: None } => format!("{} – ", format_date(start)),
+        DateSelection::Range {
+            start: Some(start),
+            end: Some(end),
+        } => format!("{} – {}", format_date(start), format_date(end)),
+        DateSelection::Range {
+            start: Some(start),
+            end: None,
+        } => format!("{} – ", format_date(start)),
         DateSelection::Range { start: None, .. } => String::new(),
     }
 }
 
 /// Writes a time in the clock and with the parts a picker shows it.
 pub(crate) fn format_time(time: TimeOfDay, use_24_hours: bool, seconds: bool, locale: &PickerLocale) -> String {
-    let hour = if use_24_hours { time.hour() } else { hour_of_12(time.hour()) };
+    let hour = if use_24_hours {
+        time.hour()
+    } else {
+        hour_of_12(time.hour())
+    };
     let mut text = format!("{:02}:{:02}", hour, time.minute());
     if seconds {
         text.push_str(&format!(":{:02}", time.second()));
@@ -227,7 +283,10 @@ pub struct DatePreset {
 impl DatePreset {
     /// Creates a preset of any selection. One the calendar cannot take, for its mode or its bounds, is shown as disabled.
     pub fn new(label: impl Into<Rc<str>>, selection: DateSelection) -> Self {
-        Self { label: label.into(), selection }
+        Self {
+            label: label.into(),
+            selection,
+        }
     }
 
     /// Creates a preset of one date, for a calendar that selects one.
@@ -238,7 +297,13 @@ impl DatePreset {
     /// Creates a preset of the `days` days that end with `last`, for a calendar that selects a range. None are taken for one.
     pub fn last_days(label: impl Into<Rc<str>>, last: Date, days: u16) -> Self {
         let start = last.add_days(1 - i32::from(days.max(1))).unwrap_or(last);
-        Self::new(label, DateSelection::Range { start: Some(start), end: Some(last) })
+        Self::new(
+            label,
+            DateSelection::Range {
+                start: Some(start),
+                end: Some(last),
+            },
+        )
     }
 
     /// Returns what the preset is called.
@@ -268,10 +333,28 @@ mod tests {
     #[test]
     fn a_date_is_read_in_every_order_that_can_only_mean_one_day() {
         let locale = PickerLocale::new();
-        for text in ["2024-05-15", "2024/5/15", " 2024.05.15 ", "May 15, 2024", "15 may 2024", "2024 May 15"] {
+        for text in [
+            "2024-05-15",
+            "2024/5/15",
+            " 2024.05.15 ",
+            "May 15, 2024",
+            "15 may 2024",
+            "2024 May 15",
+        ] {
             assert_eq!(parse_date(text, &locale), Some(date(2024, 5, 15)), "{text}");
         }
-        for text in ["", "2024-05", "5/6/2024", "24-05-15", "2024-02-30", "2024-13-01", "2024-05-15-1", "Ju 1 2024", "2024-05-999", "+2024-5-1"] {
+        for text in [
+            "",
+            "2024-05",
+            "5/6/2024",
+            "24-05-15",
+            "2024-02-30",
+            "2024-13-01",
+            "2024-05-15-1",
+            "Ju 1 2024",
+            "2024-05-999",
+            "+2024-5-1",
+        ] {
             assert_eq!(parse_date(text, &locale), None, "{text}");
         }
         // `Jul` is one month, and `Jan` in full is found before what it begins.
@@ -280,7 +363,20 @@ mod tests {
 
     #[test]
     fn a_month_is_read_by_its_name_in_the_locale() {
-        let locale = PickerLocale::new().months(["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"]);
+        let locale = PickerLocale::new().months([
+            "一月",
+            "二月",
+            "三月",
+            "四月",
+            "五月",
+            "六月",
+            "七月",
+            "八月",
+            "九月",
+            "十月",
+            "十一月",
+            "十二月",
+        ]);
         assert_eq!(parse_date("2024 五月 15", &locale), Some(date(2024, 5, 15)));
         assert_eq!(parse_date("2024 May 15", &locale), None);
     }
@@ -290,16 +386,33 @@ mod tests {
         let locale = PickerLocale::new();
         let (first, last) = (date(2024, 5, 10), date(2024, 5, 15));
         for end in [None, Some(last)] {
-            let range = DateSelection::Range { start: Some(first), end };
+            let range = DateSelection::Range {
+                start: Some(first),
+                end,
+            };
             assert_eq!(parse_selection(&format_selection(range), RANGE, &locale), Some(range));
         }
         let single = DateSelection::Single(Some(first));
-        assert_eq!(parse_selection(&format_selection(single), DateSelectionMode::Single, &locale), Some(single));
-        let both = DateSelection::Range { start: Some(first), end: Some(last) };
-        for text in ["2024-05-10 to 2024-05-15", "2024-05-10..2024-05-15", "2024-05-10 - 2024-05-15"] {
+        assert_eq!(
+            parse_selection(&format_selection(single), DateSelectionMode::Single, &locale),
+            Some(single)
+        );
+        let both = DateSelection::Range {
+            start: Some(first),
+            end: Some(last),
+        };
+        for text in [
+            "2024-05-10 to 2024-05-15",
+            "2024-05-10..2024-05-15",
+            "2024-05-10 - 2024-05-15",
+        ] {
             assert_eq!(parse_selection(text, RANGE, &locale), Some(both), "{text}");
         }
-        assert_eq!(parse_selection("2024-05-10 – 2024-05", RANGE, &locale), None, "the end is half typed");
+        assert_eq!(
+            parse_selection("2024-05-10 – 2024-05", RANGE, &locale),
+            None,
+            "the end is half typed"
+        );
         assert_eq!(parse_selection("", RANGE, &locale), None);
     }
 
@@ -310,8 +423,17 @@ mod tests {
         assert_eq!(format_time(time, true, true, &locale), "00:05:09");
         assert_eq!(format_time(time, false, false, &locale), "12:05 vorm.");
         let at = |minutes| {
-            let zone = if minutes == 0 { TimeZonePolicy::Utc } else { TimeZonePolicy::fixed_offset(minutes).unwrap() };
-            format_datetime(DateTime::try_new(date(2024, 5, 15), time, zone).unwrap(), true, false, &locale)
+            let zone = if minutes == 0 {
+                TimeZonePolicy::Utc
+            } else {
+                TimeZonePolicy::fixed_offset(minutes).unwrap()
+            };
+            format_datetime(
+                DateTime::try_new(date(2024, 5, 15), time, zone).unwrap(),
+                true,
+                false,
+                &locale,
+            )
         };
         assert_eq!(at(0), "2024-05-15 00:05 UTC");
         assert_eq!(at(330), "2024-05-15 00:05 UTC+05:30");

@@ -1,5 +1,5 @@
-use aimer_cupid::utilities::inset_radius;
 use super::*;
+use aimer_cupid::utilities::inset_radius;
 
 struct LocalFieldDecoration {
     background: Color,
@@ -67,7 +67,13 @@ impl LocalFieldLayout {
 /// Where the text of a field is cut at the top and the bottom: from where, and for how many pixels. By default it is the content, inside
 /// the padding; a field that does not clip to its padding shows its text over the padding as well, vertically, so that what is
 /// scrolled past the first and the last line passes through the margins and is not cut off in front of them.
-fn text_clip_rows(outline_top: f32, padding_top: f32, content_height: f32, box_height: f32, clip_to_padding: bool) -> (f32, f32) {
+fn text_clip_rows(
+    outline_top: f32,
+    padding_top: f32,
+    content_height: f32,
+    box_height: f32,
+    clip_to_padding: bool,
+) -> (f32, f32) {
     if clip_to_padding {
         (outline_top + padding_top, content_height)
     } else {
@@ -113,10 +119,7 @@ fn window_box_height(geometry: &EditableGeometry) -> Option<f32> {
     }
 }
 
-fn local_stroke_widths(
-    sides: [aimer_style::BorderSlice; 4],
-    physical_widths: [f32; 4],
-) -> Option<[f32; 4]> {
+fn local_stroke_widths(sides: [aimer_style::BorderSlice; 4], physical_widths: [f32; 4]) -> Option<[f32; 4]> {
     let mut widths = [0.0; 4];
     for (index, (side, width)) in sides.into_iter().zip(physical_widths).enumerate() {
         if !width.is_finite() || width < 0.0 {
@@ -147,8 +150,7 @@ fn local_field_decoration(
     if radii.iter().any(|radius| !radius.is_finite()) {
         return None;
     }
-    let (border_left, border_top, border_right, border_bottom) =
-        decoration.border.strokes(box_width, box_height);
+    let (border_left, border_top, border_right, border_bottom) = decoration.border.strokes(box_width, box_height);
     let border_width = local_stroke_widths(
         [
             decoration.border.top,
@@ -159,8 +161,7 @@ fn local_field_decoration(
         [border_top, border_right, border_bottom, border_left],
     )?;
     let border_color = decoration.border.effective_color(box_width, box_height);
-    let (outline_left, outline_top, outline_right, outline_bottom) =
-        decoration.outline.strokes(box_width, box_height);
+    let (outline_left, outline_top, outline_right, outline_bottom) = decoration.outline.strokes(box_width, box_height);
     let outline_width = local_stroke_widths(
         [
             decoration.outline.top,
@@ -242,12 +243,7 @@ fn publish_selection_geometry(
     let Some(selection) = selection else {
         return;
     };
-    let bounds = aimer_attribute::Bounds::new(
-        abs_x + pad_left,
-        abs_y + pad_top,
-        content_width,
-        content_height,
-    );
+    let bounds = aimer_attribute::Bounds::new(abs_x + pad_left, abs_y + pad_top, content_width, content_height);
     selection.set_text(Rc::from(source_text));
 
     let Some(layout) = geometry.interaction.as_ref() else {
@@ -264,18 +260,13 @@ fn publish_selection_geometry(
     canvas.restore();
 
     if geometry.display.as_ref() == source_text && layout.text == source_text {
-        selection.set_interaction_geometry(
-            bounds,
-            Rc::clone(layout),
-            transform,
-        );
+        selection.set_interaction_geometry(bounds, Rc::clone(layout), transform);
         return;
     }
 
     let mut regions = Vec::new();
     for cluster in &layout.clusters {
-        let Some(source_range) = geometry.source_range_for_display_bytes(&cluster.text_range)
-        else {
+        let Some(source_range) = geometry.source_range_for_display_bytes(&cluster.text_range) else {
             continue;
         };
         let left = cluster.start_x.min(cluster.end_x);
@@ -284,11 +275,7 @@ fn publish_selection_geometry(
             .text
             .get(cluster.text_range.clone())
             .is_some_and(|text| text == "\n" || text == "\r\n");
-        let width = if is_hard_break {
-            1.0
-        } else {
-            (right - left).max(0.0)
-        };
+        let width = if is_hard_break { 1.0 } else { (right - left).max(0.0) };
         regions.push(aimer_text::SelectionRegion::new(
             source_range,
             transformed_bounds(&transform, left, cluster.y, width, cluster.height),
@@ -322,12 +309,7 @@ fn transformed_bounds(
         .fold((f32::INFINITY, f32::NEG_INFINITY), |(min, max), value| {
             (min.min(value), max.max(value))
         });
-    aimer_attribute::Bounds::new(
-        min_x,
-        min_y,
-        max_x - min_x,
-        max_y - min_y,
-    )
+    aimer_attribute::Bounds::new(min_x, min_y, max_x - min_x, max_y - min_y)
 }
 
 /// The tallest a field may be, in logical pixels. A note a scrolling page shows whole is as tall
@@ -338,11 +320,7 @@ fn transformed_bounds(
 /// as far as this goes: past it a window would jump by more than one.
 const MAX_FIELD_HEIGHT: f32 = 16_000_000.0;
 
-pub(super) fn field_text_context<'a>(
-    ctx: &BuildContext<'a>,
-    width: f32,
-    height: f32,
-) -> BuildContext<'a> {
+pub(super) fn field_text_context<'a>(ctx: &BuildContext<'a>, width: f32, height: f32) -> BuildContext<'a> {
     let mut sized = ctx.clone();
     sized.parent_size = ResolvedSize { width, height };
     sized.box_constraint = aimer_attribute::BoxConstraint {
@@ -391,8 +369,7 @@ impl RawTextField {
         }
 
         let decoration = self.active_decoration();
-        let (outline_left, outline_top, outline_right, outline_bottom) =
-            self.outline_strokes(box_width, box_height);
+        let (outline_left, outline_top, outline_right, outline_bottom) = self.outline_strokes(box_width, box_height);
         if [outline_left, outline_top, outline_right, outline_bottom]
             .iter()
             .any(|stroke| !stroke.is_finite() || *stroke < 0.0)
@@ -428,7 +405,11 @@ impl RawTextField {
         let clamped_scroll_x = |this: &Self| {
             let max_scroll = (geometry.text_width - content_width).max(0.0);
             let current = this.scroll_x.get();
-            if current.is_finite() { current.clamp(0.0, max_scroll) } else { 0.0 }
+            if current.is_finite() {
+                current.clamp(0.0, max_scroll)
+            } else {
+                0.0
+            }
         };
         let (scroll_x, scroll_y) = if multiline {
             let scroll_extent = vertical_scroll_extent(total_height, content_height);
@@ -449,7 +430,14 @@ impl RawTextField {
                     scroll_extent,
                 );
             }
-            (if self.scrolls_horizontally() { clamped_scroll_x(self) } else { 0.0 }, scroll)
+            (
+                if self.scrolls_horizontally() {
+                    clamped_scroll_x(self)
+                } else {
+                    0.0
+                },
+                scroll,
+            )
         } else {
             (clamped_scroll_x(self), 0.0)
         };
@@ -480,8 +468,7 @@ impl RawTextField {
             }
         } else {
             let style = self.field_text_style();
-            let text_widget =
-                self.build_display_widget(&geometry, &style, self.horizontal_text_align());
+            let text_widget = self.build_display_widget(&geometry, &style, self.horizontal_text_align());
             let _ = text_widget.computed_size(&text_ctx);
             if !text_widget.can_paint(&text_ctx) {
                 return None;
@@ -538,7 +525,11 @@ impl RawTextField {
             marks_pulse: self.marks_phase().map(|phase| (phase * 1000.0) as u32),
             window: self.window_signature(),
             label_hover: self.hovered_label(),
-            marker_hover_line: self.has_hover_markers.get().then(|| self.hovered_gutter_line()).flatten(),
+            marker_hover_line: self
+                .has_hover_markers
+                .get()
+                .then(|| self.hovered_gutter_line())
+                .flatten(),
             underlines: self.effective_underlines().map_or(0, Underlines::id),
         }
     }
@@ -581,8 +572,7 @@ impl Drawable for RawTextField {
             return false;
         }
         let (box_width, box_height) = self.compute_dimensions(ctx);
-        let (outline_left, outline_top, outline_right, outline_bottom) =
-            self.outline_strokes(box_width, box_height);
+        let (outline_left, outline_top, outline_right, outline_bottom) = self.outline_strokes(box_width, box_height);
         if [
             box_width,
             box_height,
@@ -591,8 +581,8 @@ impl Drawable for RawTextField {
             outline_right,
             outline_bottom,
         ]
-            .iter()
-            .any(|value| !value.is_finite() || *value < 0.0)
+        .iter()
+        .any(|value| !value.is_finite() || *value < 0.0)
         {
             return false;
         }
@@ -622,14 +612,8 @@ impl Drawable for RawTextField {
         if !abs_x.is_finite() || !abs_y.is_finite() {
             return false;
         }
-        self.cached_bounds
-            .save(abs_x, abs_y, box_width, box_height);
-        self.set_hovered(
-            self.enable
-                && self
-                    .cached_bounds
-                    .is_inside(ctx.cursor_pos().x, ctx.cursor_pos().y),
-        );
+        self.cached_bounds.save(abs_x, abs_y, box_width, box_height);
+        self.set_hovered(self.enable && self.cached_bounds.is_inside(ctx.cursor_pos().x, ctx.cursor_pos().y));
         self.caret_origin
             .set((outline_left + padding_left, outline_top + padding_top));
         if self.enable && self.is_focused() {
@@ -664,38 +648,57 @@ impl Drawable for RawTextField {
 
         let is_multiline = self.max_lines != Some(1);
         let initial_total_height = geometry.content_height(line_height);
-        let initial_base_y = vertical_block_offset(
-            self.text_align,
-            content_height,
-            initial_total_height,
-        );
+        let initial_base_y = vertical_block_offset(self.text_align, content_height, initial_total_height);
         if !initial_base_y.is_finite() {
             return false;
         }
 
         self.resolve_locate(&geometry, line_height, content_height, is_multiline);
-        self.resolve_force_click(&geometry, (abs_x, abs_y), (padding_left, padding_top), initial_base_y, is_multiline);
-        self.resolve_menu_hit(&geometry, (abs_x, abs_y), (padding_left, padding_top), initial_base_y, is_multiline);
-        self.resolve_link(&geometry, (abs_x, abs_y), (padding_left, padding_top), initial_base_y, is_multiline);
-        self.resolve_hover(&geometry, (abs_x, abs_y), (padding_left, padding_top), initial_base_y, is_multiline);
+        self.resolve_force_click(
+            &geometry,
+            (abs_x, abs_y),
+            (padding_left, padding_top),
+            initial_base_y,
+            is_multiline,
+        );
+        self.resolve_menu_hit(
+            &geometry,
+            (abs_x, abs_y),
+            (padding_left, padding_top),
+            initial_base_y,
+            is_multiline,
+        );
+        self.resolve_link(
+            &geometry,
+            (abs_x, abs_y),
+            (padding_left, padding_top),
+            initial_base_y,
+            is_multiline,
+        );
+        self.resolve_hover(
+            &geometry,
+            (abs_x, abs_y),
+            (padding_left, padding_top),
+            initial_base_y,
+            is_multiline,
+        );
         if let Some(click_pos) = self.pending_click.take() {
-            let click_x = click_pos.x - abs_x - padding_left
-                + self.scroll_x_offset();
+            let click_x = click_pos.x - abs_x - padding_left + self.scroll_x_offset();
             let click_y = click_pos.y - abs_y - padding_top - initial_base_y
-                + if is_multiline {
-                    self.painted_scroll_y()
-                } else {
-                    0.0
-                };
+                + if is_multiline { self.painted_scroll_y() } else { 0.0 };
             let seen = self
                 .pending_click_geometry
                 .borrow_mut()
                 .take()
                 .unwrap_or_else(|| Rc::clone(&geometry));
-            let click_offset = seen
-                .hit_test(click_x, click_y)
-                .unwrap_or_else(|| seen.grapheme_count());
-            self.resolve_pending_press(&geometry, (abs_x, abs_y), (padding_left, padding_top), initial_base_y, is_multiline);
+            let click_offset = seen.hit_test(click_x, click_y).unwrap_or_else(|| seen.grapheme_count());
+            self.resolve_pending_press(
+                &geometry,
+                (abs_x, abs_y),
+                (padding_left, padding_top),
+                initial_base_y,
+                is_multiline,
+            );
             // The first click of a held gesture is the press: remember where, since
             // the cursor will not (see `drag_origin`).
             if self.mouse_held.get().is_some() && self.drag_origin.get().is_none() {
@@ -728,29 +731,18 @@ impl Drawable for RawTextField {
                 let value = self.controller.value();
                 let (anchor, focus) = self.cursor_selection();
                 if extending {
-                    selection.begin_range(
-                        value.byte_of_grapheme(anchor),
-                        value.byte_of_grapheme(focus),
-                        pointer,
-                    );
+                    selection.begin_range(value.byte_of_grapheme(anchor), value.byte_of_grapheme(focus), pointer);
                 } else if click_count == 1 && selection.active_pointer().is_none() {
                     selection.begin(value.byte_of_grapheme(focus), pointer);
                 } else if click_count != 1 {
-                    selection.begin_range(
-                        value.byte_of_grapheme(anchor),
-                        value.byte_of_grapheme(focus),
-                        pointer,
-                    );
+                    selection.begin_range(value.byte_of_grapheme(anchor), value.byte_of_grapheme(focus), pointer);
                 }
             } else if (click_count != 1 || extending)
                 && let Some(selection) = self.area_participant()
             {
                 let value = self.controller.value();
                 let (anchor, focus) = self.cursor_selection();
-                selection.set_range(
-                    value.byte_of_grapheme(anchor),
-                    value.byte_of_grapheme(focus),
-                );
+                selection.set_range(value.byte_of_grapheme(anchor), value.byte_of_grapheme(focus));
             }
             self.sync_selection_to_controller();
             self.reveal_caret.set(true);
@@ -817,9 +809,7 @@ impl Drawable for RawTextField {
                     return false;
                 }
                 if reveal {
-                    let composition_width = self.with_preedit(|preedit| {
-                        self.preedit_width(&content_ctx, preedit)
-                    });
+                    let composition_width = self.with_preedit(|preedit| self.preedit_width(&content_ctx, preedit));
                     self.ensure_cursor_visible(content_width, &geometry, composition_width);
                 } else {
                     // Only kept inside the text: it may have been made for a text that was wider.
@@ -841,14 +831,16 @@ impl Drawable for RawTextField {
         }
 
         // The text is copied for a selection area to hold; a windowed field gives it none.
-        let text = if geometry.window.is_some() { String::new() } else { self.controller.text() };
+        let text = if geometry.window.is_some() {
+            String::new()
+        } else {
+            self.controller.text()
+        };
         let scroll_x = self.scroll_x_offset();
         let scroll_y = if is_multiline { self.painted_scroll_y() } else { 0.0 };
         ctx.canvas.save();
-        ctx.canvas
-            .translate((outline_left, outline_top).into());
-        ctx.canvas
-            .translate((padding_left, padding_top).into());
+        ctx.canvas.translate((outline_left, outline_top).into());
+        ctx.canvas.translate((padding_left, padding_top).into());
         publish_selection_geometry(
             self,
             &ctx.canvas,
@@ -877,7 +869,14 @@ impl Drawable for RawTextField {
             self.reveal_caret.set(false);
         }
         let embed_clip = self.clip_rows(&layout);
-        self.publish_embeds(&layout.geometry, is_multiline, layout.base_y, layout.scroll_x, layout.scroll_y, embed_clip);
+        self.publish_embeds(
+            &layout.geometry,
+            is_multiline,
+            layout.base_y,
+            layout.scroll_x,
+            layout.scroll_y,
+            embed_clip,
+        );
 
         if self.is_focused() {
             self.cursor.blink().tick(self.now());
@@ -912,18 +911,11 @@ impl Drawable for RawTextField {
                 .caret_geometry(self.cursor.offset())
                 .expect("a field interaction layout has an insertion caret");
             // Each scroll is zero for a field that does not scroll that way.
-            let (cursor_x, line_y) = (
-                caret.x - layout.scroll_x,
-                layout.base_y + caret.y - layout.scroll_y,
-            );
-            let (cursor_top, cursor_height) = caret_band_for(&layout.geometry, caret.offset, caret.height, line_y, line_height);
+            let (cursor_x, line_y) = (caret.x - layout.scroll_x, layout.base_y + caret.y - layout.scroll_y);
+            let (cursor_top, cursor_height) =
+                caret_band_for(&layout.geometry, caret.offset, caret.height, line_y, line_height);
             let content_origin = (abs_x + padding_left, abs_y + padding_top);
-            self.publish_ime_caret(
-                cursor_x,
-                cursor_top,
-                cursor_height,
-                content_origin,
-            );
+            self.publish_ime_caret(cursor_x, cursor_top, cursor_height, content_origin);
             self.publish_caret(cursor_x, cursor_top, 1.5, cursor_height);
             if self.is_composing() {
                 self.with_preedit(|preedit| {
@@ -985,8 +977,7 @@ impl Drawable for RawTextField {
         // changes typeface. The field knows better, because it remembers the
         // keyboard it was typed on, and says so before it draws or measures a
         // single glyph: the caret is placed from the same advances.
-        ctx.canvas
-            .set_text_language(self.controller.input_language());
+        ctx.canvas.set_text_language(self.controller.input_language());
 
         let (box_width, box_height) = self.compute_dimensions(ctx);
 
@@ -1000,19 +991,13 @@ impl Drawable for RawTextField {
             (tx, ty)
         };
 
-        self.cached_bounds
-            .save(abs_x, abs_y, box_width, box_height);
+        self.cached_bounds.save(abs_x, abs_y, box_width, box_height);
 
         // Hover is derived from the current pointer location rather than
         // carried across a rebuilt field. The event dispatcher clears the
         // previous hit chain when the pointer moves, while this paint-time
         // check also covers a rebuild that happens without another move.
-        self.set_hovered(
-            self.enable
-                && self
-                    .cached_bounds
-                    .is_inside(ctx.cursor_pos().x, ctx.cursor_pos().y),
-        );
+        self.set_hovered(self.enable && self.cached_bounds.is_inside(ctx.cursor_pos().x, ctx.cursor_pos().y));
 
         // A field focused at construction time — `auto_focus`, or a rebuild that
         // preserved focus — never passed through `set_focused`, so make sure
@@ -1044,7 +1029,11 @@ impl Drawable for RawTextField {
 
         let geometry = self.editable_geometry(ctx, content_width);
         // A windowed text publishes no selection geometry, which is all the text is for here.
-        let text = if geometry.window.is_some() { String::new() } else { self.controller.text() };
+        let text = if geometry.window.is_some() {
+            String::new()
+        } else {
+            self.controller.text()
+        };
         let line_height = geometry
             .interaction
             .as_ref()
@@ -1075,20 +1064,14 @@ impl Drawable for RawTextField {
         self.resolve_hover(&geometry, (abs_x, abs_y), (pad_left, pad_top), base_y, is_multiline);
         if let Some(click_pos) = self.pending_click.take() {
             let click_x = click_pos.x - abs_x - pad_left + self.scroll_x_offset();
-            let click_y = click_pos.y - abs_y - pad_top - base_y
-                + if is_multiline {
-                    self.painted_scroll_y()
-                } else {
-                    0.0
-                };
+            let click_y =
+                click_pos.y - abs_y - pad_top - base_y + if is_multiline { self.painted_scroll_y() } else { 0.0 };
             let seen = self
                 .pending_click_geometry
                 .borrow_mut()
                 .take()
                 .unwrap_or_else(|| Rc::clone(&geometry));
-            let click_offset = seen
-                .hit_test(click_x, click_y)
-                .unwrap_or_else(|| seen.grapheme_count());
+            let click_offset = seen.hit_test(click_x, click_y).unwrap_or_else(|| seen.grapheme_count());
 
             // Apply double/triple-click selection
             self.resolve_pending_press(&geometry, (abs_x, abs_y), (pad_left, pad_top), base_y, is_multiline);
@@ -1126,29 +1109,18 @@ impl Drawable for RawTextField {
                 let value = self.controller.value();
                 let (anchor, focus) = self.cursor_selection();
                 if extending {
-                    selection.begin_range(
-                        value.byte_of_grapheme(anchor),
-                        value.byte_of_grapheme(focus),
-                        pointer,
-                    );
+                    selection.begin_range(value.byte_of_grapheme(anchor), value.byte_of_grapheme(focus), pointer);
                 } else if click_count == 1 && selection.active_pointer().is_none() {
                     selection.begin(value.byte_of_grapheme(focus), pointer);
                 } else if click_count != 1 {
-                    selection.begin_range(
-                        value.byte_of_grapheme(anchor),
-                        value.byte_of_grapheme(focus),
-                        pointer,
-                    );
+                    selection.begin_range(value.byte_of_grapheme(anchor), value.byte_of_grapheme(focus), pointer);
                 }
             } else if (click_count != 1 || extending)
                 && let Some(selection) = self.area_participant()
             {
                 let value = self.controller.value();
                 let (anchor, focus) = self.cursor_selection();
-                selection.set_range(
-                    value.byte_of_grapheme(anchor),
-                    value.byte_of_grapheme(focus),
-                );
+                selection.set_range(value.byte_of_grapheme(anchor), value.byte_of_grapheme(focus));
             }
             self.sync_selection_to_controller();
             self.reveal_caret.set(true);
@@ -1206,14 +1178,10 @@ impl Drawable for RawTextField {
                     .expect("an empty interaction layout always has a caret");
                 let cursor_x = caret.x;
                 let line_y = base_y + caret.y;
-                let (cursor_top, cursor_height) = caret_band_for(&geometry, caret.offset, caret.height, line_y, line_height);
+                let (cursor_top, cursor_height) =
+                    caret_band_for(&geometry, caret.offset, caret.height, line_y, line_height);
 
-                self.publish_ime_caret(
-                    cursor_x,
-                    cursor_top,
-                    cursor_height,
-                    content_origin,
-                );
+                self.publish_ime_caret(cursor_x, cursor_top, cursor_height, content_origin);
                 self.publish_caret(cursor_x, cursor_top, 1.5, cursor_height);
                 if self.is_composing() {
                     // The insertion point inside a composition is published here;
@@ -1229,7 +1197,6 @@ impl Drawable for RawTextField {
                         );
                     });
                 }
-
             }
         } else {
             // --- Text (painted by `paint`) ---
@@ -1259,9 +1226,7 @@ impl Drawable for RawTextField {
                 // A field that does not wrap scrolls sideways as a single line does.
                 let scroll_x = if self.scrolls_horizontally() {
                     if reveal {
-                        let composition_width = self.with_preedit(|preedit| {
-                            self.preedit_width(&content_ctx, preedit)
-                        });
+                        let composition_width = self.with_preedit(|preedit| self.preedit_width(&content_ctx, preedit));
                         self.ensure_cursor_visible(content_width, &geometry, composition_width);
                     } else {
                         // Only keep the scroll inside the text: it may have been made for a text
@@ -1274,8 +1239,7 @@ impl Drawable for RawTextField {
                     0.0
                 };
 
-                let base_y =
-                    vertical_block_offset(self.text_align, content_height, total_text_height);
+                let base_y = vertical_block_offset(self.text_align, content_height, total_text_height);
 
                 publish_selection_geometry(
                     self,
@@ -1303,20 +1267,11 @@ impl Drawable for RawTextField {
                         .expect("a non-empty interaction layout has a caret");
                     let cursor_x = caret.x - scroll_x;
                     let line_y = base_y + caret.y - scroll;
-                    let (cursor_top, cursor_height) = caret_band_for(&geometry, caret.offset, caret.height, line_y, line_height);
+                    let (cursor_top, cursor_height) =
+                        caret_band_for(&geometry, caret.offset, caret.height, line_y, line_height);
 
-                    self.publish_ime_caret(
-                        cursor_x,
-                        cursor_top,
-                        cursor_height,
-                        content_origin,
-                    );
-                    self.publish_caret(
-                        cursor_x,
-                        cursor_top,
-                        1.5,
-                        cursor_height,
-                    );
+                    self.publish_ime_caret(cursor_x, cursor_top, cursor_height, content_origin);
+                    self.publish_caret(cursor_x, cursor_top, 1.5, cursor_height);
                     if self.is_composing() {
                         // The insertion point inside a composition is published here;
                         // the composition itself is painted by `paint`.
@@ -1337,9 +1292,7 @@ impl Drawable for RawTextField {
                 }
             } else {
                 // --- Single-line rendering (with horizontal scroll) ---
-                let composition_width = self.with_preedit(|preedit| {
-                    self.preedit_width(&content_ctx, preedit)
-                });
+                let composition_width = self.with_preedit(|preedit| self.preedit_width(&content_ctx, preedit));
                 self.ensure_cursor_visible(content_width, &geometry, composition_width);
                 let scroll = self.scroll_x.get();
                 let base_y = vertical_block_offset(self.text_align, content_height, line_height);
@@ -1366,14 +1319,10 @@ impl Drawable for RawTextField {
                         .expect("a non-empty interaction layout has a caret");
                     let cursor_x = caret.x - scroll;
                     let line_y = base_y + caret.y;
-                    let (cursor_top, cursor_height) = caret_band_for(&geometry, caret.offset, caret.height, line_y, line_height);
+                    let (cursor_top, cursor_height) =
+                        caret_band_for(&geometry, caret.offset, caret.height, line_y, line_height);
 
-                    self.publish_ime_caret(
-                        cursor_x,
-                        cursor_top,
-                        cursor_height,
-                        content_origin,
-                    );
+                    self.publish_ime_caret(cursor_x, cursor_top, cursor_height, content_origin);
                     self.publish_caret(cursor_x, cursor_top, 1.5, cursor_height);
                     if self.is_composing() {
                         // The insertion point inside a composition is published here;
@@ -1389,7 +1338,6 @@ impl Drawable for RawTextField {
                             );
                         });
                     }
-
                 }
             }
         }
@@ -1399,7 +1347,6 @@ impl Drawable for RawTextField {
         // it are judged on their own characters again.
         ctx.canvas.set_text_language(None);
         ctx.canvas.restore(); // outer save
-
     }
 
     fn paint_outsets(&self, ctx: &BuildContext) -> Option<[f32; 4]> {
@@ -1417,11 +1364,7 @@ impl Drawable for RawTextField {
                 continue;
             }
             let blur = shadow.blur.max(0.0);
-            if blur == 0.0
-                && shadow.spread == 0.0
-                && shadow.offset_x == 0.0
-                && shadow.offset_y == 0.0
-            {
+            if blur == 0.0 && shadow.spread == 0.0 && shadow.offset_x == 0.0 && shadow.offset_y == 0.0 {
                 continue;
             }
             let shadow_left = left + shadow.offset_x - blur - shadow.spread;
@@ -1461,17 +1404,10 @@ impl Drawable for RawTextField {
         let ctx = &measurement_ctx;
         let (background_red, background_green, background_blue, background_alpha) =
             layout.decoration.background.to_rgba();
-        let (border_red, border_green, border_blue, border_alpha) =
-            layout.decoration.border_color.to_rgba();
-        let (outline_red, outline_green, outline_blue, outline_alpha) =
-            layout.decoration.outline_color.to_rgba();
+        let (border_red, border_green, border_blue, border_alpha) = layout.decoration.border_color.to_rgba();
+        let (outline_red, outline_green, outline_blue, outline_alpha) = layout.decoration.outline_color.to_rgba();
 
-        for shadow in layout
-            .decoration
-            .box_shadows
-            .iter()
-            .filter(|shadow| !shadow.inset)
-        {
+        for shadow in layout.decoration.box_shadows.iter().filter(|shadow| !shadow.inset) {
             let side_params = shadow.side.to_shader_params();
             canvas.draw_shadow_rect(
                 Rect::new(
@@ -1481,12 +1417,7 @@ impl Drawable for RawTextField {
                     layout.box_height,
                 ),
                 shadow.color.into(),
-                [
-                    shadow.offset_x,
-                    shadow.offset_y,
-                    shadow.blur.max(0.0),
-                    shadow.spread,
-                ],
+                [shadow.offset_x, shadow.offset_y, shadow.blur.max(0.0), shadow.spread],
                 layout.decoration.radii,
                 false,
                 [side_params.0, side_params.1, side_params.2],
@@ -1500,12 +1431,7 @@ impl Drawable for RawTextField {
                 layout.box_width,
                 layout.box_height,
             ),
-            V2Color::rgba8(
-                background_red,
-                background_green,
-                background_blue,
-                background_alpha,
-            ),
+            V2Color::rgba8(background_red, background_green, background_blue, background_alpha),
             layout.decoration.radii,
             layout.decoration.border_width,
             V2Color::rgba8(border_red, border_green, border_blue, border_alpha),
@@ -1513,12 +1439,7 @@ impl Drawable for RawTextField {
             V2Color::rgba8(outline_red, outline_green, outline_blue, outline_alpha),
         );
 
-        for shadow in layout
-            .decoration
-            .box_shadows
-            .iter()
-            .filter(|shadow| shadow.inset)
-        {
+        for shadow in layout.decoration.box_shadows.iter().filter(|shadow| shadow.inset) {
             let side_params = shadow.side.to_shader_params();
             canvas.draw_shadow_rect(
                 Rect::new(
@@ -1528,12 +1449,7 @@ impl Drawable for RawTextField {
                     layout.box_height,
                 ),
                 shadow.color.into(),
-                [
-                    shadow.offset_x,
-                    shadow.offset_y,
-                    shadow.blur.max(0.0),
-                    shadow.spread,
-                ],
+                [shadow.offset_x, shadow.offset_y, shadow.blur.max(0.0), shadow.spread],
                 layout.decoration.radii,
                 true,
                 [side_params.0, side_params.1, side_params.2],
@@ -1568,25 +1484,19 @@ impl Drawable for RawTextField {
             // A line that does not wrap can be wider than the field, and what scrolls into view is
             // drawn: the text is given the width of its widest line, not the field's.
             let text_width = if self.scrolls_horizontally() {
-                aimer_widget::ceil_to_device_pixel(layout.geometry.text_width.max(layout.content_width), ctx.device_scale)
-                    + 1.0 / ctx.device_scale
+                aimer_widget::ceil_to_device_pixel(
+                    layout.geometry.text_width.max(layout.content_width),
+                    ctx.device_scale,
+                ) + 1.0 / ctx.device_scale
             } else {
                 layout.content_width
             };
             let text_context = field_text_context(ctx, text_width, layout.text_box_height());
-            let text_widget = self.build_display_widget(
-                &layout.geometry,
-                &style,
-                self.horizontal_text_align(),
-            );
+            let text_widget = self.build_display_widget(&layout.geometry, &style, self.horizontal_text_align());
             let _ = text_widget.computed_size(&text_context);
             let text_origin = Vec2d {
                 x: layout.outline_left + layout.padding_left - layout.scroll_x,
-                y: (layout.outline_top
-                    + layout.padding_top
-                    + layout.base_y
-                    - layout.scroll_y)
-                   ,
+                y: (layout.outline_top + layout.padding_top + layout.base_y - layout.scroll_y),
             };
             // A windowed text is drawn from the top of its window, which is not the top of the text.
             let window_top = layout.geometry.window.as_ref().map_or(0.0, |window| window.y_base);
@@ -1601,7 +1511,10 @@ impl Drawable for RawTextField {
             let recorded = text_widget.record_local_v2_into(
                 &canvas,
                 &text_context,
-                Vec2d { x: text_origin.x, y: text_origin.y + window_top },
+                Vec2d {
+                    x: text_origin.x,
+                    y: text_origin.y + window_top,
+                },
                 false,
                 |canvas| {
                     if let Some((start, end)) = self.cursor.selection_range() {
@@ -1649,27 +1562,17 @@ impl Drawable for RawTextField {
             style.text_overflow = TextOverflow::Clip;
             let text_ctx = field_text_context(ctx, layout.content_width, layout.text_context_height());
             self.with_preedit(|raw_preedit| {
-                let (preedit, cursor) = presentation_preedit(
-                    self.input_type,
-                    raw_preedit,
-                    self.preedit_cursor.get(),
-                );
+                let (preedit, cursor) = presentation_preedit(self.input_type, raw_preedit, self.preedit_cursor.get());
                 let preedit = preedit.as_ref();
                 let caret = layout
                     .geometry
                     .caret_geometry(self.cursor.offset())
                     .expect("a composing field has an insertion caret");
-                let origin_x = layout.outline_left + layout.padding_left + caret.x
-                    - layout.scroll_x;
-                let origin_y = layout.outline_top
-                    + layout.padding_top
-                    + layout.base_y
-                    + caret.y
-                    - layout.scroll_y;
+                let origin_x = layout.outline_left + layout.padding_left + caret.x - layout.scroll_x;
+                let origin_y = layout.outline_top + layout.padding_top + layout.base_y + caret.y - layout.scroll_y;
                 let preedit_layout = self.preedit_layout(&text_ctx, preedit);
                 let metrics = &preedit_layout.metrics;
-                let preedit_widget =
-                    self.build_text_widget(preedit, &style, TextAlign::TopLeft);
+                let preedit_widget = self.build_text_widget(preedit, &style, TextAlign::TopLeft);
                 let _ = preedit_widget.computed_size(&text_ctx);
                 let recorded = preedit_widget.record_local_v2_into(
                     &canvas,
@@ -1687,12 +1590,7 @@ impl Drawable for RawTextField {
                 let caret_color: Color = self.caret_color.map_or(self.text_style.color, Into::into);
                 let (red, green, blue, alpha) = caret_color.to_rgba();
                 canvas.fill_rect(
-                    Rect::new(
-                        origin_x,
-                        underline_y,
-                        metrics.width,
-                        1.0,
-                    ),
+                    Rect::new(origin_x, underline_y, metrics.width, 1.0),
                     [red, green, blue, alpha],
                 );
 
@@ -1704,12 +1602,7 @@ impl Drawable for RawTextField {
                 if end > start {
                     for rect in preedit_layout.selection_rects(start..end) {
                         canvas.fill_rect(
-                            Rect::new(
-                                origin_x + rect.x,
-                                underline_y - 1.0,
-                                rect.width,
-                                2.0,
-                            ),
+                            Rect::new(origin_x + rect.x, underline_y - 1.0, rect.width, 2.0),
                             [red, green, blue, alpha],
                         );
                     }
@@ -1726,9 +1619,9 @@ impl Drawable for RawTextField {
         }
         canvas.finish();
         // Where the text is scrolled to is the controller's to remember, for a view of the text that comes after this one.
-        self.controller.set_scroll_offset((self.scroll_x.get(), self.scroll_y.get()));
-        self.retained_v2_paint_state
-            .set(Some(self.retained_v2_paint_state()));
+        self.controller
+            .set_scroll_offset((self.scroll_x.get(), self.scroll_y.get()));
+        self.retained_v2_paint_state.set(Some(self.retained_v2_paint_state()));
     }
 }
 
@@ -1828,7 +1721,10 @@ mod clip_rows_tests {
 
     #[test]
     fn a_box_without_padding_is_cut_in_the_same_place_either_way() {
-        assert_eq!(text_clip_rows(0.0, 0.0, 50.0, 50.0, true), text_clip_rows(0.0, 0.0, 50.0, 50.0, false));
+        assert_eq!(
+            text_clip_rows(0.0, 0.0, 50.0, 50.0, true),
+            text_clip_rows(0.0, 0.0, 50.0, 50.0, false)
+        );
     }
 
     #[test]
@@ -1873,7 +1769,11 @@ mod clip_rows_tests {
             })
             .collect();
 
-        assert!(clips.len() >= 3, "expected clips for line bars, gutter, and text, got {}", clips.len());
+        assert!(
+            clips.len() >= 3,
+            "expected clips for line bars, gutter, and text, got {}",
+            clips.len()
+        );
         for clip in clips {
             assert!(
                 clip.y <= 0.5,
@@ -1903,9 +1803,7 @@ mod caret_layout_tests {
     use aimer_style::{TextAlign, TextStyle};
     use aimer_widget::Drawable;
 
-    use super::test_support::{
-        dummy_build_context, focused_multiline_field, focused_single_line_field,
-    };
+    use super::test_support::{dummy_build_context, focused_multiline_field, focused_single_line_field};
     use crate::input_field::controller::TextFieldController;
 
     /// Asserts that `height` reads as a caret standing on a `line` tall line:
@@ -2081,12 +1979,14 @@ mod pointer_selection_tests {
         let ctx = dummy_build_context(400.0, 60.0);
 
         field.update(&ctx);
-        assert!(field
-            .on_event(&ElementEvent::PointerDown(PointerInfo::mouse(
-                Vec2d { x: 4.0, y: 10.0 },
-                PointerButton::Primary,
-            )))
-            .is_consumed());
+        assert!(
+            field
+                .on_event(&ElementEvent::PointerDown(PointerInfo::mouse(
+                    Vec2d { x: 4.0, y: 10.0 },
+                    PointerButton::Primary,
+                )))
+                .is_consumed()
+        );
         field.update(&ctx);
 
         assert_eq!(field.cursor.offset(), 0);
@@ -2095,20 +1995,20 @@ mod pointer_selection_tests {
 
     #[test]
     fn rapid_clicks_at_different_positions_do_not_select_a_word() {
-        let field = focused_single_line_field(crate::TextEditingController::with_text(
-            "hello world",
-        ));
+        let field = focused_single_line_field(crate::TextEditingController::with_text("hello world"));
         field.test_clock.set(Some(AnimInstant::now()));
         let ctx = dummy_build_context(400.0, 60.0);
 
         field.update(&ctx);
         for x in [4.0, 50.0] {
-            assert!(field
-                .on_event(&ElementEvent::PointerDown(PointerInfo::mouse(
-                    Vec2d { x, y: 10.0 },
-                    PointerButton::Primary,
-                )))
-                .is_consumed());
+            assert!(
+                field
+                    .on_event(&ElementEvent::PointerDown(PointerInfo::mouse(
+                        Vec2d { x, y: 10.0 },
+                        PointerButton::Primary,
+                    )))
+                    .is_consumed()
+            );
             field.update(&ctx);
             let _ = field.on_event(&ElementEvent::PointerUp(PointerInfo::mouse(
                 Vec2d { x, y: 10.0 },
@@ -2121,9 +2021,7 @@ mod pointer_selection_tests {
 
     #[test]
     fn a_context_click_after_a_caret_click_selects_the_word_under_the_pointer() {
-        let field = focused_single_line_field(crate::TextEditingController::with_text(
-            "hello world",
-        ));
+        let field = focused_single_line_field(crate::TextEditingController::with_text("hello world"));
         let ctx = dummy_build_context(400.0, 60.0);
 
         field.update(&ctx);
@@ -2137,14 +2035,16 @@ mod pointer_selection_tests {
             PointerButton::Primary,
         )));
 
-        assert!(field
-            .on_event(&ElementEvent::PointerDown(PointerInfo::new(
-                Vec2d { x: 50.0, y: 10.0 },
-                aimer_events::pointer::PointerSource::Mouse,
-                0,
-                PointerButton::Secondary,
-            )))
-            .is_consumed());
+        assert!(
+            field
+                .on_event(&ElementEvent::PointerDown(PointerInfo::new(
+                    Vec2d { x: 50.0, y: 10.0 },
+                    aimer_events::pointer::PointerSource::Mouse,
+                    0,
+                    PointerButton::Secondary,
+                )))
+                .is_consumed()
+        );
         field.update(&ctx);
 
         assert_eq!(field.cursor.selection_range(), Some((6, 11)));

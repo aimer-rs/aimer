@@ -1,9 +1,9 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use aimer_widget::Widget;
 use aimer_widget::base::BuildContext;
 use aimer_widget::components::context::InheritedStates;
-use aimer_widget::Widget;
 
 use crate::content::{ContentFn, WindowContent};
 use crate::request::{self, OpenRequest, Request};
@@ -201,7 +201,10 @@ mod tests {
         let requests = opened();
         assert_eq!(requests.len(), 1);
         assert_eq!(requests[0].id, id);
-        assert_eq!(requests[0].attr, WindowAttr::new().title("Settings").inner_size(480, 320));
+        assert_eq!(
+            requests[0].attr,
+            WindowAttr::new().title("Settings").inner_size(480, 320)
+        );
         assert!(requests[0].inherited.is_none(), "nothing is inherited unless asked for");
         assert!(requests[0].on_closed.is_none());
     }

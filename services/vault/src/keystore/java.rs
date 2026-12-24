@@ -45,9 +45,7 @@ impl Run {
         let class = name.rsplit(['.', '$']).next().unwrap_or(name);
         match class {
             "UserNotAuthenticatedException" => Fault::Locked,
-            "KeyStoreException" if msg.contains("locked") || msg.contains("authenticated") => {
-                Fault::Locked
-            }
+            "KeyStoreException" if msg.contains("locked") || msg.contains("authenticated") => Fault::Locked,
             "AEADBadTagException"
             | "BadPaddingException"
             | "IllegalBlockSizeException"
@@ -116,12 +114,7 @@ pub(super) fn no_backup_dir() -> VaultResult<PathBuf> {
             )?
             .l()?;
         let path = env
-            .call_method(
-                &dir,
-                jni_str!("getAbsolutePath"),
-                jni_sig!("()Ljava/lang/String;"),
-                &[],
-            )?
+            .call_method(&dir, jni_str!("getAbsolutePath"), jni_sig!("()Ljava/lang/String;"), &[])?
             .l()?;
         let path = env.cast_local::<JString>(path)?;
         Ok(PathBuf::from(path.try_to_string(env)?))
@@ -140,12 +133,7 @@ fn alias(app_id: &str, access: VaultAccess) -> String {
 
 /// Encrypts `plaintext` under the key for `access`, creating the key if it does
 /// not exist yet. `aad` is authenticated but not stored.
-pub(super) fn encrypt(
-    app_id: &str,
-    access: VaultAccess,
-    aad: &[u8],
-    plaintext: &[u8],
-) -> VaultResult<Blob> {
+pub(super) fn encrypt(app_id: &str, access: VaultAccess, aad: &[u8], plaintext: &[u8]) -> VaultResult<Blob> {
     let alias = alias(app_id, access);
     let sealed = match seal(&alias, access, aad, plaintext) {
         // A key that was invalidated since it was created (a changed lock screen,
@@ -157,19 +145,10 @@ pub(super) fn encrypt(
         other => other,
     };
     let (iv, ciphertext) = sealed.map_err(Run::into_vault_error)?;
-    Ok(Blob {
-        access,
-        iv,
-        ciphertext,
-    })
+    Ok(Blob { access, iv, ciphertext })
 }
 
-fn seal(
-    alias: &str,
-    access: VaultAccess,
-    aad: &[u8],
-    plaintext: &[u8],
-) -> Result<(Vec<u8>, Vec<u8>), Run> {
+fn seal(alias: &str, access: VaultAccess, aad: &[u8], plaintext: &[u8]) -> Result<(Vec<u8>, Vec<u8>), Run> {
     run(|env, _| {
         let key = match secret_key(env, alias)? {
             Some(key) => key,
@@ -222,11 +201,7 @@ pub(super) fn decrypt(app_id: &str, blob: &Blob, aad: &[u8]) -> VaultResult<Opti
             &cipher,
             jni_str!("init"),
             jni_sig!("(ILjava/security/Key;Ljava/security/spec/AlgorithmParameterSpec;)V"),
-            &[
-                JValue::Int(DECRYPT_MODE),
-                JValue::Object(&key),
-                JValue::Object(&spec),
-            ],
+            &[JValue::Int(DECRYPT_MODE), JValue::Object(&key), JValue::Object(&spec)],
         )?;
         update_aad(env, &cipher, aad)?;
 
@@ -299,11 +274,7 @@ fn delete_key(env: &mut Env<'_>, alias: &str) -> Result<(), Error> {
 }
 
 /// Creates an AES-256-GCM key in the Keystore.
-fn generate_key<'local>(
-    env: &mut Env<'local>,
-    alias: &str,
-    access: VaultAccess,
-) -> Result<JObject<'local>, Error> {
+fn generate_key<'local>(env: &mut Env<'local>, alias: &str, access: VaultAccess) -> Result<JObject<'local>, Error> {
     let alias = env.new_string(alias)?;
     let builder = env.new_object(
         jni_str!("android/security/keystore/KeyGenParameterSpec$Builder"),
@@ -313,7 +284,12 @@ fn generate_key<'local>(
     let modes = string_array(env, "GCM")?;
     let paddings = string_array(env, "NoPadding")?;
     let builder_sig = jni_sig!("([Ljava/lang/String;)Landroid/security/keystore/KeyGenParameterSpec$Builder;");
-    env.call_method(&builder, jni_str!("setBlockModes"), &builder_sig, &[JValue::Object(&modes)])?;
+    env.call_method(
+        &builder,
+        jni_str!("setBlockModes"),
+        &builder_sig,
+        &[JValue::Object(&modes)],
+    )?;
     env.call_method(
         &builder,
         jni_str!("setEncryptionPaddings"),
@@ -369,12 +345,8 @@ fn generate_key<'local>(
 }
 
 fn sdk_int(env: &mut Env<'_>) -> Result<i32, Error> {
-    env.get_static_field(
-        jni_str!("android/os/Build$VERSION"),
-        jni_str!("SDK_INT"),
-        jni_sig!("I"),
-    )?
-    .i()
+    env.get_static_field(jni_str!("android/os/Build$VERSION"), jni_str!("SDK_INT"), jni_sig!("I"))?
+        .i()
 }
 
 fn string_array<'local>(env: &mut Env<'local>, value: &str) -> Result<JObject<'local>, Error> {

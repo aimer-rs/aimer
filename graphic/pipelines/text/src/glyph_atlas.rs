@@ -218,9 +218,7 @@ fn upload_pending(
         .sum::<usize>();
     let aligned_bytes = pending
         .iter()
-        .map(|glyph| {
-            aligned_upload_row_bytes(glyph.width as usize * bytes_per_pixel) * glyph.height as usize
-        })
+        .map(|glyph| aligned_upload_row_bytes(glyph.width as usize * bytes_per_pixel) * glyph.height as usize)
         .sum::<usize>();
     if aligned_bytes > packed_bytes.saturating_mul(4) {
         // The shelf packer allocates monotonically in x and then advances y.
@@ -265,9 +263,8 @@ fn upload_pending(
                 for row in 0..glyph.height as usize {
                     let source_start = row * source_row_bytes;
                     let target_start = row * row_bytes + x_offset;
-                    staging_data[target_start..target_start + source_row_bytes].copy_from_slice(
-                        &glyph.data[source_start..source_start + source_row_bytes],
-                    );
+                    staging_data[target_start..target_start + source_row_bytes]
+                        .copy_from_slice(&glyph.data[source_start..source_start + source_row_bytes]);
                 }
             }
             queue.write_texture(
@@ -316,8 +313,7 @@ fn upload_pending(
             let source_start = row * row_bytes;
             let source_end = source_start + row_bytes;
             let target_start = offset + row * bytes_per_row;
-            staging_data[target_start..target_start + row_bytes]
-                .copy_from_slice(&glyph.data[source_start..source_end]);
+            staging_data[target_start..target_start + row_bytes].copy_from_slice(&glyph.data[source_start..source_end]);
         }
         staging_copies.push(StagedGlyph {
             x: glyph.x,
@@ -352,8 +348,7 @@ fn upload_pending(
         .expect("staging buffer is allocated for non-empty atlas data");
     queue.write_buffer(buffer, 0, staging_data);
 
-    let mut encoder =
-        device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(label) });
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(label) });
     for copy in staging_copies.iter().copied() {
         encoder.copy_buffer_to_texture(
             wgpu::TexelCopyBufferInfo {
@@ -442,8 +437,8 @@ fn upload_pending_generic<B: crate::backend::GpuBackend>(
     label: &'static str,
 ) {
     use crate::backend::{
-        BufferDescriptor, BufferUsage, Extent3d, Origin3d, TexelCopyBufferInfo,
-        TexelCopyBufferLayout, TexelCopyTextureInfo, TextureAspect, WriteTextureDescriptor,
+        BufferDescriptor, BufferUsage, Extent3d, Origin3d, TexelCopyBufferInfo, TexelCopyBufferLayout,
+        TexelCopyTextureInfo, TextureAspect, WriteTextureDescriptor,
     };
 
     if pending.is_empty() {
@@ -456,9 +451,7 @@ fn upload_pending_generic<B: crate::backend::GpuBackend>(
         .sum::<usize>();
     let aligned_bytes = pending
         .iter()
-        .map(|glyph| {
-            aligned_upload_row_bytes(glyph.width as usize * bytes_per_pixel) * glyph.height as usize
-        })
+        .map(|glyph| aligned_upload_row_bytes(glyph.width as usize * bytes_per_pixel) * glyph.height as usize)
         .sum::<usize>();
     if aligned_bytes > packed_bytes.saturating_mul(4) {
         let mut groups: Vec<PackedUploadGroup> = Vec::new();
@@ -499,9 +492,8 @@ fn upload_pending_generic<B: crate::backend::GpuBackend>(
                 for row in 0..glyph.height as usize {
                     let source_start = row * source_row_bytes;
                     let target_start = row * row_bytes + x_offset;
-                    staging_data[target_start..target_start + source_row_bytes].copy_from_slice(
-                        &glyph.data[source_start..source_start + source_row_bytes],
-                    );
+                    staging_data[target_start..target_start + source_row_bytes]
+                        .copy_from_slice(&glyph.data[source_start..source_start + source_row_bytes]);
                 }
             }
             backend.write_texture(&WriteTextureDescriptor {
@@ -548,8 +540,7 @@ fn upload_pending_generic<B: crate::backend::GpuBackend>(
             let source_start = row * row_bytes;
             let source_end = source_start + row_bytes;
             let target_start = offset + row * bytes_per_row;
-            staging_data[target_start..target_start + row_bytes]
-                .copy_from_slice(&glyph.data[source_start..source_end]);
+            staging_data[target_start..target_start + row_bytes].copy_from_slice(&glyph.data[source_start..source_end]);
         }
         staging_copies.push(StagedGlyph {
             x: glyph.x,
@@ -681,11 +672,7 @@ impl<B: crate::backend::GpuBackend> GlyphAtlas<B> {
         }
     }
 
-    fn create_texture_generic(
-        backend: &B,
-        width: u32,
-        height: u32,
-    ) -> (B::Texture, B::TextureView) {
+    fn create_texture_generic(backend: &B, width: u32, height: u32) -> (B::Texture, B::TextureView) {
         use crate::backend::{TextureDescriptor, TextureDimension, TextureUsage};
         let texture = backend.create_texture(&TextureDescriptor {
             label: Some("glyph atlas".to_string()),
@@ -875,11 +862,7 @@ impl<B: crate::backend::GpuBackend> ColorGlyphAtlas<B> {
         }
     }
 
-    fn create_texture_generic(
-        backend: &B,
-        width: u32,
-        height: u32,
-    ) -> (B::Texture, B::TextureView) {
+    fn create_texture_generic(backend: &B, width: u32, height: u32) -> (B::Texture, B::TextureView) {
         use crate::backend::{TextureDescriptor, TextureDimension, TextureUsage};
         let texture = backend.create_texture(&TextureDescriptor {
             label: Some("color glyph atlas".to_string()),
@@ -1054,12 +1037,7 @@ mod tests {
     /// and replay the old allocations. Because the width changed, the
     /// packer wraps rows differently than the preserved layout, so this is
     /// unsafe.
-    fn old_grow_next_allocation(
-        regions: &[AtlasRegion],
-        new_w: u32,
-        new_h: u32,
-        next: (u32, u32),
-    ) -> (u32, u32) {
+    fn old_grow_next_allocation(regions: &[AtlasRegion], new_w: u32, new_h: u32, next: (u32, u32)) -> (u32, u32) {
         let mut packer = ShelfPacker::new(new_w, new_h);
         let mut sorted = regions.to_vec();
         sorted.sort_by_key(|r| (r.y, r.x));
@@ -1072,12 +1050,7 @@ mod tests {
     /// The new `grow()` strategy: keep the packer at the doubled size but
     /// resume on a fresh shelf directly below the preserved content
     /// (`start_fresh_shelf_at`).
-    fn new_grow_next_allocation(
-        old_h: u32,
-        new_w: u32,
-        new_h: u32,
-        next: (u32, u32),
-    ) -> (u32, u32) {
+    fn new_grow_next_allocation(old_h: u32, new_w: u32, new_h: u32, next: (u32, u32)) -> (u32, u32) {
         let mut packer = ShelfPacker::new(new_w, new_h);
         packer.start_fresh_shelf_at(old_h);
         packer.allocate(next.0, next.1).unwrap()

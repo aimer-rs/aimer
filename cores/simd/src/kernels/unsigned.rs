@@ -16,11 +16,7 @@ macro_rules! unsigned_add {
         /// When checks are disabled, each lane wraps. An overflow panic may
         /// leave preceding output elements written.
         #[inline]
-        pub fn $name(
-            left: &[$number],
-            right: &[$number],
-            output: &mut [$number],
-        ) -> Result<(), LengthMismatch> {
+        pub fn $name(left: &[$number], right: &[$number], output: &mut [$number]) -> Result<(), LengthMismatch> {
             #[cfg(all(not(feature = "force-scalar"), target_arch = "aarch64"))]
             {
                 add_with::<$number, crate::backend::Neon, $lanes>(left, right, output)
@@ -141,8 +137,8 @@ mod tests {
     #[test]
     #[ignore = "manual scalar versus unsigned SIMD kernel benchmark"]
     fn profile_unsigned_add_scalar_vs_simd() {
-        use std::hint::black_box;
         use aimer_time::Instant;
+        use std::hint::black_box;
 
         fn measure(mut run: impl FnMut()) -> f64 {
             const ROUNDS: usize = 31;
@@ -175,7 +171,9 @@ mod tests {
                         let output = black_box(scalar.as_mut_slice());
                         assert_eq!(left.len(), right.len());
                         assert_eq!(left.len(), output.len());
-                        for ((a, b), out) in left.iter().zip(right).zip(output) { *out = *a + *b; }
+                        for ((a, b), out) in left.iter().zip(right).zip(output) {
+                            *out = *a + *b;
+                        }
                         black_box(&scalar);
                     });
                     let simd_ns = measure(|| {
@@ -183,8 +181,11 @@ mod tests {
                         black_box(&simd);
                     });
                     assert_eq!(scalar, simd);
-                    println!("{} len={len:4}: scalar={scalar_ns:.2} ns SIMD={simd_ns:.2} ns speedup={:.2}x",
-                        stringify!($number), scalar_ns / simd_ns);
+                    println!(
+                        "{} len={len:4}: scalar={scalar_ns:.2} ns SIMD={simd_ns:.2} ns speedup={:.2}x",
+                        stringify!($number),
+                        scalar_ns / simd_ns
+                    );
                 }
             };
         }

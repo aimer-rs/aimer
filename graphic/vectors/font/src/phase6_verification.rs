@@ -38,11 +38,7 @@ fn assert_source_ranges_are_valid(text: &str, shaped: &ShapedText, label: &str) 
         );
         assert!(cluster.width.is_finite() && cluster.width >= 0.0);
         for glyph in &cluster.glyphs {
-            assert_ne!(
-                glyph.key.glyph_id, 0,
-                "{label} resolved {:?} to .notdef",
-                cluster.text
-            );
+            assert_ne!(glyph.key.glyph_id, 0, "{label} resolved {:?} to .notdef", cluster.text);
         }
     }
 }
@@ -50,9 +46,9 @@ fn assert_source_ranges_are_valid(text: &str, shaped: &ShapedText, label: &str) 
 fn bitmap_fingerprint(bitmap: &[u8]) -> u64 {
     const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
     const PRIME: u64 = 0x0000_0100_0000_01b3;
-    bitmap.iter().fold(OFFSET, |hash, byte| {
-        (hash ^ u64::from(*byte)).wrapping_mul(PRIME)
-    })
+    bitmap
+        .iter()
+        .fold(OFFSET, |hash, byte| (hash ^ u64::from(*byte)).wrapping_mul(PRIME))
 }
 
 fn raster_snapshot(glyph: &RasterizedGlyph) -> (u32, u32, i32, i32, u64) {
@@ -153,10 +149,7 @@ fn phase6_baseline_boundaries_preserve_descenders_bearings_and_empty_glyphs() {
 
     let descender_key = rasterizer.glyph_key_for_codepoint('g', 24.0);
     let descender = rasterizer.rasterize_key(descender_key, 24.0).clone();
-    assert!(
-        !descender.bitmap.is_empty(),
-        "the descender must remain visible"
-    );
+    assert!(!descender.bitmap.is_empty(), "the descender must remain visible");
     assert!(
         descender.offset_y < 0.0,
         "the descender must retain its negative baseline bearing: {}",
@@ -185,10 +178,7 @@ fn phase6_baseline_boundaries_preserve_descenders_bearings_and_empty_glyphs() {
     let space = rasterizer.rasterize_key(space_key, 24.0).clone();
     assert!(space.bitmap.is_empty(), "space must stay an empty glyph");
     assert_eq!((space.width, space.height), (0, 0));
-    assert!(
-        space.advance_width > 0.0,
-        "empty glyphs still advance the pen"
-    );
+    assert!(space.advance_width > 0.0, "empty glyphs still advance the pen");
 
     let shaped = shape_text_styled(
         &mut rasterizer,

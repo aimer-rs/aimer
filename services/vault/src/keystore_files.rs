@@ -3,7 +3,6 @@
 // tested on every target.
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 
-
 use std::fs::{self, File};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -135,7 +134,10 @@ mod tests {
         let layout = Layout::new(PathBuf::from("/root"), "app");
         assert_eq!(
             layout.secret("ns", "key"),
-            Path::new("/root/aimer-vault").join(hex("app")).join(hex("ns")).join(hex("key"))
+            Path::new("/root/aimer-vault")
+                .join(hex("app"))
+                .join(hex("ns"))
+                .join(hex("key"))
         );
         assert!(layout.secret("ns", "key").starts_with(layout.namespace("ns")));
         assert!(!layout.secret("ns2", "key").starts_with(layout.namespace("ns")));

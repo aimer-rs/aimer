@@ -219,7 +219,11 @@ impl Widget for Window {
                 SizedBox::new()
                     .width(Dimension::Px(LEFT / 2.0))
                     .height(Dimension::Px(HEIGHT as f32))
-                    .box_child(column(&self.counters.pure, true, self.fade.as_ref().map(|(wrap, controller)| (*wrap, controller)))),
+                    .box_child(column(
+                        &self.counters.pure,
+                        true,
+                        self.fade.as_ref().map(|(wrap, controller)| (*wrap, controller)),
+                    )),
                 SizedBox::new()
                     .width(Dimension::Px(LEFT / 2.0))
                     .height(Dimension::Px(HEIGHT as f32))
@@ -269,7 +273,10 @@ impl Scene {
 
     fn wrapped(skip: bool, wrap: Wrap) -> (Self, AnimationController) {
         let controller = Self::controller();
-        (Self::build_with(skip, false, Some((wrap, controller.clone())), None), controller)
+        (
+            Self::build_with(skip, false, Some((wrap, controller.clone())), None),
+            controller,
+        )
     }
 
     fn controller() -> AnimationController {
@@ -410,7 +417,8 @@ fn a_scroll_only_frame_leaves_a_static_subtree_alone() {
 
     assert!(scrolled_frames > 0, "the list never scrolled");
     assert_eq!(
-        static_walks, 0,
+        static_walks,
+        0,
         "a static subtree was walked on {scrolled_frames} scroll-only frames; stats {:?}; blockers {:?}",
         aimer_widget::clean_subtree_skip_stats(),
         aimer_widget::clean_skip_blockers()
@@ -475,7 +483,9 @@ fn a_resize_walks_the_subtree_once_and_the_next_scroll_leaves_it_alone_again() {
     scene.scroll(-40.0, |_, _, _| {});
 
     let before_resize = scene.counts();
-    scene.app.send_window_event(WindowEvent::Resized(PhysicalSize::new(WIDTH + 40, HEIGHT)));
+    scene
+        .app
+        .send_window_event(WindowEvent::Resized(PhysicalSize::new(WIDTH + 40, HEIGHT)));
     scene.app.render_frame();
     let after_resize = scene.counts();
     assert!(
@@ -548,7 +558,9 @@ fn quantize(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut number = String::new();
     let flush = |number: &mut String, out: &mut String| {
-        if number.contains('.') && let Ok(value) = number.parse::<f64>() {
+        if number.contains('.')
+            && let Ok(value) = number.parse::<f64>()
+        {
             out.push_str(&format!("{value:.0}"));
         } else {
             out.push_str(number);
@@ -585,8 +597,15 @@ struct HoverList {
 /// A 200 by 60 box in `depth` more of the same.
 fn nested_box(depth: usize, leaf_updates: Option<Rc<Cell<usize>>>) -> aimer_widget::AnyWidget {
     let mut widget = match leaf_updates {
-        Some(updates) => PlaceLeaf { updates, reads_place: false }.boxed(),
-        None => SizedBox::new().width(Dimension::Px(200.0)).height(Dimension::Px(60.0)).boxed(),
+        Some(updates) => PlaceLeaf {
+            updates,
+            reads_place: false,
+        }
+        .boxed(),
+        None => SizedBox::new()
+            .width(Dimension::Px(200.0))
+            .height(Dimension::Px(60.0))
+            .boxed(),
     };
     for _ in 0..depth {
         widget = SizedBox::new()
@@ -696,7 +715,10 @@ fn hover_follows_content_that_slides_under_a_pointer_that_did_not_move() {
         without.last().expect("a trace").1 > without[0].1 + 2,
         "the content never slid under the pointer, so the scene proves nothing: {without:?}"
     );
-    assert_eq!(without, with, "hover differs when subtrees are left alone; stats {stats:?}");
+    assert_eq!(
+        without, with,
+        "hover differs when subtrees are left alone; stats {stats:?}"
+    );
     // The enter of the region that arrives under the pointer is delivered before
     // the exit of the one that leaves, so two are hovered for a moment, never more.
     assert!(with.iter().all(|(hovered, _)| (0..=2).contains(hovered)), "{with:?}");
@@ -713,8 +735,14 @@ fn hover_follows_regions_that_are_left_alone_while_they_slide_under_the_pointer(
         without.last().expect("a trace").1 > without[0].1 + 2,
         "the content never slid under the pointer, so the scene proves nothing: {without:?}"
     );
-    assert!(stats.skips > 0, "no region was left alone, so the scene proves nothing: {stats:?}");
-    assert_eq!(without, with, "hover differs when subtrees are left alone; stats {stats:?}");
+    assert!(
+        stats.skips > 0,
+        "no region was left alone, so the scene proves nothing: {stats:?}"
+    );
+    assert_eq!(
+        without, with,
+        "hover differs when subtrees are left alone; stats {stats:?}"
+    );
 }
 
 /// How far the pointer moves between two frames of a glide down the list, in logical pixels.
@@ -730,10 +758,7 @@ const GLIDE_DEPTH: usize = 6;
 /// Every frame has the pointer in a different place, so a region that read where it is would be a
 /// different walk each time. One that only compared it with itself is the same walk until the pointer
 /// reaches it.
-fn glide_over_the_regions(
-    skip: bool,
-    verify: bool,
-) -> (Vec<(i32, usize)>, aimer_widget::CleanSkipStats, usize) {
+fn glide_over_the_regions(skip: bool, verify: bool) -> (Vec<(i32, usize)>, aimer_widget::CleanSkipStats, usize) {
     aimer_widget::set_clean_subtree_skip(skip);
     aimer_widget::set_clean_skip_verify(verify);
     aimer_widget::reset_clean_subtree_skip_stats();
@@ -782,7 +807,10 @@ fn regions_the_pointer_is_not_over_are_left_alone_while_it_glides_over_the_list(
         without.last().expect("a trace").1 > without[0].1 + 4,
         "the pointer never crossed a region, so the scene proves nothing: {without:?}"
     );
-    assert_eq!(without, with, "hover differs when subtrees are left alone; stats {stats:?}");
+    assert_eq!(
+        without, with,
+        "hover differs when subtrees are left alone; stats {stats:?}"
+    );
     // Without the skip every visible region is walked in every frame. With it, only the one or two the
     // pointer is over, and the ones it just left, are.
     assert!(
@@ -800,8 +828,14 @@ fn nothing_is_lost_by_leaving_regions_alone_while_the_pointer_glides_over_them()
     let violations = aimer_widget::clean_skip_violations();
     aimer_widget::set_clean_skip_verify(false);
 
-    assert!(stats.verified > 0, "verify mode had nothing to check, so this proved nothing: {stats:?}");
-    assert!(violations.is_empty(), "a region was left alone that a walk would have changed: {violations:?}");
+    assert!(
+        stats.verified > 0,
+        "verify mode had nothing to check, so this proved nothing: {stats:?}"
+    );
+    assert!(
+        violations.is_empty(),
+        "a region was left alone that a walk would have changed: {violations:?}"
+    );
 }
 
 /// A leaf that counts its updates and, if it `reads_place`, asks the canvas where
@@ -813,7 +847,11 @@ struct PlaceLeaf {
 
 impl Widget for PlaceLeaf {
     fn to_element(self, _ctx: &BuildContext) -> AnyElement {
-        PlaceLeafElement { updates: self.updates, reads_place: self.reads_place }.boxed()
+        PlaceLeafElement {
+            updates: self.updates,
+            reads_place: self.reads_place,
+        }
+        .boxed()
     }
 }
 
@@ -961,8 +999,15 @@ fn updates_while_scrolling_with(
     aimer_widget::reset_clean_subtree_skip_stats();
     let updates = Rc::new(Cell::new(0));
     let mut app = AimerApp::start_headless_with(
-        PlaceList { updates: updates.clone(), reads_place, restless },
-        HeadlessOptions { size: PhysicalSize::new(240, 300), scale_factor: 1.0 },
+        PlaceList {
+            updates: updates.clone(),
+            reads_place,
+            restless,
+        },
+        HeadlessOptions {
+            size: PhysicalSize::new(240, 300),
+            scale_factor: 1.0,
+        },
     );
     app.send_window_event(WindowEvent::CursorMoved {
         device_id: DeviceId::dummy(),
@@ -1020,7 +1065,10 @@ fn verify_mode_finds_nothing_wrong_with_rows_left_alone_in_full_frames() {
     let (_, stats) = updates_while_scrolling_with(true, false, true);
     aimer_widget::set_clean_skip_verify(false);
 
-    assert!(stats.verified > 0, "nothing was verified, so the run proves nothing: {stats:?}");
+    assert!(
+        stats.verified > 0,
+        "nothing was verified, so the run proves nothing: {stats:?}"
+    );
     assert_eq!(aimer_widget::clean_skip_violations(), Vec::new());
 }
 
@@ -1031,7 +1079,13 @@ fn a_subtree_that_never_reads_the_pointer_is_left_alone_while_it_moves() {
     let mut scene = Scene::new(true);
     let before = scene.counts();
 
-    for (x, y) in [(20.0, 40.0), (20.0, 200.0), (60.0, 120.0), (300.0, 150.0), (350.0, 250.0)] {
+    for (x, y) in [
+        (20.0, 40.0),
+        (20.0, 200.0),
+        (60.0, 120.0),
+        (300.0, 150.0),
+        (350.0, 250.0),
+    ] {
         scene.app.send_window_event(WindowEvent::CursorMoved {
             device_id: DeviceId::dummy(),
             position: PhysicalPosition::new(x, y),
@@ -1069,13 +1123,18 @@ fn verify_mode_finds_nothing_wrong_with_elements_that_keep_their_promise() {
         scene.app.render_frame();
         scene.app.render_frame();
     }
-    scene.app.send_window_event(WindowEvent::Resized(PhysicalSize::new(WIDTH + 40, HEIGHT)));
+    scene
+        .app
+        .send_window_event(WindowEvent::Resized(PhysicalSize::new(WIDTH + 40, HEIGHT)));
     scene.app.render_frame();
     scene.scroll(-40.0, |_, _, _| {});
     aimer_widget::set_clean_skip_verify(false);
 
     let stats = aimer_widget::clean_subtree_skip_stats();
-    assert!(stats.verified > 0, "nothing was verified, so the run proves nothing: {stats:?}");
+    assert!(
+        stats.verified > 0,
+        "nothing was verified, so the run proves nothing: {stats:?}"
+    );
     assert_eq!(aimer_widget::clean_skip_violations(), Vec::new());
 }
 
@@ -1089,9 +1148,14 @@ fn verify_mode_names_an_element_that_breaks_its_promise() {
     aimer_widget::set_clean_skip_verify(false);
 
     let violations = aimer_widget::clean_skip_violations();
-    assert!(!violations.is_empty(), "a walk that changed what it published went unnoticed");
     assert!(
-        violations.iter().any(|violation| violation.detail.contains("CleanSkipLeaf")),
+        !violations.is_empty(),
+        "a walk that changed what it published went unnoticed"
+    );
+    assert!(
+        violations
+            .iter()
+            .any(|violation| violation.detail.contains("CleanSkipLeaf")),
         "the violation does not name the element: {violations:?}"
     );
 }
@@ -1142,7 +1206,9 @@ fn a_controller_changed_from_outside_is_seen_by_the_next_frame() {
         ("set_value", |controller| controller.set_value(0.5)),
         ("reset", AnimationController::reset),
         ("forward_from_first_tick", AnimationController::forward_from_first_tick),
-        ("set_curve", |controller| controller.set_curve(aimer_animation::curves::EASE_OUT)),
+        ("set_curve", |controller| {
+            controller.set_curve(aimer_animation::curves::EASE_OUT)
+        }),
     ];
     for wrap in [Wrap::Fade, Wrap::Rotation, Wrap::Collapse] {
         let (mut scene, controller) = Scene::wrapped(true, wrap);
@@ -1154,7 +1220,11 @@ fn a_controller_changed_from_outside_is_seen_by_the_next_frame() {
             for _ in 0..6 {
                 scene.app.render_frame();
             }
-            assert_eq!(scene.pure_walks(), 0, "{wrap:?} before {name}: the column never came to rest");
+            assert_eq!(
+                scene.pure_walks(),
+                0,
+                "{wrap:?} before {name}: the column never came to rest"
+            );
             change(&controller);
             assert_eq!(scene.pure_walks(), LEAVES, "{wrap:?} after {name}");
         }
@@ -1177,7 +1247,11 @@ fn a_changed_controller_leaves_the_subtrees_of_other_controllers_alone() {
 
     let walks = |before: &[usize], after: &[usize]| after.iter().sum::<usize>() - before.iter().sum::<usize>();
     assert_eq!(walks(&before.pure, &after.pure), LEAVES, "the subtree that follows it");
-    assert_eq!(walks(&before.impure, &after.impure), 0, "the subtree that follows another");
+    assert_eq!(
+        walks(&before.impure, &after.impure),
+        0,
+        "the subtree that follows another"
+    );
 }
 
 /// Any order of playback changes, scrolls and plain frames draws the same with the skip on as
@@ -1200,7 +1274,10 @@ fn a_faded_subtree_draws_the_same_with_and_without_the_skip() {
                     2 => controller.reset(),
                     3 => controller.set_value((next() % 5) as f32 / 4.0),
                     // A jump, not a wheel notch: smooth scrolling follows the real clock.
-                    4 | 5 => scene.controller.jump_to(Vec2d { x: 0.0, y: (next() % 8) as f32 * 40.0 }),
+                    4 | 5 => scene.controller.jump_to(Vec2d {
+                        x: 0.0,
+                        y: (next() % 8) as f32 * 40.0,
+                    }),
                     _ => {}
                 }
                 scene.app.render_frame();

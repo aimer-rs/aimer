@@ -61,12 +61,7 @@ impl PaintDamageTracker {
     /// footprints. Non-finite geometry marks the complete frame and retires
     /// the old footprint because there is no safe partial rectangle.
     #[inline]
-    pub fn mark_current_bounds(
-        &self,
-        ctx: &BuildContext,
-        size: ResolvedSize,
-        visual_changed: bool,
-    ) {
+    pub fn mark_current_bounds(&self, ctx: &BuildContext, size: ResolvedSize, visual_changed: bool) {
         self.mark_bounds(transformed_bounds(ctx, size), visual_changed);
     }
 
@@ -92,9 +87,7 @@ impl PaintDamageTracker {
             (PaintBounds::Known(Some(bounds)), PaintBounds::Known(Some(clip))) => {
                 PaintBounds::Known(intersection(bounds, clip))
             }
-            (PaintBounds::Known(None), _) | (_, PaintBounds::Known(None)) => {
-                PaintBounds::Known(None)
-            }
+            (PaintBounds::Known(None), _) | (_, PaintBounds::Known(None)) => PaintBounds::Known(None),
         };
         self.mark_bounds(clipped, visual_changed);
     }
@@ -144,11 +137,7 @@ pub(crate) fn transformed_bounds(ctx: &BuildContext, size: ResolvedSize) -> Pain
     transformed_bounds_with_padding(ctx, size, 2.0)
 }
 
-fn transformed_bounds_with_padding(
-    ctx: &BuildContext,
-    size: ResolvedSize,
-    padding: f32,
-) -> PaintBounds {
+fn transformed_bounds_with_padding(ctx: &BuildContext, size: ResolvedSize, padding: f32) -> PaintBounds {
     let width = size.width;
     let height = size.height;
     if !width.is_finite() || !height.is_finite() || width < 0.0 || height < 0.0 {
@@ -167,25 +156,14 @@ fn transformed_bounds_with_padding(
     ]
     // Damage is counted in device pixels, and the canvas is laid out in logical ones.
     .map(|(x, y)| (x * ctx.device_scale, y * ctx.device_scale));
-    if points
-        .iter()
-        .any(|(x, y)| !x.is_finite() || !y.is_finite())
-    {
+    if points.iter().any(|(x, y)| !x.is_finite() || !y.is_finite()) {
         return PaintBounds::Unknown;
     }
 
     let min_x = points.iter().map(|(x, _)| *x).fold(f32::INFINITY, f32::min) - padding;
     let min_y = points.iter().map(|(_, y)| *y).fold(f32::INFINITY, f32::min) - padding;
-    let max_x = points
-        .iter()
-        .map(|(x, _)| *x)
-        .fold(f32::NEG_INFINITY, f32::max)
-        + padding;
-    let max_y = points
-        .iter()
-        .map(|(_, y)| *y)
-        .fold(f32::NEG_INFINITY, f32::max)
-        + padding;
+    let max_x = points.iter().map(|(x, _)| *x).fold(f32::NEG_INFINITY, f32::max) + padding;
+    let max_y = points.iter().map(|(_, y)| *y).fold(f32::NEG_INFINITY, f32::max) + padding;
     if !min_x.is_finite() || !min_y.is_finite() || !max_x.is_finite() || !max_y.is_finite() {
         return PaintBounds::Unknown;
     }
@@ -213,10 +191,8 @@ fn transformed_bounds_with_padding(
 fn intersection(left: DamageRect, right: DamageRect) -> Option<DamageRect> {
     let x = left.x.max(right.x);
     let y = left.y.max(right.y);
-    let right_edge = (u64::from(left.x) + u64::from(left.width))
-        .min(u64::from(right.x) + u64::from(right.width));
-    let bottom_edge = (u64::from(left.y) + u64::from(left.height))
-        .min(u64::from(right.y) + u64::from(right.height));
+    let right_edge = (u64::from(left.x) + u64::from(left.width)).min(u64::from(right.x) + u64::from(right.width));
+    let bottom_edge = (u64::from(left.y) + u64::from(left.height)).min(u64::from(right.y) + u64::from(right.height));
     (right_edge > u64::from(x) && bottom_edge > u64::from(y)).then_some(DamageRect::new(
         x,
         y,

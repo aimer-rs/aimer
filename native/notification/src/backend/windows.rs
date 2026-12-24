@@ -22,8 +22,8 @@
 //! - The icon is the stock application icon, and it is in the notification area
 //!   only while a balloon is.
 
-use std::collections::VecDeque;
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc;
@@ -33,13 +33,13 @@ use std::thread::JoinHandle;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Shell::{
-    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_INFO, NIIF_NOSOUND, NIIF_USER, NIM_ADD, NIM_DELETE,
-    NIM_MODIFY, NIN_BALLOONHIDE, NIN_BALLOONTIMEOUT, NIN_BALLOONUSERCLICK, NOTIFYICONDATAW, Shell_NotifyIconW,
+    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_INFO, NIIF_NOSOUND, NIIF_USER, NIM_ADD, NIM_DELETE, NIM_MODIFY,
+    NIN_BALLOONHIDE, NIN_BALLOONTIMEOUT, NIN_BALLOONUSERCLICK, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GWLP_USERDATA, GetMessageW,
-    GetWindowLongPtrW, HICON, HWND_MESSAGE, IDI_APPLICATION, LoadIconW, MSG, PostMessageW, PostQuitMessage,
-    RegisterClassW, SetWindowLongPtrW, TranslateMessage, UnregisterClassW, WM_APP, WM_DESTROY, WNDCLASSW,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GWLP_USERDATA, GetMessageW, GetWindowLongPtrW,
+    HICON, HWND_MESSAGE, IDI_APPLICATION, LoadIconW, MSG, PostMessageW, PostQuitMessage, RegisterClassW,
+    SetWindowLongPtrW, TranslateMessage, UnregisterClassW, WM_APP, WM_DESTROY, WNDCLASSW,
 };
 
 use super::Backend;
@@ -78,12 +78,19 @@ struct CommandQueue {
 
 impl CommandQueue {
     fn push(&self, command: Command) {
-        self.commands.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).push_back(command);
+        self.commands
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .push_back(command);
     }
 
     /// Everything queued so far, oldest first, leaving the queue empty.
     fn drain(&self) -> Vec<Command> {
-        self.commands.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).drain(..).collect()
+        self.commands
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .drain(..)
+            .collect()
     }
 }
 
@@ -158,10 +165,16 @@ pub(super) fn create(handler: NotificationHandler) -> Result<Box<dyn Backend>, N
         Err(error) => {
             port.send(Command::Quit);
             let _ = thread.join();
-            return Err(NotificationError::Platform(format!("could not start the scheduler: {error}")));
+            return Err(NotificationError::Platform(format!(
+                "could not start the scheduler: {error}"
+            )));
         }
     };
-    Ok(Box::new(WindowsNotifier { port, scheduler: Some(scheduler), thread: Some(thread) }))
+    Ok(Box::new(WindowsNotifier {
+        port,
+        scheduler: Some(scheduler),
+        thread: Some(thread),
+    }))
 }
 
 impl Backend for WindowsNotifier {
@@ -245,10 +258,22 @@ struct Reaction {
 /// event, which also keeps a click followed by a hide from reporting twice.
 fn react(message: u32, current: Option<NotificationId>) -> Reaction {
     match message {
-        NIN_BALLOONUSERCLICK => Reaction { remove_icon: true, event: current.map(NotificationEvent::Clicked) },
-        NIN_BALLOONHIDE => Reaction { remove_icon: true, event: current.map(NotificationEvent::Dismissed) },
-        NIN_BALLOONTIMEOUT => Reaction { remove_icon: true, event: None },
-        _ => Reaction { remove_icon: false, event: None },
+        NIN_BALLOONUSERCLICK => Reaction {
+            remove_icon: true,
+            event: current.map(NotificationEvent::Clicked),
+        },
+        NIN_BALLOONHIDE => Reaction {
+            remove_icon: true,
+            event: current.map(NotificationEvent::Dismissed),
+        },
+        NIN_BALLOONTIMEOUT => Reaction {
+            remove_icon: true,
+            event: None,
+        },
+        _ => Reaction {
+            remove_icon: false,
+            event: None,
+        },
     }
 }
 
@@ -273,7 +298,9 @@ fn run(handler: NotificationHandler, queue: Arc<CommandQueue>, ready: mpsc::Send
         class.hInstance = instance;
         class.lpszClassName = class_name.as_ptr();
         if RegisterClassW(&class) == 0 {
-            let _ = ready.send(Err(NotificationError::Platform("could not register the notification window class".into())));
+            let _ = ready.send(Err(NotificationError::Platform(
+                "could not register the notification window class".into(),
+            )));
             return;
         }
         let hwnd = CreateWindowExW(
@@ -295,12 +322,21 @@ fn run(handler: NotificationHandler, queue: Arc<CommandQueue>, ready: mpsc::Send
     if hwnd.is_null() {
         // SAFETY: the class was registered above by this thread.
         unsafe { UnregisterClassW(class_name.as_ptr(), instance) };
-        let _ = ready.send(Err(NotificationError::Platform("could not create the notification window".into())));
+        let _ = ready.send(Err(NotificationError::Platform(
+            "could not create the notification window".into(),
+        )));
         return;
     }
     // SAFETY: `IDI_APPLICATION` is a stock-icon id; the system owns the result.
     let icon = unsafe { LoadIconW(null_mut(), IDI_APPLICATION) };
-    let state = Box::into_raw(Box::new(RefCell::new(Local { hwnd, icon, shown: false, current: None, handler, queue })));
+    let state = Box::into_raw(Box::new(RefCell::new(Local {
+        hwnd,
+        icon,
+        shown: false,
+        current: None,
+        handler,
+        queue,
+    })));
     // SAFETY: the window is this thread's; `state` stays valid until it is
     // detached and freed below, after the message loop.
     unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, state as isize) };
@@ -404,7 +440,9 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, message: u32, wparam: WPARAM, lpa
 }
 
 fn drain_commands(hwnd: HWND) {
-    let Some(queue) = with_local(hwnd, |local| Arc::clone(&local.queue)) else { return };
+    let Some(queue) = with_local(hwnd, |local| Arc::clone(&local.queue)) else {
+        return;
+    };
     for command in queue.drain() {
         match command {
             Command::Quit => {
@@ -432,7 +470,10 @@ mod tests {
     use super::*;
 
     fn text(units: &[u16]) -> String {
-        let end = units.iter().position(|&unit| unit == 0).expect("the array is zero-terminated");
+        let end = units
+            .iter()
+            .position(|&unit| unit == 0)
+            .expect("the array is zero-terminated");
         String::from_utf16(&units[..end]).expect("truncation keeps valid UTF-16")
     }
 

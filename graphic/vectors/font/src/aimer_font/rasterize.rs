@@ -1,5 +1,5 @@
-use std::cmp::Ordering;
 use aimer_alloc::HashMap;
+use std::cmp::Ordering;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use super::cff::{CffGlyphOutline, CffPathCommand};
@@ -7,8 +7,8 @@ use super::color::{ColorLayer, ColorRgba};
 use super::outline::{GlyphOutline, OutlinePoint};
 use super::svg::{SvgGlyph, SvgPath};
 use super::{FontMetrics, SfntError, SfntFace};
-use crate::svg::{SvgFillRule, SvgPathCommand};
 use crate::glyph_rasterizer::RasterizedGlyph;
+use crate::svg::{SvgFillRule, SvgPathCommand};
 
 mod coverage;
 
@@ -16,10 +16,7 @@ mod coverage;
 mod color_tests;
 
 pub(crate) use coverage::RasterScratch;
-use coverage::{
-    CoverageFillRule, EdgeRows, build_coverage_bitmap, build_coverage_bitmap_with_fill_rule,
-    edge_rows,
-};
+use coverage::{CoverageFillRule, EdgeRows, build_coverage_bitmap, build_coverage_bitmap_with_fill_rule, edge_rows};
 
 const CURVE_FLATTEN_TOLERANCE: f32 = 0.125;
 const MAX_CURVE_DEPTH: u8 = 10;
@@ -105,14 +102,7 @@ pub(crate) struct FlattenedKey {
 }
 
 impl FlattenedKey {
-    fn new(
-        glyph_id: u16,
-        font_size: f32,
-        subpixel_x: u8,
-        subpixel_y: u8,
-        weight: u16,
-        variation_id: u32,
-    ) -> Self {
+    fn new(glyph_id: u16, font_size: f32, subpixel_x: u8, subpixel_y: u8, weight: u16, variation_id: u32) -> Self {
         Self {
             glyph_id,
             size_tenths: font_size.to_bits(),
@@ -321,31 +311,18 @@ where
         coordinates_for(*key, &mut |coordinates| {
             visited = true;
             let (advance, left_side_bearing_delta) = if let Some(advances) = advances {
-                let Some(advance) = advances
-                    .get(usize::from(key.glyph_id))
-                    .copied()
-                    .map(i32::from)
-                else {
+                let Some(advance) = advances.get(usize::from(key.glyph_id)).copied().map(i32::from) else {
                     return;
                 };
                 (advance, 0.0)
             } else {
-                let Some(base_advance) = face
-                    .glyph_advance_with_metrics(key.glyph_id, *metrics)
-                    .ok()
-                    .flatten()
-                else {
+                let Some(base_advance) = face.glyph_advance_with_metrics(key.glyph_id, *metrics).ok().flatten() else {
                     return;
                 };
-                let Ok(deltas) =
-                    face.horizontal_metric_deltas_at_coordinates(key.glyph_id, coordinates)
-                else {
+                let Ok(deltas) = face.horizontal_metric_deltas_at_coordinates(key.glyph_id, coordinates) else {
                     return;
                 };
-                (
-                    (i32::from(base_advance) + deltas[0]).max(0),
-                    deltas[1] as f32,
-                )
+                ((i32::from(base_advance) + deltas[0]).max(0), deltas[1] as f32)
             };
             rasterized = rasterize_face_glyph_with_advance_at_coordinates(
                 face,
@@ -468,28 +445,13 @@ fn rasterize_face_glyph_with_advance_at_coordinates(
         }
     }
 
-    let path = cached_outline_path(
-        face,
-        metrics,
-        glyph_id,
-        weight,
-        variation_id,
-        coordinates,
-        cache,
-    )?;
+    let path = cached_outline_path(face, metrics, glyph_id, weight, variation_id, coordinates, cache)?;
 
     if path.commands.is_empty() {
         return Some(empty_glyph(advance_width));
     }
 
-    let key = FlattenedKey::new(
-        glyph_id,
-        font_size,
-        subpixel_x,
-        subpixel_y,
-        weight,
-        variation_id,
-    );
+    let key = FlattenedKey::new(glyph_id, font_size, subpixel_x, subpixel_y, weight, variation_id);
     let shared = cache.shared.clone();
     let flattened = cache.flattened.entry(key).or_insert_with(|| {
         if let Some(shared) = &shared
@@ -520,11 +482,7 @@ fn rasterize_face_glyph_with_advance_at_coordinates(
         }
         flattened
     });
-    rasterize_flattened_path(
-        flattened.as_ref()?.as_ref(),
-        advance_width,
-        &mut cache.scratch,
-    )
+    rasterize_flattened_path(flattened.as_ref()?.as_ref(), advance_width, &mut cache.scratch)
 }
 
 fn cached_outline_path(
@@ -590,23 +548,10 @@ fn rasterize_colr_v0_layers(
     }
 
     let mut paths = Vec::with_capacity(layers.len());
-    let mut bounds = [
-        f32::INFINITY,
-        f32::INFINITY,
-        f32::NEG_INFINITY,
-        f32::NEG_INFINITY,
-    ];
+    let mut bounds = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
     for layer in layers {
         let color = face.palette_color(layer.palette_index).ok()??;
-        let path = cached_outline_path(
-            face,
-            metrics,
-            layer.glyph_id,
-            weight,
-            variation_id,
-            coordinates,
-            cache,
-        )?;
+        let path = cached_outline_path(face, metrics, layer.glyph_id, weight, variation_id, coordinates, cache)?;
         if path.commands.is_empty() || !path.bounds.iter().all(|value| value.is_finite()) {
             return None;
         }
@@ -645,15 +590,7 @@ fn rasterize_colr_v0_layers(
     let mut bitmap = vec![0_u8; bitmap_len.checked_mul(4)?];
 
     for (path, color) in paths {
-        let edges = flatten_path_edges(
-            &path,
-            scale,
-            phase_x,
-            phase_y,
-            left_side_bearing_delta,
-            left,
-            bottom,
-        )?;
+        let edges = flatten_path_edges(&path, scale, phase_x, phase_y, left_side_bearing_delta, left, bottom)?;
         let row_edges = edge_rows(&edges, height)?;
         let flattened = FlattenedGlyph {
             left,
@@ -742,8 +679,7 @@ fn rasterize_svg_glyph(
             SvgFillRule::NonZero => CoverageFillRule::NonZero,
             SvgFillRule::EvenOdd => CoverageFillRule::EvenOdd,
         };
-        let coverage =
-            build_coverage_bitmap_with_fill_rule(&flattened, &mut cache.scratch, fill_rule)?;
+        let coverage = build_coverage_bitmap_with_fill_rule(&flattened, &mut cache.scratch, fill_rule)?;
         composite_color_layer(&mut bitmap, &coverage, path.color);
     }
 
@@ -805,11 +741,7 @@ fn svg_outline_path(path: &SvgPath) -> OutlinePath {
 }
 
 fn composite_color_layer(bitmap: &mut [u8], coverage: &[u8], color: ColorRgba) {
-    aimer_simd::kernels::composite_rgba8(
-        bitmap,
-        coverage,
-        [color.red, color.green, color.blue, color.alpha],
-    );
+    aimer_simd::kernels::composite_rgba8(bitmap, coverage, [color.red, color.green, color.blue, color.alpha]);
 }
 
 fn empty_glyph(advance_width: f32) -> RasterizedGlyph {
@@ -829,12 +761,7 @@ fn from_true_type_outline(outline: &GlyphOutline) -> OutlinePath {
         capacity.saturating_add((contour.end - contour.start).saturating_add(1))
     });
     let mut commands = Vec::with_capacity(command_capacity);
-    let mut point_bounds = [
-        f32::INFINITY,
-        f32::INFINITY,
-        f32::NEG_INFINITY,
-        f32::NEG_INFINITY,
-    ];
+    let mut point_bounds = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
     for contour in &outline.contours {
         append_true_type_contour(
             &outline.points[contour.start..contour.end],
@@ -863,31 +790,18 @@ fn from_true_type_outline(outline: &GlyphOutline) -> OutlinePath {
 }
 
 fn bounds_enclose(bounds: [f32; 4], points: [f32; 4]) -> bool {
-    bounds[0] <= points[0]
-        && bounds[1] <= points[1]
-        && bounds[2] >= points[2]
-        && bounds[3] >= points[3]
+    bounds[0] <= points[0] && bounds[1] <= points[1] && bounds[2] >= points[2] && bounds[3] >= points[3]
 }
 
-fn append_true_type_contour(
-    contour: &[OutlinePoint],
-    commands: &mut Vec<PathCommand>,
-    point_bounds: &mut [f32; 4],
-) {
+fn append_true_type_contour(contour: &[OutlinePoint], commands: &mut Vec<PathCommand>, point_bounds: &mut [f32; 4]) {
     let Some(first) = contour.first().copied() else {
         return;
     };
     let last = contour.last().copied().unwrap_or(first);
     let start = if first.on_curve {
-        Point {
-            x: first.x,
-            y: first.y,
-        }
+        Point { x: first.x, y: first.y }
     } else if last.on_curve {
-        Point {
-            x: last.x,
-            y: last.y,
-        }
+        Point { x: last.x, y: last.y }
     } else {
         midpoint(point_from_outline(last), point_from_outline(first))
     };
@@ -944,10 +858,7 @@ fn include_point_bounds(bounds: &mut [f32; 4], point: OutlinePoint) {
 }
 
 fn point_from_outline(point: OutlinePoint) -> Point {
-    Point {
-        x: point.x,
-        y: point.y,
-    }
+    Point { x: point.x, y: point.y }
 }
 
 fn from_cff_outline(outline: CffGlyphOutline) -> OutlinePath {
@@ -1118,13 +1029,7 @@ fn flatten_path_edges(
     for command in &path.commands {
         match *command {
             PathCommand::MoveTo(point) => {
-                finish_contour_edges(
-                    &mut edges,
-                    start,
-                    current,
-                    contour_points,
-                    &mut flattened_points,
-                )?;
+                finish_contour_edges(&mut edges, start, current, contour_points, &mut flattened_points)?;
                 let point = transform(point);
                 flattened_points = flattened_points.checked_add(1)?;
                 start = Some(point);
@@ -1134,13 +1039,7 @@ fn flatten_path_edges(
             PathCommand::LineTo(point) => {
                 let point = transform(point);
                 let previous = current?;
-                push_edge(
-                    &mut edges,
-                    previous,
-                    point,
-                    &mut contour_points,
-                    &mut flattened_points,
-                )?;
+                push_edge(&mut edges, previous, point, &mut contour_points, &mut flattened_points)?;
                 current = Some(point);
             }
             PathCommand::QuadTo { control, point } => {
@@ -1182,13 +1081,7 @@ fn flatten_path_edges(
                 current = Some(point);
             }
             PathCommand::Close => {
-                finish_contour_edges(
-                    &mut edges,
-                    start,
-                    current,
-                    contour_points,
-                    &mut flattened_points,
-                )?;
+                finish_contour_edges(&mut edges, start, current, contour_points, &mut flattened_points)?;
                 start = None;
                 current = None;
                 contour_points = 0;
@@ -1198,13 +1091,7 @@ fn flatten_path_edges(
             return None;
         }
     }
-    finish_contour_edges(
-        &mut edges,
-        start,
-        current,
-        contour_points,
-        &mut flattened_points,
-    )?;
+    finish_contour_edges(&mut edges, start, current, contour_points, &mut flattened_points)?;
     if flattened_points > MAX_FLATTENED_POINTS {
         return None;
     }
@@ -1221,13 +1108,7 @@ fn finish_contour_edges(
     if contour_points >= 2 {
         if let (Some(start), Some(current)) = (start, current) {
             let mut ignored_contour_points = 0;
-            push_edge(
-                edges,
-                current,
-                start,
-                &mut ignored_contour_points,
-                flattened_points,
-            )?;
+            push_edge(edges, current, start, &mut ignored_contour_points, flattened_points)?;
         }
     }
     Some(())
@@ -1300,8 +1181,7 @@ fn flatten_cubic_edges(
     contour_points: &mut usize,
     flattened_points: &mut usize,
 ) -> Option<()> {
-    let flatness =
-        point_line_distance(control_1, start, end).max(point_line_distance(control_2, start, end));
+    let flatness = point_line_distance(control_1, start, end).max(point_line_distance(control_2, start, end));
     if depth >= MAX_CURVE_DEPTH || flatness <= tolerance {
         return push_edge(edges, start, end, contour_points, flattened_points);
     }
@@ -1369,8 +1249,8 @@ fn same_point(first: Point, second: Point) -> bool {
 mod tests {
     use super::super::color::ColorRgba;
     use super::{
-        OutlinePath, PathCommand, Point, RasterScratch, composite_color_layer, flatten_path_edges,
-        flattened_path, rasterize_flattened_path,
+        OutlinePath, PathCommand, Point, RasterScratch, composite_color_layer, flatten_path_edges, flattened_path,
+        rasterize_flattened_path,
     };
 
     #[test]
@@ -1394,20 +1274,19 @@ mod tests {
                 PathCommand::Close,
             ],
         };
-        let flattened =
-            flattened_path(&path, 1.0, 0, 0, 0.0).expect("the test path should flatten");
+        let flattened = flattened_path(&path, 1.0, 0, 0, 0.0).expect("the test path should flatten");
         let mut scratch = RasterScratch::default();
 
-        let first = rasterize_flattened_path(&flattened, 4.0, &mut scratch)
-            .expect("the first rasterization should succeed");
+        let first =
+            rasterize_flattened_path(&flattened, 4.0, &mut scratch).expect("the first rasterization should succeed");
         let cached = flattened
             .coverage
             .get()
             .expect("the first rasterization should publish coverage");
         assert_eq!(cached.as_ref(), first.bitmap.as_slice());
 
-        let second = rasterize_flattened_path(&flattened, 4.0, &mut scratch)
-            .expect("the cached rasterization should succeed");
+        let second =
+            rasterize_flattened_path(&flattened, 4.0, &mut scratch).expect("the cached rasterization should succeed");
         assert_eq!(second.bitmap, first.bitmap);
         assert_eq!(second.width, first.width);
         assert_eq!(second.height, first.height);

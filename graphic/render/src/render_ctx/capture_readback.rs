@@ -78,7 +78,12 @@ pub(super) fn begin<B: GpuBackend>(backend: &B, texture: &B::Texture, width: u32
     let mut encoder = backend.create_command_encoder("window capture");
     backend.copy_texture_to_buffer(
         &mut encoder,
-        &TexelCopyTextureInfo { texture, mip_level: 0, origin: Origin3d::ZERO, aspect: TextureAspect::All },
+        &TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: Origin3d::ZERO,
+            aspect: TextureAspect::All,
+        },
         &TexelCopyBufferInfo {
             buffer: &buffer,
             layout: TexelCopyBufferLayout {
@@ -87,10 +92,18 @@ pub(super) fn begin<B: GpuBackend>(backend: &B, texture: &B::Texture, width: u32
                 rows_per_image: Some(height),
             },
         },
-        Extent3d { width, height, depth_or_array_layers: 1 },
+        Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
     );
     backend.submit(encoder);
-    Readback { buffer, bytes_per_row, size }
+    Readback {
+        buffer,
+        bytes_per_row,
+        size,
+    }
 }
 
 /// Waits for the copy, packs its rows, and answers everyone who asked. `bgra` is
@@ -142,7 +155,10 @@ mod tests {
     #[test]
     fn a_waiting_request_is_taken_only_by_a_frame_that_can_answer_it() {
         assert!(!should_take_request(false, true), "nobody asked");
-        assert!(!should_take_request(true, false), "a partial frame leaves the request waiting");
+        assert!(
+            !should_take_request(true, false),
+            "a partial frame leaves the request waiting"
+        );
         assert!(should_take_request(true, true));
     }
 }

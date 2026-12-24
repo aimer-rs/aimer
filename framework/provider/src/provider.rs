@@ -1,11 +1,9 @@
-use aimer_widget::CreatedAt;
 use crate::handle::{Provided, ProviderStore, Snapshot};
+use aimer_widget::CreatedAt;
 use aimer_widget::base::{BuildContext, ResolvedSize, Size, Vec2d};
 use aimer_widget::{
-    AnyElement, AnyWidget, ChildBuilder, Drawable, Element, EventElement, EventTreeRole,
-    InheritedStates,
-    LayoutElement, Rebuildable, RequiredChild, State, StateView, StateUpdater, StatefulElement,
-    VisitorElement, Widget,
+    AnyElement, AnyWidget, ChildBuilder, Drawable, Element, EventElement, EventTreeRole, InheritedStates,
+    LayoutElement, Rebuildable, RequiredChild, State, StateUpdater, StateView, StatefulElement, VisitorElement, Widget,
 };
 use std::any::{Any, TypeId, type_name};
 use std::cell::RefCell;
@@ -71,8 +69,7 @@ pub trait ProviderContext {
 
     /// Returns a projection and rebuilds the current widget only when that
     /// projection changes.
-    fn select<T: 'static, R: PartialEq + 'static>(&self, selector: impl Fn(&T) -> R + 'static)
-    -> R;
+    fn select<T: 'static, R: PartialEq + 'static>(&self, selector: impl Fn(&T) -> R + 'static) -> R;
 
     /// Mutates the nearest provided `T` and notifies its subscribers.
     fn update<T: Clone + 'static>(&self, mutation: impl FnOnce(&mut T));
@@ -83,8 +80,7 @@ pub trait ProviderContext {
 
 impl ProviderContext for BuildContext<'_> {
     fn try_read<T: 'static>(&self) -> Option<Snapshot<T>> {
-        self.get_state::<Provided<T>>()
-            .map(|provided| provided.0.read())
+        self.get_state::<Provided<T>>().map(|provided| provided.0.read())
     }
 
     #[track_caller]
@@ -102,10 +98,7 @@ impl ProviderContext for BuildContext<'_> {
     fn try_watch<T: 'static>(&self) -> Option<Snapshot<T>> {
         let provided = self.get_state_untracked::<Provided<T>>()?;
         let Some(consumer) = self.current_build_consumer() else {
-            panic!(
-                "watch::<{}>() must be called while building a widget",
-                type_name::<T>()
-            )
+            panic!("watch::<{}>() must be called while building a widget", type_name::<T>())
         };
         provided.0.subscribe_watch(&consumer, &self.window());
         Some(provided.0.read())
@@ -122,10 +115,7 @@ impl ProviderContext for BuildContext<'_> {
     }
 
     #[track_caller]
-    fn select<T: 'static, R: PartialEq + 'static>(
-        &self,
-        selector: impl Fn(&T) -> R + 'static,
-    ) -> R {
+    fn select<T: 'static, R: PartialEq + 'static>(&self, selector: impl Fn(&T) -> R + 'static) -> R {
         let Some(provided) = self.get_state_untracked::<Provided<T>>() else {
             panic!(
                 "No provider for `{}` found in the current widget scope",
@@ -139,9 +129,7 @@ impl ProviderContext for BuildContext<'_> {
             )
         };
         let selected = selector(&provided.0.read());
-        provided
-            .0
-            .subscribe_selector(&consumer, &self.window(), selector);
+        provided.0.subscribe_selector(&consumer, &self.window(), selector);
         selected
     }
 
@@ -331,7 +319,10 @@ impl<W> ProviderState<W> {
                     Source::Ready(value) => value,
                 };
                 published.push((key, value.clone()));
-                Entry { key, source: Source::Ready(value) }
+                Entry {
+                    key,
+                    source: Source::Ready(value),
+                }
             })
             .collect();
         self.published = published.into();
@@ -358,7 +349,12 @@ impl<W: Widget + 'static> State<Provider<W>> for ProviderState<W> {
 
     fn adopt_config_from(&mut self, new: Self) {
         self.child = new.child;
-        if self.entries.iter().map(|entry| entry.key).eq(new.entries.iter().map(|entry| entry.key)) {
+        if self
+            .entries
+            .iter()
+            .map(|entry| entry.key)
+            .eq(new.entries.iter().map(|entry| entry.key))
+        {
             return;
         }
         let mounted = !self.published.is_empty();
@@ -418,17 +414,17 @@ impl Drop for Shadowed<'_> {
 }
 
 /// Runs `callback` with every slot installed, without allocating.
-fn with_slots<'a, R>(
-    slots: &[Slot],
-    ctx: &BuildContext<'a>,
-    callback: impl FnOnce(&BuildContext<'a>) -> R,
-) -> R {
+fn with_slots<'a, R>(slots: &[Slot], ctx: &BuildContext<'a>, callback: impl FnOnce(&BuildContext<'a>) -> R) -> R {
     let Some(((key, value), rest)) = slots.split_first() else {
         return callback(ctx);
     };
     let states = ctx.inherited_states();
     let previous = states.borrow_mut().insert(*key, value.clone());
-    let _shadowed = Shadowed { states, key: *key, previous };
+    let _shadowed = Shadowed {
+        states,
+        key: *key,
+        previous,
+    };
     with_slots(rest, ctx, callback)
 }
 
@@ -487,11 +483,7 @@ impl Drawable for ProviderElement {
 
     fn paint(&self, _ctx: &BuildContext) {}
 
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        _child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, _child: &dyn Element) -> Option<BuildContext<'a>> {
         let context = ctx.with_private_inherited_states();
         {
             let mut states = context.inherited_states().borrow_mut();
@@ -660,9 +652,7 @@ pub struct StoreState<T, A, W> {
     marker: PhantomData<W>,
 }
 
-impl<T: Clone + 'static, A: 'static, W: Widget + 'static> State<StoreProvider<T, A, W>>
-    for StoreState<T, A, W>
-{
+impl<T: Clone + 'static, A: 'static, W: Widget + 'static> State<StoreProvider<T, A, W>> for StoreState<T, A, W> {
     fn create(widget: StoreProvider<T, A, W>) -> Self {
         let create = widget.create.as_ref().unwrap_or_else(|| {
             panic!(
@@ -775,11 +765,7 @@ impl<T: 'static, A: 'static> Drawable for StoreElement<T, A> {
 
     fn paint(&self, _ctx: &BuildContext) {}
 
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        _child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, _child: &dyn Element) -> Option<BuildContext<'a>> {
         Some(
             ctx.fork_with_state(Provided(self.store.clone()))
                 .fork_with_state(self.dispatcher.clone()),
@@ -861,8 +847,8 @@ mod tests {
     use aimer_utils::PanicSite;
     use aimer_widget::base::{BuildConsumer, BuildContext, WindowHandle};
     use aimer_widget::{
-        Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, State, StateView,
-        StateUpdater, StatefulElement, StatelessElement, VisitorElement, Widget,
+        Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, State, StateUpdater, StateView,
+        StatefulElement, StatelessElement, VisitorElement, Widget,
     };
 
     use super::*;
@@ -910,11 +896,7 @@ mod tests {
 
         drop(observation);
         handle.update(|counter| counter.count = 100);
-        assert_eq!(
-            *seen.borrow(),
-            [1, 6],
-            "a dropped observation must stay silent"
-        );
+        assert_eq!(*seen.borrow(), [1, 6], "a dropped observation must stay silent");
     }
 
     #[test]
@@ -957,8 +939,7 @@ mod tests {
 
     impl Widget for ReadingWidget {
         fn to_element(self, context: &BuildContext) -> AnyElement {
-            self.observed
-                .set(ProviderContext::read::<Counter>(context).count);
+            self.observed.set(ProviderContext::read::<Counter>(context).count);
             Leaf.boxed()
         }
     }
@@ -1014,9 +995,7 @@ mod tests {
             aimer_widget::Element::boxed(aimer_widget::StatelessElement::from_builder(
                 context,
                 move |ctx| {
-                    observed
-                        .borrow_mut()
-                        .push(ProviderContext::read::<Counter>(ctx).count);
+                    observed.borrow_mut().push(ProviderContext::read::<Counter>(ctx).count);
                     let _ = ctx;
                     Leaf.boxed()
                 },
@@ -1201,9 +1180,7 @@ mod tests {
             let _ = ProviderContext::read::<Counter>(&context);
         }))
         .expect_err("reading a missing provider should panic");
-        let site = watch
-            .take_site()
-            .expect("the panic site should be recorded");
+        let site = watch.take_site().expect("the panic site should be recorded");
         let message = payload
             .downcast_ref::<String>()
             .expect("the diagnostic should be an owned message");
@@ -1226,9 +1203,7 @@ mod tests {
                 let _ = ProviderContext::watch::<Counter>(context);
             }))
             .is_err();
-            let site = watch
-                .take_site()
-                .expect("the panic site should be recorded");
+            let site = watch.take_site().expect("the panic site should be recorded");
 
             assert!(failed);
             assert_eq!(site.file(), file!());
@@ -1246,9 +1221,7 @@ mod tests {
             ProviderContext::dispatch(&context, 7_u32);
         }))
         .is_err();
-        let site = watch
-            .take_site()
-            .expect("the panic site should be recorded");
+        let site = watch.take_site().expect("the panic site should be recorded");
 
         assert!(failed);
         assert_eq!(site.file(), file!());
@@ -1468,12 +1441,10 @@ mod tests {
             count: 3,
             label: "provided",
         });
-        let provider = Provider::new()
-            .store(handle.clone())
-            .child(RebuildingProbe {
-                conversions: conversions.clone(),
-                observed: observed.clone(),
-            });
+        let provider = Provider::new().store(handle.clone()).child(RebuildingProbe {
+            conversions: conversions.clone(),
+            observed: observed.clone(),
+        });
         let context = context();
         let state = mounted(provider);
 
@@ -1524,12 +1495,10 @@ mod tests {
 
     #[test]
     fn provider_keeps_the_identity_of_its_child() {
-        let provider = Provider::new()
-            .create(Counter::default)
-            .child(ProbeWidget {
-                builds: Rc::new(Cell::new(0)),
-                observed: Rc::new(RefCell::new(Vec::new())),
-            });
+        let provider = Provider::new().create(Counter::default).child(ProbeWidget {
+            builds: Rc::new(Cell::new(0)),
+            observed: Rc::new(RefCell::new(Vec::new())),
+        });
 
         let state = provider.create_state::<ProviderState<_>>();
 
@@ -1576,8 +1545,7 @@ mod tests {
         let context = context();
         let store = ProviderStore::new(Counter::default());
 
-        let captured =
-            context.with_state(Provided(store.clone()), ProviderHandle::<Counter>::of);
+        let captured = context.with_state(Provided(store.clone()), ProviderHandle::<Counter>::of);
         captured.update(|counter| counter.count = 9);
 
         assert_eq!(captured.read().count, 9);
@@ -1587,22 +1555,16 @@ mod tests {
     fn watched_descendant_rebuilds_through_the_provider_scope() {
         let builds = Rc::new(Cell::new(0));
         let handle = Rc::new(RefCell::new(None));
-        let provider = Provider::new()
-            .create(Counter::default)
-            .child(WatchingWidget {
-                builds: builds.clone(),
-                handle: handle.clone(),
-                select_count: false,
-            });
+        let provider = Provider::new().create(Counter::default).child(WatchingWidget {
+            builds: builds.clone(),
+            handle: handle.clone(),
+            select_count: false,
+        });
         let context = context();
         let element = provider.to_element(&context);
         assert_eq!(builds.get(), 1);
 
-        handle
-            .borrow()
-            .as_ref()
-            .unwrap()
-            .update(|counter| counter.count += 1);
+        handle.borrow().as_ref().unwrap().update(|counter| counter.count += 1);
         element.rebuild_if_dirty(&context);
 
         assert_eq!(builds.get(), 2);
@@ -1612,13 +1574,11 @@ mod tests {
     fn root_reconciliation_preserves_the_provider_scope_for_descendant_rebuilds() {
         let builds = Rc::new(Cell::new(0));
         let handle = Rc::new(RefCell::new(None));
-        let provider = Provider::new()
-            .create(Counter::default)
-            .child(WatchingWidget {
-                builds: builds.clone(),
-                handle,
-                select_count: false,
-            });
+        let provider = Provider::new().create(Counter::default).child(WatchingWidget {
+            builds: builds.clone(),
+            handle,
+            select_count: false,
+        });
         let context = context();
         let element = provider.to_element(&context);
         let root = element
@@ -1641,13 +1601,11 @@ mod tests {
     fn selected_descendant_ignores_unrelated_updates() {
         let builds = Rc::new(Cell::new(0));
         let handle = Rc::new(RefCell::new(None));
-        let provider = Provider::new()
-            .create(Counter::default)
-            .child(WatchingWidget {
-                builds: builds.clone(),
-                handle: handle.clone(),
-                select_count: true,
-            });
+        let provider = Provider::new().create(Counter::default).child(WatchingWidget {
+            builds: builds.clone(),
+            handle: handle.clone(),
+            select_count: true,
+        });
         let context = context();
         let element = provider.to_element(&context);
 
@@ -1659,11 +1617,7 @@ mod tests {
         element.rebuild_if_dirty(&context);
         assert_eq!(builds.get(), 1);
 
-        handle
-            .borrow()
-            .as_ref()
-            .unwrap()
-            .update(|counter| counter.count = 1);
+        handle.borrow().as_ref().unwrap().update(|counter| counter.count = 1);
         element.rebuild_if_dirty(&context);
         assert_eq!(builds.get(), 2);
     }
@@ -1672,13 +1626,10 @@ mod tests {
     fn multiple_selectors_from_one_consumer_track_independent_values() {
         let builds = Rc::new(Cell::new(0));
         let handle = Rc::new(RefCell::new(None));
-        let provider =
-            Provider::new()
-                .create(Counter::default)
-                .child(MultiSelectorWidget {
-                    builds: builds.clone(),
-                    handle: handle.clone(),
-                });
+        let provider = Provider::new().create(Counter::default).child(MultiSelectorWidget {
+            builds: builds.clone(),
+            handle: handle.clone(),
+        });
         let context = context();
         let element = provider.to_element(&context);
 
@@ -1781,6 +1732,9 @@ mod tests {
         let _element = live.build_element(&context);
 
         assert_eq!(*seen.borrow(), [(Some(1), None, Some(3))]);
-        assert!(dropped_handle.try_read().is_none(), "a store no longer provided is released");
+        assert!(
+            dropped_handle.try_read().is_none(),
+            "a store no longer provided is released"
+        );
     }
 }

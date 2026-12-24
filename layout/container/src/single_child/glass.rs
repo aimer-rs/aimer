@@ -1,15 +1,15 @@
-use aimer_widget::CreatedAt;
 use aimer_cupid::utilities::{clamp_radius, clamp_radius_to_box};
+use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
-use std::hash::Hash;
 use std::cell::Cell;
+use std::hash::Hash;
 
 use aimer_canvas::{Canvas, MaterialDrawRequest, MaterialKind};
 use aimer_decoration::{AnyDecor, BorderRadius, Decoration};
 use aimer_widget::base::{BuildContext, Color, ResolvedSize, Size, Vec2d};
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable,
-    RequiredChild, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable, RequiredChild, VisitorElement,
+    Widget,
 };
 
 /// The policy used by a material when deciding whether it may animate.
@@ -117,12 +117,7 @@ impl GlassMaterial {
     /// Sets the backdrop blur radius in logical pixels.
     #[inline]
     pub fn blur_radius(mut self, blur_radius: f32) -> Self {
-        self.blur_radius = normalize(
-            blur_radius,
-            Self::DEFAULT_BLUR_RADIUS,
-            0.0,
-            Self::MAX_BLUR_RADIUS,
-        );
+        self.blur_radius = normalize(blur_radius, Self::DEFAULT_BLUR_RADIUS, 0.0, Self::MAX_BLUR_RADIUS);
         self
     }
 
@@ -258,12 +253,7 @@ impl GlassMaterial {
     #[inline]
     pub fn blur_intensity_value(self) -> f32 {
         let default_intensity = Self::DEFAULT_BLUR_RADIUS / Self::MAX_BLUR_RADIUS;
-        normalize(
-            self.blur_radius / Self::MAX_BLUR_RADIUS,
-            default_intensity,
-            0.0,
-            1.0,
-        )
+        normalize(self.blur_radius / Self::MAX_BLUR_RADIUS, default_intensity, 0.0, 1.0)
     }
 
     /// Returns the normalized saturation multiplier.
@@ -360,12 +350,7 @@ impl GlassMaterial {
 
     pub(crate) fn normalized(mut self) -> Self {
         self.opacity = normalize(self.opacity, 0.72, 0.0, 1.0);
-        self.blur_radius = normalize(
-            self.blur_radius,
-            Self::DEFAULT_BLUR_RADIUS,
-            0.0,
-            Self::MAX_BLUR_RADIUS,
-        );
+        self.blur_radius = normalize(self.blur_radius, Self::DEFAULT_BLUR_RADIUS, 0.0, Self::MAX_BLUR_RADIUS);
         self.saturation = normalize(self.saturation, 1.0, 0.0, 3.0);
         self.brightness = normalize(self.brightness, 1.0, 0.0, 3.0);
         self.contrast = normalize(self.contrast, 1.0, 0.0, 3.0);
@@ -373,12 +358,7 @@ impl GlassMaterial {
         self.shadow_blur = normalize(self.shadow_blur, 16.0, 0.0, Self::MAX_SHADOW_BLUR);
         self.elevation = normalize(self.elevation, 4.0, 0.0, Self::MAX_ELEVATION);
         self.edge_lighting = normalize(self.edge_lighting, 0.35, 0.0, Self::MAX_EDGE_LIGHTING);
-        self.specular_highlight = normalize(
-            self.specular_highlight,
-            0.16,
-            0.0,
-            Self::MAX_SPECULAR_HIGHLIGHT,
-        );
+        self.specular_highlight = normalize(self.specular_highlight, 0.16, 0.0, Self::MAX_SPECULAR_HIGHLIGHT);
         self.quality = self.quality.clamp(Self::MIN_QUALITY, Self::MAX_QUALITY);
         self
     }
@@ -750,12 +730,7 @@ impl Drawable for RawGlass {
                 canvas.draw_shadow_rect(
                     aimer_cupid::utilities::Rect::new(0.0, 0.0, size.width, size.height),
                     v2_color(shadow),
-                    [
-                        0.0,
-                        material.elevation_value(),
-                        material.shadow_blur_value(),
-                        0.0,
-                    ],
+                    [0.0, material.elevation_value(), material.shadow_blur_value(), 0.0],
                     radii,
                     false,
                     [0.0; 3],
@@ -791,7 +766,8 @@ impl Drawable for RawGlass {
             ));
         }
         canvas.finish();
-        self.recorded.set(self.decoration.as_ref().map(|decoration| decoration.revision()));
+        self.recorded
+            .set(self.decoration.as_ref().map(|decoration| decoration.revision()));
     }
 
     #[inline]
@@ -809,8 +785,7 @@ impl Drawable for RawGlass {
     }
 }
 
-impl EventElement for RawGlass {
-}
+impl EventElement for RawGlass {}
 
 impl LayoutElement for RawGlass {
     fn size(&self) -> Option<Size> {
@@ -855,7 +830,6 @@ impl VisitorElement for RawGlass {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     #[inline]
     fn structural_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
@@ -911,9 +885,7 @@ pub(super) fn shadow_outsets(material: GlassMaterial) -> Option<[f32; 4]> {
 }
 
 /// Paints a surface's optional decoration behind its glass.
-pub(super) fn paint_decoration(
-    decoration: Option<&AnyDecor>, canvas: &Canvas, size: ResolvedSize, device_scale: f32,
-) {
+pub(super) fn paint_decoration(decoration: Option<&AnyDecor>, canvas: &Canvas, size: ResolvedSize, device_scale: f32) {
     if let Some(decoration) = decoration {
         decoration.paint_layer(canvas, Vec2d::default(), size, device_scale);
     }
@@ -921,15 +893,16 @@ pub(super) fn paint_decoration(
 
 /// Whether the decoration's revision moved since it was last recorded.
 #[inline]
-pub(super) fn decoration_needs_recording(
-    decoration: Option<&AnyDecor>, recorded: Option<u64>,
-) -> bool {
+pub(super) fn decoration_needs_recording(decoration: Option<&AnyDecor>, recorded: Option<u64>) -> bool {
     decoration.is_some_and(|decoration| recorded != Some(decoration.revision()))
 }
 
 /// Paint outsets of the shadow and the decoration, whichever reaches farther.
 pub(super) fn surface_outsets(
-    material: GlassMaterial, decoration: Option<&AnyDecor>, ctx: &BuildContext, size: ResolvedSize,
+    material: GlassMaterial,
+    decoration: Option<&AnyDecor>,
+    ctx: &BuildContext,
+    size: ResolvedSize,
 ) -> Option<[f32; 4]> {
     let shadow = shadow_outsets(material);
     let Some(decoration) = decoration else {
@@ -982,10 +955,7 @@ mod tests {
         assert_eq!(material.contrast_value(), 1.0);
         assert_eq!(material.shadow_blur_value(), 16.0);
         assert_eq!(material.elevation_value(), 0.0);
-        assert_eq!(
-            material.edge_lighting_value(),
-            GlassMaterial::MAX_EDGE_LIGHTING
-        );
+        assert_eq!(material.edge_lighting_value(), GlassMaterial::MAX_EDGE_LIGHTING);
         assert_eq!(material.specular_highlight_value(), 0.16);
         assert_eq!(material.quality_value(), GlassMaterial::MIN_QUALITY);
     }
@@ -998,7 +968,10 @@ mod tests {
             GlassMaterial::new().border_radius(radius).border_radius_value(),
             Some(radius)
         );
-        assert_eq!(GlassMaterial::new().border_radius(12).border_radius_value(), Some(12.into()));
+        assert_eq!(
+            GlassMaterial::new().border_radius(12).border_radius_value(),
+            Some(12.into())
+        );
     }
 
     #[test]
@@ -1006,16 +979,10 @@ mod tests {
         let material = GlassMaterial::new().blur_intensity(0.75);
 
         assert_eq!(material.blur_intensity_value(), 0.75);
-        assert_eq!(
-            material.blur_radius_value(),
-            GlassMaterial::MAX_BLUR_RADIUS * 0.75
-        );
+        assert_eq!(material.blur_radius_value(), GlassMaterial::MAX_BLUR_RADIUS * 0.75);
 
         let invalid = GlassMaterial::new().blur_intensity(f32::NAN);
-        assert_eq!(
-            invalid.blur_intensity_value(),
-            16.0 / GlassMaterial::MAX_BLUR_RADIUS
-        );
+        assert_eq!(invalid.blur_intensity_value(), 16.0 / GlassMaterial::MAX_BLUR_RADIUS);
     }
 
     #[test]
@@ -1034,25 +1001,26 @@ mod tests {
 
     #[test]
     fn continuous_radii_may_pass_half_the_surface_extent() {
-        let size = ResolvedSize { width: 40.0, height: 20.0 };
-        assert_eq!(resolved_radii([-100.0, -8.0, -30.0, 0.0], size), [-40.0, -8.0, -30.0, 0.0]);
+        let size = ResolvedSize {
+            width: 40.0,
+            height: 20.0,
+        };
+        assert_eq!(
+            resolved_radii([-100.0, -8.0, -30.0, 0.0], size),
+            [-40.0, -8.0, -30.0, 0.0]
+        );
     }
 
     #[test]
     fn fallback_alpha_multiplies_material_opacity() {
-        let material = GlassMaterial::new()
-            .tint(Color::Rgba(10, 20, 30, 200))
-            .opacity(0.5);
+        let material = GlassMaterial::new().tint(Color::Rgba(10, 20, 30, 200)).opacity(0.5);
         assert_eq!(material.fallback_tint().to_rgba(), (10, 20, 30, 100));
     }
 
     #[test]
     fn reduced_motion_is_a_plain_portable_policy() {
         let material = GlassMaterial::new().motion_policy(MaterialMotionPolicy::Reduced);
-        assert_eq!(
-            material.motion_policy_value(),
-            MaterialMotionPolicy::Reduced
-        );
+        assert_eq!(material.motion_policy_value(), MaterialMotionPolicy::Reduced);
     }
 }
 

@@ -6,9 +6,9 @@ use super::*;
 
 use std::rc::Rc;
 
+use aimer::modal::ModalHost;
 use aimer::quiver::AimerApp;
 use aimer::quiver::HeadlessOptions;
-use aimer::modal::ModalHost;
 use aimer::quiver::winit::dpi::PhysicalSize;
 
 struct Scene<W: Widget + 'static> {
@@ -36,10 +36,18 @@ fn scene(width: u32) -> Scene<impl Widget + 'static> {
 impl<W: Widget + 'static> Scene<W> {
     /// Every text node currently laid out, as `(text, x, y)` in logical pixels.
     fn texts(&mut self) -> Vec<(String, f32, f32)> {
-        self.labels.capture.set(true);
-        self.app.render_frame();
-        self.labels.capture.set(false);
-        self.labels.found.borrow().clone()
+        self.labels
+            .capture
+            .set(true);
+        self.app
+            .render_frame();
+        self.labels
+            .capture
+            .set(false);
+        self.labels
+            .found
+            .borrow()
+            .clone()
     }
 
     fn shows(&mut self, text: &str) -> bool {
@@ -52,7 +60,11 @@ impl<W: Widget + 'static> Scene<W> {
     /// the wall clock, so this waits for it rather than counting frames.
     fn settle(&mut self) {
         for _ in 0..60 {
-            if self.app.pump_frames(8) == 0 {
+            if self
+                .app
+                .pump_frames(8)
+                == 0
+            {
                 return;
             }
             std::thread::sleep(std::time::Duration::from_millis(30));
@@ -75,12 +87,18 @@ impl<W: Widget + 'static> Scene<W> {
 fn a_phone_opens_on_the_items_list_alone() {
     let mut scene = scene(390);
 
-    assert!(scene.shows(EXAMPLES[3].label()), "the list is the first screen");
+    assert!(
+        scene.shows(EXAMPLES[3].label()),
+        "the list is the first screen"
+    );
     assert!(
         !scene.shows(EXAMPLES[0].description()),
         "the detail must not share the screen with the list"
     );
-    assert!(!scene.shows(BACK_LABEL), "the list has nothing to go back to");
+    assert!(
+        !scene.shows(BACK_LABEL),
+        "the list has nothing to go back to"
+    );
 }
 
 #[test]
@@ -90,7 +108,10 @@ fn tapping_an_item_replaces_the_list_with_its_detail() {
     scene.tap(EXAMPLES[3].label());
     scene.settle();
 
-    assert!(scene.shows(EXAMPLES[3].description()), "the detail is on screen");
+    assert!(
+        scene.shows(EXAMPLES[3].description()),
+        "the detail is on screen"
+    );
     assert!(scene.shows(BACK_LABEL), "the detail offers a way back");
     assert!(
         !scene.shows(EXAMPLES[7].label()),
@@ -106,7 +127,10 @@ fn back_returns_to_the_items_list() {
     scene.tap(BACK_LABEL);
 
     assert!(scene.shows(EXAMPLES[7].label()), "the list is back");
-    assert!(!scene.shows(EXAMPLES[3].description()), "the detail is gone");
+    assert!(
+        !scene.shows(EXAMPLES[3].description()),
+        "the detail is gone"
+    );
 }
 
 #[test]
@@ -115,7 +139,10 @@ fn a_wide_window_keeps_both_panes() {
 
     assert!(scene.shows(EXAMPLES[3].label()));
     assert!(scene.shows(EXAMPLES[0].description()));
-    assert!(!scene.shows(BACK_LABEL), "side by side needs no back button");
+    assert!(
+        !scene.shows(BACK_LABEL),
+        "side by side needs no back button"
+    );
 }
 
 /// The options of the Pickers page reach its pickers and the values under their
@@ -134,6 +161,10 @@ fn the_options_of_the_pickers_page_change_what_its_cards_say() {
     assert!(scene.shows("09:30"));
     assert!(!scene.shows("09:30:00"));
 
-    let outside: Vec<_> = scene.texts().into_iter().filter(|(_, x, _)| !(0.0..390.0).contains(x)).collect();
+    let outside: Vec<_> = scene
+        .texts()
+        .into_iter()
+        .filter(|(_, x, _)| !(0.0..390.0).contains(x))
+        .collect();
     assert!(outside.is_empty(), "off the side of the phone: {outside:?}");
 }

@@ -185,7 +185,12 @@ mod tests {
     fn a_missing_exclude_list_means_no_exclusions() {
         let body = r#"{"challenge":"AQ","rpId":"a.b","rpName":"n","userId":"AQ","userName":"u"}"#;
 
-        assert!(parse_register_options(body).unwrap().exclude.is_empty());
+        assert!(
+            parse_register_options(body)
+                .unwrap()
+                .exclude
+                .is_empty()
+        );
     }
 
     #[test]
@@ -204,16 +209,32 @@ mod tests {
 
     #[test]
     fn malformed_answers_name_what_is_wrong() {
-        assert!(parse_register_options("<html>").unwrap_err().contains("JSON object"));
-        assert!(parse_register_options("[]").unwrap_err().contains("JSON object"));
-        assert!(parse_login_options("{}").unwrap_err().contains("\"challenge\""));
+        assert!(
+            parse_register_options("<html>")
+                .unwrap_err()
+                .contains("JSON object")
+        );
+        assert!(
+            parse_register_options("[]")
+                .unwrap_err()
+                .contains("JSON object")
+        );
+        assert!(
+            parse_login_options("{}")
+                .unwrap_err()
+                .contains("\"challenge\"")
+        );
         assert!(
             parse_login_options(r#"{"challenge":"+++","rpId":"x"}"#)
                 .unwrap_err()
                 .contains("base64url")
         );
         let bad_exclude = REGISTER_OPTIONS.replace("CAkK", "!!");
-        assert!(parse_register_options(&bad_exclude).unwrap_err().contains("excluded"));
+        assert!(
+            parse_register_options(&bad_exclude)
+                .unwrap_err()
+                .contains("excluded")
+        );
     }
 
     #[test]
@@ -256,7 +277,12 @@ mod tests {
         };
         let anonymous: Value = serde_json::from_str(&login_verify_body("AQ", &parts)).unwrap();
         assert_eq!(anonymous["signature"], "BA");
-        assert!(anonymous.get("userHandle").is_none(), "absent, not null");
+        assert!(
+            anonymous
+                .get("userHandle")
+                .is_none(),
+            "absent, not null"
+        );
 
         let with_handle = AssertionParts {
             user_handle: Some(&[5]),

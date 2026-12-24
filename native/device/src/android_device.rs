@@ -10,10 +10,7 @@ use jni::strings::JNIStr;
 use jni::{jni_sig, jni_str};
 
 use crate::virtualization::{AndroidBuild, is_android_emulator};
-use crate::{
-    AndroidDetails, DeviceInfo, DeviceInfoError, DeviceKind, OsVersion, Platform, PlatformDetails,
-    Queried,
-};
+use crate::{AndroidDetails, DeviceInfo, DeviceInfoError, DeviceKind, OsVersion, Platform, PlatformDetails, Queried};
 
 /// The smallest-width threshold, in dp, at which Android's own resource
 /// qualifiers (`sw600dp`) start treating a screen as a tablet.
@@ -30,11 +27,8 @@ pub(super) fn query() -> Result<Queried, DeviceInfoError> {
         let manufacturer = text(build, jni_str!("MANUFACTURER"), env)?;
         let model = text(build, jni_str!("MODEL"), env)?;
         let android = AndroidDetails {
-            sdk_int: u32::try_from(
-                env.get_static_field(version, jni_str!("SDK_INT"), jni_sig!("I"))?
-                    .i()?,
-            )
-            .unwrap_or(0),
+            sdk_int: u32::try_from(env.get_static_field(version, jni_str!("SDK_INT"), jni_sig!("I"))?.i()?)
+                .unwrap_or(0),
             brand: text(build, jni_str!("BRAND"), env)?,
             device: text(build, jni_str!("DEVICE"), env)?,
             product: text(build, jni_str!("PRODUCT"), env)?,
@@ -77,10 +71,7 @@ pub(super) fn query() -> Result<Queried, DeviceInfoError> {
             details: PlatformDetails::Android(android),
         })
     })?;
-    Ok(Queried {
-        info,
-        complete: true,
-    })
+    Ok(Queried { info, complete: true })
 }
 
 fn non_empty(text: String) -> Option<String> {
@@ -89,10 +80,7 @@ fn non_empty(text: String) -> Option<String> {
 
 /// Runs `call`, turning a failure into `None` and clearing the Java exception
 /// it may have left pending, which would poison every later JNI call.
-fn optional<T>(
-    env: &mut jni::Env,
-    call: impl FnOnce(&mut jni::Env) -> Result<T, jni::errors::Error>,
-) -> Option<T> {
+fn optional<T>(env: &mut jni::Env, call: impl FnOnce(&mut jni::Env) -> Result<T, jni::errors::Error>) -> Option<T> {
     match call(env) {
         Ok(value) => Some(value),
         Err(_) => {
@@ -103,11 +91,7 @@ fn optional<T>(
 }
 
 /// A `static String` field, or `None` when it is `null`.
-fn static_string(
-    env: &mut jni::Env,
-    class: &JNIStr,
-    field: &JNIStr,
-) -> Result<Option<String>, jni::errors::Error> {
+fn static_string(env: &mut jni::Env, class: &JNIStr, field: &JNIStr) -> Result<Option<String>, jni::errors::Error> {
     let value = env
         .get_static_field(class, field, jni_sig!("Ljava/lang/String;"))?
         .l()?;
@@ -168,10 +152,7 @@ fn form_factor(env: &mut jni::Env, context: &JObject<'_>) -> Result<DeviceKind, 
 
 /// `Settings.Global.device_name`, which the user sets in system settings and
 /// which needs no permission to read (API 25 and later; `null` before that).
-fn device_name(
-    env: &mut jni::Env,
-    context: &JObject<'_>,
-) -> Result<Option<String>, jni::errors::Error> {
+fn device_name(env: &mut jni::Env, context: &JObject<'_>) -> Result<Option<String>, jni::errors::Error> {
     let resolver = env
         .call_method(
             context,
@@ -216,8 +197,7 @@ fn with_vm<T>(
     vm.attach_current_thread(|env| {
         // SAFETY: the context is a global reference owned by the same runtime,
         // not a local one, so it needs no frame of its own.
-        let context =
-            (!context_ptr.is_null()).then(|| unsafe { JObject::from_raw(&*env, context_ptr) });
+        let context = (!context_ptr.is_null()).then(|| unsafe { JObject::from_raw(&*env, context_ptr) });
         call(env, context.as_ref())
     })
     .map_err(|error: jni::errors::Error| DeviceInfoError::Unavailable(error.to_string()))

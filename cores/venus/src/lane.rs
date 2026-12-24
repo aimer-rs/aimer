@@ -167,11 +167,11 @@ fn drain<S: LaneState>(shared: &Shared<S>) {
 
 #[cfg(test)]
 mod tests {
+    use aimer_time::{Duration, Instant};
     use std::future::Future;
     use std::pin::Pin;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::task::{Context, Poll, Wake, Waker};
-    use aimer_time::{Duration, Instant};
 
     use super::*;
     use crate::completion::Interrupted;

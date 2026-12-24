@@ -5,8 +5,8 @@ use aimer_accessibility::Role;
 use aimer_widget_core::base::BuildContext;
 use aimer_widget_core::testing::assert_hashes_distinct;
 use aimer_widget_core::{
-    AnyElement, ChildBuilder, ContentHash, ErrorWidget, NamedWidget, OverflowIndicator,
-    RepaintBoundary, Semantics, Widget,
+    AnyElement, ChildBuilder, ContentHash, ErrorWidget, NamedWidget, OverflowIndicator, RepaintBoundary, Semantics,
+    Widget,
 };
 
 fn hash_of(widget: impl Widget + 'static) -> Option<ContentHash> {
@@ -62,7 +62,12 @@ fn semantics_hashes_every_field() {
         &[
             hash_of(Semantics::new().label("m").child(ErrorWidget::new("x"))),
             hash_of(Semantics::new().label("l").value("v").child(ErrorWidget::new("x"))),
-            hash_of(Semantics::new().label("l").role(Role::Button).child(ErrorWidget::new("x"))),
+            hash_of(
+                Semantics::new()
+                    .label("l")
+                    .role(Role::Button)
+                    .child(ErrorWidget::new("x")),
+            ),
             hash_of(Semantics::new().label("l").enabled(false).child(ErrorWidget::new("x"))),
             hash_of(Semantics::new().label("l").merges(false).child(ErrorWidget::new("x"))),
             hash_of(Semantics::new().label("l").child(ErrorWidget::new("y"))),
@@ -76,9 +81,7 @@ fn semantics_hashes_every_field() {
 fn semantics_hashes_its_callback_by_identity() {
     use aimer_utils::callback::VoidCallback;
     let callback = VoidCallback::from(|| {});
-    let with = |callback: VoidCallback| {
-        hash_of(Semantics::new().on_activate(callback).child(ErrorWidget::new("x")))
-    };
+    let with = |callback: VoidCallback| hash_of(Semantics::new().on_activate(callback).child(ErrorWidget::new("x")));
     assert_eq!(with(callback.clone()), with(callback.clone()));
     // `callback` stays alive, as the old part's element keeps it alive in an app:
     // a freed callback's address can be handed to the next one.
@@ -90,7 +93,10 @@ fn semantics_hashes_its_callback_by_identity() {
 fn named_widget_hashes_its_name_and_inner_widget() {
     let named = |name, message| NamedWidget::new(ErrorWidget::new(message).boxed(), name);
     assert_eq!(hash_of(named("n", "a")), hash_of(named("n", "a")));
-    assert_hashes_distinct(hash_of(named("n", "a")), &[hash_of(named("m", "a")), hash_of(named("n", "b"))]);
+    assert_hashes_distinct(
+        hash_of(named("n", "a")),
+        &[hash_of(named("m", "a")), hash_of(named("n", "b"))],
+    );
     assert_eq!(hash_of(NamedWidget::new(Unhashable.boxed(), "n")), None);
 }
 

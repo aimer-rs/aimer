@@ -14,8 +14,8 @@ use aimer_cupid::draw_cmd::Rect;
 use aimer_utils::AnimInstant;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement,
-    Rebuildable, VisitorElement, Widget, request_isolated_animation_frame,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, VisitorElement,
+    Widget, request_isolated_animation_frame,
 };
 
 use crate::matte::{Clock, matted_element};
@@ -65,9 +65,7 @@ pub(crate) fn lottie_size(
 ) -> ResolvedSize {
     let composition = scene.composition();
     let aspect = composition.width / composition.height;
-    let axis = |dimension: Dimension, max: f32| {
-        (!matches!(dimension, Dimension::Auto)).then(|| dimension.resolve(max))
-    };
+    let axis = |dimension: Dimension, max: f32| (!matches!(dimension, Dimension::Auto)).then(|| dimension.resolve(max));
     let (width, height) = match (
         axis(width, ctx.box_constraint.max_width),
         axis(height, ctx.box_constraint.max_height),
@@ -296,16 +294,20 @@ impl<A> Lottie<A> {
 impl Widget for Lottie<Arc<LottieScene>> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let composition = self.animation.composition();
-        let mut playback =
-            Playback::new(composition.in_frame, composition.out_frame, composition.frame_rate)
-                .looping(self.looping)
-                .speed(self.speed)
-                .playing(self.playing && self.progress.is_none());
+        let mut playback = Playback::new(composition.in_frame, composition.out_frame, composition.frame_rate)
+            .looping(self.looping)
+            .speed(self.speed)
+            .playing(self.playing && self.progress.is_none());
         if let Some(progress) = self.progress {
             playback.set_progress(progress);
         }
         let fixed = self.progress.is_some();
-        if self.animation.blocks().iter().any(|block| matches!(block, Block::Matted { .. })) {
+        if self
+            .animation
+            .blocks()
+            .iter()
+            .any(|block| matches!(block, Block::Matted { .. }))
+        {
             return matted_element(
                 self.animation,
                 self.width,
@@ -346,7 +348,11 @@ pub(crate) struct PaintKey {
 
 impl PaintKey {
     pub(crate) fn new(width: f32, height: f32, scale: f32) -> Self {
-        Self { width: width.to_bits(), height: height.to_bits(), scale: scale.to_bits() }
+        Self {
+            width: width.to_bits(),
+            height: height.to_bits(),
+            scale: scale.to_bits(),
+        }
     }
 }
 
@@ -387,7 +393,10 @@ impl Drawable for RawLottie {
     fn sync_paint_state(&self, ctx: &BuildContext) -> bool {
         self.sync_paint_geometry(ctx);
         let now = AnimInstant::now();
-        let dt = self.last_tick.get().map_or(Duration::ZERO, |previous| now.duration_since(previous));
+        let dt = self
+            .last_tick
+            .get()
+            .map_or(Duration::ZERO, |previous| now.duration_since(previous));
         let mut playback = self.playback.get();
         let tick = playback.advance(dt);
         self.playback.set(playback);
@@ -470,7 +479,10 @@ impl Rebuildable for RawLottie {
 impl LayoutElement for RawLottie {
     fn size(&self) -> Option<Size> {
         match (self.width, self.height) {
-            (Dimension::Px(_), Dimension::Px(_)) => Some(Size { width: self.width, height: self.height }),
+            (Dimension::Px(_), Dimension::Px(_)) => Some(Size {
+                width: self.width,
+                height: self.height,
+            }),
             _ => None,
         }
     }

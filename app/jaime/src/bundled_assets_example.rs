@@ -1,11 +1,14 @@
 //! `#[aimer::assets]` showcase: typed handles for the files declared in
 //! `Aimer.toml`, with the font loaded lazily on first use.
 
-use aimer::style::{BoxFit, LayoutSpacing, TextStyle, ThemeData};
-use aimer::{AnyWidget, BundleAsset, Column, Container, Dimension, FontWeight, Row, SizedBox, SvgAsset, Widget};
 use aimer::image::Image;
 use aimer::quiver::AimerApp;
+use aimer::style::{BoxFit, LayoutSpacing, TextStyle, ThemeData};
 use aimer::text::Text;
+use aimer::{
+    AnyWidget, BundleAsset, Column, Container, Dimension, FontWeight, Row, SizedBox, SvgAsset,
+    Widget,
+};
 
 use crate::{Assets, theme};
 
@@ -133,8 +136,8 @@ pub fn start_bundled_assets_example() {
 
 #[cfg(test)]
 mod tests {
-    use aimer::{BundleDocuments, BundleFont, BundleImage, BundleSvg};
     use aimer::style::FontFamily;
+    use aimer::{BundleDocuments, BundleFont, BundleImage, BundleSvg};
 
     use super::*;
 

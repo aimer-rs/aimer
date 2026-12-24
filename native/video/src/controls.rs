@@ -18,7 +18,7 @@ use aimer_svg::{StaticSvg, Svg, SvgStyle};
 use aimer_text::Text;
 use aimer_time::Instant;
 use aimer_widget::base::{BuildContext, Color};
-use aimer_widget::{AnyElement, AnyWidget, State, StateView, StateUpdater, StatefulElement, Widget};
+use aimer_widget::{AnyElement, AnyWidget, State, StateUpdater, StateView, StatefulElement, Widget};
 
 use crate::controls_state::ControlsVisibility;
 use crate::frame_watch::FrameWatch;
@@ -262,17 +262,19 @@ impl State<VideoControls> for VideoControlsState {
 
         let visibility = this.visibility.clone();
         let shown = this.shown.clone();
-        Stack::new().add_child(MouseRegion::new()
-            .on_pointer_activity(move |source| {
-                let mut state = visibility.get();
-                state.note_activity(Instant::now(), source == PointerSource::Touch);
-                visibility.set(state);
-                // Only hidden controls need a rebuild to appear.
-                if !shown.get() {
-                    updater.set_state(|_| {});
-                }
-            })
-            .child(layers))
+        Stack::new().add_child(
+            MouseRegion::new()
+                .on_pointer_activity(move |source| {
+                    let mut state = visibility.get();
+                    state.note_activity(Instant::now(), source == PointerSource::Touch);
+                    visibility.set(state);
+                    // Only hidden controls need a rebuild to appear.
+                    if !shown.get() {
+                        updater.set_state(|_| {});
+                    }
+                })
+                .child(layers),
+        )
     }
 }
 
@@ -302,12 +304,20 @@ impl VideoControlsState {
         }
         row.push(Expanded::new().child(SizedBox::new()).boxed());
         if let Some(captions) = &self.config.captions {
-            let icon = if captions.on { aimer_lucide::Icons::CAPTIONS } else { aimer_lucide::Icons::CAPTIONS_OFF };
+            let icon = if captions.on {
+                aimer_lucide::Icons::CAPTIONS
+            } else {
+                aimer_lucide::Icons::CAPTIONS_OFF
+            };
             let toggle = captions.clone();
             row.push(icon_button(icon, move || (toggle.on_toggle)(!toggle.on)));
         }
         if let Some(fullscreen) = &self.config.fullscreen {
-            let icon = if fullscreen.on { aimer_lucide::Icons::MINIMIZE } else { aimer_lucide::Icons::MAXIMIZE };
+            let icon = if fullscreen.on {
+                aimer_lucide::Icons::MINIMIZE
+            } else {
+                aimer_lucide::Icons::MAXIMIZE
+            };
             let toggle = fullscreen.clone();
             row.push(icon_button(icon, move || (toggle.on_toggle)(!toggle.on)));
         }
@@ -318,16 +328,14 @@ impl VideoControlsState {
             .height(BAR_HEIGHT)
             .padding(LayoutSpacing::new().left(pad_x).right(pad_x).top(pad_y).bottom(pad_y))
             .box_decoration(BoxDecoration::new().background_color(Color::Rgb(0, 0, 0).with_opacity(140)))
-            .child(
-                Column::new().children(vec![
+            .child(Column::new().children(vec![
                     self.seek_bar(player, position, duration, (width - pad_x as f32 * 2.0).max(0.0)),
                     SizedBox::new().height(BAR_GAP).boxed(),
                     Row::new()
                         .vertical_alignment(BoxAlignment::Center)
                         .children(row)
                         .boxed(),
-                ]),
-            )
+                ]))
             .boxed()
     }
 
@@ -358,7 +366,12 @@ impl VideoControlsState {
             .height(SEEK_HEIGHT)
             .track(rail([255, 255, 255, 70], Some((buffered, [255, 255, 255, 130]))))
             .trail(rail(accent, None))
-            .thumb(SliderThumb::new().size(THUMB).radius(THUMB / 2.0).color(self.config.accent))
+            .thumb(
+                SliderThumb::new()
+                    .size(THUMB)
+                    .radius(THUMB / 2.0)
+                    .color(self.config.accent),
+            )
             .on_change(move |seconds| {
                 dragged.set(Some(seconds));
                 updater.set_state(|_| {});
@@ -375,7 +388,11 @@ impl VideoControlsState {
     }
 
     fn play_button(&self, player: &VideoPlayer) -> AnyWidget {
-        let icon = if player.wants_frames() { aimer_lucide::Icons::PAUSE } else { aimer_lucide::Icons::PLAY };
+        let icon = if player.wants_frames() {
+            aimer_lucide::Icons::PAUSE
+        } else {
+            aimer_lucide::Icons::PLAY
+        };
         let player = player.clone();
         let updater = self.updater;
         icon_button(icon, move || {
@@ -401,7 +418,11 @@ impl VideoControlsState {
     }
 
     fn volume_slider(&self, player: &VideoPlayer) -> AnyWidget {
-        let value = if player.is_muted() { 0.0 } else { f64::from(player.volume()) };
+        let value = if player.is_muted() {
+            0.0
+        } else {
+            f64::from(player.volume())
+        };
         let player = player.clone();
         let updater = self.updater;
         Slider::new()
@@ -410,8 +431,18 @@ impl VideoControlsState {
             .value(value)
             .width(VOLUME_WIDTH)
             .height(SEEK_HEIGHT)
-            .trail(SliderTrail::new().height(3.0).radius(1.5).color(Color::Rgb(255, 255, 255)))
-            .thumb(SliderThumb::new().size(10.0).radius(5.0).color(Color::Rgb(255, 255, 255)))
+            .trail(
+                SliderTrail::new()
+                    .height(3.0)
+                    .radius(1.5)
+                    .color(Color::Rgb(255, 255, 255)),
+            )
+            .thumb(
+                SliderThumb::new()
+                    .size(10.0)
+                    .radius(5.0)
+                    .color(Color::Rgb(255, 255, 255)),
+            )
             .on_change(move |volume| {
                 player.set_volume(volume as f32);
                 if player.is_muted() {
@@ -423,7 +454,11 @@ impl VideoControlsState {
     }
 
     fn center_button(&self, player: &VideoPlayer) -> AnyWidget {
-        let icon = if player.wants_frames() { aimer_lucide::Icons::PAUSE } else { aimer_lucide::Icons::PLAY };
+        let icon = if player.wants_frames() {
+            aimer_lucide::Icons::PAUSE
+        } else {
+            aimer_lucide::Icons::PLAY
+        };
         let player = player.clone();
         let updater = self.updater;
         Button::new()
@@ -431,12 +466,17 @@ impl VideoControlsState {
                 player.toggle();
                 updater.set_state(|_| {});
             })
-            .decoration(BoxDecoration::new().background_color(Color::Rgb(0, 0, 0).with_opacity(130)).border_radius(32))
+            .decoration(
+                BoxDecoration::new()
+                    .background_color(Color::Rgb(0, 0, 0).with_opacity(130))
+                    .border_radius(32),
+            )
             .child(
-                Container::new()
-                    .width(64)
-                    .height(64)
-                    .child(Align::new().alignment(Alignment::MidCenter).child(icon_image(icon, 30.0))),
+                Container::new().width(64).height(64).child(
+                    Align::new()
+                        .alignment(Alignment::MidCenter)
+                        .child(icon_image(icon, 30.0)),
+                ),
             )
             .boxed()
     }
@@ -460,12 +500,17 @@ fn icon_image(icon: &'static StaticSvg, size: f32) -> AnyWidget {
 fn icon_button(icon: &'static StaticSvg, on_press: impl Fn() + 'static) -> AnyWidget {
     Button::new()
         .on_press(on_press)
-        .decoration(BoxDecoration::new().background_color(Color::Transparent).border_radius(18))
+        .decoration(
+            BoxDecoration::new()
+                .background_color(Color::Transparent)
+                .border_radius(18),
+        )
         .child(
-            Container::new()
-                .width(BUTTON)
-                .height(BUTTON)
-                .child(Align::new().alignment(Alignment::MidCenter).child(icon_image(icon, 20.0))),
+            Container::new().width(BUTTON).height(BUTTON).child(
+                Align::new()
+                    .alignment(Alignment::MidCenter)
+                    .child(icon_image(icon, 20.0)),
+            ),
         )
         .boxed()
 }
@@ -481,7 +526,11 @@ fn chapter_pill(title: &str) -> AnyWidget {
     Container::new()
         .fit_content()
         .padding(LayoutSpacing::new().left(10).right(10).top(3).bottom(3))
-        .box_decoration(BoxDecoration::new().background_color(Color::Rgb(255, 255, 255).with_opacity(40)).border_radius(12))
+        .box_decoration(
+            BoxDecoration::new()
+                .background_color(Color::Rgb(255, 255, 255).with_opacity(40))
+                .border_radius(12),
+        )
         .child(label(title.to_string()))
         .boxed()
 }
@@ -504,8 +553,10 @@ pub(crate) fn format_time(time: Duration) -> String {
 impl Widget for VideoControls {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let created_at = self.created_at;
-        StatefulElement::new_with_name::<Self, VideoControlsState>(self, ctx, "VideoControls", None).0.boxed()
-        .created_at(created_at)
+        StatefulElement::new_with_name::<Self, VideoControlsState>(self, ctx, "VideoControls", None)
+            .0
+            .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

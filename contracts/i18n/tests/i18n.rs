@@ -1,9 +1,8 @@
 use aimer_i18n::{
-    CivilDate, DateFormatStyle, DateTimeFormatOptions, Direction, DirectionPolicy, Locale,
-    MessageDomain, MissingTranslationPolicy, NavigationIntent, NumberFormatOptions,
-    PhysicalNavigation, PluralCategory, SelectCategory, TimeFormatStyle, TranslationCatalog,
-    TranslationLookup, Translator, UtcOffset, format_date, format_datetime, format_number,
-    plural_category,
+    CivilDate, DateFormatStyle, DateTimeFormatOptions, Direction, DirectionPolicy, Locale, MessageDomain,
+    MissingTranslationPolicy, NavigationIntent, NumberFormatOptions, PhysicalNavigation, PluralCategory,
+    SelectCategory, TimeFormatStyle, TranslationCatalog, TranslationLookup, Translator, UtcOffset, format_date,
+    format_datetime, format_number, plural_category,
 };
 
 fn locale(tag: &str) -> Locale {
@@ -46,10 +45,7 @@ fn translation_lookup_uses_fallback_and_explicit_missing_policy() {
 
     assert_eq!(translator.translate(&requested, "unknown"), "unknown");
     translator.set_missing_policy(MissingTranslationPolicy::Placeholder);
-    assert_eq!(
-        translator.translate(&requested, "unknown"),
-        "[missing:unknown]"
-    );
+    assert_eq!(translator.translate(&requested, "unknown"), "[missing:unknown]");
     translator.set_missing_policy(MissingTranslationPolicy::Empty);
     assert_eq!(translator.translate(&requested, "unknown"), "");
 }
@@ -68,18 +64,9 @@ fn plural_and_select_lookup_cover_categories_and_fallback() {
     );
     let translator = Translator::from_catalog(locale("en"), catalog);
 
-    assert_eq!(
-        translator.plural(&locale("en-US"), "cart.items", 0),
-        "0 items"
-    );
-    assert_eq!(
-        translator.plural(&locale("en-US"), "cart.items", 1),
-        "1 item"
-    );
-    assert_eq!(
-        translator.plural(&locale("en-US"), "cart.items", 2),
-        "2 items"
-    );
+    assert_eq!(translator.plural(&locale("en-US"), "cart.items", 0), "0 items");
+    assert_eq!(translator.plural(&locale("en-US"), "cart.items", 1), "1 item");
+    assert_eq!(translator.plural(&locale("en-US"), "cart.items", 2), "2 items");
     assert_eq!(
         translator.select(&locale("en-US"), "invite", SelectCategory::new("female")),
         "They joined"
@@ -142,31 +129,15 @@ fn number_formatting_is_locale_explicit_and_rejects_non_finite_values() {
 #[test]
 fn date_and_time_formatting_uses_the_supplied_fixed_offset() {
     let date = CivilDate::new(2024, 1, 2).unwrap();
-    assert_eq!(
-        format_date(&locale("en-US"), date, DateFormatStyle::Iso),
-        "2024-01-02"
-    );
+    assert_eq!(format_date(&locale("en-US"), date, DateFormatStyle::Iso), "2024-01-02");
 
-    let options =
-        DateTimeFormatOptions::new(DateFormatStyle::Iso, TimeFormatStyle::Long).with_offset(true);
+    let options = DateTimeFormatOptions::new(DateFormatStyle::Iso, TimeFormatStyle::Long).with_offset(true);
     assert_eq!(
-        format_datetime(
-            &locale("en-GB"),
-            0,
-            UtcOffset::minutes(150).unwrap(),
-            options
-        )
-        .unwrap(),
+        format_datetime(&locale("en-GB"), 0, UtcOffset::minutes(150).unwrap(), options).unwrap(),
         "1970-01-01T02:30:00+02:30"
     );
     assert_eq!(
-        format_datetime(
-            &locale("en-GB"),
-            0,
-            UtcOffset::minutes(-300).unwrap(),
-            options
-        )
-        .unwrap(),
+        format_datetime(&locale("en-GB"), 0, UtcOffset::minutes(-300).unwrap(), options).unwrap(),
         "1969-12-31T19:00:00-05:00"
     );
 }
@@ -179,8 +150,7 @@ fn non_iso_offset_and_region_date_order_are_explicit() {
         "02/01/2024"
     );
 
-    let options = DateTimeFormatOptions::new(DateFormatStyle::Short, TimeFormatStyle::Short)
-        .with_offset(true);
+    let options = DateTimeFormatOptions::new(DateFormatStyle::Short, TimeFormatStyle::Short).with_offset(true);
     assert_eq!(
         format_datetime(&locale("fr-FR"), 0, UtcOffset::hours(1).unwrap(), options).unwrap(),
         "01/01/1970 01:00 +01:00"
@@ -196,22 +166,10 @@ fn rtl_direction_policy_mirrors_horizontal_navigation() {
     assert!(rtl.is_rtl());
     assert!(!ltr.mirrors_horizontal_navigation());
     assert!(rtl.mirrors_horizontal_navigation());
-    assert_eq!(
-        ltr.physical_for(NavigationIntent::Previous),
-        PhysicalNavigation::Left
-    );
-    assert_eq!(
-        rtl.physical_for(NavigationIntent::Previous),
-        PhysicalNavigation::Right
-    );
-    assert_eq!(
-        rtl.physical_for(NavigationIntent::Next),
-        PhysicalNavigation::Left
-    );
-    assert_eq!(
-        rtl.logical_for(PhysicalNavigation::Right),
-        NavigationIntent::Previous
-    );
+    assert_eq!(ltr.physical_for(NavigationIntent::Previous), PhysicalNavigation::Left);
+    assert_eq!(rtl.physical_for(NavigationIntent::Previous), PhysicalNavigation::Right);
+    assert_eq!(rtl.physical_for(NavigationIntent::Next), PhysicalNavigation::Left);
+    assert_eq!(rtl.logical_for(PhysicalNavigation::Right), NavigationIntent::Previous);
 }
 
 #[test]
@@ -230,8 +188,5 @@ fn validation_and_accessibility_messages_are_namespaced_without_a_file_format() 
         translator.validation_message(&locale("es-MX"), "required"),
         "Este campo es obligatorio"
     );
-    assert_eq!(
-        translator.accessibility_label(&locale("es-MX"), "close"),
-        "Cerrar"
-    );
+    assert_eq!(translator.accessibility_label(&locale("es-MX"), "close"), "Cerrar");
 }

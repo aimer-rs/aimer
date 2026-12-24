@@ -3,7 +3,13 @@
 use super::*;
 
 impl<'a> Emitter<'a> {
-    pub(super) fn emit_if_rest(&mut self, cond: &str, then: &Block, els: &Option<Box<Expr>>, dest: &Dest) -> Result<()> {
+    pub(super) fn emit_if_rest(
+        &mut self,
+        cond: &str,
+        then: &Block,
+        els: &Option<Box<Expr>>,
+        dest: &Dest,
+    ) -> Result<()> {
         self.push(format!("if {cond} {{"));
         self.indent += 1;
         self.emit_block(then, dest, true)?;
@@ -18,7 +24,12 @@ impl<'a> Emitter<'a> {
             return Ok(());
         };
         match &**e {
-            Expr::If { select: false, cond, then, els: els2 } => {
+            Expr::If {
+                select: false,
+                cond,
+                then,
+                els: els2,
+            } => {
                 self.indent += 1;
                 let (c, lines) = self.capture(|s| s.emit_expr(cond))?;
                 self.indent -= 1;
@@ -80,7 +91,9 @@ impl<'a> Emitter<'a> {
         });
         let switchable = st != Ty::bool()
             && !arm_breaks
-            && arms.iter().all(|a| a.pats.iter().all(|p| matches!(p, Pat::Wild | Pat::Value(_))));
+            && arms
+                .iter()
+                .all(|a| a.pats.iter().all(|p| matches!(p, Pat::Wild | Pat::Value(_))));
         let scr = self.emit_expr(scrutinee)?;
 
         if switchable {
@@ -157,8 +170,17 @@ impl<'a> Emitter<'a> {
                     self.push("} else {");
                 }
             } else {
-                let c = if conds.len() == 1 { conds.remove(0) } else { conds.join(" || ") };
-                let c = c.strip_prefix('(').and_then(|x| x.strip_suffix(')')).filter(|x| !x.contains(')') || !x.contains('(')).map(str::to_string).unwrap_or(c);
+                let c = if conds.len() == 1 {
+                    conds.remove(0)
+                } else {
+                    conds.join(" || ")
+                };
+                let c = c
+                    .strip_prefix('(')
+                    .and_then(|x| x.strip_suffix(')'))
+                    .filter(|x| !x.contains(')') || !x.contains('('))
+                    .map(str::to_string)
+                    .unwrap_or(c);
                 if first {
                     self.push(format!("if {c} {{"));
                 } else {

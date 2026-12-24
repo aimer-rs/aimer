@@ -30,7 +30,11 @@ impl Summary for Totals {
 impl Item for Number {
     type Summary = Totals;
     fn summary(&self) -> Totals {
-        Totals { weight: u64::from(self.weight), items: 1, heaviest: self.weight }
+        Totals {
+            weight: u64::from(self.weight),
+            items: 1,
+            heaviest: self.weight,
+        }
     }
 }
 
@@ -60,7 +64,10 @@ fn numbers(random: &mut Random, count: usize, next_id: &mut u32) -> Vec<Number> 
         .map(|_| {
             *next_id += 1;
             // Weight zero is allowed: an item that takes no room still has an index.
-            Number { id: *next_id, weight: random.below(5) as u32 }
+            Number {
+                id: *next_id,
+                weight: random.below(5) as u32,
+            }
         })
         .collect()
 }
@@ -85,18 +92,29 @@ fn assert_agrees(tree: &SumTree<Number>, oracle: &[Number], random: &mut Random,
             break;
         }
         let from = random.below(oracle.len());
-        assert_eq!(tree.iter_from(from).cloned().collect::<Vec<_>>(), oracle[from..], "{what}: iter_from {from}");
+        assert_eq!(
+            tree.iter_from(from).cloned().collect::<Vec<_>>(),
+            oracle[from..],
+            "{what}: iter_from {from}"
+        );
         assert_eq!(tree.get(from), oracle.get(from), "{what}: get {from}");
     }
     assert_eq!(tree.get(oracle.len()), None, "{what}: get past the end");
     for index in (0..=oracle.len() + 1).step_by(1 + oracle.len() / 40) {
         let expected: u64 = oracle.iter().take(index).map(|item| u64::from(item.weight)).sum();
-        assert_eq!(tree.dimension_before::<Weight>(index).0, expected, "{what}: dimension_before {index}");
+        assert_eq!(
+            tree.dimension_before::<Weight>(index).0,
+            expected,
+            "{what}: dimension_before {index}"
+        );
     }
     // A search by weight lands on the item a linear scan lands on, in both biases, for targets
     // before, on and past every boundary.
     let total = tree.summary().weight;
-    for target in (0..8).map(|_| random.below(total as usize + 3) as u64).chain([0, total, total + 1]) {
+    for target in (0..8)
+        .map(|_| random.below(total as usize + 3) as u64)
+        .chain([0, total, total + 1])
+    {
         for bias in [Bias::Left, Bias::Right] {
             let mut start = 0u64;
             let mut found = oracle.len();
@@ -116,7 +134,11 @@ fn assert_agrees(tree: &SumTree<Number>, oracle: &[Number], random: &mut Random,
                 start = end;
             }
             let position = tree.seek(&Weight(target), bias);
-            assert_eq!((position.index, position.start.0), (found, found_start), "{what}: seek {target} {bias:?}");
+            assert_eq!(
+                (position.index, position.start.0),
+                (found, found_start),
+                "{what}: seek {target} {bias:?}"
+            );
         }
     }
 }
@@ -176,7 +198,11 @@ fn random_replacements_keep_the_tree_equal_to_the_vector_it_stands_for() {
 
             let what = format!("round {round} edit {edit}: {start}..{end} -> {inserted_count}");
             assert_agrees(&tree, &oracle, &mut random, &what);
-            assert_eq!(before.iter().cloned().collect::<Vec<_>>(), before_items, "{what}: the tree it was cloned from is unchanged");
+            assert_eq!(
+                before.iter().cloned().collect::<Vec<_>>(),
+                before_items,
+                "{what}: the tree it was cloned from is unchanged"
+            );
         }
     }
 }
@@ -210,7 +236,10 @@ fn pushing_one_at_a_time_stays_balanced() {
     // Sixteen to a node: 20,000 items fit in four levels. Joining keeps nodes at least half full
     // as it goes, so the tree is never much deeper than that.
     assert!(tree.height() <= 5, "height {}", tree.height());
-    assert_eq!(tree.iter().map(|item| item.id).collect::<Vec<_>>(), (0..20_000).collect::<Vec<_>>());
+    assert_eq!(
+        tree.iter().map(|item| item.id).collect::<Vec<_>>(),
+        (0..20_000).collect::<Vec<_>>()
+    );
 }
 
 #[test]
@@ -229,11 +258,18 @@ fn an_item_is_changed_in_place_without_touching_a_clone() {
     assert!(!tree.update(1500, |_| unreachable!("there is no such item")));
     let mut random = Random(7);
     assert_agrees(&tree, &oracle, &mut random, "after the updates");
-    assert_eq!(before.iter().map(|item| item.weight).sum::<u32>(), {
-        let mut again = Random(0xA5A5_5A5A_1234_4321);
-        let mut id = 0;
-        numbers(&mut again, 1500, &mut id).iter().map(|item| item.weight).sum::<u32>()
-    }, "the clone still has the weights it had");
+    assert_eq!(
+        before.iter().map(|item| item.weight).sum::<u32>(),
+        {
+            let mut again = Random(0xA5A5_5A5A_1234_4321);
+            let mut id = 0;
+            numbers(&mut again, 1500, &mut id)
+                .iter()
+                .map(|item| item.weight)
+                .sum::<u32>()
+        },
+        "the clone still has the weights it had"
+    );
 }
 
 #[test]
@@ -241,7 +277,13 @@ fn an_edit_shares_what_it_does_not_touch() {
     let items: Vec<Number> = (0..100_000u32).map(|id| Number { id, weight: 1 }).collect();
     let tree: SumTree<Number> = items.into_iter().collect();
     let mut edited = tree.clone();
-    edited.replace_range(50_000..50_001, [Number { id: u32::MAX, weight: 1 }]);
+    edited.replace_range(
+        50_000..50_001,
+        [Number {
+            id: u32::MAX,
+            weight: 1,
+        }],
+    );
     // Two trees that differ in one item are both whole and both correct.
     assert_eq!(tree.get(50_000).map(|item| item.id), Some(50_000));
     assert_eq!(edited.get(50_000).map(|item| item.id), Some(u32::MAX));
@@ -257,11 +299,22 @@ fn many_edits_do_not_make_the_tree_taller_than_its_size_needs() {
     for edit in 0..30_000 {
         let at = random.below(tree.len());
         // Mostly one in, one out; now and then a bigger cut, as a paste or a delete is.
-        let removed = if edit % 500 == 0 { random.below(2000).min(tree.len() - at) } else { 1.min(tree.len() - at) };
-        tree.replace_range(at..at + removed, [Number { id: 7, weight: 1 }, Number { id: 8, weight: 1 }]);
+        let removed = if edit % 500 == 0 {
+            random.below(2000).min(tree.len() - at)
+        } else {
+            1.min(tree.len() - at)
+        };
+        tree.replace_range(
+            at..at + removed,
+            [Number { id: 7, weight: 1 }, Number { id: 8, weight: 1 }],
+        );
     }
     tree.check_invariants();
-    assert!(tree.height() <= fresh_height + 2, "height {} after the edits, {fresh_height} when built", tree.height());
+    assert!(
+        tree.height() <= fresh_height + 2,
+        "height {} after the edits, {fresh_height} when built",
+        tree.height()
+    );
 }
 
 /// What an edit costs as the tree grows, which should be a hair, not a copy of the tree:
@@ -288,12 +341,21 @@ fn bench_edits() {
         let started = Instant::now();
         let mut checksum = 0;
         for _ in 0..edits {
-            checksum += tree.seek(&Weight(random.below(tree.summary().weight as usize) as u64), Bias::Right).index;
+            checksum += tree
+                .seek(
+                    &Weight(random.below(tree.summary().weight as usize) as u64),
+                    Bias::Right,
+                )
+                .index;
         }
         let seek = started.elapsed() / edits;
         let started = Instant::now();
         let snapshot = tree.clone();
         let cloned = started.elapsed();
-        println!("{size:>8} items: build {built:>9.2?}  edit {edit:>9.2?}  seek {seek:>9.2?}  clone {cloned:>7.2?}  height {} ({checksum}, {})", tree.height(), snapshot.len());
+        println!(
+            "{size:>8} items: build {built:>9.2?}  edit {edit:>9.2?}  seek {seek:>9.2?}  clone {cloned:>7.2?}  height {} ({checksum}, {})",
+            tree.height(),
+            snapshot.len()
+        );
     }
 }

@@ -35,20 +35,28 @@ const TOLERANCE: f32 = 0.01;
 
 fn same_geometry(a: &Rects, b: &Rects) -> bool {
     a.len() == b.len()
-        && a.iter().zip(b).all(|((name_a, rect_a), (name_b, rect_b))| {
-            name_a == name_b
-                && match (rect_a, rect_b) {
-                    (None, None) => true,
-                    (Some(a), Some(b)) => a.iter().zip(b).all(|(a, b)| (a - b).abs() <= TOLERANCE),
-                    _ => false,
-                }
-        })
+        && a.iter()
+            .zip(b)
+            .all(|((name_a, rect_a), (name_b, rect_b))| {
+                name_a == name_b
+                    && match (rect_a, rect_b) {
+                        (None, None) => true,
+                        (Some(a), Some(b)) => a
+                            .iter()
+                            .zip(b)
+                            .all(|(a, b)| (a - b).abs() <= TOLERANCE),
+                        _ => false,
+                    }
+            })
 }
 
 /// The first element that differs, for the failure message.
 fn first_difference(a: &Rects, b: &Rects) -> Option<(usize, String)> {
     if a.len() != b.len() {
-        return Some((a.len().min(b.len()), format!("{} elements against {}", a.len(), b.len())));
+        return Some((
+            a.len().min(b.len()),
+            format!("{} elements against {}", a.len(), b.len()),
+        ));
     }
     a.iter()
         .zip(b)
@@ -76,9 +84,13 @@ fn run(skip: bool) -> Run {
         },
     );
     app.pump_frames(8);
-    labels.capture.set(true);
+    labels
+        .capture
+        .set(true);
     app.render_frame();
-    labels.capture.set(false);
+    labels
+        .capture
+        .set(false);
     let sidebar: Vec<(String, f32, f32)> = labels
         .found
         .borrow()
@@ -93,18 +105,24 @@ fn run(skip: bool) -> Run {
     };
     let _ = take_geometry_walk_report();
     for example in EXAMPLES {
-        let Some((_, x, y)) = sidebar.iter().find(|(text, _, _)| text == example.label()) else {
+        let Some((_, x, y)) = sidebar
+            .iter()
+            .find(|(text, _, _)| text == example.label())
+        else {
             continue;
         };
         click_at(&mut app, *x, *y, 1.0);
         // The probe is drained after every frame: element ids persist.
-        run.walk.merge(&take_geometry_walk_report());
+        run.walk
+            .merge(&take_geometry_walk_report());
         for _ in 0..6 {
             app.render_frame();
-            run.walk.merge(&take_geometry_walk_report());
+            run.walk
+                .merge(&take_geometry_walk_report());
         }
         let animating = app.take_redraw_request();
-        run.pages.push((example.label(), app.interaction_rects(), animating));
+        run.pages
+            .push((example.label(), app.interaction_rects(), animating));
     }
     aimer_widget::set_geometry_forward_skip(true);
     run
@@ -125,8 +143,11 @@ fn geometry_forward_pages_publish_the_same_geometry_with_the_skip() {
     let mut held = 0;
     let mut unstable = Vec::new();
     let mut differing = Vec::new();
-    for (((label, a, a_animating), (_, b, b_animating)), (_, c, c_animating)) in
-        baseline.pages.iter().zip(&again.pages).zip(&skipping.pages)
+    for (((label, a, a_animating), (_, b, b_animating)), (_, c, c_animating)) in baseline
+        .pages
+        .iter()
+        .zip(&again.pages)
+        .zip(&skipping.pages)
     {
         if *a_animating || *b_animating || *c_animating || !same_geometry(a, b) {
             unstable.push(*label);
@@ -145,15 +166,41 @@ fn geometry_forward_pages_publish_the_same_geometry_with_the_skip() {
     println!("without the skip: {:?}", baseline.walk);
     println!("with the skip:    {:?}", skipping.walk);
 
-    assert!(held * 2 >= baseline.pages.len(), "most pages were too unstable to compare");
-    assert!(differing.is_empty(), "geometry differs with the skip: {differing:#?}");
+    assert!(
+        held * 2 >= baseline.pages.len(),
+        "most pages were too unstable to compare"
+    );
+    assert!(
+        differing.is_empty(),
+        "geometry differs with the skip: {differing:#?}"
+    );
     assert_eq!(
-        skipping.walk.unpaid_suppressions, 0,
+        skipping
+            .walk
+            .unpaid_suppressions,
+        0,
         "a child was spared a forward and never synced itself"
     );
     // Without the `frame-stats` feature the probe records nothing.
-    if skipping.walk.own_syncs > 0 {
-        assert!(skipping.walk.suppressed_forwards > 0, "the skip never applied");
-        assert!(skipping.walk.forwarded_visits < baseline.walk.forwarded_visits);
+    if skipping
+        .walk
+        .own_syncs
+        > 0
+    {
+        assert!(
+            skipping
+                .walk
+                .suppressed_forwards
+                > 0,
+            "the skip never applied"
+        );
+        assert!(
+            skipping
+                .walk
+                .forwarded_visits
+                < baseline
+                    .walk
+                    .forwarded_visits
+        );
     }
 }

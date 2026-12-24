@@ -122,7 +122,10 @@ struct V { @position position: vec4, c: vec4 as unorm8x4 }
 #[vertex]
 fn vs_main(vi: @vertex_index) -> V { V { position: vec4(0.0), c: vec4(0.0) } }
 ";
-    let e = aimer_transpiler::compile_wgsl(src, "t", &NoLoader).err().map(|e| e.to_string()).unwrap_or_default();
+    let e = aimer_transpiler::compile_wgsl(src, "t", &NoLoader)
+        .err()
+        .map(|e| e.to_string())
+        .unwrap_or_default();
     assert!(e.contains("only valid in an `#[input]` struct"), "{e}");
 }
 

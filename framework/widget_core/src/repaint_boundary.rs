@@ -15,15 +15,15 @@ use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_events::element::ElementEvent;
 
 use crate::base::BuildContext;
-use crate::{ContentHash, ContentHasher};
 use crate::components::element::{Element, EventDispatchContext};
 use crate::components::event_element::{EventElement, EventResult};
 use crate::components::layout_element::LayoutElement;
 use crate::components::rebuildable::Rebuildable;
 use crate::components::visitor_element::VisitorElement;
 use crate::widget::child_builder::ChildBuilder;
-use crate::widget::stateful::{State, StateView, StateUpdater, StatefulElement};
+use crate::widget::stateful::{State, StateUpdater, StateView, StatefulElement};
 use crate::{AnyElement, AnyWidget, Drawable, RequiredChild, Widget};
+use crate::{ContentHash, ContentHasher};
 
 /// Marks one subtree as a priority candidate for retained compositor paint.
 ///
@@ -165,7 +165,6 @@ impl VisitorElement for RepaintBoundaryTarget {
         visitor(self.child.as_ref());
     }
 
-
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
@@ -186,19 +185,11 @@ impl VisitorElement for RepaintBoundaryTarget {
         visitor(self.child.as_ref());
     }
 
-    fn hit_test_children_at<'a>(
-        &'a self,
-        pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         self.child.hit_test_children_at(pos, visitor);
     }
 
-    fn hit_test_children_at_reversed<'a>(
-        &'a self,
-        pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at_reversed<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         self.child.hit_test_children_at_reversed(pos, visitor);
     }
 
@@ -232,11 +223,7 @@ impl EventElement for RepaintBoundaryTarget {
         EventResult::ignored()
     }
 
-    fn on_event_with_context(
-        &self,
-        event: &ElementEvent,
-        context: &mut EventDispatchContext<'_, '_>,
-    ) -> EventResult {
+    fn on_event_with_context(&self, event: &ElementEvent, context: &mut EventDispatchContext<'_, '_>) -> EventResult {
         let pos = context.position();
         context.dispatch_child_transparent(self.child.as_ref(), pos, event)
     }
@@ -309,7 +296,6 @@ impl Drawable for RepaintBoundaryTarget {
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
         self.child.sync_paint_geometry(ctx);
     }
-
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -318,9 +304,9 @@ mod tests {
     use std::rc::Rc;
     use std::sync::OnceLock;
 
-    use aimer_attribute::size::ResolvedSize;
     use super::*;
     use crate::components::context::WindowHandle;
+    use aimer_attribute::size::ResolvedSize;
 
     fn context() -> BuildContext<'static> {
         let canvas = {
@@ -390,9 +376,7 @@ mod tests {
         let ctx = context();
         let draws = Rc::new(Cell::new(0));
         let element = RepaintBoundary::new()
-            .child(ProbeWidget {
-                draws: draws.clone(),
-            })
+            .child(ProbeWidget { draws: draws.clone() })
             .to_element(&ctx);
 
         element.update(&ctx);

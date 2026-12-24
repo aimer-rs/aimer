@@ -72,10 +72,7 @@ mod tests {
     #[test]
     fn supports_languages_and_aliases_provided_by_arborium() {
         let toml = highlight("edition = \"2024\"", Some("toml"));
-        assert!(
-            toml.iter()
-                .any(|span| matches!(span, CaptureSpan::String { .. }))
-        );
+        assert!(toml.iter().any(|span| matches!(span, CaptureSpan::String { .. })));
         assert!(
             highlight("def main(): pass", Some("py"))
                 .iter()

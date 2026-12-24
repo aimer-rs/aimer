@@ -64,7 +64,13 @@ fn texel(backend: &WebGl2Backend, view: &WebGl2TextureView, x: i32, row: i32) ->
     let gl = &backend.shared.gl;
     let framebuffer = gl.create_framebuffer().expect("framebuffer");
     gl.bind_framebuffer(Gl::FRAMEBUFFER, Some(&framebuffer));
-    gl.framebuffer_texture_2d(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0, Gl::TEXTURE_2D, Some(&texture.0.object), 0);
+    gl.framebuffer_texture_2d(
+        Gl::FRAMEBUFFER,
+        Gl::COLOR_ATTACHMENT0,
+        Gl::TEXTURE_2D,
+        Some(&texture.0.object),
+        0,
+    );
     assert_eq!(gl.check_framebuffer_status(Gl::FRAMEBUFFER), Gl::FRAMEBUFFER_COMPLETE);
     let mut pixel = [0_u8; 4];
     gl.read_pixels_with_opt_u8_array(x, row, 1, 1, Gl::RGBA, Gl::UNSIGNED_BYTE, Some(&mut pixel))
@@ -80,7 +86,10 @@ async fn a_video_is_copied_into_a_texture_with_its_first_row_first() {
     let video = halves_video().await;
     let registration = web_video::register(Rc::new(video));
 
-    let probe = web_video::lookup(registration.id()).unwrap().downcast::<HtmlVideoElement>().unwrap();
+    let probe = web_video::lookup(registration.id())
+        .unwrap()
+        .downcast::<HtmlVideoElement>()
+        .unwrap();
     wasm_bindgen_test::console_log!(
         "ready {} size {}x{} t {} err {:?}",
         probe.ready_state(),
@@ -89,14 +98,22 @@ async fn a_video_is_copied_into_a_texture_with_its_first_row_first() {
         probe.current_time(),
         probe.error().map(|e| e.message())
     );
-    let view = backend.import_video(registration.id(), 1, 64, 48).expect("the picture imports");
+    let view = backend
+        .import_video(registration.id(), 1, 64, 48)
+        .expect("the picture imports");
     let gl_error = backend.shared.gl.get_error();
     wasm_bindgen_test::console_log!("gl error {gl_error}");
     let top = texel(&backend, &view, 32, 5);
     let bottom = texel(&backend, &view, 32, 42);
     // The codec is lossy, so the colours are only close.
-    assert!(top[0] > 200 && top[2] < 60, "the top of the picture is red, got {top:?}");
-    assert!(bottom[2] > 200 && bottom[0] < 60, "the bottom of the picture is blue, got {bottom:?}");
+    assert!(
+        top[0] > 200 && top[2] < 60,
+        "the top of the picture is red, got {top:?}"
+    );
+    assert!(
+        bottom[2] > 200 && bottom[0] < 60,
+        "the bottom of the picture is blue, got {bottom:?}"
+    );
 }
 
 #[wasm_bindgen_test]
@@ -117,7 +134,9 @@ async fn a_picture_is_copied_once_per_serial() {
     // A new serial copies again, and a new size makes a new texture.
     assert!(backend.import_video(registration.id(), 2, 64, 48).is_some());
     let resized = backend.import_video(registration.id(), 3, 32, 24).expect("imports");
-    let WebGl2ViewTarget::Texture { texture: c, .. } = &resized.0.target else { panic!("texture view") };
+    let WebGl2ViewTarget::Texture { texture: c, .. } = &resized.0.target else {
+        panic!("texture view")
+    };
     assert!(!Rc::ptr_eq(&a.0, &c.0), "a new size is a new texture");
 }
 
@@ -126,6 +145,12 @@ fn unknown_or_empty_videos_import_nothing() {
     let Some(backend) = backend() else { return };
     assert!(backend.import_video(u32::MAX, 1, 64, 48).is_none(), "no such element");
     let registration = web_video::register(Rc::new(7_u32));
-    assert!(backend.import_video(registration.id(), 1, 64, 48).is_none(), "not a video element");
-    assert!(backend.import_video(registration.id(), 1, 0, 0).is_none(), "no picture yet");
+    assert!(
+        backend.import_video(registration.id(), 1, 64, 48).is_none(),
+        "not a video element"
+    );
+    assert!(
+        backend.import_video(registration.id(), 1, 0, 0).is_none(),
+        "no picture yet"
+    );
 }

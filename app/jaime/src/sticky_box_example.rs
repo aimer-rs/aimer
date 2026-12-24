@@ -4,10 +4,10 @@
 //! section ends and the next header pushes it away, and the last section also
 //! holds a footer pinned to the bottom edge.
 
-use aimer::style::{Color, FontWeight, LayoutSpacing, TextStyle, ThemeData};
-use aimer::{AnyWidget, Column, Container, ScrollAxis, Scrollable, StickyBox, Widget};
 use aimer::quiver::AimerApp;
+use aimer::style::{Color, FontWeight, LayoutSpacing, TextStyle, ThemeData};
 use aimer::text::Text;
+use aimer::{AnyWidget, Column, Container, ScrollAxis, Scrollable, StickyBox, Widget};
 
 use crate::theme;
 
@@ -41,28 +41,30 @@ fn page(app_theme: ThemeData) -> impl Widget {
     let intro = Container::new()
         .padding(LayoutSpacing::all(28))
         .child(
-            Column::new().gaps(LayoutSpacing::all(10)).children([
-                Text::new("Sticky box")
-                    .text_style(
-                        TextStyle::new()
-                            .font_size(28)
-                            .font_weight(FontWeight::Bold)
-                            .color(app_theme.on_background_color),
-                    )
-                    .boxed(),
-                Text::new(
-                    "A StickyBox takes its place in the column like any child, then holds the \
+            Column::new()
+                .gaps(LayoutSpacing::all(10))
+                .children([
+                    Text::new("Sticky box")
+                        .text_style(
+                            TextStyle::new()
+                                .font_size(28)
+                                .font_weight(FontWeight::Bold)
+                                .color(app_theme.on_background_color),
+                        )
+                        .boxed(),
+                    Text::new(
+                        "A StickyBox takes its place in the column like any child, then holds the \
                      edge of the scroll view while the column that contains it is on screen. \
                      Scroll down: each header stays at the top until its section ends.",
-                )
-                .text_style(
-                    TextStyle::new()
-                        .font_size(15)
-                        .color(theme::muted_text(&app_theme)),
-                )
-                .wrapped()
-                .boxed(),
-            ]),
+                    )
+                    .text_style(
+                        TextStyle::new()
+                            .font_size(15)
+                            .color(theme::muted_text(&app_theme)),
+                    )
+                    .wrapped()
+                    .boxed(),
+                ]),
         );
 
     let last = SECTIONS.len() - 1;
@@ -81,7 +83,12 @@ fn page(app_theme: ThemeData) -> impl Widget {
 
 /// One section: a sticky header over `ROWS` rows, and a sticky footer when
 /// `with_footer` is set.
-fn section(title: &'static str, color: Color, with_footer: bool, app_theme: &ThemeData) -> AnyWidget {
+fn section(
+    title: &'static str,
+    color: Color,
+    with_footer: bool,
+    app_theme: &ThemeData,
+) -> AnyWidget {
     let mut children: Vec<AnyWidget> = Vec::with_capacity(ROWS + 2);
     children.push(
         StickyBox::new()
@@ -96,7 +103,9 @@ fn section(title: &'static str, color: Color, with_footer: bool, app_theme: &The
                 .box_child(bar("Pinned to the bottom edge", Color::Rgb(60, 60, 70))),
         );
     }
-    Column::new().children(children).boxed()
+    Column::new()
+        .children(children)
+        .boxed()
 }
 
 /// A full-width coloured bar with a title, opaque so rows scrolling under it
@@ -133,10 +142,10 @@ fn row(title: &str, number: usize, app_theme: &ThemeData) -> AnyWidget {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use aimer::quiver::HeadlessOptions;
+    use aimer::quiver::winit::dpi::PhysicalPosition;
     use aimer::quiver::winit::dpi::PhysicalSize;
     use aimer::quiver::winit::event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent};
-    use aimer::quiver::winit::dpi::PhysicalPosition;
-    use aimer::quiver::HeadlessOptions;
     use aimer_cupid::draw_cmd::RenderOp;
 
     /// The tops of the bars on screen, in window coordinates.
@@ -176,6 +185,10 @@ mod tests {
         }
         app.pump_frames(30);
 
-        assert!(bar_tops(&app).contains(&0.0), "a header is pinned at the top: {:?}", bar_tops(&app));
+        assert!(
+            bar_tops(&app).contains(&0.0),
+            "a header is pinned at the top: {:?}",
+            bar_tops(&app)
+        );
     }
 }

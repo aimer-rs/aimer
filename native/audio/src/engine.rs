@@ -11,11 +11,11 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::OnceLock;
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender};
 use std::thread;
 use std::time::Duration;
@@ -153,9 +153,9 @@ impl<B: Backend> Engine<B> {
     /// Whether any track is producing sound, or still learning its length or
     /// buffer, and needs ticking.
     pub(crate) fn needs_tick(&self) -> bool {
-        self.entries.values().any(|entry| {
-            matches!(entry, Entry::Track(t) if t.voice.is_some() && (t.intent_play || !t.settled))
-        })
+        self.entries
+            .values()
+            .any(|entry| matches!(entry, Entry::Track(t) if t.voice.is_some() && (t.intent_play || !t.settled)))
     }
 
     /// Runs until the process exits. The engine holds a sender of its own, so
@@ -248,11 +248,7 @@ impl<B: Backend> Engine<B> {
                 );
             }
             Command::Load { id, source } => self.load(id, source),
-            Command::Prepared {
-                id,
-                generation,
-                result,
-            } => self.prepared(id, generation, result),
+            Command::Prepared { id, generation, result } => self.prepared(id, generation, result),
             Command::Play { id } => self.play(id),
             Command::Pause { id } => {
                 if let Some(Entry::Track(track)) = self.entries.get_mut(&id) {
@@ -368,7 +364,11 @@ impl<B: Backend> Engine<B> {
                 track.intent_play = false;
                 track.at_end = true;
                 let duration = voice.duration();
-                let end = if duration.is_finite() { duration } else { voice.position() };
+                let end = if duration.is_finite() {
+                    duration
+                } else {
+                    voice.position()
+                };
                 let mut snapshot = track.shared.lock();
                 if snapshot.want_play {
                     snapshot.want_play = false;
@@ -409,16 +409,10 @@ impl<B: Backend> Engine<B> {
             return;
         }
         let tx = self.tx.clone();
-        let spawned = thread::Builder::new()
-            .name("aimer-audio-load".into())
-            .spawn(move || {
-                let result = prepare::<B>(&source, want_bytes);
-                let _ = tx.send(Command::Prepared {
-                    id,
-                    generation,
-                    result,
-                });
-            });
+        let spawned = thread::Builder::new().name("aimer-audio-load".into()).spawn(move || {
+            let result = prepare::<B>(&source, want_bytes);
+            let _ = tx.send(Command::Prepared { id, generation, result });
+        });
         if let Err(error) = spawned {
             shared.lock().fail(AudioError::Io(error.to_string()));
         }
@@ -640,9 +634,7 @@ fn prepare<B: Backend>(source: &AudioSource, want_bytes: bool) -> Result<VoiceDa
             }
         }
         // A sound needs every byte to overlap itself, so it cannot stream.
-        AudioSource::Url(url) | AudioSource::Stream(url) => {
-            B::fetch(url).map(|bytes| VoiceData::Bytes(bytes.into()))
-        }
+        AudioSource::Url(url) | AudioSource::Stream(url) => B::fetch(url).map(|bytes| VoiceData::Bytes(bytes.into())),
         AudioSource::File(path) => from_path(path.clone(), want_bytes),
         AudioSource::Bundled(key) => {
             if let Some(resolved) = B::resolve_bundled(key, want_bytes) {
@@ -696,14 +688,12 @@ fn sender() -> &'static Sender<Command> {
         let engine_tx = tx.clone();
         // If the spawn fails the closure, and with it the receiver, is
         // dropped, so every later `send` reports failure.
-        let _ = thread::Builder::new()
-            .name("aimer-audio".into())
-            .spawn(move || {
-                // Creating the backend warms the platform's audio system up,
-                // so commands queue behind it instead of the first load.
-                let backend = crate::PlatformBackend::new();
-                Engine::new(backend, engine_tx).run(rx);
-            });
+        let _ = thread::Builder::new().name("aimer-audio".into()).spawn(move || {
+            // Creating the backend warms the platform's audio system up,
+            // so commands queue behind it instead of the first load.
+            let backend = crate::PlatformBackend::new();
+            Engine::new(backend, engine_tx).run(rx);
+        });
         tx
     })
 }

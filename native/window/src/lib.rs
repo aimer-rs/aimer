@@ -26,8 +26,7 @@ pub mod host {
     pub use crate::close_request::dispatch as dispatch_close_request;
     pub use crate::exit_policy::AfterClose;
     pub use crate::request::{
-        OpenRequest, Request, WindowCommand, drain, mark_closed, mark_focused, mark_maximized,
-        mark_open,
+        OpenRequest, Request, WindowCommand, drain, mark_closed, mark_focused, mark_maximized, mark_open,
     };
 }
 

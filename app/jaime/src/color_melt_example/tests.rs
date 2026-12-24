@@ -14,7 +14,12 @@ fn payload_words(effect: &Melt) -> Vec<f32> {
     let (_, params) = effects::decode_payload(&command.payload).unwrap();
     params
         .chunks_exact(4)
-        .map(|word| f32::from_le_bytes(word.try_into().unwrap()))
+        .map(|word| {
+            f32::from_le_bytes(
+                word.try_into()
+                    .unwrap(),
+            )
+        })
         .collect()
 }
 
@@ -30,7 +35,11 @@ fn the_rust_parameters_fill_the_shaders_frame_exactly() {
         .find(|spec| spec.name() == Melt::NAME)
         .expect("registered");
     let words = payload_words(&Props::DEFAULT.effect(0.0));
-    assert_eq!(words.len() * 4, spec.program().params_size());
+    assert_eq!(
+        words.len() * 4,
+        spec.program()
+            .params_size()
+    );
 }
 
 #[test]
@@ -66,13 +75,21 @@ fn out_of_range_values_are_clamped_and_nan_falls_back() {
     .clamped();
     assert_eq!(wild.speed, SPEED.1);
     assert_eq!(wild.scale, SCALE.0);
-    assert_eq!(wild.melt, Props::DEFAULT.melt, "infinity is not a number to trust");
+    assert_eq!(
+        wild.melt,
+        Props::DEFAULT.melt,
+        "infinity is not a number to trust"
+    );
     assert_eq!(wild.contrast, CONTRAST.0);
     assert_eq!(wild.radius, RADIUS.1);
     assert_eq!(wild.grain, Props::DEFAULT.grain);
     assert_eq!(wild.palette, PALETTES.len() - 1);
 
-    assert_eq!(Props::DEFAULT.clamped(), Props::DEFAULT, "defaults are in range");
+    assert_eq!(
+        Props::DEFAULT.clamped(),
+        Props::DEFAULT,
+        "defaults are in range"
+    );
 }
 
 #[test]
@@ -88,7 +105,11 @@ fn time_is_the_integral_of_speed() {
 fn a_stalled_tick_cannot_leap_forward() {
     let clock = MeltClock::new();
     let start = Instant::now();
-    assert_eq!(clock.tick(start, 1.0), 0.0, "the first tick has no previous one");
+    assert_eq!(
+        clock.tick(start, 1.0),
+        0.0,
+        "the first tick has no previous one"
+    );
     let time = clock.tick(start + TimeDuration::from_secs(30), 1.0);
     assert_eq!(time, MAX_STEP as f32);
 }
@@ -107,7 +128,11 @@ fn every_palette_is_four_opaque_srgb_colors() {
     for palette in &PALETTES {
         assert!(names.insert(palette.name), "palette names are unique");
         for color in palette.colors {
-            assert!(color[..3].iter().all(|channel| (0.0..=1.0).contains(channel)));
+            assert!(
+                color[..3]
+                    .iter()
+                    .all(|channel| (0.0..=1.0).contains(channel))
+            );
             assert_eq!(color[3], 1.0);
         }
     }
@@ -117,14 +142,19 @@ fn melt_payloads(app: &aimer::quiver::HeadlessAimerApp<impl Widget + 'static>) -
     app.render_ops()
         .iter()
         .filter_map(|op| match op {
-            RenderOp::Draw(item) => Some(item.snapshot().commands.to_vec()),
+            RenderOp::Draw(item) => Some(
+                item.snapshot()
+                    .commands
+                    .to_vec(),
+            ),
             _ => None,
         })
         .flatten()
         .filter_map(|command| match command {
-            DrawCommand::DrawCustom { pipeline_name, data } if &*pipeline_name == Melt::NAME => {
-                Some(data.to_vec())
-            }
+            DrawCommand::DrawCustom {
+                pipeline_name,
+                data,
+            } if &*pipeline_name == Melt::NAME => Some(data.to_vec()),
             _ => None,
         })
         .collect()
@@ -145,13 +175,21 @@ fn the_page_draws_the_effect_and_its_time_advances() {
     let first = melt_payloads(&app);
     assert_eq!(first.len(), 1, "one effect on the page");
     let (rect, _) = effects::decode_payload(&first[0]).unwrap();
-    assert_eq!((rect[0], rect[1]), (0.0, 0.0), "the rectangle is the painted box");
+    assert_eq!(
+        (rect[0], rect[1]),
+        (0.0, 0.0),
+        "the rectangle is the painted box"
+    );
     assert_eq!(rect[3], 360.0, "the box is as tall as the page asks");
     assert!(rect[2] > 400.0, "and fills the width it is given: {rect:?}");
 
     let time_of = |payload: &Vec<u8>| {
         let (_, params) = effects::decode_payload(payload).unwrap();
-        f32::from_le_bytes(params[..4].try_into().unwrap())
+        f32::from_le_bytes(
+            params[..4]
+                .try_into()
+                .unwrap(),
+        )
     };
     let before = time_of(&first[0]);
     for _ in 0..10 {
@@ -159,23 +197,33 @@ fn the_page_draws_the_effect_and_its_time_advances() {
         aimer::events::window::request_scoped_frame();
         app.pump_frames(2);
     }
-    let after = time_of(melt_payloads(&app).last().expect("still drawn"));
+    let after = time_of(
+        melt_payloads(&app)
+            .last()
+            .expect("still drawn"),
+    );
     assert!(after > before, "time moved from {before} to {after}");
 }
 
 /// The top edge of the box the effect is drawn in, `None` when it is off screen.
 fn picture_top(app: &aimer::quiver::HeadlessAimerApp<impl Widget + 'static>) -> Option<f32> {
-    app.render_ops().into_iter().find_map(|op| match op {
-        RenderOp::Draw(item)
-            if item.snapshot().commands.iter().any(|command| {
-                matches!(command, DrawCommand::DrawCustom { pipeline_name, .. }
+    app.render_ops()
+        .into_iter()
+        .find_map(|op| match op {
+            RenderOp::Draw(item)
+                if item
+                    .snapshot()
+                    .commands
+                    .iter()
+                    .any(|command| {
+                        matches!(command, DrawCommand::DrawCustom { pipeline_name, .. }
                     if &**pipeline_name == Melt::NAME)
-            }) =>
-        {
-            Some(item.bounds.y)
-        }
-        _ => None,
-    })
+                    }) =>
+            {
+                Some(item.bounds.y)
+            }
+            _ => None,
+        })
 }
 
 /// The controls sit below the picture, so in a short window the page is taller
@@ -208,5 +256,8 @@ fn the_page_scrolls_with_the_wheel_in_a_short_window() {
     }
     app.pump_frames(20);
     let after = picture_top(&app).map_or(f32::NEG_INFINITY, |top| top);
-    assert!(after < before, "the picture moves up as the page scrolls: {before} -> {after}");
+    assert!(
+        after < before,
+        "the picture moves up as the page scrolls: {before} -> {after}"
+    );
 }

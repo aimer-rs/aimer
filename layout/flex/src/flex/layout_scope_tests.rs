@@ -8,8 +8,8 @@ use aimer_attribute::size::ResolvedSize;
 use aimer_container::SizedBox;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable, State,
-    StateUpdater, StateView, StatefulElement, VisitorElement, Widget, rebuild_layout_root,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable, State, StateUpdater, StateView,
+    StatefulElement, VisitorElement, Widget, rebuild_layout_root,
 };
 
 use crate::flex::Column;
@@ -105,7 +105,15 @@ fn root(children: Vec<AnyWidget>, ctx: &BuildContext) -> AnyElement {
 fn a_rebuilt_column_does_not_answer_with_the_table_of_the_one_it_replaced() {
     let ctx = dummy_build_context(100.0, 1000.0, None);
     let updater = Updater::default();
-    let root = root(vec![Growing { updater: updater.clone() }.boxed()], &ctx);
+    let root = root(
+        vec![
+            Growing {
+                updater: updater.clone(),
+            }
+            .boxed(),
+        ],
+        &ctx,
+    );
     assert_eq!(root.computed_size(&ctx).height, 20.0);
 
     grow(&updater, 40.0);
@@ -125,7 +133,16 @@ fn a_rebuild_leaves_a_sibling_column_measured() {
         }
         .boxed()])
         .boxed();
-    let root = root(vec![Growing { updater: updater.clone() }.boxed(), sibling], &ctx);
+    let root = root(
+        vec![
+            Growing {
+                updater: updater.clone(),
+            }
+            .boxed(),
+            sibling,
+        ],
+        &ctx,
+    );
     assert_eq!(root.computed_size(&ctx).height, 25.0);
     let before = measured.get();
 
@@ -147,7 +164,16 @@ fn a_rebuild_outside_a_layout_root_pass_measures_the_sibling_again() {
         }
         .boxed()])
         .boxed();
-    let root = root(vec![Growing { updater: updater.clone() }.boxed(), sibling], &ctx);
+    let root = root(
+        vec![
+            Growing {
+                updater: updater.clone(),
+            }
+            .boxed(),
+            sibling,
+        ],
+        &ctx,
+    );
     root.computed_size(&ctx);
     let before = measured.get();
 
@@ -163,10 +189,9 @@ fn a_fixed_size_box_keeps_the_column_above_it_measured() {
     let ctx = dummy_build_context(100.0, 1000.0, None);
     let updater = Updater::default();
     let measured = Rc::new(Cell::new(0));
-    let boundary = SizedBox::new()
-        .width(50.0)
-        .height(50.0)
-        .box_child(Growing { updater: updater.clone() });
+    let boundary = SizedBox::new().width(50.0).height(50.0).box_child(Growing {
+        updater: updater.clone(),
+    });
     let root = root(
         vec![
             boundary,
@@ -184,16 +209,20 @@ fn a_fixed_size_box_keeps_the_column_above_it_measured() {
     rebuild_layout_root(root.as_ref(), &ctx);
 
     assert_eq!(root.computed_size(&ctx).height, 55.0);
-    assert_eq!(measured.get(), before, "the column above a fixed-size box was measured again");
+    assert_eq!(
+        measured.get(),
+        before,
+        "the column above a fixed-size box was measured again"
+    );
 }
 
 #[test]
 fn a_box_sized_by_its_child_passes_the_change_up() {
     let ctx = dummy_build_context(100.0, 1000.0, None);
     let updater = Updater::default();
-    let wrapper = SizedBox::new()
-        .width(50.0)
-        .box_child(Growing { updater: updater.clone() });
+    let wrapper = SizedBox::new().width(50.0).box_child(Growing {
+        updater: updater.clone(),
+    });
     let root = root(vec![wrapper], &ctx);
     assert_eq!(root.computed_size(&ctx).height, 20.0);
 

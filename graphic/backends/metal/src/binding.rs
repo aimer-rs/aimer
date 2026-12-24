@@ -55,8 +55,7 @@ pub(crate) const MAX_VERTEX_BUFFERS: u32 = 8;
 /// table stay disjoint; the runtime never needs the boundary because the
 /// assertions on `group` and `binding` are what enforce it.
 #[cfg(test)]
-const ARGUMENT_INDEX_MAX: u32 =
-    (MAX_BIND_GROUPS - 1) * BIND_SLOTS_PER_GROUP + (BIND_SLOTS_PER_GROUP - 1);
+const ARGUMENT_INDEX_MAX: u32 = (MAX_BIND_GROUPS - 1) * BIND_SLOTS_PER_GROUP + (BIND_SLOTS_PER_GROUP - 1);
 
 /// Lowest buffer index a vertex stream may occupy.
 const VERTEX_BUFFER_BASE: u32 = MAX_ARGUMENT_INDEX - MAX_VERTEX_BUFFERS + 1;
@@ -66,8 +65,7 @@ const VERTEX_SLOT_COUNT: u32 = MAX_VERTEX_BUFFERS;
 
 /// Buffer indices claimed by vertex streams, ascending.
 #[cfg(test)]
-pub(crate) const VERTEX_BUFFER_INDICES: std::ops::RangeInclusive<u32> =
-    VERTEX_BUFFER_BASE..=MAX_ARGUMENT_INDEX;
+pub(crate) const VERTEX_BUFFER_INDICES: std::ops::RangeInclusive<u32> = VERTEX_BUFFER_BASE..=MAX_ARGUMENT_INDEX;
 
 /// Metal argument-table index for a `(group, binding)` pair.
 ///

@@ -14,11 +14,7 @@ fn decoration(focused: bool) -> BoxDecoration {
             BorderSlice::new()
                 .style(BorderStyle::Solid)
                 .stroke(Stroke::Px(3.0))
-                .color(if focused {
-                    Color::BLUE
-                } else {
-                    Color::Transparent
-                }),
+                .color(if focused { Color::BLUE } else { Color::Transparent }),
         ))
 }
 
@@ -80,9 +76,7 @@ fn containers<W: Widget + 'static>(
 
 #[test]
 fn gaining_focus_repaints_the_box_decoration() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let node = FocusNode::new();
     let mut app = AimerApp::start_headless_with(
         Boxes { node: node.clone() },
@@ -94,21 +88,14 @@ fn gaining_focus_repaints_the_box_decoration() {
     app.pump_frames(3);
     let revisions = |app: &HeadlessAimerApp<_>| {
         let mut nodes = Vec::new();
-        containers(
-            app.app.widget_root.as_ref().unwrap().as_ref(),
-            app,
-            &mut nodes,
-        );
+        containers(app.app.widget_root.as_ref().unwrap().as_ref(), app, &mut nodes);
         nodes
             .iter()
             .map(|n| app.app.render_tree().draw_list_revision(*n).unwrap())
             .collect::<Vec<_>>()
     };
     let before = revisions(&app);
-    assert!(
-        !before.is_empty(),
-        "the decorated container has a render node"
-    );
+    assert!(!before.is_empty(), "the decorated container has a render node");
 
     app.send_window_event(WindowEvent::CursorMoved {
         device_id: DeviceId::dummy(),

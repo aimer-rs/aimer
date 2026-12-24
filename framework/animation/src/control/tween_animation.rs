@@ -41,10 +41,7 @@ impl<T: Animatable> TweenAnimation<T> {
     ///
     /// It starts stopped at `begin`; call [`forward`](Self::forward) to play it.
     pub fn new(begin: T, end: T, duration: Duration, curve: impl Curve) -> Self {
-        Self::from_tween(
-            Tween::new(begin, end),
-            AnimationController::new(duration, curve),
-        )
+        Self::from_tween(Tween::new(begin, end), AnimationController::new(duration, curve))
     }
 
     /// Drives an existing `tween` with an existing `controller`.

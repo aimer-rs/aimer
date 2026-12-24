@@ -3,8 +3,8 @@ use std::rc::Rc;
 use aimer_events::element::{ElementEvent, KeyAction, NamedKey};
 use aimer_widget::base::{BuildContext, ResolvedSize, Size, Vec2d};
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventResult, EventTreeRole, LayoutElement,
-    Rebuildable, RequiredChild, VisitorElement, Widget,
+    AnyElement, Drawable, Element, EventElement, EventResult, EventTreeRole, LayoutElement, Rebuildable, RequiredChild,
+    VisitorElement, Widget,
 };
 
 /// A small focused-key seam used by [`crate::CollapsibleList`].
@@ -60,7 +60,6 @@ impl VisitorElement for RawKeyRelay {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
@@ -194,9 +193,7 @@ mod tests {
 
     use super::RawKeyRelay;
     use aimer_widget::base::BuildContext;
-    use aimer_widget::{
-        Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement,
-    };
+    use aimer_widget::{Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
 
     struct Child;
 
@@ -225,10 +222,7 @@ mod tests {
             on_activate: Rc::new(|| false),
         };
 
-        assert_eq!(
-            relay.event_tree_role(),
-            aimer_widget::EventTreeRole::IndexedTarget
-        );
+        assert_eq!(relay.event_tree_role(), aimer_widget::EventTreeRole::IndexedTarget);
         assert_eq!(relay.event_tree_bounds(), None);
     }
 

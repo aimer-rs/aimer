@@ -2,9 +2,8 @@ use std::marker::PhantomData;
 use std::rc::Rc;
 
 use web_sys::{
-    GpuBindGroup, GpuBindGroupLayout, GpuBuffer, GpuCommandEncoder, GpuIndexFormat,
-    GpuPipelineLayout, GpuRenderPassEncoder, GpuRenderPipeline, GpuSampler, GpuShaderModule,
-    GpuTexture, GpuTextureView,
+    GpuBindGroup, GpuBindGroupLayout, GpuBuffer, GpuCommandEncoder, GpuIndexFormat, GpuPipelineLayout,
+    GpuRenderPassEncoder, GpuRenderPipeline, GpuSampler, GpuShaderModule, GpuTexture, GpuTextureView,
 };
 
 use crate::backend::{GpuRenderPass, IndexFormat};
@@ -47,10 +46,7 @@ impl WebGpuTextureView {
 
     pub(super) fn texture(texture: WebGpuTexture, raw: GpuTextureView) -> Self {
         Self(Rc::new(WebGpuTextureViewInner {
-            target: WebGpuViewTarget::Texture {
-                _texture: texture,
-                raw,
-            },
+            target: WebGpuViewTarget::Texture { _texture: texture, raw },
         }))
     }
 }
@@ -123,12 +119,7 @@ impl GpuRenderPass<super::WebGpuBackend> for WebGpuRenderPass<'_> {
         self.raw.set_pipeline(&pipeline.0);
     }
 
-    fn set_bind_group(
-        &mut self,
-        index: u32,
-        bind_group: &WebGpuBindGroup,
-        dynamic_offsets: &[u32],
-    ) {
+    fn set_bind_group(&mut self, index: u32, bind_group: &WebGpuBindGroup, dynamic_offsets: &[u32]) {
         if dynamic_offsets.is_empty() {
             self.raw.set_bind_group(index, Some(&bind_group.0));
         } else {
@@ -154,8 +145,7 @@ impl GpuRenderPass<super::WebGpuBackend> for WebGpuRenderPass<'_> {
             IndexFormat::Uint16 => GpuIndexFormat::Uint16,
             IndexFormat::Uint32 => GpuIndexFormat::Uint32,
         };
-        self.raw
-            .set_index_buffer_with_f64(&buffer.raw, format, offset as f64);
+        self.raw.set_index_buffer_with_f64(&buffer.raw, format, offset as f64);
     }
 
     fn set_scissor_rect(&mut self, x: u32, y: u32, width: u32, height: u32) {
@@ -163,21 +153,15 @@ impl GpuRenderPass<super::WebGpuBackend> for WebGpuRenderPass<'_> {
     }
 
     fn draw(&mut self, vertices: std::ops::Range<u32>, instances: std::ops::Range<u32>) {
-        self.raw
-            .draw_with_instance_count_and_first_vertex_and_first_instance(
-                vertices.end.saturating_sub(vertices.start),
-                instances.end.saturating_sub(instances.start),
-                vertices.start,
-                instances.start,
-            );
+        self.raw.draw_with_instance_count_and_first_vertex_and_first_instance(
+            vertices.end.saturating_sub(vertices.start),
+            instances.end.saturating_sub(instances.start),
+            vertices.start,
+            instances.start,
+        );
     }
 
-    fn draw_indexed(
-        &mut self,
-        indices: std::ops::Range<u32>,
-        base_vertex: i32,
-        instances: std::ops::Range<u32>,
-    ) {
+    fn draw_indexed(&mut self, indices: std::ops::Range<u32>, base_vertex: i32, instances: std::ops::Range<u32>) {
         self.raw
             .draw_indexed_with_instance_count_and_first_index_and_base_vertex_and_first_instance(
                 indices.end.saturating_sub(indices.start),

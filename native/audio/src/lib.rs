@@ -25,10 +25,6 @@ mod linux_mix;
 #[cfg(target_os = "linux")]
 mod linux_net;
 mod sniff;
-#[cfg(target_arch = "wasm32")]
-mod web;
-#[cfg(target_os = "windows")]
-mod windows;
 #[cfg(not(any(
     target_os = "android",
     target_os = "ios",
@@ -38,6 +34,10 @@ mod windows;
     target_arch = "wasm32"
 )))]
 mod unsupported;
+#[cfg(target_arch = "wasm32")]
+mod web;
+#[cfg(target_os = "windows")]
+mod windows;
 
 #[cfg(target_os = "android")]
 use android::AndroidBackend as PlatformBackend;
@@ -45,10 +45,6 @@ use android::AndroidBackend as PlatformBackend;
 use apple::AppleBackend as PlatformBackend;
 #[cfg(target_os = "linux")]
 use linux::LinuxBackend as PlatformBackend;
-#[cfg(target_arch = "wasm32")]
-use web::WebBackend as PlatformBackend;
-#[cfg(target_os = "windows")]
-use windows::WindowsBackend as PlatformBackend;
 #[cfg(not(any(
     target_os = "android",
     target_os = "ios",
@@ -58,6 +54,10 @@ use windows::WindowsBackend as PlatformBackend;
     target_arch = "wasm32"
 )))]
 use unsupported::UnsupportedBackend as PlatformBackend;
+#[cfg(target_arch = "wasm32")]
+use web::WebBackend as PlatformBackend;
+#[cfg(target_os = "windows")]
+use windows::WindowsBackend as PlatformBackend;
 
 pub use model::{AudioError, AudioLoops, AudioSource, PlaybackState};
 pub use player::AudioPlayer;

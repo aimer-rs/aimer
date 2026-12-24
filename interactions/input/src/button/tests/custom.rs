@@ -1,18 +1,12 @@
-use super::*;
 use super::retained::{button_context, child_geometry, decoration_paint, find_element, mounted_elements};
+use super::*;
 use aimer_decoration::{BorderRadius, Decoration};
 
 // Intentionally neither Clone nor Default: Button must own arbitrary decorations.
 struct Surface(Color);
 
 impl Decoration for Surface {
-    fn paint(
-        &self,
-        canvas: &aimer_canvas::Canvas,
-        origin: aimer_widget::base::Vec2d,
-        size: ResolvedSize,
-        _scale: f32,
-    ) {
+    fn paint(&self, canvas: &aimer_canvas::Canvas, origin: aimer_widget::base::Vec2d, size: ResolvedSize, _scale: f32) {
         canvas.fill_color_rect(origin, size, self.0);
     }
 
@@ -24,8 +18,7 @@ impl Decoration for Surface {
 struct InsetSurface;
 
 impl Decoration for InsetSurface {
-    fn paint(&self, canvas: &aimer_canvas::Canvas, origin: aimer_widget::base::Vec2d,
-        size: ResolvedSize, _scale: f32) {
+    fn paint(&self, canvas: &aimer_canvas::Canvas, origin: aimer_widget::base::Vec2d, size: ResolvedSize, _scale: f32) {
         canvas.fill_color_rect(origin, size, Color::BLUE);
     }
 
@@ -44,17 +37,18 @@ async fn custom_decoration_geometry_follows_feedback_at_both_scales() {
         let mut ctx = button_context();
         ctx.device_scale = scale;
         let builds = Rc::new(Cell::new(0));
-        let root = Button::new().decoration(Surface(Color::WHITE))
+        let root = Button::new()
+            .decoration(Surface(Color::WHITE))
             .hover_decoration(InsetSurface)
-            .child(Probe { builds: builds.clone() }).to_element(&ctx);
+            .child(Probe { builds: builds.clone() })
+            .to_element(&ctx);
         root.update(&ctx);
         assert_eq!(child_geometry(root.as_ref(), &ctx), (100.0, 40.0, [0.0; 4]));
         let mut dispatcher = aimer_widget::EventDispatcher::new();
         let pointer = PointerInfo::mouse((10.0, 10.0).into(), PointerButton::Primary);
         let _ = dispatcher.dispatch(root.as_ref(), pointer.pos, &ElementEvent::PointerMove(pointer));
         root.rebuild_if_dirty(&ctx);
-        assert_eq!(child_geometry(root.as_ref(), &ctx),
-            (100.0 - 6.0, 40.0 - 6.0, [9.0; 4]));
+        assert_eq!(child_geometry(root.as_ref(), &ctx), (100.0 - 6.0, 40.0 - 6.0, [9.0; 4]));
         assert_eq!(builds.get(), 1);
     }
 }
@@ -72,8 +66,11 @@ async fn custom_decoration_paints_and_keeps_the_child_on_feedback() {
     assert_eq!(decoration_paint(root.as_ref(), &ctx), Color::BLUE.into());
     let mut dispatcher = aimer_widget::EventDispatcher::new();
     let pointer = PointerInfo::mouse((1.0, 1.0).into(), PointerButton::Primary);
-    for event in [ElementEvent::PointerMove(pointer), ElementEvent::PointerDown(pointer),
-        ElementEvent::PointerUp(pointer)] {
+    for event in [
+        ElementEvent::PointerMove(pointer),
+        ElementEvent::PointerDown(pointer),
+        ElementEvent::PointerUp(pointer),
+    ] {
         let _ = dispatcher.dispatch(root.as_ref(), pointer.pos, &event);
         root.rebuild_if_dirty(&ctx);
         assert_eq!(decoration_paint(root.as_ref(), &ctx), Color::BLUE.into());
@@ -96,7 +93,9 @@ async fn builder_receives_feedback_without_replacing_input_wrappers() {
         .build({
             let snapshots = snapshots.clone();
             move |state| {
-                snapshots.borrow_mut().push((state.is_hovered, state.is_pressed, state.is_disabled));
+                snapshots
+                    .borrow_mut()
+                    .push((state.is_hovered, state.is_pressed, state.is_disabled));
                 ErrorWidget::new("custom button")
             }
         })
@@ -138,27 +137,34 @@ async fn builder_receives_feedback_without_replacing_input_wrappers() {
 
 #[tokio::test]
 async fn button_accepts_light_edge_and_inherits_background_for_contrast() {
+    use aimer_container::{Container, SizedBox};
     use aimer_cupid::draw_cmd::DrawCommand;
     use aimer_cupid::material::{MaterialKind, MaterialRequest};
-    use aimer_container::{Container, SizedBox};
     use aimer_decoration::LightEdge;
 
     for scale in [1.0, 2.0] {
         let mut ctx = button_context();
         ctx.device_scale = scale;
-        let root = Container::new().color(Color::WHITE)
-            .child(Button::new().decoration(vec![BorderRadius::from(12.0).notype(), LightEdge::new().notype()])
-                .child(SizedBox::new().width(60).height(24)))
+        let root = Container::new()
+            .color(Color::WHITE)
+            .child(
+                Button::new()
+                    .decoration(vec![BorderRadius::from(12.0).notype(), LightEdge::new().notype()])
+                    .child(SizedBox::new().width(60).height(24)),
+            )
             .to_element(&ctx);
         root.update(&ctx);
         let colors: Vec<_> = aimer_widget::testing::record_retained_paint(root.as_ref(), &ctx)
-            .iter().flat_map(|paint| paint.commands.iter())
+            .iter()
+            .flat_map(|paint| paint.commands.iter())
             .filter_map(|command| match command {
-                DrawCommand::DrawCustom { data, .. } => MaterialRequest::decode(data).ok()
+                DrawCommand::DrawCustom { data, .. } => MaterialRequest::decode(data)
+                    .ok()
                     .filter(|request| request.kind == MaterialKind::LightEdge)
                     .map(|request| request.border_color),
                 _ => None,
-            }).collect();
+            })
+            .collect();
         assert_eq!(colors, vec![[0.0, 0.0, 0.0, 1.0]]);
     }
 }
@@ -173,7 +179,9 @@ async fn custom_state_decorations_follow_precedence_and_keep_the_child() {
         .press_decoration(Surface(Color::RED))
         .disable_decoration(Surface(Color::GRAY))
         .child(Probe { builds: builds.clone() });
-    let (root, updater) = aimer_widget::StatefulElement::new_with_name::<Button<_>, crate::button::ButtonState<_>>(button, &ctx, "Button", None);
+    let (root, updater) = aimer_widget::StatefulElement::new_with_name::<Button<_>, crate::button::ButtonState<_>>(
+        button, &ctx, "Button", None,
+    );
     let root = root.boxed();
     root.update(&ctx);
     let gesture = find_element(root.as_ref(), "GestureDetector").unwrap().id();
@@ -205,7 +213,8 @@ async fn builder_observes_disabled_and_configuration_updates() {
     let mut ctx = button_context();
     let snapshots = Rc::new(std::cell::RefCell::new(Vec::new()));
     let presses = Rc::new(Cell::new(0));
-    let button = Button::new().disabled(true)
+    let button = Button::new()
+        .disabled(true)
         .on_press({
             let presses = presses.clone();
             move || presses.set(presses.get() + 1)
@@ -217,11 +226,15 @@ async fn builder_observes_disabled_and_configuration_updates() {
         .build({
             let snapshots = snapshots.clone();
             move |state| {
-                snapshots.borrow_mut().push((state.is_hovered, state.is_pressed, state.is_disabled));
+                snapshots
+                    .borrow_mut()
+                    .push((state.is_hovered, state.is_pressed, state.is_disabled));
                 ErrorWidget::new("custom button")
             }
         });
-    let (root, updater) = aimer_widget::StatefulElement::new_with_name::<Button<_>, crate::button::ButtonState<_>>(button, &ctx, "Button", None);
+    let (root, updater) = aimer_widget::StatefulElement::new_with_name::<Button<_>, crate::button::ButtonState<_>>(
+        button, &ctx, "Button", None,
+    );
     let root = root.boxed();
     root.update(&ctx);
     assert_eq!(snapshots.borrow().last(), Some(&(false, false, true)));
@@ -261,4 +274,3 @@ async fn builder_observes_disabled_and_configuration_updates() {
     root.rebuild_if_dirty(&ctx);
     assert_eq!(snapshots.borrow().last(), Some(&(true, false, false)));
 }
-

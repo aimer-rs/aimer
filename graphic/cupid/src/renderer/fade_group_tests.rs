@@ -58,7 +58,11 @@ fn faded_scene() -> (RenderTree, crate::draw_cmd::RenderNodeId) {
     let faded = tree.add_child(root, Rect::new(16.0, 16.0, 96.0, 96.0)).unwrap();
     let content = tree.add_child(faded, Rect::new(20.0, 20.0, 56.0, 56.0)).unwrap();
     record(&tree, faded, vec![marker(), alpha_ramp(96.0, 96.0)]);
-    record(&tree, content, vec![solid(Rect::new(0.0, 0.0, 56.0, 56.0), Color::rgba8(0, 255, 0, 255))]);
+    record(
+        &tree,
+        content,
+        vec![solid(Rect::new(0.0, 0.0, 56.0, 56.0), Color::rgba8(0, 255, 0, 255))],
+    );
     (tree, faded)
 }
 
@@ -68,13 +72,36 @@ fn the_content_is_scaled_by_the_alpha_and_the_alpha_is_never_drawn() {
         let (tree, _) = faded_scene();
         let pixels = render(antialiasing, &tree);
         // The ramp runs over x 16..112 of the target, the content over 36..92.
-        near(pixel(&pixels, 40, 64), [0, 191, 0, 191], 8, &format!("{antialiasing:?} a quarter in"));
-        near(pixel(&pixels, 64, 64), [0, 128, 0, 128], 8, &format!("{antialiasing:?} halfway"));
-        near(pixel(&pixels, 88, 64), [0, 64, 0, 64], 8, &format!("{antialiasing:?} three quarters in"));
+        near(
+            pixel(&pixels, 40, 64),
+            [0, 191, 0, 191],
+            8,
+            &format!("{antialiasing:?} a quarter in"),
+        );
+        near(
+            pixel(&pixels, 64, 64),
+            [0, 128, 0, 128],
+            8,
+            &format!("{antialiasing:?} halfway"),
+        );
+        near(
+            pixel(&pixels, 88, 64),
+            [0, 64, 0, 64],
+            8,
+            &format!("{antialiasing:?} three quarters in"),
+        );
         // Where the ramp is opaque but nothing was drawn, nothing shows: the
         // mask's own red must not leak.
-        assert_eq!(pixel(&pixels, 24, 24), [0; 4], "{antialiasing:?}: alpha without content");
-        assert_eq!(pixel(&pixels, 100, 100), [0; 4], "{antialiasing:?}: alpha without content");
+        assert_eq!(
+            pixel(&pixels, 24, 24),
+            [0; 4],
+            "{antialiasing:?}: alpha without content"
+        );
+        assert_eq!(
+            pixel(&pixels, 100, 100),
+            [0; 4],
+            "{antialiasing:?}: alpha without content"
+        );
         assert_eq!(pixel(&pixels, 2, 2), [0; 4], "{antialiasing:?}: outside the group");
         assert_eq!(pixel(&pixels, 64, 64)[0], 0, "{antialiasing:?}: no red from the mask");
     }
@@ -102,10 +129,19 @@ fn a_fade_leaves_its_unfaded_siblings_alone() {
         })
         .expect("the scene draws its root");
     let sibling = tree.add_child(root, Rect::new(0.0, 0.0, 12.0, 12.0)).unwrap();
-    record(&tree, sibling, vec![solid(Rect::new(0.0, 0.0, 12.0, 12.0), Color::rgba8(255, 255, 0, 255))]);
+    record(
+        &tree,
+        sibling,
+        vec![solid(Rect::new(0.0, 0.0, 12.0, 12.0), Color::rgba8(255, 255, 0, 255))],
+    );
     let pixels = render(AntiAlias::Analytic, &tree);
     near(pixel(&pixels, 4, 4), [255, 255, 0, 255], 2, "the sibling still draws");
-    near(pixel(&pixels, 64, 64), [0, 128, 0, 128], 8, "and the fade still composes");
+    near(
+        pixel(&pixels, 64, 64),
+        [0, 128, 0, 128],
+        8,
+        "and the fade still composes",
+    );
 }
 
 #[test]
@@ -120,9 +156,16 @@ fn a_fade_inside_a_fade_multiplies_the_alphas() {
     record(
         &tree,
         inner,
-        vec![marker(), solid(Rect::new(0.0, 0.0, 56.0, 56.0), Color::rgba8(255, 0, 0, 128))],
+        vec![
+            marker(),
+            solid(Rect::new(0.0, 0.0, 56.0, 56.0), Color::rgba8(255, 0, 0, 128)),
+        ],
     );
-    record(&tree, content, vec![solid(Rect::new(0.0, 0.0, 56.0, 56.0), Color::rgba8(0, 255, 0, 255))]);
+    record(
+        &tree,
+        content,
+        vec![solid(Rect::new(0.0, 0.0, 56.0, 56.0), Color::rgba8(0, 255, 0, 255))],
+    );
     let pixels = render(AntiAlias::Analytic, &tree);
     // Half of the outer ramp's halfway alpha.
     near(pixel(&pixels, 64, 64), [0, 64, 0, 64], 8, "0.5 of 0.5");
@@ -150,11 +193,20 @@ fn a_fade_inside_a_coverage_mask_keeps_both_effects() {
         ],
     );
     record(&tree, faded, vec![marker(), alpha_ramp(96.0, 96.0)]);
-    record(&tree, content, vec![solid(Rect::new(0.0, 0.0, 88.0, 88.0), Color::rgba8(0, 255, 0, 255))]);
+    record(
+        &tree,
+        content,
+        vec![solid(Rect::new(0.0, 0.0, 88.0, 88.0), Color::rgba8(0, 255, 0, 255))],
+    );
     let pixels = render(AntiAlias::Analytic, &tree);
     // The coverage is the faded content's alpha: the blue box shows at the
     // ramp's halfway alpha and the content's own green never does.
-    near(pixel(&pixels, 64, 64), [0, 0, 128, 128], 8, "blue through the faded coverage");
+    near(
+        pixel(&pixels, 64, 64),
+        [0, 0, 128, 128],
+        8,
+        "blue through the faded coverage",
+    );
 }
 
 /// A cleared target costs a command buffer if the clear is a pass of its own, and
@@ -232,7 +284,10 @@ fn a_title_faded_as_a_ramp_looks_as_it_does_faded_in_a_group() {
         let (grouped, _) = render_with(antialiasing, &tree, false);
 
         let visible = ramped.chunks(4).filter(|pixel| pixel[3] > 8).count();
-        assert!(visible > 100, "{antialiasing:?}: the title is drawn at all ({visible} pixels)");
+        assert!(
+            visible > 100,
+            "{antialiasing:?}: the title is drawn at all ({visible} pixels)"
+        );
         let (largest, beyond) = differences(&ramped, &grouped, 2);
         assert!(
             beyond == 0,
@@ -258,7 +313,10 @@ fn the_group_opacity_applies_once_to_a_ramped_title() {
     let (ramped, _) = render_with(AntiAlias::Analytic, &tree, true);
     let (grouped, _) = render_with(AntiAlias::Analytic, &tree, false);
     let (largest, beyond) = differences(&ramped, &grouped, 2);
-    assert!(beyond == 0, "{beyond} channels differ by more than 2 (largest {largest})");
+    assert!(
+        beyond == 0,
+        "{beyond} channels differ by more than 2 (largest {largest})"
+    );
 }
 
 #[test]
@@ -282,7 +340,8 @@ fn a_fade_over_something_other_than_text_is_still_faded_in_a_group() {
 fn faded_title_in_a_viewport(text: &str) -> RenderTree {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32)).unwrap();
-    tree.set_clip(root, Some(Rect::new(0.0, 36.0, SIZE as f32, 44.0))).unwrap();
+    tree.set_clip(root, Some(Rect::new(0.0, 36.0, SIZE as f32, 44.0)))
+        .unwrap();
     let faded = tree.add_child(root, Rect::new(8.0, 40.0, 112.0, 32.0)).unwrap();
     let content = tree.add_child(faded, Rect::new(0.0, 0.0, 112.0, 32.0)).unwrap();
     record(&tree, faded, vec![marker(), alpha_ramp(112.0, 32.0)]);
@@ -299,7 +358,10 @@ fn a_title_in_a_clipped_viewport_is_faded_as_a_ramp_and_looks_the_same() {
     let visible = ramped.chunks(4).filter(|pixel| pixel[3] > 8).count();
     assert!(visible > 100, "the title is drawn at all ({visible} pixels)");
     let (largest, beyond) = differences(&ramped, &grouped, 2);
-    assert!(beyond == 0, "{beyond} channels differ by more than 2 (largest {largest})");
+    assert!(
+        beyond == 0,
+        "{beyond} channels differ by more than 2 (largest {largest})"
+    );
     assert!(
         ramped_submitted < grouped_submitted && ramped_submitted <= 2,
         "the clip kept it from being a ramp: {ramped_submitted} command buffers against {grouped_submitted}"

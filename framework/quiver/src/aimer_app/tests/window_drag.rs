@@ -11,8 +11,8 @@
 
 use super::*;
 
-use aimer_input::button::Button;
 use aimer_clipboard::macos_windowing::MacosWindowing;
+use aimer_input::button::Button;
 use winit::event::{ElementState, MouseButton};
 
 /// The strip, in logical points from the top of the window.
@@ -25,11 +25,7 @@ fn headless_with_band(band: Option<f64>) -> HeadlessAimerApp<impl Widget + 'stat
                 .children(vec![
                     Button::new()
                         .on_press(|| {})
-                        .child(
-                            SizedBox::new()
-                                .width(Dimension::Px(60.0))
-                                .height(Dimension::Px(40.0)),
-                        )
+                        .child(SizedBox::new().width(Dimension::Px(60.0)).height(Dimension::Px(40.0)))
                         .boxed(),
                     SizedBox::new()
                         .width(Dimension::Px(300.0))
@@ -57,12 +53,7 @@ fn headless_with_band(band: Option<f64>) -> HeadlessAimerApp<impl Widget + 'stat
     app
 }
 
-fn press_at(
-    app: &mut HeadlessAimerApp<impl Widget + 'static>,
-    x: f64,
-    y: f64,
-    button: MouseButton,
-) {
+fn press_at(app: &mut HeadlessAimerApp<impl Widget + 'static>, x: f64, y: f64, button: MouseButton) {
     app.send_window_event(WindowEvent::CursorMoved {
         device_id: DeviceId::dummy(),
         position: PhysicalPosition::new(x, y),
@@ -95,9 +86,7 @@ fn move_to(app: &mut HeadlessAimerApp<impl Widget + 'static>, x: f64, y: f64) {
 
 #[test]
 fn a_press_nobody_claimed_drags_the_window() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = headless_with_band(Some(BAND));
 
     press_at(&mut app, 250.0, 20.0, MouseButton::Left);
@@ -108,9 +97,7 @@ fn a_press_nobody_claimed_drags_the_window() {
 
 #[test]
 fn a_press_on_a_button_in_the_strip_is_the_buttons() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = headless_with_band(Some(BAND));
 
     press_at(&mut app, 30.0, 20.0, MouseButton::Left);
@@ -120,9 +107,7 @@ fn a_press_on_a_button_in_the_strip_is_the_buttons() {
 
 #[test]
 fn a_press_below_the_strip_never_drags() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = headless_with_band(Some(BAND));
 
     press_at(&mut app, 250.0, 250.0, MouseButton::Left);
@@ -132,9 +117,7 @@ fn a_press_below_the_strip_never_drags() {
 
 #[test]
 fn only_the_primary_button_drags() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = headless_with_band(Some(BAND));
 
     press_at(&mut app, 250.0, 20.0, MouseButton::Right);
@@ -144,9 +127,7 @@ fn only_the_primary_button_drags() {
 
 #[test]
 fn a_window_the_framework_does_not_drag_is_left_alone() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = headless_with_band(None);
 
     press_at(&mut app, 250.0, 20.0, MouseButton::Left);
@@ -156,9 +137,7 @@ fn a_window_the_framework_does_not_drag_is_left_alone() {
 
 #[test]
 fn the_edge_of_the_strip_is_outside_it() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = headless_with_band(Some(BAND));
 
     press_at(&mut app, 250.0, BAND, MouseButton::Left);
@@ -168,9 +147,7 @@ fn the_edge_of_the_strip_is_outside_it() {
 
 #[test]
 fn releasing_the_button_ends_the_drag() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = headless_with_band(Some(BAND));
 
     press_at(&mut app, 250.0, 20.0, MouseButton::Left);
@@ -182,9 +159,7 @@ fn releasing_the_button_ends_the_drag() {
 
 #[test]
 fn a_drag_whose_release_was_never_seen_does_not_outlive_the_button() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = headless_with_band(Some(BAND));
 
     press_at(&mut app, 250.0, 20.0, MouseButton::Left);
@@ -198,9 +173,7 @@ fn a_drag_whose_release_was_never_seen_does_not_outlive_the_button() {
 
 #[test]
 fn a_drag_carries_on_while_the_pointer_passes_over_an_element() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = headless_with_band(Some(BAND));
 
     press_at(&mut app, 250.0, 20.0, MouseButton::Left);
@@ -214,9 +187,7 @@ fn a_drag_carries_on_while_the_pointer_passes_over_an_element() {
 
 #[test]
 fn a_press_on_a_text_field_in_the_strip_is_the_fields() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     // A field takes focus on a press and consumes nothing, so the window must
     // not treat the press as left over.
     let mut app = AimerApp::start_headless_with(
@@ -244,19 +215,13 @@ fn a_press_on_a_text_field_in_the_strip_is_the_fields() {
 
 #[test]
 fn a_press_on_a_focusable_region_in_the_strip_is_the_regions() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     // A focusable region takes a press for focus and consumes nothing: the
     // press is still the region's, not a press on the window behind it.
     let mut app = AimerApp::start_headless_with(
         Column::new().children([
             aimer_widget::Focusable::new()
-                .child(
-                    SizedBox::new()
-                        .width(Dimension::Px(400.0))
-                        .height(Dimension::Px(40.0)),
-                )
+                .child(SizedBox::new().width(Dimension::Px(400.0)).height(Dimension::Px(40.0)))
                 .boxed(),
             SizedBox::new()
                 .width(Dimension::Px(400.0))
@@ -280,9 +245,7 @@ fn a_press_on_a_focusable_region_in_the_strip_is_the_regions() {
 
 #[test]
 fn a_subpixel_move_during_window_drag_is_not_dropped_by_the_hover_deadzone() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = headless_with_band(Some(BAND));
 
     // When moving the window to track the pointer, consecutive events during a
@@ -299,9 +262,7 @@ fn a_subpixel_move_during_window_drag_is_not_dropped_by_the_hover_deadzone() {
 
 #[test]
 fn a_stale_drag_ends_even_on_a_subpixel_move() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = headless_with_band(Some(BAND));
 
     press_at(&mut app, 250.0, 20.0, MouseButton::Left);

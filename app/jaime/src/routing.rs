@@ -7,19 +7,19 @@ pub mod profile;
 #[macro_use]
 pub mod setting;
 
-use aimer::quiver::AimerApp;
 use aimer::macros::Router;
-use aimer::router::{CrossFadeTransition, DynamicTransitions, NavigationContext,
-    NavigationTransition, Navigator, Outlet, Router, Shell, StatefulShell,
-    ViewLevelTransitions, ZoomTransition};
+use aimer::quiver::AimerApp;
+use aimer::router::{
+    CrossFadeTransition, DynamicTransitions, NavigationContext, NavigationTransition, Navigator,
+    Outlet, Router, Shell, StatefulShell, ViewLevelTransitions, ZoomTransition,
+};
 use aimer::*;
 
 use crate::routing::home::HomeWidget;
 use crate::routing::profile::ProfilePage;
 use crate::routing::setting::SettingPage;
 
-#[derive(Router)]
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Router, Clone, Debug, PartialEq)]
 pub enum AppRouting {
     #[route("/")]
     #[transition(none)]
@@ -46,8 +46,7 @@ pub enum AppRouting {
 }
 
 /// Child routes rendered inside the dashboard shell's `Outlet`.
-#[derive(Router)]
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Router, Clone, Debug, PartialEq)]
 pub enum DashRoute {
     #[route("/")]
     Overview,
@@ -67,8 +66,7 @@ impl Router for DashRoute {
 
 /// Per-branch routes for the tabbed stateful shell. Each variant is one tab
 /// that keeps its own independent navigation history.
-#[derive(Router)]
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Router, Clone, Debug, PartialEq)]
 pub enum TabRoute {
     #[route("/feed")]
     Feed,
@@ -142,13 +140,15 @@ impl Router for AppRouting {
                         .boxed()
                 })
                 .route(active)
-                .transition(DynamicTransitions::new(|navigation: &NavigationContext<'_, '_, DashRoute>| {
-                    if matches!(navigation.to, DashRoute::Reports) {
-                        ZoomTransition::new().resolve(navigation)
-                    } else {
-                        CrossFadeTransition::new().resolve(navigation)
-                    }
-                }))
+                .transition(DynamicTransitions::new(
+                    |navigation: &NavigationContext<'_, '_, DashRoute>| {
+                        if matches!(navigation.to, DashRoute::Reports) {
+                            ZoomTransition::new().resolve(navigation)
+                        } else {
+                            CrossFadeTransition::new().resolve(navigation)
+                        }
+                    },
+                ))
                 .boxed()
             }
         }
@@ -296,9 +296,12 @@ pub fn state_router_widget() -> impl Widget {
 ///
 /// ## This is not working yet, I will update it
 pub fn tab_shell_app() {
-    AimerApp::start(crate::theme::provide(StatefulShell::<TabRoute>::new(
-        vec![TabRoute::Feed, TabRoute::Notifications, TabRoute::Profile],
-        tab_frame,
-        tab_child,
-    ).transition(CrossFadeTransition::new())))
+    AimerApp::start(crate::theme::provide(
+        StatefulShell::<TabRoute>::new(
+            vec![TabRoute::Feed, TabRoute::Notifications, TabRoute::Profile],
+            tab_frame,
+            tab_child,
+        )
+        .transition(CrossFadeTransition::new()),
+    ))
 }

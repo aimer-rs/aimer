@@ -8,15 +8,13 @@ use aimer_attribute::size::ResolvedSize;
 use aimer_style::LayoutSpacing;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, Drawable, Element, ErrorWidget, EventElement, LayoutElement, Rebuildable, State,
-    StateUpdater, StateView, StatefulElement, StatelessElement, VisitorElement, Widget,
+    AnyElement, Drawable, Element, ErrorWidget, EventElement, LayoutElement, Rebuildable, State, StateUpdater,
+    StateView, StatefulElement, StatelessElement, VisitorElement, Widget,
 };
 
 use crate::flex::flex_layout::FlexLayout;
 use crate::flex::raw_flex::RawFlex;
-use crate::flex::test_support::{
-    CountingChild, dummy_build_context, replace_a_generated_subtree,
-};
+use crate::flex::test_support::{CountingChild, dummy_build_context, replace_a_generated_subtree};
 use crate::flex::{Column, FlexDirection, JustifyContent, OverflowBehavior};
 
 const GAP: f32 = 8.0;
@@ -45,9 +43,7 @@ fn y(flex: &RawFlex, ctx: &BuildContext, index: usize) -> f32 {
     let mut ordinal = 0;
     flex.visit_children(&mut |child| {
         if ordinal == index {
-            found = flex
-                .child_geometry_at(ctx, child, ordinal)
-                .map(|(rect, _)| rect.y);
+            found = flex.child_geometry_at(ctx, child, ordinal).map(|(rect, _)| rect.y);
         }
         ordinal += 1;
     });
@@ -66,12 +62,7 @@ fn only_a_vacant_element_is_absent() {
 fn erasure_and_stateless_wrappers_forward_absence() {
     let ctx = dummy_build_context(100.0, 100.0, None);
     assert!(None::<ErrorWidget>.boxed().to_element(&ctx).is_absent());
-    let stateless = StatelessElement::new(
-        absent(&ctx),
-        |ctx| None::<ErrorWidget>.to_element(ctx),
-        None,
-        "Empty",
-    );
+    let stateless = StatelessElement::new(absent(&ctx), |ctx| None::<ErrorWidget>.to_element(ctx), None, "Empty");
     assert!(stateless.boxed().is_absent());
 }
 
@@ -92,12 +83,7 @@ fn leading_and_trailing_absent_children_leave_no_gap() {
     let ctx = dummy_build_context(100.0, 100.0, None);
     let column = flex(
         FlexDirection::Column,
-        vec![
-            absent(&ctx),
-            present(10.0, 10.0),
-            present(10.0, 20.0),
-            absent(&ctx),
-        ],
+        vec![absent(&ctx), present(10.0, 10.0), present(10.0, 20.0), absent(&ctx)],
     );
 
     assert_eq!(column.computed_size(&ctx).height, 38.0);
@@ -163,10 +149,7 @@ fn a_flex_child_takes_the_space_an_absent_sibling_gave_up() {
     let expanded = crate::flex::flex_child::Expanded::new()
         .child(ErrorWidget::new("rest"))
         .to_element(&ctx);
-    let column = flex(
-        FlexDirection::Column,
-        vec![present(10.0, 10.0), absent(&ctx), expanded],
-    );
+    let column = flex(FlexDirection::Column, vec![present(10.0, 10.0), absent(&ctx), expanded]);
 
     assert_eq!(column.computed_size(&ctx).height, 100.0);
     assert_eq!(y(&column, &ctx, 2), 18.0);
@@ -208,10 +191,7 @@ fn toggled_column(state: &Rc<Cell<bool>>) -> RawFlex {
         FlexDirection::Column,
         vec![
             present(10.0, 10.0),
-            Toggle {
-                absent: state.clone(),
-            }
-            .boxed(),
+            Toggle { absent: state.clone() }.boxed(),
             present(10.0, 10.0),
         ],
     )
@@ -363,9 +343,7 @@ fn lazy_column(len: u32, hidden: fn(u32) -> bool) -> impl Widget {
     Column::new()
         .list(0..len)
         .gaps(gaps())
-        .builder(move |index: &u32| {
-            (!hidden(*index)).then(|| aimer_container::SizedBox::new().height(10.0))
-        })
+        .builder(move |index: &u32| (!hidden(*index)).then(|| aimer_container::SizedBox::new().height(10.0)))
 }
 
 #[test]
@@ -380,9 +358,7 @@ fn a_lazy_list_of_only_hidden_rows_is_empty() {
 #[test]
 fn a_justified_column_culls_by_the_positions_it_paints_at() {
     let drawn: Vec<Rc<Cell<usize>>> = (0..4).map(|_| Rc::new(Cell::new(0))).collect();
-    let child = |index: usize| {
-        CountingChild::boxed_new(10.0, 10.0, &Rc::new(Cell::new(0)), &drawn[index])
-    };
+    let child = |index: usize| CountingChild::boxed_new(10.0, 10.0, &Rc::new(Cell::new(0)), &drawn[index]);
     // Only the bottom of the column is on screen.
     let ctx = dummy_build_context(100.0, 100.0, Some((0.0, 85.0, 100.0, 15.0)));
     let mut column = flex(

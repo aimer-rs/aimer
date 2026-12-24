@@ -3,9 +3,7 @@ use std::rc::Rc;
 
 use aimer_animation::AnimationController;
 use aimer_rubick::ShareRef;
-use aimer_style::{
-    FontFamily, FontStyle, FontWeight, TextDecoration, TextShadow, TextStyle, TextTransform,
-};
+use aimer_style::{FontFamily, FontStyle, FontWeight, TextDecoration, TextShadow, TextStyle, TextTransform};
 use aimer_widget::base::Color;
 use unicode_linebreak::linebreaks;
 use unicode_segmentation::UnicodeSegmentation;
@@ -77,7 +75,6 @@ impl InlineBox {
             baseline: finite(self.baseline).min(height),
         }
     }
-
 }
 
 /// Optional run-level overrides for a [`TextSpan`].
@@ -377,7 +374,11 @@ impl Emphasis {
 
     /// A mark of `color`, on the pulse of `controller`.
     pub fn new(color: Color, controller: AnimationController) -> Self {
-        Self { color, controller, scale: Self::SCALE }
+        Self {
+            color,
+            controller,
+            scale: Self::SCALE,
+        }
     }
 
     /// Sets how large the mark begins: `1.0` does not grow. A value that is not
@@ -390,7 +391,9 @@ impl Emphasis {
 
 impl std::fmt::Debug for Emphasis {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Emphasis").field("color", &self.color).finish_non_exhaustive()
+        f.debug_struct("Emphasis")
+            .field("color", &self.color)
+            .finish_non_exhaustive()
     }
 }
 
@@ -484,12 +487,7 @@ impl TextSpan {
     }
 
     fn resolved_span_count(&self) -> usize {
-        usize::from(!self.text.is_empty())
-            + self
-                .children
-                .iter()
-                .map(Self::resolved_span_count)
-                .sum::<usize>()
+        usize::from(!self.text.is_empty()) + self.children.iter().map(Self::resolved_span_count).sum::<usize>()
     }
 
     fn flatten_into(
@@ -615,11 +613,7 @@ pub(crate) struct SpanLayoutFragment {
     pub width: f32,
 }
 
-fn transform_grapheme(
-    grapheme: &str,
-    transform: TextTransform,
-    capitalize_next: &mut bool,
-) -> String {
+fn transform_grapheme(grapheme: &str, transform: TextTransform, capitalize_next: &mut bool) -> String {
     match transform {
         TextTransform::None => grapheme.to_owned(),
         TextTransform::Uppercase => grapheme.chars().flat_map(char::to_uppercase).collect(),
@@ -695,11 +689,7 @@ pub(crate) fn adjusted_grapheme_advance(
     (measure(grapheme, style) + spacing).max(0.0)
 }
 
-pub(crate) fn adjusted_width(
-    text: &str,
-    style: &TextStyle,
-    measure: &mut dyn FnMut(&str, &TextStyle) -> f32,
-) -> f32 {
+pub(crate) fn adjusted_width(text: &str, style: &TextStyle, measure: &mut dyn FnMut(&str, &TextStyle) -> f32) -> f32 {
     let letter_spacing = if style.letter_spacing.is_finite() {
         style.letter_spacing
     } else {
@@ -718,13 +708,9 @@ pub(crate) fn adjusted_width(
     graphemes
         .iter()
         .enumerate()
-        .map(|(index, grapheme)| {
-            adjusted_grapheme_advance(grapheme, style, index, graphemes.len(), measure)
-        })
+        .map(|(index, grapheme)| adjusted_grapheme_advance(grapheme, style, index, graphemes.len(), measure))
         .sum::<f32>()
 }
-
-
 
 /// The width of `text` set in span `span_index`: the box's own width when the
 /// span is a reserved box, whose text is not drawn, and the measured width of the
@@ -763,13 +749,8 @@ pub(crate) fn layout_resolved_spans_with_indent(
         rendered_source_ranges: Vec<Range<usize>>,
     }
 
-    let plain_text = spans
-        .iter()
-        .map(|span| span.text.as_ref())
-        .collect::<String>();
-    let break_offsets = linebreaks(&plain_text)
-        .map(|(offset, _)| offset)
-        .collect::<Vec<_>>();
+    let plain_text = spans.iter().map(|span| span.text.as_ref()).collect::<String>();
+    let break_offsets = linebreaks(&plain_text).map(|(offset, _)| offset).collect::<Vec<_>>();
     let mut fragments = Vec::new();
     let mut line_breaks = Vec::new();
     let mut line = 0;
@@ -845,17 +826,14 @@ pub(crate) fn layout_resolved_spans_with_indent(
             verified_width = Some(
                 line_runs
                     .iter()
-                    .map(|(span_index, text)| {
-                        span_width(spans, *span_index, text, measure)
-                    })
+                    .map(|(span_index, text)| span_width(spans, *span_index, text, measure))
                     .sum::<f32>(),
             );
         }
 
         if max_width > 0.0
             && *line_has_content
-            && (*x + unit_width > max_width
-                || verified_width.is_some_and(|width| width > max_width))
+            && (*x + unit_width > max_width || verified_width.is_some_and(|width| width > max_width))
         {
             *line += 1;
             *x = 0.0;
@@ -912,11 +890,7 @@ pub(crate) fn layout_resolved_spans_with_indent(
             };
             candidate.width = span_width(spans, candidate.span_index, &candidate.text, measure);
 
-            if !same_span
-                && max_width > 0.0
-                && *line_has_content
-                && *x + candidate.width > max_width
-            {
+            if !same_span && max_width > 0.0 && *line_has_content && *x + candidate.width > max_width {
                 *line += 1;
                 *x = 0.0;
                 *line_has_content = false;
@@ -924,17 +898,13 @@ pub(crate) fn layout_resolved_spans_with_indent(
                 candidate.x = 0.0;
             }
 
-            if max_width > 0.0
-                && candidate.text != grapheme.text
-                && *x + candidate.width > max_width
-            {
+            if max_width > 0.0 && candidate.text != grapheme.text && *x + candidate.width > max_width {
                 let split_at = candidate.text.len() - grapheme.text.len();
                 candidate.text.truncate(split_at);
-                candidate.rendered_source_ranges.truncate(
-                    candidate.rendered_source_ranges.len() - grapheme.rendered_source_ranges.len(),
-                );
-                candidate.source_range =
-                    source_range_from_rendered(&candidate.rendered_source_ranges);
+                candidate
+                    .rendered_source_ranges
+                    .truncate(candidate.rendered_source_ranges.len() - grapheme.rendered_source_ranges.len());
+                candidate.source_range = source_range_from_rendered(&candidate.rendered_source_ranges);
                 candidate.width = span_width(spans, candidate.span_index, &candidate.text, measure);
                 fragments.push(candidate);
                 *line += 1;
@@ -975,20 +945,33 @@ pub(crate) fn layout_resolved_spans_with_indent(
                          measure: &mut dyn FnMut(&str, &TextStyle) -> f32| {
                 place_unit(unit, fragments, line, x, line_has_content, measure);
             };
-            flush(&mut unit, &mut fragments, &mut line, &mut x, &mut line_has_content, &mut measure);
+            flush(
+                &mut unit,
+                &mut fragments,
+                &mut line,
+                &mut x,
+                &mut line_has_content,
+                &mut measure,
+            );
             unit.push(PendingGrapheme {
                 span_index,
                 rendered_source_ranges: Vec::new(),
                 text: String::new(),
                 source_range: span_start..span_start + span.text.len(),
             });
-            flush(&mut unit, &mut fragments, &mut line, &mut x, &mut line_has_content, &mut measure);
+            flush(
+                &mut unit,
+                &mut fragments,
+                &mut line,
+                &mut x,
+                &mut line_has_content,
+                &mut measure,
+            );
             span_start += span.text.len();
             continue;
         }
         for (grapheme_start, grapheme) in span.text.grapheme_indices(true) {
-            let source_range =
-                span_start + grapheme_start..span_start + grapheme_start + grapheme.len();
+            let source_range = span_start + grapheme_start..span_start + grapheme_start + grapheme.len();
             if grapheme == "\n" || grapheme == "\r\n" {
                 place_unit(
                     &mut unit,
@@ -1010,8 +993,7 @@ pub(crate) fn layout_resolved_spans_with_indent(
             }
 
             let is_break = break_offsets.binary_search(&source_range.end).is_ok();
-            let transformed =
-                transform_grapheme(grapheme, span.style.text_transform, &mut capitalize_next);
+            let transformed = transform_grapheme(grapheme, span.style.text_transform, &mut capitalize_next);
             let rendered_source_ranges = if span.style.text_transform == TextTransform::None {
                 Vec::new()
             } else {
@@ -1052,9 +1034,7 @@ pub(crate) fn layout_resolved_spans_with_indent(
             && previous.line == fragment.line
         {
             previous.text.push_str(&fragment.text);
-            previous
-                .rendered_source_ranges
-                .extend(fragment.rendered_source_ranges);
+            previous.rendered_source_ranges.extend(fragment.rendered_source_ranges);
             if let Some(source_range) = fragment.source_range.as_ref() {
                 extend_source_range(&mut previous.source_range, source_range);
             }
@@ -1068,11 +1048,7 @@ pub(crate) fn layout_resolved_spans_with_indent(
     for fragment in &mut merged {
         if fragment.line != measured_line {
             measured_line = fragment.line;
-            measured_x = if measured_line == 0 {
-                first_line_indent
-            } else {
-                0.0
-            };
+            measured_x = if measured_line == 0 { first_line_indent } else { 0.0 };
         }
         fragment.x = measured_x;
         fragment.width = span_width(spans, fragment.span_index, &fragment.text, &mut measure);
@@ -1098,11 +1074,7 @@ pub(crate) fn ellipsize_first_line(
 
     layout.fragments.retain(|fragment| fragment.line == 0);
     layout.line_breaks.clear();
-    let span_index = layout
-        .fragments
-        .last()
-        .map(|fragment| fragment.span_index)
-        .unwrap_or(0);
+    let span_index = layout.fragments.last().map(|fragment| fragment.span_index).unwrap_or(0);
     // The ellipsis is appended to the text of the last fragment, and a box has no
     // text to take it: a box that ends the line is dropped.
     while layout
@@ -1116,19 +1088,13 @@ pub(crate) fn ellipsize_first_line(
         let too_wide = layout.fragments.last().is_some_and(|fragment| {
             let mut text = fragment.text.clone();
             text.push('…');
-            fragment.x + adjusted_width(&text, &spans[fragment.span_index].style, &mut measure)
-                > max_width
+            fragment.x + adjusted_width(&text, &spans[fragment.span_index].style, &mut measure) > max_width
         });
         if !too_wide {
             break;
         }
         let last = layout.fragments.last_mut().expect("a fragment exists");
-        if let Some(start) = last
-            .text
-            .grapheme_indices(true)
-            .next_back()
-            .map(|(start, _)| start)
-        {
+        if let Some(start) = last.text.grapheme_indices(true).next_back().map(|(start, _)| start) {
             last.text.truncate(start);
             if last.rendered_source_ranges.is_empty() {
                 if let Some(source_range) = last.source_range.as_mut() {
@@ -1170,14 +1136,12 @@ pub(crate) fn ellipsize_first_line(
 mod tests {
     #[test]
     fn a_child_span_inherits_the_emphasis_of_the_span_that_contains_it() {
-        let controller = AnimationController::new(
-            std::time::Duration::from_millis(900),
-            aimer_animation::curves::LINEAR,
-        );
+        let controller =
+            AnimationController::new(std::time::Duration::from_millis(900), aimer_animation::curves::LINEAR);
         let emphasis = Emphasis::new(Color::Hex(0x3366FF), controller);
-        let span = TextSpan::root([TextSpan::new("outer ").emphasis(emphasis.clone()).children([
-            TextSpan::new("inner"),
-        ])])
+        let span = TextSpan::root([TextSpan::new("outer ")
+            .emphasis(emphasis.clone())
+            .children([TextSpan::new("inner")])])
         .emphasis(emphasis);
 
         let resolved = span.flatten(&TextStyle::new());
@@ -1198,8 +1162,7 @@ mod tests {
     #[test]
     fn plain_source_keeps_share_ref_backing() {
         let source = ShareRef::from_static("shared plain span text");
-        let span =
-            ResolvedTextSpan::plain_source(TextSource::from(source.clone()), TextStyle::default());
+        let span = ResolvedTextSpan::plain_source(TextSource::from(source.clone()), TextStyle::default());
         let TextSource::ShareRef(span_source) = span.text else {
             panic!("plain resolved span should retain its shared source")
         };
@@ -1233,11 +1196,7 @@ mod tests {
     #[test]
     fn nested_spans_inherit_and_override_parent_style() {
         let root = TextSpan::new("prefix ")
-            .style(
-                SpanStyle::new()
-                    .font_weight(FontWeight::Bold)
-                    .color(Color::RED),
-            )
+            .style(SpanStyle::new().font_weight(FontWeight::Bold).color(Color::RED))
             .children([
                 TextSpan::new("inherited"),
                 TextSpan::new(" overridden").style(SpanStyle::new().color(Color::BLUE)),
@@ -1248,10 +1207,7 @@ mod tests {
         assert_eq!(flattened.len(), 3);
         assert_eq!(&*flattened[1].text, "inherited");
         assert_eq!(flattened[1].style.font_size, 18);
-        assert_eq!(
-            flattened[1].style.font_weight.numeric(),
-            FontWeight::Bold.numeric()
-        );
+        assert_eq!(flattened[1].style.font_weight.numeric(), FontWeight::Bold.numeric());
         assert_eq!(flattened[1].style.color, Color::RED);
         assert_eq!(flattened[2].style.color, Color::BLUE);
     }
@@ -1319,8 +1275,7 @@ mod tests {
             TextStyle::new().text_transform(TextTransform::Uppercase),
         )];
 
-        let layout =
-            layout_resolved_spans(&spans, 0.0, |text, _| text.graphemes(true).count() as f32);
+        let layout = layout_resolved_spans(&spans, 0.0, |text, _| text.graphemes(true).count() as f32);
 
         assert_eq!(layout.fragments[0].text, "SS");
         assert_eq!(layout.fragments[0].rendered_source_ranges, vec![0..2, 0..2]);
@@ -1425,8 +1380,7 @@ mod tests {
             TextStyle::new().letter_spacing(1.0),
         )];
 
-        let layout =
-            layout_resolved_spans(&spans, 5.0, |text, _| text.graphemes(true).count() as f32);
+        let layout = layout_resolved_spans(&spans, 5.0, |text, _| text.graphemes(true).count() as f32);
 
         assert_eq!(layout.line_count, 2);
         assert_eq!(layout.fragments[0].text, "ab ");
@@ -1441,22 +1395,16 @@ mod tests {
             TextStyle::new().letter_spacing(1.0).word_spacing(2.0),
         )];
 
-        let layout =
-            layout_resolved_spans(&spans, 0.0, |text, _| text.graphemes(true).count() as f32);
+        let layout = layout_resolved_spans(&spans, 0.0, |text, _| text.graphemes(true).count() as f32);
 
         assert_eq!(layout.fragments[0].width, 7.0);
     }
 
     #[test]
     fn first_line_indent_changes_only_the_first_line_origin() {
-        let spans = vec![ResolvedTextSpan::plain(
-            Rc::from("one two"),
-            TextStyle::default(),
-        )];
+        let spans = vec![ResolvedTextSpan::plain(Rc::from("one two"), TextStyle::default())];
 
-        let layout = layout_resolved_spans_with_indent(&spans, 5.0, 2.0, |text, _| {
-            text.graphemes(true).count() as f32
-        });
+        let layout = layout_resolved_spans_with_indent(&spans, 5.0, 2.0, |text, _| text.graphemes(true).count() as f32);
 
         assert_eq!(layout.fragments[0].x, 2.0);
         assert!(layout.fragments.iter().any(|fragment| fragment.line > 0));
@@ -1471,14 +1419,10 @@ mod tests {
 
     #[test]
     fn negative_first_line_indent_is_a_hanging_indent() {
-        let spans = vec![ResolvedTextSpan::plain(
-            Rc::from("one two three"),
-            TextStyle::default(),
-        )];
+        let spans = vec![ResolvedTextSpan::plain(Rc::from("one two three"), TextStyle::default())];
 
-        let layout = layout_resolved_spans_with_indent(&spans, 5.0, -2.0, |text, _| {
-            text.graphemes(true).count() as f32
-        });
+        let layout =
+            layout_resolved_spans_with_indent(&spans, 5.0, -2.0, |text, _| text.graphemes(true).count() as f32);
 
         assert_eq!(layout.fragments[0].x, -2.0);
         assert!(layout.fragments.iter().any(|fragment| fragment.line > 0));
@@ -1511,11 +1455,7 @@ mod tests {
     #[test]
     fn flatten_reserves_exactly_the_number_of_resolved_spans() {
         let root = TextSpan::root([
-            TextSpan::new("").children([
-                TextSpan::new("one"),
-                TextSpan::new("two"),
-                TextSpan::new("three"),
-            ]),
+            TextSpan::new("").children([TextSpan::new("one"), TextSpan::new("two"), TextSpan::new("three")]),
             TextSpan::new("four"),
             TextSpan::new("five"),
         ]);
@@ -1533,8 +1473,7 @@ mod tests {
             ResolvedTextSpan::plain(Rc::from("👩‍💻b"), TextStyle::default()),
         ];
 
-        let layout =
-            layout_resolved_spans(&spans, 2.0, |text, _| text.graphemes(true).count() as f32);
+        let layout = layout_resolved_spans(&spans, 2.0, |text, _| text.graphemes(true).count() as f32);
 
         assert_eq!(layout.fragments.len(), 2);
         assert_eq!(layout.fragments[0].text, "aé");
@@ -1545,10 +1484,7 @@ mod tests {
 
     #[test]
     fn source_ranges_include_explicit_newlines_between_visible_fragments() {
-        let spans = vec![ResolvedTextSpan::plain(
-            Rc::from("first\nsecond"),
-            TextStyle::default(),
-        )];
+        let spans = vec![ResolvedTextSpan::plain(Rc::from("first\nsecond"), TextStyle::default())];
 
         let layout = layout_resolved_spans(&spans, 0.0, |text, _| text.len() as f32);
 
@@ -1578,10 +1514,7 @@ mod tests {
 
     #[test]
     fn wrapping_prefers_word_boundaries() {
-        let spans = vec![ResolvedTextSpan::plain(
-            Rc::from("hello world"),
-            TextStyle::default(),
-        )];
+        let spans = vec![ResolvedTextSpan::plain(Rc::from("hello world"), TextStyle::default())];
 
         let layout = layout_resolved_spans(&spans, 8.0, |text, _| text.chars().count() as f32);
 
@@ -1594,10 +1527,7 @@ mod tests {
 
     #[test]
     fn an_overlong_word_falls_back_to_grapheme_wrapping() {
-        let spans = vec![ResolvedTextSpan::plain(
-            Rc::from("abcdefgh"),
-            TextStyle::default(),
-        )];
+        let spans = vec![ResolvedTextSpan::plain(Rc::from("abcdefgh"), TextStyle::default())];
 
         let layout = layout_resolved_spans(&spans, 3.0, |text, _| text.chars().count() as f32);
 
@@ -1651,10 +1581,7 @@ mod tests {
 
     #[test]
     fn wrapping_uses_the_shaped_width_of_complete_runs() {
-        let spans = vec![ResolvedTextSpan::plain(
-            Rc::from("AV"),
-            TextStyle::default(),
-        )];
+        let spans = vec![ResolvedTextSpan::plain(Rc::from("AV"), TextStyle::default())];
 
         let layout = layout_resolved_spans(&spans, 10.0, |text, _| match text {
             "AV" => 10.0,
@@ -1669,10 +1596,7 @@ mod tests {
 
     #[test]
     fn wrapping_accounts_for_reshaping_adjacent_words() {
-        let spans = vec![ResolvedTextSpan::plain(
-            Rc::from("one two"),
-            TextStyle::default(),
-        )];
+        let spans = vec![ResolvedTextSpan::plain(Rc::from("one two"), TextStyle::default())];
 
         let layout = layout_resolved_spans(&spans, 7.0, |text, _| match text {
             "one " => 4.0,
@@ -1716,12 +1640,9 @@ mod tests {
     fn ellipsis_keeps_one_line_and_fits_the_available_width() {
         let style = TextStyle::new().font_size(10);
         let spans = vec![ResolvedTextSpan::plain(Rc::from("abcdef"), style)];
-        let mut layout =
-            layout_resolved_spans(&spans, 20.0, |text, _| text.chars().count() as f32 * 5.0);
+        let mut layout = layout_resolved_spans(&spans, 20.0, |text, _| text.chars().count() as f32 * 5.0);
 
-        ellipsize_first_line(&mut layout, &spans, 20.0, |text, _| {
-            text.chars().count() as f32 * 5.0
-        });
+        ellipsize_first_line(&mut layout, &spans, 20.0, |text, _| text.chars().count() as f32 * 5.0);
 
         assert_eq!(layout.line_count, 1);
         assert_eq!(
@@ -1732,14 +1653,7 @@ mod tests {
                 .collect::<String>(),
             "abc…"
         );
-        assert!(
-            layout
-                .fragments
-                .iter()
-                .map(|fragment| fragment.width)
-                .sum::<f32>()
-                <= 20.0
-        );
+        assert!(layout.fragments.iter().map(|fragment| fragment.width).sum::<f32>() <= 20.0);
     }
 
     fn boxed(text: &str, width: f32, height: f32) -> ResolvedTextSpan {
@@ -1764,7 +1678,11 @@ mod tests {
             .map(|fragment| (fragment.text.as_str(), fragment.x, fragment.width))
             .collect();
         assert_eq!(placed, [("ab", 0.0, 2.0), ("", 2.0, 5.0), ("cd", 7.0, 2.0)]);
-        assert_eq!(layout.fragments[1].source_range, Some(2..5), "the box keeps its source range");
+        assert_eq!(
+            layout.fragments[1].source_range,
+            Some(2..5),
+            "the box keeps its source range"
+        );
         assert_eq!(layout.fragments[2].source_range, Some(5..7));
     }
 
@@ -1774,7 +1692,11 @@ mod tests {
 
         let layout = layout_resolved_spans(&spans, 6.0, |text, _| text.graphemes(true).count() as f32);
 
-        let lines: Vec<_> = layout.fragments.iter().map(|fragment| (fragment.line, fragment.x)).collect();
+        let lines: Vec<_> = layout
+            .fragments
+            .iter()
+            .map(|fragment| (fragment.line, fragment.x))
+            .collect();
         assert_eq!(lines, [(0, 0.0), (1, 0.0), (2, 0.0)], "2 + 5 > 6, then 5 + 2 > 6");
         assert_eq!(layout.fragments[1].width, 5.0, "the box was not cut");
     }
@@ -1786,7 +1708,14 @@ mod tests {
         let layout = layout_resolved_spans(&spans, 3.0, |text, _| text.graphemes(true).count() as f32);
 
         assert_eq!(layout.fragments.len(), 3);
-        assert_eq!((layout.fragments[1].line, layout.fragments[1].x, layout.fragments[1].width), (1, 0.0, 5.0));
+        assert_eq!(
+            (
+                layout.fragments[1].line,
+                layout.fragments[1].x,
+                layout.fragments[1].width
+            ),
+            (1, 0.0, 5.0)
+        );
         assert_eq!(layout.fragments[2].line, 2);
     }
 
@@ -1836,7 +1765,10 @@ mod tests {
         ellipsize_first_line(&mut layout, &spans, 8.0, |text, _| text.graphemes(true).count() as f32);
 
         assert_eq!(layout.line_count, 1);
-        assert!(layout.fragments.iter().all(|fragment| fragment.span_index != 1), "the box is gone");
+        assert!(
+            layout.fragments.iter().all(|fragment| fragment.span_index != 1),
+            "the box is gone"
+        );
         assert_eq!(layout.fragments.last().unwrap().text, "abcd…");
     }
 

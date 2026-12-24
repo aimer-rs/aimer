@@ -2,28 +2,43 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
 
+use aimer_cupid::svg::SvgPathCommand;
 use aimer_lucide::Icons;
 use aimer_svg::SvgDocument;
-use aimer_cupid::svg::SvgPathCommand;
 
 fn coordinates(command: &SvgPathCommand) -> [f32; 6] {
     match *command {
         SvgPathCommand::MoveTo { x, y } | SvgPathCommand::LineTo { x, y } => [x, y, 0.0, 0.0, 0.0, 0.0],
-        SvgPathCommand::QuadraticTo { control_x, control_y, x, y } => [control_x, control_y, x, y, 0.0, 0.0],
-        SvgPathCommand::CubicTo { control1_x, control1_y, control2_x, control2_y, x, y } =>
-            [control1_x, control1_y, control2_x, control2_y, x, y],
+        SvgPathCommand::QuadraticTo {
+            control_x,
+            control_y,
+            x,
+            y,
+        } => [control_x, control_y, x, y, 0.0, 0.0],
+        SvgPathCommand::CubicTo {
+            control1_x,
+            control1_y,
+            control2_x,
+            control2_y,
+            x,
+            y,
+        } => [control1_x, control1_y, control2_x, control2_y, x, y],
         SvgPathCommand::Close => [0.0; 6],
     }
 }
 
 #[test]
 fn catalog_covers_every_source_icon_once_and_shares_documents() {
-    let sources = std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("icons")).unwrap()
+    let sources = std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("icons"))
+        .unwrap()
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.extension().is_some_and(|extension| extension == "svg"))
         .map(|path| path.file_stem().unwrap().to_str().unwrap().to_owned())
         .collect::<BTreeSet<_>>();
-    let names = Icons::ALL.iter().map(|(name, _)| (*name).to_owned()).collect::<BTreeSet<_>>();
+    let names = Icons::ALL
+        .iter()
+        .map(|(name, _)| (*name).to_owned())
+        .collect::<BTreeSet<_>>();
     assert_eq!(names, sources);
     assert_eq!(Icons::ALL.len(), names.len());
     assert!(Icons::ALL.windows(2).all(|pair| pair[0].0 < pair[1].0));
@@ -39,12 +54,20 @@ fn every_icon_matches_runtime_svg_parsing() {
         let expected = SvgDocument::from_svg(icon.source()).unwrap_or_else(|error| panic!("{name}: {error}"));
         let actual = icon.document();
         assert_eq!(actual.view_box(), expected.view_box(), "{name}");
-        assert_eq!(actual.preserve_aspect_ratio(), expected.preserve_aspect_ratio(), "{name}");
+        assert_eq!(
+            actual.preserve_aspect_ratio(),
+            expected.preserve_aspect_ratio(),
+            "{name}"
+        );
         assert_eq!(actual.fit_policy(), expected.fit_policy(), "{name}");
         assert_eq!(actual.resources(), expected.resources(), "{name}");
         assert_eq!(actual.diagnostics(), expected.diagnostics(), "{name}");
         assert_eq!(actual.scene().viewport, expected.scene().viewport, "{name}");
-        assert_eq!(actual.scene().geometries.len(), expected.scene().geometries.len(), "{name}");
+        assert_eq!(
+            actual.scene().geometries.len(),
+            expected.scene().geometries.len(),
+            "{name}"
+        );
         for (actual, expected) in actual.scene().geometries.iter().zip(expected.scene().geometries.iter()) {
             assert_eq!(actual.commands.len(), expected.commands.len(), "{name}");
             for (left, right) in actual.commands.iter().zip(expected.commands.iter()) {

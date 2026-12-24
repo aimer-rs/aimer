@@ -10,9 +10,7 @@ async fn published(button: Button<aimer_widget::AnyWidget>) -> (AnyElement, aime
     let ctx = button_context();
     let root = button.to_element(&ctx);
     root.update(&ctx);
-    let snapshot = collect_semantic_tree(root.as_ref(), &mut |_| None)
-        .snapshot()
-        .unwrap();
+    let snapshot = collect_semantic_tree(root.as_ref(), &mut |_| None).snapshot().unwrap();
     (root, snapshot)
 }
 
@@ -65,6 +63,10 @@ async fn a_disabled_button_is_dimmed_and_refuses_activation() {
     assert_eq!(button.role(), Role::Button);
     assert!(!button.state().enabled());
     assert!(button.actions().is_empty());
-    assert!(!perform_semantic_action(root.as_ref(), button.id(), &SemanticAction::Activate));
+    assert!(!perform_semantic_action(
+        root.as_ref(),
+        button.id(),
+        &SemanticAction::Activate
+    ));
     assert_eq!(presses.get(), 0);
 }

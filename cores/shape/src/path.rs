@@ -82,15 +82,9 @@ pub enum ShapeError {
     /// A second `Close` appeared for the same contour.
     RepeatedClose { command_index: usize },
     /// A numeric value was not finite.
-    NonFinite {
-        command_index: usize,
-        field: &'static str,
-    },
+    NonFinite { command_index: usize, field: &'static str },
     /// A finite coordinate exceeded the configured safety limit.
-    CoordinateOutOfRange {
-        command_index: usize,
-        field: &'static str,
-    },
+    CoordinateOutOfRange { command_index: usize, field: &'static str },
     /// A segment had no length and no curve control movement.
     ZeroLengthSegment { command_index: usize },
     /// The command count exceeded the configured limit.
@@ -100,10 +94,7 @@ pub enum ShapeError {
     /// A configured limit could not provide a bounded path.
     InvalidLimit(&'static str),
     /// An arc or ellipse was malformed.
-    InvalidArc {
-        command_index: usize,
-        reason: ArcError,
-    },
+    InvalidArc { command_index: usize, reason: ArcError },
     /// A flattening tolerance was invalid.
     InvalidTolerance,
 }
@@ -119,28 +110,17 @@ impl fmt::Display for ShapeError {
                 write!(f, "shape command {command_index} appears before MoveTo")
             }
             Self::CloseWithoutContour { command_index } => {
-                write!(
-                    f,
-                    "shape Close at command {command_index} has no active contour"
-                )
+                write!(f, "shape Close at command {command_index} has no active contour")
             }
             Self::RepeatedClose { command_index } => {
-                write!(
-                    f,
-                    "shape Close at command {command_index} repeats a closed contour"
-                )
+                write!(f, "shape Close at command {command_index} repeats a closed contour")
             }
-            Self::NonFinite {
-                command_index,
-                field,
-            } => write!(f, "shape command {command_index} has a non-finite {field}"),
-            Self::CoordinateOutOfRange {
-                command_index,
-                field,
-            } => write!(
-                f,
-                "shape command {command_index} exceeds the {field} coordinate limit"
-            ),
+            Self::NonFinite { command_index, field } => {
+                write!(f, "shape command {command_index} has a non-finite {field}")
+            }
+            Self::CoordinateOutOfRange { command_index, field } => {
+                write!(f, "shape command {command_index} exceeds the {field} coordinate limit")
+            }
             Self::ZeroLengthSegment { command_index } => {
                 write!(f, "shape command {command_index} is a zero-length segment")
             }
@@ -151,16 +131,10 @@ impl fmt::Display for ShapeError {
                 write!(f, "shape path exceeds the {limit}-contour limit")
             }
             Self::InvalidLimit(name) => write!(f, "shape limit {name} is invalid"),
-            Self::InvalidArc {
-                command_index,
-                reason,
-            } => write!(
-                f,
-                "shape arc at command {command_index} is invalid: {reason:?}"
-            ),
-            Self::InvalidTolerance => {
-                f.write_str("shape flattening tolerance must be finite and positive")
+            Self::InvalidArc { command_index, reason } => {
+                write!(f, "shape arc at command {command_index} is invalid: {reason:?}")
             }
+            Self::InvalidTolerance => f.write_str("shape flattening tolerance must be finite and positive"),
         }
     }
 }
@@ -230,14 +204,7 @@ impl ShapeCommand {
 
     /// Creates a cubic command.
     #[inline]
-    pub const fn cubic_to(
-        control1_x: f32,
-        control1_y: f32,
-        control2_x: f32,
-        control2_y: f32,
-        x: f32,
-        y: f32,
-    ) -> Self {
+    pub const fn cubic_to(control1_x: f32, control1_y: f32, control2_x: f32, control2_y: f32, x: f32, y: f32) -> Self {
         Self::CubicTo {
             control1_x,
             control1_y,
@@ -312,9 +279,7 @@ impl ShapePath {
     }
 
     /// Validates commands using the default safety limits.
-    pub fn try_from_commands(
-        commands: impl IntoIterator<Item = ShapeCommand>,
-    ) -> Result<Self, ShapeError> {
+    pub fn try_from_commands(commands: impl IntoIterator<Item = ShapeCommand>) -> Result<Self, ShapeError> {
         Self::try_from_commands_with_limits(commands, ShapeLimits::default())
     }
 
@@ -424,10 +389,7 @@ impl ShapePath {
                     let control1 = Point::new(control1_x, control1_y);
                     let control2 = Point::new(control2_x, control2_y);
                     let point = Point::new(x, y);
-                    if same_point(previous, point)
-                        && same_point(previous, control1)
-                        && same_point(previous, control2)
-                    {
+                    if same_point(previous, point) && same_point(previous, control1) && same_point(previous, control2) {
                         return Err(ShapeError::ZeroLengthSegment { command_index });
                     }
                     include_cubic_bounds(&mut bounds, previous, control1, control2, point);
@@ -471,14 +433,7 @@ impl ShapePath {
                             reason: ArcError::SweepTooLarge,
                         });
                     }
-                    let arc_start = arc_point(
-                        center_x,
-                        center_y,
-                        radius_x,
-                        radius_y,
-                        start_angle,
-                        rotation,
-                    );
+                    let arc_start = arc_point(center_x, center_y, radius_x, radius_y, start_angle, rotation);
                     if !previous.approx_eq(arc_start) {
                         return Err(ShapeError::InvalidArc {
                             command_index,
@@ -516,8 +471,7 @@ impl ShapePath {
                     segments += 1;
                 }
                 ShapeCommand::Close => {
-                    let contour_start =
-                        start.ok_or(ShapeError::CloseWithoutContour { command_index })?;
+                    let contour_start = start.ok_or(ShapeError::CloseWithoutContour { command_index })?;
                     if !active {
                         return Err(ShapeError::RepeatedClose { command_index });
                     }
@@ -720,8 +674,7 @@ impl ShapePath {
                     let control = Point::new(control_x, control_y);
                     let point = Point::new(x, y);
                     let count = curve_steps(
-                        previous.distance_squared(control).sqrt()
-                            + control.distance_squared(point).sqrt(),
+                        previous.distance_squared(control).sqrt() + control.distance_squared(point).sqrt(),
                         tolerance,
                         128,
                     );
@@ -765,8 +718,7 @@ impl ShapePath {
                     sweep_angle,
                     rotation,
                 } => {
-                    let count =
-                        curve_steps(sweep_angle.abs() * radius_x.max(radius_y), tolerance, 256);
+                    let count = curve_steps(sweep_angle.abs() * radius_x.max(radius_y), tolerance, 256);
                     for index in 1..=count {
                         let t = index as f32 / count as f32;
                         points.push(arc_point(
@@ -789,9 +741,7 @@ impl ShapePath {
                 }
                 ShapeCommand::Close => {
                     if let Some(contour_start) = start
-                        && points
-                            .last()
-                            .is_none_or(|last| !last.approx_eq(contour_start))
+                        && points.last().is_none_or(|last| !last.approx_eq(contour_start))
                     {
                         points.push(contour_start);
                     }
@@ -888,8 +838,7 @@ impl ShapePathBuilder {
         x: f32,
         y: f32,
     ) -> Self {
-        if let Err(error) = self.try_cubic_to(control1_x, control1_y, control2_x, control2_y, x, y)
-        {
+        if let Err(error) = self.try_cubic_to(control1_x, control1_y, control2_x, control2_y, x, y) {
             self.record_error(error);
         }
         self
@@ -922,14 +871,7 @@ impl ShapePathBuilder {
     }
 
     /// Appends a complete rotated ellipse as a closed contour.
-    pub fn ellipse(
-        mut self,
-        center_x: f32,
-        center_y: f32,
-        radius_x: f32,
-        radius_y: f32,
-        rotation: f32,
-    ) -> Self {
+    pub fn ellipse(mut self, center_x: f32, center_y: f32, radius_x: f32, radius_y: f32, rotation: f32) -> Self {
         let result = self.try_ellipse(center_x, center_y, radius_x, radius_y, rotation);
         if let Err(error) = result {
             self.record_error(error);
@@ -952,9 +894,7 @@ impl ShapePathBuilder {
         }
         let index = self.commands.len();
         if self.current.is_some() && !self.contour_has_segment {
-            return Err(ShapeError::EmptyContour {
-                command_index: index,
-            });
+            return Err(ShapeError::EmptyContour { command_index: index });
         }
         validate_builder_xy(x, y, index, self.limits)?;
         self.push(ShapeCommand::MoveTo { x, y })?;
@@ -974,9 +914,7 @@ impl ShapePathBuilder {
         validate_builder_xy(x, y, index, self.limits)?;
         let point = Point::new(x, y);
         if same_point(previous, point) {
-            return Err(ShapeError::ZeroLengthSegment {
-                command_index: index,
-            });
+            return Err(ShapeError::ZeroLengthSegment { command_index: index });
         }
         self.push(ShapeCommand::LineTo { x, y })?;
         self.current = Some(point);
@@ -985,13 +923,7 @@ impl ShapePathBuilder {
     }
 
     /// Explicitly appends a quadratic command and returns its error immediately.
-    pub fn try_quadratic_to(
-        &mut self,
-        control_x: f32,
-        control_y: f32,
-        x: f32,
-        y: f32,
-    ) -> Result<(), ShapeError> {
+    pub fn try_quadratic_to(&mut self, control_x: f32, control_y: f32, x: f32, y: f32) -> Result<(), ShapeError> {
         let previous = self.current.ok_or(ShapeError::CommandBeforeMove {
             command_index: self.commands.len(),
         })?;
@@ -1001,9 +933,7 @@ impl ShapePathBuilder {
         let control = Point::new(control_x, control_y);
         let point = Point::new(x, y);
         if same_point(previous, point) && same_point(previous, control) {
-            return Err(ShapeError::ZeroLengthSegment {
-                command_index: index,
-            });
+            return Err(ShapeError::ZeroLengthSegment { command_index: index });
         }
         self.push(ShapeCommand::QuadraticTo {
             control_x,
@@ -1036,13 +966,8 @@ impl ShapePathBuilder {
         let control1 = Point::new(control1_x, control1_y);
         let control2 = Point::new(control2_x, control2_y);
         let point = Point::new(x, y);
-        if same_point(previous, point)
-            && same_point(previous, control1)
-            && same_point(previous, control2)
-        {
-            return Err(ShapeError::ZeroLengthSegment {
-                command_index: index,
-            });
+        if same_point(previous, point) && same_point(previous, control1) && same_point(previous, control2) {
+            return Err(ShapeError::ZeroLengthSegment { command_index: index });
         }
         self.push(ShapeCommand::CubicTo {
             control1_x,
@@ -1120,14 +1045,7 @@ impl ShapePathBuilder {
                 field: "extent",
             });
         }
-        let arc_start = arc_point(
-            center_x,
-            center_y,
-            radius_x,
-            radius_y,
-            start_angle,
-            rotation,
-        );
+        let arc_start = arc_point(center_x, center_y, radius_x, radius_y, start_angle, rotation);
         if let Some(current) = self.current {
             if !current.approx_eq(arc_start) {
                 self.try_line_to(arc_start.x, arc_start.y)?;
@@ -1166,14 +1084,7 @@ impl ShapePathBuilder {
         rotation: f32,
     ) -> Result<(), ShapeError> {
         let start_angle = 0.0;
-        let start = arc_point(
-            center_x,
-            center_y,
-            radius_x,
-            radius_y,
-            start_angle,
-            rotation,
-        );
+        let start = arc_point(center_x, center_y, radius_x, radius_y, start_angle, rotation);
         self.try_move_to(start.x, start.y)?;
         self.try_arc(
             center_x,
@@ -1191,14 +1102,10 @@ impl ShapePathBuilder {
     pub fn try_close(&mut self) -> Result<(), ShapeError> {
         let index = self.commands.len();
         if self.current.is_none() {
-            return Err(ShapeError::CloseWithoutContour {
-                command_index: index,
-            });
+            return Err(ShapeError::CloseWithoutContour { command_index: index });
         }
         if !self.contour_has_segment {
-            return Err(ShapeError::EmptyContour {
-                command_index: index,
-            });
+            return Err(ShapeError::EmptyContour { command_index: index });
         }
         self.push(ShapeCommand::Close)?;
         self.current = None;
@@ -1248,29 +1155,15 @@ fn validate_limits(limits: ShapeLimits) -> Result<(), ShapeError> {
     limits.validate().map(|_| ())
 }
 
-fn validate_builder_xy(
-    x: f32,
-    y: f32,
-    command_index: usize,
-    limits: ShapeLimits,
-) -> Result<(), ShapeError> {
+fn validate_builder_xy(x: f32, y: f32, command_index: usize, limits: ShapeLimits) -> Result<(), ShapeError> {
     check_xy(x, y, command_index, "coordinate", limits)
 }
 
-fn check_xy(
-    x: f32,
-    y: f32,
-    command_index: usize,
-    field: &'static str,
-    limits: ShapeLimits,
-) -> Result<(), ShapeError> {
+fn check_xy(x: f32, y: f32, command_index: usize, field: &'static str, limits: ShapeLimits) -> Result<(), ShapeError> {
     check_finite(x, command_index, field)?;
     check_finite(y, command_index, field)?;
     if x.abs() > limits.max_abs_coordinate || y.abs() > limits.max_abs_coordinate {
-        return Err(ShapeError::CoordinateOutOfRange {
-            command_index,
-            field,
-        });
+        return Err(ShapeError::CoordinateOutOfRange { command_index, field });
     }
     Ok(())
 }
@@ -1279,10 +1172,7 @@ fn check_finite(value: f32, command_index: usize, field: &'static str) -> Result
     if value.is_finite() {
         Ok(())
     } else {
-        Err(ShapeError::NonFinite {
-            command_index,
-            field,
-        })
+        Err(ShapeError::NonFinite { command_index, field })
     }
 }
 
@@ -1331,13 +1221,7 @@ fn include_quadratic_bounds(bounds: &mut BoundsAccumulator, p0: Point, p1: Point
     }
 }
 
-fn include_cubic_bounds(
-    bounds: &mut BoundsAccumulator,
-    p0: Point,
-    p1: Point,
-    p2: Point,
-    p3: Point,
-) {
+fn include_cubic_bounds(bounds: &mut BoundsAccumulator, p0: Point, p1: Point, p2: Point, p3: Point) {
     bounds.include(p0);
     bounds.include(p3);
     for t in cubic_extrema(p0.x, p1.x, p2.x, p3.x)
@@ -1360,14 +1244,7 @@ fn include_arc_bounds(
     sweep_angle: f32,
     rotation: f32,
 ) {
-    bounds.include(arc_point(
-        center_x,
-        center_y,
-        radius_x,
-        radius_y,
-        start_angle,
-        rotation,
-    ));
+    bounds.include(arc_point(center_x, center_y, radius_x, radius_y, start_angle, rotation));
     bounds.include(arc_point(
         center_x,
         center_y,
@@ -1387,9 +1264,7 @@ fn include_arc_bounds(
         y_phase + core::f32::consts::PI,
     ] {
         if angle_in_sweep(start_angle, sweep_angle, phase) {
-            bounds.include(arc_point(
-                center_x, center_y, radius_x, radius_y, phase, rotation,
-            ));
+            bounds.include(arc_point(center_x, center_y, radius_x, radius_y, phase, rotation));
         }
     }
 }
@@ -1431,14 +1306,7 @@ fn include_bounds(accumulator: &mut BoundsAccumulator, bounds: ShapeBounds) {
 }
 
 #[inline]
-fn arc_point(
-    center_x: f32,
-    center_y: f32,
-    radius_x: f32,
-    radius_y: f32,
-    angle: f32,
-    rotation: f32,
-) -> Point {
+fn arc_point(center_x: f32, center_y: f32, radius_x: f32, radius_y: f32, angle: f32, rotation: f32) -> Point {
     let (sin_angle, cos_angle) = angle.sin_cos();
     let (sin_rotation, cos_rotation) = rotation.sin_cos();
     Point::new(
@@ -1506,14 +1374,8 @@ fn quadratic_point(p0: Point, p1: Point, p2: Point, t: f32) -> Point {
 fn cubic_point(p0: Point, p1: Point, p2: Point, p3: Point, t: f32) -> Point {
     let inverse = 1.0 - t;
     Point::new(
-        inverse.powi(3) * p0.x
-            + 3.0 * inverse.powi(2) * t * p1.x
-            + 3.0 * inverse * t.powi(2) * p2.x
-            + t.powi(3) * p3.x,
-        inverse.powi(3) * p0.y
-            + 3.0 * inverse.powi(2) * t * p1.y
-            + 3.0 * inverse * t.powi(2) * p2.y
-            + t.powi(3) * p3.y,
+        inverse.powi(3) * p0.x + 3.0 * inverse.powi(2) * t * p1.x + 3.0 * inverse * t.powi(2) * p2.x + t.powi(3) * p3.x,
+        inverse.powi(3) * p0.y + 3.0 * inverse.powi(2) * t * p1.y + 3.0 * inverse * t.powi(2) * p2.y + t.powi(3) * p3.y,
     )
 }
 

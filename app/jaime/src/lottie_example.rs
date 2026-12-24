@@ -12,8 +12,11 @@ use aimer::style::{
     BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing, TextAlign,
     TextStyle, Theme, ThemeData,
 };
-use aimer::{AnyWidget, BuildContext, Column, Container, Dimension, Row, SizedBox, State, StateView, StateUpdater, StatefulWidget, Widget};
 use aimer::text::Text;
+use aimer::{
+    AnyWidget, BuildContext, Column, Container, Dimension, Row, SizedBox, State, StateUpdater,
+    StateView, StatefulWidget, Widget,
+};
 
 use crate::theme;
 
@@ -24,10 +27,19 @@ const PER_ROW: usize = 3;
 /// Android project (Apache-2.0); see `assets/lottie/NOTICE.md`. The last one has
 /// a solid background layer, which is not drawn yet.
 const FILES: [(&str, &str); 8] = [
-    ("Fingerprint scan", include_str!("../assets/lottie/FingerprintScan.json")),
-    ("EllipseDirection", include_str!("../assets/lottie/EllipseDirection.json")),
+    (
+        "Fingerprint scan",
+        include_str!("../assets/lottie/FingerprintScan.json"),
+    ),
+    (
+        "EllipseDirection",
+        include_str!("../assets/lottie/EllipseDirection.json"),
+    ),
     ("Rect4", include_str!("../assets/lottie/Rect4.json")),
-    ("SplitPathTransform", include_str!("../assets/lottie/SplitPathTransform.json")),
+    (
+        "SplitPathTransform",
+        include_str!("../assets/lottie/SplitPathTransform.json"),
+    ),
     ("Scale0", include_str!("../assets/lottie/Scale0.json")),
     ("Polygon", include_str!("../assets/lottie/Polygon.json")),
     ("MaskNone", include_str!("../assets/lottie/MaskNone.json")),
@@ -51,11 +63,17 @@ fn gallery() -> &'static [Entry] {
                 let composition = Composition::parse(source)
                     .unwrap_or_else(|error| panic!("bundled animation {name}: {error}"));
                 let scene = LottieScene::new(composition);
-                let diagnostics: Vec<_> = scene.composition().diagnostics.iter().collect();
+                let diagnostics: Vec<_> = scene
+                    .composition()
+                    .diagnostics
+                    .iter()
+                    .collect();
                 Entry {
                     name,
                     skipped: diagnostics.len(),
-                    first_skipped: diagnostics.first().map(|d| short(d)),
+                    first_skipped: diagnostics
+                        .first()
+                        .map(|d| short(d)),
                     scene: Arc::new(scene),
                 }
             })
@@ -100,7 +118,11 @@ impl State<LottieExample> for LottieExampleState {
     }
 
     fn create(widget: LottieExample) -> Self {
-        LottieExampleState { playing: true, slow: false, updater: StateUpdater::empty() }
+        LottieExampleState {
+            playing: true,
+            slow: false,
+            updater: StateUpdater::empty(),
+        }
     }
 
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
@@ -108,9 +130,14 @@ impl State<LottieExample> for LottieExampleState {
         let updater = this.updater();
         let (playing, slow) = (this.playing, this.slow);
 
-        let toggle = control_button(if playing { "Pause" } else { "Play" }, app_theme, true, move || {
-            updater.set_state(|state| state.playing = !state.playing);
-        });
+        let toggle = control_button(
+            if playing { "Pause" } else { "Play" },
+            app_theme,
+            true,
+            move || {
+                updater.set_state(|state| state.playing = !state.playing);
+            },
+        );
         let speed = control_button(
             if slow { "Speed: 0.25x" } else { "Speed: 1x" },
             app_theme,
@@ -124,21 +151,46 @@ impl State<LottieExample> for LottieExampleState {
                 let mut cells: Vec<AnyWidget> = Vec::new();
                 for entry in row {
                     cells.push(card(entry, app_theme, playing, slow));
-                    cells.push(SizedBox::new().width(16).boxed());
+                    cells.push(
+                        SizedBox::new()
+                            .width(16)
+                            .boxed(),
+                    );
                 }
-                [Row::new().children(cells).boxed(), SizedBox::new().height(16).boxed()]
+                [
+                    Row::new()
+                        .children(cells)
+                        .boxed(),
+                    SizedBox::new()
+                        .height(16)
+                        .boxed(),
+                ]
             })
             .collect();
 
         let mut page: Vec<AnyWidget> = vec![
             Text::new("Cards list what each file uses that is not drawn yet.")
-                .text_style(TextStyle::new().font_size(14).color(theme::muted_text(&app_theme)))
+                .text_style(
+                    TextStyle::new()
+                        .font_size(14)
+                        .color(theme::muted_text(&app_theme)),
+                )
                 .boxed(),
-            SizedBox::new().height(16).boxed(),
+            SizedBox::new()
+                .height(16)
+                .boxed(),
             Row::new()
-                .children(vec![toggle, SizedBox::new().width(12).boxed(), speed])
+                .children(vec![
+                    toggle,
+                    SizedBox::new()
+                        .width(12)
+                        .boxed(),
+                    speed,
+                ])
                 .boxed(),
-            SizedBox::new().height(20).boxed(),
+            SizedBox::new()
+                .height(20)
+                .boxed(),
         ];
         page.extend(cards);
 
@@ -216,7 +268,11 @@ fn control_button(
         .child(
             Container::new()
                 .height(Dimension::Px(32.0))
-                .padding(LayoutSpacing::new().left(14).right(14))
+                .padding(
+                    LayoutSpacing::new()
+                        .left(14)
+                        .right(14),
+                )
                 .child(
                     Text::new(label)
                         .text_align(TextAlign::MidCenter)

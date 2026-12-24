@@ -231,9 +231,6 @@ mod tests {
 
     #[test]
     fn equality_compares_by_content_across_variants() {
-        assert_eq!(
-            TextSource::from("same"),
-            TextSource::from(String::from("same"))
-        );
+        assert_eq!(TextSource::from("same"), TextSource::from(String::from("same")));
     }
 }

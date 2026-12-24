@@ -15,8 +15,8 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSApplication, NSBitmapImageRep, NSControlStateValueOff, NSControlStateValueOn, NSEventMask,
-    NSEventType, NSImage, NSMenu, NSMenuItem, NSStatusBar, NSStatusItem, NSVariableStatusItemLength,
+    NSApplication, NSBitmapImageRep, NSControlStateValueOff, NSControlStateValueOn, NSEventMask, NSEventType, NSImage,
+    NSMenu, NSMenuItem, NSStatusBar, NSStatusItem, NSVariableStatusItemLength,
 };
 use objc2_foundation::{NSObject, NSSize, NSString, ns_string};
 
@@ -93,7 +93,12 @@ pub(super) fn create(
         .ok_or_else(|| TrayError::Platform("a tray icon must be created on the main thread".into()))?;
     let item = NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength);
     let target = TrayTarget::new(mtm, handler);
-    let mut tray = MacTray { mtm, item, target, has_menu: false };
+    let mut tray = MacTray {
+        mtm,
+        item,
+        target,
+        has_menu: false,
+    };
     tray.set_icon(icon);
     tray.set_tooltip(tooltip);
     tray.set_menu(menu);
@@ -129,7 +134,8 @@ impl Backend for MacTray {
                         button.setTarget(Some(&self.target));
                         button.setAction(Some(sel!(statusClicked:)));
                     }
-                    button.sendActionOn(NSEventMask::LeftMouseUp | NSEventMask::RightMouseUp | NSEventMask::OtherMouseUp);
+                    button
+                        .sendActionOn(NSEventMask::LeftMouseUp | NSEventMask::RightMouseUp | NSEventMask::OtherMouseUp);
                 }
             }
         }
@@ -203,7 +209,11 @@ fn build_menu(mtm: MainThreadMarker, target: &TrayTarget, menu: &TrayMenu) -> Re
                 unsafe { native_item.setTarget(Some(target)) };
                 native_item.setEnabled(item.enabled);
                 if let Some(checked) = item.checked {
-                    native_item.setState(if checked { NSControlStateValueOn } else { NSControlStateValueOff });
+                    native_item.setState(if checked {
+                        NSControlStateValueOn
+                    } else {
+                        NSControlStateValueOff
+                    });
                 }
                 native.addItem(&native_item);
             }

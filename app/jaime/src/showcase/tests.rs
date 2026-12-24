@@ -5,11 +5,12 @@ use super::*;
 
 mod animation_walks;
 mod backdrop_filter;
+mod clean_skip_pages;
 mod compact;
+mod device_scale;
 mod event_cost_profile;
 mod focus;
 mod foreground_decoration;
-mod clean_skip_pages;
 mod geometry_forward_pages;
 mod gradient;
 mod gradient_resize;
@@ -20,15 +21,16 @@ mod magnification;
 mod morph_transition;
 mod multi_decoration_box;
 mod navigation_transitions;
-mod device_scale;
 mod scrolling;
-mod svg_asset_first_frame;
 mod selection;
 mod set_state_profile;
+mod svg_asset_first_frame;
 
 #[test]
 fn lucide_gallery_is_registered_with_a_constructible_page() {
-    let example = EXAMPLES.iter().find(|example| example.key() == "lucide-icons")
+    let example = EXAMPLES
+        .iter()
+        .find(|example| example.key() == "lucide-icons")
         .expect("Lucide gallery must be selectable");
     assert_eq!(example.label(), "Lucide icons");
     let _ = build_example(*example, theme::app_theme());
@@ -458,7 +460,13 @@ fn report_cached_bounds_against_the_render_tree() {
 fn the_default_selection_is_the_first_registered_example() {
     let state = ExampleShowcase::new().create_state::<ExampleShowcaseState>();
 
-    assert_eq!(state.selection.read().selected, EXAMPLES[0]);
+    assert_eq!(
+        state
+            .selection
+            .read()
+            .selected,
+        EXAMPLES[0]
+    );
 }
 
 #[test]
@@ -627,14 +635,20 @@ fn profile_paint_owner_census() {
         .paint_owner_census()
         .expect("the showcase is mounted after 8 frames");
     let (mut with_commands, mut pass_through, mut unresolved) = (0, 0, 0);
-    let mut rows: Vec<_> = census.by_type.iter().collect();
+    let mut rows: Vec<_> = census
+        .by_type
+        .iter()
+        .collect();
     rows.sort_by_key(|(_, count)| std::cmp::Reverse(count.elements));
     for (name, count) in &rows {
         with_commands += count.with_commands;
         pass_through += count.pass_through;
         unresolved += count.unresolved;
         // Generic arguments make names unreadable; keep the type itself.
-        let short = name.split('<').next().unwrap_or(name);
+        let short = name
+            .split('<')
+            .next()
+            .unwrap_or(name);
         eprintln!(
             "=== census {:>5} elements {:>5} record {:>5} pass-through {:>5} unresolved {:>6} cmds  {}",
             count.elements,
@@ -679,7 +693,11 @@ fn print_geometry_walk(
         .iter()
         .enumerate()
         .map(|(n, count)| {
-            let n = if n + 1 == report.forwards_per_self_synced.len() {
+            let n = if n + 1
+                == report
+                    .forwards_per_self_synced
+                    .len()
+            {
                 format!("{n}+")
             } else {
                 n.to_string()
@@ -690,7 +708,10 @@ fn print_geometry_walk(
         .join(" ");
     eprintln!("=== {label} self-synced elements by times also forwarded to (per frame): {hist}");
     for (name, visits) in &report.top_types {
-        eprintln!("=== {label}   forwarded into {:>7.1}/frame  {name}", per(*visits));
+        eprintln!(
+            "=== {label}   forwarded into {:>7.1}/frame  {name}",
+            per(*visits)
+        );
     }
 }
 
@@ -737,7 +758,10 @@ fn profile_content_scroll_frames() {
         let mut medians = [Vec::new(), Vec::new()];
         let mut last_stats = Default::default();
         for _ in 0..rounds {
-            for (mode, skip) in [false, true].into_iter().enumerate() {
+            for (mode, skip) in [false, true]
+                .into_iter()
+                .enumerate()
+            {
                 aimer_widget::set_clean_subtree_skip(skip);
                 aimer_widget::reset_clean_subtree_skip_stats();
                 let mut app = AimerApp::start_headless_with(
@@ -764,7 +788,12 @@ fn profile_content_scroll_frames() {
                     });
                     let start = Instant::now();
                     app.render_frame();
-                    times.push(start.elapsed().as_secs_f64() * 1e6);
+                    times.push(
+                        start
+                            .elapsed()
+                            .as_secs_f64()
+                            * 1e6,
+                    );
                 }
                 times.sort_by(f64::total_cmp);
                 medians[mode].push(times[times.len() / 2]);
@@ -781,10 +810,16 @@ fn profile_content_scroll_frames() {
             "=== content {name}: skip off p50={off:.0} us  on p50={on:.0} us  ({:+.1}%)  {last_stats:?}",
             (on - off) / off * 100.0,
         );
-        for (reason, count) in aimer_widget::clean_skip_blockers().into_iter().take(12) {
+        for (reason, count) in aimer_widget::clean_skip_blockers()
+            .into_iter()
+            .take(12)
+        {
             eprintln!("===     {count:>7}  {reason}");
         }
-        for (at, count) in aimer_widget::clean_skip_frame_requesters().into_iter().take(6) {
+        for (at, count) in aimer_widget::clean_skip_frame_requesters()
+            .into_iter()
+            .take(6)
+        {
             eprintln!("===     {count:>7}  frames requested from {at}");
         }
     }
@@ -877,8 +912,7 @@ fn profile_sidebar_scroll_frames() {
                     phase: TouchPhase::Moved,
                 });
                 app.render_frame();
-                scroll_walk
-                    .merge(&aimer_widget::geometry_walk_probe::take_geometry_walk_report());
+                scroll_walk.merge(&aimer_widget::geometry_walk_probe::take_geometry_walk_report());
             }
         }
         let start = Instant::now();
@@ -896,15 +930,25 @@ fn profile_sidebar_scroll_frames() {
         // `PROFILE_FRAMES=<n>` measures n scroll frames instead of 30,000.
         if std::env::var("PROFILE_FRAMES")
             .ok()
-            .and_then(|frames| frames.parse::<usize>().ok())
+            .and_then(|frames| {
+                frames
+                    .parse::<usize>()
+                    .ok()
+            })
             .is_some_and(|frames| times.len() >= frames)
         {
             break;
         }
     }
     let scroll_frames = times.len() + 50 * (times.len() / 100);
-    eprintln!("=== clean skip: {:?}", aimer_widget::clean_subtree_skip_stats());
-    for (name, count) in aimer_widget::clean_skip_blockers().into_iter().take(16) {
+    eprintln!(
+        "=== clean skip: {:?}",
+        aimer_widget::clean_subtree_skip_stats()
+    );
+    for (name, count) in aimer_widget::clean_skip_blockers()
+        .into_iter()
+        .take(16)
+    {
         eprintln!("===   {count:>7}  {name}");
     }
     times.sort_by(f64::total_cmp);
@@ -914,14 +958,19 @@ fn profile_sidebar_scroll_frames() {
     // Geometry re-walk factor: how many `sync_paint_geometry` visits happen per
     // paint-state sync. Needs `--features aimer/frame-stats`; zero otherwise.
     for (label, content) in [("idle", &idle_content), ("scroll", &scroll_content)] {
-        let frames = content.frames.max(1) as f64;
+        let frames = content
+            .frames
+            .max(1) as f64;
         eprintln!(
             "=== {label} geometry walk ({} frames) per frame: paint_calls={:.0} state_syncs={:.0} geometry_visits={:.0} visits/sync={:.2}",
             content.frames,
             content.paint_calls as f64 / frames,
             content.paint_state_syncs as f64 / frames,
             content.paint_geometry_visits as f64 / frames,
-            content.paint_geometry_visits as f64 / content.paint_state_syncs.max(1) as f64,
+            content.paint_geometry_visits as f64
+                / content
+                    .paint_state_syncs
+                    .max(1) as f64,
         );
     }
 

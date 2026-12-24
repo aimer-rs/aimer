@@ -67,18 +67,10 @@ fn ios_mouse_input_keeps_logical_coordinates_buttons_and_mouse_identity() {
     assert!(!app.app.touch_pointer);
     assert_eq!(app.app.cursor_pos, Vec2d { x: 40.25, y: 50.25 });
     let events = events.lock().unwrap();
-    assert!(
-        events
-            .iter()
-            .any(|e| matches!(e, ElementEvent::PointerDown(p)
-        if *p == pointer && p.source == PointerSource::Mouse))
-    );
-    assert!(
-        events
-            .iter()
-            .any(|e| matches!(e, ElementEvent::PointerMove(p)
-        if p.pos.x == 40.0 && p.button == PointerButton::Secondary))
-    );
+    assert!(events.iter().any(|e| matches!(e, ElementEvent::PointerDown(p)
+        if *p == pointer && p.source == PointerSource::Mouse)));
+    assert!(events.iter().any(|e| matches!(e, ElementEvent::PointerMove(p)
+        if p.pos.x == 40.0 && p.button == PointerButton::Secondary)));
     assert!(events.iter().any(|e| matches!(e, ElementEvent::PointerUp(p)
         if p.pos.x == 40.25 && p.button == PointerButton::Secondary)));
 }
@@ -109,9 +101,7 @@ fn ios_hardware_key_actions_and_modifiers_do_not_commit_text_twice() {
         .iter()
         .filter_map(|e| match e {
             ElementEvent::KeyInput {
-                action,
-                modifiers: m,
-                ..
+                action, modifiers: m, ..
             } => {
                 assert_eq!(m, &modifiers);
                 Some(action.clone())
@@ -119,14 +109,12 @@ fn ios_hardware_key_actions_and_modifiers_do_not_commit_text_twice() {
             _ => None,
         })
         .collect();
-    assert_eq!(
-        actions,
-        [KeyAction::Pressed, KeyAction::Repeat, KeyAction::Released]
+    assert_eq!(actions, [KeyAction::Pressed, KeyAction::Repeat, KeyAction::Released]);
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, ElementEvent::CharInput { .. } | ElementEvent::TextInput { .. }))
     );
-    assert!(!events.iter().any(|e| matches!(
-        e,
-        ElementEvent::CharInput { .. } | ElementEvent::TextInput { .. }
-    )));
     assert_eq!(app.app.current_modifiers, modifiers);
 }
 
@@ -166,20 +154,14 @@ fn ios_pointer_cancellation_does_not_turn_into_a_click_release() {
     assert_eq!(app.app.pressed_button, None);
     let events = events.lock().unwrap();
     assert!(events.iter().any(|e| matches!(e, ElementEvent::Cancel)));
-    assert!(
-        !events
-            .iter()
-            .any(|e| matches!(e, ElementEvent::PointerUp(_)))
-    );
+    assert!(!events.iter().any(|e| matches!(e, ElementEvent::PointerUp(_))));
 }
 
 #[test]
 fn ios_scroll_reaches_the_existing_frame_synchronized_scroll_path() {
     let events = Arc::new(Mutex::new(Vec::new()));
     let mut app = AimerApp::start_headless_with(
-        ScrollRecordingWidget {
-            events: events.clone(),
-        },
+        ScrollRecordingWidget { events: events.clone() },
         HeadlessOptions {
             size: PhysicalSize::new(800, 600),
             scale_factor: 3.0,
@@ -212,9 +194,7 @@ fn ios_scroll_reaches_the_existing_frame_synchronized_scroll_path() {
 
 #[test]
 fn ios_hardware_keys_edit_the_focused_field_even_when_the_mouse_is_elsewhere() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let controller = TextEditingController::with_text("abc");
     let focus = FocusNode::new();
     let mut app = AimerApp::start_headless_with(

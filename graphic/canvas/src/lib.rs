@@ -7,12 +7,11 @@ pub mod shape;
 
 pub use canvas::TextInteractionLayout;
 pub use canvas::{
-    Canvas, CanvasContext, CanvasRendering, FontFamily, FontStyle, FrameCanvas, InnerCanvas, Mat3,
-    MorphParams, MorphStyle, Rect, RenderColor, TextHorizontalAlign, TextOverflowMode,
-    note_transform_read, transform_reads,
+    Canvas, CanvasContext, CanvasRendering, FontFamily, FontStyle, FrameCanvas, InnerCanvas, Mat3, MorphParams,
+    MorphStyle, Rect, RenderColor, TextHorizontalAlign, TextOverflowMode, note_transform_read, transform_reads,
 };
 pub use material::{
-    GradientShape, MAX_GRADIENT_STOPS, MagnificationStyle, MaterialClip, MaterialDrawRequest,
-    MaterialGradient, MaterialKind, MaterialMotionPolicy, record_material,
+    GradientShape, MAX_GRADIENT_STOPS, MagnificationStyle, MaterialClip, MaterialDrawRequest, MaterialGradient,
+    MaterialKind, MaterialMotionPolicy, record_material,
 };
 pub use shape::{DrawShape, ShapeDrawError, ShapeDrawResult, ShapeFallback};

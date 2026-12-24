@@ -47,9 +47,7 @@ impl Widget for Rows {
                             .behavior(GestureDetectorBehavior::BlockChild)
                             .on_tap(move || tap.taps.set(tap.taps.get() + 1))
                             .on_gesture(move |event: GestureEvent| match event {
-                                GestureEvent::TapDown { .. } => {
-                                    gesture.pressed.set(gesture.pressed.get() + 1)
-                                }
+                                GestureEvent::TapDown { .. } => gesture.pressed.set(gesture.pressed.get() + 1),
                                 GestureEvent::TapUp { .. } | GestureEvent::TapCancel => {
                                     gesture.pressed.set(gesture.pressed.get() - 1)
                                 }
@@ -80,9 +78,7 @@ impl Widget for Rows {
 fn start() -> (HeadlessAimerApp<impl Widget + 'static>, Rc<Shown>) {
     let shown = Rc::new(Shown::default());
     let mut app = AimerApp::start_headless_with(
-        Rows {
-            shown: shown.clone(),
-        },
+        Rows { shown: shown.clone() },
         HeadlessOptions {
             size: PhysicalSize::new(200, 400),
             scale_factor: 1.0,
@@ -107,42 +103,25 @@ fn touch<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, phase: TouchPhase, 
 fn swipe<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, from_y: f64, distance: f64) {
     touch(app, TouchPhase::Started, 100.0, from_y);
     for step in 1..=8 {
-        touch(
-            app,
-            TouchPhase::Moved,
-            100.0,
-            from_y - distance * f64::from(step) / 8.0,
-        );
+        touch(app, TouchPhase::Moved, 100.0, from_y - distance * f64::from(step) / 8.0);
     }
     touch(app, TouchPhase::Ended, 100.0, from_y - distance);
 }
 
 #[test]
 fn a_swipe_over_a_row_does_not_leave_it_pressed() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, shown) = start();
 
     swipe(&mut app, 130.0, 120.0);
 
-    assert_eq!(
-        shown.pressed.get(),
-        0,
-        "a row is still pressed after the finger lifted"
-    );
-    assert_eq!(
-        shown.taps.get(),
-        0,
-        "a scroll must not tap the row it started on"
-    );
+    assert_eq!(shown.pressed.get(), 0, "a row is still pressed after the finger lifted");
+    assert_eq!(shown.taps.get(), 0, "a scroll must not tap the row it started on");
 }
 
 #[test]
 fn several_swipes_leave_no_row_pressed() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, shown) = start();
 
     for from in [330.0, 250.0, 170.0, 330.0, 90.0] {
@@ -155,9 +134,7 @@ fn several_swipes_leave_no_row_pressed() {
 
 #[test]
 fn touching_and_scrolling_a_list_never_hovers_its_rows() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, shown) = start();
 
     swipe(&mut app, 200.0, 90.0);
@@ -172,17 +149,11 @@ fn touching_and_scrolling_a_list_never_hovers_its_rows() {
 
 #[test]
 fn a_tap_still_presses_and_activates_a_row() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, shown) = start();
 
     touch(&mut app, TouchPhase::Started, 100.0, 100.0);
-    assert_eq!(
-        shown.pressed.get(),
-        1,
-        "a touch must press the row it lands on"
-    );
+    assert_eq!(shown.pressed.get(), 1, "a touch must press the row it lands on");
     touch(&mut app, TouchPhase::Ended, 100.0, 100.0);
 
     assert_eq!(shown.pressed.get(), 0);
@@ -192,9 +163,7 @@ fn a_tap_still_presses_and_activates_a_row() {
 
 #[test]
 fn a_mouse_still_hovers_a_row_after_a_touch() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, shown) = start();
     swipe(&mut app, 200.0, 40.0);
     assert_eq!(shown.hovered.get(), 0);
@@ -205,11 +174,7 @@ fn a_mouse_still_hovers_a_row_after_a_touch() {
     });
     app.pump_frames(3);
 
-    assert_eq!(
-        shown.hovered.get(),
-        1,
-        "a real cursor must hover the row under it"
-    );
+    assert_eq!(shown.hovered.get(), 1, "a real cursor must hover the row under it");
 }
 
 // A fast flick reports a first sample past the tap slop (18) while still over the
@@ -289,17 +254,13 @@ fn offset_after_fast_flick(kind: RowKind) -> f32 {
 
 #[test]
 fn a_fast_flick_over_a_plain_row_scrolls() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     assert!(offset_after_fast_flick(RowKind::Plain) > 0.0);
 }
 
 #[test]
 fn a_fast_flick_over_a_button_scrolls() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     assert!(
         offset_after_fast_flick(RowKind::Button) > 0.0,
         "a button only observes the drag, so the list must still scroll"
@@ -308,9 +269,7 @@ fn a_fast_flick_over_a_button_scrolls() {
 
 #[test]
 fn a_fast_flick_over_a_swipe_detector_scrolls() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     assert!(
         offset_after_fast_flick(RowKind::Swipe) > 0.0,
         "a swipe detector moves nothing while the finger travels"
@@ -319,9 +278,7 @@ fn a_fast_flick_over_a_swipe_detector_scrolls() {
 
 #[test]
 fn a_fast_flick_over_a_drag_handler_leaves_the_drag_to_it() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     assert_eq!(
         offset_after_fast_flick(RowKind::Drag),
         0.0,

@@ -28,9 +28,7 @@ impl<'a> ScopeWalk<'a> {
                 self.window.push(scope);
             }
         }
-        if self.around_focus.is_none()
-            && element.focus_node().is_some_and(|node| node.has_focus())
-        {
+        if self.around_focus.is_none() && element.focus_node().is_some_and(|node| node.has_focus()) {
             self.around_focus = Some(self.path.clone());
         }
         for child in structural_children(element) {
@@ -66,7 +64,11 @@ pub(super) fn dispatch_shortcut(root: &dyn Element, event: &ElementEvent) -> Eve
         return EventResult::ignored();
     };
 
-    let mut walk = ScopeWalk { path: SmallVec::new(), around_focus: None, window: SmallVec::new() };
+    let mut walk = ScopeWalk {
+        path: SmallVec::new(),
+        around_focus: None,
+        window: SmallVec::new(),
+    };
     walk.visit(root);
 
     let focused = walk.around_focus.iter().flat_map(|scopes| scopes.iter().rev());
@@ -92,7 +94,11 @@ pub(super) fn notify_modifiers(root: &dyn Element, held: &aimer_events::element:
     if !scopes_alive() {
         return;
     }
-    let mut walk = ScopeWalk { path: SmallVec::new(), around_focus: None, window: SmallVec::new() };
+    let mut walk = ScopeWalk {
+        path: SmallVec::new(),
+        around_focus: None,
+        window: SmallVec::new(),
+    };
     walk.visit(root);
     let held = aimer_shortcut::ChordMods::from_event(held);
     let focused = walk.around_focus.iter().flat_map(|scopes| scopes.iter());

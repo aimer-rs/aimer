@@ -7,14 +7,12 @@ use super::mask_group_tests::{SIZE, disc, near, pixel, record};
 use crate::AntiAlias;
 use crate::backend::{metal::MetalBackend, *};
 use crate::damage_region::DamageSet;
-use crate::draw_cmd::{
-    DrawCommand, FADE_MASK_PIPELINE_NAME, Rect, RenderFrame, RenderNodeId, RenderTree,
-};
+use crate::draw_cmd::{DrawCommand, FADE_MASK_PIPELINE_NAME, Rect, RenderFrame, RenderNodeId, RenderTree};
 use crate::frame::{Frame, FramePacket, FrameRenderMetadata};
-use crate::render_list::DrawList;
 use crate::pipeline::material::{
     GradientShape, MATERIAL_PIPELINE_NAME, MaterialGradient, MaterialKind, MaterialRequest,
 };
+use crate::render_list::DrawList;
 use crate::renderer::RendererImpl;
 use crate::utilities::Color;
 
@@ -68,7 +66,12 @@ impl Rig {
         });
         let view = backend.create_texture_view(&target, "group cache pixels");
         let renderer = RendererImpl::<MetalBackend>::with_antialiasing(&backend, format, antialiasing);
-        Self { backend, renderer, target, view }
+        Self {
+            backend,
+            renderer,
+            target,
+            view,
+        }
     }
 
     /// Renders `tree` as a whole new frame; returns its pixels and how many
@@ -116,7 +119,11 @@ impl Rig {
                     rows_per_image: Some(SIZE),
                 },
             },
-            Extent3d { width: SIZE, height: SIZE, depth_or_array_layers: 1 },
+            Extent3d {
+                width: SIZE,
+                height: SIZE,
+                depth_or_array_layers: 1,
+            },
         );
         self.backend.submit(encoder);
         let padded = self.backend.read_buffer(&readback, u64::from(row) * u64::from(SIZE));
@@ -141,7 +148,11 @@ pub(in crate::renderer) fn scene() -> Scene {
     let faded = tree.add_child(root, Rect::new(16.0, 16.0, 64.0, 64.0)).unwrap();
     let content = tree.add_child(faded, Rect::new(8.0, 8.0, 48.0, 48.0)).unwrap();
     record(&tree, faded, vec![marker(), alpha_ramp(64.0, 64.0)]);
-    record(&tree, content, vec![disc(Rect::new(0.0, 0.0, 48.0, 48.0), Color::rgba8(0, 255, 0, 255))]);
+    record(
+        &tree,
+        content,
+        vec![disc(Rect::new(0.0, 0.0, 48.0, 48.0), Color::rgba8(0, 255, 0, 255))],
+    );
     Scene { tree, faded, content }
 }
 
@@ -193,7 +204,10 @@ fn a_moved_group_still_hits_and_looks_like_a_fresh_render() {
         rig.frame(&scene.tree);
     }
     let hits = rig.renderer.group_cache_stats().hits;
-    scene.tree.set_bounds(scene.faded, Rect::new(40.0, 24.0, 64.0, 64.0)).unwrap();
+    scene
+        .tree
+        .set_bounds(scene.faded, Rect::new(40.0, 24.0, 64.0, 64.0))
+        .unwrap();
     let (moved, _) = rig.frame(&scene.tree);
     assert!(
         rig.renderer.group_cache_stats().hits > hits,
@@ -230,7 +244,10 @@ fn the_opacity_of_a_cached_group_still_applies() {
     let hits = rig.renderer.group_cache_stats().hits;
     scene.tree.set_opacity(scene.faded, 0.5).unwrap();
     let (faint, _) = rig.frame(&scene.tree);
-    assert!(rig.renderer.group_cache_stats().hits > hits, "opacity is not part of what is cached");
+    assert!(
+        rig.renderer.group_cache_stats().hits > hits,
+        "opacity is not part of what is cached"
+    );
     assert_same(&faint, &fresh(&scene.tree), "half opacity");
 }
 
@@ -242,12 +259,19 @@ fn a_group_that_changes_every_frame_is_never_stored() {
         record(
             &scene.tree,
             scene.content,
-            vec![disc(Rect::new(0.0, 0.0, 48.0, 48.0), Color::rgba8(frame * 40, 255, 0, 255))],
+            vec![disc(
+                Rect::new(0.0, 0.0, 48.0, 48.0),
+                Color::rgba8(frame * 40, 255, 0, 255),
+            )],
         );
         rig.frame(&scene.tree);
     }
     let stats = rig.renderer.group_cache_stats();
-    assert_eq!((stats.fills, stats.hits), (0, 0), "animated content costs no copies: {stats:?}");
+    assert_eq!(
+        (stats.fills, stats.hits),
+        (0, 0),
+        "animated content costs no copies: {stats:?}"
+    );
 }
 
 #[test]
@@ -271,7 +295,10 @@ fn a_group_moved_by_part_of_a_pixel_is_drawn_again_and_correctly() {
         rig.frame(&scene.tree);
     }
     let hits = rig.renderer.group_cache_stats().hits;
-    scene.tree.set_bounds(scene.faded, Rect::new(40.5, 24.25, 64.0, 64.0)).unwrap();
+    scene
+        .tree
+        .set_bounds(scene.faded, Rect::new(40.5, 24.25, 64.0, 64.0))
+        .unwrap();
     let (moved, _) = rig.frame(&scene.tree);
     assert_eq!(
         rig.renderer.group_cache_stats().hits,
@@ -309,10 +336,16 @@ fn many_groups() -> (RenderTree, Vec<RenderNodeId>, Vec<RenderNodeId>) {
     let (mut faded, mut contents) = (Vec::new(), Vec::new());
     for index in 0..COUNT {
         let (column, row) = ((index % 5) as f32, (index / 5) as f32);
-        let group = tree.add_child(root, Rect::new(2.0 + column * 25.0, 2.0 + row * 25.0, 22.0, 22.0)).unwrap();
+        let group = tree
+            .add_child(root, Rect::new(2.0 + column * 25.0, 2.0 + row * 25.0, 22.0, 22.0))
+            .unwrap();
         let content = tree.add_child(group, Rect::new(2.0, 2.0, 18.0, 18.0)).unwrap();
         record(&tree, group, vec![marker(), alpha_ramp(22.0, 22.0)]);
-        record(&tree, content, vec![disc(Rect::new(0.0, 0.0, 18.0, 18.0), Color::rgba8(0, 255, 0, 255))]);
+        record(
+            &tree,
+            content,
+            vec![disc(Rect::new(0.0, 0.0, 18.0, 18.0), Color::rgba8(0, 255, 0, 255))],
+        );
         faded.push(group);
         contents.push(content);
     }
@@ -367,7 +400,10 @@ fn group_cache_cost() {
             record(
                 tree,
                 content,
-                vec![disc(Rect::new(0.0, 0.0, 18.0, 18.0), Color::rgba8((frame % 200) as u8, 255, 0, 255))],
+                vec![disc(
+                    Rect::new(0.0, 0.0, 18.0, 18.0),
+                    Color::rgba8((frame % 200) as u8, 255, 0, 255),
+                )],
             );
         }
     });
@@ -376,8 +412,11 @@ fn group_cache_cost() {
     measure("groups scroll", &|frame, tree, faded, _| {
         for (index, &group) in faded.iter().enumerate() {
             let (column, row) = ((index % 5) as f32, (index / 5) as f32);
-            tree.set_bounds(group, Rect::new(2.0 + column * 25.0, 2.0 + row * 25.0 + (frame % 20) as f32, 22.0, 22.0))
-                .unwrap();
+            tree.set_bounds(
+                group,
+                Rect::new(2.0 + column * 25.0, 2.0 + row * 25.0 + (frame % 20) as f32, 22.0, 22.0),
+            )
+            .unwrap();
         }
     });
 }

@@ -53,7 +53,10 @@ fn compile_file(name: &str, p: Profile) -> GlslOutput {
 }
 
 fn validator_available() -> bool {
-    Command::new("glslangValidator").arg("--version").output().is_ok_and(|o| o.status.success())
+    Command::new("glslangValidator")
+        .arg("--version")
+        .output()
+        .is_ok_and(|o| o.status.success())
 }
 
 /// Compile every stage with glslangValidator, then link them together.
@@ -63,7 +66,11 @@ fn validate(label: &str, o: &GlslOutput) {
         return;
     }
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
-    let dir = std::env::temp_dir().join(format!("aimer_glsl_{}_{}", std::process::id(), COUNTER.fetch_add(1, Ordering::SeqCst)));
+    let dir = std::env::temp_dir().join(format!(
+        "aimer_glsl_{}_{}",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::SeqCst)
+    ));
     std::fs::create_dir_all(&dir).unwrap();
     let mut files = Vec::new();
     for (ext, text) in [("vert", &o.vertex), ("frag", &o.fragment)] {
@@ -74,7 +81,10 @@ fn validate(label: &str, o: &GlslOutput) {
         }
     }
     for f in &files {
-        let out = Command::new("glslangValidator").arg(f).output().expect("run glslangValidator");
+        let out = Command::new("glslangValidator")
+            .arg(f)
+            .output()
+            .expect("run glslangValidator");
         assert!(
             out.status.success(),
             "{label}: glslangValidator rejected {}:\n{}{}\n---\n{}",
@@ -85,7 +95,11 @@ fn validate(label: &str, o: &GlslOutput) {
         );
     }
     if files.len() > 1 {
-        let out = Command::new("glslangValidator").arg("-l").args(&files).output().expect("run glslangValidator");
+        let out = Command::new("glslangValidator")
+            .arg("-l")
+            .args(&files)
+            .output()
+            .expect("run glslangValidator");
         assert!(
             out.status.success(),
             "{label}: link failed:\n{}{}",
@@ -185,7 +199,14 @@ fn frame_composite_matches_the_hand_written_shape() {
         ],
     );
     lacks(&f, &["CORNERS", "gl_VertexID"]);
-    has(&o.layout, &["\"shader\": \"frame_composite\"", "\"uniform\": \"_smp_source_frame\"", "\"binding\": 0"]);
+    has(
+        &o.layout,
+        &[
+            "\"shader\": \"frame_composite\"",
+            "\"uniform\": \"_smp_source_frame\"",
+            "\"binding\": 0",
+        ],
+    );
 }
 
 #[test]
@@ -195,9 +216,20 @@ fn es_profile_differs_in_version_and_precision_only() {
     let (dv, ev) = (d.vertex.unwrap(), e.vertex.unwrap());
     has(&dv, &["#version 330 core"]);
     lacks(&dv, &["precision"]);
-    has(&ev, &["#version 300 es", "precision highp float;", "precision highp int;", "precision highp sampler2D;"]);
+    has(
+        &ev,
+        &[
+            "#version 300 es",
+            "precision highp float;",
+            "precision highp int;",
+            "precision highp sampler2D;",
+        ],
+    );
     let strip = |s: &str| {
-        s.lines().filter(|l| !l.is_empty() && !l.starts_with("#version") && !l.starts_with("precision")).collect::<Vec<_>>().join("\n")
+        s.lines()
+            .filter(|l| !l.is_empty() && !l.starts_with("#version") && !l.starts_with("precision"))
+            .collect::<Vec<_>>()
+            .join("\n")
     };
     assert_eq!(strip(&dv), strip(&ev));
     assert_eq!(d.fragment.map(|f| strip(&f)), e.fragment.map(|f| strip(&f)));
@@ -218,19 +250,53 @@ fn svg_keeps_the_original_interface() {
             "VertexOutput vs_main(SvgVertex vertex, SvgInstance instance)",
         ],
     );
-    has(&f, &["in vec4 _vs2fs_location0;", "in float _vs2fs_location5;", "vec4 fs_main(VertexOutput input_)"]);
+    has(
+        &f,
+        &[
+            "in vec4 _vs2fs_location0;",
+            "in float _vs2fs_location5;",
+            "vec4 fs_main(VertexOutput input_)",
+        ],
+    );
     lacks(&f, &["_p2vs_location", "SvgInstance", "SvgVertex"]);
-    has(&o.layout, &["\"step\": \"instance\"", "\"step\": \"vertex\"", "\"location\": 7"]);
+    has(
+        &o.layout,
+        &["\"step\": \"instance\"", "\"step\": \"vertex\"", "\"location\": 7"],
+    );
 }
 
 #[test]
 fn stages_only_get_what_they_use() {
     let (d, _) = both(WIDE);
     let (v, f) = (d.vertex.unwrap(), d.fragment.unwrap());
-    has(&v, &["layout(std140) uniform viewport_block_vertex { Viewport viewport_vs; };", "viewport_vs.size", "struct Inst"]);
-    lacks(&v, &["sampler2D", "TABLE", "_aimer_rem(float", "struct Inst {\n    vec2 offset;\n    vec4 tint;\n};\n\nstruct Inst"]);
+    has(
+        &v,
+        &[
+            "layout(std140) uniform viewport_block_vertex { Viewport viewport_vs; };",
+            "viewport_vs.size",
+            "struct Inst",
+        ],
+    );
+    lacks(
+        &v,
+        &[
+            "sampler2D",
+            "TABLE",
+            "_aimer_rem(float",
+            "struct Inst {\n    vec2 offset;\n    vec4 tint;\n};\n\nstruct Inst",
+        ],
+    );
     has(&f, &["uniform sampler2D _smp_t_s;", "uniform sampler2D _smp_t;"]);
-    lacks(&f, &["viewport_vs", "uniform viewport_block", "struct Inst", "rem2", "_p2vs_location"]);
+    lacks(
+        &f,
+        &[
+            "viewport_vs",
+            "uniform viewport_block",
+            "struct Inst",
+            "rem2",
+            "_p2vs_location",
+        ],
+    );
 }
 
 #[test]
@@ -252,10 +318,31 @@ fn lowering_uses_glsl_spellings() {
     let (d, _) = both(WIDE);
     let (v, f) = (d.vertex.unwrap(), d.fragment.unwrap());
     // Varyings are matched by name; an integer varying is `flat` on both sides.
-    has(&v, &["flat out uint _vs2fs_location0;", "out vec2 _vs2fs_location1;", "uint(gl_VertexID)"]);
-    has(&f, &["flat in uint _vs2fs_location0;", "in vec2 _vs2fs_location1;", "V(gl_FragCoord, _vs2fs_location0"]);
+    has(
+        &v,
+        &[
+            "flat out uint _vs2fs_location0;",
+            "out vec2 _vs2fs_location1;",
+            "uint(gl_VertexID)",
+        ],
+    );
+    has(
+        &f,
+        &[
+            "flat in uint _vs2fs_location0;",
+            "in vec2 _vs2fs_location1;",
+            "V(gl_FragCoord, _vs2fs_location0",
+        ],
+    );
     // Float `%` is a truncated remainder; GLSL has no `%` on floats.
-    has(&v, &["vec2 _aimer_rem(vec2 x, vec2 y) {", "return x - y * trunc(x / y);", "_aimer_rem(a, b)"]);
+    has(
+        &v,
+        &[
+            "vec2 _aimer_rem(vec2 x, vec2 y) {",
+            "return x - y * trunc(x / y);",
+            "_aimer_rem(a, b)",
+        ],
+    );
     // Vector comparisons, `!` on vectors, texture calls, casts and bit casts.
     has(
         &f,
@@ -292,7 +379,14 @@ fn vs_main(i: @vertex_index) -> V {
 ";
     let (d, _) = both(src);
     let v = d.vertex.unwrap();
-    has(&v, &["V out_ = V(vec4(0), vec2(0));", "float a[2] = float[2](0.0, 0.0);", "float b[3] = float[3](1.0, 2.0, 3.0);"]);
+    has(
+        &v,
+        &[
+            "V out_ = V(vec4(0), vec2(0));",
+            "float a[2] = float[2](0.0, 0.0);",
+            "float b[3] = float[3](1.0, 2.0, 3.0);",
+        ],
+    );
     assert!(d.fragment.is_none(), "no fragment entry means no fragment shader");
 }
 
@@ -312,7 +406,14 @@ fn vs_main(i: @vertex_index) -> V {
 ";
     let (d, _) = both(src);
     let v = d.vertex.unwrap();
-    has(&v, &["float filter_(vec2 input_, float output_)", "filter_(vec2(1.0, 2.0), 3.0)", "v_gl_thing"]);
+    has(
+        &v,
+        &[
+            "float filter_(vec2 input_, float output_)",
+            "filter_(vec2(1.0, 2.0), 3.0)",
+            "v_gl_thing",
+        ],
+    );
 }
 
 #[test]
@@ -357,11 +458,30 @@ fn fs_main(v: V) -> @frag_color {
     for o in [&d, &e] {
         let f = o.fragment.as_ref().unwrap();
         // One copy per texture the helper is called with, prototyped before its first use.
-        has(f, &["vec4 grab_a(vec2 uv);", "vec4 grab_b(vec2 uv);", "vec4 both_a_b(vec2 uv)", "vec4 both_b_a(vec2 uv)"]);
-        has(f, &["textureLod(_smp_a_smp, uv, 0.0)", "textureLod(_smp_b_smp, uv, 0.0)", "grab_a(v.uv)", "both_a_b(v.uv)"]);
+        has(
+            f,
+            &[
+                "vec4 grab_a(vec2 uv);",
+                "vec4 grab_b(vec2 uv);",
+                "vec4 both_a_b(vec2 uv)",
+                "vec4 both_b_a(vec2 uv)",
+            ],
+        );
+        has(
+            f,
+            &[
+                "textureLod(_smp_a_smp, uv, 0.0)",
+                "textureLod(_smp_b_smp, uv, 0.0)",
+                "grab_a(v.uv)",
+                "both_a_b(v.uv)",
+            ],
+        );
         lacks(f, &["texture2d", "vec4 grab(", "sampler2D tex"]);
         // Texture arguments never reach the call.
         lacks(f, &["grab_a(a", "both_a_b(a"]);
     }
-    has(&d.layout, &["\"uniform\": \"_smp_a_smp\"", "\"uniform\": \"_smp_b_smp\""]);
+    has(
+        &d.layout,
+        &["\"uniform\": \"_smp_a_smp\"", "\"uniform\": \"_smp_b_smp\""],
+    );
 }

@@ -2,8 +2,8 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::view::{Region, UIKitWidget, ViewNode};
 use crate::LiveActivityError;
+use crate::view::{Region, UIKitWidget, ViewNode};
 
 /// Names a live activity, so it can be updated and ended. Showing an activity
 /// with the id of one already running updates it.
@@ -80,7 +80,10 @@ impl Milestone {
     /// clamped to `0.0..=1.0`.
     #[inline]
     pub fn new(label: impl Into<String>, at: f32) -> Self {
-        Self { label: label.into(), at: sanitize(at) }
+        Self {
+            label: label.into(),
+            at: sanitize(at),
+        }
     }
 
     /// The text of the milestone.
@@ -218,7 +221,10 @@ impl LiveActivity {
     pub fn countdown(mut self, ends_at: SystemTime, total: Duration) -> Self {
         let end_ms = epoch_millis(ends_at);
         let total_ms = u64::try_from(total.as_millis()).unwrap_or(u64::MAX);
-        self.countdown = Some(Countdown { start_ms: end_ms.saturating_sub(total_ms), end_ms });
+        self.countdown = Some(Countdown {
+            start_ms: end_ms.saturating_sub(total_ms),
+            end_ms,
+        });
         self
     }
 
@@ -357,7 +363,10 @@ mod tests {
     fn empty_activity_is_invalid() {
         let id = LiveActivityId(1);
         assert_eq!(LiveActivity::new(id).validate(), Err(LiveActivityError::Empty));
-        assert_eq!(LiveActivity::new(id).status("x").validate(), Err(LiveActivityError::Empty));
+        assert_eq!(
+            LiveActivity::new(id).status("x").validate(),
+            Err(LiveActivityError::Empty)
+        );
         assert!(LiveActivity::new(id).title("x").validate().is_ok());
         assert!(LiveActivity::new(id).body("x").validate().is_ok());
     }
@@ -370,7 +379,10 @@ mod tests {
             .countdown(ends, Duration::from_secs(90));
         assert_eq!(
             activity.countdown,
-            Some(Countdown { start_ms: 1_700_000_000_500, end_ms: 1_700_000_090_500 })
+            Some(Countdown {
+                start_ms: 1_700_000_000_500,
+                end_ms: 1_700_000_090_500
+            })
         );
     }
 
@@ -378,8 +390,15 @@ mod tests {
     fn countdown_never_starts_before_the_epoch() {
         let ends = UNIX_EPOCH + Duration::from_secs(5);
         let activity = LiveActivity::new(LiveActivityId(1)).countdown(ends, Duration::from_secs(60));
-        assert_eq!(activity.countdown, Some(Countdown { start_ms: 0, end_ms: 5000 }));
-        let before = LiveActivity::new(LiveActivityId(1)).countdown(UNIX_EPOCH - Duration::from_secs(1), Duration::ZERO);
+        assert_eq!(
+            activity.countdown,
+            Some(Countdown {
+                start_ms: 0,
+                end_ms: 5000
+            })
+        );
+        let before =
+            LiveActivity::new(LiveActivityId(1)).countdown(UNIX_EPOCH - Duration::from_secs(1), Duration::ZERO);
         assert_eq!(before.countdown, Some(Countdown { start_ms: 0, end_ms: 0 }));
     }
 
@@ -396,7 +415,10 @@ mod tests {
 
     #[test]
     fn state_replaces_a_repeated_key() {
-        let activity = LiveActivity::new(LiveActivityId(1)).state("a", "1").state("b", "2").state("a", "3");
+        let activity = LiveActivity::new(LiveActivityId(1))
+            .state("a", "1")
+            .state("b", "2")
+            .state("a", "3");
         assert_eq!(activity.state, vec![("a".into(), "3".into()), ("b".into(), "2".into())]);
     }
 
@@ -404,7 +426,11 @@ mod tests {
     fn summary_joins_the_non_empty_parts() {
         let id = LiveActivityId(1);
         assert_eq!(LiveActivity::new(id).title("Ride").summary(), "Ride");
-        let full = LiveActivity::new(id).title("Ride").body("Near").status("4 min").progress(0.6);
+        let full = LiveActivity::new(id)
+            .title("Ride")
+            .body("Near")
+            .status("4 min")
+            .progress(0.6);
         assert_eq!(full.summary(), "Ride \u{b7} Near \u{b7} 4 min \u{b7} 60%");
         let bar_only = LiveActivity::new(id).body("Near").indeterminate();
         assert_eq!(bar_only.summary(), "Near");

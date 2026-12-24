@@ -8,15 +8,15 @@ pub mod render_ctx {
     use aimer_cupid::frame::{Frame, FramePacket, FrameRenderMetadata};
     use aimer_cupid::gpu_context::{GpuContext, render_dimensions};
     use aimer_cupid::renderer::Renderer;
-    use winit::dpi::PhysicalSize;
     use std::sync::Arc;
+    use winit::dpi::PhysicalSize;
     use winit::window::Window;
 
-    use aimer_frame_stats::{FramePhase, PhaseTimer};
     use crate::raster::FramePresenter;
     use crate::raster::{FrameWorker, WorkerPresenter};
     use crate::render_ctx::PresentOutcome;
     use crate::render_ctx::native_ctx::{BackendOutput, wake_event_loop};
+    use aimer_frame_stats::{FramePhase, PhaseTimer};
 
     /// The UI thread's copy of the surface dimensions.
     ///
@@ -34,10 +34,7 @@ pub mod render_ctx {
     impl SurfaceSize {
         #[inline]
         fn new(size: PhysicalSize<u32>, max_dimension: u32) -> Self {
-            Self {
-                size,
-                max_dimension,
-            }
+            Self { size, max_dimension }
         }
 
         /// Mirror a resize request, returning whether the backing size changed.
@@ -120,8 +117,9 @@ pub mod render_ctx {
         fn present_inner(&mut self, frame: &Frame, packet: Option<&FramePacket>) -> bool {
             let acquire = PhaseTimer::start();
             let surface = match self.gpu.begin_frame() {
-                wgpu::CurrentSurfaceTexture::Success(texture)
-                | wgpu::CurrentSurfaceTexture::Suboptimal(texture) => texture,
+                wgpu::CurrentSurfaceTexture::Success(texture) | wgpu::CurrentSurfaceTexture::Suboptimal(texture) => {
+                    texture
+                }
                 // Nothing was encoded, so nothing is worth timing: an outdated
                 // surface would otherwise show up as a suspiciously cheap frame.
                 _ => return false,
@@ -131,12 +129,7 @@ pub mod render_ctx {
             let encode = PhaseTimer::start();
             let view = surface.texture.create_view(&Default::default());
 
-            if self
-                .gpu
-                .config
-                .usage
-                .contains(wgpu::TextureUsages::COPY_SRC)
-            {
+            if self.gpu.config.usage.contains(wgpu::TextureUsages::COPY_SRC) {
                 if let Some(packet) = packet {
                     self.renderer.render_packet_with_source_texture(
                         &self.backend,
@@ -174,8 +167,7 @@ pub mod render_ctx {
             // Deferred off-screen text is advisory and must not keep a settled
             // page repainting. A later scroll or other real frame will prepare
             // the text that has become visible.
-            if should_request_text_preparation_frame(self.renderer.has_postponed_text_preparation())
-            {
+            if should_request_text_preparation_frame(self.renderer.has_postponed_text_preparation()) {
                 aimer_events::window::request_animation_frame();
             }
 
@@ -200,11 +192,7 @@ pub mod render_ctx {
             move || {
                 let backend = gpu.backend();
                 let renderer = Renderer::with_antialiasing(&backend, gpu.format, antialiasing);
-                Ok(GpuPresenter {
-                    gpu,
-                    backend,
-                    renderer,
-                })
+                Ok(GpuPresenter { gpu, backend, renderer })
             },
             wake_event_loop,
         )
@@ -297,15 +285,8 @@ pub mod render_ctx {
             let backend = gpu.backend();
             let renderer = Renderer::with_antialiasing(&backend, gpu.format, self.antialiasing);
 
-            let presenter = GpuPresenter {
-                gpu,
-                backend,
-                renderer,
-            };
-            self.surface_size = SurfaceSize::new(
-                presenter.surface_size(),
-                presenter.gpu.max_texture_dimension(),
-            );
+            let presenter = GpuPresenter { gpu, backend, renderer };
+            self.surface_size = SurfaceSize::new(presenter.surface_size(), presenter.gpu.max_texture_dimension());
 
             self.presentation = Some(presenter);
             self.canvas = Some(canvas);
@@ -329,10 +310,7 @@ pub mod render_ctx {
         ///
         /// [`build_frame`]: WgpuApi::build_frame
         /// [`present`]: WgpuApi::present
-        pub fn render_frame(
-            &mut self,
-            draw_fn: impl FnOnce(&CupidCanvas, u32, u32),
-        ) -> PresentOutcome {
+        pub fn render_frame(&mut self, draw_fn: impl FnOnce(&CupidCanvas, u32, u32)) -> PresentOutcome {
             match self.build_frame_packet(|canvas, width, height| {
                 draw_fn(canvas, width, height);
                 (1.0, DamageSet::full(width, height))
@@ -364,10 +342,7 @@ pub mod render_ctx {
         /// Returns `None` before the GPU context has been initialized.
         ///
         /// [`present`]: WgpuApi::present
-        pub fn build_frame(
-            &mut self,
-            draw_fn: impl FnOnce(&CupidCanvas, u32, u32),
-        ) -> Option<Frame> {
+        pub fn build_frame(&mut self, draw_fn: impl FnOnce(&CupidCanvas, u32, u32)) -> Option<Frame> {
             self.build_frame_packet(|canvas, width, height| {
                 draw_fn(canvas, width, height);
                 (1.0, DamageSet::full(width, height))
@@ -408,22 +383,12 @@ pub mod render_ctx {
                 self.resource_generation,
                 damage,
             );
-            let scene = render_plan.is_none().then(|| {
-                CompositorScene::from_draw_list(
-                    &frame.draw_list,
-                    width,
-                    height,
-                    metadata.damage().clone(),
-                )
-            });
+            let scene = render_plan
+                .is_none()
+                .then(|| CompositorScene::from_draw_list(&frame.draw_list, width, height, metadata.damage().clone()));
             build.finish(FramePhase::Build);
 
-            Some(FramePacket::with_render_plan(
-                frame,
-                metadata,
-                scene,
-                render_plan,
-            ))
+            Some(FramePacket::with_render_plan(frame, metadata, scene, render_plan))
         }
 
         /// Presents a recorded frame inline and recycles its command buffer.
@@ -448,9 +413,7 @@ pub mod render_ctx {
             };
             let presented = FramePresenter::present_packet(presenter, &packet);
             if !presented {
-                presenter
-                    .renderer
-                    .discard_frame(&presenter.backend, &packet);
+                presenter.renderer.discard_frame(&presenter.backend, &packet);
             }
             if let Some(canvas) = &self.canvas {
                 canvas.recycle_draw_list(packet.into_frame().into_draw_list());
@@ -507,10 +470,7 @@ pub mod render_ctx {
             assert!(!api.is_ready());
             assert!(!api.is_offloaded());
             assert!(api.build_frame(|_, _, _| unreachable!()).is_none());
-            assert_eq!(
-                api.render_frame(|_, _, _| unreachable!()),
-                PresentOutcome::Dropped
-            );
+            assert_eq!(api.render_frame(|_, _, _| unreachable!()), PresentOutcome::Dropped);
         }
 
         #[test]

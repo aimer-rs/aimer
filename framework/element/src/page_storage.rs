@@ -34,11 +34,11 @@
 //! evict on an explicit dispose hook, or cap it with an LRU (same ceiling as
 //! `scroll_storage`).
 
+use crate::Key;
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::panic::Location;
-use crate::Key;
 
 aimer_tls::thread_local! {
     static STORE: RefCell<HashMap<Key, Box<dyn Any>>> = RefCell::new(HashMap::new());
@@ -61,11 +61,7 @@ pub fn write<T: 'static>(key: impl Into<Key>, value: T) {
 /// falls back to its own default on first build.
 pub fn read<T: Clone + 'static>(key: impl Into<Key>) -> Option<T> {
     let key = key.into();
-    STORE.with(|m| {
-        m.borrow()
-            .get(&key)
-            .and_then(|v| v.downcast_ref::<T>().cloned())
-    })
+    STORE.with(|m| m.borrow().get(&key).and_then(|v| v.downcast_ref::<T>().cloned()))
 }
 
 /// Read the stored value for `key`, or `default` if nothing (of type `T`) is
@@ -92,11 +88,7 @@ mod tests {
     // restores the default, and a wrong-type read does not panic.
     #[test]
     fn write_then_read_round_trips() {
-        assert_eq!(
-            read_or("tab", 0usize),
-            0,
-            "unknown key falls back to default"
-        );
+        assert_eq!(read_or("tab", 0usize), 0, "unknown key falls back to default");
 
         write("tab", 1usize); // user picked iOS
         assert_eq!(read::<usize>("tab"), Some(1), "written value restores");

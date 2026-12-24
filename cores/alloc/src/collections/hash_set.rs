@@ -31,7 +31,9 @@ impl<T> HashSet<T> {
     /// An empty set that holds `capacity` values without growing.
     #[inline]
     pub fn with_capacity(capacity: usize) -> Self {
-        Self { map: HashMap::with_capacity(capacity) }
+        Self {
+            map: HashMap::with_capacity(capacity),
+        }
     }
 }
 
@@ -39,13 +41,17 @@ impl<T, S> HashSet<T, S> {
     /// An empty set that hashes with `hasher`.
     #[inline]
     pub fn with_hasher(hasher: S) -> Self {
-        Self { map: HashMap::with_hasher(hasher) }
+        Self {
+            map: HashMap::with_hasher(hasher),
+        }
     }
 
     /// An empty set of `capacity` values that hashes with `hasher`.
     #[inline]
     pub fn with_capacity_and_hasher(capacity: usize, hasher: S) -> Self {
-        Self { map: HashMap::with_capacity_and_hasher(capacity, hasher) }
+        Self {
+            map: HashMap::with_capacity_and_hasher(capacity, hasher),
+        }
     }
 }
 
@@ -53,7 +59,9 @@ impl<T, A: Allocator> HashSet<T, FastBuildHasher, A> {
     /// An empty set whose memory will come from `allocator`.
     #[inline]
     pub fn new_in(allocator: A) -> Self {
-        Self { map: HashMap::new_in(allocator) }
+        Self {
+            map: HashMap::new_in(allocator),
+        }
     }
 }
 
@@ -61,7 +69,9 @@ impl<T, S, A: Allocator> HashSet<T, S, A> {
     /// An empty set that hashes with `hasher` and takes memory from `allocator`.
     #[inline]
     pub fn with_hasher_in(hasher: S, allocator: A) -> Self {
-        Self { map: HashMap::with_hasher_in(hasher, allocator) }
+        Self {
+            map: HashMap::with_hasher_in(hasher, allocator),
+        }
     }
 
     /// How many values there are.
@@ -170,7 +180,9 @@ impl<T: Eq + Hash, S: BuildHasher, A: Allocator> HashSet<T, S, A> {
 
 impl<T, S: Default, A: Allocator + Default> Default for HashSet<T, S, A> {
     fn default() -> Self {
-        Self { map: HashMap::default() }
+        Self {
+            map: HashMap::default(),
+        }
     }
 }
 

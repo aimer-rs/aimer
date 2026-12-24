@@ -24,10 +24,7 @@ const fn on(millis: i64, amplitude: i32) -> Segment {
 }
 
 const fn off(millis: i64) -> Segment {
-    Segment {
-        millis,
-        amplitude: 0,
-    }
+    Segment { millis, amplitude: 0 }
 }
 
 /// What to ask the vibrator for.
@@ -35,10 +32,7 @@ const fn off(millis: i64) -> Segment {
 pub(crate) enum Effect {
     /// A `VibrationEffect.EFFECT_*` tuned by the device maker (API 29+),
     /// with the segments to play on older releases.
-    Predefined {
-        id: i32,
-        fallback: Cow<'static, [Segment]>,
-    },
+    Predefined { id: i32, fallback: Cow<'static, [Segment]> },
     /// An explicit timeline.
     Timeline(Cow<'static, [Segment]>),
 }
@@ -87,9 +81,7 @@ impl Effect {
     pub(crate) fn impact(style: ImpactStyle) -> Self {
         match style {
             ImpactStyle::Light | ImpactStyle::Soft => Self::predefined(EFFECT_TICK, LIGHT_TICK),
-            ImpactStyle::Medium | ImpactStyle::Rigid => {
-                Self::predefined(EFFECT_CLICK, MEDIUM_CLICK)
-            }
+            ImpactStyle::Medium | ImpactStyle::Rigid => Self::predefined(EFFECT_CLICK, MEDIUM_CLICK),
             ImpactStyle::Heavy => Self::predefined(EFFECT_HEAVY_CLICK, HEAVY_CLICK),
         }
     }
@@ -168,10 +160,7 @@ fn pattern_segments(pattern: &HapticPattern) -> Vec<Segment> {
 
     // Every edge of every span: between two neighbouring edges the set of
     // active spans does not change, so one amplitude describes the whole gap.
-    let mut edges: Vec<i64> = spans
-        .iter()
-        .flat_map(|span| [span.start, span.end])
-        .collect();
+    let mut edges: Vec<i64> = spans.iter().flat_map(|span| [span.start, span.end]).collect();
     edges.sort_unstable();
     edges.dedup();
 
@@ -289,14 +278,9 @@ mod tests {
 
     #[test]
     fn a_gap_between_events_is_silence() {
-        let pattern = HapticPattern::new()
-            .transient(0.0, 1.0, 1.0)
-            .transient(0.1, 1.0, 1.0);
+        let pattern = HapticPattern::new().transient(0.0, 1.0, 1.0).transient(0.1, 1.0, 1.0);
 
-        assert_eq!(
-            segments(&pattern),
-            vec![(10, 255), (90, 0), (10, 255)],
-        );
+        assert_eq!(segments(&pattern), vec![(10, 255), (90, 0), (10, 255)],);
     }
 
     #[test]
@@ -313,20 +297,13 @@ mod tests {
             .continuous(0.0, 0.4, 0.2, 0.0)
             .transient(0.1, 1.0, 1.0);
 
-        assert_eq!(
-            segments(&pattern),
-            vec![(100, 51), (10, 255), (290, 51)],
-        );
+        assert_eq!(segments(&pattern), vec![(100, 51), (10, 255), (290, 51)],);
     }
 
     #[test]
     fn events_added_out_of_order_give_the_same_timeline() {
-        let forward = HapticPattern::new()
-            .transient(0.0, 1.0, 1.0)
-            .transient(0.1, 0.5, 1.0);
-        let reversed = HapticPattern::new()
-            .transient(0.1, 0.5, 1.0)
-            .transient(0.0, 1.0, 1.0);
+        let forward = HapticPattern::new().transient(0.0, 1.0, 1.0).transient(0.1, 0.5, 1.0);
+        let reversed = HapticPattern::new().transient(0.1, 0.5, 1.0).transient(0.0, 1.0, 1.0);
 
         assert_eq!(segments(&forward), segments(&reversed));
     }
@@ -357,9 +334,7 @@ mod tests {
     #[test]
     fn trailing_silence_is_dropped() {
         // A silent event after the last audible one must not stretch the effect.
-        let pattern = HapticPattern::new()
-            .transient(0.0, 1.0, 1.0)
-            .transient(0.5, 0.0, 1.0);
+        let pattern = HapticPattern::new().transient(0.0, 1.0, 1.0).transient(0.5, 0.0, 1.0);
 
         assert_eq!(segments(&pattern), vec![(10, 255)]);
     }
@@ -426,10 +401,7 @@ mod tests {
     #[test]
     fn legacy_timings_merge_segments_of_the_same_state() {
         // Quiet and loud are both just "on" without amplitude control.
-        assert_eq!(
-            legacy_timings(&[on(100, 51), on(10, 255), on(290, 51)]),
-            vec![0, 400],
-        );
+        assert_eq!(legacy_timings(&[on(100, 51), on(10, 255), on(290, 51)]), vec![0, 400],);
     }
 
     #[test]

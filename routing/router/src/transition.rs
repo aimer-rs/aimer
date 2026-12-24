@@ -101,13 +101,13 @@ use std::time::Duration;
 
 pub use aimer_animation::{AnyCurve, Curve, PaintPresentation, curves};
 use aimer_animation::{CopyScope, SharedContent, StageSpans, last_shared_element};
+use aimer_attribute::Dimension;
 use aimer_canvas::Mat3;
-use aimer_widget::base::Color;
 use aimer_container::SizedBox;
 use aimer_decoration::{BackdropFilter, DecorationBox};
-use aimer_attribute::Dimension;
-use aimer_widget::{AnyWidget, Key, Widget};
+use aimer_widget::base::Color;
 use aimer_widget::base::{BuildContext, ResolvedSize};
+use aimer_widget::{AnyWidget, Key, Widget};
 
 use crate::Route;
 use crate::container_transform::ItemMotion;
@@ -181,7 +181,12 @@ pub struct NavigationTransitionFrame {
 
 impl NavigationTransitionFrame {
     pub(crate) const FINISHED: Self = Self {
-        outgoing: PaintPresentation { transform: Mat3::identity(), opacity: 0.0, corner_radius: 0.0, reveal: None },
+        outgoing: PaintPresentation {
+            transform: Mat3::identity(),
+            opacity: 0.0,
+            corner_radius: 0.0,
+            reveal: None,
+        },
         incoming: PaintPresentation::IDENTITY_OPAQUE,
     };
 }
@@ -208,14 +213,20 @@ pub struct AnchorContent {
 
 impl AnchorContent {
     /// Describes a copy built by `content` and laid out at `size` logical pixels.
-    pub fn new(content: SharedContent, size: ResolvedSize) -> Self { Self { content, size } }
+    pub fn new(content: SharedContent, size: ResolvedSize) -> Self {
+        Self { content, size }
+    }
     /// The size the copy is laid out at, in logical pixels.
-    pub fn size(&self) -> ResolvedSize { self.size }
+    pub fn size(&self) -> ResolvedSize {
+        self.size
+    }
     /// Builds a new copy of the item.
     ///
     /// The copy is built inside a [`CopyScope`], so the shared elements in it
     /// do not take the place of the real ones.
-    pub fn build(&self) -> AnyWidget { CopyScope::new(self.content.build()).boxed() }
+    pub fn build(&self) -> AnyWidget {
+        CopyScope::new(self.content.build()).boxed()
+    }
 }
 
 /// [`NavigationTransitionFrame`] plus the presentation of an
@@ -229,11 +240,15 @@ pub struct AnchoredFrame {
 }
 
 impl AnchoredFrame {
-    const HIDDEN_ANCHOR: PaintPresentation =
-        PaintPresentation { opacity: 0.0, ..PaintPresentation::IDENTITY_OPAQUE };
+    const HIDDEN_ANCHOR: PaintPresentation = PaintPresentation {
+        opacity: 0.0,
+        ..PaintPresentation::IDENTITY_OPAQUE
+    };
 
-    pub(crate) const FINISHED: Self =
-        Self { frame: NavigationTransitionFrame::FINISHED, anchor: Self::HIDDEN_ANCHOR };
+    pub(crate) const FINISHED: Self = Self {
+        frame: NavigationTransitionFrame::FINISHED,
+        anchor: Self::HIDDEN_ANCHOR,
+    };
 }
 
 /// Timing and a viewport-dependent sampler for one navigation.
@@ -281,9 +296,11 @@ impl ResolvedNavigationTransition {
         curve: impl Curve,
         sampler: impl Fn(f32, ResolvedSize, (f32, f32)) -> NavigationTransitionFrame + 'static,
     ) -> Option<Self> {
-        Self::build(duration, curve.into_any(), None, move |progress, size, origin| AnchoredFrame {
-            frame: sampler(progress, size, origin),
-            anchor: AnchoredFrame::HIDDEN_ANCHOR,
+        Self::build(duration, curve.into_any(), None, move |progress, size, origin| {
+            AnchoredFrame {
+                frame: sampler(progress, size, origin),
+                anchor: AnchoredFrame::HIDDEN_ANCHOR,
+            }
         })
     }
 
@@ -308,10 +325,20 @@ impl ResolvedNavigationTransition {
         anchor: Option<AnchorContent>,
         sampler: impl Fn(f32, ResolvedSize, (f32, f32)) -> AnchoredFrame + 'static,
     ) -> Option<Self> {
-        if !curve.is_valid() { return None; }
+        if !curve.is_valid() {
+            return None;
+        }
         Some(Self {
-            duration, curve, outgoing_on_top: false, anchor, veil: None, veil_above: false,
-            veil_follows: None, backing: None, on_finish: None, sampler: Box::new(sampler),
+            duration,
+            curve,
+            outgoing_on_top: false,
+            anchor,
+            veil: None,
+            veil_above: false,
+            veil_follows: None,
+            backing: None,
+            on_finish: None,
+            sampler: Box::new(sampler),
         })
     }
 
@@ -330,7 +357,9 @@ impl ResolvedNavigationTransition {
 
     /// Whether the effect puts a layer between the pages; see
     /// [`with_veil`](Self::with_veil).
-    pub fn has_veil(&self) -> bool { self.veil.is_some() }
+    pub fn has_veil(&self) -> bool {
+        self.veil.is_some()
+    }
 
     /// Like [`with_veil`](Self::with_veil), but the layer is painted above both
     /// pages and the copy of the item, so it blurs all of them.
@@ -354,10 +383,14 @@ impl ResolvedNavigationTransition {
 
     /// The page the veil follows, if it follows one; see
     /// [`veil_follows`](Self::veil_follows).
-    pub fn veil_page(&self) -> Option<TransitionPage> { self.veil_follows }
+    pub fn veil_page(&self) -> Option<TransitionPage> {
+        self.veil_follows
+    }
 
     /// Whether the veil is painted above everything rather than between the pages.
-    pub(crate) fn veil_above(&self) -> bool { self.veil_above }
+    pub(crate) fn veil_above(&self) -> bool {
+        self.veil_above
+    }
 
     /// Puts a solid `color` directly under the page painted on top, shown with the
     /// presentation of `page`: moved, clipped and rounded as it is, and always
@@ -387,18 +420,26 @@ impl ResolvedNavigationTransition {
 
     /// Tells the effect it has ended; see [`on_finish`](Self::on_finish).
     pub(crate) fn finished(&self) {
-        if let Some(hook) = &self.on_finish { hook(); }
+        if let Some(hook) = &self.on_finish {
+            hook();
+        }
     }
 
     /// The color and the page of the backing, if the effect has one; see
     /// [`with_backing`](Self::with_backing).
-    pub fn backing(&self) -> Option<(Color, TransitionPage)> { self.backing }
+    pub fn backing(&self) -> Option<(Color, TransitionPage)> {
+        self.backing
+    }
 
     /// The layer built between the pages, if the effect has one.
-    pub(crate) fn veil(&self) -> Option<&Rc<dyn Fn(f32) -> AnyWidget>> { self.veil.as_ref() }
+    pub(crate) fn veil(&self) -> Option<&Rc<dyn Fn(f32) -> AnyWidget>> {
+        self.veil.as_ref()
+    }
 
     /// The item copy this effect draws above both pages, if it has one.
-    pub fn anchor(&self) -> Option<&AnchorContent> { self.anchor.as_ref() }
+    pub fn anchor(&self) -> Option<&AnchorContent> {
+        self.anchor.as_ref()
+    }
 
     /// Paints the departing page above the arriving one instead of below it.
     ///
@@ -410,13 +451,19 @@ impl ResolvedNavigationTransition {
     }
 
     /// Whether the departing page is painted above the arriving one.
-    pub fn is_outgoing_on_top(&self) -> bool { self.outgoing_on_top }
+    pub fn is_outgoing_on_top(&self) -> bool {
+        self.outgoing_on_top
+    }
 
     /// Returns the configured playback duration.
-    pub fn duration(&self) -> Duration { self.duration }
+    pub fn duration(&self) -> Duration {
+        self.duration
+    }
 
     /// Returns the configured easing curve.
-    pub fn curve(&self) -> AnyCurve { self.curve.clone() }
+    pub fn curve(&self) -> AnyCurve {
+        self.curve.clone()
+    }
 
     /// Samples already-eased progress, clamped to `0..=1`, for a viewport in
     /// logical pixels.
@@ -429,19 +476,38 @@ impl ResolvedNavigationTransition {
 
     /// Like [`sample`](Self::sample), for a host whose top-left corner is at
     /// `origin` in the window. See [`positioned`](Self::positioned).
-    pub fn sample_at(&self, progress: f32, size: ResolvedSize, origin: (f32, f32)) -> Option<NavigationTransitionFrame> {
-        self.sample_anchored_at(progress, size, origin).map(|sampled| sampled.frame)
+    pub fn sample_at(
+        &self,
+        progress: f32,
+        size: ResolvedSize,
+        origin: (f32, f32),
+    ) -> Option<NavigationTransitionFrame> {
+        self.sample_anchored_at(progress, size, origin)
+            .map(|sampled| sampled.frame)
     }
 
     /// Like [`sample_at`](Self::sample_at), and also returns the presentation
     /// of the [anchor](Self::anchor) layer.
     pub fn sample_anchored_at(&self, progress: f32, size: ResolvedSize, origin: (f32, f32)) -> Option<AnchoredFrame> {
-        if !progress.is_finite() || !size.width.is_finite() || !size.height.is_finite()
-            || size.width < 0.0 || size.height < 0.0
-            || !origin.0.is_finite() || !origin.1.is_finite() { return None; }
+        if !progress.is_finite()
+            || !size.width.is_finite()
+            || !size.height.is_finite()
+            || size.width < 0.0
+            || size.height < 0.0
+            || !origin.0.is_finite()
+            || !origin.1.is_finite()
+        {
+            return None;
+        }
         let mut sampled = (self.sampler)(progress.clamp(0.0, 1.0), size, origin);
-        for presentation in [&mut sampled.frame.outgoing, &mut sampled.frame.incoming, &mut sampled.anchor] {
-            if !presentation.is_finite() { return None; }
+        for presentation in [
+            &mut sampled.frame.outgoing,
+            &mut sampled.frame.incoming,
+            &mut sampled.anchor,
+        ] {
+            if !presentation.is_finite() {
+                return None;
+            }
             presentation.opacity = presentation.opacity.clamp(0.0, 1.0);
         }
         Some(sampled)
@@ -456,26 +522,49 @@ pub struct CrossFadeTransition {
 }
 
 impl Default for CrossFadeTransition {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl CrossFadeTransition {
     /// Creates a 300 ms transition with [`curves::EASE_OUT`].
     #[inline]
-    pub fn new() -> Self { Self { duration: Duration::from_millis(300), curve: curves::EASE_OUT.into_any() } }
+    pub fn new() -> Self {
+        Self {
+            duration: Duration::from_millis(300),
+            curve: curves::EASE_OUT.into_any(),
+        }
+    }
     /// Sets the duration. Zero disables animation for this navigation.
     #[inline]
-    pub fn duration(mut self, duration: Duration) -> Self { self.duration = duration; self }
+    pub fn duration(mut self, duration: Duration) -> Self {
+        self.duration = duration;
+        self
+    }
     /// Sets easing. Non-finite Bézier control points disable this effect.
     #[inline]
-    pub fn curve(mut self, curve: impl Curve) -> Self { self.curve = curve.into_any(); self }
+    pub fn curve(mut self, curve: impl Curve) -> Self {
+        self.curve = curve.into_any();
+        self
+    }
 }
 
 impl<R: Route> NavigationTransition<R> for CrossFadeTransition {
     fn resolve(&self, _: &NavigationContext<'_, '_, R>) -> Option<ResolvedNavigationTransition> {
         ResolvedNavigationTransition::new(self.duration, self.curve.clone(), |p, _| NavigationTransitionFrame {
-            outgoing: PaintPresentation { transform: Mat3::identity(), opacity: 1.0 - p, corner_radius: 0.0, reveal: None },
-            incoming: PaintPresentation { transform: Mat3::identity(), opacity: p, corner_radius: 0.0, reveal: None },
+            outgoing: PaintPresentation {
+                transform: Mat3::identity(),
+                opacity: 1.0 - p,
+                corner_radius: 0.0,
+                reveal: None,
+            },
+            incoming: PaintPresentation {
+                transform: Mat3::identity(),
+                opacity: p,
+                corner_radius: 0.0,
+                reveal: None,
+            },
         })
     }
 }
@@ -493,17 +582,29 @@ pub struct ViewLevelTransitions(CrossFadeTransition);
 
 macro_rules! timed_transition {
     ($name:ident) => {
-        impl Default for $name { fn default() -> Self { Self::new() } }
+        impl Default for $name {
+            fn default() -> Self {
+                Self::new()
+            }
+        }
         impl $name {
             /// Creates a 300 ms transition with [`curves::EASE_OUT`].
             #[inline]
-            pub fn new() -> Self { Self(CrossFadeTransition::new()) }
+            pub fn new() -> Self {
+                Self(CrossFadeTransition::new())
+            }
             /// Sets the duration. Zero performs an immediate swap.
             #[inline]
-            pub fn duration(mut self, duration: Duration) -> Self { self.0.duration = duration; self }
+            pub fn duration(mut self, duration: Duration) -> Self {
+                self.0.duration = duration;
+                self
+            }
             /// Sets easing. Non-finite Bézier control points disable the effect.
             #[inline]
-            pub fn curve(mut self, curve: impl Curve) -> Self { self.0.curve = curve.into_any(); self }
+            pub fn curve(mut self, curve: impl Curve) -> Self {
+                self.0.curve = curve.into_any();
+                self
+            }
         }
     };
 }
@@ -516,13 +617,31 @@ impl<R: Route> NavigationTransition<R> for ZoomTransition {
         let reverse = navigation.action == NavigationAction::Pop;
         ResolvedNavigationTransition::new(self.0.duration, self.0.curve.clone(), move |p, size| {
             let p = if reverse { 1.0 - p } else { p };
-            let centered = |scale| Mat3::translate(size.width * 0.5, size.height * 0.5)
-                .mul(&Mat3::scale(scale, scale))
-                .mul(&Mat3::translate(-size.width * 0.5, -size.height * 0.5));
-            let outgoing = PaintPresentation { transform: centered(1.0 + 0.08 * p), opacity: 1.0 - p, corner_radius: 0.0, reveal: None };
-            let incoming = PaintPresentation { transform: centered(0.92 + 0.08 * p), opacity: p, corner_radius: 0.0, reveal: None };
-            if reverse { NavigationTransitionFrame { outgoing: incoming, incoming: outgoing } }
-            else { NavigationTransitionFrame { outgoing, incoming } }
+            let centered = |scale| {
+                Mat3::translate(size.width * 0.5, size.height * 0.5)
+                    .mul(&Mat3::scale(scale, scale))
+                    .mul(&Mat3::translate(-size.width * 0.5, -size.height * 0.5))
+            };
+            let outgoing = PaintPresentation {
+                transform: centered(1.0 + 0.08 * p),
+                opacity: 1.0 - p,
+                corner_radius: 0.0,
+                reveal: None,
+            };
+            let incoming = PaintPresentation {
+                transform: centered(0.92 + 0.08 * p),
+                opacity: p,
+                corner_radius: 0.0,
+                reveal: None,
+            };
+            if reverse {
+                NavigationTransitionFrame {
+                    outgoing: incoming,
+                    incoming: outgoing,
+                }
+            } else {
+                NavigationTransitionFrame { outgoing, incoming }
+            }
         })
     }
 }
@@ -537,8 +656,18 @@ impl<R: Route> NavigationTransition<R> for ViewLevelTransitions {
         };
         ResolvedNavigationTransition::new(self.0.duration, self.0.curve.clone(), move |p, size| {
             NavigationTransitionFrame {
-                outgoing: PaintPresentation { transform: Mat3::translate(-sign * p * size.width, 0.0), opacity: 1.0, corner_radius: 0.0, reveal: None },
-                incoming: PaintPresentation { transform: Mat3::translate(sign * (1.0 - p) * size.width, 0.0), opacity: 1.0, corner_radius: 0.0, reveal: None },
+                outgoing: PaintPresentation {
+                    transform: Mat3::translate(-sign * p * size.width, 0.0),
+                    opacity: 1.0,
+                    corner_radius: 0.0,
+                    reveal: None,
+                },
+                incoming: PaintPresentation {
+                    transform: Mat3::translate(sign * (1.0 - p) * size.width, 0.0),
+                    opacity: 1.0,
+                    corner_radius: 0.0,
+                    reveal: None,
+                },
             }
         })
     }
@@ -560,7 +689,9 @@ impl<R: Route> NavigationTransition<R> for ViewLevelTransitions {
 pub struct SlideTransition(CrossFadeTransition);
 
 impl Default for SlideTransition {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl SlideTransition {
@@ -574,22 +705,34 @@ impl SlideTransition {
     }
     /// Sets the duration. Zero performs an immediate swap.
     #[inline]
-    pub fn duration(mut self, duration: Duration) -> Self { self.0.duration = duration; self }
+    pub fn duration(mut self, duration: Duration) -> Self {
+        self.0.duration = duration;
+        self
+    }
     /// Sets easing. Non-finite Bézier control points disable the effect.
     #[inline]
-    pub fn curve(mut self, curve: impl Curve) -> Self { self.0.curve = curve.into_any(); self }
+    pub fn curve(mut self, curve: impl Curve) -> Self {
+        self.0.curve = curve.into_any();
+        self
+    }
 }
 
 impl<R: Route> NavigationTransition<R> for SlideTransition {
     fn resolve(&self, navigation: &NavigationContext<'_, '_, R>) -> Option<ResolvedNavigationTransition> {
-        let slide = |x: f32| PaintPresentation { transform: Mat3::translate(x, 0.0), opacity: 1.0, corner_radius: 0.0, reveal: None };
+        let slide = |x: f32| PaintPresentation {
+            transform: Mat3::translate(x, 0.0),
+            opacity: 1.0,
+            corner_radius: 0.0,
+            reveal: None,
+        };
         if navigation.action == NavigationAction::Pop {
             ResolvedNavigationTransition::new(self.0.duration, self.0.curve.clone(), move |p, size| {
                 NavigationTransitionFrame {
                     outgoing: slide(p * size.width),
                     incoming: slide(-Self::PARALLAX * size.width * (1.0 - p)),
                 }
-            }).map(|effect| effect.outgoing_on_top(true))
+            })
+            .map(|effect| effect.outgoing_on_top(true))
         } else {
             ResolvedNavigationTransition::new(self.0.duration, self.0.curve.clone(), move |p, size| {
                 NavigationTransitionFrame {
@@ -640,7 +783,9 @@ pub struct ContainerTransition<R> {
 }
 
 impl<R> Default for ContainerTransition<R> {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl<R> ContainerTransition<R> {
@@ -651,7 +796,9 @@ impl<R> ContainerTransition<R> {
     pub fn new() -> Self {
         Self {
             tag: None,
-            timing: CrossFadeTransition::new().duration(Duration::from_millis(400)).curve(curves::EASE_IN_OUT),
+            timing: CrossFadeTransition::new()
+                .duration(Duration::from_millis(400))
+                .curve(curves::EASE_IN_OUT),
             source_radius: 12.0,
             page_radius: 0.0,
             scrim: 0.35,
@@ -675,21 +822,36 @@ impl<R> ContainerTransition<R> {
     }
     /// Sets the duration. Zero performs an immediate swap.
     #[inline]
-    pub fn duration(mut self, duration: Duration) -> Self { self.timing = self.timing.duration(duration); self }
+    pub fn duration(mut self, duration: Duration) -> Self {
+        self.timing = self.timing.duration(duration);
+        self
+    }
     /// Sets easing. Non-finite Bézier control points disable the effect.
     #[inline]
-    pub fn curve(mut self, curve: impl Curve) -> Self { self.timing = self.timing.curve(curve); self }
+    pub fn curve(mut self, curve: impl Curve) -> Self {
+        self.timing = self.timing.curve(curve);
+        self
+    }
     /// Sets the corner radius of the page while it sits on the item, in logical
     /// pixels as shown. The default is 12.
     #[inline]
-    pub fn source_radius(mut self, radius: f32) -> Self { self.source_radius = radius; self }
+    pub fn source_radius(mut self, radius: f32) -> Self {
+        self.source_radius = radius;
+        self
+    }
     /// Sets the corner radius of the page once it fills the host. The default
     /// is zero; see [`aimer_animation::ContainerTransformSpec::page_radius`].
     #[inline]
-    pub fn page_radius(mut self, radius: f32) -> Self { self.page_radius = radius; self }
+    pub fn page_radius(mut self, radius: f32) -> Self {
+        self.page_radius = radius;
+        self
+    }
     /// Sets how much the page behind fades, in `0.0..=1.0`. The default is 0.35.
     #[inline]
-    pub fn scrim(mut self, scrim: f32) -> Self { self.scrim = scrim; self }
+    pub fn scrim(mut self, scrim: f32) -> Self {
+        self.scrim = scrim;
+        self
+    }
     /// Reveals the page through a window that grows out of the item, instead of
     /// scaling the page to the item's width. Off by default.
     ///
@@ -698,7 +860,10 @@ impl<R> ContainerTransition<R> {
     /// keeps its size; a rounded window that starts as the item's bounds expands
     /// to fill the host. See [`aimer_animation::ContainerTransformSpec::reveal`].
     #[inline]
-    pub fn reveal(mut self, reveal: bool) -> Self { self.reveal = reveal; self }
+    pub fn reveal(mut self, reveal: bool) -> Self {
+        self.reveal = reveal;
+        self
+    }
     /// Scales the page to fit inside the item, then grows it to the whole host,
     /// as an app opens from its icon. Off by default.
     ///
@@ -708,7 +873,10 @@ impl<R> ContainerTransition<R> {
     /// scaling the page to the item's width would leave nothing to scale. See
     /// [`aimer_animation::ContainerTransformSpec::fit`].
     #[inline]
-    pub fn fit(mut self, fit: bool) -> Self { self.fit = fit; self }
+    pub fn fit(mut self, fit: bool) -> Self {
+        self.fit = fit;
+        self
+    }
     /// Plays the motion as three equal stages, one after the other. Off by
     /// default; implies [`reveal`](Self::reveal).
     ///
@@ -723,11 +891,17 @@ impl<R> ContainerTransition<R> {
     /// eases the first stage and [`page_curve`](Self::page_curve) the last, each
     /// over its own third. See [`aimer_animation::ContainerTransformSpec::staged`].
     #[inline]
-    pub fn staged(mut self, staged: bool) -> Self { self.staged = staged; self }
+    pub fn staged(mut self, staged: bool) -> Self {
+        self.staged = staged;
+        self
+    }
     /// Sets how much the item's copy scales in a [staged](Self::staged) motion's
     /// first stage, where `1.0` is not at all. The default is `1.06`.
     #[inline]
-    pub fn lift(mut self, lift: f32) -> Self { self.lift = Some(lift); self }
+    pub fn lift(mut self, lift: f32) -> Self {
+        self.lift = Some(lift);
+        self
+    }
     /// Lets the stages of a [staged](Self::staged) motion run into each other, by
     /// a fraction of a stage in `0.0..=0.9`. The default is `0.0`: each stage
     /// waits for the last, and the item stands still between the lift and the
@@ -738,7 +912,10 @@ impl<R> ContainerTransition<R> {
     /// stops. The [`blur`](Self::blur) follows the middle stage wherever it
     /// falls. See [`aimer_animation::ContainerTransformSpec::stage_overlap`].
     #[inline]
-    pub fn stage_overlap(mut self, overlap: f32) -> Self { self.stage_overlap = overlap; self }
+    pub fn stage_overlap(mut self, overlap: f32) -> Self {
+        self.stage_overlap = overlap;
+        self
+    }
     /// Places each stage of a [staged](Self::staged) motion on the timeline
     /// yourself, replacing [`stage_overlap`](Self::stage_overlap): a long lift, a
     /// short turn, a late window, whatever the motion wants. The
@@ -746,7 +923,10 @@ impl<R> ContainerTransition<R> {
     /// [`StageSpans::dimmed_over`] limits the dimming of the page behind to a
     /// span of its own. See [`aimer_animation::StageSpans`].
     #[inline]
-    pub fn stage_spans(mut self, spans: StageSpans) -> Self { self.stage_spans = Some(spans); self }
+    pub fn stage_spans(mut self, spans: StageSpans) -> Self {
+        self.stage_spans = Some(spans);
+        self
+    }
     /// Blurs the page behind while the page opens, up to `radius` logical pixels.
     /// The default is `0.0`, no blur.
     ///
@@ -768,12 +948,18 @@ impl<R> ContainerTransition<R> {
     /// curves should be the only easing. A pop plays it over reversed time. An
     /// invalid curve is ignored. See [`aimer_animation::ContainerTransformSpec::anchor_curve`].
     #[inline]
-    pub fn anchor_curve(mut self, curve: impl Curve) -> Self { self.anchor_curve = curve.into_any(); self }
+    pub fn anchor_curve(mut self, curve: impl Curve) -> Self {
+        self.anchor_curve = curve.into_any();
+        self
+    }
     /// Sets the easing of the page's growth: its scale, position and corner
     /// radius. The default is linear. Composes with [`curve`](Self::curve) like
     /// [`anchor_curve`](Self::anchor_curve). See [`aimer_animation::ContainerTransformSpec::page_curve`].
     #[inline]
-    pub fn page_curve(mut self, curve: impl Curve) -> Self { self.page_curve = curve.into_any(); self }
+    pub fn page_curve(mut self, curve: impl Curve) -> Self {
+        self.page_curve = curve.into_any();
+        self
+    }
 }
 
 impl<R: Route> NavigationTransition<R> for ContainerTransition<R> {
@@ -797,7 +983,8 @@ impl<R: Route> NavigationTransition<R> for ContainerTransition<R> {
                 ),
                 None => aimer_utils::debug!("container transition: the route has no item, zooming"),
             }
-            return ZoomTransition(self.timing.clone()).resolve(navigation)
+            return ZoomTransition(self.timing.clone())
+                .resolve(navigation)
                 .map(|effect| self.veiled(effect, reverse));
         };
         let resolved = snapshot.bounds;
@@ -818,22 +1005,46 @@ impl<R: Route> NavigationTransition<R> for ContainerTransition<R> {
             page_curve: self.page_curve.clone(),
         };
         let sample = move |p: f32, size: ResolvedSize, origin: (f32, f32)| {
-            let Some(spec) = motion.spec(size, origin) else { return AnchoredFrame::FINISHED };
+            let Some(spec) = motion.spec(size, origin) else {
+                return AnchoredFrame::FINISHED;
+            };
             let frame = spec.sample(if reverse { 1.0 - p } else { p });
             // A pop plays the expansion backwards: the page that grew is now the
             // departing one, and the page behind it is the one returning.
-            let pages = if reverse { NavigationTransitionFrame { outgoing: frame.page, incoming: frame.backdrop } }
-                else { NavigationTransitionFrame { outgoing: frame.backdrop, incoming: frame.page } };
-            AnchoredFrame { frame: pages, anchor: frame.anchor }
+            let pages = if reverse {
+                NavigationTransitionFrame {
+                    outgoing: frame.page,
+                    incoming: frame.backdrop,
+                }
+            } else {
+                NavigationTransitionFrame {
+                    outgoing: frame.backdrop,
+                    incoming: frame.page,
+                }
+            };
+            AnchoredFrame {
+                frame: pages,
+                anchor: frame.anchor,
+            }
         };
         let effect = match snapshot.content {
             Some(content) => ResolvedNavigationTransition::anchored(
-                self.timing.duration, self.timing.curve.clone(),
-                AnchorContent::new(content, ResolvedSize { width: resolved.width, height: resolved.height }),
-                sample),
+                self.timing.duration,
+                self.timing.curve.clone(),
+                AnchorContent::new(
+                    content,
+                    ResolvedSize {
+                        width: resolved.width,
+                        height: resolved.height,
+                    },
+                ),
+                sample,
+            ),
             None => ResolvedNavigationTransition::positioned(
-                self.timing.duration, self.timing.curve.clone(),
-                move |p, size, origin| sample(p, size, origin).frame),
+                self.timing.duration,
+                self.timing.curve.clone(),
+                move |p, size, origin| sample(p, size, origin).frame,
+            ),
         };
         effect.map(|effect| self.veiled(effect.outgoing_on_top(reverse), reverse))
     }
@@ -843,17 +1054,21 @@ impl<R> ContainerTransition<R> {
     /// `effect` with the blur of the page behind, if one was asked for.
     fn veiled(&self, effect: ResolvedNavigationTransition, reverse: bool) -> ResolvedNavigationTransition {
         let blur = self.blur;
-        if blur <= 0.0 { return effect; }
+        if blur <= 0.0 {
+            return effect;
+        }
         if self.staged {
             let (overlap, spans) = (self.stage_overlap, self.stage_spans);
             // Over everything, so the copy of the item and the page, which cross
             // over in the middle stage, are both in it.
             return effect.with_veil_above(move |progress| {
                 let expansion = if reverse { 1.0 - progress } else { progress };
-                blur_veil(blur * match spans {
-                    Some(spans) => spans.blur(expansion),
-                    None => aimer_animation::ContainerTransformSpec::staged_blur_with(expansion, overlap),
-                })
+                blur_veil(
+                    blur * match spans {
+                        Some(spans) => spans.blur(expansion),
+                        None => aimer_animation::ContainerTransformSpec::staged_blur_with(expansion, overlap),
+                    },
+                )
             });
         }
         // The blur follows how far the page has come up, which a pop plays
@@ -875,18 +1090,26 @@ impl<R> ContainerTransition<R> {
 pub(crate) fn blur_veil(radius: f32) -> AnyWidget {
     DecorationBox::new()
         .decoration(BackdropFilter::new().blur_radius(radius).confined(true))
-        .child(SizedBox::new().width(Dimension::Percent(100.0)).height(Dimension::Percent(100.0)))
+        .child(
+            SizedBox::new()
+                .width(Dimension::Percent(100.0))
+                .height(Dimension::Percent(100.0)),
+        )
         .boxed()
 }
 
 /// Selects an effect at runtime from the routes, action, and inherited state.
 /// The callback runs once per visible navigation, never per animation tick.
-pub struct DynamicTransitions<F> { selector: F }
+pub struct DynamicTransitions<F> {
+    selector: F,
+}
 
 impl<F> DynamicTransitions<F> {
     /// Creates a runtime selector. Return `None` to swap immediately.
     #[inline]
-    pub fn new(selector: F) -> Self { Self { selector } }
+    pub fn new(selector: F) -> Self {
+        Self { selector }
+    }
 }
 
 impl<R, F> NavigationTransition<R> for DynamicTransitions<F>

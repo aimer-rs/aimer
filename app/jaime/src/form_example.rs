@@ -13,13 +13,16 @@
 use aimer::input::TextEditingController;
 use aimer::input::button::Button;
 use aimer::input::input::{InputType, TextField};
+use aimer::quiver::AimerApp;
 use aimer::style::{
     BorderRadius, BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing,
     TextAlign, TextStyle, Theme, ThemeData,
 };
-use aimer::{AnyWidget, BuildContext, Color, Column, Container, Dimension, FocusNode, Row, State, StateView, StateUpdater, StatefulWidget, Widget};
-use aimer::quiver::AimerApp;
 use aimer::text::Text;
+use aimer::{
+    AnyWidget, BuildContext, Color, Column, Container, Dimension, FocusNode, Row, State,
+    StateUpdater, StateView, StatefulWidget, Widget,
+};
 
 use aimer::form::{Form, FormField, InputHint, SubmitResult, email, min_length, number, required};
 
@@ -360,7 +363,8 @@ impl State<FormExample> for FormExampleState {
             ])
             .boxed();
 
-        let status = this.last_submit
+        let status = this
+            .last_submit
             .clone();
         let status_widget = status.map_or_else(
             || Text::new(String::new()).boxed(),

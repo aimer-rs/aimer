@@ -4,9 +4,7 @@
 //! otherwise take the flex and every later sibling out of the tree.
 
 use aimer_widget::base::{BuildContext, ResolvedSize};
-use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget,
-};
+use aimer_widget::{AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget};
 
 use crate::flex::test_support::dummy_build_context;
 use crate::flex::{Column, Row};

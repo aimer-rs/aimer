@@ -3,9 +3,7 @@
 //! Nothing here goes through AppKit, so the query is safe from any thread.
 
 use crate::apple_device::{host_name, os_version, sysctl_string, sysctl_u32, sysctl_u64};
-use crate::{
-    DeviceInfo, DeviceInfoError, DeviceKind, MacOsDetails, Platform, PlatformDetails, Queried,
-};
+use crate::{DeviceInfo, DeviceInfoError, DeviceKind, MacOsDetails, Platform, PlatformDetails, Queried};
 
 pub(super) fn query() -> Result<Queried, DeviceInfoError> {
     let info = DeviceInfo {
@@ -27,8 +25,5 @@ pub(super) fn query() -> Result<Queried, DeviceInfoError> {
             memory_bytes: sysctl_u64(c"hw.memsize").unwrap_or(0),
         }),
     };
-    Ok(Queried {
-        info,
-        complete: true,
-    })
+    Ok(Queried { info, complete: true })
 }

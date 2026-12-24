@@ -81,9 +81,7 @@ impl RawTextField {
     fn refreshed_line_index(&self, text: &TextSnapshot, metrics: LineMetrics) -> Rc<LineIndex> {
         let mut slot = self.line_index.borrow_mut();
         let index = match slot.as_ref() {
-            Some(index) if index.text().ptr_eq(text) && index.metrics().same_wrapping(&metrics) => {
-                Rc::clone(index)
-            }
+            Some(index) if index.text().ptr_eq(text) && index.metrics().same_wrapping(&metrics) => Rc::clone(index),
             Some(index) => Rc::new(index.updated(text.clone(), metrics)),
             None => Rc::new(LineIndex::new(text.clone(), metrics)),
         };
@@ -96,7 +94,8 @@ impl RawTextField {
     /// scrolling parent to say what part of it is seen. Any other is scrolled by what holds it.
     fn scrolls_inside_itself(&self, ctx: &BuildContext) -> bool {
         self.max_lines.is_some()
-            || (matches!(self.expand, ExpandDirection::Vertical | ExpandDirection::Both) && ctx.visible_rect().is_none())
+            || (matches!(self.expand, ExpandDirection::Vertical | ExpandDirection::Both)
+                && ctx.visible_rect().is_none())
     }
 
     /// The part of the text that is on screen, from top to bottom, in the heights of the
@@ -118,7 +117,10 @@ impl RawTextField {
         // part of it can be seen.
         match ctx.visible_rect() {
             Some((_, y, _, height)) => (f64::from(y.max(0.0)), f64::from((y + height).max(0.0))),
-            None => (0.0, f64::from(ctx.box_constraint.max_height).clamp(line_height as f64, 4000.0)),
+            None => (
+                0.0,
+                f64::from(ctx.box_constraint.max_height).clamp(line_height as f64, 4000.0),
+            ),
         }
     }
 
@@ -150,7 +152,12 @@ impl RawTextField {
         bytes: Range<usize>,
         context: &HighlightContext,
     ) -> Rc<[TextEmbed]> {
-        let key = (self.controller.revision(), self.cursor.offset(), self.cursor.selection_anchor(), self.drag_key());
+        let key = (
+            self.controller.revision(),
+            self.cursor.offset(),
+            self.cursor.selection_anchor(),
+            self.drag_key(),
+        );
         if let Some((memo_key, memo_bytes, focused, embeds)) = self.window_embed_memo.borrow().as_ref()
             && *memo_key == key
             && *memo_bytes == bytes
@@ -158,9 +165,11 @@ impl RawTextField {
         {
             return Rc::clone(embeds);
         }
-        let embeds: Rc<[TextEmbed]> = embedder.embeds_window(text, bytes.clone(), context).unwrap_or_default().into();
-        *self.window_embed_memo.borrow_mut() =
-            Some((key, bytes, context.selection().is_some(), Rc::clone(&embeds)));
+        let embeds: Rc<[TextEmbed]> = embedder
+            .embeds_window(text, bytes.clone(), context)
+            .unwrap_or_default()
+            .into();
+        *self.window_embed_memo.borrow_mut() = Some((key, bytes, context.selection().is_some(), Rc::clone(&embeds)));
         embeds
     }
 
@@ -276,7 +285,8 @@ impl RawTextField {
                     .filter(|styled| styled.range.start < bytes.end && bytes.start < styled.range.end)
                     .map(|styled| {
                         aimer_text::StyledRange::new(
-                            styled.range.start.max(bytes.start) - bytes.start..styled.range.end.min(bytes.end) - bytes.start,
+                            styled.range.start.max(bytes.start) - bytes.start
+                                ..styled.range.end.min(bytes.end) - bytes.start,
                             styled.style.clone(),
                         )
                     })
@@ -288,9 +298,16 @@ impl RawTextField {
         let placed = self.placed_inlays(ctx, text, bytes.start, &boxes);
         let local_ranges = inlay::with_gaps(local_ranges, &placed, bytes.start);
 
-        let layout_width = if self.wraps_text() { content_width } else { f32::INFINITY };
+        let layout_width = if self.wraps_text() {
+            content_width
+        } else {
+            f32::INFINITY
+        };
         let mut layout_ctx = ctx.clone();
-        layout_ctx.parent_size = ResolvedSize { width: content_width, height: ctx.parent_size.height };
+        layout_ctx.parent_size = ResolvedSize {
+            width: content_width,
+            height: ctx.parent_size.height,
+        };
         layout_ctx.box_constraint = aimer_attribute::BoxConstraint {
             min_width: 0.0,
             min_height: 0.0,
@@ -304,7 +321,13 @@ impl RawTextField {
         // out in chunks, the part that is not new is found.
         let interaction = aimer_text::with_chunking_min_bytes(0, || widget.interaction_layout(&layout_ctx));
         refine_from_layout(index, lines, &interaction);
-        RichWindow { interaction: (*interaction).clone(), ranges: local_ranges, boxes, placed, widget }
+        RichWindow {
+            interaction: (*interaction).clone(),
+            ranges: local_ranges,
+            boxes,
+            placed,
+            widget,
+        }
     }
 
     /// The geometry of the lines of the text that are near what is on screen.
@@ -321,14 +344,26 @@ impl RawTextField {
         let outer_language = ctx.canvas.text_language();
         ctx.canvas.set_text_language(language);
 
-        let line_height = ctx.canvas.measure_text_metrics_styled("", font_size, 0.0, family, font_style, weight).line_height;
+        let line_height = ctx
+            .canvas
+            .measure_text_metrics_styled("", font_size, 0.0, family, font_style, weight)
+            .line_height;
         // A line that does not wrap is laid out as wide as it is, and is one row tall.
-        let layout_width = if self.wraps_text() { content_width } else { f32::INFINITY };
+        let layout_width = if self.wraps_text() {
+            content_width
+        } else {
+            f32::INFINITY
+        };
         // What is known of how wide a grapheme is until lines have been laid out.
-        let metrics = LineMetrics { content_width: layout_width, line_height, advance: font_size * 0.55 };
+        let metrics = LineMetrics {
+            content_width: layout_width,
+            line_height,
+            advance: font_size * 0.55,
+        };
         let index = self.refreshed_line_index(&snapshot, metrics);
         let layout_line = |line: &str| {
-            ctx.canvas.layout_text_styled_shared(line, font_size, layout_width, family, font_style, weight)
+            ctx.canvas
+                .layout_text_styled_shared(line, font_size, layout_width, family, font_style, weight)
         };
 
         // Styled text and embeds are laid out as a window of text with its ranges and embeds,
@@ -363,14 +398,13 @@ impl RawTextField {
         };
         let ranges_in = |bytes: &Range<usize>| match highlighter {
             Some(highlighter) if highlighter_windowed => {
-                self.highlights.resolve_window(highlighter, &snapshot, bytes.clone(), &context)
+                self.highlights
+                    .resolve_window(highlighter, &snapshot, bytes.clone(), &context)
             }
             _ => whole_ranges.clone(),
         };
         let embeds_in = |bytes: &Range<usize>| match embedder {
-            Some(embedder) if embedder_windowed => {
-                self.window_embeds(embedder, &snapshot, bytes.clone(), &context)
-            }
+            Some(embedder) if embedder_windowed => self.window_embeds(embedder, &snapshot, bytes.clone(), &context),
             _ => Rc::clone(&whole_embeds),
         };
 

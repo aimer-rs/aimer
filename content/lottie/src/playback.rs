@@ -67,14 +67,22 @@ impl Playback {
     /// Length of the range in seconds; `0.0` when the range cannot be played.
     pub fn duration(&self) -> f32 {
         let seconds = (self.end_frame - self.start_frame) / self.frame_rate;
-        if seconds.is_finite() && seconds > 0.0 { seconds } else { 0.0 }
+        if seconds.is_finite() && seconds > 0.0 {
+            seconds
+        } else {
+            0.0
+        }
     }
 
     /// The frame to show now. The out point is exclusive in Lottie, so the
     /// playhead never reports it: the end of the range is the frame before.
     pub fn frame(&self) -> f32 {
         if self.duration() == 0.0 {
-            return if self.start_frame.is_finite() { self.start_frame } else { 0.0 };
+            return if self.start_frame.is_finite() {
+                self.start_frame
+            } else {
+                0.0
+            };
         }
         (self.start_frame + self.position * self.frame_rate).min(self.end_frame.next_down())
     }
@@ -90,7 +98,10 @@ impl Playback {
     /// Moves the playhead forward by `dt` of real time.
     pub fn advance(&mut self, dt: Duration) -> Tick {
         let duration = self.duration();
-        let still = Tick { changed: false, wants_frame: false };
+        let still = Tick {
+            changed: false,
+            wants_frame: false,
+        };
         if !self.playing || duration == 0.0 || !self.speed.is_finite() || self.speed == 0.0 {
             return still;
         }
@@ -109,7 +120,10 @@ impl Playback {
         }
         let before = self.frame();
         self.position = position;
-        Tick { changed: self.frame() != before, wants_frame: self.playing }
+        Tick {
+            changed: self.frame() != before,
+            wants_frame: self.playing,
+        }
     }
 
     /// Takes over `other`'s playhead position, keeping this one's settings. The

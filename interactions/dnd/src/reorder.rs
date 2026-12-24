@@ -330,11 +330,7 @@ impl<T> ReorderableList<T> {
     }
 
     /// Begins a single-pointer reorder transaction for `key`.
-    pub fn begin_drag(
-        &mut self,
-        pointer: PointerKey,
-        key: &StableKey,
-    ) -> Result<ReorderDrag, ReorderError> {
+    pub fn begin_drag(&mut self, pointer: PointerKey, key: &StableKey) -> Result<ReorderDrag, ReorderError> {
         if self.active.is_some() {
             return Err(ReorderError::ConcurrentDrag);
         }
@@ -353,11 +349,7 @@ impl<T> ReorderableList<T> {
     }
 
     /// Computes an insertion indicator without changing list order.
-    pub fn preview(
-        &self,
-        drag: ReorderDrag,
-        location: DropLocation,
-    ) -> Result<InsertionIndicator, ReorderError> {
+    pub fn preview(&self, drag: ReorderDrag, location: DropLocation) -> Result<InsertionIndicator, ReorderError> {
         let active = self.active_drag(drag)?;
         let insertion_index = self.insertion_index(location)?;
         let insertion_index = if insertion_index > active.source_index {
@@ -373,11 +365,7 @@ impl<T> ReorderableList<T> {
     }
 
     /// Commits a transaction at `location` and moves the value with its key.
-    pub fn commit_drag(
-        &mut self,
-        drag: ReorderDrag,
-        location: DropLocation,
-    ) -> Result<ReorderOutcome, ReorderError> {
+    pub fn commit_drag(&mut self, drag: ReorderDrag, location: DropLocation) -> Result<ReorderOutcome, ReorderError> {
         let active = self.active_drag(drag)?;
         let destination = self.preview(drag, location)?.insertion_index;
         let source = active.source_index;
@@ -412,11 +400,7 @@ impl<T> ReorderableList<T> {
     /// pointer cleanup paths.
     #[inline]
     pub fn cancel_pointer(&mut self, pointer: PointerKey) -> bool {
-        if self
-            .active
-            .as_ref()
-            .is_some_and(|drag| drag.pointer == pointer)
-        {
+        if self.active.as_ref().is_some_and(|drag| drag.pointer == pointer) {
             self.active = None;
             true
         } else {
@@ -431,11 +415,7 @@ impl<T> ReorderableList<T> {
     }
 
     /// Applies an immediate keyboard/alternate-input move.
-    pub fn keyboard_move(
-        &mut self,
-        key: &StableKey,
-        command: KeyboardReorder,
-    ) -> Result<ReorderOutcome, ReorderError> {
+    pub fn keyboard_move(&mut self, key: &StableKey, command: KeyboardReorder) -> Result<ReorderOutcome, ReorderError> {
         if self.active.is_some() {
             return Err(ReorderError::ConcurrentDrag);
         }
@@ -471,16 +451,12 @@ impl<T> ReorderableList<T> {
 
     fn insertion_index(&self, location: DropLocation) -> Result<usize, ReorderError> {
         match location {
-            DropLocation::Before(index) | DropLocation::After(index)
-                if index >= self.items.len() =>
-            {
+            DropLocation::Before(index) | DropLocation::After(index) if index >= self.items.len() => {
                 Err(ReorderError::InvalidLocation)
             }
             DropLocation::Before(index) => Ok(index),
             DropLocation::After(index) => Ok(index + 1),
-            DropLocation::Index(index) if index > self.items.len() => {
-                Err(ReorderError::InvalidLocation)
-            }
+            DropLocation::Index(index) if index > self.items.len() => Err(ReorderError::InvalidLocation),
             DropLocation::Index(index) => Ok(index),
         }
     }
@@ -511,18 +487,13 @@ mod tests {
     }
 
     fn keys(list: &ReorderableList<String>) -> Vec<&str> {
-        list.items()
-            .iter()
-            .map(|item| item.key().as_str())
-            .collect()
+        list.items().iter().map(|item| item.key().as_str()).collect()
     }
 
     #[test]
     fn preview_reports_before_after_and_boundary_insertion_slots() {
         let mut list = list();
-        let drag = list
-            .begin_drag(pointer(1), &key("b"))
-            .expect("b can be dragged");
+        let drag = list.begin_drag(pointer(1), &key("b")).expect("b can be dragged");
 
         assert_eq!(
             list.preview(drag, DropLocation::Before(0))
@@ -547,9 +518,7 @@ mod tests {
     #[test]
     fn committing_moves_the_key_and_its_state_as_one_item() {
         let mut list = list();
-        let drag = list
-            .begin_drag(pointer(1), &key("b"))
-            .expect("b can be dragged");
+        let drag = list.begin_drag(pointer(1), &key("b")).expect("b can be dragged");
 
         let outcome = list
             .commit_drag(drag, DropLocation::After(2))
@@ -566,9 +535,7 @@ mod tests {
     #[test]
     fn dropping_at_the_current_slot_is_a_valid_no_op() {
         let mut list = list();
-        let drag = list
-            .begin_drag(pointer(1), &key("a"))
-            .expect("a can be dragged");
+        let drag = list.begin_drag(pointer(1), &key("a")).expect("a can be dragged");
 
         let outcome = list
             .commit_drag(drag, DropLocation::Before(0))
@@ -583,9 +550,7 @@ mod tests {
     #[test]
     fn cancellation_restores_the_original_order_and_invalidates_the_handle() {
         let mut list = list();
-        let drag = list
-            .begin_drag(pointer(1), &key("b"))
-            .expect("b can be dragged");
+        let drag = list.begin_drag(pointer(1), &key("b")).expect("b can be dragged");
 
         assert!(list.cancel_drag(drag));
         assert_eq!(keys(&list), vec!["a", "b", "c"]);
@@ -604,10 +569,7 @@ mod tests {
             Err(StableKeyError::ControlCharacter)
         ));
         assert!(matches!(
-            ReorderableList::try_new(vec![
-                ReorderItem::new(key("same"), 1),
-                ReorderItem::new(key("same"), 2),
-            ]),
+            ReorderableList::try_new(vec![ReorderItem::new(key("same"), 1), ReorderItem::new(key("same"), 2),]),
             Err(ReorderError::DuplicateKey(_))
         ));
     }

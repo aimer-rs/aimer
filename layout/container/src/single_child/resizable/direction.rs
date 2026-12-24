@@ -1,6 +1,4 @@
-use std::ops::{
-    BitAnd, BitAndAssign, BitOr, BitOrAssign, BitXor, BitXorAssign, Not, Sub, SubAssign,
-};
+use std::ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign, BitXor, BitXorAssign, Not, Sub, SubAssign};
 
 use super::handle::ResizeHandle;
 
@@ -76,8 +74,7 @@ impl Direction {
     /// The four edges, without any corner.
     pub const EDGES: Self = Self(Self::LEFT.0 | Self::RIGHT.0 | Self::TOP.0 | Self::BOTTOM.0);
     /// The four corners, without any edge.
-    pub const CORNERS: Self =
-        Self(Self::TOP_LEFT.0 | Self::TOP_RIGHT.0 | Self::BOTTOM_LEFT.0 | Self::BOTTOM_RIGHT.0);
+    pub const CORNERS: Self = Self(Self::TOP_LEFT.0 | Self::TOP_RIGHT.0 | Self::BOTTOM_LEFT.0 | Self::BOTTOM_RIGHT.0);
     /// Every side that changes the width: both vertical edges and all four
     /// corners.
     pub const HORIZONTAL: Self = Self(Self::LEFT.0 | Self::RIGHT.0 | Self::CORNERS.0);
@@ -87,8 +84,7 @@ impl Direction {
     /// The top edge and the two corners it meets.
     pub const TOP_EDGES: Self = Self(Self::TOP.0 | Self::TOP_LEFT.0 | Self::TOP_RIGHT.0);
     /// The bottom edge and the two corners it meets.
-    pub const BOTTOM_EDGES: Self =
-        Self(Self::BOTTOM.0 | Self::BOTTOM_LEFT.0 | Self::BOTTOM_RIGHT.0);
+    pub const BOTTOM_EDGES: Self = Self(Self::BOTTOM.0 | Self::BOTTOM_LEFT.0 | Self::BOTTOM_RIGHT.0);
     /// The left edge and the two corners it meets.
     pub const LEFT_EDGES: Self = Self(Self::LEFT.0 | Self::TOP_LEFT.0 | Self::BOTTOM_LEFT.0);
     /// The right edge and the two corners it meets.
@@ -336,10 +332,7 @@ mod tests {
         );
         assert_eq!(
             Direction::CORNERS,
-            Direction::TOP_LEFT
-                | Direction::TOP_RIGHT
-                | Direction::BOTTOM_LEFT
-                | Direction::BOTTOM_RIGHT
+            Direction::TOP_LEFT | Direction::TOP_RIGHT | Direction::BOTTOM_LEFT | Direction::BOTTOM_RIGHT
         );
         assert_eq!(Direction::ALL, Direction::EDGES | Direction::CORNERS);
         assert_eq!(
@@ -366,11 +359,7 @@ mod tests {
         assert!(sides.contains(Direction::BOTTOM_EDGES));
         assert!(sides.contains(Direction::LEFT | Direction::RIGHT));
         assert!(!sides.intersects(Direction::TOP_EDGES));
-        assert_eq!(
-            !sides,
-            Direction::TOP_EDGES,
-            "the complement is what was cut"
-        );
+        assert_eq!(!sides, Direction::TOP_EDGES, "the complement is what was cut");
     }
 
     #[test]

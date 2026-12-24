@@ -268,10 +268,7 @@ impl Spinner {
         if period.is_zero() {
             return Err(SpinnerError::ZeroPeriod);
         }
-        Ok(Self {
-            period,
-            ..Self::new()
-        })
+        Ok(Self { period, ..Self::new() })
     }
 
     /// Returns the configured period.
@@ -372,9 +369,6 @@ mod tests {
 
     #[test]
     fn spinner_rejects_zero_period() {
-        assert_eq!(
-            Spinner::with_period(Duration::ZERO),
-            Err(SpinnerError::ZeroPeriod)
-        );
+        assert_eq!(Spinner::with_period(Duration::ZERO), Err(SpinnerError::ZeroPeriod));
     }
 }

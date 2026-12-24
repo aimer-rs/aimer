@@ -34,7 +34,10 @@ impl LineIndex {
     /// The index of `text`, every height estimated.
     pub(crate) fn new(text: TextSnapshot, metrics: LineMetrics) -> Self {
         let inner = LayoutIndex::build(&text, metrics);
-        Self { text, inner: RefCell::new(inner) }
+        Self {
+            text,
+            inner: RefCell::new(inner),
+        }
     }
 
     /// The index of `text`, made from this one, `text` being this one's text edited: the lines
@@ -60,7 +63,10 @@ impl LineIndex {
                 }
             }
         }
-        Self { text, inner: RefCell::new(inner) }
+        Self {
+            text,
+            inner: RefCell::new(inner),
+        }
     }
 
     /// The text the index is of.
@@ -184,7 +190,11 @@ mod tests {
 
     use super::*;
 
-    const METRICS: LineMetrics = LineMetrics { content_width: 100.0, line_height: 20.0, advance: 10.0 };
+    const METRICS: LineMetrics = LineMetrics {
+        content_width: 100.0,
+        line_height: 20.0,
+        advance: 10.0,
+    };
 
     fn index(text: &str) -> LineIndex {
         LineIndex::new(TextSnapshot::from_text(text), METRICS)
@@ -223,9 +233,17 @@ mod tests {
             let mut start = 0;
             let mut graphemes = 0;
             for (number, line) in lines.iter().enumerate() {
-                assert_eq!(index.line_bytes(number), start..start + line.len(), "{text:?} line {number}");
+                assert_eq!(
+                    index.line_bytes(number),
+                    start..start + line.len(),
+                    "{text:?} line {number}"
+                );
                 assert_eq!(index.graphemes_before(number), graphemes, "{text:?} line {number}");
-                assert_eq!(index.line_of_byte(start), number.min(index.len() - 1), "{text:?} byte {start}");
+                assert_eq!(
+                    index.line_of_byte(start),
+                    number.min(index.len() - 1),
+                    "{text:?} byte {start}"
+                );
                 start += line.len();
                 graphemes += line.graphemes(true).count();
             }
@@ -267,10 +285,22 @@ mod tests {
             assert_eq!(updated.line_bytes(line), whole.line_bytes(line));
         }
         assert_eq!(updated.total_graphemes(), whole.total_graphemes());
-        assert!(updated.is_exact(0) && updated.height(0) == 33.0, "a line before the edit keeps its height");
-        assert!(updated.is_exact(updated.len() - 2) && updated.height(updated.len() - 2) == 44.0, "and one after it");
+        assert!(
+            updated.is_exact(0) && updated.height(0) == 33.0,
+            "a line before the edit keeps its height"
+        );
+        assert!(
+            updated.is_exact(updated.len() - 2) && updated.height(updated.len() - 2) == 44.0,
+            "and one after it"
+        );
         // Another wrapping starts over.
-        let narrow = old.updated(TextSnapshot::from_text(before), LineMetrics { content_width: 50.0, ..METRICS });
+        let narrow = old.updated(
+            TextSnapshot::from_text(before),
+            LineMetrics {
+                content_width: 50.0,
+                ..METRICS
+            },
+        );
         assert!(!narrow.is_exact(0));
     }
 }

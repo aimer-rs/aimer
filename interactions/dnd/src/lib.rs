@@ -115,24 +115,21 @@ mod target;
 mod test_support;
 
 pub use crate::auto_scroll::{
-    AutoScrollEdges, AutoScrollPolicy, AutoScrollPolicyError, AutoScrollStep, AutoScroller,
-    ScrollTarget, ScrollViewport,
+    AutoScrollEdges, AutoScrollPolicy, AutoScrollPolicyError, AutoScrollStep, AutoScroller, ScrollTarget,
+    ScrollViewport,
 };
 pub use crate::draggable::{DragStartMode, Draggable};
 pub use crate::drop_zone::DropZone;
 pub use crate::file_drop::{
-    FileDropEntry, FileDropOutcome, FileDropPolicy, FileDropRejectReason, FileDropRejection,
-    ValidatedFileDrop,
+    FileDropEntry, FileDropOutcome, FileDropPolicy, FileDropRejectReason, FileDropRejection, ValidatedFileDrop,
 };
-pub use crate::insertion::{
-    InsertionList, InsertionState, ListAxis, insertion_slot, slot_after_removal,
-};
+pub use crate::insertion::{InsertionList, InsertionState, ListAxis, insertion_slot, slot_after_removal};
 pub use crate::overlay::{
     DragAxis, DragOverlay, DragOverlayBuilder, DragReturnAnimation, DragReturnFrame, DragReturnStep,
 };
 pub use crate::reorder::{
-    DropLocation, InsertionIndicator, KeyboardReorder, ReorderDrag, ReorderError, ReorderItem,
-    ReorderOutcome, ReorderableList, StableKey, StableKeyError,
+    DropLocation, InsertionIndicator, KeyboardReorder, ReorderDrag, ReorderError, ReorderItem, ReorderOutcome,
+    ReorderableList, StableKey, StableKeyError,
 };
 pub use crate::session::{DragPayload, DragSession, FileDrop};
 pub use crate::target::{DragTarget, DragTargetState};

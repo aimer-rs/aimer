@@ -35,18 +35,7 @@ pub(super) mod ios_keyboard {
 
     type VoidFn = unsafe extern "C" fn();
     type LanguageFn = unsafe extern "C" fn(*mut u8, usize) -> usize;
-    type SyncFn = unsafe extern "C" fn(
-        u64,
-        u64,
-        *const u8,
-        usize,
-        usize,
-        usize,
-        isize,
-        isize,
-        bool,
-        i32,
-    );
+    type SyncFn = unsafe extern "C" fn(u64, u64, *const u8, usize, usize, usize, isize, isize, bool, i32);
 
     static SHOW_FN: OnceLock<Option<VoidFn>> = OnceLock::new();
     static DISMISS_FN: OnceLock<Option<VoidFn>> = OnceLock::new();
@@ -177,15 +166,7 @@ pub(super) mod android_keyboard {
         secure: bool,
         input_kind: i32,
     ) {
-        android_app::sync_text_state(
-            session_id,
-            revision,
-            text,
-            selection,
-            composing,
-            secure,
-            input_kind,
-        );
+        android_app::sync_text_state(session_id, revision, text, selection, composing, secure, input_kind);
     }
 }
 
@@ -237,8 +218,7 @@ impl RawTextField {
         }
         #[cfg(all(not(target_os = "ios"), test))]
         SIMULATED_KEYBOARD_LANGUAGE.with(|simulated| {
-            self.controller
-                .learn_input_language_tag(simulated.borrow().as_deref());
+            self.controller.learn_input_language_tag(simulated.borrow().as_deref());
         });
     }
 
@@ -270,10 +250,8 @@ impl RawTextField {
         let session_id = self.native_session.get();
         let value = self.controller.value();
         let selection = (
-            crate::editable_text::byte_to_utf16(&value.text(), value.selection().anchor())
-                .unwrap_or(0),
-            crate::editable_text::byte_to_utf16(&value.text(), value.selection().focus())
-                .unwrap_or(0),
+            crate::editable_text::byte_to_utf16(&value.text(), value.selection().anchor()).unwrap_or(0),
+            crate::editable_text::byte_to_utf16(&value.text(), value.selection().focus()).unwrap_or(0),
         );
         let composing = value.composing().map(|range| {
             (
@@ -380,12 +358,8 @@ pub(super) fn wasm_place_ime_input(caret: ImeCaretArea) {
     let style = element.unchecked_into::<web_sys::HtmlElement>().style();
     style.set_property("left", &format!("{}px", caret.x)).ok();
     style.set_property("top", &format!("{}px", caret.y)).ok();
-    style
-        .set_property("width", &format!("{}px", caret.width))
-        .ok();
-    style
-        .set_property("height", &format!("{}px", caret.height))
-        .ok();
+    style.set_property("width", &format!("{}px", caret.width)).ok();
+    style.set_property("height", &format!("{}px", caret.height)).ok();
 }
 
 /// The init dictionary of a copy of `evt`, which the forwarders dispatch on the canvas.
@@ -472,23 +446,21 @@ pub(super) fn wasm_request_keyboard(show: bool, input_type: InputType) {
             // Forward keydown events to the winit canvas so the framework
             // receives them through its normal WindowEvent::KeyboardInput path.
             {
-                let cb = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(
-                    move |evt: web_sys::KeyboardEvent| {
-                        evt.stop_propagation();
-                        evt.prevent_default();
-                        let Some(w) = web_sys::window() else { return };
-                        let Some(doc) = w.document() else { return };
-                        let Some(canvas) = wasm_canvas(&doc) else {
-                            return;
-                        };
-                        let new_evt = web_sys::KeyboardEvent::new_with_keyboard_event_init_dict(
-                            evt.type_().as_str(),
-                            &copy_keyboard_init(&evt),
-                        )
-                        .unwrap();
-                        canvas.dispatch_event(&new_evt).ok();
-                    },
-                );
+                let cb = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |evt: web_sys::KeyboardEvent| {
+                    evt.stop_propagation();
+                    evt.prevent_default();
+                    let Some(w) = web_sys::window() else { return };
+                    let Some(doc) = w.document() else { return };
+                    let Some(canvas) = wasm_canvas(&doc) else {
+                        return;
+                    };
+                    let new_evt = web_sys::KeyboardEvent::new_with_keyboard_event_init_dict(
+                        evt.type_().as_str(),
+                        &copy_keyboard_init(&evt),
+                    )
+                    .unwrap();
+                    canvas.dispatch_event(&new_evt).ok();
+                });
                 el.add_event_listener_with_callback("keydown", cb.as_ref().unchecked_ref())
                     .ok();
                 cb.forget();
@@ -496,23 +468,21 @@ pub(super) fn wasm_request_keyboard(show: bool, input_type: InputType) {
 
             // Forward keyup events as well.
             {
-                let cb = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(
-                    move |evt: web_sys::KeyboardEvent| {
-                        evt.stop_propagation();
-                        evt.prevent_default();
-                        let Some(w) = web_sys::window() else { return };
-                        let Some(doc) = w.document() else { return };
-                        let Some(canvas) = wasm_canvas(&doc) else {
-                            return;
-                        };
-                        let new_evt = web_sys::KeyboardEvent::new_with_keyboard_event_init_dict(
-                            evt.type_().as_str(),
-                            &copy_keyboard_init(&evt),
-                        )
-                        .unwrap();
-                        canvas.dispatch_event(&new_evt).ok();
-                    },
-                );
+                let cb = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |evt: web_sys::KeyboardEvent| {
+                    evt.stop_propagation();
+                    evt.prevent_default();
+                    let Some(w) = web_sys::window() else { return };
+                    let Some(doc) = w.document() else { return };
+                    let Some(canvas) = wasm_canvas(&doc) else {
+                        return;
+                    };
+                    let new_evt = web_sys::KeyboardEvent::new_with_keyboard_event_init_dict(
+                        evt.type_().as_str(),
+                        &copy_keyboard_init(&evt),
+                    )
+                    .unwrap();
+                    canvas.dispatch_event(&new_evt).ok();
+                });
                 el.add_event_listener_with_callback("keyup", cb.as_ref().unchecked_ref())
                     .ok();
                 cb.forget();
@@ -521,43 +491,40 @@ pub(super) fn wasm_request_keyboard(show: bool, input_type: InputType) {
             // Handle compositionless text input (e.g. mobile virtual keyboards)
             // that may not fire keydown for each character.
             {
-                let cb = Closure::<dyn FnMut(web_sys::InputEvent)>::new(
-                    move |evt: web_sys::InputEvent| {
-                        // IME-composed text (Chinese/Japanese/Korean, ...) is committed
-                        // through the `compositionend` handler below. Skip every
-                        // composition-related `input` event here so the composed result
-                        // is never inserted twice.
-                        if evt.is_composing() || evt.input_type() == "insertCompositionText" {
-                            return;
+                let cb = Closure::<dyn FnMut(web_sys::InputEvent)>::new(move |evt: web_sys::InputEvent| {
+                    // IME-composed text (Chinese/Japanese/Korean, ...) is committed
+                    // through the `compositionend` handler below. Skip every
+                    // composition-related `input` event here so the composed result
+                    // is never inserted twice.
+                    if evt.is_composing() || evt.input_type() == "insertCompositionText" {
+                        return;
+                    }
+                    let Some(data) = evt.data() else { return };
+                    let Some(w) = web_sys::window() else { return };
+                    let Some(doc) = w.document() else { return };
+                    let Some(canvas) = wasm_canvas(&doc) else {
+                        return;
+                    };
+                    // Synthesize a keydown + keyup pair for each character so
+                    // winit can translate them into KeyboardInput events.
+                    let chars: Vec<char> = data.chars().collect();
+                    for ch in chars {
+                        let key = ch.to_string();
+                        for event_type in &["keydown", "keyup"] {
+                            let synth = web_sys::KeyboardEvent::new_with_keyboard_event_init_dict(
+                                event_type,
+                                &synthetic_keyboard_init(&key),
+                            )
+                            .unwrap();
+                            canvas.dispatch_event(&synth).ok();
                         }
-                        let Some(data) = evt.data() else { return };
-                        let Some(w) = web_sys::window() else { return };
-                        let Some(doc) = w.document() else { return };
-                        let Some(canvas) = wasm_canvas(&doc) else {
-                            return;
-                        };
-                        // Synthesize a keydown + keyup pair for each character so
-                        // winit can translate them into KeyboardInput events.
-                        let chars: Vec<char> = data.chars().collect();
-                        for ch in chars {
-                            let key = ch.to_string();
-                            for event_type in &["keydown", "keyup"] {
-                                let synth =
-                                    web_sys::KeyboardEvent::new_with_keyboard_event_init_dict(
-                                        event_type,
-                                        &synthetic_keyboard_init(&key),
-                                    )
-                                    .unwrap();
-                                canvas.dispatch_event(&synth).ok();
-                            }
-                        }
-                        // Clear the hidden input so subsequent input events keep working.
-                        if let Some(el) = doc.get_element_by_id(HIDDEN_INPUT_ID) {
-                            let el: web_sys::HtmlInputElement = el.unchecked_into();
-                            el.set_value("");
-                        }
-                    },
-                );
+                    }
+                    // Clear the hidden input so subsequent input events keep working.
+                    if let Some(el) = doc.get_element_by_id(HIDDEN_INPUT_ID) {
+                        let el: web_sys::HtmlInputElement = el.unchecked_into();
+                        el.set_value("");
+                    }
+                });
                 el.add_event_listener_with_callback("input", cb.as_ref().unchecked_ref())
                     .ok();
                 cb.forget();
@@ -569,36 +536,33 @@ pub(super) fn wasm_request_keyboard(show: bool, input_type: InputType) {
             // forwarded as synthesized key events, mirroring the plain `input`
             // path so the framework inserts the composed characters exactly once.
             {
-                let cb = Closure::<dyn FnMut(web_sys::CompositionEvent)>::new(
-                    move |evt: web_sys::CompositionEvent| {
-                        let Some(data) = evt.data() else { return };
-                        if data.is_empty() {
-                            return;
+                let cb = Closure::<dyn FnMut(web_sys::CompositionEvent)>::new(move |evt: web_sys::CompositionEvent| {
+                    let Some(data) = evt.data() else { return };
+                    if data.is_empty() {
+                        return;
+                    }
+                    let Some(w) = web_sys::window() else { return };
+                    let Some(doc) = w.document() else { return };
+                    let Some(canvas) = wasm_canvas(&doc) else {
+                        return;
+                    };
+                    for ch in data.chars() {
+                        let key = ch.to_string();
+                        for event_type in &["keydown", "keyup"] {
+                            let synth = web_sys::KeyboardEvent::new_with_keyboard_event_init_dict(
+                                event_type,
+                                &synthetic_keyboard_init(&key),
+                            )
+                            .unwrap();
+                            canvas.dispatch_event(&synth).ok();
                         }
-                        let Some(w) = web_sys::window() else { return };
-                        let Some(doc) = w.document() else { return };
-                        let Some(canvas) = wasm_canvas(&doc) else {
-                            return;
-                        };
-                        for ch in data.chars() {
-                            let key = ch.to_string();
-                            for event_type in &["keydown", "keyup"] {
-                                let synth =
-                                    web_sys::KeyboardEvent::new_with_keyboard_event_init_dict(
-                                        event_type,
-                                        &synthetic_keyboard_init(&key),
-                                    )
-                                    .unwrap();
-                                canvas.dispatch_event(&synth).ok();
-                            }
-                        }
-                        // Clear the hidden input so the next composition starts clean.
-                        if let Some(el) = doc.get_element_by_id(HIDDEN_INPUT_ID) {
-                            let el: web_sys::HtmlInputElement = el.unchecked_into();
-                            el.set_value("");
-                        }
-                    },
-                );
+                    }
+                    // Clear the hidden input so the next composition starts clean.
+                    if let Some(el) = doc.get_element_by_id(HIDDEN_INPUT_ID) {
+                        let el: web_sys::HtmlInputElement = el.unchecked_into();
+                        el.set_value("");
+                    }
+                });
                 el.add_event_listener_with_callback("compositionend", cb.as_ref().unchecked_ref())
                     .ok();
                 cb.forget();
@@ -623,9 +587,7 @@ pub(super) fn wasm_request_keyboard(show: bool, input_type: InputType) {
         .active_element()
         .is_some_and(|element| element.id() == HIDDEN_INPUT_ID);
     input.blur().ok();
-    if had_focus
-        && let Some(canvas) = wasm_canvas(&document)
-    {
+    if had_focus && let Some(canvas) = wasm_canvas(&document) {
         canvas.unchecked_into::<web_sys::HtmlElement>().focus().ok();
     }
 }
@@ -733,7 +695,10 @@ mod ime_caret_area_tests {
     #[test]
     fn a_caret_that_moves_inside_its_field_asks_the_scrollable_to_follow() {
         let field = focused_field(TextFieldController::new());
-        assert!(!paint_caret_asks_to_follow(&field, 4.0, 300.0), "the first paint moves nothing");
+        assert!(
+            !paint_caret_asks_to_follow(&field, 4.0, 300.0),
+            "the first paint moves nothing"
+        );
 
         // A new line: the caret is lower inside the same field.
         assert!(paint_caret_asks_to_follow(&field, 28.0, 300.0));
@@ -746,7 +711,10 @@ mod ime_caret_area_tests {
 
         // The scrollable moved the whole field: the caret is at the same place inside it.
         assert!(!paint_caret_asks_to_follow(&field, 4.0, 120.0));
-        assert!(!paint_caret_asks_to_follow(&field, 4.2, 119.8), "float noise is not movement");
+        assert!(
+            !paint_caret_asks_to_follow(&field, 4.2, 119.8),
+            "float noise is not movement"
+        );
     }
 
     #[test]
@@ -756,7 +724,10 @@ mod ime_caret_area_tests {
         field.set_focused(false);
         field.set_focused(true);
 
-        assert!(!paint_caret_asks_to_follow(&field, 40.0, 300.0), "a new focus is not a caret move");
+        assert!(
+            !paint_caret_asks_to_follow(&field, 40.0, 300.0),
+            "a new focus is not a caret move"
+        );
     }
 
     #[test]

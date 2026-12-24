@@ -36,9 +36,7 @@ fn a_geometry_change_to_every_node_visits_each_subtree_once() {
     // by walking its own subtree visits depth² nodes.
     const DEPTH: usize = 200;
     let tree = RenderTree::new();
-    let ids = tree
-        .sync_structure(&chain_specs(&vec![None; DEPTH], 0.0))
-        .unwrap();
+    let ids = tree.sync_structure(&chain_specs(&vec![None; DEPTH], 0.0)).unwrap();
     let ids = ids.into_iter().map(Some).collect::<Vec<_>>();
     let _ = tree.take_damage();
 
@@ -50,10 +48,7 @@ fn a_geometry_change_to_every_node_visits_each_subtree_once() {
         derived <= 12 * DEPTH,
         "{derived} frames were derived to damage {DEPTH} nodes"
     );
-    assert!(
-        !tree.take_damage().is_empty(),
-        "the resize recorded no damage"
-    );
+    assert!(!tree.take_damage().is_empty(), "the resize recorded no damage");
 }
 
 #[test]
@@ -90,9 +85,7 @@ fn damage_covers_every_node_that_moved_even_when_ancestors_and_descendants_chang
 
         let before: Vec<_> = {
             let inner = tree.draw_cmd.borrow();
-            ids.iter()
-                .map(|id| inner.visible_node_bounds(*id))
-                .collect()
+            ids.iter().map(|id| inner.visible_node_bounds(*id)).collect()
         };
 
         for (index, spec) in specs.iter_mut().enumerate() {
@@ -145,7 +138,11 @@ fn push(tree: &RenderTree, rect: Rect) {
 #[test]
 fn damage_that_overlaps_nothing_is_kept_apart() {
     let tree = damage_list();
-    let (a, b, c) = (Rect::new(0.0, 0.0, 10.0, 10.0), Rect::new(20.0, 0.0, 10.0, 10.0), Rect::new(0.0, 20.0, 10.0, 10.0));
+    let (a, b, c) = (
+        Rect::new(0.0, 0.0, 10.0, 10.0),
+        Rect::new(20.0, 0.0, 10.0, 10.0),
+        Rect::new(0.0, 20.0, 10.0, 10.0),
+    );
     for rect in [a, b, c] {
         push(&tree, rect);
     }

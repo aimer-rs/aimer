@@ -63,7 +63,10 @@ async fn a_playing_clip_reports_its_size_length_and_pictures() {
     let NativeTexture::WebVideo { id, serial } = frame.texture() else {
         panic!("a web frame names its element");
     };
-    assert!(web_video::lookup(id).is_some(), "the element is registered while a frame holds it");
+    assert!(
+        web_video::lookup(id).is_some(),
+        "the element is registered while a frame holds it"
+    );
     assert_eq!(serial, 1);
 
     // The next picture is a new serial; the same picture is not stored twice.
@@ -85,20 +88,28 @@ async fn a_frame_keeps_its_element_registered_after_the_player_is_gone() {
     let frames = FrameSlot::default();
     assert!(until(|| video.take_frame(&frames)).await, "no picture arrived");
     let frame = frames.current_frame().unwrap();
-    let NativeTexture::WebVideo { id, .. } = frame.texture() else { panic!("a web frame") };
+    let NativeTexture::WebVideo { id, .. } = frame.texture() else {
+        panic!("a web frame")
+    };
 
     drop(video);
     assert!(web_video::lookup(id).is_some(), "a frame still in flight can be drawn");
     drop(frames);
     drop(frame);
-    assert!(web_video::lookup(id).is_none(), "the id is released with the last frame");
+    assert!(
+        web_video::lookup(id).is_none(),
+        "the id is released with the last frame"
+    );
 }
 
 #[wasm_bindgen_test]
 async fn a_broken_source_reports_an_error() {
     let video = crate::web::open(&VideoSource::url("/no/such/video.mp4")).expect("opens");
     assert!(until(|| video.error().is_some()).await, "the failure never surfaced");
-    assert!(matches!(video.error(), Some(VideoError::Decode(_) | VideoError::Network(_))));
+    assert!(matches!(
+        video.error(),
+        Some(VideoError::Decode(_) | VideoError::Network(_))
+    ));
 }
 
 #[wasm_bindgen_test]

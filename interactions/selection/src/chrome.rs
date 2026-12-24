@@ -1,8 +1,8 @@
 //! Layout shared by every control: the labeled row and the padded shell.
 
+use aimer_attribute::Dimension;
 use aimer_container::Container;
 use aimer_flex::{BoxAlignment, Column, Row};
-use aimer_attribute::Dimension;
 use aimer_style::{LayoutSpacing, TextStyle, ThemeTokens};
 use aimer_text::Text;
 use aimer_widget::base::Color;
@@ -65,24 +65,19 @@ pub(crate) fn bare_shell(tokens: &ThemeTokens, error: Option<&str>, child: AnyWi
     shell(tokens, Color::Transparent, error, child)
 }
 
-fn shell(
-    tokens: &ThemeTokens,
-    background: Color,
-    error: Option<&str>,
-    child: AnyWidget,
-) -> AnyWidget {
+fn shell(tokens: &ThemeTokens, background: Color, error: Option<&str>, child: AnyWidget) -> AnyWidget {
     // No explicit height: `Dimension::Auto` grows to fit a multi-row control,
     // while the indicator already meets the density minimum target per row.
     let mut children = Vec::with_capacity(2);
     children.push(child);
     children.extend(error_text(tokens, error));
     Container::new()
-        .padding(LayoutSpacing::all(tokens.spacing.x_small,))
+        .padding(LayoutSpacing::all(tokens.spacing.x_small))
         .color(background)
         .child(
             Column::new()
                 .horizontal_alignment(BoxAlignment::Start)
-                .gaps(LayoutSpacing::all(tokens.spacing.x_small,))
+                .gaps(LayoutSpacing::all(tokens.spacing.x_small))
                 .children(children),
         )
         .boxed()

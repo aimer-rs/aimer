@@ -31,14 +31,8 @@ impl Widget for Screen {
                     .handle(self.anchor)
                     .child(
                         Button::new()
-                            .decoration(
-                                BoxDecoration::new().background_color(Color::Rgb(60, 40, 40)),
-                            )
-                            .child(
-                                SizedBox::new()
-                                    .width(Dimension::Px(180.0))
-                                    .height(Dimension::Px(44.0)),
-                            ),
+                            .decoration(BoxDecoration::new().background_color(Color::Rgb(60, 40, 40)))
+                            .child(SizedBox::new().width(Dimension::Px(180.0)).height(Dimension::Px(44.0))),
                     )
                     .boxed(),
             ])
@@ -84,14 +78,10 @@ fn panel() -> impl Widget {
 
 #[test]
 fn a_floating_menu_that_has_entered_keeps_no_entry_transform() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let anchor = AnchorHandle::new();
     let mut app = AimerApp::start_headless_with(
-        Screen {
-            anchor: anchor.clone(),
-        },
+        Screen { anchor: anchor.clone() },
         HeadlessOptions {
             size: PhysicalSize::new(400, 400),
             scale_factor: 2.0,
@@ -141,10 +131,7 @@ fn a_floating_menu_that_has_entered_keeps_no_entry_transform() {
             RenderOp::BeginOpacityGroup { opacity, .. } if *opacity < 1.0
         )
     });
-    assert!(
-        !translucent,
-        "the menu is still drawn translucent after it settled"
-    );
+    assert!(!translucent, "the menu is still drawn translucent after it settled");
 }
 
 /// The world rectangle each filled box of the menu is drawn at.
@@ -169,14 +156,10 @@ fn filled_boxes<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<(f32, f32
 
 #[test]
 fn a_floating_menus_rows_are_drawn_inside_its_panel() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let anchor = AnchorHandle::new();
     let mut app = AimerApp::start_headless_with(
-        Screen {
-            anchor: anchor.clone(),
-        },
+        Screen { anchor: anchor.clone() },
         HeadlessOptions {
             size: PhysicalSize::new(400, 400),
             scale_factor: 2.0,
@@ -203,15 +186,13 @@ fn a_floating_menus_rows_are_drawn_inside_its_panel() {
     }
 
     let boxes = filled_boxes(&app);
-    let panel = boxes.iter().find(|(_, _, width, height)| {
-        (*width - 160.0).abs() < 1.0 && (*height - 130.0).abs() < 1.0
-    });
+    let panel = boxes
+        .iter()
+        .find(|(_, _, width, height)| (*width - 160.0).abs() < 1.0 && (*height - 130.0).abs() < 1.0);
     let panel = panel.unwrap_or_else(|| panic!("the panel is drawn: {boxes:?}"));
     let rows: Vec<_> = boxes
         .iter()
-        .filter(|(_, _, width, height)| {
-            (*width - 144.0).abs() < 1.0 && (*height - 36.0).abs() < 1.0
-        })
+        .filter(|(_, _, width, height)| (*width - 144.0).abs() < 1.0 && (*height - 36.0).abs() < 1.0)
         .collect();
     assert_eq!(rows.len(), 3, "three rows are drawn: {boxes:?}");
     for (x, y, width, height) in rows {

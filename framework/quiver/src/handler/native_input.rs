@@ -67,10 +67,7 @@ impl WindowEventHandler {
                     return;
                 }
                 Self::handle_cursor_move(
-                    PhysicalPosition::new(
-                        f64::from(pointer.pos.x) * scale,
-                        f64::from(pointer.pos.y) * scale,
-                    ),
+                    PhysicalPosition::new(f64::from(pointer.pos.x) * scale, f64::from(pointer.pos.y) * scale),
                     app,
                 );
             }

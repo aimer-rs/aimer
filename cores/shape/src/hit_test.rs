@@ -34,18 +34,13 @@ impl ShapeHitTest {
         match self {
             Self::None => false,
             Self::Bounds => path.bounds().contains(point),
-            Self::Fill => fill.is_some_and(|fill| {
-                fill.validate().is_ok() && fill_contains(path, point, fill.rule)
-            }),
-            Self::Stroke => stroke.is_some_and(|stroke| {
-                stroke.validate().is_ok() && stroke_contains(path, point, stroke)
-            }),
+            Self::Fill => fill.is_some_and(|fill| fill.validate().is_ok() && fill_contains(path, point, fill.rule)),
+            Self::Stroke => {
+                stroke.is_some_and(|stroke| stroke.validate().is_ok() && stroke_contains(path, point, stroke))
+            }
             Self::FillOrStroke => {
-                fill.is_some_and(|fill| {
-                    fill.validate().is_ok() && fill_contains(path, point, fill.rule)
-                }) || stroke.is_some_and(|stroke| {
-                    stroke.validate().is_ok() && stroke_contains(path, point, stroke)
-                })
+                fill.is_some_and(|fill| fill.validate().is_ok() && fill_contains(path, point, fill.rule))
+                    || stroke.is_some_and(|stroke| stroke.validate().is_ok() && stroke_contains(path, point, stroke))
             }
         }
     }
@@ -109,15 +104,7 @@ fn stroke_contains(path: &ShapePath, point: Point, stroke: &StrokeStyle) -> bool
                 ) {
                     return true;
                 }
-            } else if dashed_segment_contains(
-                point,
-                *a,
-                *b,
-                segment_start,
-                segment_end,
-                radius,
-                stroke,
-            ) {
+            } else if dashed_segment_contains(point, *a, *b, segment_start, segment_end, radius, stroke) {
                 return true;
             }
             distance_along = segment_end;

@@ -9,7 +9,7 @@ use super::*;
 use std::cell::RefCell;
 use std::time::Duration;
 
-use aimer_animation::{Animatable, curves, ImplicitAnimatedBuilder};
+use aimer_animation::{Animatable, ImplicitAnimatedBuilder, curves};
 use aimer_container::{Direction, Resizable};
 use aimer_style::{BorderSlice, BorderStyle, BoxDecoration, BoxOutline};
 use winit::event::{ElementState, MouseButton};
@@ -58,14 +58,14 @@ impl State<Sidebar> for SidebarState {
                 let stroke = 1.0f32.lerp(&3.0, *delta);
                 aimer_container::Container::new()
                     .box_decoration(
-                        BoxDecoration::new()
-                            .background_color(Color::Rgb(30, 22, 20))
-                            .outline(BoxOutline::new().right(
+                        BoxDecoration::new().background_color(Color::Rgb(30, 22, 20)).outline(
+                            BoxOutline::new().right(
                                 BorderSlice::new()
                                     .color(Color::Rgb(200, 80, 60))
                                     .style(BorderStyle::Solid)
                                     .stroke(stroke),
-                            )),
+                            ),
+                        ),
                     )
                     .child(
                         Resizable::new()
@@ -85,29 +85,38 @@ impl State<Sidebar> for SidebarState {
                                 aimer_container::Container::new()
                                     .padding(aimer_style::LayoutSpacing::horizontal(12))
                                     .child(
-                                        Column::new().vertical_alignment(aimer_flex::BoxAlignment::Start).children([
-                                            aimer_flex::Expanded::new()
-                                                .child(Scrollable::new().vertical_scroll_bar(None).child(
-                                                    Column::new().children(
-                                                        (0..12)
-                                                            .map(|_| {
-                                                                let (enter, exit) = (hovered.clone(), hovered.clone());
-                                                                aimer_input::mouse_region::MouseRegion::new()
-                                                                    .on_hover_enter(move || enter.set(enter.get() + 1))
-                                                                    .on_hover_exit(move || exit.set(exit.get() - 1))
-                                                                    .box_child(
-                                                                        SizedBox::new()
-                                                                            .height(Dimension::Px(30.0))
-                                                                            .color(Color::Rgb(60, 40, 40)),
-                                                                    )
-                                                            })
-                                                            .collect::<Vec<_>>(),
-                                                    ),
-                                                ))
-                                                .boxed(),
-                                            SizedBox::new().height(12).boxed(),
-                                            SizedBox::new().height(40).color(Color::Rgb(70, 50, 50)).boxed(),
-                                        ]),
+                                        Column::new()
+                                            .vertical_alignment(aimer_flex::BoxAlignment::Start)
+                                            .children([
+                                                aimer_flex::Expanded::new()
+                                                    .child(
+                                                        Scrollable::new().vertical_scroll_bar(None).child(
+                                                            Column::new().children(
+                                                                (0..12)
+                                                                    .map(|_| {
+                                                                        let (enter, exit) =
+                                                                            (hovered.clone(), hovered.clone());
+                                                                        aimer_input::mouse_region::MouseRegion::new()
+                                                                            .on_hover_enter(move || {
+                                                                                enter.set(enter.get() + 1)
+                                                                            })
+                                                                            .on_hover_exit(move || {
+                                                                                exit.set(exit.get() - 1)
+                                                                            })
+                                                                            .box_child(
+                                                                                SizedBox::new()
+                                                                                    .height(Dimension::Px(30.0))
+                                                                                    .color(Color::Rgb(60, 40, 40)),
+                                                                            )
+                                                                    })
+                                                                    .collect::<Vec<_>>(),
+                                                            ),
+                                                        ),
+                                                    )
+                                                    .boxed(),
+                                                SizedBox::new().height(12).boxed(),
+                                                SizedBox::new().height(40).color(Color::Rgb(70, 50, 50)).boxed(),
+                                            ]),
                                     ),
                             ),
                     )
@@ -238,9 +247,7 @@ fn drag_from(offset: f64, frames: usize, steps: u32) -> Vec<(u32, f64, f32, f32)
 
 #[test]
 fn a_sidebar_that_rebuilds_for_the_zone_still_follows_the_drag() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     for frames in [1, 2, 4] {
         let wrong = drag(frames, 24);
         assert!(
@@ -252,9 +259,7 @@ fn a_sidebar_that_rebuilds_for_the_zone_still_follows_the_drag() {
 
 #[test]
 fn a_press_anywhere_in_the_grab_band_starts_the_drag() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut dead = Vec::new();
     for offset in [-13.0, -10.0, -6.0, -2.0, 2.0, 6.0, 10.0] {
         // No frame between the move and the press, as with a click.
@@ -273,9 +278,7 @@ fn a_press_anywhere_in_the_grab_band_starts_the_drag() {
 
 #[test]
 fn rows_in_a_sidebar_that_follows_its_zone_are_not_left_hovered_in_the_pane() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     // The pointer crosses the rows, rests in the grab band, and leaves in one
     // jump or by sliding out, by every route a mouse takes to the pane.
     let routes: [&[f64]; 4] = [
@@ -321,9 +324,7 @@ fn rows_in_a_sidebar_that_follows_its_zone_are_not_left_hovered_in_the_pane() {
 // across must not start hovering, because the moves that leave it go to the edge.
 #[test]
 fn the_pointer_counts_as_captured_for_exactly_the_length_of_the_drag() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = AimerApp::start_headless_with(
         Shell {
             updater: Rc::new(RefCell::new(None)),
@@ -354,8 +355,5 @@ fn the_pointer_counts_as_captured_for_exactly_the_length_of_the_drag() {
     );
 
     button(&mut app, ElementState::Released);
-    assert!(
-        !aimer_widget::pointer_capture_active(),
-        "the release gives it back"
-    );
+    assert!(!aimer_widget::pointer_capture_active(), "the release gives it back");
 }

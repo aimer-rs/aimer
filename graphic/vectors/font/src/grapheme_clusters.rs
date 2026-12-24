@@ -38,7 +38,11 @@ pub(crate) fn for_each_grapheme<'a>(text: &'a str, mut visit: impl FnMut(usize, 
             // follows.
             let ascii_end = find_byte_at_least(&bytes[at..], 0x80).map_or(bytes.len(), |found| at + found);
             scanning = ascii_end == bytes.len() || ascii_end - at >= WORTH_A_SCAN;
-            let mut plain_end = if ascii_end < bytes.len() { ascii_end - 1 } else { ascii_end };
+            let mut plain_end = if ascii_end < bytes.len() {
+                ascii_end - 1
+            } else {
+                ascii_end
+            };
             if let Some(carriage_return) = find_byte(&bytes[at..plain_end], b'\r') {
                 plain_end = at + carriage_return;
             }
@@ -98,9 +102,34 @@ mod tests {
     /// variation selectors, regional indicators that pair up, Hangul syllables built from jamo,
     /// Indic and Khmer signs, a prepended mark, and the ASCII and line breaks between.
     const PIECES: [&str; 28] = [
-        "a", "b", " ", "\n", "\r", "\r\n", "1", "-", "e", "\u{301}", "\u{e9}", "\u{200d}", "\u{fe0f}", "\u{1f468}", "\u{1f469}",
-        "\u{1f1e6}", "\u{1f1e7}", "\u{1f1e8}", "\u{1100}", "\u{1161}", "\u{11a8}", "\u{ac00}", "\u{915}", "\u{94d}", "\u{1780}",
-        "\u{17d2}", "\u{600}", "\u{4f60}",
+        "a",
+        "b",
+        " ",
+        "\n",
+        "\r",
+        "\r\n",
+        "1",
+        "-",
+        "e",
+        "\u{301}",
+        "\u{e9}",
+        "\u{200d}",
+        "\u{fe0f}",
+        "\u{1f468}",
+        "\u{1f469}",
+        "\u{1f1e6}",
+        "\u{1f1e7}",
+        "\u{1f1e8}",
+        "\u{1100}",
+        "\u{1161}",
+        "\u{11a8}",
+        "\u{ac00}",
+        "\u{915}",
+        "\u{94d}",
+        "\u{1780}",
+        "\u{17d2}",
+        "\u{600}",
+        "\u{4f60}",
     ];
 
     #[test]

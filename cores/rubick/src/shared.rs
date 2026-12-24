@@ -242,9 +242,7 @@ impl<T> Shared<T> {
     /// static-backed value is also returned in `Err`, because `Shared` cannot
     /// move a value out of its static storage.
     pub fn try_unwrap(this: Self) -> Result<T, Self> {
-        if Self::strong_count(&this) != 1
-            || matches!(&this.inner().value, SharedValueStorage::Static(_))
-        {
+        if Self::strong_count(&this) != 1 || matches!(&this.inner().value, SharedValueStorage::Static(_)) {
             return Err(this);
         }
 
@@ -296,13 +294,7 @@ impl<T: ?Sized> Shared<T> {
         let (allocation, origin) = allocate_shared_block(layout, allocator);
         // SAFETY: the allocation includes the extended layout, and `value_offset`
         // aligns the trailing value for `U`.
-        let value_ptr = unsafe {
-            allocation
-                .cast::<u8>()
-                .as_ptr()
-                .add(value_offset)
-                .cast::<U>()
-        };
+        let value_ptr = unsafe { allocation.cast::<u8>().as_ptr().add(value_offset).cast::<U>() };
 
         // SAFETY: `value_ptr` points to aligned, uninitialized storage for one
         // `U` inside the allocation, and `erase` only changes how it is seen.

@@ -1,8 +1,7 @@
 use aimer::canvas::{FrameCanvas, InnerCanvas};
 use aimer::widget::base::WindowHandle;
 use aimer::{
-    BuildContext, Color, CustomShape, Glass, LayoutElement, Liquid, ResolvedSize, Scalable,
-    SizedBox, Vec2d, Widget,
+    BuildContext, Color, CustomShape, Glass, LayoutElement, Liquid, ResolvedSize, Scalable, SizedBox, Vec2d, Widget,
 };
 use aimer_cupid::draw_cmd::{DrawCommand as V2DrawCommand, Rect, RenderPaintSource, RenderTree};
 use aimer_shape::*;
@@ -34,10 +33,7 @@ fn square_path() -> ShapePath {
 }
 
 /// Records `element`'s own retained list the way the frame loop does.
-fn record_local_v2(
-    element: &aimer::AnyElement,
-    context: &BuildContext<'_>,
-) -> std::sync::Arc<[V2DrawCommand]> {
+fn record_local_v2(element: &aimer::AnyElement, context: &BuildContext<'_>) -> std::sync::Arc<[V2DrawCommand]> {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 64.0, 64.0)).unwrap();
     let retained_context = tree.context(root).unwrap();
@@ -57,8 +53,7 @@ fn custom_shape_records_a_fitted_background_in_its_own_list() {
     let canvas = FrameCanvas::new(&inner);
     let context = context(canvas, &runtime);
     let fill = FillStyle::solid(ShapeColor::rgba8(220, 40, 40, 255));
-    let stroke =
-        StrokeStyle::new(2.0, ShapeColor::rgba8(40, 20, 20, 255)).expect("finite test stroke");
+    let stroke = StrokeStyle::new(2.0, ShapeColor::rgba8(40, 20, 20, 255)).expect("finite test stroke");
     let stroke_width = stroke.width;
 
     let element = CustomShape::new()
@@ -93,10 +88,7 @@ fn custom_shape_records_a_fitted_background_in_its_own_list() {
         node.fill.as_ref().expect("fill is retained").color,
         aimer_cupid::svg::SvgColor::rgba8(220, 40, 40, 255),
     );
-    assert_eq!(
-        node.stroke.as_ref().expect("stroke is retained").width,
-        stroke_width,
-    );
+    assert_eq!(node.stroke.as_ref().expect("stroke is retained").width, stroke_width,);
     let clip = commands
         .iter()
         .find_map(|command| match command {
@@ -104,10 +96,7 @@ fn custom_shape_records_a_fitted_background_in_its_own_list() {
             _ => None,
         })
         .expect("bounds clipping should target the transformed path bounds");
-    assert_eq!(
-        (clip.x, clip.y, clip.width, clip.height),
-        (8.0, 8.0, 32.0, 32.0)
-    );
+    assert_eq!((clip.x, clip.y, clip.width, clip.height), (8.0, 8.0, 32.0, 32.0));
     assert!(
         !commands
             .iter()
@@ -170,7 +159,6 @@ fn custom_shape_records_svg_paint_in_its_local_v2_list() {
         element.paint(context);
     });
 
-    
     let commands = tree.draw_list_snapshot(root).unwrap().commands;
     assert!(matches!(commands.as_ref(), [V2DrawCommand::Svg { .. }]));
 }
@@ -191,11 +179,8 @@ fn scalable_keeps_its_child_as_a_scaled_retained_node() {
 
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 64.0, 64.0)).unwrap();
-    let child = tree
-        .add_child(root, Rect::new(0.0, 0.0, 32.0, 32.0))
-        .unwrap();
-    tree.set_paint_source(child, RenderPaintSource::LocalV2)
-        .unwrap();
+    let child = tree.add_child(root, Rect::new(0.0, 0.0, 32.0, 32.0)).unwrap();
+    tree.set_paint_source(child, RenderPaintSource::LocalV2).unwrap();
     tree.context(child)
         .unwrap()
         .begin_recording()
@@ -222,10 +207,7 @@ fn scalable_keeps_its_child_as_a_scaled_retained_node() {
         });
     });
 
-    assert_eq!(
-        tree.element_bounds(child).unwrap(),
-        Rect::new(-8.0, -8.0, 48.0, 48.0)
-    );
+    assert_eq!(tree.element_bounds(child).unwrap(), Rect::new(-8.0, -8.0, 48.0, 48.0));
 }
 
 #[test]

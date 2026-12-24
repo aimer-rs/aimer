@@ -49,11 +49,31 @@ pub enum ResourceKind {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ItemKind {
-    Import { path: Vec<String>, glob: bool },
-    Const { name: String, ty: Type, value: Expr },
-    Struct { name: String, uniform: bool, fields: Vec<Field> },
-    Resource { kind: ResourceKind, name: String, ty: Option<Type> },
-    Fn { name: String, params: Vec<Param>, ret: Option<Type>, body: Block },
+    Import {
+        path: Vec<String>,
+        glob: bool,
+    },
+    Const {
+        name: String,
+        ty: Type,
+        value: Expr,
+    },
+    Struct {
+        name: String,
+        uniform: bool,
+        fields: Vec<Field>,
+    },
+    Resource {
+        kind: ResourceKind,
+        name: String,
+        ty: Option<Type>,
+    },
+    Fn {
+        name: String,
+        params: Vec<Param>,
+        ret: Option<Type>,
+        body: Block,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -87,7 +107,12 @@ pub struct Block {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Stmt {
-    Let { mutable: bool, name: String, ty: Option<Type>, init: Option<Expr> },
+    Let {
+        mutable: bool,
+        name: String,
+        ty: Option<Type>,
+        init: Option<Expr>,
+    },
     Expr(Expr),
 }
 
@@ -153,11 +178,17 @@ impl BinOp {
     }
 
     pub fn is_comparison(self) -> bool {
-        matches!(self, BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Gt | BinOp::Le | BinOp::Ge)
+        matches!(
+            self,
+            BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Gt | BinOp::Le | BinOp::Ge
+        )
     }
 
     pub fn is_bitwise(self) -> bool {
-        matches!(self, BinOp::BitAnd | BinOp::BitXor | BinOp::BitOr | BinOp::Shl | BinOp::Shr)
+        matches!(
+            self,
+            BinOp::BitAnd | BinOp::BitXor | BinOp::BitOr | BinOp::Shl | BinOp::Shr
+        )
     }
 }
 
@@ -202,20 +233,53 @@ pub enum Expr {
     Unary(UnOp, Box<Expr>),
     Binary(BinOp, Box<Expr>, Box<Expr>),
     /// `a = b`, `a += b` (op is the binary operator of the compound form).
-    Assign { op: Option<BinOp>, target: Box<Expr>, value: Box<Expr> },
-    Call { name: String, generics: Vec<Type>, args: Vec<Expr> },
-    Method { recv: Box<Expr>, name: String, args: Vec<Expr> },
+    Assign {
+        op: Option<BinOp>,
+        target: Box<Expr>,
+        value: Box<Expr>,
+    },
+    Call {
+        name: String,
+        generics: Vec<Type>,
+        args: Vec<Expr>,
+    },
+    Method {
+        recv: Box<Expr>,
+        name: String,
+        args: Vec<Expr>,
+    },
     Field(Box<Expr>, String),
     Index(Box<Expr>, Box<Expr>),
     Cast(Box<Expr>, Type),
-    StructLit { name: String, fields: Vec<(String, Expr)>, base: Option<Box<Expr>> },
+    StructLit {
+        name: String,
+        fields: Vec<(String, Expr)>,
+        base: Option<Box<Expr>>,
+    },
     ArrayLit(Vec<Expr>),
     Block(Block),
-    If { select: bool, cond: Box<Expr>, then: Block, els: Option<Box<Expr>> },
-    Match { scrutinee: Box<Expr>, arms: Vec<Arm> },
+    If {
+        select: bool,
+        cond: Box<Expr>,
+        then: Block,
+        els: Option<Box<Expr>>,
+    },
+    Match {
+        scrutinee: Box<Expr>,
+        arms: Vec<Arm>,
+    },
     Loop(Block),
-    While { cond: Box<Expr>, body: Block },
-    For { var: String, lo: Box<Expr>, hi: Box<Expr>, inclusive: bool, body: Block },
+    While {
+        cond: Box<Expr>,
+        body: Block,
+    },
+    For {
+        var: String,
+        lo: Box<Expr>,
+        hi: Box<Expr>,
+        inclusive: bool,
+        body: Block,
+    },
     Return(Option<Box<Expr>>),
     Break(Option<Box<Expr>>),
     Continue,
@@ -227,7 +291,12 @@ impl Expr {
     pub fn is_block_like(&self) -> bool {
         matches!(
             self,
-            Expr::Block(_) | Expr::If { .. } | Expr::Match { .. } | Expr::Loop(_) | Expr::While { .. } | Expr::For { .. }
+            Expr::Block(_)
+                | Expr::If { .. }
+                | Expr::Match { .. }
+                | Expr::Loop(_)
+                | Expr::While { .. }
+                | Expr::For { .. }
         )
     }
 }

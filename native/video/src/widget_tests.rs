@@ -15,22 +15,46 @@ fn assert_rect(actual: Rect, x: f32, y: f32, width: f32, height: f32) {
 
 #[test]
 fn contain_letterboxes_a_wide_video_in_a_tall_box() {
-    assert_rect(VideoFit::Contain.place((1920.0, 1080.0), (100.0, 200.0)), 0.0, 71.875, 100.0, 56.25);
+    assert_rect(
+        VideoFit::Contain.place((1920.0, 1080.0), (100.0, 200.0)),
+        0.0,
+        71.875,
+        100.0,
+        56.25,
+    );
 }
 
 #[test]
 fn contain_pillarboxes_a_tall_video_in_a_wide_box() {
-    assert_rect(VideoFit::Contain.place((1080.0, 1920.0), (400.0, 160.0)), 155.0, 0.0, 90.0, 160.0);
+    assert_rect(
+        VideoFit::Contain.place((1080.0, 1920.0), (400.0, 160.0)),
+        155.0,
+        0.0,
+        90.0,
+        160.0,
+    );
 }
 
 #[test]
 fn cover_fills_the_box_and_overflows_on_one_axis() {
-    assert_rect(VideoFit::Cover.place((1920.0, 1080.0), (100.0, 100.0)), -38.888_89, 0.0, 177.777_78, 100.0);
+    assert_rect(
+        VideoFit::Cover.place((1920.0, 1080.0), (100.0, 100.0)),
+        -38.888_89,
+        0.0,
+        177.777_78,
+        100.0,
+    );
 }
 
 #[test]
 fn fill_stretches_and_an_unknown_size_fills_the_box() {
-    assert_rect(VideoFit::Fill.place((1920.0, 1080.0), (100.0, 100.0)), 0.0, 0.0, 100.0, 100.0);
+    assert_rect(
+        VideoFit::Fill.place((1920.0, 1080.0), (100.0, 100.0)),
+        0.0,
+        0.0,
+        100.0,
+        100.0,
+    );
     assert_rect(VideoFit::Contain.place((0.0, 0.0), (80.0, 60.0)), 0.0, 0.0, 80.0, 60.0);
 }
 
@@ -52,12 +76,14 @@ fn context(scale: f32) -> BuildContext<'static> {
 
 /// Runs one retained paint frame for `element`.
 fn paint_frame(ctx: &BuildContext, element: &AnyElement, tree: &RenderTree, node: RenderNodeId) {
-    let nodes = std::rc::Rc::new([(element.id(), node)].into_iter().collect::<aimer_widget::ElementNodeMap>());
+    let nodes = std::rc::Rc::new(
+        [(element.id(), node)]
+            .into_iter()
+            .collect::<aimer_widget::ElementNodeMap>(),
+    );
     ctx.canvas.begin_frame();
     aimer_widget::begin_paint_frame(160, 90);
-    aimer_widget::with_v2_render_tree_context(tree.clone(), nodes, Some(element.id()), || {
-        element.update(ctx)
-    });
+    aimer_widget::with_v2_render_tree_context(tree.clone(), nodes, Some(element.id()), || element.update(ctx));
 }
 
 fn video_commands(tree: &RenderTree, node: RenderNodeId) -> Vec<(RenderRect, u64)> {
@@ -117,7 +143,11 @@ async fn a_frame_is_drawn_fitted_and_a_new_one_is_recorded_again() {
 #[tokio::test]
 async fn only_cover_clips_to_the_box() {
     let ctx = context(2.0);
-    let contain = Video::new().player(ready_player()).width(40.0).height(30.0).to_element(&ctx);
+    let contain = Video::new()
+        .player(ready_player())
+        .width(40.0)
+        .height(30.0)
+        .to_element(&ctx);
     let cover = Video::new()
         .player(ready_player())
         .fit(VideoFit::Cover)
@@ -161,6 +191,10 @@ async fn frames_over_a_paused_video_never_reach_the_platform() {
     for _ in 0..60 {
         paint_frame(&ctx, &element, &tree, node);
     }
-    assert_eq!(last().lock().unwrap().calls, before, "a paused video did work per frame");
+    assert_eq!(
+        last().lock().unwrap().calls,
+        before,
+        "a paused video did work per frame"
+    );
     assert_eq!(video_commands(&tree, node).len(), 1, "and still shows its last frame");
 }

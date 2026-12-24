@@ -114,7 +114,10 @@ fn press(dispatcher: &mut EventDispatcher, root: &dyn Element, key: char, action
         &ElementEvent::KeyInput {
             key: NamedKey::Other(key.to_string()),
             action,
-            modifiers: Modifiers { ctrl: true, ..Modifiers::default() },
+            modifiers: Modifiers {
+                ctrl: true,
+                ..Modifiers::default()
+            },
         },
     )
 }
@@ -164,10 +167,15 @@ fn the_innermost_scope_around_focus_wins_and_outer_scopes_fill_the_gaps() {
     let (outer_k, outer_k_action) = counter();
     let (outer_o, outer_o_action) = counter();
     let (inner_k, inner_k_action) = counter();
-    let inner = scope(vec![target(&node)], ShortcutScope::new().bind(ctrl('k'), inner_k_action));
+    let inner = scope(
+        vec![target(&node)],
+        ShortcutScope::new().bind(ctrl('k'), inner_k_action),
+    );
     let root = scope(
         vec![inner],
-        ShortcutScope::new().bind(ctrl('k'), outer_k_action).bind(ctrl('o'), outer_o_action),
+        ShortcutScope::new()
+            .bind(ctrl('k'), outer_k_action)
+            .bind(ctrl('o'), outer_o_action),
     );
     let mut dispatcher = EventDispatcher::new();
     focus(&mut dispatcher, root.as_ref(), &node);
@@ -186,7 +194,10 @@ fn a_scope_that_does_not_contain_focus_stays_silent_unless_it_is_window_wide() {
     let (wide, wide_action) = counter();
     let root = IdentityBranch(vec![
         target(&node),
-        scope(vec![target(&elsewhere)], ShortcutScope::new().bind(ctrl('k'), local_action)),
+        scope(
+            vec![target(&elsewhere)],
+            ShortcutScope::new().bind(ctrl('k'), local_action),
+        ),
         scope(vec![], ShortcutScope::new().window(true).bind(ctrl('w'), wide_action)),
     ])
     .boxed();
@@ -213,7 +224,10 @@ fn window_scopes_work_with_nothing_focused() {
 fn a_focused_element_that_consumes_the_key_keeps_it() {
     let node = FocusNode::new();
     let (count, action) = counter();
-    let root = scope(vec![Greedy(node.clone()).boxed()], ShortcutScope::new().bind(ctrl('k'), action));
+    let root = scope(
+        vec![Greedy(node.clone()).boxed()],
+        ShortcutScope::new().bind(ctrl('k'), action),
+    );
     let mut dispatcher = EventDispatcher::new();
     focus(&mut dispatcher, root.as_ref(), &node);
 
@@ -242,11 +256,13 @@ fn menu_chords_run_as_window_shortcuts_after_every_scope() {
     let menu_hits = Rc::new(Cell::new(0));
     let (save_hits, save_hit) = (Rc::clone(&menu_hits), Rc::clone(&menu_hits));
     let (scope_hits, scope_action) = counter();
-    set_app_menu(AppMenu::new().menu(
-        Menu::new("File")
-            .item_with("Save", Some(ctrl('s')), move || save_hits.set(save_hits.get() + 1))
-            .item_with("Open", Some(ctrl('o')), move || save_hit.set(save_hit.get() + 1)),
-    ));
+    set_app_menu(
+        AppMenu::new().menu(
+            Menu::new("File")
+                .item_with("Save", Some(ctrl('s')), move || save_hits.set(save_hits.get() + 1))
+                .item_with("Open", Some(ctrl('o')), move || save_hit.set(save_hit.get() + 1)),
+        ),
+    );
     let root = scope(vec![target(&node)], ShortcutScope::new().bind(ctrl('s'), scope_action));
     let mut dispatcher = EventDispatcher::new();
     focus(&mut dispatcher, root.as_ref(), &node);

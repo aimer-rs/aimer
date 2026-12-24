@@ -24,10 +24,7 @@ pub use shares::{distribute_shares_f32, positive_sum_f32};
 mod rects;
 pub use rects::rfind_rect_containing;
 
-#[cfg(any(
-    feature = "force-scalar",
-    not(any(target_arch = "aarch64", target_arch = "x86_64"))
-))]
+#[cfg(any(feature = "force-scalar", not(any(target_arch = "aarch64", target_arch = "x86_64"))))]
 use crate::backend::Scalar;
 
 /// The input and output slices passed to an elementwise kernel have different
@@ -57,11 +54,7 @@ impl core::error::Error for LengthMismatch {}
 #[inline]
 fn validate_lengths(left: usize, right: usize, output: usize) -> Result<(), LengthMismatch> {
     if left != right || left != output {
-        return Err(LengthMismatch {
-            left,
-            right,
-            output,
-        });
+        return Err(LengthMismatch { left, right, output });
     }
     Ok(())
 }
@@ -104,11 +97,8 @@ where
 /// must be valid and aligned for LANES writable values, with no aliasing to
 /// either input range.
 #[inline(always)]
-unsafe fn add_vector_chunk<T, K, const LANES: usize>(
-    left: *const T,
-    right: *const T,
-    output: *mut T,
-) where
+unsafe fn add_vector_chunk<T, K, const LANES: usize>(left: *const T, right: *const T, output: *mut T)
+where
     T: Number,
     K: Simd<T, LANES> + SimdAdd<T, LANES>,
 {
@@ -131,11 +121,7 @@ unsafe fn add_vector_chunk<T, K, const LANES: usize>(
 /// # Panics
 ///
 /// Panics if LANES is zero.
-pub fn add_with<T, K, const LANES: usize>(
-    left: &[T],
-    right: &[T],
-    output: &mut [T],
-) -> Result<(), LengthMismatch>
+pub fn add_with<T, K, const LANES: usize>(left: &[T], right: &[T], output: &mut [T]) -> Result<(), LengthMismatch>
 where
     T: Number,
     K: Simd<T, LANES> + SimdAdd<T, LANES>,
@@ -184,11 +170,7 @@ where
         // SAFETY: index is below vector_end, so one full vector fits in each
         // slice, and the output borrow remains exclusive.
         unsafe {
-            add_vector_chunk::<T, K, LANES>(
-                left_ptr.add(index),
-                right_ptr.add(index),
-                output_ptr.add(index),
-            );
+            add_vector_chunk::<T, K, LANES>(left_ptr.add(index), right_ptr.add(index), output_ptr.add(index));
         }
         index += LANES;
     }
@@ -231,11 +213,7 @@ fn add_f32_selected(left: &[f32], right: &[f32], output: &mut [f32]) -> Result<(
         // SAFETY: each loop iteration covers sixteen elements before block_end,
         // which is rounded down from all three equal-length slices.
         unsafe {
-            crate::backend::Neon::add_block_16_f32(
-                left_ptr.add(index),
-                right_ptr.add(index),
-                output_ptr.add(index),
-            );
+            crate::backend::Neon::add_block_16_f32(left_ptr.add(index), right_ptr.add(index), output_ptr.add(index));
         }
         index += 16;
     }
@@ -258,11 +236,7 @@ fn add_f32_selected(left: &[f32], right: &[f32], output: &mut [f32]) -> Result<(
         // SAFETY: each loop iteration covers sixteen elements before block_end,
         // which is rounded down from all three equal-length slices.
         unsafe {
-            crate::backend::Sse2::add_block_16_f32(
-                left_ptr.add(index),
-                right_ptr.add(index),
-                output_ptr.add(index),
-            );
+            crate::backend::Sse2::add_block_16_f32(left_ptr.add(index), right_ptr.add(index), output_ptr.add(index));
         }
         index += 16;
     }
@@ -282,8 +256,8 @@ fn add_f32_selected(left: &[f32], right: &[f32], output: &mut [f32]) -> Result<(
 
 #[cfg(test)]
 mod tests {
-    use core::hint::black_box;
     use aimer_time::Instant;
+    use core::hint::black_box;
 
     use crate::backend::Scalar;
     use crate::kernels::{LengthMismatch, add_f32, add_with};
@@ -428,12 +402,7 @@ mod tests {
             assert_eq!(store::<K>(selected), [6.0, 4.0, 8.0, -1.0]);
 
             let mut output = [0.0; 5];
-            add_with::<f32, K, 4>(
-                &[1.0, 2.0, 3.0, 4.0, 5.0],
-                &[10.0, 20.0, 30.0, 40.0, 50.0],
-                &mut output,
-            )
-            .unwrap();
+            add_with::<f32, K, 4>(&[1.0, 2.0, 3.0, 4.0, 5.0], &[10.0, 20.0, 30.0, 40.0, 50.0], &mut output).unwrap();
             assert_eq!(output, [11.0, 22.0, 33.0, 44.0, 55.0]);
         }
 
@@ -443,12 +412,7 @@ mod tests {
         verify_backend::<crate::backend::Sse2>();
     }
 
-    fn measure_add_variant<F>(
-        left: &[f32],
-        right: &[f32],
-        output: &mut [f32],
-        mut kernel: F,
-    ) -> (f64, f64, f32)
+    fn measure_add_variant<F>(left: &[f32], right: &[f32], output: &mut [f32], mut kernel: F) -> (f64, f64, f32)
     where
         F: FnMut(&[f32], &[f32], &mut [f32]) -> Result<(), LengthMismatch>,
     {
@@ -486,11 +450,7 @@ mod tests {
     }
 
     #[inline]
-    fn scalar_add_reference(
-        left: &[f32],
-        right: &[f32],
-        output: &mut [f32],
-    ) -> Result<(), LengthMismatch> {
+    fn scalar_add_reference(left: &[f32], right: &[f32], output: &mut [f32]) -> Result<(), LengthMismatch> {
         if left.len() != right.len() || left.len() != output.len() {
             return Err(LengthMismatch {
                 left: left.len(),
@@ -517,8 +477,7 @@ mod tests {
 
             let (scalar_p50, scalar_p95, scalar_checksum) =
                 measure_add_variant(&left, &right, &mut scalar_output, scalar_add_reference);
-            let (simd_p50, simd_p95, simd_checksum) =
-                measure_add_variant(&left, &right, &mut simd_output, add_f32);
+            let (simd_p50, simd_p95, simd_checksum) = measure_add_variant(&left, &right, &mut simd_output, add_f32);
 
             assert_eq!(scalar_output, simd_output);
             assert!(scalar_checksum.is_finite() && simd_checksum.is_finite());

@@ -35,7 +35,11 @@ fn field(text: &str, wrap: bool, caret: usize) -> (RawTextField, BuildContext<'s
 }
 
 fn press(field: &RawTextField, key: NamedKey) {
-    let _ = field.on_event(&ElementEvent::KeyInput { key, action: KeyAction::Pressed, modifiers: Modifiers::default() });
+    let _ = field.on_event(&ElementEvent::KeyInput {
+        key,
+        action: KeyAction::Pressed,
+        modifiers: Modifiers::default(),
+    });
 }
 
 #[test]
@@ -47,7 +51,11 @@ fn a_field_that_does_not_wrap_shows_each_line_on_one_row() {
 
     let rows = |field: &RawTextField| field.geometry_cache.latest().expect("laid out").visual_lines.len();
     assert_eq!(rows(&plain), hard_lines, "one row for each line of the text");
-    assert!(rows(&wrapping) > hard_lines, "the same text wraps into more rows: {}", rows(&wrapping));
+    assert!(
+        rows(&wrapping) > hard_lines,
+        "the same text wraps into more rows: {}",
+        rows(&wrapping)
+    );
     let width = plain.geometry_cache.latest().unwrap().text_width;
     assert!(width > 300.0 * 2.0, "the widest line is wider than the field: {width}");
 }
@@ -63,13 +71,21 @@ fn the_field_scrolls_sideways_to_keep_the_caret_in_view() {
     field.cursor.set_offset(first_line_end);
     field.reveal_caret.set(true);
     field.update(&ctx);
-    assert!(field.scroll_x.get() > 0.0, "scrolled to the end of the line: {}", field.scroll_x.get());
+    assert!(
+        field.scroll_x.get() > 0.0,
+        "scrolled to the end of the line: {}",
+        field.scroll_x.get()
+    );
     let scrolled = field.scroll_x.get();
 
     // And back to the start.
     press(&field, NamedKey::Home);
     field.update(&ctx);
-    assert_eq!(field.scroll_x.get(), 0.0, "Home scrolls back to the start of the line (was {scrolled})");
+    assert_eq!(
+        field.scroll_x.get(),
+        0.0,
+        "Home scrolls back to the start of the line (was {scrolled})"
+    );
 }
 
 #[test]
@@ -79,12 +95,16 @@ fn a_field_that_wraps_never_scrolls_sideways() {
     field.reveal_caret.set(true);
     field.update(&ctx);
     assert_eq!(field.scroll_x.get(), 0.0);
-    assert!(!field.on_event(&ElementEvent::Scroll {
-        delta: Vec2d { x: -40.0, y: 0.0 },
-        kind: ScrollDeltaKind::Pixel,
-        phase: TouchPhase::Moved,
-        is_direct_manipulation: false,
-    }).is_consumed());
+    assert!(
+        !field
+            .on_event(&ElementEvent::Scroll {
+                delta: Vec2d { x: -40.0, y: 0.0 },
+                kind: ScrollDeltaKind::Pixel,
+                phase: TouchPhase::Moved,
+                is_direct_manipulation: false,
+            })
+            .is_consumed()
+    );
 }
 
 #[test]
@@ -96,11 +116,18 @@ fn a_click_lands_on_the_text_under_the_pointer_when_the_line_is_scrolled() {
     assert!(field.scroll_x.get() > 0.0);
     // The click is at the left edge of the field, which shows text that is far into the line.
     let at = Vec2d { x: 8.0, y: 8.0 };
-    let _ = field.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(at, PointerButton::Primary)));
+    let _ = field.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(
+        at,
+        PointerButton::Primary,
+    )));
     field.update(&ctx);
     let _ = field.on_event(&ElementEvent::PointerUp(PointerInfo::mouse(at, PointerButton::Primary)));
     field.update(&ctx);
-    assert!(field.cursor.offset() > 20, "the caret is where the text shows at that edge, not at the start of the line: {}", field.cursor.offset());
+    assert!(
+        field.cursor.offset() > 20,
+        "the caret is where the text shows at that edge, not at the start of the line: {}",
+        field.cursor.offset()
+    );
 }
 
 #[test]
@@ -109,7 +136,12 @@ fn the_wheel_scrolls_a_field_that_does_not_wrap_sideways_and_shift_turns_up_and_
     let (field, _) = field(&text, false, 0);
     let scroll = |dx: f32, dy: f32| {
         field
-            .on_event(&ElementEvent::Scroll { delta: Vec2d { x: dx, y: dy }, kind: ScrollDeltaKind::Pixel, phase: TouchPhase::Moved, is_direct_manipulation: false })
+            .on_event(&ElementEvent::Scroll {
+                delta: Vec2d { x: dx, y: dy },
+                kind: ScrollDeltaKind::Pixel,
+                phase: TouchPhase::Moved,
+                is_direct_manipulation: false,
+            })
             .is_consumed()
     };
     assert!(scroll(-60.0, 0.0), "a sideways swipe scrolls");
@@ -118,7 +150,10 @@ fn the_wheel_scrolls_a_field_that_does_not_wrap_sideways_and_shift_turns_up_and_
     assert_eq!(field.scroll_x.get(), 40.0);
     assert!(scroll(1000.0, 0.0));
     assert_eq!(field.scroll_x.get(), 0.0, "it stops at the start");
-    Modifiers::set_current(Modifiers { shift: true, ..Modifiers::default() });
+    Modifiers::set_current(Modifiers {
+        shift: true,
+        ..Modifiers::default()
+    });
     assert!(scroll(0.0, -50.0), "shift and a wheel moves sideways");
     Modifiers::set_current(Modifiers::default());
     assert_eq!(field.scroll_x.get(), 50.0);
@@ -129,7 +164,12 @@ fn a_wheel_scroll_away_from_the_caret_stays_until_the_caret_moves() {
     let text = code();
     let (field, ctx) = field(&text, false, 0);
     let scroll = |dx: f32| {
-        field.on_event(&ElementEvent::Scroll { delta: Vec2d { x: dx, y: 0.0 }, kind: ScrollDeltaKind::Pixel, phase: TouchPhase::Moved, is_direct_manipulation: false })
+        field.on_event(&ElementEvent::Scroll {
+            delta: Vec2d { x: dx, y: 0.0 },
+            kind: ScrollDeltaKind::Pixel,
+            phase: TouchPhase::Moved,
+            is_direct_manipulation: false,
+        })
     };
     assert!(scroll(-60.0).is_consumed());
     assert_eq!(field.scroll_x.get(), 60.0);
@@ -145,12 +185,20 @@ fn a_wheel_scroll_away_from_the_caret_stays_until_the_caret_moves() {
     // Moving the caret does bring it back into view.
     press(&field, NamedKey::ArrowRight);
     field.update(&ctx);
-    assert!(field.scroll_x.get() < 20.0, "the caret is revealed once it moves: {}", field.scroll_x.get());
+    assert!(
+        field.scroll_x.get() < 20.0,
+        "the caret is revealed once it moves: {}",
+        field.scroll_x.get()
+    );
 }
 
 #[test]
 fn a_long_text_that_does_not_wrap_is_laid_out_as_a_window_of_single_rows() {
-    let text: String = (0..3000).map(|n| format!("let value_{n} = compute_something_long({n}, \"a string argument\", another_function_call(n));\n")).collect();
+    let text: String = (0..3000)
+        .map(|n| {
+            format!("let value_{n} = compute_something_long({n}, \"a string argument\", another_function_call(n));\n")
+        })
+        .collect();
     let mut field = focused_multiline_field(TextEditingController::with_text(&text), 3);
     field.wrap = false;
     field.text_style = field.text_style.text_overflow(aimer_style::TextOverflow::Wrap);
@@ -160,16 +208,36 @@ fn a_long_text_that_does_not_wrap_is_laid_out_as_a_window_of_single_rows() {
     field.cursor.set_offset(0);
     field.update(&ctx);
 
-    assert!(field.windowed_display().is_some(), "a long text that does not wrap is windowed too");
+    assert!(
+        field.windowed_display().is_some(),
+        "a long text that does not wrap is windowed too"
+    );
     let geometry = field.geometry_cache.latest().expect("laid out");
     let window = geometry.window.as_ref().expect("a window");
-    assert_eq!(geometry.visual_lines.len(), window.lines.len(), "one row for each line of the window");
-    assert!(geometry.visual_lines.len() < 100, "{} rows, not all 3000", geometry.visual_lines.len());
-    assert!(geometry.text_width > 300.0 * 1.3, "the widest line is wider than the field: {}", geometry.text_width);
+    assert_eq!(
+        geometry.visual_lines.len(),
+        window.lines.len(),
+        "one row for each line of the window"
+    );
+    assert!(
+        geometry.visual_lines.len() < 100,
+        "{} rows, not all 3000",
+        geometry.visual_lines.len()
+    );
+    assert!(
+        geometry.text_width > 300.0 * 1.3,
+        "the widest line is wider than the field: {}",
+        geometry.text_width
+    );
     // The text is as tall as its lines, one row each.
     let index = field.line_index.borrow().as_ref().cloned().expect("an index");
     let line_height = geometry.interaction.as_ref().unwrap().metrics.line_height;
-    assert!((index.total_height() as f32 - 3001.0 * line_height).abs() < 2.0 * line_height, "{} for {} lines", index.total_height(), 3001);
+    assert!(
+        (index.total_height() as f32 - 3001.0 * line_height).abs() < 2.0 * line_height,
+        "{} for {} lines",
+        index.total_height(),
+        3001
+    );
 }
 
 #[test]
@@ -204,5 +272,8 @@ fn the_text_of_a_line_scrolled_into_view_is_drawn_and_not_cut_at_the_width_of_th
     assert!(!runs.is_empty());
     // The text is laid out as wide as its widest line, so what the scroll brings into view is there
     // to be drawn: a width of the field's own would cut every line at the field's right edge.
-    assert!(runs.iter().all(|width| width.is_none_or(|width| width >= widest)), "{runs:?} against a widest line of {widest}");
+    assert!(
+        runs.iter().all(|width| width.is_none_or(|width| width >= widest)),
+        "{runs:?} against a widest line of {widest}"
+    );
 }

@@ -55,7 +55,11 @@ impl PanController {
     /// finite, or is the wrong way round, is the default.
     pub fn with_scale_range(min: f32, max: f32) -> Self {
         let valid = min.is_finite() && max.is_finite() && min > 0.0 && max >= min;
-        let (min, max) = if valid { (min, max) } else { (1.0, Self::DEFAULT_MAX_SCALE) };
+        let (min, max) = if valid {
+            (min, max)
+        } else {
+            (1.0, Self::DEFAULT_MAX_SCALE)
+        };
         Self {
             inner: Rc::new(Inner {
                 scale: Cell::new(1f32.clamp(min, max)),
@@ -101,10 +105,10 @@ impl PanController {
         let (x, y) = self.offset();
         // A point of the child, `c`, is drawn at `offset + scale * c`, and the one under `focal` is to stay there.
         let ratio = after / before;
-        let moved = self.bounded((
-            focal.0 - (focal.0 - x) * ratio,
-            focal.1 - (focal.1 - y) * ratio,
-        ), after);
+        let moved = self.bounded(
+            (focal.0 - (focal.0 - x) * ratio, focal.1 - (focal.1 - y) * ratio),
+            after,
+        );
         self.set(after, moved);
     }
 
@@ -132,7 +136,10 @@ impl PanController {
 
     /// Puts the child back as fitted.
     pub fn reset(&self) {
-        self.set(1f32.clamp(self.inner.min_scale.get(), self.inner.max_scale.get()), (0.0, 0.0));
+        self.set(
+            1f32.clamp(self.inner.min_scale.get(), self.inner.max_scale.get()),
+            (0.0, 0.0),
+        );
     }
 
     /// Sets where the region is and how large: what the region does as it is laid out. The offset is kept within the new size, and
@@ -166,11 +173,7 @@ impl PanController {
         let (width, height) = self.size();
         let axis = |value: f32, extent: f32| {
             let low = extent * (1.0 - scale);
-            if low >= 0.0 {
-                low / 2.0
-            } else {
-                value.clamp(low, 0.0)
-            }
+            if low >= 0.0 { low / 2.0 } else { value.clamp(low, 0.0) }
         };
         (axis(offset.0, width), axis(offset.1, height))
     }
@@ -239,7 +242,11 @@ mod tests {
         controller.zoom_at(1.5, (50.0, 60.0));
         // The child's point under (50, 60) is ((50 + 150) / 2, (60 + 40) / 2) = (100, 50), and stays there at scale 3.
         assert!((controller.scale() - 3.0).abs() < EPS);
-        assert!(near(controller.offset(), (50.0 - 300.0, 60.0 - 150.0)), "{:?}", controller.offset());
+        assert!(
+            near(controller.offset(), (50.0 - 300.0, 60.0 - 150.0)),
+            "{:?}",
+            controller.offset()
+        );
     }
 
     #[test]
@@ -252,7 +259,11 @@ mod tests {
         controller.pan_by(-1e9, -1e9);
         controller.zoom_at(2.0, (200.0, 100.0));
         assert!((controller.scale() - 8.0).abs() < EPS);
-        assert!(near(controller.offset(), (200.0 * (1.0 - 8.0), 100.0 * (1.0 - 8.0))), "{:?}", controller.offset());
+        assert!(
+            near(controller.offset(), (200.0 * (1.0 - 8.0), 100.0 * (1.0 - 8.0))),
+            "{:?}",
+            controller.offset()
+        );
         // Zooming out about the middle would leave an edge, so the offset is pulled in.
         controller.zoom_at(0.125, (100.0, 50.0));
         assert_eq!(controller.scale(), 1.0);
@@ -274,7 +285,11 @@ mod tests {
             assert_eq!((controller.scale(), controller.offset()), (scale, offset), "{factor}");
         }
         controller.zoom_at(2.0, (f32::NAN, 10.0));
-        assert_eq!((controller.scale(), controller.offset()), (scale, offset), "a focal that is not a point");
+        assert_eq!(
+            (controller.scale(), controller.offset()),
+            (scale, offset),
+            "a focal that is not a point"
+        );
     }
 
     #[test]
@@ -341,7 +356,13 @@ mod tests {
 
     #[test]
     fn a_range_that_cannot_be_is_the_default() {
-        for (min, max) in [(0.0, 4.0), (-1.0, 4.0), (4.0, 2.0), (f32::NAN, 4.0), (1.0, f32::INFINITY)] {
+        for (min, max) in [
+            (0.0, 4.0),
+            (-1.0, 4.0),
+            (4.0, 2.0),
+            (f32::NAN, 4.0),
+            (1.0, f32::INFINITY),
+        ] {
             let controller = PanController::with_scale_range(min, max);
             controller.set_viewport((0.0, 0.0), (10.0, 10.0));
             controller.zoom_at(1000.0, (0.0, 0.0));

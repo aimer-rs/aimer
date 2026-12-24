@@ -4,17 +4,17 @@
 //! cargo run -p aimer_laboratory --example scroll_text_profile --release --features aimer/frame-stats
 //! ```
 
-use std::hint::black_box;
 use aimer_time::Instant;
+use std::hint::black_box;
 
 use aimer::quiver::winit::{
     dpi::{PhysicalPosition, PhysicalSize},
     event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent},
 };
-use aimer::style::LayoutSpacing;
-use aimer::{AnyWidget, Color, Column, Container, ScrollController, Scrollable, Widget};
 use aimer::quiver::{AimerApp, HeadlessOptions};
+use aimer::style::LayoutSpacing;
 use aimer::text::Text;
+use aimer::{AnyWidget, Color, Column, Container, ScrollController, Scrollable, Widget};
 
 const FRAME_WIDTH: u32 = 800;
 const FRAME_HEIGHT: u32 = 700;

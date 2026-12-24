@@ -4,15 +4,18 @@ use crate::theme;
 use aimer::decoration::{
     BorderRadius, Decoration, DecorationBox, Magnification, MagnificationStyle as Style,
 };
+use aimer::quiver::AimerApp;
 use aimer::range::Slider;
 use aimer::selection::{Checkbox, CheckboxValue, ChoiceOption, Select};
 use aimer::style::{
-    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, Color, FontWeight, LayoutSpacing,
-    Stroke, TextStyle,
+    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, Color, FontWeight, LayoutSpacing, Stroke,
+    TextStyle,
 };
-use aimer::{AnyWidget, BuildContext, ChildBuilder, Column, Container, Positioned, Row, Stack, State, StateView, StateUpdater, StatefulWidget, Widget};
-use aimer::quiver::AimerApp;
 use aimer::text::Text;
+use aimer::{
+    AnyWidget, BuildContext, ChildBuilder, Column, Container, Positioned, Row, Stack, State,
+    StateUpdater, StateView, StatefulWidget, Widget,
+};
 
 /// Starts the standalone magnification example.
 pub fn start_magnification_example() {

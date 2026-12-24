@@ -5,14 +5,14 @@
 //! third clips to a path the app drew itself.
 
 use aimer::decoration::{ClipShape, DecorationBox, Gradient};
+use aimer::quiver::AimerApp;
 use aimer::shape::{ShapeFit, ShapePath, ShapePreset};
 use aimer::style::{Color, FontWeight, LayoutSpacing, TextAlign, TextStyle, ThemeData};
+use aimer::text::Text;
 use aimer::{
     AnyWidget, Center, Column, Container, OverflowBehavior, Row, ScrollAxis, Scrollable, SizedBox,
     Widget,
 };
-use aimer::quiver::AimerApp;
-use aimer::text::Text;
 
 use crate::theme;
 
@@ -141,17 +141,23 @@ fn sample(label: &'static str, width: f32, shape: AnyWidget, app_theme: &ThemeDa
     Container::new()
         .width(width)
         .height(TILE_HEIGHT)
-        .child(Column::new().gaps(LayoutSpacing::all(8)).children([
-            Center::new().child(shape).boxed(),
-            Text::new(label)
-                .text_align(TextAlign::MidCenter)
-                .text_style(
-                    TextStyle::new()
-                        .font_size(13)
-                        .color(theme::muted_text(app_theme)),
-                )
-                .boxed(),
-        ]))
+        .child(
+            Column::new()
+                .gaps(LayoutSpacing::all(8))
+                .children([
+                    Center::new()
+                        .child(shape)
+                        .boxed(),
+                    Text::new(label)
+                        .text_align(TextAlign::MidCenter)
+                        .text_style(
+                            TextStyle::new()
+                                .font_size(13)
+                                .color(theme::muted_text(app_theme)),
+                        )
+                        .boxed(),
+                ]),
+        )
         .boxed()
 }
 
@@ -159,12 +165,20 @@ fn sample(label: &'static str, width: f32, shape: AnyWidget, app_theme: &ThemeDa
 /// where it cuts and what it keeps.
 fn artwork(width: u32, height: u32) -> impl Widget {
     DecorationBox::new()
-        .decoration(Gradient::linear().angle(135.0).colors([
-            Color::Rgb(255, 94, 98),
-            Color::Rgb(255, 195, 113),
-            Color::Rgb(60, 120, 255),
-        ]))
-        .child(SizedBox::new().width(width).height(height))
+        .decoration(
+            Gradient::linear()
+                .angle(135.0)
+                .colors([
+                    Color::Rgb(255, 94, 98),
+                    Color::Rgb(255, 195, 113),
+                    Color::Rgb(60, 120, 255),
+                ]),
+        )
+        .child(
+            SizedBox::new()
+                .width(width)
+                .height(height),
+        )
 }
 
 /// A four-pointed star in a 100 x 100 box.
@@ -186,7 +200,10 @@ fn star_path() -> ShapePath {
 /// The names under the catalogue tiles, in catalogue order.
 #[cfg(test)]
 fn tile_labels() -> Vec<&'static str> {
-    ShapePreset::ALL.iter().map(|preset| preset.name()).collect()
+    ShapePreset::ALL
+        .iter()
+        .map(|preset| preset.name())
+        .collect()
 }
 
 #[cfg(test)]

@@ -1,7 +1,4 @@
-#[cfg(all(
-    not(feature = "force-scalar"),
-    any(target_arch = "aarch64", target_arch = "x86_64")
-))]
+#[cfg(all(not(feature = "force-scalar"), any(target_arch = "aarch64", target_arch = "x86_64")))]
 use crate::simd_traits::{Simd, SimdCompare, SimdDiv, SimdMul, SimdSelect};
 
 /// Sums the positive entries of `values`; zeros, negatives and NaN are skipped.
@@ -56,27 +53,17 @@ pub fn distribute_shares_f32(values: &mut [f32], amount: f32, total: f32) {
     {
         distribute_with::<crate::backend::Sse2>(values, amount, total);
     }
-    #[cfg(any(
-        feature = "force-scalar",
-        not(any(target_arch = "aarch64", target_arch = "x86_64"))
-    ))]
+    #[cfg(any(feature = "force-scalar", not(any(target_arch = "aarch64", target_arch = "x86_64"))))]
     {
         distribute_scalar(values, amount, total);
     }
 }
 
-#[cfg(all(
-    not(feature = "force-scalar"),
-    any(target_arch = "aarch64", target_arch = "x86_64")
-))]
+#[cfg(all(not(feature = "force-scalar"), any(target_arch = "aarch64", target_arch = "x86_64")))]
 #[inline]
 fn distribute_with<K>(values: &mut [f32], amount: f32, total: f32)
 where
-    K: Simd<f32, 4>
-        + SimdMul<f32, 4>
-        + SimdDiv<f32, 4>
-        + SimdCompare<f32, 4>
-        + SimdSelect<f32, 4>,
+    K: Simd<f32, 4> + SimdMul<f32, 4> + SimdDiv<f32, 4> + SimdCompare<f32, 4> + SimdSelect<f32, 4>,
 {
     let (blocks, tail) = values.as_chunks_mut::<4>();
     // Short rows never fill a vector, so they skip the splats too.
@@ -106,7 +93,6 @@ fn distribute_scalar(values: &mut [f32], amount: f32, total: f32) {
         }
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -172,8 +158,7 @@ mod tests {
                         // A NaN result (infinite share of an infinite total) has no
                         // portable payload; every other lane is bit-exact.
                         assert!(
-                            actual.to_bits() == expected.to_bits()
-                                || (actual.is_nan() && expected.is_nan()),
+                            actual.to_bits() == expected.to_bits() || (actual.is_nan() && expected.is_nan()),
                             "len {len}, offset {offset}, index {index}: {actual:?} != {expected:?}"
                         );
                     }

@@ -65,12 +65,7 @@ pub(crate) fn rotation(pos: Vec2d, degrees_counterclockwise: f32, phase: TouchPh
 
 /// A multi-finger pan at `pos`; winit reports physical pixels.
 #[inline]
-pub(crate) fn pan(
-    pos: Vec2d,
-    delta: PhysicalPosition<f32>,
-    window_scale: f64,
-    phase: TouchPhase,
-) -> ElementEvent {
+pub(crate) fn pan(pos: Vec2d, delta: PhysicalPosition<f32>, window_scale: f64, phase: TouchPhase) -> ElementEvent {
     let scale = if window_scale.is_finite() && window_scale > 0.0 {
         window_scale as f32
     } else {
@@ -135,8 +130,16 @@ mod tests {
             pressure(AT, 0.75, 1),
             ElementEvent::Pressure { pos, pressure, stage: PressureStage::Click } if pos == AT && pressure == 0.75
         ));
-        assert!(matches!(pressure(AT, 1.0, 2), ElementEvent::Pressure { stage: PressureStage::Force, .. }));
-        assert!(matches!(pressure(AT, 0.0, 0), ElementEvent::Pressure { pressure, stage: PressureStage::None, .. } if pressure == 0.0));
+        assert!(matches!(
+            pressure(AT, 1.0, 2),
+            ElementEvent::Pressure {
+                stage: PressureStage::Force,
+                ..
+            }
+        ));
+        assert!(
+            matches!(pressure(AT, 0.0, 0), ElementEvent::Pressure { pressure, stage: PressureStage::None, .. } if pressure == 0.0)
+        );
     }
 
     #[test]
@@ -155,8 +158,20 @@ mod tests {
 
     #[test]
     fn a_stage_the_platform_makes_up_is_the_nearest_of_the_three() {
-        assert!(matches!(pressure(AT, 0.5, -4), ElementEvent::Pressure { stage: PressureStage::None, .. }));
-        assert!(matches!(pressure(AT, 0.5, 9), ElementEvent::Pressure { stage: PressureStage::Force, .. }));
+        assert!(matches!(
+            pressure(AT, 0.5, -4),
+            ElementEvent::Pressure {
+                stage: PressureStage::None,
+                ..
+            }
+        ));
+        assert!(matches!(
+            pressure(AT, 0.5, 9),
+            ElementEvent::Pressure {
+                stage: PressureStage::Force,
+                ..
+            }
+        ));
     }
 
     #[test]
@@ -171,10 +186,13 @@ mod tests {
     #[test]
     fn a_non_numeric_pinch_becomes_no_movement() {
         for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, f64::MAX] {
-            assert!(matches!(
-                pinch(AT, bad, TouchPhase::Moved),
-                ElementEvent::Pinch { delta, .. } if delta == 0.0
-            ), "{bad} must not reach a widget");
+            assert!(
+                matches!(
+                    pinch(AT, bad, TouchPhase::Moved),
+                    ElementEvent::Pinch { delta, .. } if delta == 0.0
+                ),
+                "{bad} must not reach a widget"
+            );
         }
     }
 
@@ -208,8 +226,7 @@ mod tests {
 
     #[test]
     fn a_pan_is_converted_from_physical_to_logical_pixels() {
-        let ElementEvent::Pan { delta, .. } =
-            pan(AT, PhysicalPosition::new(30.0, -10.0), 2.0, TouchPhase::Moved)
+        let ElementEvent::Pan { delta, .. } = pan(AT, PhysicalPosition::new(30.0, -10.0), 2.0, TouchPhase::Moved)
         else {
             panic!("expected a pan");
         };
@@ -220,8 +237,7 @@ mod tests {
     #[test]
     fn a_pan_with_a_broken_scale_factor_is_left_unscaled() {
         for scale in [0.0, -1.0, f64::NAN, f64::INFINITY] {
-            let ElementEvent::Pan { delta, .. } =
-                pan(AT, PhysicalPosition::new(4.0, 6.0), scale, TouchPhase::Moved)
+            let ElementEvent::Pan { delta, .. } = pan(AT, PhysicalPosition::new(4.0, 6.0), scale, TouchPhase::Moved)
             else {
                 panic!("expected a pan");
             };
@@ -270,17 +286,20 @@ mod tests {
     #[test]
     fn a_pixel_delta_zooms_one_percent_per_raw_pixel() {
         let multiplier = crate::handler::event_handler::WindowEventHandler::SCROLL_MULTIPLIER;
-        let step = wheel_zoom_step(Vec2d { x: 0.0, y: 10.0 * multiplier }, ScrollDeltaKind::Pixel);
+        let step = wheel_zoom_step(
+            Vec2d {
+                x: 0.0,
+                y: 10.0 * multiplier,
+            },
+            ScrollDeltaKind::Pixel,
+        );
 
         assert!((step - 0.1).abs() < 1e-6, "{step}");
     }
 
     #[test]
     fn horizontal_travel_alone_does_not_zoom() {
-        assert_eq!(
-            wheel_zoom_step(Vec2d { x: 80.0, y: 0.0 }, ScrollDeltaKind::Pixel),
-            0.0
-        );
+        assert_eq!(wheel_zoom_step(Vec2d { x: 80.0, y: 0.0 }, ScrollDeltaKind::Pixel), 0.0);
     }
 
     #[test]

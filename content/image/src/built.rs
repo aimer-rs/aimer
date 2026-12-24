@@ -22,9 +22,8 @@ use aimer_container::Container;
 use aimer_decoration::Decoration;
 use aimer_widget::base::{BuildContext, ResolvedSize, Vec2d};
 use aimer_widget::{
-    AnyElement, AnyWidget, ChildBuilder, Drawable, Element, EventElement, EventTreeRole,
-    LayoutElement, Rebuildable, State, StateUpdater, StateView, StatefulElement,
-    VisitorElement, Widget,
+    AnyElement, AnyWidget, ChildBuilder, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable,
+    State, StateUpdater, StateView, StatefulElement, VisitorElement, Widget,
 };
 
 use crate::image_core::{ImageCore, Phase};
@@ -119,10 +118,7 @@ impl BuiltImage {
     }
 
     #[cfg(test)]
-    pub(crate) fn from_image(
-        image: crate::Image<crate::ImageSource>,
-        _ctx: &BuildContext,
-    ) -> Self {
+    pub(crate) fn from_image(image: crate::Image<crate::ImageSource>, _ctx: &BuildContext) -> Self {
         image.into_built().expect("the test image has a builder")
     }
 }
@@ -272,8 +268,7 @@ impl EventElement for DriverElement {
 
 impl Drawable for DriverElement {
     fn update(&self, ctx: &BuildContext) {
-        self.core
-            .refresh(ctx, true, &|| self.child.computed_size(ctx));
+        self.core.refresh(ctx, true, &|| self.child.computed_size(ctx));
         if self.built_for == ImagePhase::Loading && !self.link.listening.get() {
             let link: Rc<dyn crate::cache::Listener> = self.link.clone();
             self.link.listening.set(self.core.listen(Rc::downgrade(&link)));

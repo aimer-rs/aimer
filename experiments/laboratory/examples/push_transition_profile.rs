@@ -26,20 +26,19 @@
 //!   must outlast the measured frames, otherwise the tail of the run is settled frames;
 //!   the harness warns when it does not.
 
+use aimer_time::Instant;
 use std::cell::{Cell, RefCell};
 use std::hint::black_box;
 use std::time::Duration;
-use aimer_time::Instant;
 
 use aimer::quiver::winit::dpi::PhysicalSize;
+use aimer::quiver::{AimerApp, HeadlessOptions};
 use aimer::router::{
-    CrossFadeTransition, Navigator, NavigatorController, Route, Router, SlideTransition,
-    ZoomTransition,
+    CrossFadeTransition, Navigator, NavigatorController, Route, Router, SlideTransition, ZoomTransition,
 };
 use aimer::style::LayoutSpacing;
-use aimer::{AnyElement, AnyWidget, BuildContext, Color, Column, Container, Scrollable, Widget};
-use aimer::quiver::{AimerApp, HeadlessOptions};
 use aimer::text::Text;
+use aimer::{AnyElement, AnyWidget, BuildContext, Color, Column, Container, Scrollable, Widget};
 
 const FRAME_WIDTH: u32 = 800;
 const FRAME_HEIGHT: u32 = 700;
@@ -127,9 +126,7 @@ fn page_body(route: AppRoute) -> AnyWidget {
     Scrollable::new()
         .vertical_scroll_bar(None)
         .horizontal_scroll_bar(None)
-        .child(Column::new().children(
-            (0..env_usize("PUSH_PARAGRAPHS", 200)).map(|index| paragraph(route, index)),
-        ))
+        .child(Column::new().children((0..env_usize("PUSH_PARAGRAPHS", 200)).map(|index| paragraph(route, index))))
         .boxed()
 }
 
@@ -139,12 +136,8 @@ fn navigator(duration: Duration) -> impl Widget {
         Ok("fade") => navigator
             .transition(CrossFadeTransition::new().duration(duration))
             .boxed(),
-        Ok("zoom") => navigator
-            .transition(ZoomTransition::new().duration(duration))
-            .boxed(),
-        _ => navigator
-            .transition(SlideTransition::new().duration(duration))
-            .boxed(),
+        Ok("zoom") => navigator.transition(ZoomTransition::new().duration(duration)).boxed(),
+        _ => navigator.transition(SlideTransition::new().duration(duration)).boxed(),
     }
 }
 

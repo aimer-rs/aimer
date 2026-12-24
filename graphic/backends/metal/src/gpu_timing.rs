@@ -33,19 +33,13 @@ impl GpuFrameCapture {
     }
 
     pub(crate) fn register_submission(&self) {
-        let mut state = self
-            .state
-            .lock()
-            .expect("Metal GPU frame timing state is not poisoned");
+        let mut state = self.state.lock().expect("Metal GPU frame timing state is not poisoned");
         state.pending_submissions = state.pending_submissions.saturating_add(1);
     }
 
     pub(crate) fn complete_submission(&self, gpu_start_seconds: f64, gpu_end_seconds: f64) {
         let duration = {
-            let mut state = self
-                .state
-                .lock()
-                .expect("Metal GPU frame timing state is not poisoned");
+            let mut state = self.state.lock().expect("Metal GPU frame timing state is not poisoned");
             if gpu_start_seconds.is_finite()
                 && gpu_end_seconds.is_finite()
                 && gpu_start_seconds > 0.0
@@ -72,10 +66,7 @@ impl GpuFrameCapture {
 
     pub(crate) fn finish_encoding(&self) {
         let duration = {
-            let mut state = self
-                .state
-                .lock()
-                .expect("Metal GPU frame timing state is not poisoned");
+            let mut state = self.state.lock().expect("Metal GPU frame timing state is not poisoned");
             state.encoding_finished = true;
             ready_gpu_duration(&mut state)
         };

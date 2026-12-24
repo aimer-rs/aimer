@@ -51,11 +51,8 @@ impl Widget for Layout {
                             .width(Dimension::Px(WIDTH))
                             .padding(aimer_style::LayoutSpacing::horizontal(12))
                             .child(
-                                Scrollable::new().child(
-                                    Column::new()
-                                        .gaps(aimer_style::LayoutSpacing::all(4))
-                                        .children(rows),
-                                ),
+                                Scrollable::new()
+                                    .child(Column::new().gaps(aimer_style::LayoutSpacing::all(4)).children(rows)),
                             ),
                     )
                     .boxed(),
@@ -69,12 +66,7 @@ impl Widget for Layout {
 }
 
 fn hover_fills<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> usize {
-    fn walk<W: Widget + 'static>(
-        app: &HeadlessAimerApp<W>,
-        element: &dyn Element,
-        hover: &str,
-        out: &mut usize,
-    ) {
+    fn walk<W: Widget + 'static>(app: &HeadlessAimerApp<W>, element: &dyn Element, hover: &str, out: &mut usize) {
         if let Some(node) = app.app.render_node_for_element(element.id())
             && let Ok(snapshot) = app.app.render_tree().draw_list_snapshot(node)
         {
@@ -133,9 +125,7 @@ fn run(exit_path: &[(f64, f64)]) -> usize {
 
 #[test]
 fn rows_are_not_left_hovered_after_sliding_into_the_grab_band() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let left = run(&[
         (200.0, 300.0),
         (240.0, 300.0),
@@ -152,9 +142,7 @@ fn rows_are_not_left_hovered_after_sliding_into_the_grab_band() {
 
 #[test]
 fn rows_are_not_left_hovered_after_stopping_in_the_grab_band() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let left = run(&[(200.0, 300.0), (240.0, 300.0), (246.0, 300.0)]);
     assert_eq!(
         left, 0,
@@ -164,9 +152,7 @@ fn rows_are_not_left_hovered_after_stopping_in_the_grab_band() {
 
 #[test]
 fn rows_are_not_left_hovered_after_leaving_the_panel_far_away() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let left = run(&[(500.0, 300.0)]);
     assert_eq!(
         left, 0,

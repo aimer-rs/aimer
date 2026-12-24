@@ -5,7 +5,7 @@ use std::rc::Rc;
 use aimer_container::ZeroSizedBox;
 use aimer_widget::base::BuildContext;
 use aimer_widget::components::context::InheritedStates;
-use aimer_widget::{AnyElement, State, StateView, StateUpdater, StatefulElement, Widget};
+use aimer_widget::{AnyElement, State, StateUpdater, StateView, StatefulElement, Widget};
 
 use crate::content::WindowContent;
 use crate::new_window::{ContentBuilder, RequiredBuilder, inherited_from};
@@ -153,10 +153,7 @@ impl Window {
     /// parent replaces it.
     #[inline]
     #[track_caller]
-    pub fn builder<W: Widget + 'static>(
-        self,
-        build: impl Fn(&BuildContext) -> W + 'static,
-    ) -> Window<ContentBuilder> {
+    pub fn builder<W: Widget + 'static>(self, build: impl Fn(&BuildContext) -> W + 'static) -> Window<ContentBuilder> {
         Window {
             created_at: self.created_at,
             attr: self.attr,
@@ -315,10 +312,7 @@ impl Inner {
         }
     }
 
-    fn request_window(
-        self: &Rc<Self>,
-        inherited: Option<Rc<RefCell<InheritedStates>>>,
-    ) -> WindowId {
+    fn request_window(self: &Rc<Self>, inherited: Option<Rc<RefCell<InheritedStates>>>) -> WindowId {
         let id = request::next_id();
         let widget = Rc::downgrade(self);
         request::push(Request::Open(OpenRequest {

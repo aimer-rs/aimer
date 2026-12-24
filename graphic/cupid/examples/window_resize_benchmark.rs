@@ -6,11 +6,11 @@ fn main() {
     use aimer_cupid::backend::metal::MetalBackend;
     use aimer_cupid::backend::*;
     use aimer_cupid::damage_region::DamageSet;
-    use aimer_cupid::render_list::DrawList;
     use aimer_cupid::frame::{Frame, FramePacket, FrameRenderMetadata};
+    use aimer_cupid::render_list::DrawList;
     use aimer_cupid::renderer::RendererImpl;
-    use objc2_metal::MTLPixelFormat;
     use aimer_time::Instant;
+    use objc2_metal::MTLPixelFormat;
 
     let backend = MetalBackend::new().expect("benchmark requires a Metal device");
     let format = MTLPixelFormat::RGBA8Unorm;

@@ -170,9 +170,7 @@ pub(crate) fn fallback_script_for_codepoint(codepoint: char) -> Option<FallbackS
         | 0xF900..=0xFAFF
         | 0xFF00..=0xFFEF
         | 0x20000..=0x3FFFF => Some(FallbackScript::Cjk),
-        0x1100..=0x11FF | 0x3130..=0x318F | 0xA960..=0xA97F | 0xAC00..=0xD7FF => {
-            Some(FallbackScript::Hangul)
-        }
+        0x1100..=0x11FF | 0x3130..=0x318F | 0xA960..=0xA97F | 0xAC00..=0xD7FF => Some(FallbackScript::Hangul),
         0x0590..=0x05FF => Some(FallbackScript::Hebrew),
         0x0600..=0x06FF | 0x0750..=0x077F | 0x08A0..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF => {
             Some(FallbackScript::Arabic)
@@ -323,8 +321,7 @@ impl AsRef<[u8]> for FontData {
 pub(crate) const REGULAR_WEIGHT: u16 = 400;
 
 fn face_metadata(data: FontData, collection_index: u32) -> Option<bool> {
-    let face =
-        crate::aimer_font::SfntFace::from_font_data(data, collection_index).ok()?;
+    let face = crate::aimer_font::SfntFace::from_font_data(data, collection_index).ok()?;
     face.metrics().ok()?;
     face.table(*b"cmap")?;
     Some(face.has_color_tables() || face.has_apple_private_color_tables())
@@ -431,8 +428,7 @@ impl FontRecord {
     #[allow(dead_code)]
     pub(crate) fn ensure_face(&self) -> Option<()> {
         let data = self.data()?;
-        crate::aimer_font::SfntFace::from_font_data(data, self.collection_index)
-            .ok()?;
+        crate::aimer_font::SfntFace::from_font_data(data, self.collection_index).ok()?;
         Some(())
     }
 
@@ -441,10 +437,7 @@ impl FontRecord {
     /// Fonts registered from memory have no path. A path is what identifies a
     /// face to the platform rasterizer, which is the only way to draw faces
     /// whose glyph data Cupid cannot decode.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[inline]
     pub(crate) fn path(&self) -> Option<&Path> {
         self.path.as_ref().map(|path| path.as_path())
@@ -456,7 +449,11 @@ impl FontRecord {
     pub(crate) fn is_fixed_width(&self) -> bool {
         let advances = self.with_face(|face| {
             ['M', 'i', '0'].map(|letter| {
-                let glyph = face.glyph_index(letter as u32).ok().flatten().filter(|&glyph| glyph != 0)?;
+                let glyph = face
+                    .glyph_index(letter as u32)
+                    .ok()
+                    .flatten()
+                    .filter(|&glyph| glyph != 0)?;
                 face.glyph_advance(glyph).ok().flatten()
             })
         });
@@ -468,16 +465,12 @@ impl FontRecord {
     ///
     /// A face whose metrics tables are unusable cannot enter the shared cache;
     /// it is read from its bytes for this call alone, as it always was.
-    pub(crate) fn with_face<R>(
-        &self,
-        read: impl FnOnce(&crate::aimer_font::SfntFace<'_>) -> R,
-    ) -> Option<R> {
+    pub(crate) fn with_face<R>(&self, read: impl FnOnce(&crate::aimer_font::SfntFace<'_>) -> R) -> Option<R> {
         let data = self.data()?;
         if let Ok(shared) = crate::aimer_font::shared_face(data.clone(), self.collection_index) {
             return Some(read(shared.sfnt()));
         }
-        let face =
-            crate::aimer_font::SfntFace::from_bytes(data.as_ref(), self.collection_index).ok()?;
+        let face = crate::aimer_font::SfntFace::from_bytes(data.as_ref(), self.collection_index).ok()?;
         Some(read(&face))
     }
 
@@ -508,9 +501,7 @@ impl FontRecord {
             return None;
         }
         let data = self.data()?;
-        let metrics =
-            crate::aimer_font::metrics_from_font_data(data, self.collection_index)
-                .ok()?;
+        let metrics = crate::aimer_font::metrics_from_font_data(data, self.collection_index).ok()?;
         Some(metrics.scaled_line_metrics(font_size))
     }
 
@@ -519,25 +510,15 @@ impl FontRecord {
     }
 }
 
-pub fn advance_width_from_face(
-    bytes: &[u8],
-    collection_index: u32,
-    glyph_id: u16,
-    font_size: f32,
-) -> Option<f32> {
+pub fn advance_width_from_face(bytes: &[u8], collection_index: u32, glyph_id: u16, font_size: f32) -> Option<f32> {
     if !font_size.is_finite() || font_size <= 0.0 {
         return None;
     }
-    let face =
-        crate::aimer_font::SfntFace::from_bytes(bytes, collection_index).ok()?;
+    let face = crate::aimer_font::SfntFace::from_bytes(bytes, collection_index).ok()?;
     advance_width_in_face(&face, glyph_id, font_size)
 }
 
-fn advance_width_in_face(
-    face: &crate::aimer_font::SfntFace<'_>,
-    glyph_id: u16,
-    font_size: f32,
-) -> Option<f32> {
+fn advance_width_in_face(face: &crate::aimer_font::SfntFace<'_>, glyph_id: u16, font_size: f32) -> Option<f32> {
     if !font_size.is_finite() || font_size <= 0.0 {
         return None;
     }
@@ -622,11 +603,7 @@ static PROBE_GROUPS: &[ProbeGroup] = &[
 /// no direct outline (e.g., some older pan-Unicode fonts for certain CJK
 /// ranges).
 #[cfg(all(not(any(target_os = "ios", target_os = "macos"))))]
-fn face_matches_probes(
-    face: &crate::aimer_font::SfntFace<'_>,
-    probes: &[char],
-    hint_color: bool,
-) -> Option<bool> {
+fn face_matches_probes(face: &crate::aimer_font::SfntFace<'_>, probes: &[char], hint_color: bool) -> Option<bool> {
     if hint_color {
         return face.has_color_tables().then_some(true);
     }
@@ -651,8 +628,7 @@ fn face_matches_probes(
         let Some(glyph_id) = face.glyph_index(codepoint as u32).ok().flatten() else {
             return false;
         };
-        face.outline(glyph_id).ok().flatten().is_some()
-            || face.cff_outline(glyph_id).ok().flatten().is_some()
+        face.outline(glyph_id).ok().flatten().is_some() || face.cff_outline(glyph_id).ok().flatten().is_some()
     });
     if !has_usable_outline {
         return None;
@@ -724,10 +700,7 @@ fn any_probe_is_mapped(mut lookup: impl FnMut(char) -> Option<u32>, probes: &[ch
 /// spent on the most important one — matching the priority encoded in the
 /// group table.
 #[cfg_attr(any(target_os = "ios", target_os = "macos"), allow(dead_code))]
-fn first_open_match(
-    open: &[bool],
-    mut probe: impl FnMut(usize) -> Option<bool>,
-) -> Option<(usize, bool)> {
+fn first_open_match(open: &[bool], mut probe: impl FnMut(usize) -> Option<bool>) -> Option<(usize, bool)> {
     open.iter()
         .enumerate()
         .filter(|&(_, is_open)| *is_open)
@@ -759,10 +732,7 @@ fn build_fallback_chain_for_script(script: FallbackScript) -> Vec<FontRecord> {
     build_fallback_chain_for_scripts(std::slice::from_ref(&script), &paths)
 }
 
-#[cfg(all(
-    not(target_os = "linux"),
-    not(any(target_os = "ios", target_os = "macos"))
-))]
+#[cfg(all(not(target_os = "linux"), not(any(target_os = "ios", target_os = "macos"))))]
 fn build_fallback_chain_for_script(script: FallbackScript) -> Vec<FontRecord> {
     let paths = system_font_paths();
     build_fallback_chain_for_scripts(std::slice::from_ref(&script), &paths)
@@ -788,10 +758,7 @@ fn windows_fallback_font_filename(script: FallbackScript) -> Option<&'static str
 }
 
 #[cfg(target_os = "windows")]
-fn prioritized_fallback_paths<'a>(
-    paths: &'a [PathBuf],
-    preferred_filenames: &[&str],
-) -> Vec<&'a PathBuf> {
+fn prioritized_fallback_paths<'a>(paths: &'a [PathBuf], preferred_filenames: &[&str]) -> Vec<&'a PathBuf> {
     let mut unique_preferences = Vec::with_capacity(preferred_filenames.len());
     for &preferred in preferred_filenames {
         if !unique_preferences
@@ -821,10 +788,7 @@ fn prioritized_fallback_paths<'a>(
 }
 
 #[cfg(all(not(any(target_os = "ios", target_os = "macos"))))]
-fn build_fallback_chain_for_scripts(
-    scripts: &[FallbackScript],
-    font_paths: &[PathBuf],
-) -> Vec<FontRecord> {
+fn build_fallback_chain_for_scripts(scripts: &[FallbackScript], font_paths: &[PathBuf]) -> Vec<FontRecord> {
     let mut slots: Vec<Option<FontRecord>> = (0..scripts.len()).map(|_| None).collect();
     let mut open = vec![true; scripts.len()];
     let mut open_count = scripts.len();
@@ -860,22 +824,14 @@ fn build_fallback_chain_for_scripts(
                 };
                 let data = &mapping[..];
                 for collection_index in 0..64 {
-                    let Ok(face) = crate::aimer_font::SfntFace::from_bytes(
-                        data,
-                        collection_index,
-                    ) else {
+                    let Ok(face) = crate::aimer_font::SfntFace::from_bytes(data, collection_index) else {
                         break;
                     };
 
                     while let Some((group, is_color)) = first_open_match(&preferred_open, |group| {
                         let probe_group = &PROBE_GROUPS[scripts[group].index()];
                         if !any_probe_is_mapped(
-                            |codepoint| {
-                                face.glyph_index(codepoint as u32)
-                                    .ok()
-                                    .flatten()
-                                    .map(u32::from)
-                            },
+                            |codepoint| face.glyph_index(codepoint as u32).ok().flatten().map(u32::from),
                             probe_group.probes,
                         ) {
                             return None;
@@ -912,21 +868,14 @@ fn build_fallback_chain_for_scripts(
         };
         let data = &mapping[..];
         for collection_index in 0..64 {
-            let Ok(face) =
-                crate::aimer_font::SfntFace::from_bytes(data, collection_index)
-            else {
+            let Ok(face) = crate::aimer_font::SfntFace::from_bytes(data, collection_index) else {
                 break;
             };
 
             while let Some((group, is_color)) = first_open_match(&open, |group| {
                 let probe_group = &PROBE_GROUPS[scripts[group].index()];
                 if !any_probe_is_mapped(
-                    |codepoint| {
-                        face.glyph_index(codepoint as u32)
-                            .ok()
-                            .flatten()
-                            .map(u32::from)
-                    },
+                    |codepoint| face.glyph_index(codepoint as u32).ok().flatten().map(u32::from),
                     probe_group.probes,
                 ) {
                     return None;
@@ -961,10 +910,7 @@ fn system_font_paths() -> Vec<PathBuf> {
         PathBuf::from("/usr/local/share/fonts"),
     ];
     #[cfg(target_os = "android")]
-    roots.extend([
-        PathBuf::from("/system/fonts"),
-        PathBuf::from("/product/fonts"),
-    ]);
+    roots.extend([PathBuf::from("/system/fonts"), PathBuf::from("/product/fonts")]);
     #[cfg(target_os = "windows")]
     if let Some(windows_directory) = std::env::var_os("WINDIR") {
         roots.push(PathBuf::from(windows_directory).join("Fonts"));
@@ -989,10 +935,7 @@ fn system_font_paths() -> Vec<PathBuf> {
             let Some(extension) = path.extension().and_then(|extension| extension.to_str()) else {
                 continue;
             };
-            if matches!(
-                extension.to_ascii_lowercase().as_str(),
-                "ttf" | "otf" | "ttc" | "otc"
-            ) {
+            if matches!(extension.to_ascii_lowercase().as_str(), "ttf" | "otf" | "ttc" | "otc") {
                 paths.push(path);
             }
         }
@@ -1083,9 +1026,7 @@ fn fontconfig_font_record(
         let Some(mapping) = probe_font_file(&path) else {
             continue;
         };
-        let Ok(face) =
-            crate::aimer_font::SfntFace::from_bytes(&mapping, collection_index)
-        else {
+        let Ok(face) = crate::aimer_font::SfntFace::from_bytes(&mapping, collection_index) else {
             continue;
         };
         let has_color_tables = face.has_color_tables() || face.has_apple_private_color_tables();
@@ -1106,10 +1047,7 @@ fn fontconfig_font_record(
     Ok(None)
 }
 
-#[cfg(all(
-    not(any(target_os = "ios", target_os = "macos")),
-    not(target_arch = "wasm32")
-))]
+#[cfg(all(not(any(target_os = "ios", target_os = "macos")), not(target_arch = "wasm32")))]
 fn path_looks_monospace(path: &Path) -> bool {
     let name = path.to_string_lossy().to_ascii_lowercase();
     ["mono", "fixed", "courier", "console", "code"]
@@ -1142,15 +1080,8 @@ fn android_font_priority(filename: &str, monospace: bool) -> u8 {
         .map_or(preferred.len() as u8, |rank| rank as u8)
 }
 
-#[cfg(all(
-    not(any(target_os = "ios", target_os = "macos")),
-    not(target_arch = "wasm32")
-))]
-fn system_font_record_from_paths(
-    id: FontId,
-    probes: &[char],
-    prefer_monospace: bool,
-) -> Option<FontRecord> {
+#[cfg(all(not(any(target_os = "ios", target_os = "macos")), not(target_arch = "wasm32")))]
+fn system_font_record_from_paths(id: FontId, probes: &[char], prefer_monospace: bool) -> Option<FontRecord> {
     let mut paths = system_font_paths();
     if prefer_monospace {
         paths.sort_by_key(|path| (!path_looks_monospace(path), path.clone()));
@@ -1185,9 +1116,7 @@ fn system_font_record_from_paths(
         };
         let data = &mapping[..];
         for collection_index in 0..64 {
-            let Ok(face) =
-                crate::aimer_font::SfntFace::from_bytes(data, collection_index)
-            else {
+            let Ok(face) = crate::aimer_font::SfntFace::from_bytes(data, collection_index) else {
                 break;
             };
             let is_color = face.has_color_tables() || face.has_apple_private_color_tables();
@@ -1222,28 +1151,16 @@ fn system_font_record_from_paths(
 /// text. The result is cached process-wide and remains file-backed.
 #[cfg(any(
     not(any(target_os = "ios", target_os = "macos")),
-    all(
-        any(target_os = "ios", target_os = "macos"),
-        not(feature = "apple-core-text")
-    )
+    all(any(target_os = "ios", target_os = "macos"), not(feature = "apple-core-text"))
 ))]
 pub(crate) fn system_primary_font() -> Option<FontRecord> {
-    #[cfg(all(
-        not(any(target_os = "ios", target_os = "macos")),
-        not(target_arch = "wasm32")
-    ))]
+    #[cfg(all(not(any(target_os = "ios", target_os = "macos")), not(target_arch = "wasm32")))]
     {
         static PRIMARY: OnceLock<Option<FontRecord>> = OnceLock::new();
         PRIMARY
             .get_or_init(|| {
                 #[cfg(target_os = "linux")]
-                match fontconfig_font_record(
-                    SYSTEM_PRIMARY_FONT_ID,
-                    "sans-serif",
-                    &['A', 'a', '0'],
-                    None,
-                    false,
-                ) {
+                match fontconfig_font_record(SYSTEM_PRIMARY_FONT_ID, "sans-serif", &['A', 'a', '0'], None, false) {
                     Ok(record) => return record,
                     Err(_) => {}
                 }
@@ -1263,16 +1180,10 @@ pub(crate) fn system_primary_font() -> Option<FontRecord> {
 /// bundled and system implementations share the same key space.
 #[cfg(any(
     not(any(target_os = "ios", target_os = "macos")),
-    all(
-        any(target_os = "ios", target_os = "macos"),
-        not(feature = "apple-core-text")
-    )
+    all(any(target_os = "ios", target_os = "macos"), not(feature = "apple-core-text"))
 ))]
 pub(crate) fn system_monospace_font(id: FontId) -> Option<FontRecord> {
-    #[cfg(all(
-        not(any(target_os = "ios", target_os = "macos")),
-        not(target_arch = "wasm32")
-    ))]
+    #[cfg(all(not(any(target_os = "ios", target_os = "macos")), not(target_arch = "wasm32")))]
     {
         static MONOSPACE: OnceLock<Option<FontRecord>> = OnceLock::new();
         MONOSPACE
@@ -1295,8 +1206,7 @@ pub(crate) fn system_monospace_font(id: FontId) -> Option<FontRecord> {
 }
 
 #[cfg(not(any(target_os = "ios", target_os = "macos")))]
-static SHARED_FALLBACKS_BY_SCRIPT: OnceLock<[OnceLock<Vec<FontRecord>>; FallbackScript::COUNT]> =
-    OnceLock::new();
+static SHARED_FALLBACKS_BY_SCRIPT: OnceLock<[OnceLock<Vec<FontRecord>>; FallbackScript::COUNT]> = OnceLock::new();
 
 #[cfg(not(any(target_os = "ios", target_os = "macos")))]
 fn shared_fallback_lanes() -> &'static [OnceLock<Vec<FontRecord>>; FallbackScript::COUNT] {
@@ -1329,13 +1239,9 @@ pub fn shared_fallback_chain() -> Vec<FontRecord> {
             {
                 let paths = system_font_paths();
                 let records = build_fallback_chain_for_scripts(&missing_scripts, &paths);
-                let mut lane_records: Vec<Vec<FontRecord>> =
-                    (0..missing_scripts.len()).map(|_| Vec::new()).collect();
+                let mut lane_records: Vec<Vec<FontRecord>> = (0..missing_scripts.len()).map(|_| Vec::new()).collect();
                 for record in records {
-                    if let Some(index) = missing_scripts
-                        .iter()
-                        .position(|script| script.id_base() == record.id)
-                    {
+                    if let Some(index) = missing_scripts.iter().position(|script| script.id_base() == record.id) {
                         lane_records[index].push(record);
                     }
                 }
@@ -1446,8 +1352,8 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use super::{
-        FallbackScript, any_probe_is_mapped, android_font_priority, claim_warm_up,
-        fallback_script_for_codepoint, first_open_match,
+        FallbackScript, android_font_priority, any_probe_is_mapped, claim_warm_up, fallback_script_for_codepoint,
+        first_open_match,
     };
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -1457,22 +1363,10 @@ mod tests {
 
     #[test]
     fn fallback_lane_classifier_keeps_scripts_distinct() {
-        assert_eq!(
-            fallback_script_for_codepoint('😀'),
-            Some(FallbackScript::Emoji)
-        );
-        assert_eq!(
-            fallback_script_for_codepoint('你'),
-            Some(FallbackScript::Cjk)
-        );
-        assert_eq!(
-            fallback_script_for_codepoint('한'),
-            Some(FallbackScript::Hangul)
-        );
-        assert_eq!(
-            fallback_script_for_codepoint('ع'),
-            Some(FallbackScript::Arabic)
-        );
+        assert_eq!(fallback_script_for_codepoint('😀'), Some(FallbackScript::Emoji));
+        assert_eq!(fallback_script_for_codepoint('你'), Some(FallbackScript::Cjk));
+        assert_eq!(fallback_script_for_codepoint('한'), Some(FallbackScript::Hangul));
+        assert_eq!(fallback_script_for_codepoint('ع'), Some(FallbackScript::Arabic));
         assert_eq!(fallback_script_for_codepoint('A'), None);
     }
 
@@ -1492,17 +1386,13 @@ mod tests {
         names.sort_by_key(|name| (android_font_priority(name, false), *name));
         assert_eq!(names[0], "Roboto-Regular.ttf");
         assert!(
-            android_font_priority("DroidSans.ttf", false)
-                < android_font_priority("CarroisGothicSC-Regular.ttf", false)
+            android_font_priority("DroidSans.ttf", false) < android_font_priority("CarroisGothicSC-Regular.ttf", false)
         );
     }
 
     #[test]
     fn android_monospace_prefers_droid_sans_mono() {
-        assert!(
-            android_font_priority("DroidSansMono.ttf", true)
-                < android_font_priority("CutiveMono.ttf", true)
-        );
+        assert!(android_font_priority("DroidSansMono.ttf", true) < android_font_priority("CutiveMono.ttf", true));
         assert_eq!(
             android_font_priority("Roboto-Regular.ttf", true),
             android_font_priority("CutiveMono.ttf", true)
@@ -1513,31 +1403,18 @@ mod tests {
     #[test]
     fn fallback_lane_ids_are_stable_and_disjoint() {
         for (index, script) in FallbackScript::ALL.iter().copied().enumerate() {
-            assert_eq!(
-                script.id_base(),
-                super::FALLBACK_CHAIN_ID_BASE + index as u32 * 0x1000
-            );
-            assert_eq!(
-                super::fallback_script_for_font_id(script.id_base()),
-                Some(script)
-            );
-            assert_eq!(
-                super::fallback_script_for_font_id(script.id_base() + 1),
-                Some(script)
-            );
+            assert_eq!(script.id_base(), super::FALLBACK_CHAIN_ID_BASE + index as u32 * 0x1000);
+            assert_eq!(super::fallback_script_for_font_id(script.id_base()), Some(script));
+            assert_eq!(super::fallback_script_for_font_id(script.id_base() + 1), Some(script));
         }
     }
 
     #[test]
     fn aimer_face_metadata_supports_a_registered_standard_font() {
-        let record = FontRecord::from_bytes(7, TEST_FONT.to_vec())
-            .expect("the checked-in face should pass the Aimer validator");
+        let record =
+            FontRecord::from_bytes(7, TEST_FONT.to_vec()).expect("the checked-in face should pass the Aimer validator");
 
-        assert!(
-            record
-                .glyph_index('A')
-                .is_some_and(|glyph_id| glyph_id != 0)
-        );
+        assert!(record.glyph_index('A').is_some_and(|glyph_id| glyph_id != 0));
         assert_eq!(record.design_weight(), Some(400));
         assert!(record.has_standard_outline());
         assert!(!record.is_color);
@@ -1596,8 +1473,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn file_backed_font_data_is_memory_mapped_instead_of_heap_copied() {
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("src/font_resolver.rs");
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/font_resolver.rs");
         let record = FontRecord {
             id: 1,
             bytes: None,
@@ -1612,8 +1488,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn file_backed_font_data_maps_each_file_once_per_process() {
-        let path =
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fonts/JetBrainsMono-Regular.ttf");
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fonts/JetBrainsMono-Regular.ttf");
         let first = FontRecord {
             id: 1,
             bytes: None,
@@ -1834,10 +1709,7 @@ mod tests {
         assert_eq!(names, ["bar.ttf", "a.ttf", "z.ttf"]);
     }
 
-    #[cfg(all(
-        not(target_arch = "wasm32"),
-        not(any(target_os = "ios", target_os = "macos"))
-    ))]
+    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "ios", target_os = "macos"))))]
     #[test]
     fn batched_fallback_discovery_matches_each_script_lane() {
         let paths = super::system_font_paths();

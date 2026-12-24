@@ -218,10 +218,7 @@ fn a_scroll_only_frame_leaves_settled_rows_outside_the_viewport_alone() {
     let margin_rows = (0..ROWS)
         .filter(|&index| prepared[index] > 0 && !scene.near_viewport(index, 0.0))
         .count();
-    assert!(
-        margin_rows > 0,
-        "the scene prepared no rows outside the viewport"
-    );
+    assert!(margin_rows > 0, "the scene prepared no rows outside the viewport");
 
     let mut checked_frames = 0;
     let mut revisited_margin = 0;
@@ -243,14 +240,8 @@ fn a_scroll_only_frame_leaves_settled_rows_outside_the_viewport_alone() {
         }
     });
 
-    assert!(
-        checked_frames > 1,
-        "the scroll drew {checked_frames} frames"
-    );
-    assert!(
-        revisited_visible > 0,
-        "visible rows must keep being updated"
-    );
+    assert!(checked_frames > 1, "the scroll drew {checked_frames} frames");
+    assert!(revisited_visible > 0, "visible rows must keep being updated");
     assert_eq!(
         revisited_margin, 0,
         "prepared rows outside the viewport were visited on a scroll-only frame"
@@ -264,10 +255,7 @@ fn without_the_skip_the_same_scroll_visits_the_prepared_rows_every_frame() {
     let mut revisited_margin = 0;
     scene.scroll(-60.0, |scene, before, after| {
         for index in 0..ROWS {
-            if before[index] > 0
-                && !scene.near_viewport(index, 2.0 * ROW_HEIGHT)
-                && after[index] > before[index]
-            {
+            if before[index] > 0 && !scene.near_viewport(index, 2.0 * ROW_HEIGHT) && after[index] > before[index] {
                 revisited_margin += 1;
             }
         }
@@ -315,9 +303,7 @@ fn rows_are_prepared_before_they_scroll_into_the_viewport() {
         .map(|&count| (count > 0).then_some(0usize))
         .collect::<Vec<_>>();
     let mut first_visible = (0..ROWS)
-        .map(|index| {
-            (first_updated[index].is_some() && scene.near_viewport(index, 0.0)).then_some(0usize)
-        })
+        .map(|index| (first_updated[index].is_some() && scene.near_viewport(index, 0.0)).then_some(0usize))
         .collect::<Vec<_>>();
     let mut frame = 0;
     for _ in 0..6 {
@@ -327,10 +313,7 @@ fn rows_are_prepared_before_they_scroll_into_the_viewport() {
                 if first_updated[index].is_none() && after[index] > 0 {
                     first_updated[index] = Some(frame);
                 }
-                if first_visible[index].is_none()
-                    && scene.near_viewport(index, 0.0)
-                    && after[index] > before[index]
-                {
+                if first_visible[index].is_none() && scene.near_viewport(index, 0.0) && after[index] > before[index] {
                     first_visible[index] = Some(frame);
                 }
             }
@@ -340,10 +323,7 @@ fn rows_are_prepared_before_they_scroll_into_the_viewport() {
     let mut entered = 0;
     for index in 0..ROWS {
         if let (Some(updated), Some(visible)) = (first_updated[index], first_visible[index]) {
-            assert!(
-                updated <= visible,
-                "row {index} was first updated after it was visible"
-            );
+            assert!(updated <= visible, "row {index} was first updated after it was visible");
             if visible > 0 {
                 entered += 1;
                 assert!(
@@ -383,21 +363,23 @@ fn skipping_draws_exactly_what_a_full_revisit_draws() {
             for (skip, scene) in [(true, &mut with_skip), (false, &mut without_skip)] {
                 aimer_widget::set_settled_offscreen_skip(skip);
                 crate::aimer_app::request_scroll_frame(|| {
-                    let result = scene.app.app.dispatch_element_event(
-                        Vec2d { x: 50.0, y: 150.0 },
-                        &event,
-                    );
+                    let result = scene
+                        .app
+                        .app
+                        .dispatch_element_event(Vec2d { x: 50.0, y: 150.0 }, &event);
                     assert!(result.needs_redraw(), "the scroll step must move the list");
                 });
                 scene.app.render_frame();
             }
 
             assert_eq!(
-                with_skip.offset(), without_skip.offset(),
+                with_skip.offset(),
+                without_skip.offset(),
                 "offsets differ at frame {frame} after {delta}"
             );
             assert_eq!(
-                with_skip.plan(), without_skip.plan(),
+                with_skip.plan(),
+                without_skip.plan(),
                 "plans differ at frame {frame} after {delta}"
             );
         }

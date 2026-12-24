@@ -6,10 +6,7 @@
 //! browser on a real machine from one in a virtual machine.
 
 use crate::user_agent::parse;
-use crate::{
-    DeviceInfo, DeviceInfoError, DeviceKind, OsVersion, Platform, PlatformDetails, Queried,
-    WebDetails,
-};
+use crate::{DeviceInfo, DeviceInfoError, DeviceKind, OsVersion, Platform, PlatformDetails, Queried, WebDetails};
 
 pub(super) fn query() -> Result<Queried, DeviceInfoError> {
     let navigator = web_sys::window()
@@ -47,8 +44,5 @@ pub(super) fn query() -> Result<Queried, DeviceInfoError> {
             user_agent,
         }),
     };
-    Ok(Queried {
-        info,
-        complete: true,
-    })
+    Ok(Queried { info, complete: true })
 }

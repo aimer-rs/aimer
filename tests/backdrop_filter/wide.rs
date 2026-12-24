@@ -1,8 +1,8 @@
 use aimer::canvas::Canvas;
+use aimer::{ResolvedSize, Vec2d};
 use aimer_cupid::damage_region::DamageSet;
 use aimer_cupid::draw_cmd::{Rect, RenderFrame, RenderPaintSource, RenderTree};
 use aimer_cupid::frame::{FramePacket, FrameRenderMetadata};
-use aimer::{ ResolvedSize, Vec2d};
 use aimer_decoration::{BackdropFilter, Decoration};
 
 // A padded iPad-sized target also keeps GPU readback rows 256-byte aligned.
@@ -12,18 +12,11 @@ pub(super) const HEIGHT: u32 = 128;
 pub(super) fn wide_toolbar_blurs_and_refreshes(mut render: impl FnMut(&FramePacket) -> Vec<u8>) {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 1408.0, 64.0)).unwrap();
-    tree.set_paint_source(root, RenderPaintSource::LocalV2)
-        .unwrap();
-    let node = tree
-        .add_child(root, Rect::new(252.0, 0.0, 1156.0, 60.0))
-        .unwrap();
-    tree.set_paint_source(node, RenderPaintSource::LocalV2)
-        .unwrap();
-    let foreground = tree
-        .add_child(node, Rect::new(577.0, 30.0, 2.0, 2.0))
-        .unwrap();
-    tree.set_paint_source(foreground, RenderPaintSource::LocalV2)
-        .unwrap();
+    tree.set_paint_source(root, RenderPaintSource::LocalV2).unwrap();
+    let node = tree.add_child(root, Rect::new(252.0, 0.0, 1156.0, 60.0)).unwrap();
+    tree.set_paint_source(node, RenderPaintSource::LocalV2).unwrap();
+    let foreground = tree.add_child(node, Rect::new(577.0, 30.0, 2.0, 2.0)).unwrap();
+    tree.set_paint_source(foreground, RenderPaintSource::LocalV2).unwrap();
     let canvas = Canvas::of(&tree.context(foreground).unwrap());
     canvas.fill_rect(Rect::new(0.0, 0.0, 2.0, 2.0), [0, 255, 0, 255]);
     canvas.finish();
@@ -75,9 +68,7 @@ pub(super) fn wide_toolbar_blurs_and_refreshes(mut render: impl FnMut(&FramePack
                 let expected_alpha = alpha as f32 * (1.0 - white) + 255.0 * white;
                 let actual = at(&pixels, x as u32, (16.0 * scale) as u32);
                 assert!(
-                    actual[..3]
-                        .iter()
-                        .all(|value| (*value as f32 - expected).abs() <= 2.0)
+                    actual[..3].iter().all(|value| (*value as f32 - expected).abs() <= 2.0)
                         && (actual[3] as f32 - expected_alpha).abs() <= 2.0,
                     "wide toolbar Gaussian missing: scale={scale}, alpha={alpha}, dx={dx}, actual={actual:?}, expected={expected}, expected alpha={expected_alpha}"
                 );

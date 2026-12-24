@@ -14,8 +14,7 @@ fn run(input: &[SvgPathCommand], segments: &[(f32, f32)], simultaneous: bool) ->
 fn near(a: &[SvgPathCommand], b: &[SvgPathCommand]) -> bool {
     a.len() == b.len()
         && a.iter().zip(b).all(|(a, b)| match (*a, *b) {
-            (MoveTo { x: ax, y: ay }, MoveTo { x: bx, y: by })
-            | (LineTo { x: ax, y: ay }, LineTo { x: bx, y: by }) => {
+            (MoveTo { x: ax, y: ay }, MoveTo { x: bx, y: by }) | (LineTo { x: ax, y: ay }, LineTo { x: bx, y: by }) => {
                 (ax - bx).abs() < 1e-3 && (ay - by).abs() < 1e-3
             }
             (Close, Close) => true,
@@ -115,7 +114,14 @@ fn quarter() -> Vec<SvgPathCommand> {
     let k = 100.0 * 0.552_284_7;
     vec![
         MoveTo { x: 100.0, y: 0.0 },
-        CubicTo { control1_x: 100.0, control1_y: k, control2_x: k, control2_y: 100.0, x: 0.0, y: 100.0 },
+        CubicTo {
+            control1_x: 100.0,
+            control1_y: k,
+            control2_x: k,
+            control2_y: 100.0,
+            x: 0.0,
+            y: 100.0,
+        },
     ]
 }
 
@@ -123,7 +129,9 @@ fn quarter() -> Vec<SvgPathCommand> {
 fn a_curve_stays_a_curve_and_is_cut_by_arc_length() {
     let out = run(&quarter(), &[(0.0, 0.5)], true);
     assert_eq!(out.len(), 2, "{out:?}");
-    let SvgPathCommand::CubicTo { x, y, .. } = out[1] else { panic!("a cubic expected: {out:?}") };
+    let SvgPathCommand::CubicTo { x, y, .. } = out[1] else {
+        panic!("a cubic expected: {out:?}")
+    };
     // Half the arc length of a quarter circle is 45 degrees.
     let half = 100.0 * std::f32::consts::FRAC_1_SQRT_2;
     assert!((x - half).abs() < 0.5 && (y - half).abs() < 0.5, "({x}, {y})");
@@ -135,7 +143,9 @@ fn the_cut_curve_still_starts_where_the_original_did() {
     let MoveTo { x, y } = out[0] else { panic!("{out:?}") };
     let half = 100.0 * std::f32::consts::FRAC_1_SQRT_2;
     assert!((x - half).abs() < 0.5 && (y - half).abs() < 0.5, "({x}, {y})");
-    let SvgPathCommand::CubicTo { x, y, .. } = out[1] else { panic!("{out:?}") };
+    let SvgPathCommand::CubicTo { x, y, .. } = out[1] else {
+        panic!("{out:?}")
+    };
     assert!((x - 0.0).abs() < 1e-2 && (y - 100.0).abs() < 1e-2);
 }
 
@@ -143,8 +153,14 @@ fn the_cut_curve_still_starts_where_the_original_did() {
 fn nothing_in_nothing_out() {
     assert!(run(&[], &[(0.0, 1.0)], true).is_empty());
     assert!(run(&line(0.0, 0.0, 10.0, 0.0), &[], true).is_empty());
-    assert!(run(&[MoveTo { x: 1.0, y: 1.0 }], &[(0.0, 1.0)], true).is_empty(), "a lone move has no length");
-    assert!(run(&line(3.0, 3.0, 3.0, 3.0), &[(0.0, 1.0)], true).is_empty(), "a zero-length path draws nothing");
+    assert!(
+        run(&[MoveTo { x: 1.0, y: 1.0 }], &[(0.0, 1.0)], true).is_empty(),
+        "a lone move has no length"
+    );
+    assert!(
+        run(&line(3.0, 3.0, 3.0, 3.0), &[(0.0, 1.0)], true).is_empty(),
+        "a zero-length path draws nothing"
+    );
 }
 
 #[test]

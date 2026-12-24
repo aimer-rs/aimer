@@ -30,9 +30,7 @@ impl Tree {
         let query = query.to_lowercase();
         let holds = |text: &str| text.to_lowercase().contains(&query);
         self.keeping(|node| {
-            holds(&node.name)
-                || node.label.as_deref().is_some_and(holds)
-                || node.value.as_deref().is_some_and(holds)
+            holds(&node.name) || node.label.as_deref().is_some_and(holds) || node.value.as_deref().is_some_and(holds)
         })
     }
 
@@ -59,7 +57,17 @@ mod tests {
     use crate::Bounds;
 
     fn node(depth: u32, name: &str, y: f32, height: f32) -> Node {
-        Node { depth, name: name.into(), bounds: Some(Bounds { x: 0.0, y, width: 10.0, height }), ..Node::default() }
+        Node {
+            depth,
+            name: name.into(),
+            bounds: Some(Bounds {
+                x: 0.0,
+                y,
+                width: 10.0,
+                height,
+            }),
+            ..Node::default()
+        }
     }
 
     fn names(tree: &Tree) -> Vec<&str> {
@@ -87,13 +95,27 @@ mod tests {
 
     #[test]
     fn an_ancestor_of_a_seen_element_stays_even_if_it_is_not_seen_itself() {
-        let tree = Tree { nodes: vec![node(0, "App", 0.0, 100.0), node(1, "Off", 500.0, 10.0), node(2, "Popup", 20.0, 10.0)] };
+        let tree = Tree {
+            nodes: vec![
+                node(0, "App", 0.0, 100.0),
+                node(1, "Off", 500.0, 10.0),
+                node(2, "Popup", 20.0, 10.0),
+            ],
+        };
         assert_eq!(names(&tree.on_screen()), ["App", "Off", "Popup"]);
     }
 
     #[test]
     fn a_tree_without_a_root_rectangle_is_kept_whole() {
-        let tree = Tree { nodes: vec![Node { name: "App".into(), ..Node::default() }, node(1, "A", 500.0, 1.0)] };
+        let tree = Tree {
+            nodes: vec![
+                Node {
+                    name: "App".into(),
+                    ..Node::default()
+                },
+                node(1, "A", 500.0, 1.0),
+            ],
+        };
         assert_eq!(tree.on_screen(), tree);
     }
 

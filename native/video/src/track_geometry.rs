@@ -58,10 +58,21 @@ pub(crate) fn segments(width: f32, inset: f32, duration: Option<Duration>, chapt
         .iter()
         .enumerate()
         .filter_map(|(index, (start, end))| {
-            let left = if index == 0 { 0.0 } else { x_of(*start as f32, width, inset) + half };
-            let right = if index == last { width } else { x_of(*end as f32, width, inset) - half };
+            let left = if index == 0 {
+                0.0
+            } else {
+                x_of(*start as f32, width, inset) + half
+            };
+            let right = if index == last {
+                width
+            } else {
+                x_of(*end as f32, width, inset) - half
+            };
             // A chapter narrower than its gaps is drawn as nothing.
-            (right > left).then_some(Span { x: left, width: right - left })
+            (right > left).then_some(Span {
+                x: left,
+                width: right - left,
+            })
         })
         .collect()
 }
@@ -85,9 +96,15 @@ mod tests {
 
     #[test]
     fn without_chapters_or_a_length_the_rail_is_one_segment() {
-        assert_eq!(segments(200.0, 0.0, Some(secs(10)), &Chapters::default()), vec![Span { x: 0.0, width: 200.0 }]);
+        assert_eq!(
+            segments(200.0, 0.0, Some(secs(10)), &Chapters::default()),
+            vec![Span { x: 0.0, width: 200.0 }]
+        );
         let chapters = Chapters::new(vec![Chapter::new(secs(0), "A"), Chapter::new(secs(5), "B")]);
-        assert_eq!(segments(200.0, 0.0, None, &chapters), vec![Span { x: 0.0, width: 200.0 }]);
+        assert_eq!(
+            segments(200.0, 0.0, None, &chapters),
+            vec![Span { x: 0.0, width: 200.0 }]
+        );
     }
 
     #[test]
@@ -125,7 +142,10 @@ mod tests {
         assert_eq!(x_of(1.0, 212.0, 6.0), 206.0);
         let chapters = Chapters::new(vec![Chapter::new(secs(0), "A"), Chapter::new(secs(5), "B")]);
         let rail = segments(212.0, 6.0, Some(secs(10)), &chapters);
-        assert_eq!(rail, vec![Span { x: 0.0, width: 104.5 }, Span { x: 107.5, width: 104.5 }]);
+        assert_eq!(
+            rail,
+            vec![Span { x: 0.0, width: 104.5 }, Span { x: 107.5, width: 104.5 }]
+        );
     }
 
     #[test]

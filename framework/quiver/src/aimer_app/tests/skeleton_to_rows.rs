@@ -28,8 +28,7 @@ impl Widget for SkeletonRow {
             let bar = Color::Rgb(90, 50, 40).with_alpha(0.12 + 0.18 * value);
             aimer_container::Container::new()
                 .padding(aimer_style::LayoutSpacing::vertical(12))
-                .child(
-                    Row::new().children(vec![
+                .child(Row::new().children(vec![
                         SizedBox::new().width(4).boxed(),
                         aimer_container::Container::new()
                             .width(Dimension::Px(12.0))
@@ -41,8 +40,7 @@ impl Widget for SkeletonRow {
                             )
                             .child(aimer_container::ZeroSizedBox)
                             .boxed(),
-                    ]),
-                )
+                    ]))
         })
         .to_element(ctx)
     }
@@ -106,7 +104,6 @@ impl State<Shell> for ShellState {
         }
     }
 
-
     fn adopt_config_from(&mut self, _new: Self) {}
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
@@ -127,9 +124,7 @@ impl State<Shell> for ShellState {
         Scrollable::new().child(
             aimer_collapsible::CollapsibleList::new()
                 .animation_millis(300)
-                .header(
-                    aimer_collapsible::ListHeader::new().child(aimer_text::Text::new("Categories")),
-                )
+                .header(aimer_collapsible::ListHeader::new().child(aimer_text::Text::new("Categories")))
                 .body(aimer_collapsible::ListBody::new().child(body)),
         )
     }
@@ -152,11 +147,7 @@ fn run_for<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, millis: u64) {
 }
 
 fn painted_fills<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<String> {
-    fn walk<W: Widget + 'static>(
-        app: &HeadlessAimerApp<W>,
-        element: &dyn Element,
-        out: &mut Vec<String>,
-    ) {
+    fn walk<W: Widget + 'static>(app: &HeadlessAimerApp<W>, element: &dyn Element, out: &mut Vec<String>) {
         if let Some(node) = app.app.render_node_for_element(element.id())
             && let Ok(snapshot) = app.app.render_tree().draw_list_snapshot(node)
         {
@@ -169,19 +160,13 @@ fn painted_fills<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<String> 
         element.visit_children(&mut |child| walk(app, child, out));
     }
     let mut out = Vec::new();
-    walk(
-        app,
-        app.app.widget_root.as_ref().unwrap().as_ref(),
-        &mut out,
-    );
+    walk(app, app.app.widget_root.as_ref().unwrap().as_ref(), &mut out);
     out
 }
 
 #[test]
 fn rows_that_replace_placeholders_are_painted_at_rest() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let updater = Rc::new(RefCell::new(None));
     let mut app = AimerApp::start_headless_with(
         Shell {
@@ -205,12 +190,6 @@ fn rows_that_replace_placeholders_are_painted_at_rest() {
 
     let hover: aimer_cupid::utilities::Color = Color::Rgb(200, 100, 80).into();
     let fills = painted_fills(&app);
-    let hovered = fills
-        .iter()
-        .filter(|color| **color == format!("{hover:?}"))
-        .count();
-    assert_eq!(
-        hovered, 0,
-        "{hovered} rows are painted hovered at rest: {fills:?}"
-    );
+    let hovered = fills.iter().filter(|color| **color == format!("{hover:?}")).count();
+    assert_eq!(hovered, 0, "{hovered} rows are painted hovered at rest: {fills:?}");
 }

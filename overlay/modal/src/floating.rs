@@ -11,16 +11,16 @@ use aimer_macro::Rebuildable;
 use aimer_widget::SafeAreaInsets;
 use aimer_widget::base::{BuildContext, Color};
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, LayoutElement,
-    RequiredChild, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, LayoutElement, RequiredChild, VisitorElement,
+    Widget,
 };
 
 use crate::anchor::AnchorHandle;
 use crate::animated_content::wrap_animated_content;
 use crate::host::{self, ModalHandle, ModalId, ModalTimeline};
-use crate::scope::ModalScope;
 use crate::paint::{contains, overlay_child_context, viewport_constraint};
 use crate::placement::{FloatingAlign, FloatingSide, OverflowPolicy, PlacementSpec};
+use crate::scope::ModalScope;
 use crate::{ModalAnimation, resolve_placement};
 
 /// Displays content pinned to an [`crate::Anchor`] above the entire
@@ -295,12 +295,7 @@ impl<W: Widget + 'static> Floating<W> {
             Some(scope) => scope.wrap(scope.with(ctx, |ctx| self.child.to_element(ctx))),
             None => self.child.to_element(ctx),
         };
-        let child = wrap_animated_content(
-            content,
-            self.animation.clone(),
-            timeline.clone(),
-            true,
-        );
+        let child = wrap_animated_content(content, self.animation.clone(), timeline.clone(), true);
         RawFloating {
             barrier,
             animate_barrier,
@@ -347,12 +342,8 @@ impl<W: Widget + 'static> Floating<W> {
 impl<W: Widget + 'static> Widget for Floating<W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let created_at = self.created_at;
-        self.to_raw_element(
-            ctx,
-            None,
-            Rc::new(RefCell::new(ModalTimeline::new_static())),
-        )
-        .created_at(created_at)
+        self.to_raw_element(ctx, None, Rc::new(RefCell::new(ModalTimeline::new_static())))
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -403,11 +394,7 @@ impl RawFloating {
         } else {
             SafeAreaInsets::ZERO
         };
-        let reserved = reserved_edges(
-            system,
-            self.viewport_margin,
-            self.placement.safe_area_value(),
-        );
+        let reserved = reserved_edges(system, self.viewport_margin, self.placement.safe_area_value());
         let offset = self.placement.offset_value();
         self.placement
             .gap(self.placement.gap_value())
@@ -418,10 +405,7 @@ impl RawFloating {
             .safe_area(reserved)
     }
 
-    fn retained_child_layout<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-    ) -> Option<(ResolvedSize, Vec2d, BuildContext<'a>)> {
+    fn retained_child_layout<'a>(&self, ctx: &BuildContext<'a>) -> Option<(ResolvedSize, Vec2d, BuildContext<'a>)> {
         if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
@@ -456,9 +440,10 @@ impl RawFloating {
             y: ctx.parent_pos().y + offset.y,
         });
         child_ctx.box_constraint = viewport_constraint(ctx);
-        child_ctx.set_visible_rect(ctx
-            .visible_rect()
-            .map(|(x, y, width, height)| (x - offset.x, y - offset.y, width, height)));
+        child_ctx.set_visible_rect(
+            ctx.visible_rect()
+                .map(|(x, y, width, height)| (x - offset.x, y - offset.y, width, height)),
+        );
         Some((child_size, offset, child_ctx))
     }
 }
@@ -469,11 +454,7 @@ impl RawFloating {
 ///
 /// Adding them would push a panel twice away from a status bar that already
 /// leaves room for the margin.
-fn reserved_edges(
-    system: SafeAreaInsets,
-    margin: f32,
-    requested: SafeAreaInsets,
-) -> SafeAreaInsets {
+fn reserved_edges(system: SafeAreaInsets, margin: f32, requested: SafeAreaInsets) -> SafeAreaInsets {
     system.max(SafeAreaInsets::all(margin)).max(requested)
 }
 
@@ -552,21 +533,13 @@ impl Drawable for RawFloating {
         ctx: &BuildContext,
         child: &dyn Element,
         child_index: usize,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         if child_index != 1 || !std::ptr::eq(child, self.child.as_ref()) {
             return None;
         }
         let (size, offset, _) = self.retained_child_layout(ctx)?;
         Some((
-            aimer_cupid::draw_cmd::Rect::new(
-                offset.x,
-                offset.y,
-                size.width,
-                size.height,
-            ),
+            aimer_cupid::draw_cmd::Rect::new(offset.x, offset.y, size.width, size.height),
             None,
         ))
     }
@@ -628,7 +601,6 @@ impl VisitorElement for RawFloating {
         visitor(1, self.child.as_ref());
     }
 
-
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.barrier.as_ref());
         visitor(self.child.as_ref());
@@ -656,18 +628,9 @@ mod tests {
         let floating = Floating::new().child(ZeroSizedBox);
 
         assert_eq!(floating.barrier_color_value(), Color::Transparent);
-        assert_eq!(
-            floating.placement_value().side_value(),
-            FloatingSide::Bottom
-        );
-        assert_eq!(
-            floating.placement_value().align_value(),
-            FloatingAlign::Start
-        );
-        assert_eq!(
-            floating.placement_value().overflow_value(),
-            OverflowPolicy::Flip
-        );
+        assert_eq!(floating.placement_value().side_value(), FloatingSide::Bottom);
+        assert_eq!(floating.placement_value().align_value(), FloatingAlign::Start);
+        assert_eq!(floating.placement_value().overflow_value(), OverflowPolicy::Flip);
     }
 
     #[test]
@@ -689,33 +652,17 @@ mod tests {
 
         assert_eq!(floating.anchor_value(), anchor);
         assert_eq!(floating.placement_value().side_value(), FloatingSide::Right);
-        assert_eq!(
-            floating.placement_value().align_value(),
-            FloatingAlign::Center
-        );
+        assert_eq!(floating.placement_value().align_value(), FloatingAlign::Center);
         assert_eq!(floating.placement_value().gap_value(), 6.0);
-        assert_eq!(
-            floating.placement_value().offset_value(),
-            Vec2d { x: 2.0, y: -3.0 }
-        );
-        assert_eq!(
-            floating.placement_value().overflow_value(),
-            OverflowPolicy::Shift
-        );
-        assert_eq!(
-            floating.barrier_color_value(),
-            Color::BLACK.with_opacity(40)
-        );
+        assert_eq!(floating.placement_value().offset_value(), Vec2d { x: 2.0, y: -3.0 });
+        assert_eq!(floating.placement_value().overflow_value(), OverflowPolicy::Shift);
+        assert_eq!(floating.barrier_color_value(), Color::BLACK.with_opacity(40));
         assert_eq!(floating.animation_config(), Some(animation));
     }
 
     #[test]
     fn a_margin_only_applies_where_the_system_reserves_less() {
-        let reserved = reserved_edges(
-            SafeAreaInsets::new(0.0, 59.0, 0.0, 34.0),
-            8.0,
-            SafeAreaInsets::ZERO,
-        );
+        let reserved = reserved_edges(SafeAreaInsets::new(0.0, 59.0, 0.0, 34.0), 8.0, SafeAreaInsets::ZERO);
 
         assert_eq!(reserved.top, 59.0);
         assert_eq!(reserved.bottom, 34.0);
@@ -743,21 +690,14 @@ mod tests {
 
         assert!(!panel.respect_safe_area);
         assert_eq!(
-            reserved_edges(
-                SafeAreaInsets::ZERO,
-                panel.viewport_margin,
-                SafeAreaInsets::ZERO
-            )
-            .top,
+            reserved_edges(SafeAreaInsets::ZERO, panel.viewport_margin, SafeAreaInsets::ZERO).top,
             12.0
         );
     }
 
     #[test]
     fn a_nonsense_margin_reserves_nothing() {
-        let panel = Floating::new()
-            .viewport_margin(f32::NAN)
-            .child(ZeroSizedBox);
+        let panel = Floating::new().viewport_margin(f32::NAN).child(ZeroSizedBox);
 
         assert_eq!(panel.viewport_margin, 0.0);
     }

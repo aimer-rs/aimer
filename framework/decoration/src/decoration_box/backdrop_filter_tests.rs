@@ -35,10 +35,7 @@ fn a_backdrop_filter_takes_its_corners_from_preceding_shape_layers() {
     );
 
     let shape = BoxDecoration::new().border_radius(10.0);
-    assert_eq!(
-        stacked(&[&shape, &BackdropFilter::new()]).corner_radii,
-        [10.0; 4]
-    );
+    assert_eq!(stacked(&[&shape, &BackdropFilter::new()]).corner_radii, [10.0; 4]);
 }
 
 #[test]

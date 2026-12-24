@@ -26,11 +26,11 @@ use aimer::quiver::winit::{
     dpi::{PhysicalPosition, PhysicalSize},
     event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent},
 };
+use aimer::quiver::{AimerApp, HeadlessOptions};
 use aimer::style::LayoutSpacing;
+use aimer::text::Text;
 use aimer::widget::layout_cache::probe;
 use aimer::{AnyWidget, Color, Column, Container, Dimension, Expanded, Row, Scrollable, SizedBox, Widget};
-use aimer::quiver::{AimerApp, HeadlessOptions};
-use aimer::text::Text;
 
 const ROWS: usize = 100_000;
 const ROW_HEIGHT: u32 = 56;
@@ -68,21 +68,23 @@ fn row(index: usize, unique: bool) -> AnyWidget {
         .height(ROW_HEIGHT)
         .padding(LayoutSpacing::all(8))
         .color(Color::WHITE)
-        .box_child(Row::new().children([
-            Container::new()
-                .width(40)
-                .height(40)
-                .color(Color::Rgb(90, 120, 200))
-                .box_child(SizedBox::new()),
-            SizedBox::new().width(8.0).boxed(),
-            Expanded::new()
-                .child(Column::new().children([
-                    Text::new(format!("Conversation title {shown}")).boxed(),
-                    Text::new(format!("The last message of conversation {shown}")).boxed(),
-                ]))
-                .boxed(),
-            Text::new(format!("12:{:02}", shown % 60)).boxed(),
-        ]))
+        .box_child(
+            Row::new().children([
+                Container::new()
+                    .width(40)
+                    .height(40)
+                    .color(Color::Rgb(90, 120, 200))
+                    .box_child(SizedBox::new()),
+                SizedBox::new().width(8.0).boxed(),
+                Expanded::new()
+                    .child(Column::new().children([
+                        Text::new(format!("Conversation title {shown}")).boxed(),
+                        Text::new(format!("The last message of conversation {shown}")).boxed(),
+                    ]))
+                    .boxed(),
+                Text::new(format!("12:{:02}", shown % 60)).boxed(),
+            ]),
+        )
 }
 
 fn page(declared: bool) -> AnyWidget {
@@ -132,7 +134,11 @@ fn drive(scenario: Scenario, declared: bool, mut frame: impl FnMut(&mut dyn FnMu
         let delta = match scenario {
             Scenario::Scroll => -48.0,
             Scenario::Jitter | Scenario::Relayout => {
-                if step % 2 == 0 { -4.0 } else { 4.0 }
+                if step % 2 == 0 {
+                    -4.0
+                } else {
+                    4.0
+                }
             }
         };
         step += 1;

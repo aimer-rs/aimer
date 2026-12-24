@@ -327,7 +327,11 @@ impl VideoPlayer {
         if !platform.take_frame(&self.inner.frames) {
             return core.generation;
         }
-        let size = if core.size.is_none() { platform.size() } else { core.size };
+        let size = if core.size.is_none() {
+            platform.size()
+        } else {
+            core.size
+        };
         core.size = size;
         core.generation = core.generation.wrapping_add(1);
         // The awaited picture arrived; a paused player can rest now.
@@ -412,7 +416,11 @@ impl Core {
 
     fn state(&self) -> PlaybackState {
         let Some(platform) = self.platform.as_ref() else {
-            return if self.error.is_some() { PlaybackState::Failed } else { PlaybackState::Idle };
+            return if self.error.is_some() {
+                PlaybackState::Failed
+            } else {
+                PlaybackState::Idle
+            };
         };
         if self.error.is_some() {
             return PlaybackState::Failed;

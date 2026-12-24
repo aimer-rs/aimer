@@ -4,8 +4,7 @@
 //! page beneath.
 
 use super::modal_isolation::{
-    Greeting, Page, Reader, CAPTURED, SEEN, counters, options, page, page_with_focused_field,
-    move_to, type_into,
+    CAPTURED, Greeting, Page, Reader, SEEN, counters, move_to, options, page, page_with_focused_field, type_into,
 };
 use super::*;
 
@@ -42,9 +41,7 @@ fn painted_sizes_of_hosted(app: &mut HeadlessAimerApp<impl Widget + 'static>) ->
         .render_all()
         .iter()
         .filter_map(|operation| match operation {
-            aimer_cupid::draw_cmd::RenderOp::Draw(item)
-                if item.bounds.width > 1.0 && item.bounds.width < 399.0 =>
-            {
+            aimer_cupid::draw_cmd::RenderOp::Draw(item) if item.bounds.width > 1.0 && item.bounds.width < 399.0 => {
                 Some((item.bounds.width, item.bounds.height))
             }
             _ => None,
@@ -57,8 +54,7 @@ fn painted_sizes_of_hosted(app: &mut HeadlessAimerApp<impl Widget + 'static>) ->
 /// The size the container of the overlay is painted at.
 fn painted_size(app: &mut HeadlessAimerApp<impl Widget + 'static>) -> (f32, f32) {
     let _ = direct_headless_frame_packet(app);
-    let content = retained_element_id_named(app, "Container")
-        .expect("the overlay content is a framework element");
+    let content = retained_element_id_named(app, "Container").expect("the overlay content is a framework element");
     let node = app
         .app
         .render_node_for_element(content)
@@ -83,13 +79,14 @@ fn assert_half_of_the_window(size: (f32, f32)) {
     );
 }
 
-fn started_with_scope() -> (HeadlessAimerApp<impl Widget + 'static>, ProviderStore<Greeting>, ModalScope) {
+fn started_with_scope() -> (
+    HeadlessAimerApp<impl Widget + 'static>,
+    ProviderStore<Greeting>,
+    ModalScope,
+) {
     SEEN.with(|seen| seen.borrow_mut().clear());
     let greeting = ProviderStore::new(Greeting("hello"));
-    let mut app = AimerApp::start_headless_with(
-        Provider::new().store(greeting.clone()).child(Page),
-        options(),
-    );
+    let mut app = AimerApp::start_headless_with(Provider::new().store(greeting.clone()).child(Page), options());
     app.pump_frames(2);
     let scope = CAPTURED
         .with(|captured| captured.borrow().clone())
@@ -126,7 +123,11 @@ fn a_floating_panel_given_the_scope_reads_and_follows_what_the_application_provi
 
     let _handle = Floating::new().scope(scope).child(Reader).show();
     app.pump_frames(3);
-    assert_eq!(last_seen(), Some("hello"), "the panel should find the provider of its page");
+    assert_eq!(
+        last_seen(),
+        Some("hello"),
+        "the panel should find the provider of its page"
+    );
 
     greeting.update(|value| *value = Greeting("goodbye"));
     app.pump_frames(3);
@@ -144,16 +145,18 @@ fn the_page_stops_being_hovered_under_a_floating_panel() {
     move_to(&mut app, 20.0, 20.0);
     assert_eq!(counters.entered.get(), 1, "the page should be hovered first");
 
-    let _handle = Floating::new()
-        .child(SizedBox::new().width(100.0).height(60.0))
-        .show();
+    let _handle = Floating::new().child(SizedBox::new().width(100.0).height(60.0)).show();
     app.pump_frames(4);
     assert_eq!(counters.exited.get(), 1, "the page is under the panel's barrier");
     let entered = counters.entered.get();
 
     move_to(&mut app, 30.0, 30.0);
     move_to(&mut app, 200.0, 150.0);
-    assert_eq!(counters.entered.get(), entered, "the page was hovered through the panel");
+    assert_eq!(
+        counters.entered.get(),
+        entered,
+        "the page was hovered through the panel"
+    );
 }
 
 #[test]
@@ -162,18 +165,24 @@ fn typing_with_a_floating_panel_open_does_not_reach_the_focused_field_of_the_pag
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let (mut app, controller) = page_with_focused_field();
-    let handle = Floating::new()
-        .child(SizedBox::new().width(100.0).height(60.0))
-        .show();
+    let handle = Floating::new().child(SizedBox::new().width(100.0).height(60.0)).show();
     app.pump_frames(3);
 
     type_into(&mut app, "cd");
-    assert_eq!(controller.value().text(), "ab", "text was typed into the page through the panel");
+    assert_eq!(
+        controller.value().text(),
+        "ab",
+        "text was typed into the page through the panel"
+    );
 
     handle.dismiss();
     app.pump_frames(4);
     type_into(&mut app, "e");
-    assert_eq!(controller.value().text(), "abe", "and the page has the keyboard back after it");
+    assert_eq!(
+        controller.value().text(),
+        "abe",
+        "and the page has the keyboard back after it"
+    );
 }
 
 // ---------------------------------------------------------------------------

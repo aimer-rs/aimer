@@ -131,8 +131,8 @@ impl SwipeLink {
     /// A link on the system clock, to be given its `begin` by the navigator once
     /// that exists.
     pub(crate) fn detached() -> Rc<Self> {
-        use std::sync::OnceLock;
         use aimer_time::Instant;
+        use std::sync::OnceLock;
         static START: OnceLock<Instant> = OnceLock::new();
         Self::new(|| None, || START.get_or_init(Instant::now).elapsed().as_secs_f64())
     }
@@ -207,7 +207,10 @@ impl SwipeLink {
             ElementEvent::PointerDown(pointer) => {
                 self.epoch.set((self.clock)());
                 let hidden = self.hides_page(pos, host_left, host_width);
-                let disposition = self.recognizer.borrow_mut().down(*pointer, host_left, host_width, self.enabled.get());
+                let disposition =
+                    self.recognizer
+                        .borrow_mut()
+                        .down(*pointer, host_left, host_width, self.enabled.get());
                 match disposition {
                     Disposition::Hold => EventResult::consumed().with_pointer_capture(key(pointer)),
                     // The page has the press now; the host watches the rest.
@@ -276,13 +279,17 @@ impl SwipeLink {
                         self.forwarding.set(Some(key(pointer)));
                         page_result.unwrap_or_else(EventResult::consumed)
                     }
-                    SwipeOutput::None | SwipeOutput::Release { .. } => page_result.unwrap_or_else(EventResult::consumed),
+                    SwipeOutput::None | SwipeOutput::Release { .. } => {
+                        page_result.unwrap_or_else(EventResult::consumed)
+                    }
                 }
             }
             ElementEvent::PointerUp(pointer) => {
                 if self.forwarding.get() == Some(key(pointer)) {
                     self.forwarding.set(None);
-                    return self.forward(context, page, pointer.pos, event, key(pointer)).without_capture_request()
+                    return self
+                        .forward(context, page, pointer.pos, event, key(pointer))
+                        .without_capture_request()
                         .with_pointer_release(key(pointer));
                 }
                 if !self.recognizer.borrow().owns(pointer) {
@@ -301,14 +308,24 @@ impl SwipeLink {
                         EventResult::consumed().with_redraw().with_pointer_release(key(pointer))
                     }
                     SwipeOutput::Replay(press) => self.replay(context, page, press, event),
-                    _ => page_result.unwrap_or_else(EventResult::consumed)
+                    _ => page_result
+                        .unwrap_or_else(EventResult::consumed)
                         .without_capture_request()
                         .with_pointer_release(key(pointer)),
                 }
             }
-            ElementEvent::Scroll { delta, phase, kind, is_direct_manipulation } => {
-                self.handle_scroll(context, page, event, (*delta, *phase, *kind, *is_direct_manipulation), host_width)
-            }
+            ElementEvent::Scroll {
+                delta,
+                phase,
+                kind,
+                is_direct_manipulation,
+            } => self.handle_scroll(
+                context,
+                page,
+                event,
+                (*delta, *phase, *kind, *is_direct_manipulation),
+                host_width,
+            ),
             ElementEvent::Cancel | ElementEvent::PointerExited(..) => {
                 // Whatever else it was, the system took the trackpad gesture too.
                 let now = self.trackpad_now(TouchPhase::Moved);
@@ -389,7 +406,10 @@ impl SwipeLink {
                 // its end as the end of a wheel.
                 let ended = matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled) || !direct;
                 if ended {
-                    let output = self.trackpad.borrow_mut().scroll(Vec2d::ZERO, phase, direct, now, host_width);
+                    let output = self
+                        .trackpad
+                        .borrow_mut()
+                        .scroll(Vec2d::ZERO, phase, direct, now, host_width);
                     return self.apply_trackpad(output, host_width, now, EventResult::consumed());
                 }
                 return EventResult::consumed();
@@ -415,8 +435,8 @@ impl SwipeLink {
         // absorbed alike.
         let _ = aimer_events::pointer::take_scroll_used();
         let page_result = context.dispatch_child(page, pos, event);
-        let used = aimer_events::pointer::take_scroll_used()
-            || (page_result.is_consumed() && page_result.needs_redraw());
+        let used =
+            aimer_events::pointer::take_scroll_used() || (page_result.is_consumed() && page_result.needs_redraw());
         if used {
             self.trackpad.borrow_mut().yield_to_page();
             return page_result;
@@ -431,7 +451,11 @@ impl SwipeLink {
     fn apply_trackpad(&self, output: TrackpadOutput, host_width: f32, now: f32, otherwise: EventResult) -> EventResult {
         match output {
             TrackpadOutput::None => {
-                if self.trackpad.borrow().holds(now) { EventResult::consumed() } else { otherwise }
+                if self.trackpad.borrow().holds(now) {
+                    EventResult::consumed()
+                } else {
+                    otherwise
+                }
             }
             TrackpadOutput::Begin => {
                 let swipe = (self.begin.borrow())();
@@ -514,7 +538,11 @@ impl SwipeLink {
         }
         let at = event.get_pointer_pos().unwrap_or(press.pos);
         let result = self.forward(context, page, at, event, key);
-        if ends { result.without_capture_request().with_pointer_release(key) } else { result }
+        if ends {
+            result.without_capture_request().with_pointer_release(key)
+        } else {
+            result
+        }
     }
 
     /// Gives `event` to the page, keeping the host as the touch's owner so the
@@ -580,7 +608,10 @@ impl Default for SwipeConfig {
 impl SwipeConfig {
     /// Only a touch that begins in the edge zone can be a swipe.
     pub(crate) fn edge_only() -> Self {
-        Self { anywhere: false, ..Self::default() }
+        Self {
+            anywhere: false,
+            ..Self::default()
+        }
     }
 }
 
@@ -618,9 +649,15 @@ pub(crate) enum SwipeOutput {
 enum Stage {
     Idle,
     /// Held back; waiting for the touch to move past the slop.
-    Pending { press: PointerInfo, width: f32 },
+    Pending {
+        press: PointerInfo,
+        width: f32,
+    },
     /// Already with the page; waiting for the touch to declare itself.
-    Watching { press: PointerInfo, width: f32 },
+    Watching {
+        press: PointerInfo,
+        width: f32,
+    },
     /// A swipe; progress is measured from where the slop was crossed, so the
     /// page does not jump by the slop when it picks up.
     Dragging {
@@ -646,7 +683,10 @@ pub(crate) struct EdgeSwipe {
 
 impl EdgeSwipe {
     pub(crate) fn new(config: SwipeConfig) -> Self {
-        Self { config, stage: Stage::Idle }
+        Self {
+            config,
+            stage: Stage::Idle,
+        }
     }
 
     /// Whether no touch is held back, watched or being swiped.
@@ -722,10 +762,16 @@ impl EdgeSwipe {
         }
         let from_edge = pointer.pos.x - host_left;
         if (0.0..=self.config.edge).contains(&from_edge) {
-            self.stage = Stage::Pending { press: pointer, width: host_width };
+            self.stage = Stage::Pending {
+                press: pointer,
+                width: host_width,
+            };
             Disposition::Hold
         } else if self.config.anywhere && from_edge > self.config.edge && from_edge <= host_width {
-            self.stage = Stage::Watching { press: pointer, width: host_width };
+            self.stage = Stage::Watching {
+                press: pointer,
+                width: host_width,
+            };
             Disposition::Track
         } else {
             Disposition::Pass
@@ -771,13 +817,29 @@ impl EdgeSwipe {
                     SwipeOutput::None
                 }
             }
-            Stage::Dragging { press, held, id, anchor_x, width, prev, last, .. } => {
+            Stage::Dragging {
+                press,
+                held,
+                id,
+                anchor_x,
+                width,
+                prev,
+                last,
+                ..
+            } => {
                 let progress = ((pointer.pos.x - anchor_x) / width).clamp(0.0, 1.0);
                 // Velocity is measured over at least `VELOCITY_WINDOW`, so that
                 // samples arriving a millisecond apart do not read as noise.
                 let prev = if time - last.1 >= VELOCITY_WINDOW { last } else { prev };
                 self.stage = Stage::Dragging {
-                    press, held, id, anchor_x, width, progress, prev, last: (pointer.pos.x, time),
+                    press,
+                    held,
+                    id,
+                    anchor_x,
+                    width,
+                    progress,
+                    prev,
+                    last: (pointer.pos.x, time),
                 };
                 SwipeOutput::Update(progress)
             }
@@ -787,7 +849,14 @@ impl EdgeSwipe {
     fn begin(&mut self, press: PointerInfo, held: bool, width: f32, pointer: PointerInfo, time: f32) -> SwipeOutput {
         let x = pointer.pos.x;
         self.stage = Stage::Dragging {
-            press, held, id: pointer.id, anchor_x: x, width, progress: 0.0, prev: (x, time), last: (x, time),
+            press,
+            held,
+            id: pointer.id,
+            anchor_x: x,
+            width,
+            progress: 0.0,
+            prev: (x, time),
+            last: (x, time),
         };
         SwipeOutput::Begin
     }
@@ -801,7 +870,9 @@ impl EdgeSwipe {
             Stage::Idle => SwipeOutput::None,
             Stage::Pending { press, .. } => SwipeOutput::Replay(press),
             Stage::Watching { .. } => SwipeOutput::Yield,
-            Stage::Dragging { progress, prev, last, .. } => {
+            Stage::Dragging {
+                progress, prev, last, ..
+            } => {
                 // A finger that rested before lifting is not a flick.
                 let velocity = if time - last.1 > STALE_AFTER || last.1 <= prev.1 {
                     0.0
@@ -883,9 +954,18 @@ mod tests {
     fn only_a_touch_that_can_pop_starts_a_swipe() {
         let mut swipe = swipe();
         assert_eq!(swipe.down(touch(1, 5.0, 0.0), 0.0, WIDTH, false), Disposition::Pass);
-        let mouse = PointerInfo::new(Vec2d { x: 5.0, y: 0.0 }, PointerSource::Mouse, 0, PointerButton::Primary);
+        let mouse = PointerInfo::new(
+            Vec2d { x: 5.0, y: 0.0 },
+            PointerSource::Mouse,
+            0,
+            PointerButton::Primary,
+        );
         assert_eq!(swipe.down(mouse, 0.0, WIDTH, true), Disposition::Pass);
-        assert_eq!(swipe.down(touch(1, 5.0, 0.0), 0.0, 0.0, true), Disposition::Pass, "a host with no width has nothing to swipe");
+        assert_eq!(
+            swipe.down(touch(1, 5.0, 0.0), 0.0, 0.0, true),
+            Disposition::Pass,
+            "a host with no width has nothing to swipe"
+        );
     }
 
     #[test]
@@ -917,7 +997,11 @@ mod tests {
             let mut swipe = swipe();
             let press = touch(1, 5.0, 300.0);
             swipe.down(press, 0.0, WIDTH, true);
-            assert_eq!(swipe.moved(touch(1, x, y), 0.02), SwipeOutput::Replay(press), "({x}, {y})");
+            assert_eq!(
+                swipe.moved(touch(1, x, y), 0.02),
+                SwipeOutput::Replay(press),
+                "({x}, {y})"
+            );
             assert!(!swipe.owns(&press), "the page owns the touch from here on");
         }
     }
@@ -936,7 +1020,11 @@ mod tests {
         for (x, commit) in [(220.0, true), (150.0, false)] {
             let mut swipe = begun();
             swipe.moved(touch(1, x, 302.0), 1.0);
-            assert_eq!(swipe.up(touch(1, x, 302.0), 2.0), SwipeOutput::Release { commit }, "x = {x}");
+            assert_eq!(
+                swipe.up(touch(1, x, 302.0), 2.0),
+                SwipeOutput::Release { commit },
+                "x = {x}"
+            );
             assert!(!swipe.is_dragging());
         }
     }
@@ -947,12 +1035,18 @@ mod tests {
         let mut swipe = begun();
         swipe.moved(touch(1, 40.0, 302.0), 0.10);
         swipe.moved(touch(1, 80.0, 302.0), 0.14);
-        assert_eq!(swipe.up(touch(1, 80.0, 302.0), 0.14), SwipeOutput::Release { commit: true });
+        assert_eq!(
+            swipe.up(touch(1, 80.0, 302.0), 0.14),
+            SwipeOutput::Release { commit: true }
+        );
 
         let mut swipe = begun();
         swipe.moved(touch(1, 300.0, 302.0), 0.10);
         swipe.moved(touch(1, 260.0, 302.0), 0.14);
-        assert_eq!(swipe.up(touch(1, 260.0, 302.0), 0.14), SwipeOutput::Release { commit: false });
+        assert_eq!(
+            swipe.up(touch(1, 260.0, 302.0), 0.14),
+            SwipeOutput::Release { commit: false }
+        );
     }
 
     #[test]
@@ -982,7 +1076,12 @@ mod tests {
     fn anywhere_still_needs_a_touch_a_page_to_go_back_to_and_a_host_with_width() {
         let mut swipe = anywhere();
         assert_eq!(swipe.down(touch(1, 200.0, 0.0), 0.0, WIDTH, false), Disposition::Pass);
-        let mouse = PointerInfo::new(Vec2d { x: 200.0, y: 0.0 }, PointerSource::Mouse, 0, PointerButton::Primary);
+        let mouse = PointerInfo::new(
+            Vec2d { x: 200.0, y: 0.0 },
+            PointerSource::Mouse,
+            0,
+            PointerButton::Primary,
+        );
         assert_eq!(swipe.down(mouse, 0.0, WIDTH, true), Disposition::Pass);
         assert_eq!(swipe.down(touch(1, 200.0, 0.0), 0.0, 0.0, true), Disposition::Pass);
     }
@@ -1030,7 +1129,11 @@ mod tests {
     fn lifting_a_watched_touch_hands_it_back_with_nothing_to_replay() {
         let mut swipe = anywhere();
         swipe.down(touch(1, 200.0, 300.0), 0.0, WIDTH, true);
-        assert_eq!(swipe.up(touch(1, 201.0, 300.0), 0.05), SwipeOutput::Yield, "a tap: the page already has the press");
+        assert_eq!(
+            swipe.up(touch(1, 201.0, 300.0), 0.05),
+            SwipeOutput::Yield,
+            "a tap: the page already has the press"
+        );
         assert!(swipe.is_idle());
     }
 
@@ -1040,7 +1143,11 @@ mod tests {
         swipe.down(touch(1, 200.0, 300.0), 0.0, WIDTH, true);
         swipe.yield_to_page();
         assert!(swipe.is_idle());
-        assert_eq!(swipe.moved(touch(1, 260.0, 300.0), 0.02), SwipeOutput::None, "not ours any more");
+        assert_eq!(
+            swipe.moved(touch(1, 260.0, 300.0), 0.02),
+            SwipeOutput::None,
+            "not ours any more"
+        );
     }
 
     #[test]
@@ -1059,7 +1166,11 @@ mod tests {
             swipe.down(touch(1, 200.0, 300.0), 0.0, WIDTH, true);
             swipe.moved(touch(1, 230.0, 304.0), 0.02);
             swipe.moved(touch(1, to, 304.0), 1.0);
-            assert_eq!(swipe.up(touch(1, to, 304.0), 2.0), SwipeOutput::Release { commit }, "released at x = {to}");
+            assert_eq!(
+                swipe.up(touch(1, to, 304.0), 2.0),
+                SwipeOutput::Release { commit },
+                "released at x = {to}"
+            );
         }
     }
 

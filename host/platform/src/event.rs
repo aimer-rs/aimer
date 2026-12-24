@@ -73,7 +73,9 @@ pub enum AimerNativePlatformEvent {
     /// The user asked the running application to show itself again: a click
     /// on its Dock icon on macOS. `has_visible_windows` is what the platform
     /// sees on screen. See [`crate::reopen`].
-    Reopen { has_visible_windows: bool },
+    Reopen {
+        has_visible_windows: bool,
+    },
     /// The platform asked the application to quit (`Cmd+Q` on macOS) while
     /// someone had asked to answer first. The loop runs the handlers, and ends
     /// if none is left. See [`crate::quit_request`].

@@ -50,9 +50,7 @@ impl PaintController {
     /// Marks the attached [`CustomPaint`](crate::CustomPaint) dirty and
     /// schedules a repaint frame without rebuilding widgets.
     pub fn invalidate(&self) {
-        self.inner
-            .revision
-            .set(self.inner.revision.get().wrapping_add(1));
+        self.inner.revision.set(self.inner.revision.get().wrapping_add(1));
         aimer_widget::note_paint_revision_changed();
         if !aimer_widget::wake(self.inner.wake_key) {
             aimer_events::window::request_animation_frame();

@@ -218,12 +218,14 @@ impl<'a> Parser<'a> {
             self.require_digits()?;
         }
         // The grammar above admits ASCII only, so the slice is valid UTF-8.
-        let text = std::str::from_utf8(&self.src[start..self.pos])
-            .expect("number bytes are ASCII digits and signs");
+        let text = std::str::from_utf8(&self.src[start..self.pos]).expect("number bytes are ASCII digits and signs");
         match text.parse::<f64>() {
             // "1e999" parses to infinity; JSON has no such number.
             Ok(n) if n.is_finite() => Ok(Json::Number(n)),
-            _ => Err(JsonError { offset: start, kind: JsonErrorKind::InvalidNumber }),
+            _ => Err(JsonError {
+                offset: start,
+                kind: JsonErrorKind::InvalidNumber,
+            }),
         }
     }
 

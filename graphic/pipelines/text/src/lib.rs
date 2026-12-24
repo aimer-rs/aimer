@@ -29,32 +29,29 @@ pub use self::text_layout::{TextHorizontalAlign, TextWritingMode};
 #[cfg(test)]
 mod phase6_verification;
 
+use aimer_time::{Duration, Instant};
 use std::ops::Range;
 use std::sync::Arc;
-use aimer_time::{Duration, Instant};
 
 use aimer_alloc::{HashMap, HashSet};
 
 use aimer_utils::AnimInstant;
 use bytemuck::{Pod, Zeroable};
 
-use crate::font::{FontFamily, FontRegistry, FontStyle, FontWeight, TextLanguage};
-use aimer_pipeline_core::{FrameUpload, InstanceBufferPolicy};
 use crate::cache_key::{
     LayoutCacheKey, LayoutInput, OwnedLayoutInput, ShapingCacheKey, ShapingInput, SpanLayoutKeys,
     span_layout_keys_with_writing_mode,
 };
 use crate::deferred_preparation::{
-    PREPARATION_BUDGET, PREPARATION_CHUNK, PreparationBudget, grow, ink_overhang,
-    prepare_ahead_of_view, request_is_on_screen,
+    PREPARATION_BUDGET, PREPARATION_CHUNK, PreparationBudget, grow, ink_overhang, prepare_ahead_of_view,
+    request_is_on_screen,
 };
-use crate::frame_motion::FrameMotion;
+use crate::font::{FontFamily, FontRegistry, FontStyle, FontWeight, TextLanguage};
 use crate::font_resolver::warm_fallbacks_in_background;
+use crate::frame_motion::FrameMotion;
 use crate::glyph_atlas::{BatchCapacityPlan, ColorGlyphAtlas, GlyphAtlas};
 use crate::glyph_placement::{CellGrid, glyph_place, span_origin};
-use crate::glyph_rasterizer::{
-    GlyphKey, GlyphPreparationContext, GlyphRasterizer, glyph_runs,
-};
+use crate::glyph_rasterizer::{GlyphKey, GlyphPreparationContext, GlyphRasterizer, glyph_runs};
 use crate::layout_cache::LayoutCache;
 use crate::paint_cache::{
     CachedPaintGlyph, CachedPaintKind, CachedTextPaint, PaintVariant, TextPaintCache, TextPaintCacheKey,
@@ -62,10 +59,11 @@ use crate::paint_cache::{
 };
 use crate::preparation_batch::{BatchExecutor, IndexedJob, PreparationBatch};
 use crate::text_layout::{
-    layout_shaped_text_result_with_bounds, line_alignment_offsets,
-    positioned_line_widths, prepare_shaped_text_with_writing_mode,
+    layout_shaped_text_result_with_bounds, line_alignment_offsets, positioned_line_widths,
+    prepare_shaped_text_with_writing_mode,
 };
 use crate::utilities::Rgba8;
+use aimer_pipeline_core::{FrameUpload, InstanceBufferPolicy};
 
 /// Per-instance data for one glyph quad.
 #[repr(C)]
@@ -120,14 +118,9 @@ const TEXT_BLEND_GAMMA: f32 = 2.2;
 #[inline]
 fn coverage_exponent(color: [f32; 4]) -> f32 {
     let channel = |value: f32| {
-        if value.is_finite() {
-            value.clamp(0.0, 1.0)
-        } else {
-            0.0
-        }
+        if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.0 }
     };
-    let luminance =
-        0.2126 * channel(color[0]) + 0.7152 * channel(color[1]) + 0.0722 * channel(color[2]);
+    let luminance = 0.2126 * channel(color[0]) + 0.7152 * channel(color[1]) + 0.0722 * channel(color[2]);
 
     TEXT_BLEND_GAMMA.powf(2.0 * luminance - 1.0)
 }
@@ -161,10 +154,7 @@ fn glyph_intersects_clip(position: [f32; 2], size: [f32; 2], clip: [f32; 4]) -> 
     let clip_right = clip[0] + clip[2];
     let clip_bottom = clip[1] + clip[3];
 
-    glyph_right > clip[0]
-        && position[0] < clip_right
-        && glyph_bottom > clip[1]
-        && position[1] < clip_bottom
+    glyph_right > clip[0] && position[0] < clip_right && glyph_bottom > clip[1] && position[1] < clip_bottom
 }
 
 #[inline]
@@ -179,36 +169,15 @@ fn shadow_padding(shadow: TextShadowRequest) -> f32 {
         .is_finite()
         .then_some(shadow.offset_y.abs())
         .unwrap_or(0.0);
-    let blur = shadow
-        .blur
-        .is_finite()
-        .then_some(shadow.blur.max(0.0))
-        .unwrap_or(0.0);
+    let blur = shadow.blur.is_finite().then_some(shadow.blur.max(0.0)).unwrap_or(0.0);
     offset_x.max(offset_y) + blur
 }
 
 #[inline]
-fn shadow_intersects_clip(
-    position: [f32; 2],
-    size: [f32; 2],
-    shadow: TextShadowRequest,
-    clip: [f32; 4],
-) -> bool {
-    let offset_x = shadow
-        .offset_x
-        .is_finite()
-        .then_some(shadow.offset_x)
-        .unwrap_or(0.0);
-    let offset_y = shadow
-        .offset_y
-        .is_finite()
-        .then_some(shadow.offset_y)
-        .unwrap_or(0.0);
-    let blur = shadow
-        .blur
-        .is_finite()
-        .then_some(shadow.blur.max(0.0))
-        .unwrap_or(0.0);
+fn shadow_intersects_clip(position: [f32; 2], size: [f32; 2], shadow: TextShadowRequest, clip: [f32; 4]) -> bool {
+    let offset_x = shadow.offset_x.is_finite().then_some(shadow.offset_x).unwrap_or(0.0);
+    let offset_y = shadow.offset_y.is_finite().then_some(shadow.offset_y).unwrap_or(0.0);
+    let blur = shadow.blur.is_finite().then_some(shadow.blur.max(0.0)).unwrap_or(0.0);
     glyph_intersects_clip(
         [position[0] + offset_x - blur, position[1] + offset_y - blur],
         [size[0] + 2.0 * blur, size[1] + 2.0 * blur],
@@ -342,9 +311,17 @@ impl RampedGlyphInstance {
             at(VertexFormat::Float32x4, std::mem::offset_of!(Self, glyph.uv_rect), 2),
             at(VertexFormat::Unorm8x4, std::mem::offset_of!(Self, glyph.color), 3),
             at(VertexFormat::Float32x4, std::mem::offset_of!(Self, glyph.clip_rect), 4),
-            at(VertexFormat::Float32x4, std::mem::offset_of!(Self, glyph.clip_border_radius), 5),
+            at(
+                VertexFormat::Float32x4,
+                std::mem::offset_of!(Self, glyph.clip_border_radius),
+                5,
+            ),
             at(VertexFormat::Float32, std::mem::offset_of!(Self, glyph.skew), 6),
-            at(VertexFormat::Float32, std::mem::offset_of!(Self, glyph.coverage_exponent), 7),
+            at(
+                VertexFormat::Float32,
+                std::mem::offset_of!(Self, glyph.coverage_exponent),
+                7,
+            ),
             at(VertexFormat::Float32x4, std::mem::offset_of!(Self, ramp_line), 8),
             at(VertexFormat::Float32x4, std::mem::offset_of!(Self, ramp_rect), 9),
             at(VertexFormat::Float32x4, std::mem::offset_of!(Self, ramp_offsets), 10),
@@ -465,12 +442,7 @@ impl TextDecorationDraw {
             color: self.color,
             clip_rect: self.clip_rect,
             clip_border_radius: self.clip_border_radius,
-            params: [
-                self.style as f32,
-                self.thickness,
-                self.period,
-                self.band_height,
-            ],
+            params: [self.style as f32, self.thickness, self.period, self.band_height],
         }
     }
 }
@@ -673,9 +645,7 @@ fn same_f32(left: f32, right: f32) -> bool {
 
 #[inline]
 fn same_f32_array<const N: usize>(left: &[f32; N], right: &[f32; N]) -> bool {
-    left.iter()
-        .zip(right)
-        .all(|(&left, &right)| same_f32(left, right))
+    left.iter().zip(right).all(|(&left, &right)| same_f32(left, right))
 }
 
 #[inline]
@@ -926,10 +896,7 @@ impl<B: crate::backend::GpuBackend> TextPipelineV2<B> {
         let atlas = GlyphAtlas::new(backend);
         let color_atlas = ColorGlyphAtlas::new(backend);
 
-        let shader = backend.create_shader_module(
-            backend.builtin_shader_source(BuiltinShader::Text),
-            "text shader",
-        );
+        let shader = backend.create_shader_module(backend.builtin_shader_source(BuiltinShader::Text), "text shader");
         let color_shader = backend.create_shader_module(
             backend.builtin_shader_source(BuiltinShader::TextColor),
             "text color shader",
@@ -988,13 +955,7 @@ impl<B: crate::backend::GpuBackend> TextPipelineV2<B> {
             },
         ]);
 
-        let bind_group = Self::create_bind_group(
-            backend,
-            &bind_group_layout,
-            &viewport_buffer,
-            &atlas.view,
-            &sampler,
-        );
+        let bind_group = Self::create_bind_group(backend, &bind_group_layout, &viewport_buffer, &atlas.view, &sampler);
         let color_bind_group = Self::create_bind_group(
             backend,
             &bind_group_layout,
@@ -1187,10 +1148,7 @@ impl<B: crate::backend::GpuBackend> TextPipelineV2<B> {
             color_atlas_generation: 0,
             last_viewport: (0, 0),
             last_prepared_surface: (0, 0),
-            layout_cache: LayoutCache::with_byte_budget(
-                Self::LAYOUT_CACHE_CAPACITY,
-                Self::LAYOUT_CACHE_BYTE_BUDGET,
-            ),
+            layout_cache: LayoutCache::with_byte_budget(Self::LAYOUT_CACHE_CAPACITY, Self::LAYOUT_CACHE_BYTE_BUDGET),
             shaping_cache: shaping_cache::ShapingCache::new(
                 Self::SHAPING_CACHE_CAPACITY,
                 Self::SHAPING_CACHE_BYTE_BUDGET,
@@ -1332,12 +1290,8 @@ impl<B: crate::backend::GpuBackend> TextPipelineV2<B> {
     }
 
     /// Draws the decoration instances in `start..end` into `pass`.
-    pub fn render_decoration_range<'a>(
-        &'a self,
-        pass: &mut B::RenderPass<'a>,
-        start: usize,
-        end: usize,
-    ) where
+    pub fn render_decoration_range<'a>(&'a self, pass: &mut B::RenderPass<'a>, start: usize, end: usize)
+    where
         B::RenderPass<'a>: crate::backend::GpuRenderPass<B>,
     {
         use crate::backend::GpuRenderPass;
@@ -1405,10 +1359,10 @@ mod tests {
     use std::sync::Arc;
 
     use super::{
-        DecorationInstance, GlyphInstance, PreparedFrameCache, Rgba8, TextDecorationDraw,
-        TextDrawRequest, TextHorizontalAlign, TextOverflowMode, TextShadowRequest, TextWritingMode,
-        coverage_exponent, glyph_intersects_clip, glyph_quad_size, normalize_pixel_uv_rect,
-        shadow_intersects_clip, shadow_is_visible, shadow_padding,
+        DecorationInstance, GlyphInstance, PreparedFrameCache, Rgba8, TextDecorationDraw, TextDrawRequest,
+        TextHorizontalAlign, TextOverflowMode, TextShadowRequest, TextWritingMode, coverage_exponent,
+        glyph_intersects_clip, glyph_quad_size, normalize_pixel_uv_rect, shadow_intersects_clip, shadow_is_visible,
+        shadow_padding,
     };
 
     fn cache_request(text: &str, x: f32) -> TextDrawRequest {
@@ -1445,16 +1399,7 @@ mod tests {
         let cache = PreparedFrameCache::new(400, 300, false, 7, 9, 11, &requests, &[]);
 
         assert!(cache.matches(400, 300, false, 7, 9, 11, &requests, &[]));
-        assert!(!cache.matches(
-            400,
-            300,
-            false,
-            7,
-            9,
-            11,
-            &[cache_request("same", 1.0)],
-            &[]
-        ));
+        assert!(!cache.matches(400, 300, false, 7, 9, 11, &[cache_request("same", 1.0)], &[]));
         let mut celled = cache_request("same", 0.0);
         celled.cell_width = Some(17.0);
         assert!(!cache.matches(400, 300, false, 7, 9, 11, &[celled], &[]));
@@ -1481,17 +1426,10 @@ mod tests {
     /// sampler is rescaling the glyph.
     fn texel_scale(quad_size: [f32; 2], region_size: (u32, u32)) -> [f32; 2] {
         let axis = |quad: f32, region: u32| {
-            if region == 0 {
-                0.0
-            } else {
-                region as f32 / quad
-            }
+            if region == 0 { 0.0 } else { region as f32 / quad }
         };
 
-        [
-            axis(quad_size[0], region_size.0),
-            axis(quad_size[1], region_size.1),
-        ]
+        [axis(quad_size[0], region_size.0), axis(quad_size[1], region_size.1)]
     }
 
     #[test]
@@ -1555,10 +1493,7 @@ mod tests {
     fn pixel_uv_rect_is_normalized_against_the_final_atlas_size() {
         let pixel_rect = [64.0, 32.0, 96.0, 64.0];
 
-        assert_eq!(
-            normalize_pixel_uv_rect(pixel_rect, 256, 128),
-            [0.25, 0.25, 0.375, 0.5]
-        );
+        assert_eq!(normalize_pixel_uv_rect(pixel_rect, 256, 128), [0.25, 0.25, 0.375, 0.5]);
         assert_eq!(
             normalize_pixel_uv_rect(pixel_rect, 512, 256),
             [0.125, 0.125, 0.1875, 0.25]
@@ -1607,16 +1542,9 @@ mod tests {
 
     #[test]
     fn colors_outside_the_unit_range_are_still_answered() {
-        for color in [
-            [-1.0, -1.0, -1.0, 1.0],
-            [2.0, 2.0, 2.0, 1.0],
-            [f32::NAN, 0.0, 0.0, 1.0],
-        ] {
+        for color in [[-1.0, -1.0, -1.0, 1.0], [2.0, 2.0, 2.0, 1.0], [f32::NAN, 0.0, 0.0, 1.0]] {
             let exponent = coverage_exponent(color);
-            assert!(
-                exponent.is_finite() && exponent > 0.0,
-                "{color:?} produced {exponent}"
-            );
+            assert!(exponent.is_finite() && exponent > 0.0, "{color:?} produced {exponent}");
         }
     }
 
@@ -1719,19 +1647,13 @@ mod tests {
     #[test]
     fn text_instances_use_unorm_bytes_for_paint_colors() {
         assert_eq!(std::mem::size_of::<GlyphInstance>(), 84);
-        assert_eq!(
-            GlyphInstance::ATTRIBS[3].format,
-            wgpu::VertexFormat::Unorm8x4
-        );
+        assert_eq!(GlyphInstance::ATTRIBS[3].format, wgpu::VertexFormat::Unorm8x4);
         assert_eq!(
             GlyphInstance::ATTRIBS[3].offset,
             std::mem::offset_of!(GlyphInstance, color) as u64
         );
         assert_eq!(std::mem::size_of::<DecorationInstance>(), 68);
-        assert_eq!(
-            DecorationInstance::ATTRIBS[2].format,
-            wgpu::VertexFormat::Unorm8x4
-        );
+        assert_eq!(DecorationInstance::ATTRIBS[2].format, wgpu::VertexFormat::Unorm8x4);
         assert_eq!(
             DecorationInstance::ATTRIBS[2].offset,
             std::mem::offset_of!(DecorationInstance, color) as u64
@@ -1753,9 +1675,9 @@ mod tests {
     #[test]
     fn generic_text_pipeline_renders_opaque_glyph_quad() {
         use crate::backend::GpuBackend;
-        use aimer_wgpu::WgpuBackend;
         use crate::glyph_rasterizer::GlyphKey;
         use aimer_utils::SyncFuture;
+        use aimer_wgpu::WgpuBackend;
 
         const SIZE: u32 = 64;
         const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -1811,11 +1733,7 @@ mod tests {
             color_start: 0,
             color_end: 0,
         });
-        backend.write_buffer(
-            &pipeline.instance_buffer,
-            0,
-            bytemuck::cast_slice(&pipeline.instances),
-        );
+        backend.write_buffer(&pipeline.instance_buffer, 0, bytemuck::cast_slice(&pipeline.instances));
 
         let target = backend.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("text generic test target"),
@@ -1897,10 +1815,7 @@ mod tests {
             .device
             .poll(wgpu::PollType::wait_indefinitely())
             .expect("the device to finish the readback");
-        let pixels = slice
-            .get_mapped_range()
-            .expect("the mapped readback range")
-            .to_vec();
+        let pixels = slice.get_mapped_range().expect("the mapped readback range").to_vec();
         readback.unmap();
 
         let stride = SIZE as usize * 4;

@@ -14,9 +14,7 @@ use aimer_attribute::size::ResolvedSize;
 use aimer_container::Container;
 use aimer_style::LayoutSpacing;
 use aimer_widget::base::{BuildContext, WindowHandle};
-use aimer_widget::{
-    AnyElement, Drawable, EventElement, LayoutElement, Rebuildable, Element, VisitorElement, Widget,
-};
+use aimer_widget::{AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget};
 
 use super::WindowRenderTree;
 
@@ -95,9 +93,7 @@ fn a_container_that_gives_its_child_a_context_does_not_measure_it_in_its_own() {
     let widths = Rc::new(RefCell::new(Vec::new()));
     let root = Container::new()
         .padding(LayoutSpacing::all(12))
-        .child(WidthProbe {
-            widths: widths.clone(),
-        })
+        .child(WidthProbe { widths: widths.clone() })
         .to_element(&context);
 
     WindowRenderTree::default()

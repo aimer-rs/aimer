@@ -22,7 +22,6 @@
 use std::cell::{Cell, RefCell};
 use std::time::{Duration, SystemTime};
 
-use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::live_activity as island;
 use aimer::live_activity::{
@@ -30,6 +29,7 @@ use aimer::live_activity::{
 };
 use aimer::style::*;
 use aimer::svg::SvgColor;
+use aimer::text::Text;
 use aimer::venus::{self, TaskId, Venus};
 use aimer::*;
 use aimer_time::{Countdown, Instant};
@@ -412,8 +412,7 @@ impl Default for LiveActivityTimerExample {
 
 /// The retained side of the page. The timer and its activity outlive the page,
 /// so all it keeps is a way to ask for a redraw.
-pub struct LiveActivityTimerExampleState {
-}
+pub struct LiveActivityTimerExampleState {}
 
 impl LiveActivityTimerExampleState {
     /// A line of text in the page's body style.
@@ -478,10 +477,8 @@ impl LiveActivityTimerExampleState {
 
 impl State<LiveActivityTimerExample> for LiveActivityTimerExampleState {
     fn create(widget: LiveActivityTimerExample) -> Self {
-        LiveActivityTimerExampleState {
-        }
+        LiveActivityTimerExampleState {}
     }
-
 
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
         PAGE.set(Some(this.updater()));

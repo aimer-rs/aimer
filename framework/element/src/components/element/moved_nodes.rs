@@ -104,20 +104,29 @@ mod tests {
     fn a_node_that_is_elsewhere_is_left_to_the_synchronization() {
         assert_eq!(walk(|id| move_v2_render_node(id, at(1.0), at(5.5))), (false, at(0.0)));
         let without_clip = (at(0.0).0, None);
-        assert_eq!(walk(|id| move_v2_render_node(id, without_clip, at(5.5))), (false, at(0.0)));
+        assert_eq!(
+            walk(|id| move_v2_render_node(id, without_clip, at(5.5))),
+            (false, at(0.0))
+        );
         assert_eq!(take_moved_render_nodes(), Vec::new());
     }
 
     #[test]
     fn a_place_the_tree_refuses_is_left_to_the_synchronization() {
-        assert_eq!(walk(|id| move_v2_render_node(id, at(0.0), at(f32::NAN))), (false, at(0.0)));
+        assert_eq!(
+            walk(|id| move_v2_render_node(id, at(0.0), at(f32::NAN))),
+            (false, at(0.0))
+        );
         assert_eq!(take_moved_render_nodes(), Vec::new());
     }
 
     #[test]
     fn nothing_is_moved_outside_a_walk_or_for_an_element_without_a_node() {
         assert!(!move_v2_render_node(ElementId::next(), at(0.0), at(5.5)));
-        assert_eq!(walk(|_| move_v2_render_node(ElementId::next(), at(0.0), at(5.5))), (false, at(0.0)));
+        assert_eq!(
+            walk(|_| move_v2_render_node(ElementId::next(), at(0.0), at(5.5))),
+            (false, at(0.0))
+        );
         assert_eq!(take_moved_render_nodes(), Vec::new());
     }
 }

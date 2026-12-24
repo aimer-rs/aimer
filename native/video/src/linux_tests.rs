@@ -2,8 +2,8 @@
 //!
 //! They skip, loudly, where FFmpeg is not installed.
 
-use std::path::PathBuf;
 use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use aimer_cupid::external_texture::{ExternalTextureSource, NativeTexture};
@@ -245,7 +245,11 @@ fn a_failing_gpu_decoder_falls_back_to_software_once_and_the_clip_plays() {
     let log = std::fs::read_to_string(directory.join("log")).unwrap();
     let attempts: Vec<&str> = log.lines().collect();
     assert_eq!(attempts.first(), Some(&"hardware"), "{attempts:?}");
-    assert_eq!(attempts.iter().filter(|line| **line == "hardware").count(), 1, "{attempts:?}");
+    assert_eq!(
+        attempts.iter().filter(|line| **line == "hardware").count(),
+        1,
+        "{attempts:?}"
+    );
     assert!(attempts.contains(&"software"), "{attempts:?}");
     std::fs::remove_dir_all(&directory).ok();
 }

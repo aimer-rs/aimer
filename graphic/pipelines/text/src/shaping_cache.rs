@@ -61,10 +61,7 @@ impl ShapingCache {
 
     /// Inserts every shaped text of `shaped`, each stamped as used by the
     /// current frame.
-    pub(super) fn extend(
-        &mut self,
-        shaped: impl IntoIterator<Item = (ShapingCacheKey, Arc<ShapedText>)>,
-    ) {
+    pub(super) fn extend(&mut self, shaped: impl IntoIterator<Item = (ShapingCacheKey, Arc<ShapedText>)>) {
         for (key, text) in shaped {
             self.insert(key, text);
         }

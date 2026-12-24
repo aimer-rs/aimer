@@ -1,7 +1,7 @@
-use aimer::style::{LayoutSpacing, TextDecoration, TextOverflow, TextStyle};
-use aimer::{Container, Flex, FlexDirection, FontStyle, FontWeight, SizedBox, Widget};
 use aimer::quiver::AimerApp;
+use aimer::style::{LayoutSpacing, TextDecoration, TextOverflow, TextStyle};
 use aimer::text::{RichText, SelectionArea, SpanStyle, Text, TextSpan};
+use aimer::{Container, Flex, FlexDirection, FontStyle, FontWeight, SizedBox, Widget};
 
 use crate::theme;
 

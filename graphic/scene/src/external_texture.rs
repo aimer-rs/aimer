@@ -122,12 +122,7 @@ impl NativeFrame {
     /// `texture` must be a valid texture object of that size, and it must stay
     /// valid, and its contents unchanged, for as long as `keep_alive` lives.
     #[inline]
-    pub unsafe fn new(
-        texture: NativeTexture,
-        width: u32,
-        height: u32,
-        keep_alive: Arc<dyn Any + Send + Sync>,
-    ) -> Self {
+    pub unsafe fn new(texture: NativeTexture, width: u32, height: u32, keep_alive: Arc<dyn Any + Send + Sync>) -> Self {
         Self {
             texture,
             width,

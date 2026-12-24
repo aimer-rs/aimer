@@ -191,7 +191,10 @@ impl EventTree {
     /// The path-index slot recorded for `target`, if it has one.
     #[inline]
     pub(super) fn path_slot(&self, target: EventTargetId) -> Option<usize> {
-        self.path_slots.get(target.index()).copied().filter(|&slot| slot != NO_SLOT)
+        self.path_slots
+            .get(target.index())
+            .copied()
+            .filter(|&slot| slot != NO_SLOT)
     }
 
     pub(super) fn finish_subtree(&mut self, target: EventTargetId) {
@@ -213,11 +216,7 @@ impl EventTree {
     }
 
     #[inline]
-    pub(super) fn boundary_branch_range(
-        &self,
-        boundary: EventTargetId,
-        branch: ElementId,
-    ) -> Option<Range<usize>> {
+    pub(super) fn boundary_branch_range(&self, boundary: EventTargetId, branch: ElementId) -> Option<Range<usize>> {
         self.boundary_branches.get(&(boundary, branch)).cloned()
     }
 
@@ -456,7 +455,9 @@ mod tests {
     fn empty_and_overlong_ranges_stay_within_the_tree() {
         let tree = tree_of(&[None, None, None]);
         let in_range = |start: usize, end: usize| {
-            tree.hit_test_range(start..end, 0.0, 0.0).map(EventTargetId::index).collect::<Vec<_>>()
+            tree.hit_test_range(start..end, 0.0, 0.0)
+                .map(EventTargetId::index)
+                .collect::<Vec<_>>()
         };
 
         assert_eq!(in_range(1, 100), [2, 1]);
@@ -479,9 +480,7 @@ mod tests {
             (state % limit) as f32
         };
         let bounds: Vec<Option<Bounds>> = (0..137)
-            .map(|index| {
-                (index % 11 != 5).then(|| Bounds::new(random(80), random(80), random(30), random(30)))
-            })
+            .map(|index| (index % 11 != 5).then(|| Bounds::new(random(80), random(80), random(30), random(30))))
             .collect();
         let tree = tree_of(&bounds);
 
@@ -493,7 +492,10 @@ mod tests {
                 .rev()
                 .filter(|&index| bounds[index].is_none_or(|bounds| bounds.is_inside(x, y)))
                 .collect();
-            let found: Vec<usize> = tree.hit_test_range(start..end, x, y).map(EventTargetId::index).collect();
+            let found: Vec<usize> = tree
+                .hit_test_range(start..end, x, y)
+                .map(EventTargetId::index)
+                .collect();
             assert_eq!(found, expected, "({x}, {y}) in {start}..{end}");
         }
     }

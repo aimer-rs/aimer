@@ -100,7 +100,10 @@ impl InspectorLink {
     /// Asks over the held connection, making it first if there is none for
     /// `endpoint`.
     fn over<T>(&self, endpoint: &Endpoint, mut ask: impl FnMut(&mut Client) -> io::Result<T>) -> io::Result<T> {
-        let mut held = self.held.lock().expect("no request panics while holding the connection");
+        let mut held = self
+            .held
+            .lock()
+            .expect("no request panics while holding the connection");
         if let Some((at, client)) = held.as_mut()
             && at == endpoint
         {
@@ -120,7 +123,10 @@ impl InspectorLink {
         let answer = ask(client);
         // A reply that never came may still arrive, and would be read as the
         // next one's.
-        if answer.as_ref().is_err_and(|error| matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock)) {
+        if answer
+            .as_ref()
+            .is_err_and(|error| matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock))
+        {
             *held = None;
         }
         answer
@@ -170,19 +176,25 @@ mod tests {
 
     #[test]
     fn an_app_of_the_same_version_is_read() {
-        InspectorLink::default().tree(&app_answering("ok version 1")).expect("read");
+        InspectorLink::default()
+            .tree(&app_answering("ok version 1"))
+            .expect("read");
     }
 
     #[test]
     fn an_app_from_before_versions_is_told_to_update() {
-        let error = InspectorLink::default().tree(&app_answering("err unknown command")).expect_err("too old");
+        let error = InspectorLink::default()
+            .tree(&app_answering("err unknown command"))
+            .expect_err("too old");
         assert_eq!(error.kind(), io::ErrorKind::Unsupported);
         assert!(error.to_string().contains("update `aimer` in the app"), "{error}");
     }
 
     #[test]
     fn a_newer_app_says_to_update_the_inspector() {
-        let error = InspectorLink::default().tree(&app_answering("ok version 99")).expect_err("too new");
+        let error = InspectorLink::default()
+            .tree(&app_answering("ok version 99"))
+            .expect_err("too new");
         assert_eq!(error.kind(), io::ErrorKind::Unsupported);
         assert!(error.to_string().contains("aimer inspect --install"), "{error}");
     }
@@ -224,7 +236,11 @@ mod tests {
             link.tree(server.endpoint()).expect("first read");
             link.tree(server.endpoint()).expect("second read");
             std::thread::sleep(std::time::Duration::from_millis(300));
-            assert_eq!(*heard.lock().expect("heard"), attached_once(), "one connection, still open");
+            assert_eq!(
+                *heard.lock().expect("heard"),
+                attached_once(),
+                "one connection, still open"
+            );
         }
 
         #[test]

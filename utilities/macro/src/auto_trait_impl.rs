@@ -41,7 +41,11 @@ pub fn rebuildable_impl(input: TokenStream) -> TokenStream {
         Err(err) => return err.to_compile_error().into(),
     };
     let mut forwards = false;
-    for attribute in input.attrs.iter().filter(|attribute| attribute.path().is_ident("rebuildable")) {
+    for attribute in input
+        .attrs
+        .iter()
+        .filter(|attribute| attribute.path().is_ident("rebuildable"))
+    {
         let parsed = attribute.parse_nested_meta(|meta| {
             if meta.path.is_ident("forwards_marks_only") {
                 forwards = true;

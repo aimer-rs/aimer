@@ -16,8 +16,8 @@ use aimer_decoration::Decoration;
 use aimer_style::BoxDecoration;
 use aimer_widget::base::{BuildContext, Color};
 use aimer_widget::{
-    AnyElement, AnyWidget, ChildBuilder, Key, RequiredChild, State, StateView, StateUpdater, StatefulElement,
-    Semantics, Widget,
+    AnyElement, AnyWidget, ChildBuilder, Key, RequiredChild, Semantics, State, StateUpdater, StateView,
+    StatefulElement, Widget,
 };
 
 use crate::callback::{CallbackExecutor, VoidCallback};
@@ -394,9 +394,7 @@ impl<W> Button<W> {
     /// ```
     #[inline]
     #[track_caller]
-    pub fn build<C: Widget + 'static>(
-        self, build: impl Fn(ButtonVisualState) -> C + 'static,
-    ) -> Button<ChildBuilder> {
+    pub fn build<C: Widget + 'static>(self, build: impl Fn(ButtonVisualState) -> C + 'static) -> Button<ChildBuilder> {
         let mut button = self.child(ChildBuilder::required());
         button.child = None;
         button.visual_builder = Some(Rc::new(move |state| build(state).boxed()));
@@ -438,7 +436,9 @@ impl<W: Widget + 'static> State<Button<W>> for ButtonState<W> {
             press_decoration: widget.press_decoration,
             disable_decoration: widget.disable_decoration,
             current_state: Rc::new(Cell::new(PointerState::Outside)),
-            child: widget.child.map(ChildBuilder::from_widget)
+            child: widget
+                .child
+                .map(ChildBuilder::from_widget)
                 .unwrap_or_else(ChildBuilder::required),
             is_disabled: widget.is_disabled,
             marker: PhantomData,
@@ -469,9 +469,7 @@ impl<W: Widget + 'static> State<Button<W>> for ButtonState<W> {
         // the caller put inside, so none of those elements knows it is a button.
         // This is where that is said, once, for every way the button can be
         // dressed below.
-        let mut semantics = Semantics::new()
-            .role(Role::Button)
-            .enabled(!this.is_disabled);
+        let mut semantics = Semantics::new().role(Role::Button).enabled(!this.is_disabled);
         if this.on_press.is_set() {
             semantics = semantics.on_activate(this.on_press.clone());
         }
@@ -495,10 +493,13 @@ impl<W: Widget + 'static> ButtonState<W> {
                 self.is_pressed.set(false);
                 return child.boxed();
             }
-            return self.wrap_input(child, visual::Feedback::Fixed {
-                hover: self.is_hover.clone(),
-                pressed: self.is_pressed.clone(),
-            });
+            return self.wrap_input(
+                child,
+                visual::Feedback::Fixed {
+                    hover: self.is_hover.clone(),
+                    pressed: self.is_pressed.clone(),
+                },
+            );
         }
         if self.custom_decorations.iter().any(Option::is_some) {
             return self.build_custom_decorations();
@@ -513,7 +514,10 @@ impl<W: Widget + 'static> ButtonState<W> {
                 .boxed();
         }
         let decoration = Rc::new(decoration::ButtonDecoration::new(self));
-        let child = Container::new().fit_content().retained_box_decoration(decoration.clone()).child(child);
+        let child = Container::new()
+            .fit_content()
+            .retained_box_decoration(decoration.clone())
+            .child(child);
 
         self.wrap_input(child, visual::Feedback::Decoration(decoration))
     }
@@ -532,9 +536,7 @@ impl<W: Widget + 'static> ButtonState<W> {
                     // Either terminator ends the press: the recognizer
                     // guarantees one of them arrives, so the highlight
                     // cannot be left stuck on.
-                    GestureEvent::TapUp { .. } | GestureEvent::TapCancel => {
-                        feedback.set_pressed(false)
-                    }
+                    GestureEvent::TapUp { .. } | GestureEvent::TapCancel => feedback.set_pressed(false),
                     _ => {}
                 }
             });
@@ -587,9 +589,7 @@ impl<W: Widget + 'static> ButtonState<W> {
             }
 
             let decoration = self.decoration.clone();
-            decoration
-                .background_color
-                .set(Some(Color::BLACK.with_opacity(120)));
+            decoration.background_color.set(Some(Color::BLACK.with_opacity(120)));
             return decoration;
         }
 
@@ -598,9 +598,7 @@ impl<W: Widget + 'static> ButtonState<W> {
         }
 
         let decoration = if is_hover {
-            self.hover_decoration
-                .clone()
-                .unwrap_or_else(|| self.decoration.clone())
+            self.hover_decoration.clone().unwrap_or_else(|| self.decoration.clone())
         } else {
             self.decoration.clone()
         };
@@ -618,9 +616,7 @@ impl<W: Widget + 'static> ButtonState<W> {
             && self.press_decoration.is_none()
             && let Some(color) = decoration.background_color.get()
         {
-            decoration
-                .background_color
-                .set(Some(color.darken(PRESSED_DARKEN)));
+            decoration.background_color.set(Some(color.darken(PRESSED_DARKEN)));
         }
 
         decoration

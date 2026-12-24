@@ -21,13 +21,7 @@
 /// let gray = aimer_simd::kernels::downscale_rgba8(&black_and_white, 2, 1, 1, 1);
 /// assert_eq!(gray, [128, 128, 128, 255]);
 /// ```
-pub fn downscale_rgba8(
-    source: &[u8],
-    source_width: u32,
-    source_height: u32,
-    width: u32,
-    height: u32,
-) -> Vec<u8> {
+pub fn downscale_rgba8(source: &[u8], source_width: u32, source_height: u32, width: u32, height: u32) -> Vec<u8> {
     let (source_width, source_height) = (source_width as usize, source_height as usize);
     let (width, height) = (width as usize, height as usize);
     assert_eq!(

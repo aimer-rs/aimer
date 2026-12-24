@@ -23,12 +23,11 @@ use windows_sys::Win32::UI::Shell::{
     NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreateIcon, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyMenu,
-    DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, HICON, HMENU, MF_CHECKED, MF_GRAYED, MF_POPUP,
-    MF_SEPARATOR, MF_STRING, MSG, PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW,
-    SetForegroundWindow, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage,
-    WM_APP, WM_DESTROY, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_MBUTTONDBLCLK, WM_MBUTTONUP, WM_NULL,
-    WM_RBUTTONDBLCLK, WM_RBUTTONUP, WNDCLASSW,
+    AppendMenuW, CreateIcon, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyMenu, DestroyWindow,
+    DispatchMessageW, GetCursorPos, GetMessageW, HICON, HMENU, MF_CHECKED, MF_GRAYED, MF_POPUP, MF_SEPARATOR,
+    MF_STRING, MSG, PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SetForegroundWindow,
+    TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WM_APP, WM_DESTROY,
+    WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_MBUTTONDBLCLK, WM_MBUTTONUP, WM_NULL, WM_RBUTTONDBLCLK, WM_RBUTTONUP, WNDCLASSW,
 };
 
 use super::Backend;
@@ -86,7 +85,11 @@ pub(super) fn create(
         .spawn(move || run(icon, tooltip, menu, handler, thread_queue, ready_tx))
         .map_err(|error| TrayError::Platform(format!("could not start the tray thread: {error}")))?;
     match ready_rx.recv() {
-        Ok(Ok(hwnd)) => Ok(Box::new(WindowsTray { hwnd, queue, thread: Some(thread) })),
+        Ok(Ok(hwnd)) => Ok(Box::new(WindowsTray {
+            hwnd,
+            queue,
+            thread: Some(thread),
+        })),
         Ok(Err(error)) => {
             let _ = thread.join();
             Err(error)
@@ -97,7 +100,10 @@ pub(super) fn create(
 
 impl WindowsTray {
     fn send(&self, request: Request) {
-        self.queue.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).push_back(request);
+        self.queue
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .push_back(request);
         // SAFETY: posting to a window is allowed from any thread; if the window
         // is already gone the call just fails.
         unsafe { PostMessageW(self.hwnd as HWND, WM_REQUESTS, 0, 0) };
@@ -150,7 +156,20 @@ fn run(
         class.hInstance = instance;
         class.lpszClassName = class_name.as_ptr();
         RegisterClassW(&class);
-        CreateWindowExW(0, class_name.as_ptr(), class_name.as_ptr(), 0, 0, 0, 0, 0, null_mut(), null_mut(), instance, null())
+        CreateWindowExW(
+            0,
+            class_name.as_ptr(),
+            class_name.as_ptr(),
+            0,
+            0,
+            0,
+            0,
+            0,
+            null_mut(),
+            null_mut(),
+            instance,
+            null(),
+        )
     };
     if hwnd.is_null() {
         let _ = ready.send(Err(TrayError::Platform("could not create the tray window".into())));
@@ -164,7 +183,15 @@ fn run(
     };
     // SAFETY: a null-terminated name.
     let taskbar_created = unsafe { RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()) };
-    let local = Local { hwnd, icon: hicon, tooltip, menu, handler, queue, taskbar_created };
+    let local = Local {
+        hwnd,
+        icon: hicon,
+        tooltip,
+        menu,
+        handler,
+        queue,
+        taskbar_created,
+    };
     if !notify(NIM_ADD, &local) {
         // SAFETY: both were created above on this thread.
         unsafe {
@@ -205,7 +232,10 @@ fn notify(message: u32, local: &Local) -> bool {
     data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     data.uCallbackMessage = WM_TRAY;
     data.hIcon = local.icon;
-    for (slot, unit) in data.szTip[..TIP_CAPACITY - 1].iter_mut().zip(local.tooltip.encode_utf16()) {
+    for (slot, unit) in data.szTip[..TIP_CAPACITY - 1]
+        .iter_mut()
+        .zip(local.tooltip.encode_utf16())
+    {
         *slot = unit;
     }
     // SAFETY: `data` is fully initialised above.
@@ -223,7 +253,17 @@ fn make_icon(icon: &TrayIcon) -> Option<HICON> {
     // An AND mask row is one bit per pixel, padded to 16 bits.
     let mask = vec![0u8; ((icon.width() as usize).div_ceil(16) * 2) * icon.height() as usize];
     // SAFETY: the buffers hold exactly the bits the call is told about.
-    let handle = unsafe { CreateIcon(GetModuleHandleW(null()), width, height, 1, 32, mask.as_ptr(), bgra.as_ptr()) };
+    let handle = unsafe {
+        CreateIcon(
+            GetModuleHandleW(null()),
+            width,
+            height,
+            1,
+            32,
+            mask.as_ptr(),
+            bgra.as_ptr(),
+        )
+    };
     (!handle.is_null()).then_some(handle)
 }
 
@@ -278,8 +318,15 @@ fn show_menu(hwnd: HWND, menu: &TrayMenu, handler: &TrayHandler) {
         let mut at = POINT { x: 0, y: 0 };
         GetCursorPos(&mut at);
         SetForegroundWindow(hwnd);
-        let command =
-            TrackPopupMenu(native, TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | TPM_RETURNCMD, at.x, at.y, 0, hwnd, null());
+        let command = TrackPopupMenu(
+            native,
+            TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | TPM_RETURNCMD,
+            at.x,
+            at.y,
+            0,
+            hwnd,
+            null(),
+        );
         PostMessageW(hwnd, WM_NULL, 0, 0);
         DestroyMenu(native);
         command
@@ -305,9 +352,14 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, message: u32, wparam: WPARAM, lpa
             if let Some((button, double)) = click {
                 // Nothing is borrowed while the handler or the popup runs: both
                 // can pump messages that come back into this procedure.
-                let shared = LOCAL.with(|slot| slot.borrow().as_ref().map(|l| (Arc::clone(&l.handler), l.menu.clone())));
+                let shared =
+                    LOCAL.with(|slot| slot.borrow().as_ref().map(|l| (Arc::clone(&l.handler), l.menu.clone())));
                 if let Some((handler, menu)) = shared {
-                    handler(if double { TrayEvent::DoubleClick(button) } else { TrayEvent::Click(button) });
+                    handler(if double {
+                        TrayEvent::DoubleClick(button)
+                    } else {
+                        TrayEvent::Click(button)
+                    });
                     if button == TrayButton::Right && !double {
                         if let Some(menu) = menu {
                             show_menu(hwnd, &menu, &handler);
@@ -328,7 +380,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, message: u32, wparam: WPARAM, lpa
         }
         _ => {
             let readd = LOCAL.with(|slot| {
-                slot.borrow().as_ref().filter(|local| local.taskbar_created != 0 && local.taskbar_created == message).map(|l| notify(NIM_ADD, l))
+                slot.borrow()
+                    .as_ref()
+                    .filter(|local| local.taskbar_created != 0 && local.taskbar_created == message)
+                    .map(|l| notify(NIM_ADD, l))
             });
             if readd.is_some() {
                 return 0;
@@ -342,7 +397,11 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, message: u32, wparam: WPARAM, lpa
 fn drain_requests(hwnd: HWND) {
     let queue = LOCAL.with(|slot| slot.borrow().as_ref().map(|local| Arc::clone(&local.queue)));
     let Some(queue) = queue else { return };
-    let requests: Vec<Request> = queue.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).drain(..).collect();
+    let requests: Vec<Request> = queue
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .drain(..)
+        .collect();
     for request in requests {
         match request {
             Request::Quit => {

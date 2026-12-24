@@ -63,12 +63,7 @@ pub(crate) const PREPARATION_CHUNK: usize = 8;
 /// only the origin can rule it out, and text that turns out to be visible is
 /// never postponed.
 pub(crate) fn request_is_on_screen(rect: [f32; 4], clip: [f32; 4], surface: (f32, f32)) -> bool {
-    let rect = [
-        rect[0],
-        rect[1],
-        known_extent(rect[2]),
-        known_extent(rect[3]),
-    ];
+    let rect = [rect[0], rect[1], known_extent(rect[2]), known_extent(rect[3])];
 
     if !rects_intersect(rect, [0.0, 0.0, surface.0, surface.1]) {
         return false;
@@ -259,20 +254,12 @@ mod tests {
 
     #[test]
     fn text_off_the_render_target_is_not_owed_to_the_screen() {
-        assert!(!request_is_on_screen(
-            [10.0, 1200.0, 100.0, 20.0],
-            UNCLIPPED,
-            SURFACE
-        ));
+        assert!(!request_is_on_screen([10.0, 1200.0, 100.0, 20.0], UNCLIPPED, SURFACE));
     }
 
     #[test]
     fn unclipped_text_on_the_target_is_owed_to_the_screen() {
-        assert!(request_is_on_screen(
-            [10.0, 10.0, 100.0, 20.0],
-            UNCLIPPED,
-            SURFACE
-        ));
+        assert!(request_is_on_screen([10.0, 10.0, 100.0, 20.0], UNCLIPPED, SURFACE));
     }
 
     #[test]
@@ -284,11 +271,7 @@ mod tests {
             [10.0, 50.0, 100.0, 0.0],
             [10.0, 50.0, -1.0, 20.0],
         ] {
-            assert!(request_is_on_screen(
-                rect,
-                [0.0, 0.0, 400.0, 600.0],
-                SURFACE
-            ));
+            assert!(request_is_on_screen(rect, [0.0, 0.0, 400.0, 600.0], SURFACE));
         }
     }
 
@@ -302,19 +285,13 @@ mod tests {
             [10.0, 900.0, 0.0, 0.0],
             [10.0, 900.0, -1.0, 20.0],
         ] {
-            assert!(!request_is_on_screen(
-                rect,
-                [0.0, 100.0, 400.0, 600.0],
-                SURFACE
-            ));
+            assert!(!request_is_on_screen(rect, [0.0, 100.0, 400.0, 600.0], SURFACE));
         }
     }
 
     #[test]
     fn text_is_near_the_view_up_to_the_margin_on_every_side() {
-        let near = |x, y| {
-            text_is_near_view([x, y, 100.0, 20.0], 10.0, None, UNCLIPPED, SURFACE, 200.0)
-        };
+        let near = |x, y| text_is_near_view([x, y, 100.0, 20.0], 10.0, None, UNCLIPPED, SURFACE, 200.0);
         assert!(near(10.0, 10.0));
         // The margin, and the font size its glyphs may overhang by.
         assert!(near(10.0, 1009.0) && !near(10.0, 1011.0));
@@ -350,9 +327,7 @@ mod tests {
             blur: 0.0,
             color: crate::Rgba8::new(0, 0, 0, 255),
         };
-        let near = |shadow| {
-            text_is_near_view([10.0, -450.0, 100.0, 20.0], 10.0, shadow, UNCLIPPED, SURFACE, 0.0)
-        };
+        let near = |shadow| text_is_near_view([10.0, -450.0, 100.0, 20.0], 10.0, shadow, UNCLIPPED, SURFACE, 0.0);
         assert!(near(Some(shadow)) && !near(None));
     }
 
@@ -389,11 +364,7 @@ mod tests {
     fn an_exhausted_budget_stops_at_a_chunk_boundary() {
         let ahead: Vec<usize> = (0..PREPARATION_CHUNK * 3).collect();
         // Two chunks fit; the third starts after the deadline.
-        let (start, now) = clock(vec![
-            Duration::ZERO,
-            Duration::from_millis(1),
-            PREPARATION_BUDGET,
-        ]);
+        let (start, now) = clock(vec![Duration::ZERO, Duration::from_millis(1), PREPARATION_BUDGET]);
         let mut chunks = 0;
 
         let prepared = prepare_ahead_of_view(

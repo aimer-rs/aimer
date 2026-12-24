@@ -1,8 +1,10 @@
 use aimer::Dimension::Percent;
 use aimer::console::debug;
-use aimer::style::LayoutSpacing;
-use aimer::{AnyElement, AnyWidget, BuildContext, Color, Container, Row, SizedBox, StatelessWidget, Widget};
 use aimer::quiver::AimerApp;
+use aimer::style::LayoutSpacing;
+use aimer::{
+    AnyElement, AnyWidget, BuildContext, Color, Container, Row, SizedBox, StatelessWidget, Widget,
+};
 
 #[allow(unused)]
 pub struct ColorSync;

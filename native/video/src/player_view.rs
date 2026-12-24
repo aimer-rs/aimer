@@ -9,7 +9,7 @@ use aimer_modal::{Modal, ModalHandle};
 use aimer_space::{Align, Alignment, Stack};
 use aimer_style::{BoxDecoration, LayoutSpacing};
 use aimer_widget::base::{BuildContext, Color, WindowHandle};
-use aimer_widget::{AnyElement, State, StateView, StateUpdater, StatefulElement, Widget};
+use aimer_widget::{AnyElement, State, StateUpdater, StateView, StatefulElement, Widget};
 
 use crate::controls::BAR_HEIGHT;
 use crate::{CaptionStyle, CaptionTrack, Captions, Chapters, Video, VideoControls, VideoFit, VideoPlayer};
@@ -281,8 +281,10 @@ impl State<VideoPlayerView> for VideoPlayerViewState {
 impl Widget for VideoPlayerView {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let created_at = self.created_at;
-        StatefulElement::new_with_name::<Self, VideoPlayerViewState>(self, ctx, "VideoPlayerView", None).0.boxed()
-        .created_at(created_at)
+        StatefulElement::new_with_name::<Self, VideoPlayerViewState>(self, ctx, "VideoPlayerView", None)
+            .0
+            .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

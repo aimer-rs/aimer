@@ -6,12 +6,11 @@ mod tracked;
 
 pub use crate::arena::Arena;
 pub use crate::collections::{
-    BitSet, CachePool, FastBuildHasher, HashMap, HashSet, LruVec, NodeId, RingBuffer, SentinelList, SlotKey,
-    SlotMap, Vector,
+    BitSet, CachePool, FastBuildHasher, HashMap, HashSet, LruVec, NodeId, RingBuffer, SentinelList, SlotKey, SlotMap,
+    Vector,
 };
 pub use crate::tracked::{
-    CollectTracked, Counters, MemoryTag, Tracked, TrackedBox, TrackedVec, Usage, release, track,
-    usage,
+    CollectTracked, Counters, MemoryTag, Tracked, TrackedBox, TrackedVec, Usage, release, track, usage,
 };
 
 memory_tag! {

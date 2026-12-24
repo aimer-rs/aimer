@@ -21,10 +21,7 @@ use aimer_widget::base::BuildContext;
 /// is how content says it has no intrinsic extent, and collapsing the child to
 /// nothing would hide it.
 #[doc(hidden)]
-pub fn hugged_size<E: LayoutElement + ?Sized>(
-    child: &E,
-    ctx: &BuildContext,
-) -> ResolvedSize {
+pub fn hugged_size<E: LayoutElement + ?Sized>(child: &E, ctx: &BuildContext) -> ResolvedSize {
     let measured = child.computed_size(ctx);
     let own = child.size();
     let width_is_free = own.is_none_or(|size| size.width == Dimension::Auto);
@@ -37,9 +34,7 @@ pub fn hugged_size<E: LayoutElement + ?Sized>(
     };
 
     let hug = |free: bool, declared: Dimension, measured: f32| match declared {
-        Dimension::Px(logical) if free && logical.is_finite() && logical > 0.0 => {
-            logical.min(measured)
-        }
+        Dimension::Px(logical) if free && logical.is_finite() && logical > 0.0 => logical.min(measured),
         _ => measured,
     };
     ResolvedSize {

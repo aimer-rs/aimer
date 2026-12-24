@@ -24,10 +24,7 @@ impl<'a> Json<'a> {
     /// The value of `key` when this is an object that has it.
     pub(super) fn get(&self, key: &str) -> Option<&Json<'a>> {
         match self {
-            Json::Object(entries) => entries
-                .iter()
-                .find(|(name, _)| name == key)
-                .map(|(_, value)| value),
+            Json::Object(entries) => entries.iter().find(|(name, _)| name == key).map(|(_, value)| value),
             _ => None,
         }
     }
@@ -57,10 +54,7 @@ impl<'a> Json<'a> {
 }
 
 pub(super) fn parse(text: &str) -> Result<Json<'_>, String> {
-    let mut reader = Reader {
-        text,
-        position: 0,
-    };
+    let mut reader = Reader { text, position: 0 };
     let value = reader.value(0)?;
     reader.skip_whitespace();
     if reader.position != text.len() {
@@ -253,8 +247,7 @@ impl<'a> Reader<'a> {
         if !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return Err(self.error("invalid \\u escape"));
         }
-        let value =
-            u32::from_str_radix(digits, 16).map_err(|_| self.error("invalid \\u escape"))?;
+        let value = u32::from_str_radix(digits, 16).map_err(|_| self.error("invalid \\u escape"))?;
         self.position += 4;
         Ok(value)
     }

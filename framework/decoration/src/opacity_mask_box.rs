@@ -1,11 +1,11 @@
 //! [`OpacityMaskBox`], which scales its child by the alpha of a decoration.
 
-use aimer_widget::CreatedAt;
-use aimer_widget::{ContentHash, ContentHasher};
 use crate::decoration_box::{ChildMask, decoration_element_with};
 use crate::{BoxDecoration, Decoration};
+use aimer_widget::CreatedAt;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{AnyElement, AnyWidget, RequiredChild, Widget};
+use aimer_widget::{ContentHash, ContentHasher};
 
 /// Draws its child through the alpha of one decoration.
 ///

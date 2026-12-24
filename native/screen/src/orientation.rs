@@ -166,19 +166,43 @@ mod tests {
     #[test]
     fn a_phone_rotates_counter_clockwise_through_the_android_rotations() {
         // Natural portrait: the display is taller than wide at rotations 0 and 2.
-        assert_eq!(DeviceOrientation::from_android_rotation(0, 1080, 2400), Some(PortraitUp));
-        assert_eq!(DeviceOrientation::from_android_rotation(1, 2400, 1080), Some(LandscapeLeft));
-        assert_eq!(DeviceOrientation::from_android_rotation(2, 1080, 2400), Some(PortraitDown));
-        assert_eq!(DeviceOrientation::from_android_rotation(3, 2400, 1080), Some(LandscapeRight));
+        assert_eq!(
+            DeviceOrientation::from_android_rotation(0, 1080, 2400),
+            Some(PortraitUp)
+        );
+        assert_eq!(
+            DeviceOrientation::from_android_rotation(1, 2400, 1080),
+            Some(LandscapeLeft)
+        );
+        assert_eq!(
+            DeviceOrientation::from_android_rotation(2, 1080, 2400),
+            Some(PortraitDown)
+        );
+        assert_eq!(
+            DeviceOrientation::from_android_rotation(3, 2400, 1080),
+            Some(LandscapeRight)
+        );
     }
 
     #[test]
     fn a_landscape_tablet_starts_on_its_side() {
         // Natural landscape: wider than tall at rotations 0 and 2.
-        assert_eq!(DeviceOrientation::from_android_rotation(0, 2560, 1600), Some(LandscapeLeft));
-        assert_eq!(DeviceOrientation::from_android_rotation(1, 1600, 2560), Some(PortraitDown));
-        assert_eq!(DeviceOrientation::from_android_rotation(2, 2560, 1600), Some(LandscapeRight));
-        assert_eq!(DeviceOrientation::from_android_rotation(3, 1600, 2560), Some(PortraitUp));
+        assert_eq!(
+            DeviceOrientation::from_android_rotation(0, 2560, 1600),
+            Some(LandscapeLeft)
+        );
+        assert_eq!(
+            DeviceOrientation::from_android_rotation(1, 1600, 2560),
+            Some(PortraitDown)
+        );
+        assert_eq!(
+            DeviceOrientation::from_android_rotation(2, 2560, 1600),
+            Some(LandscapeRight)
+        );
+        assert_eq!(
+            DeviceOrientation::from_android_rotation(3, 1600, 2560),
+            Some(PortraitUp)
+        );
     }
 
     #[test]

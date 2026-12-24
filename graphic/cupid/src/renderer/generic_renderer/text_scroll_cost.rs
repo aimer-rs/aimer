@@ -65,7 +65,12 @@ fn rectangles(shift: f32) -> DrawList {
     let mut draw = DrawList::new();
     for index in 0..3000 {
         draw.fill_rect(
-            Rect::new((index % 60) as f32 * 26.0 + shift, (index / 60) as f32 * 23.0, 20.0, 18.0),
+            Rect::new(
+                (index % 60) as f32 * 26.0 + shift,
+                (index / 60) as f32 * 23.0,
+                20.0,
+                18.0,
+            ),
             Color::rgba8(40, 90, 160, 255),
             [0.0; 4],
             [0.0; 4],
@@ -154,7 +159,9 @@ fn jumping_editor_cost() {
     // Every line has words of its own, so none is ready because another one was.
     let tokens: Vec<Vec<Arc<str>>> = (0..LINES)
         .map(|line| {
-            (0..TOKENS).map(|token| Arc::from(format!("j{token}_{line}").as_str())).collect()
+            (0..TOKENS)
+                .map(|token| Arc::from(format!("j{token}_{line}").as_str()))
+                .collect()
         })
         .collect();
     for keeps_far_text in [false, true] {

@@ -28,7 +28,10 @@ fn assert_all_distinct(base: Option<ContentHash>, variants: Vec<Option<ContentHa
     }
     for first in 0..variants.len() {
         for second in first + 1..variants.len() {
-            assert_ne!(variants[first], variants[second], "variants {first} and {second} collide");
+            assert_ne!(
+                variants[first], variants[second],
+                "variants {first} and {second} collide"
+            );
         }
     }
 }
@@ -75,14 +78,21 @@ fn transforms_with_equal_numbers_differ() {
     let with = |transform| hash_of(Positioned::new().transform(transform).child(leaf(1.0)));
     assert_all_distinct(
         with(Transform::TranslateX(2.0)),
-        vec![with(Transform::TranslateY(2.0)), with(Transform::ScaleX(2.0)), with(Transform::ScaleY(2.0)), with(Transform::Rotate(2.0))],
+        vec![
+            with(Transform::TranslateY(2.0)),
+            with(Transform::ScaleX(2.0)),
+            with(Transform::ScaleY(2.0)),
+            with(Transform::Rotate(2.0)),
+        ],
     );
 }
 
 #[test]
 fn stack_hashes_its_children_in_order_and_its_direction() {
     let stack = |widths: &[f32]| {
-        widths.iter().fold(Stack::new(), |stack, width| stack.add_child(leaf(*width)))
+        widths
+            .iter()
+            .fold(Stack::new(), |stack, width| stack.add_child(leaf(*width)))
     };
     assert_all_distinct(
         hash_of(stack(&[1.0, 2.0])),
@@ -99,7 +109,10 @@ fn stack_hashes_its_children_in_order_and_its_direction() {
 #[test]
 fn an_empty_stack_is_hashable() {
     assert!(hash_of(Stack::new()).is_some());
-    assert_ne!(hash_of(Stack::new()), hash_of(Stack::new().direction(StackDirection::Reverse)));
+    assert_ne!(
+        hash_of(Stack::new()),
+        hash_of(Stack::new().direction(StackDirection::Reverse))
+    );
 }
 
 #[test]

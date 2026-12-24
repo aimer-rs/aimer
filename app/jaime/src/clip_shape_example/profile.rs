@@ -61,7 +61,11 @@ impl Widget for Page {
                                 ])
                                 .notype(),
                         ])
-                        .child(SizedBox::new().width(TILE_SIZE).height(TILE_SIZE))
+                        .child(
+                            SizedBox::new()
+                                .width(TILE_SIZE)
+                                .height(TILE_SIZE),
+                        )
                         .boxed(),
                     &app_theme,
                 ),
@@ -127,11 +131,19 @@ fn measure(kind: Kind) -> Measured {
         });
         let start = Instant::now();
         app.render_frame();
-        times.push(start.elapsed().as_secs_f64() * 1000.0);
+        times.push(
+            start
+                .elapsed()
+                .as_secs_f64()
+                * 1000.0,
+        );
         let mut previous = None;
         for op in app.render_ops() {
             if let RenderOp::BeginOpacityGroup { bounds, .. } = op {
-                let size = ((bounds.width * 2.0).round() as u32, (bounds.height * 2.0).round() as u32);
+                let size = (
+                    (bounds.width * 2.0).round() as u32,
+                    (bounds.height * 2.0).round() as u32,
+                );
                 sizes.insert(size);
                 if previous.is_some_and(|last| last != size) {
                     changes += 1;
@@ -149,11 +161,17 @@ fn measure(kind: Kind) -> Measured {
         .iter()
         .filter(|op| matches!(op, RenderOp::BeginOpacityGroup { fade: true, .. }))
         .count();
-    let draws = ops.iter().filter(|op| matches!(op, RenderOp::Draw(_))).count();
+    let draws = ops
+        .iter()
+        .filter(|op| matches!(op, RenderOp::Draw(_)))
+        .count();
 
     times.sort_by(|a, b| a.total_cmp(b));
     Measured {
-        mean_ms: times.iter().sum::<f64>() / times.len() as f64,
+        mean_ms: times
+            .iter()
+            .sum::<f64>()
+            / times.len() as f64,
         median_ms: times[times.len() / 2],
         p95_ms: times[times.len() * 95 / 100],
         groups,
@@ -167,7 +185,10 @@ fn measure(kind: Kind) -> Measured {
 #[test]
 #[ignore = "profile harness; run with --run-ignored only --no-capture"]
 fn clip_shape_scroll_profile() {
-    println!("{:<10} {:>9} {:>9} {:>9} {:>8} {:>7} {:>7} {:>9} {:>9}", "variant", "mean ms", "median", "p95", "groups", "fade", "draws", "chg/frame", "sizes");
+    println!(
+        "{:<10} {:>9} {:>9} {:>9} {:>8} {:>7} {:>7} {:>9} {:>9}",
+        "variant", "mean ms", "median", "p95", "groups", "fade", "draws", "chg/frame", "sizes"
+    );
     for kind in [Kind::Plain, Kind::Clipped, Kind::Clipped] {
         let m = measure(kind);
         println!(
@@ -190,7 +211,10 @@ fn clip_shape_scroll_profile() {
 fn probe_group_inputs() {
     let mut app = AimerApp::start_headless_with(
         theme::provide(Page(Kind::Clipped)),
-        HeadlessOptions { size: PhysicalSize::new(1800, 1600), scale_factor: 2.0 },
+        HeadlessOptions {
+            size: PhysicalSize::new(1800, 1600),
+            scale_factor: 2.0,
+        },
     );
     app.pump_frames(5);
     app.send_window_event(WindowEvent::CursorMoved {
@@ -209,12 +233,26 @@ fn probe_group_inputs() {
         let mut in_group = false;
         for op in app.render_ops() {
             match op {
-                RenderOp::BeginOpacityGroup { element, bounds, fade: true, clip, .. } if shown < 2 => {
+                RenderOp::BeginOpacityGroup {
+                    element,
+                    bounds,
+                    fade: true,
+                    clip,
+                    ..
+                } if shown < 2 => {
                     println!("f{frame} BEGIN {element:?} bounds={bounds:?} clip={clip:?}");
                     in_group = true;
                 }
                 RenderOp::Draw(item) if in_group => {
-                    println!("f{frame}   item {:?} bounds={:?} origin={:?} clip={:?} rad={:?} tf={:?}", item.element, item.bounds, item.origin, item.clip, item.clip_radius, item.transform);
+                    println!(
+                        "f{frame}   item {:?} bounds={:?} origin={:?} clip={:?} rad={:?} tf={:?}",
+                        item.element,
+                        item.bounds,
+                        item.origin,
+                        item.clip,
+                        item.clip_radius,
+                        item.transform
+                    );
                 }
                 RenderOp::EndOpacityGroup { .. } if in_group => {
                     in_group = false;

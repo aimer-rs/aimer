@@ -294,10 +294,18 @@ mod tests {
         assert_eq!((read, hashed), (Some(3), 1), "the primary is resident: one lookup");
 
         let (read, hashed) = hashes_while(|| cache.with_first(&absent, Some(&fallback), |value| *value));
-        assert_eq!((read, hashed), (Some("two"), 2), "the fallback answers after the primary missed");
+        assert_eq!(
+            (read, hashed),
+            (Some("two"), 2),
+            "the fallback answers after the primary missed"
+        );
 
         let (read, hashed) = hashes_while(|| cache.with_first(&absent, None, |value| *value));
-        assert_eq!((read, hashed), (None, 1), "neither: one lookup, and no second key to ask");
+        assert_eq!(
+            (read, hashed),
+            (None, 1),
+            "neither: one lookup, and no second key to ask"
+        );
 
         let (read, hashed) = hashes_while(|| cache.with_first(&absent, Some(&Counted(8)), |value| *value));
         assert_eq!((read, hashed), (None, 2));
@@ -366,7 +374,9 @@ mod tests {
 
         const SPANS: usize = 4000;
         const FRAMES: usize = 60;
-        let texts: Vec<String> = (0..SPANS).map(|n| format!("let value_{n} = compute_something({n}, \"a string\");")).collect();
+        let texts: Vec<String> = (0..SPANS)
+            .map(|n| format!("let value_{n} = compute_something({n}, \"a string\");"))
+            .collect();
         let key = |text: Arc<str>| {
             LayoutCacheKey::new_with_writing_mode(
                 text,
@@ -412,7 +422,10 @@ mod tests {
                 }
             }
         }
-        println!("  stamp then read (touch + peek): {:?} per span", started.elapsed() / (FRAMES * SPANS) as u32);
+        println!(
+            "  stamp then read (touch + peek): {:?} per span",
+            started.elapsed() / (FRAMES * SPANS) as u32
+        );
         let started = std::time::Instant::now();
         for _ in 0..FRAMES {
             cache.begin_frame();
@@ -420,6 +433,9 @@ mod tests {
                 read += usize::from(cache.with_first(key, None, |_| ()).is_some());
             }
         }
-        println!("  stamp and read (with_first):    {:?} per span [{read}]", started.elapsed() / (FRAMES * SPANS) as u32);
+        println!(
+            "  stamp and read (with_first):    {:?} per span [{read}]",
+            started.elapsed() / (FRAMES * SPANS) as u32
+        );
     }
 }

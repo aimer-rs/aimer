@@ -29,12 +29,12 @@ pub use parser::CaptureSpan;
 
 #[cfg(all(feature = "arborium", not(feature = "syntect")))]
 use self::arborium::ArboriumBackend as Backend;
-#[cfg(feature = "syntect")]
-pub use self::syntect::{add_syntax_from_dir, add_syntax_from_file, add_syntax_from_str};
-#[cfg(feature = "syntect")]
-use self::syntect::{SyntectBackend as Backend, revision};
 #[cfg(not(any(feature = "arborium", feature = "syntect")))]
 use self::synoptic::SynopticBackend as Backend;
+#[cfg(feature = "syntect")]
+use self::syntect::{SyntectBackend as Backend, revision};
+#[cfg(feature = "syntect")]
+pub use self::syntect::{add_syntax_from_dir, add_syntax_from_file, add_syntax_from_str};
 use crate::cache::{MarkdownCache, with_cache};
 
 aimer_tls::thread_local! {
@@ -114,7 +114,10 @@ mod tests {
             .collect();
 
         for (code, spans) in blocks.iter().zip(&first) {
-            assert!(Rc::ptr_eq(spans, &highlighter.highlight(&mut cache, code, Some("rust"))));
+            assert!(Rc::ptr_eq(
+                spans,
+                &highlighter.highlight(&mut cache, code, Some("rust"))
+            ));
         }
     }
 
@@ -143,10 +146,7 @@ mod tests {
 
     #[test]
     fn highlights_rust_keywords_whichever_backend_is_active() {
-        assert!(
-            highlight("fn main(){}", Some("rust"))
-                .contains(&CaptureSpan::Keyword { start: 0, end: 2 })
-        );
+        assert!(highlight("fn main(){}", Some("rust")).contains(&CaptureSpan::Keyword { start: 0, end: 2 }));
     }
 
     #[test]

@@ -83,11 +83,17 @@ impl MomentLayout {
     }
 
     pub(super) fn text(&self) -> Option<Rect> {
-        self.has_text.then(|| Rect::new(self.padding(), self.padding(), self.inner(), Self::TEXT_HEIGHT))
+        self.has_text
+            .then(|| Rect::new(self.padding(), self.padding(), self.inner(), Self::TEXT_HEIGHT))
     }
 
     fn header_top(&self) -> f32 {
-        self.padding() + if self.has_text { Self::TEXT_HEIGHT + Self::GAP / 2.0 } else { 0.0 }
+        self.padding()
+            + if self.has_text {
+                Self::TEXT_HEIGHT + Self::GAP / 2.0
+            } else {
+                0.0
+            }
     }
 
     pub(super) fn arrow(&self, next: bool) -> Rect {
@@ -103,12 +109,19 @@ impl MomentLayout {
 
     pub(super) fn weekday(&self, column: usize) -> Rect {
         let width = self.inner() / 7.0;
-        Rect::new(self.padding() + column as f32 * width, self.header_top() + Self::HEADER, width, Self::WEEKDAYS)
+        Rect::new(
+            self.padding() + column as f32 * width,
+            self.header_top() + Self::HEADER,
+            width,
+            Self::WEEKDAYS,
+        )
     }
 
     fn days(&self) -> Rect {
         let top = self.header_top() + Self::HEADER + Self::WEEKDAYS;
-        let height = self.height.map_or(6.0 * Self::CELL_HEIGHT, |height| (height - top).max(0.0));
+        let height = self
+            .height
+            .map_or(6.0 * Self::CELL_HEIGHT, |height| (height - top).max(0.0));
         Rect::new(self.padding(), top, self.inner(), height)
     }
 
@@ -119,7 +132,12 @@ impl MomentLayout {
     /// The months and the years have the room of the names of the days too.
     pub(super) fn choice(&self, index: usize) -> Rect {
         let days = self.days();
-        let all = Rect::new(days.x, days.y - Self::WEEKDAYS, days.width, days.height + Self::WEEKDAYS);
+        let all = Rect::new(
+            days.x,
+            days.y - Self::WEEKDAYS,
+            days.width,
+            days.height + Self::WEEKDAYS,
+        );
         cell(all, index, 3, 4)
     }
 
@@ -134,20 +152,29 @@ impl MomentLayout {
 
     pub(super) fn segments(&self) -> impl DoubleEndedIterator<Item = TimeSegment> + use<> {
         let (has_time, seconds, period) = (self.has_time, self.seconds, self.period);
-        [TimeSegment::Hour, TimeSegment::Minute, TimeSegment::Second, TimeSegment::Period]
-            .into_iter()
-            .filter(move |segment| match segment {
-                TimeSegment::Hour | TimeSegment::Minute => has_time,
-                TimeSegment::Second => has_time && seconds,
-                TimeSegment::Period => has_time && period,
-            })
+        [
+            TimeSegment::Hour,
+            TimeSegment::Minute,
+            TimeSegment::Second,
+            TimeSegment::Period,
+        ]
+        .into_iter()
+        .filter(move |segment| match segment {
+            TimeSegment::Hour | TimeSegment::Minute => has_time,
+            TimeSegment::Second => has_time && seconds,
+            TimeSegment::Period => has_time && period,
+        })
     }
 
     /// The left of the time, which is in the middle of the panel, and of what comes after its numbers.
     fn time_columns(&self) -> (f32, f32) {
         let numbers = if self.seconds { 3.0 } else { 2.0 };
         let numbers = numbers * Self::SEGMENT + (numbers - 1.0) * Self::COLON;
-        let period = if self.period { Self::PERIOD_GAP + Self::PERIOD } else { 0.0 };
+        let period = if self.period {
+            Self::PERIOD_GAP + Self::PERIOD
+        } else {
+            0.0
+        };
         let all = numbers + period + Self::STEPPER_GAP + Self::STEPPER;
         let left = ((self.width - all) / 2.0).max(self.padding());
         (left, left + numbers)
@@ -168,7 +195,11 @@ impl MomentLayout {
     /// The upper half of the stepper, or the lower one.
     pub(super) fn stepper(&self, more: bool) -> Rect {
         let (_, after) = self.time_columns();
-        let period = if self.period { Self::PERIOD_GAP + Self::PERIOD } else { 0.0 };
+        let period = if self.period {
+            Self::PERIOD_GAP + Self::PERIOD
+        } else {
+            0.0
+        };
         let half = Self::SEGMENT_HEIGHT / 2.0;
         let y = self.time_top() + if more { 0.0 } else { half };
         Rect::new(after + period + Self::STEPPER_GAP, y, Self::STEPPER, half)
@@ -212,7 +243,11 @@ impl MomentLayout {
     pub(super) fn spot_at(&self, page: Page, x: f32, y: f32) -> Option<Spot> {
         let at = |rect: Rect| contains(rect, x, y);
         if self.has_calendar {
-            for (spot, rect) in [(Spot::Back, self.arrow(false)), (Spot::Next, self.arrow(true)), (Spot::Title, self.title())] {
+            for (spot, rect) in [
+                (Spot::Back, self.arrow(false)),
+                (Spot::Next, self.arrow(true)),
+                (Spot::Title, self.title()),
+            ] {
                 if at(rect) {
                     return Some(spot);
                 }
@@ -235,14 +270,21 @@ impl MomentLayout {
                 }
             }
         }
-        (0..self.presets).find(|&index| at(self.preset(index))).map(Spot::Preset)
+        (0..self.presets)
+            .find(|&index| at(self.preset(index)))
+            .map(Spot::Preset)
     }
 }
 
 fn cell(all: Rect, index: usize, columns: usize, rows: usize) -> Rect {
     let (width, height) = (all.width / columns as f32, all.height / rows as f32);
     let (row, column) = (index / columns, index % columns);
-    Rect::new(all.x + column as f32 * width, all.y + row as f32 * height, width, height)
+    Rect::new(
+        all.x + column as f32 * width,
+        all.y + row as f32 * height,
+        width,
+        height,
+    )
 }
 
 fn contains(rect: Rect, x: f32, y: f32) -> bool {
@@ -279,12 +321,19 @@ mod tests {
             ];
             parts.extend((0..42).map(|index| (Page::Days, Spot::Day(index), layout.day(index))));
             parts.extend((0..12).map(|index| (Page::Months, Spot::Choice(index), layout.choice(index))));
-            parts.extend(layout.segments().map(|segment| (Page::Years, Spot::Segment(segment), layout.segment(segment))));
+            parts.extend(
+                layout
+                    .segments()
+                    .map(|segment| (Page::Years, Spot::Segment(segment), layout.segment(segment))),
+            );
             parts.extend((0..3).map(|index| (Page::Days, Spot::Preset(index), layout.preset(index))));
             for (page, spot, rect) in parts {
                 let middle = (rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
                 assert_eq!(layout.spot_at(page, middle.0, middle.1), Some(spot), "at {width}");
-                assert!(rect.x >= 0.0 && rect.x + rect.width <= width + 0.01, "{spot:?} at {width}");
+                assert!(
+                    rect.x >= 0.0 && rect.x + rect.width <= width + 0.01,
+                    "{spot:?} at {width}"
+                );
                 assert!(rect.y + rect.height <= layout.total_height(), "{spot:?} at {width}");
             }
             assert_eq!(layout.spot_at(Page::Days, -5.0, 100.0), None);
@@ -303,7 +352,19 @@ mod tests {
         assert!(without(|layout| layout.has_time = false) < all.total_height());
         assert!(without(|layout| layout.has_calendar = false) < all.total_height());
         assert!(without(|layout| layout.presets = 0) < without(|layout| layout.presets = 1));
-        assert_eq!(without(|layout| layout.presets = 1), without(|layout| layout.presets = 2));
-        assert_eq!(MomentLayout { seconds: false, period: false, ..all }.segments().count(), 2);
+        assert_eq!(
+            without(|layout| layout.presets = 1),
+            without(|layout| layout.presets = 2)
+        );
+        assert_eq!(
+            MomentLayout {
+                seconds: false,
+                period: false,
+                ..all
+            }
+            .segments()
+            .count(),
+            2
+        );
     }
 }

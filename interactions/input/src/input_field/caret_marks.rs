@@ -40,7 +40,9 @@ impl CaretMarks {
     ///
     /// Ranges past the end of the text are cut to it, and an empty range is not boxed.
     pub fn new(of_caret: impl Fn(&TextSnapshot, Range<usize>) -> Vec<CaretMark> + 'static) -> Self {
-        Self { of_caret: Rc::new(of_caret) }
+        Self {
+            of_caret: Rc::new(of_caret),
+        }
     }
 }
 
@@ -54,6 +56,9 @@ pub struct CaretMark {
 impl CaretMark {
     /// A box in `color` round the bytes in `range`, which are on character boundaries.
     pub fn new(range: Range<usize>, color: impl Into<Color>) -> Self {
-        Self { range, color: color.into() }
+        Self {
+            range,
+            color: color.into(),
+        }
     }
 }

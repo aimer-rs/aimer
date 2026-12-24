@@ -1,7 +1,7 @@
 use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
-use std::hash::Hash;
 use std::cell::UnsafeCell;
+use std::hash::Hash;
 use std::marker::PhantomData;
 use std::panic::Location;
 use std::time::Duration;
@@ -11,9 +11,8 @@ use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_events::element::ElementEvent;
 use aimer_widget::base::*;
 use aimer_widget::{
-    AnyElement, ChildBuilder, Drawable, Element, EventElement, EventResult, Key, LayoutElement,
-    Rebuildable, State, StateView, StateUpdater, StatefulElement, StatelessElement,
-    VisitorElement, Widget,
+    AnyElement, ChildBuilder, Drawable, Element, EventElement, EventResult, Key, LayoutElement, Rebuildable, State,
+    StateUpdater, StateView, StatefulElement, StatelessElement, VisitorElement, Widget,
 };
 
 use crate::control::controller::AnimationController;
@@ -254,9 +253,7 @@ impl Widget for AnimatedSwitcherFrame {
 
         AnimatedSwitcherElement {
             current_child: keyed_child_element(current_child, current_child_key, ctx),
-            old_child: UnsafeCell::new(
-                old_child.map(|child| keyed_child_element(child, old_child_key, ctx)),
-            ),
+            old_child: UnsafeCell::new(old_child.map(|child| keyed_child_element(child, old_child_key, ctx))),
             in_controller,
             out_controller,
         }
@@ -354,9 +351,7 @@ impl Drawable for AnimatedSwitcherElement {
         let active = self.in_controller.is_animating() || self.out_controller.is_animating();
         if active {
             aimer_widget::request_isolated_animation_frame(ctx);
-        } else if self.out_controller.value() >= 1.0
-            && unsafe { (&*self.old_child.get()).is_some() }
-        {
+        } else if self.out_controller.value() >= 1.0 && unsafe { (&*self.old_child.get()).is_some() } {
             unsafe { *self.old_child.get() = None };
             // The render tree still holds the outgoing child's nodes: tell it
             // this subtree changed and give it a frame to resync, or the old
@@ -383,7 +378,6 @@ impl VisitorElement for AnimatedSwitcherElement {
         }
         visitor(index, self.current_child.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.current_child.as_ref());
@@ -443,9 +437,9 @@ impl LayoutElement for AnimatedSwitcherElement {
 
 #[cfg(test)]
 mod tests {
-    use aimer_widget::CreateState;
     use super::*;
     use crate::primitives::curve::curves;
+    use aimer_widget::CreateState;
 
     use crate::widgets::test_frame_requester;
 
@@ -466,7 +460,7 @@ mod tests {
             .create_state::<AnimatedSwitcherState<_>>()
     }
 
-        #[test]
+    #[test]
     fn a_custom_curve_is_stored_for_both_directions() {
         use crate::primitives::curve::Curve;
 
@@ -661,21 +655,14 @@ mod tests {
             test_frame_requester::reset();
             let ctx = context();
 
-            let mut current = AnimatedSwitcher::new(
-                Duration::from_millis(100),
-                curves::LINEAR,
-                ErrorWidget::new("home"),
-            )
-            .child_key("home")
-            .create_state::<AnimatedSwitcherState<_>>();
+            let mut current =
+                AnimatedSwitcher::new(Duration::from_millis(100), curves::LINEAR, ErrorWidget::new("home"))
+                    .child_key("home")
+                    .create_state::<AnimatedSwitcherState<_>>();
             current.adopt_config_from(
-                AnimatedSwitcher::new(
-                    Duration::from_millis(100),
-                    curves::LINEAR,
-                    ErrorWidget::new("docs"),
-                )
-                .child_key("docs")
-                .create_state::<AnimatedSwitcherState<_>>(),
+                AnimatedSwitcher::new(Duration::from_millis(100), curves::LINEAR, ErrorWidget::new("docs"))
+                    .child_key("docs")
+                    .create_state::<AnimatedSwitcherState<_>>(),
             );
 
             let tree = current.build_element(&ctx);
@@ -686,10 +673,7 @@ mod tests {
 
             assert_eq!(
                 child_keys,
-                vec![
-                    Some(Key::Value("docs".to_owned())),
-                    Some(Key::Value("home".to_owned()))
-                ],
+                vec![Some(Key::Value("docs".to_owned())), Some(Key::Value("home".to_owned()))],
                 "incoming and outgoing children must remain distinguishable during a cross-fade"
             );
         }
@@ -704,7 +688,9 @@ mod tests {
 
             let quick = Duration::from_millis(1);
             let mut current = switcher_lasting(quick, "home", &outgoing).create_state::<AnimatedSwitcherState<_>>();
-            current.adopt_config_from(switcher_lasting(quick, "docs", &incoming).create_state::<AnimatedSwitcherState<_>>());
+            current.adopt_config_from(
+                switcher_lasting(quick, "docs", &incoming).create_state::<AnimatedSwitcherState<_>>(),
+            );
 
             // Run the fade to its end: the first tick starts the clock, the
             // second one arrives after the duration has elapsed.
@@ -832,8 +818,7 @@ mod tests {
 
         #[cfg(not(target_arch = "wasm32"))]
         fn dummy_async_handle() -> tokio::runtime::Handle {
-            static RUNTIME: std::sync::OnceLock<tokio::runtime::Runtime> =
-                std::sync::OnceLock::new();
+            static RUNTIME: std::sync::OnceLock<tokio::runtime::Runtime> = std::sync::OnceLock::new();
             let runtime = RUNTIME.get_or_init(|| {
                 tokio::runtime::Builder::new_current_thread()
                     .enable_all()
@@ -846,8 +831,7 @@ mod tests {
 
         fn dummy_build_context() -> BuildContext<'static> {
             let canvas = {
-                let leaked: &'static aimer_canvas::InnerCanvas =
-                    Box::leak(Box::new(aimer_canvas::InnerCanvas::new()));
+                let leaked: &'static aimer_canvas::InnerCanvas = Box::leak(Box::new(aimer_canvas::InnerCanvas::new()));
                 aimer_canvas::FrameCanvas::new(leaked)
             };
             BuildContext::new(
@@ -868,9 +852,7 @@ mod tests {
             let drawn: Rc<RefCell<Vec<&'static str>>> = Rc::new(RefCell::new(Vec::new()));
 
             let (router, updater) = StatefulElement::new_with_name::<RouterMock, RouterMockState>(
-                RouterMock {
-                    drawn: drawn.clone(),
-                },
+                RouterMock { drawn: drawn.clone() },
                 &ctx,
                 "Router",
                 None,

@@ -5,9 +5,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TryRecvError, TrySendError, sync_channel};
 use std::thread::JoinHandle;
 
-use aimer_frame_stats::PhaseTimer;
-use aimer_cupid::render_list::DrawList;
 use aimer_cupid::frame::FramePacket;
+use aimer_cupid::render_list::DrawList;
+use aimer_frame_stats::PhaseTimer;
 use winit::dpi::PhysicalSize;
 
 struct SubmittedFrame {
@@ -174,11 +174,7 @@ impl<T: Send + 'static> FrameWorker<T> {
         self.try_submit_timed(packet, PhaseTimer::start())
     }
 
-    pub(crate) fn try_submit_timed(
-        &mut self,
-        packet: FramePacket,
-        cpu: PhaseTimer,
-    ) -> Result<(), FramePacket> {
+    pub(crate) fn try_submit_timed(&mut self, packet: FramePacket, cpu: PhaseTimer) -> Result<(), FramePacket> {
         let generation = packet.metadata().context_generation();
         self.try_submit_tagged(packet, cpu, generation)
     }
@@ -203,9 +199,7 @@ impl<T: Send + 'static> FrameWorker<T> {
                 self.outstanding += 1;
                 Ok(())
             }
-            Err(TrySendError::Full(submitted) | TrySendError::Disconnected(submitted)) => {
-                Err(submitted.packet)
-            }
+            Err(TrySendError::Full(submitted) | TrySendError::Disconnected(submitted)) => Err(submitted.packet),
         }
     }
 
@@ -263,11 +257,7 @@ impl<T: Send + 'static> FrameWorker<T> {
 
     /// Whether the worker has released its GPU objects and can be joined without waiting.
     pub fn is_stopped(&self) -> bool {
-        self.stopped
-            || self
-                .worker
-                .as_ref()
-                .is_none_or(|worker| worker.is_finished())
+        self.stopped || self.worker.as_ref().is_none_or(|worker| worker.is_finished())
     }
 
     /// Joins after stopping. Native Windows callers must keep pumping messages until stopped.

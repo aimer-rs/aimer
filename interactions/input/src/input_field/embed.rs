@@ -243,7 +243,10 @@ mod tests {
     fn an_embed_keeps_its_range_key_and_height_rule() {
         let embed = TextEmbed::new(4..9, 7, || SizedBox::new().height(10));
 
-        assert_eq!((embed.range(), embed.key(), embed.height()), (4..9, 7, EmbedHeight::Measured));
+        assert_eq!(
+            (embed.range(), embed.key(), embed.height()),
+            (4..9, 7, EmbedHeight::Measured)
+        );
         assert_eq!(embed.fixed_height(30.0).height(), EmbedHeight::Fixed(30.0));
     }
 

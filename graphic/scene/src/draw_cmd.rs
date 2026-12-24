@@ -10,42 +10,42 @@
 //! can snapshot each local command list into a transferable frame representation
 //! before handing work to a raster thread.
 
-mod morph;
-#[cfg(test)]
-mod morph_tests;
-mod render_order;
 mod clip_policy;
-mod command_equality;
-mod current_build_context;
 #[cfg(test)]
 mod clip_radius_tests;
 #[cfg(test)]
+mod clipped_out_tests;
+mod command_equality;
+#[cfg(test)]
 mod context_bounds_tests;
+mod current_build_context;
+mod escape_index;
+#[cfg(test)]
+mod image_resource_tests;
 #[cfg(test)]
 mod lookup_cache_tests;
+mod morph;
 #[cfg(test)]
-mod clipped_out_tests;
-#[cfg(test)]
-mod render_order_tests;
-#[cfg(test)]
-mod sync_damage_tests;
+mod morph_tests;
 #[cfg(test)]
 mod outermost_tests;
+mod render_order;
 #[cfg(test)]
-mod sync_churn_tests;
-#[cfg(test)]
-mod sync_pinned_tests;
-#[cfg(test)]
-mod sync_membership_tests;
-mod escape_index;
+mod render_order_tests;
 mod subtree_extent;
 #[cfg(test)]
 mod subtree_extent_tests;
+#[cfg(test)]
+mod sync_churn_tests;
+#[cfg(test)]
+mod sync_damage_tests;
+#[cfg(test)]
+mod sync_membership_tests;
+#[cfg(test)]
+mod sync_pinned_tests;
 mod world;
 #[cfg(test)]
 mod world_tests;
-#[cfg(test)]
-mod image_resource_tests;
 
 /// The custom-pipeline name of the coverage-mask marker.
 ///
@@ -89,8 +89,8 @@ use std::sync::Arc;
 
 use aimer_rubick::Shared;
 
-pub use crate::render_list::RichTextSegment;
 use crate::font::{FontFamily, FontStyle, TextLanguage};
+pub use crate::render_list::RichTextSegment;
 use crate::svg::{SvgNodeStyleOverride, SvgScene};
 use crate::text_pipeline::text_layout::TextHorizontalAlign;
 use crate::text_pipeline::{TextOverflowMode, TextShadowRequest};
@@ -124,13 +124,7 @@ pub struct ImageResource {
 impl ImageResource {
     /// Creates a retained RGBA8 resource when `rgba` exactly matches its size.
     #[inline]
-    pub fn rgba8(
-        texture_id: TextureId,
-        revision: u64,
-        width: u32,
-        height: u32,
-        rgba: Arc<[u8]>,
-    ) -> Option<Self> {
+    pub fn rgba8(texture_id: TextureId, revision: u64, width: u32, height: u32, rgba: Arc<[u8]>) -> Option<Self> {
         Self::rgba8_with_intrinsic_size(texture_id, revision, width, height, width, height, rgba)
     }
 
@@ -145,9 +139,7 @@ impl ImageResource {
         intrinsic_height: u32,
         rgba: Arc<[u8]>,
     ) -> Option<Self> {
-        let expected_len = u64::from(width)
-            .checked_mul(u64::from(height))?
-            .checked_mul(4)?;
+        let expected_len = u64::from(width).checked_mul(u64::from(height))?.checked_mul(4)?;
         (width > 0
             && height > 0
             && intrinsic_width > 0
@@ -552,9 +544,7 @@ impl ClipState {
             (Self::Empty, _) => Self::Empty,
             (state, None) => state,
             (Self::Unclipped, Some(clip)) => Self::Clipped(clip),
-            (Self::Clipped(parent), Some(clip)) => {
-                parent.intersection(clip).map_or(Self::Empty, Self::Clipped)
-            }
+            (Self::Clipped(parent), Some(clip)) => parent.intersection(clip).map_or(Self::Empty, Self::Clipped),
         }
     }
 
@@ -563,9 +553,7 @@ impl ClipState {
         match (self, other) {
             (Self::Empty, _) | (_, Self::Empty) => Self::Empty,
             (Self::Unclipped, state) | (state, Self::Unclipped) => state,
-            (Self::Clipped(left), Self::Clipped(right)) => {
-                left.intersection(right).map_or(Self::Empty, Self::Clipped)
-            }
+            (Self::Clipped(left), Self::Clipped(right)) => left.intersection(right).map_or(Self::Empty, Self::Clipped),
         }
     }
 
@@ -697,11 +685,7 @@ pub struct RenderNodeSpec {
 impl RenderNodeSpec {
     /// Creates a structure descriptor for an existing or new render node.
     #[inline]
-    pub const fn new(
-        existing_id: Option<RenderNodeId>,
-        parent_index: Option<usize>,
-        bounds: Rect,
-    ) -> Self {
+    pub const fn new(existing_id: Option<RenderNodeId>, parent_index: Option<usize>, bounds: Rect) -> Self {
         Self {
             existing_id,
             parent_index,
@@ -874,11 +858,7 @@ pub struct DrawCommandList {
 }
 
 impl DrawCommandList {
-    fn insert(
-        &mut self,
-        parent: Option<RenderNodeId>,
-        bounds: Rect,
-    ) -> Result<RenderNodeId, RenderTreeError> {
+    fn insert(&mut self, parent: Option<RenderNodeId>, bounds: Rect) -> Result<RenderNodeId, RenderTreeError> {
         if !bounds.is_valid() {
             return Err(RenderTreeError::InvalidBounds);
         }
@@ -895,11 +875,7 @@ impl DrawCommandList {
             None => None,
         };
 
-        let id = RenderNodeId(
-            self.next_id
-                .checked_add(1)
-                .expect("render node IDs exhausted"),
-        );
+        let id = RenderNodeId(self.next_id.checked_add(1).expect("render node IDs exhausted"));
         self.next_id = id.get();
         let index = self.nodes.len();
         self.indices.insert(id, index);
@@ -1103,15 +1079,8 @@ impl DrawCommandList {
         outermost
     }
 
-    fn damage_subtrees_around<R>(
-        &mut self,
-        tops: &[RenderNodeId],
-        apply: impl FnOnce(&mut Self) -> R,
-    ) -> R {
-        let before: Vec<Option<Rect>> = tops
-            .iter()
-            .map(|id| self.subtree_damage_bounds(*id))
-            .collect();
+    fn damage_subtrees_around<R>(&mut self, tops: &[RenderNodeId], apply: impl FnOnce(&mut Self) -> R) -> R {
+        let before: Vec<Option<Rect>> = tops.iter().map(|id| self.subtree_damage_bounds(*id)).collect();
         let result = apply(self);
         for (id, old_bounds) in tops.iter().zip(before) {
             let new_bounds = self.subtree_damage_bounds(*id);
@@ -1142,11 +1111,7 @@ impl RenderTree {
     }
 
     /// Adds a child after the parent's existing children.
-    pub fn add_child(
-        &self,
-        parent: RenderNodeId,
-        bounds: Rect,
-    ) -> Result<RenderNodeId, RenderTreeError> {
+    pub fn add_child(&self, parent: RenderNodeId, bounds: Rect) -> Result<RenderNodeId, RenderTreeError> {
         self.draw_cmd.borrow_mut().insert(Some(parent), bounds)
     }
 
@@ -1192,10 +1157,7 @@ impl RenderTree {
     /// affected subtrees; a bounds-only change damages the changed node's
     /// previous and next subtree footprints. IDs returned at each position
     /// line up with `nodes`.
-    pub fn sync_structure(
-        &self,
-        nodes: &[RenderNodeSpec],
-    ) -> Result<Vec<RenderNodeId>, RenderTreeError> {
+    pub fn sync_structure(&self, nodes: &[RenderNodeSpec]) -> Result<Vec<RenderNodeId>, RenderTreeError> {
         self.sync_structure_inner(nodes, None, None)
     }
 
@@ -1232,10 +1194,7 @@ impl RenderTree {
         if nodes.len() != clips.len()
             || nodes.len() != radii.len()
             || clips.iter().flatten().any(|clip| !clip.is_valid())
-            || radii
-                .iter()
-                .flatten()
-                .any(|radius| !radius.is_finite())
+            || radii.iter().flatten().any(|radius| !radius.is_finite())
         {
             return Err(RenderTreeError::InvalidBounds);
         }
@@ -1255,10 +1214,7 @@ impl RenderTree {
         if updates.iter().any(|update| {
             !update.bounds.is_valid()
                 || update.clip.is_some_and(|clip| !clip.is_valid())
-                || update
-                    .clip_radius
-                    .iter()
-                    .any(|radius| !radius.is_finite())
+                || update.clip_radius.iter().any(|radius| !radius.is_finite())
         }) {
             return Err(RenderTreeError::InvalidBounds);
         }
@@ -1272,10 +1228,7 @@ impl RenderTree {
                 return Err(RenderTreeError::UnknownNode(update.node));
             };
             let node = &tree.nodes[index];
-            if node.bounds != update.bounds
-                || node.clip != update.clip
-                || node.clip_radius != update.clip_radius
-            {
+            if node.bounds != update.bounds || node.clip != update.clip || node.clip_radius != update.clip_radius {
                 if own.is_empty() {
                     own.resize(tree.nodes.len(), false);
                 }
@@ -1332,7 +1285,10 @@ impl RenderTree {
             return self.sync_structure_listed(nodes, clip_updates, radius_updates);
         }
         let mut listed = nodes.to_vec();
-        listed.extend(kept.iter().map(|(id, bounds, ..)| RenderNodeSpec::new(Some(*id), None, *bounds)));
+        listed.extend(
+            kept.iter()
+                .map(|(id, bounds, ..)| RenderNodeSpec::new(Some(*id), None, *bounds)),
+        );
         let clips = clip_updates.map(|clips| {
             let mut all = clips.to_vec();
             all.extend(kept.iter().map(|(_, _, clip, _)| *clip));
@@ -1374,10 +1330,7 @@ impl RenderTree {
             if let Some(parent) = spec.parent_index
                 && parent >= index
             {
-                return Err(RenderTreeError::InvalidParentIndex {
-                    node: index,
-                    parent,
-                });
+                return Err(RenderTreeError::InvalidParentIndex { node: index, parent });
             }
 
             let id = if let Some(id) = spec.existing_id {
@@ -1429,9 +1382,8 @@ impl RenderTree {
             for (index, spec) in nodes.iter().enumerate() {
                 let id = ids[index];
                 let node = tree.node(id).ok_or(RenderTreeError::UnknownNode(id))?;
-                let clip_changed = clip_updates.is_some_and(|clips| {
-                    node.clip != clips[index] || node.clip_radius != radius_at(index)
-                });
+                let clip_changed =
+                    clip_updates.is_some_and(|clips| node.clip != clips[index] || node.clip_radius != radius_at(index));
                 let is_changed = node.bounds != spec.bounds || clip_changed;
                 let under_changed = spec.parent_index.is_some_and(|parent| covered[parent]);
                 covered[index] = under_changed || is_changed;
@@ -1468,9 +1420,7 @@ impl RenderTree {
             if let Some(old) = tree.node(id) {
                 if old.children != children[index]
                     || old.bounds != nodes[index].bounds
-                    || clip_updates.is_some_and(|clips| {
-                        old.clip != clips[index] || old.clip_radius != radius_at(index)
-                    })
+                    || clip_updates.is_some_and(|clips| old.clip != clips[index] || old.clip_radius != radius_at(index))
                 {
                     structural_damage_ids.insert(id);
                 }
@@ -1509,19 +1459,14 @@ impl RenderTree {
         // The nodes the list keeps are taken from where they are, by the positions found while it was
         // validated, and the ones it leaves out stay behind and are dropped. Hashing every node of the
         // tree into a map and out again was most of the cost of a window whose rows come and go.
-        let mut previous: Vec<Option<RenderNode>> = mem::take(&mut tree.nodes)
-            .into_iter()
-            .map(Some)
-            .collect();
+        let mut previous: Vec<Option<RenderNode>> = mem::take(&mut tree.nodes).into_iter().map(Some).collect();
         let mut synchronized = Vec::with_capacity(nodes.len());
         let mut clip_escape_count = 0;
         for (index, spec) in nodes.iter().enumerate() {
             let id = ids[index];
             let kept = positions[index].map(|position| {
                 // `seen` refused a list that named a node twice, so each position is taken once.
-                previous[position]
-                    .take()
-                    .expect("a node is listed once")
+                previous[position].take().expect("a node is listed once")
             });
             let mut node = kept.unwrap_or_else(|| RenderNode {
                 id,
@@ -1561,7 +1506,9 @@ impl RenderTree {
         tree.clip_escape_count = clip_escape_count;
         // The positions are all new, but the table that holds them is not: it is emptied and filled
         // again where it is, which keeps its memory.
-        let DrawCommandList { nodes: placed, indices, .. } = &mut *tree;
+        let DrawCommandList {
+            nodes: placed, indices, ..
+        } = &mut *tree;
         indices.clear();
         indices.reserve(placed.len());
         indices.extend(placed.iter().enumerate().map(|(index, node)| (node.id, index)));
@@ -1594,10 +1541,7 @@ impl RenderTree {
     }
 
     /// Returns the paint source currently selected for one element.
-    pub fn paint_source(
-        &self,
-        element: RenderNodeId,
-    ) -> Result<RenderPaintSource, RenderTreeError> {
+    pub fn paint_source(&self, element: RenderNodeId) -> Result<RenderPaintSource, RenderTreeError> {
         self.draw_cmd
             .borrow()
             .node(element)
@@ -1608,18 +1552,12 @@ impl RenderTree {
     /// Returns whether this element's local v2 draw list needs recording.
     pub fn needs_recording(&self, element: RenderNodeId) -> Result<bool, RenderTreeError> {
         let tree = self.draw_cmd.borrow();
-        let node = tree
-            .node(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?;
+        let node = tree.node(element).ok_or(RenderTreeError::UnknownNode(element))?;
         Ok(node.draw_list.borrow().needs_recording())
     }
 
     /// Changes the paint source for one retained node.
-    pub fn set_paint_source(
-        &self,
-        element: RenderNodeId,
-        source: RenderPaintSource,
-    ) -> Result<(), RenderTreeError> {
+    pub fn set_paint_source(&self, element: RenderNodeId, source: RenderPaintSource) -> Result<(), RenderTreeError> {
         let mut tree = self.draw_cmd.borrow_mut();
         let current_source = tree
             .node(element)
@@ -1652,17 +1590,12 @@ impl RenderTree {
             return Err(RenderTreeError::InvalidBounds);
         }
         let mut tree = self.draw_cmd.borrow_mut();
-        let current_bounds = tree
-            .node(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?
-            .bounds;
+        let current_bounds = tree.node(element).ok_or(RenderTreeError::UnknownNode(element))?.bounds;
         if current_bounds == bounds {
             return Ok(());
         }
         let old = tree.visible_subtree_bounds(element);
-        let node = tree
-            .node_mut(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?;
+        let node = tree.node_mut(element).ok_or(RenderTreeError::UnknownNode(element))?;
         node.assign_bounds(bounds);
         let new = tree.visible_subtree_bounds(element);
         if let Some(damage) = old.into_iter().chain(new).reduce(Rect::union) {
@@ -1677,11 +1610,7 @@ impl RenderTree {
     /// every node's local command list and revision untouched. The supplied
     /// matrix maps coordinates relative to this node's origin. It must be
     /// finite and produce finite subtree bounds.
-    pub fn set_transform(
-        &self,
-        element: RenderNodeId,
-        transform: Mat3,
-    ) -> Result<(), RenderTreeError> {
+    pub fn set_transform(&self, element: RenderNodeId, transform: Mat3) -> Result<(), RenderTreeError> {
         if !transform.is_finite() {
             return Err(RenderTreeError::InvalidTransform);
         }
@@ -1710,12 +1639,7 @@ impl RenderTree {
         Ok(())
     }
 
-    fn set_presentation(
-        &self,
-        element: RenderNodeId,
-        transform: Mat3,
-        opacity: f32,
-    ) -> Result<(), RenderTreeError> {
+    fn set_presentation(&self, element: RenderNodeId, transform: Mat3, opacity: f32) -> Result<(), RenderTreeError> {
         if !transform.is_finite() {
             return Err(RenderTreeError::InvalidTransform);
         }
@@ -1723,9 +1647,7 @@ impl RenderTree {
             return Err(RenderTreeError::InvalidOpacity);
         }
         let mut tree = self.draw_cmd.borrow_mut();
-        let node = tree
-            .node(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?;
+        let node = tree.node(element).ok_or(RenderTreeError::UnknownNode(element))?;
         if node.presentation_transform == transform && node.presentation_opacity == opacity {
             return Ok(());
         }
@@ -1759,11 +1681,7 @@ impl RenderTree {
     }
 
     /// Applies a local clip to the element and its descendants.
-    pub fn set_clip(
-        &self,
-        element: RenderNodeId,
-        clip: Option<Rect>,
-    ) -> Result<(), RenderTreeError> {
+    pub fn set_clip(&self, element: RenderNodeId, clip: Option<Rect>) -> Result<(), RenderTreeError> {
         if clip.is_some_and(|clip| !clip.is_valid()) {
             return Err(RenderTreeError::InvalidBounds);
         }
@@ -1779,9 +1697,7 @@ impl RenderTree {
             return Ok(());
         }
         let old_bounds = tree.visible_subtree_bounds(element);
-        let node = tree
-            .node_mut(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?;
+        let node = tree.node_mut(element).ok_or(RenderTreeError::UnknownNode(element))?;
         node.clip = clip;
         node.clip_radius = [0.0; 4];
         let new_bounds = tree.visible_subtree_bounds(element);
@@ -1807,23 +1723,17 @@ impl RenderTree {
         clip: Option<Rect>,
         radius: [f32; 4],
     ) -> Result<(), RenderTreeError> {
-        if clip.is_some_and(|clip| !clip.is_valid())
-            || radius.iter().any(|corner| !corner.is_finite())
-        {
+        if clip.is_some_and(|clip| !clip.is_valid()) || radius.iter().any(|corner| !corner.is_finite()) {
             return Err(RenderTreeError::InvalidBounds);
         }
         let radius = if clip.is_some() { radius } else { [0.0; 4] };
         let mut tree = self.draw_cmd.borrow_mut();
-        let node = tree
-            .node(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?;
+        let node = tree.node(element).ok_or(RenderTreeError::UnknownNode(element))?;
         if node.clip == clip && node.clip_radius == radius {
             return Ok(());
         }
         let old_bounds = tree.visible_subtree_bounds(element);
-        let node = tree
-            .node_mut(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?;
+        let node = tree.node_mut(element).ok_or(RenderTreeError::UnknownNode(element))?;
         node.clip = clip;
         node.clip_radius = radius;
         let new_bounds = tree.visible_subtree_bounds(element);
@@ -1838,26 +1748,17 @@ impl RenderTree {
     /// This is useful for moving a clipped viewport child: applying bounds
     /// before its compensating clip would otherwise damage the intermediate
     /// position as well as the old and new footprints.
-    pub fn set_geometry(
-        &self,
-        element: RenderNodeId,
-        bounds: Rect,
-        clip: Option<Rect>,
-    ) -> Result<(), RenderTreeError> {
+    pub fn set_geometry(&self, element: RenderNodeId, bounds: Rect, clip: Option<Rect>) -> Result<(), RenderTreeError> {
         if !bounds.is_valid() || clip.is_some_and(|clip| !clip.is_valid()) {
             return Err(RenderTreeError::InvalidBounds);
         }
         let mut tree = self.draw_cmd.borrow_mut();
-        let node = tree
-            .node(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?;
+        let node = tree.node(element).ok_or(RenderTreeError::UnknownNode(element))?;
         if node.bounds == bounds && node.clip == clip && node.clip_radius == [0.0; 4] {
             return Ok(());
         }
         let old_bounds = tree.visible_subtree_bounds(element);
-        let node = tree
-            .node_mut(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?;
+        let node = tree.node_mut(element).ok_or(RenderTreeError::UnknownNode(element))?;
         node.bounds = bounds;
         node.clip = clip;
         node.clip_radius = [0.0; 4];
@@ -1878,10 +1779,7 @@ impl RenderTree {
             return Err(RenderTreeError::InvalidOpacity);
         }
         let mut tree = self.draw_cmd.borrow_mut();
-        let current_opacity = tree
-            .node(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?
-            .opacity;
+        let current_opacity = tree.node(element).ok_or(RenderTreeError::UnknownNode(element))?.opacity;
         if current_opacity == opacity {
             return Ok(());
         }
@@ -1901,9 +1799,7 @@ impl RenderTree {
     #[doc(hidden)]
     pub fn presentation(&self, element: RenderNodeId) -> Result<(Mat3, f32), RenderTreeError> {
         let tree = self.draw_cmd.borrow();
-        let node = tree
-            .node(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?;
+        let node = tree.node(element).ok_or(RenderTreeError::UnknownNode(element))?;
         Ok((node.presentation_transform, node.presentation_opacity))
     }
 
@@ -1913,14 +1809,9 @@ impl RenderTree {
     /// A node that was never animated reports the identity transform and full
     /// opacity.
     #[doc(hidden)]
-    pub fn compositor_animation(
-        &self,
-        element: RenderNodeId,
-    ) -> Result<(Mat3, f32), RenderTreeError> {
+    pub fn compositor_animation(&self, element: RenderNodeId) -> Result<(Mat3, f32), RenderTreeError> {
         let tree = self.draw_cmd.borrow();
-        let node = tree
-            .node(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?;
+        let node = tree.node(element).ok_or(RenderTreeError::UnknownNode(element))?;
         Ok((node.transform, node.opacity))
     }
 
@@ -1945,18 +1836,14 @@ impl RenderTree {
         }
 
         let mut tree = self.draw_cmd.borrow_mut();
-        let node = tree
-            .node(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?;
+        let node = tree.node(element).ok_or(RenderTreeError::UnknownNode(element))?;
         if node.transform == transform && node.opacity == opacity && node.animation_clip == clip {
             return Ok(());
         }
 
         let old_bounds = tree.visible_subtree_bounds(element);
         let (old_transform, old_opacity, old_clip) = {
-            let node = tree
-                .node_mut(element)
-                .ok_or(RenderTreeError::UnknownNode(element))?;
+            let node = tree.node_mut(element).ok_or(RenderTreeError::UnknownNode(element))?;
             let previous = (node.transform, node.opacity, node.animation_clip);
             node.transform = transform;
             node.opacity = opacity;
@@ -1964,9 +1851,7 @@ impl RenderTree {
             previous
         };
         if tree.subtree_bounds(element).is_none() {
-            let node = tree
-                .node_mut(element)
-                .ok_or(RenderTreeError::UnknownNode(element))?;
+            let node = tree.node_mut(element).ok_or(RenderTreeError::UnknownNode(element))?;
             node.transform = old_transform;
             node.opacity = old_opacity;
             node.animation_clip = old_clip;
@@ -2038,9 +1923,7 @@ impl RenderTree {
     /// Returns the most recently committed local command revision.
     pub fn draw_list_revision(&self, element: RenderNodeId) -> Result<u64, RenderTreeError> {
         let tree = self.draw_cmd.borrow();
-        let node = tree
-            .node(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?;
+        let node = tree.node(element).ok_or(RenderTreeError::UnknownNode(element))?;
         let revision = node.draw_list.borrow().revision;
         Ok(revision)
     }
@@ -2101,9 +1984,7 @@ impl RenderTree {
     #[doc(hidden)]
     pub fn node_state(&self, element: RenderNodeId) -> Result<RenderNodeState, RenderTreeError> {
         let tree = self.draw_cmd.borrow();
-        let node = tree
-            .node(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?;
+        let node = tree.node(element).ok_or(RenderTreeError::UnknownNode(element))?;
         let list = node.draw_list.borrow();
         Ok(RenderNodeState {
             bounds: node.bounds,
@@ -2128,10 +2009,7 @@ impl RenderTree {
     /// It is the clip the element hands down, so it does not depend on the
     /// element's own bounds: children that overflow a parent are still
     /// covered. See [`LocalVisibleRegion`] for the three possible answers.
-    pub fn local_visible_region(
-        &self,
-        element: RenderNodeId,
-    ) -> Result<LocalVisibleRegion, RenderTreeError> {
+    pub fn local_visible_region(&self, element: RenderNodeId) -> Result<LocalVisibleRegion, RenderTreeError> {
         self.draw_cmd
             .borrow()
             .local_visible_region(element)
@@ -2149,9 +2027,7 @@ impl RenderTree {
     /// is off screen loses no paint.
     pub fn is_settled(&self, element: RenderNodeId) -> Result<bool, RenderTreeError> {
         let tree = self.draw_cmd.borrow();
-        let node = tree
-            .node(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?;
+        let node = tree.node(element).ok_or(RenderTreeError::UnknownNode(element))?;
         let list = node.draw_list.borrow();
         Ok(node.paint_source == RenderPaintSource::LocalV2 && !list.stale && !list.recording)
     }
@@ -2166,9 +2042,7 @@ impl RenderTree {
     /// an open recorder is left unsettled.
     pub fn mark_recording_attempted(&self, element: RenderNodeId) -> Result<(), RenderTreeError> {
         let tree = self.draw_cmd.borrow();
-        let node = tree
-            .node(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?;
+        let node = tree.node(element).ok_or(RenderTreeError::UnknownNode(element))?;
         let mut list = node.draw_list.borrow_mut();
         if !list.recording {
             list.stale = false;
@@ -2178,10 +2052,7 @@ impl RenderTree {
     }
 
     /// Returns an element's direct parent, or `None` when it is a root.
-    pub fn parent_of(
-        &self,
-        element: RenderNodeId,
-    ) -> Result<Option<RenderNodeId>, RenderTreeError> {
+    pub fn parent_of(&self, element: RenderNodeId) -> Result<Option<RenderNodeId>, RenderTreeError> {
         self.draw_cmd
             .borrow()
             .node(element)
@@ -2190,14 +2061,9 @@ impl RenderTree {
     }
 
     /// Shares an immutable snapshot of one element's local retained commands.
-    pub fn draw_list_snapshot(
-        &self,
-        element: RenderNodeId,
-    ) -> Result<DrawListSnapshot, RenderTreeError> {
+    pub fn draw_list_snapshot(&self, element: RenderNodeId) -> Result<DrawListSnapshot, RenderTreeError> {
         let tree = self.draw_cmd.borrow();
-        let node = tree
-            .node(element)
-            .ok_or(RenderTreeError::UnknownNode(element))?;
+        let node = tree.node(element).ok_or(RenderTreeError::UnknownNode(element))?;
         let draw_list = node.draw_list.borrow();
         Ok(DrawListSnapshot {
             revision: draw_list.revision,
@@ -2222,10 +2088,7 @@ impl RenderTree {
     /// update below an element after rebuilding, recording, and syncing the tree
     /// for the current frame. A legacy or unresolved node returns `false`.
     #[doc(hidden)]
-    pub fn subtree_uses_only_local_v2(
-        &self,
-        element: RenderNodeId,
-    ) -> Result<bool, RenderTreeError> {
+    pub fn subtree_uses_only_local_v2(&self, element: RenderNodeId) -> Result<bool, RenderTreeError> {
         let tree = self.draw_cmd.borrow();
         let Some(node) = tree.node(element) else {
             return Err(RenderTreeError::UnknownNode(element));
@@ -2282,44 +2145,42 @@ impl DrawListWriter {
                 draw_list.recording = false;
                 (draw_list.revision, false, false)
             } else {
-            draw_list.image_textures = commands
-                .iter()
-                .filter_map(|command| match command {
-                    DrawCommand::DrawImage { texture_id, .. } => Some(*texture_id),
-                    DrawCommand::DrawImageWithResource { resource, .. } => {
-                        Some(resource.texture_id())
+                draw_list.image_textures = commands
+                    .iter()
+                    .filter_map(|command| match command {
+                        DrawCommand::DrawImage { texture_id, .. } => Some(*texture_id),
+                        DrawCommand::DrawImageWithResource { resource, .. } => Some(resource.texture_id()),
+                        _ => None,
+                    })
+                    .collect();
+                draw_list.masks_descendants = matches!(
+                    commands.first(),
+                    Some(DrawCommand::DrawCustom { pipeline_name, .. })
+                        if pipeline_name.as_ref() == COVERAGE_MASK_PIPELINE_NAME
+                );
+                draw_list.fades_descendants = matches!(
+                    commands.first(),
+                    Some(DrawCommand::DrawCustom { pipeline_name, .. })
+                        if pipeline_name.as_ref() == FADE_MASK_PIPELINE_NAME
+                );
+                draw_list.morph = match commands.first() {
+                    Some(DrawCommand::DrawCustom { pipeline_name, data })
+                        if pipeline_name.as_ref() == MORPH_PIPELINE_NAME =>
+                    {
+                        MorphParams::decode(data)
                     }
                     _ => None,
-                })
-                .collect();
-            draw_list.masks_descendants = matches!(
-                commands.first(),
-                Some(DrawCommand::DrawCustom { pipeline_name, .. })
-                    if pipeline_name.as_ref() == COVERAGE_MASK_PIPELINE_NAME
-            );
-            draw_list.fades_descendants = matches!(
-                commands.first(),
-                Some(DrawCommand::DrawCustom { pipeline_name, .. })
-                    if pipeline_name.as_ref() == FADE_MASK_PIPELINE_NAME
-            );
-            draw_list.morph = match commands.first() {
-                Some(DrawCommand::DrawCustom { pipeline_name, data })
-                    if pipeline_name.as_ref() == MORPH_PIPELINE_NAME =>
-                {
-                    MorphParams::decode(data)
-                }
-                _ => None,
-            };
-            draw_list.commands = Arc::from(commands);
-            draw_list.revision = draw_list
-                .revision
-                .checked_add(1)
-                .expect("draw-list revisions exhausted");
-            draw_list.dirty = false;
-            draw_list.stale = false;
-            draw_list.refreshed = false;
-            draw_list.recording = false;
-            (draw_list.revision, true, had_morph || draw_list.morph.is_some())
+                };
+                draw_list.commands = Arc::from(commands);
+                draw_list.revision = draw_list
+                    .revision
+                    .checked_add(1)
+                    .expect("draw-list revisions exhausted");
+                draw_list.dirty = false;
+                draw_list.stale = false;
+                draw_list.refreshed = false;
+                draw_list.recording = false;
+                (draw_list.revision, true, had_morph || draw_list.morph.is_some())
             }
         };
         if changed {

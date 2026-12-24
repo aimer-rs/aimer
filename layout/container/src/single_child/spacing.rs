@@ -4,11 +4,9 @@ use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_macro::{EventElement, Rebuildable};
 use aimer_style::LayoutSpacing;
 use aimer_widget::base::BuildContext;
+use aimer_widget::{AnyElement, AnyWidget, Drawable, Element, LayoutElement, RequiredChild, VisitorElement, Widget};
 use aimer_widget::{ContentHash, ContentHasher, CreatedAt};
 use std::hash::Hash;
-use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, LayoutElement, RequiredChild, VisitorElement, Widget,
-};
 
 /// Adds transparent insets around one child.
 ///
@@ -257,24 +255,29 @@ fn translated_context<'a>(ctx: &BuildContext<'a>, spacing: ResolvedSpacing) -> B
         width: child_ctx.box_constraint.max_width,
         height: child_ctx.box_constraint.max_height,
     };
-    child_ctx.set_visible_rect(ctx
-        .visible_rect()
-        .map(|(x, y, width, height)| (x - spacing.left, y - spacing.top, width, height)));
+    child_ctx.set_visible_rect(
+        ctx.visible_rect()
+            .map(|(x, y, width, height)| (x - spacing.left, y - spacing.top, width, height)),
+    );
     child_ctx
 }
 
 #[inline]
 fn add_spacing_to_size(mut size: Size, spacing: LayoutSpacing) -> Size {
     let width = match (size.width, spacing.left, spacing.right) {
-        (aimer_attribute::Dimension::Px(value), aimer_attribute::Dimension::Px(left), aimer_attribute::Dimension::Px(right)) => {
-            aimer_attribute::Dimension::Px(value + left + right)
-        }
+        (
+            aimer_attribute::Dimension::Px(value),
+            aimer_attribute::Dimension::Px(left),
+            aimer_attribute::Dimension::Px(right),
+        ) => aimer_attribute::Dimension::Px(value + left + right),
         (value, _, _) => value,
     };
     let height = match (size.height, spacing.top, spacing.bottom) {
-        (aimer_attribute::Dimension::Px(value), aimer_attribute::Dimension::Px(top), aimer_attribute::Dimension::Px(bottom)) => {
-            aimer_attribute::Dimension::Px(value + top + bottom)
-        }
+        (
+            aimer_attribute::Dimension::Px(value),
+            aimer_attribute::Dimension::Px(top),
+            aimer_attribute::Dimension::Px(bottom),
+        ) => aimer_attribute::Dimension::Px(value + top + bottom),
         (value, _, _) => value,
     };
     size.width = width;
@@ -309,11 +312,7 @@ macro_rules! impl_spacing_element {
                     && size.height <= 1_000_000.0
             }
 
-            fn child_context<'a>(
-                &self,
-                ctx: &BuildContext<'a>,
-                child: &dyn Element,
-            ) -> Option<BuildContext<'a>> {
+            fn child_context<'a>(&self, ctx: &BuildContext<'a>, child: &dyn Element) -> Option<BuildContext<'a>> {
                 // A transparent wrapper (a stateful element) forwards the
                 // question with *itself* as the child; answering would offset
                 // this element by its own spacing a second time.
@@ -327,10 +326,7 @@ macro_rules! impl_spacing_element {
                 &self,
                 ctx: &BuildContext,
                 child: &dyn Element,
-            ) -> Option<(
-                aimer_cupid::draw_cmd::Rect,
-                Option<aimer_cupid::draw_cmd::Rect>,
-            )> {
+            ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
                 if !self.is_child(child) || !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
                     return None;
                 }
@@ -723,9 +719,7 @@ mod tests {
         let observation = Rc::new(Cell::new(Observation::default()));
         let draws = Rc::new(Cell::new(0));
         let ctx = context(f32::MAX, f32::MAX, 1.0);
-        let element = Padding::new()
-            .child(probe(&observation, &draws))
-            .to_element(&ctx);
+        let element = Padding::new().child(probe(&observation, &draws)).to_element(&ctx);
 
         assert_eq!(
             element.computed_size(&ctx),
@@ -781,14 +775,21 @@ mod tests {
 
     #[cfg(debug_assertions)]
     fn pairs(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
-        pairs.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect()
+        pairs
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect()
     }
 
     #[cfg(debug_assertions)]
     fn source(element: &aimer_widget::AnyElement) -> Option<String> {
         let mut properties = aimer_widget::InspectProperties::default();
         element.inspect(&mut properties);
-        properties.entries().iter().find(|(name, _)| name == "source").map(|(_, place)| place.clone())
+        properties
+            .entries()
+            .iter()
+            .find(|(name, _)| name == "source")
+            .map(|(_, place)| place.clone())
     }
 
     #[cfg(debug_assertions)]
@@ -798,11 +799,17 @@ mod tests {
         let place = |line: u32| Some(format!("{}:{line}", file!()));
 
         let (padding, line) = (Padding::new(), line!());
-        let element = padding.padding(LayoutSpacing::all(4)).child(crate::SizedBox::new()).to_element(&ctx);
+        let element = padding
+            .padding(LayoutSpacing::all(4))
+            .child(crate::SizedBox::new())
+            .to_element(&ctx);
         assert_eq!(source(&element), place(line));
 
         let (margin, line) = (Margin::new(), line!());
-        let element = margin.margin(LayoutSpacing::all(4)).child(crate::SizedBox::new()).to_element(&ctx);
+        let element = margin
+            .margin(LayoutSpacing::all(4))
+            .child(crate::SizedBox::new())
+            .to_element(&ctx);
         assert_eq!(source(&element), place(line));
     }
 

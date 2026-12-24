@@ -22,7 +22,11 @@ impl EditDelta {
     /// two snapshots by [`TextSnapshot::diff`].
     pub fn new(range: Range<usize>, removed: TextSnapshot, inserted: TextSnapshot) -> Self {
         debug_assert_eq!(removed.len(), range.len());
-        Self { range, removed, inserted }
+        Self {
+            range,
+            removed,
+            inserted,
+        }
     }
 
     /// The bytes the edit replaced, in the text before it.
@@ -86,7 +90,10 @@ impl TextBuffer {
 
     /// A buffer holding `text`, copied once.
     pub fn from_text(text: &str) -> Self {
-        Self { text: TextSnapshot::from_text(text), ..Self::default() }
+        Self {
+            text: TextSnapshot::from_text(text),
+            ..Self::default()
+        }
     }
 
     /// The text now, as a snapshot that stays as it is.
@@ -167,7 +174,11 @@ impl TextBuffer {
         let removed = self.text.slice_snapshot(range.clone());
         replace_text(&mut self.text.rope, range.clone(), text);
         self.version += 1;
-        EditDelta { range: range.clone(), removed, inserted: self.text.slice_snapshot(range.start..range.start + text.len()) }
+        EditDelta {
+            range: range.clone(),
+            removed,
+            inserted: self.text.slice_snapshot(range.start..range.start + text.len()),
+        }
     }
 
     /// The same, for text that is already chunks: undoing a paste of megabytes shares them.
@@ -178,7 +189,11 @@ impl TextBuffer {
         let removed = self.text.slice_snapshot(range.clone());
         splice_snapshot(&mut self.text, range.clone(), with);
         self.version += 1;
-        EditDelta { range: range.clone(), removed, inserted: self.text.slice_snapshot(range.start..range.start + with.len()) }
+        EditDelta {
+            range: range.clone(),
+            removed,
+            inserted: self.text.slice_snapshot(range.start..range.start + with.len()),
+        }
     }
 }
 
@@ -186,15 +201,30 @@ impl TextBuffer {
 /// together with the text and cut again, and the rest are left as they are.
 pub(crate) fn replace_text(rope: &mut SumTree<Chunk>, range: Range<usize>, text: &str) {
     let len = rope.summary().bytes;
-    assert!(range.start <= range.end && range.end <= len, "{range:?} is not in 0..{len}");
+    assert!(
+        range.start <= range.end && range.end <= len,
+        "{range:?} is not in 0..{len}"
+    );
     if rope.is_empty() {
         *rope = chunks_of(text).into_iter().collect();
         return;
     }
     // The chunks the range touches: the one holding its start (the last chunk, when it starts at
     // the end) through the one holding its end.
-    let first = rope.seek(&ByteAndLines { bytes: range.start, lines: 0 }, Bias::Right);
-    let last = rope.seek(&ByteAndLines { bytes: range.end, lines: 0 }, Bias::Left);
+    let first = rope.seek(
+        &ByteAndLines {
+            bytes: range.start,
+            lines: 0,
+        },
+        Bias::Right,
+    );
+    let last = rope.seek(
+        &ByteAndLines {
+            bytes: range.end,
+            lines: 0,
+        },
+        Bias::Left,
+    );
     // An empty range at the join of two chunks, or at the end, holds its start in the chunk that
     // ends there, which is where the text is put.
     let first = if first.index > last.index { last.clone() } else { first };

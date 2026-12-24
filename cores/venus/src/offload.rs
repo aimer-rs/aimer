@@ -219,9 +219,7 @@ impl JobQueue {
                 Err(TryLockError::Poisoned(_)) => break,
             }
         }
-        self.state
-            .lock()
-            .expect("the offload job queue must not be poisoned")
+        self.state.lock().expect("the offload job queue must not be poisoned")
     }
 
     /// Queues `job`, waking a worker only if one is asleep.
@@ -289,10 +287,7 @@ impl JobQueue {
     /// queue closed with nothing left). Because the watcher is not counted as
     /// idle while it waits, a push cannot hand it a job; the interval is its
     /// only trigger.
-    fn watch<'a>(
-        &'a self,
-        mut state: MutexGuard<'a, QueueState>,
-    ) -> MutexGuard<'a, QueueState> {
+    fn watch<'a>(&'a self, mut state: MutexGuard<'a, QueueState>) -> MutexGuard<'a, QueueState> {
         let mut seen = state.progress;
         loop {
             state = self
@@ -369,9 +364,7 @@ impl OffloadPool {
     /// Capped at four: offloaded work in a GUI is bursty, and threads parked on
     /// an empty queue are pure footprint.
     pub fn with_default_threads() -> Self {
-        let available = thread::available_parallelism()
-            .map(|count| count.get())
-            .unwrap_or(2);
+        let available = thread::available_parallelism().map(|count| count.get()).unwrap_or(2);
         Self::new(available.saturating_sub(1).clamp(1, 4))
     }
 
@@ -442,11 +435,11 @@ fn worker(queue: &JobQueue) {
 
 #[cfg(test)]
 mod tests {
+    use aimer_time::{Duration, Instant};
     use std::cell::Cell;
     use std::rc::Rc;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::mpsc;
-    use aimer_time::{Duration, Instant};
 
     use super::*;
     use crate::Venus;

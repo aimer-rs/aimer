@@ -38,11 +38,7 @@ impl InheritedScope {
 
     /// Runs `callback` with the captured states in place over `ctx`'s own, and
     /// puts `ctx` back as it was afterwards.
-    pub fn with<'a, R>(
-        &self,
-        ctx: &BuildContext<'a>,
-        callback: impl FnOnce(&BuildContext<'a>) -> R,
-    ) -> R {
+    pub fn with<'a, R>(&self, ctx: &BuildContext<'a>, callback: impl FnOnce(&BuildContext<'a>) -> R) -> R {
         super::note_inherited_publication();
         let mut previous = Vec::with_capacity(self.states.iter().len());
         {

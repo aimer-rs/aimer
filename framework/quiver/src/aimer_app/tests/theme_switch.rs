@@ -9,7 +9,7 @@ use super::*;
 use std::cell::RefCell;
 use std::time::Duration;
 
-use aimer_animation::{curves, ImplicitAnimatedBuilder};
+use aimer_animation::{ImplicitAnimatedBuilder, curves};
 use aimer_rubick::RcProjectExt;
 use aimer_style::{AnimatedTheme, Theme, ThemeData, ThemeMode};
 use aimer_widget::{StateUpdater, StatelessElement};
@@ -90,7 +90,6 @@ impl State<Root> for RootState {
         }
     }
 
-
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         *this.updater.borrow_mut() = Some(this.updater());
         let seen = this.seen.clone();
@@ -154,8 +153,7 @@ fn sidebar_content(seen: Seen, background: Color) -> impl Widget {
                         .min_width(200.0)
                         .max_width(500.0)
                         .direction(aimer_container::Direction::RIGHT)
-                        .child(
-                            Column::new().children(vec![
+                        .child(Column::new().children(vec![
                                 Column::new()
                                     .children((0..PLAIN).map(probe).collect::<Vec<_>>())
                                     .boxed(),
@@ -187,8 +185,7 @@ fn sidebar_content(seen: Seen, background: Color) -> impl Widget {
                                         ),
                                     )
                                     .boxed(),
-                            ]),
-                        )
+                            ]))
                         .boxed()
                 },
             ))
@@ -226,9 +223,7 @@ fn run_for<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, millis: u64) {
 
 #[test]
 fn a_theme_change_reaches_every_widget_that_reads_the_theme() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, seen, updater) = start();
     let light = ThemeData::light().on_surface_color;
     let dark = ThemeData::dark().on_surface_color;
@@ -252,17 +247,12 @@ fn a_theme_change_reaches_every_widget_that_reads_the_theme() {
         "no row of the list was built, so there is nothing to follow the theme"
     );
     let stale = built_with_another_color(&seen, dark);
-    assert!(
-        stale.is_empty(),
-        "these widgets kept the old theme's color: {stale:?}"
-    );
+    assert!(stale.is_empty(), "these widgets kept the old theme's color: {stale:?}");
 }
 
 #[test]
 fn a_theme_change_settles_and_the_window_goes_idle() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, _seen, updater) = start();
 
     updater
@@ -280,11 +270,7 @@ fn a_theme_change_settles_and_the_window_goes_idle() {
 
 /// The fill colors the probes' render nodes actually hold.
 fn painted_probe_colors<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<String> {
-    fn walk<W: Widget + 'static>(
-        app: &HeadlessAimerApp<W>,
-        element: &dyn Element,
-        out: &mut Vec<String>,
-    ) {
+    fn walk<W: Widget + 'static>(app: &HeadlessAimerApp<W>, element: &dyn Element, out: &mut Vec<String>) {
         if let Some(node) = app.app.render_node_for_element(element.id())
             && let Ok(snapshot) = app.app.render_tree().draw_list_snapshot(node)
         {
@@ -301,19 +287,13 @@ fn painted_probe_colors<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<S
         element.visit_children(&mut |child| walk(app, child, out));
     }
     let mut out = Vec::new();
-    walk(
-        app,
-        app.app.widget_root.as_ref().unwrap().as_ref(),
-        &mut out,
-    );
+    walk(app, app.app.widget_root.as_ref().unwrap().as_ref(), &mut out);
     out
 }
 
 #[test]
 fn a_theme_change_repaints_every_widget_that_reads_the_theme() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, _seen, updater) = start();
     let light: aimer_cupid::utilities::Color = ThemeData::light().on_surface_color.into();
     let dark: aimer_cupid::utilities::Color = ThemeData::dark().on_surface_color.into();
@@ -342,9 +322,7 @@ fn a_theme_change_repaints_every_widget_that_reads_the_theme() {
 
 #[test]
 fn a_theme_change_does_not_search_the_whole_tree_for_every_widget_it_touches() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, _seen, updater) = start();
     let before = aimer_widget::structural_search_count();
 
@@ -392,7 +370,6 @@ impl State<StatefulSidebar> for StatefulSidebarState {
         }
     }
 
-
     fn adopt_config_from(&mut self, _new: Self) {}
 
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
@@ -418,16 +395,14 @@ impl State<StatefulSidebar> for StatefulSidebarState {
                 let stroke = 1.0 + 2.0 * *delta;
                 aimer_container::Container::new()
                     .box_decoration(
-                        aimer_style::BoxDecoration::new()
-                            .background_color(background)
-                            .outline(
-                                aimer_style::BoxOutline::new().right(
-                                    aimer_style::BorderSlice::new()
-                                        .color(Color::Rgb(255, 99, 71))
-                                        .style(aimer_style::BorderStyle::Solid)
-                                        .stroke(stroke),
-                                ),
+                        aimer_style::BoxDecoration::new().background_color(background).outline(
+                            aimer_style::BoxOutline::new().right(
+                                aimer_style::BorderSlice::new()
+                                    .color(Color::Rgb(255, 99, 71))
+                                    .style(aimer_style::BorderStyle::Solid)
+                                    .stroke(stroke),
                             ),
+                        ),
                     )
                     .child(
                         aimer_container::Resizable::new()
@@ -441,8 +416,7 @@ impl State<StatefulSidebar> for StatefulSidebarState {
                                     state.resizable = zone != aimer_container::Direction::NONE;
                                 });
                             })
-                            .child(
-                                Column::new().children(vec![
+                            .child(Column::new().children(vec![
                                     Column::new()
                                         .children((0..PLAIN).map(probe).collect::<Vec<_>>())
                                         .boxed(),
@@ -473,8 +447,7 @@ impl State<StatefulSidebar> for StatefulSidebarState {
                                             ),
                                         )
                                         .boxed(),
-                                ]),
-                            ),
+                                ])),
                     )
             },
         )
@@ -512,7 +485,6 @@ impl State<Shell> for ShellState {
         }
     }
 
-
     fn adopt_config_from(&mut self, _new: Self) {}
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
@@ -521,8 +493,7 @@ impl State<Shell> for ShellState {
             .mode(this.mode)
             .duration(Duration::from_millis(120))
             .curve(curves::EASE_IN_OUT)
-            .child(
-                Row::new().children(vec![
+            .child(Row::new().children(vec![
                     StatefulSidebar {
                         seen: this.seen.clone(),
                         zone_log: this.zone_log.clone(),
@@ -547,8 +518,7 @@ impl State<Shell> for ShellState {
                             ),
                         )
                         .boxed(),
-                ]),
-            )
+                ]))
     }
 }
 
@@ -562,9 +532,7 @@ impl Widget for Shell {
 
 #[test]
 fn a_stateful_sidebar_that_rebuilt_for_its_resize_edge_still_follows_the_theme() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let seen: Seen = Rc::new(RefCell::new(vec![None; PLAIN + INSIDE]));
     let updater = Rc::new(RefCell::new(None));
     let mut app = AimerApp::start_headless_with(
@@ -601,16 +569,10 @@ fn a_stateful_sidebar_that_rebuilt_for_its_resize_edge_still_follows_the_theme()
         "no row of the list was built, so there is nothing to follow the theme"
     );
     let stale = built_with_another_color(&seen, dark);
-    assert!(
-        stale.is_empty(),
-        "these widgets kept the old theme's color: {stale:?}"
-    );
+    assert!(stale.is_empty(), "these widgets kept the old theme's color: {stale:?}");
 }
 
-fn shell_with_log() -> (
-    HeadlessAimerApp<impl Widget + 'static>,
-    Rc<RefCell<Vec<bool>>>,
-) {
+fn shell_with_log() -> (HeadlessAimerApp<impl Widget + 'static>, Rc<RefCell<Vec<bool>>>) {
     let seen: Seen = Rc::new(RefCell::new(vec![None; PLAIN + INSIDE]));
     let zone_log = Rc::new(RefCell::new(Vec::new()));
     let mut app = AimerApp::start_headless_with(
@@ -642,9 +604,7 @@ fn glide<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, x: f64) {
 
 #[test]
 fn the_sidebar_edge_reports_a_zone_in_both_halves_of_its_band_and_clears_when_left() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     // Pointer arrives from the content side, crosses the edge and returns.
     for rest_at in [250.0 + 4.0, 250.0 - 4.0, 250.0 + 5.0, 250.0 - 9.0] {
         let (mut app, log) = shell_with_log();
@@ -674,9 +634,7 @@ fn the_sidebar_edge_reports_a_zone_in_both_halves_of_its_band_and_clears_when_le
 
 #[test]
 fn a_sidebar_that_animates_for_its_zone_is_told_when_the_pointer_leaves_during_the_animation() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     // The pointer reaches the resize edge, which starts the sidebar's animation,
     // and leaves for the content pane while that animation is still running.
     for (wait_ms, target_x) in [(8, 400.0), (24, 400.0), (50, 300.0), (8, 270.0)] {

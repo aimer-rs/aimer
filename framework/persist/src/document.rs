@@ -5,8 +5,7 @@ use std::marker::PhantomData;
 use std::rc::Rc;
 
 use aimer_storage::{
-    Storage, StorageBatch, StorageError, StorageMigration, StorageOperation, StorageResult,
-    migrate_bytes,
+    Storage, StorageBatch, StorageError, StorageMigration, StorageOperation, StorageResult, migrate_bytes,
 };
 
 use crate::error::{PersistError, PersistFuture};
@@ -134,8 +133,7 @@ impl<T: StorageValue> Document<T> {
         to: u32,
         migrate: impl Fn(&[u8]) -> Result<Vec<u8>, DecodeError> + 'static,
     ) -> Self {
-        self.migrations
-            .push(Rc::new(FnMigration { from, to, migrate }));
+        self.migrations.push(Rc::new(FnMigration { from, to, migrate }));
         self
     }
 
@@ -169,9 +167,7 @@ impl<T: StorageValue> Document<T> {
             let Some(bytes) = read.await? else {
                 return Ok(None);
             };
-            let (header, payload) = bytes
-                .split_first_chunk::<4>()
-                .ok_or(DecodeError::UnexpectedEnd)?;
+            let (header, payload) = bytes.split_first_chunk::<4>().ok_or(DecodeError::UnexpectedEnd)?;
             let found = u32::from_le_bytes(*header);
             if found > current {
                 return Err(PersistError::NewerVersion {
@@ -193,9 +189,7 @@ impl<T: StorageValue> Document<T> {
     /// The value is encoded when this is called, so changing it afterwards does
     /// not change what is saved.
     pub fn save(&self, value: &T) -> PersistFuture<()> {
-        let write = self
-            .storage
-            .write(&self.namespace, &self.key, &self.encode(value));
+        let write = self.storage.write(&self.namespace, &self.key, &self.encode(value));
         Box::pin(async move { Ok(write.await?) })
     }
 

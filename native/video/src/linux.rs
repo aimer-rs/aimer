@@ -69,7 +69,10 @@ pub(crate) fn open_with(source: &VideoSource, programs: Programs) -> Result<Box<
     std::thread::Builder::new()
         .name("aimer-video-probe".into())
         .spawn(move || {
-            let info = probe(&worker.lock().unwrap_or_else(PoisonError::into_inner).programs.clone(), &input);
+            let info = probe(
+                &worker.lock().unwrap_or_else(PoisonError::into_inner).programs.clone(),
+                &input,
+            );
             worker
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
@@ -341,7 +344,10 @@ impl PlatformVideo for LinuxVideo {
         state.playing
             && !state.ended
             && state.info.is_some()
-            && state.session.as_ref().is_some_and(|session| session.queued() == 0 && !session.drained())
+            && state
+                .session
+                .as_ref()
+                .is_some_and(|session| session.queued() == 0 && !session.drained())
     }
 
     fn error(&self) -> Option<VideoError> {

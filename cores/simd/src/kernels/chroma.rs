@@ -77,10 +77,7 @@ const BLOCK_PIXELS: usize = 1 << 20;
 /// assert_eq!(sums.red / sums.weight, 200);
 /// ```
 pub fn chroma_sums_rgba8(pixels: &[u8], filter: ChromaFilter) -> ChromaSums {
-    assert!(
-        pixels.len().is_multiple_of(4),
-        "RGBA8 pixels are four bytes each"
-    );
+    assert!(pixels.len().is_multiple_of(4), "RGBA8 pixels are four bytes each");
 
     #[cfg(all(
         not(feature = "force-scalar"),
@@ -130,11 +127,7 @@ fn scalar(pixels: &[u8], filter: ChromaFilter) -> ChromaSums {
 
 /// `pixels` is a whole number of sixteen-byte vectors, no more than
 /// `BLOCK_PIXELS` pixels.
-#[cfg(all(
-    not(feature = "force-scalar"),
-    target_endian = "little",
-    target_arch = "aarch64"
-))]
+#[cfg(all(not(feature = "force-scalar"), target_endian = "little", target_arch = "aarch64"))]
 fn vector(pixels: &[u8], filter: ChromaFilter) -> ChromaSums {
     use core::arch::aarch64::*;
 
@@ -198,11 +191,7 @@ fn vector(pixels: &[u8], filter: ChromaFilter) -> ChromaSums {
 
 /// `pixels` is a whole number of sixteen-byte vectors, no more than
 /// `BLOCK_PIXELS` pixels.
-#[cfg(all(
-    not(feature = "force-scalar"),
-    target_endian = "little",
-    target_arch = "x86_64"
-))]
+#[cfg(all(not(feature = "force-scalar"), target_endian = "little", target_arch = "x86_64"))]
 fn vector(pixels: &[u8], filter: ChromaFilter) -> ChromaSums {
     use core::arch::x86_64::*;
 
@@ -256,10 +245,7 @@ fn vector(pixels: &[u8], filter: ChromaFilter) -> ChromaSums {
             );
 
             let is_visible = _mm_cmpgt_epi32(alpha, alpha_floor);
-            let in_range = _mm_andnot_si128(
-                _mm_cmpgt_epi32(luma, luma_ceiling),
-                _mm_cmpgt_epi32(luma, luma_floor),
-            );
+            let in_range = _mm_andnot_si128(_mm_cmpgt_epi32(luma, luma_ceiling), _mm_cmpgt_epi32(luma, luma_floor));
             let is_colorful = _mm_and_si128(
                 _mm_and_si128(is_visible, _mm_cmpgt_epi32(chroma, chroma_floor)),
                 in_range,
@@ -298,11 +284,7 @@ fn vector(pixels: &[u8], filter: ChromaFilter) -> ChromaSums {
 }
 
 /// Each 32-bit lane squared, for lanes no larger than 255.
-#[cfg(all(
-    not(feature = "force-scalar"),
-    target_endian = "little",
-    target_arch = "x86_64"
-))]
+#[cfg(all(not(feature = "force-scalar"), target_endian = "little", target_arch = "x86_64"))]
 #[inline(always)]
 fn squared(lanes: core::arch::x86_64::__m128i) -> core::arch::x86_64::__m128i {
     // SAFETY: SSE2 is baseline on x86_64. The upper half of each lane is zero,
@@ -363,14 +345,26 @@ mod tests {
         };
         assert_eq!(chroma_sums_rgba8(&pixel, exact).colorful, 4);
         for outside in [
-            ChromaFilter { min_chroma: 27, ..exact },
-            ChromaFilter { min_luma: 299 * 26 + 1, ..exact },
-            ChromaFilter { max_luma: 299 * 26 - 1, ..exact },
+            ChromaFilter {
+                min_chroma: 27,
+                ..exact
+            },
+            ChromaFilter {
+                min_luma: 299 * 26 + 1,
+                ..exact
+            },
+            ChromaFilter {
+                max_luma: 299 * 26 - 1,
+                ..exact
+            },
         ] {
             let sums = chroma_sums_rgba8(&pixel, outside);
             assert_eq!((sums.visible, sums.colorful), (4, 0), "{outside:?}");
         }
-        let hidden = ChromaFilter { min_alpha: 129, ..exact };
+        let hidden = ChromaFilter {
+            min_alpha: 129,
+            ..exact
+        };
         assert_eq!(chroma_sums_rgba8(&pixel, hidden), ChromaSums::default());
     }
 

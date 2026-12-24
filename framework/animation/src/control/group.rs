@@ -54,14 +54,8 @@ impl ParallelAnimation {
     /// - `Reverse` if any is still animating in reverse
     /// - `Dismissed` if all are dismissed
     pub fn aggregate_status(&self) -> AnimationStatus {
-        let has_forward = self
-            .controllers
-            .iter()
-            .any(|c| c.status() == AnimationStatus::Forward);
-        let has_reverse = self
-            .controllers
-            .iter()
-            .any(|c| c.status() == AnimationStatus::Reverse);
+        let has_forward = self.controllers.iter().any(|c| c.status() == AnimationStatus::Forward);
+        let has_reverse = self.controllers.iter().any(|c| c.status() == AnimationStatus::Reverse);
         let all_completed = self
             .controllers
             .iter()
@@ -128,8 +122,7 @@ impl SequentialAnimation {
 
     /// Returns `true` if the sequence is still running.
     pub fn is_animating(&self) -> bool {
-        self.current_index < self.controllers.len()
-            && self.controllers[self.current_index].is_animating()
+        self.current_index < self.controllers.len() && self.controllers[self.current_index].is_animating()
     }
 
     /// Returns the current controller's value (0.0 if no controllers).
@@ -250,8 +243,8 @@ impl StaggeredAnimation {
 
 #[cfg(test)]
 mod tests {
-    use std::hint::black_box;
     use aimer_time::Instant;
+    use std::hint::black_box;
 
     use super::*;
     use crate::primitives::curve::curves;
@@ -358,9 +351,7 @@ mod tests {
                     .collect(),
             );
             parallel.forward();
-            profile_collection_ticks(&format!("parallel {count} controllers"), |now| {
-                parallel.tick(now)
-            });
+            profile_collection_ticks(&format!("parallel {count} controllers"), |now| parallel.tick(now));
 
             let mut staggered = StaggeredAnimation::new(
                 (0..count)
@@ -369,9 +360,7 @@ mod tests {
                 Duration::from_millis(1),
             );
             staggered.forward();
-            profile_collection_ticks(&format!("staggered {count} controllers"), |now| {
-                staggered.tick(now)
-            });
+            profile_collection_ticks(&format!("staggered {count} controllers"), |now| staggered.tick(now));
         }
     }
 }

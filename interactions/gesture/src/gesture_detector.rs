@@ -18,18 +18,18 @@ use aimer_utils::AnimInstant;
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::{BuildContext, WindowHandle};
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, EventTreeRole,
-    LayoutElement, PointerKey, Rebuildable, RequiredChild, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, EventTreeRole, LayoutElement, PointerKey,
+    Rebuildable, RequiredChild, VisitorElement, Widget,
 };
 
-use aimer_utils::callback::VoidCallback;
 use crate::handlers::GestureHandlers;
 use crate::recognize::{poll, recognize_claiming};
 use crate::state::GestureState;
 use crate::{
-    DragCallback, DragUpdateCallback, GestureMask, GestureStreamCallback, PanCallback,
-    ScaleCallback, ScrollCallback, SmartZoomCallback, SwipeCallback,
+    DragCallback, DragUpdateCallback, GestureMask, GestureStreamCallback, PanCallback, ScaleCallback, ScrollCallback,
+    SmartZoomCallback, SwipeCallback,
 };
+use aimer_utils::callback::VoidCallback;
 
 /// Controls whether a [`GestureDetector`] also exposes its child to event
 /// traversal.
@@ -236,8 +236,7 @@ impl<W> GestureDetector<W> {
     /// [`Widget::to_element`], which happens after the builder is finished.
     #[inline]
     fn handlers_mut(&mut self) -> &mut GestureHandlers {
-        Rc::get_mut(&mut self.handlers)
-            .expect("gesture handlers are uniquely owned while the detector is being built")
+        Rc::get_mut(&mut self.handlers).expect("gesture handlers are uniquely owned while the detector is being built")
     }
 
     /// Supplies the terminal child and returns a statically typed detector.
@@ -411,9 +410,7 @@ fn platform_gesture(event: &ElementEvent) -> Option<(PointerEvent, GestureMask)>
             },
             GestureMask::PAN,
         )),
-        ElementEvent::SmartZoom { pos } => {
-            Some((PointerEvent::SmartZoom { pos: *pos }, GestureMask::SMART_ZOOM))
-        }
+        ElementEvent::SmartZoom { pos } => Some((PointerEvent::SmartZoom { pos: *pos }, GestureMask::SMART_ZOOM)),
         _ => None,
     }
 }
@@ -446,12 +443,8 @@ fn should_accept_pointer_event(
 /// keeps receiving events even after it leaves the detector's bounds.
 fn pointer_capture_effect(result: EventResult, event: &ElementEvent) -> EventResult {
     match event {
-        ElementEvent::PointerDown(pointer) => {
-            result.with_pointer_capture(PointerKey::new(pointer.source, pointer.id))
-        }
-        ElementEvent::PointerUp(pointer) => {
-            result.with_pointer_release(PointerKey::new(pointer.source, pointer.id))
-        }
+        ElementEvent::PointerDown(pointer) => result.with_pointer_capture(PointerKey::new(pointer.source, pointer.id)),
+        ElementEvent::PointerUp(pointer) => result.with_pointer_release(PointerKey::new(pointer.source, pointer.id)),
         _ => result,
     }
 }
@@ -465,7 +458,6 @@ impl<E: Element> VisitorElement for RawGestureDetector<E> {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(&self.child);
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         if self.behavior == GestureDetectorBehavior::PassThrough {
@@ -532,12 +524,7 @@ impl<E: Element> EventElement for RawGestureDetector<E> {
             return EventResult::ignored();
         };
 
-        if !should_accept_pointer_event(
-            &self.cached_bounds,
-            &self.state.borrow(),
-            event,
-            pointer.pos,
-        ) {
+        if !should_accept_pointer_event(&self.cached_bounds, &self.state.borrow(), event, pointer.pos) {
             return EventResult::ignored();
         }
 
@@ -560,10 +547,7 @@ impl<E: Element> EventElement for RawGestureDetector<E> {
         // hover. Claiming it — and scheduling a frame for it — used to render
         // the whole window at input rate whenever the cursor merely crossed a
         // detector, so it falls through untouched instead.
-        if output.is_empty()
-            && matches!(event, ElementEvent::PointerMove(_))
-            && !self.state.borrow().is_engaged()
-        {
+        if output.is_empty() && matches!(event, ElementEvent::PointerMove(_)) && !self.state.borrow().is_engaged() {
             return EventResult::ignored();
         }
 
@@ -578,7 +562,9 @@ impl<E: Element> EventElement for RawGestureDetector<E> {
         // scroll view stand down whenever the first sample past the press already
         // travelled beyond the tap slop, which is every fast flick.
         if self.handlers.owns_drag()
-            && output.iter().any(|gesture| matches!(gesture, crate::GestureEvent::DragStart { .. }))
+            && output
+                .iter()
+                .any(|gesture| matches!(gesture, crate::GestureEvent::DragStart { .. }))
         {
             aimer_widget::claim_pointer(aimer_widget::PointerKey::new(pointer.source, pointer.id));
         }
@@ -614,7 +600,6 @@ impl<E: Element> LayoutElement for RawGestureDetector<E> {
     fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> {
         self.cached_bounds.hit_pos_start_end()
     }
-
 }
 
 impl<E: Element> Drawable for RawGestureDetector<E> {
@@ -627,7 +612,8 @@ impl<E: Element> Drawable for RawGestureDetector<E> {
 
     fn update(&self, ctx: &BuildContext<'_>) {
         let child_size = self.child.computed_size(ctx);
-        self.cached_bounds.measure(&ctx.canvas, child_size.width, child_size.height);
+        self.cached_bounds
+            .measure(&ctx.canvas, child_size.width, child_size.height);
         self.poll_held_gestures();
         self.child.update(ctx);
     }
@@ -659,15 +645,14 @@ impl<E: Element> Drawable for RawGestureDetector<E> {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.cached_bounds.disagreement("GestureDetector")
     }
 
     fn sync_paint_geometry(&self, ctx: &BuildContext<'_>) {
         let child_size = self.child.computed_size(ctx);
-        self.cached_bounds.measure(&ctx.canvas, child_size.width, child_size.height);
+        self.cached_bounds
+            .measure(&ctx.canvas, child_size.width, child_size.height);
         self.child.forward_paint_geometry(ctx);
     }
 }
@@ -692,19 +677,14 @@ impl<E: Element + 'static> Rebuildable for RawGestureDetector<E> {
     /// drops immediately afterwards, leaving exactly one element tracking the
     /// gesture.
     fn adopt_runtime_state_from(&self, old: &dyn Element) {
-        let Some(old) = old
-            .option_any()
-            .and_then(|value| value.downcast_ref::<Self>())
-        else {
+        let Some(old) = old.option_any().and_then(|value| value.downcast_ref::<Self>()) else {
             return;
         };
 
         // The state-carry walk can revisit a detector after an ancestor has
         // already moved its press into this replacement. Do not replace a live
         // recognizer with the now-drained default state from that second visit.
-        if *old.state.borrow() == GestureState::default()
-            && *self.state.borrow() != GestureState::default()
-        {
+        if *old.state.borrow() == GestureState::default() && *self.state.borrow() != GestureState::default() {
             return;
         }
 
@@ -818,7 +798,10 @@ mod tests {
         let _ = detector.on_event(&ElementEvent::PointerDown(touch(10.0, 10.0, 4)));
         let _ = detector.on_event(&ElementEvent::PointerMove(touch(90.0, 10.0, 4)));
 
-        assert!(!aimer_widget::is_pointer_claimed(key), "a button dragged off is not a drag");
+        assert!(
+            !aimer_widget::is_pointer_claimed(key),
+            "a button dragged off is not a drag"
+        );
     }
 
     /// `Button` installs the raw stream only to show a pressed highlight. Observing
@@ -850,24 +833,21 @@ mod tests {
         let _ = detector.on_event(&ElementEvent::PointerDown(touch(10.0, 10.0, 6)));
         let _ = detector.on_event(&ElementEvent::PointerMove(touch(10.0, 80.0, 6)));
 
-        assert!(!aimer_widget::is_pointer_claimed(key), "a swipe moves nothing while it is made");
+        assert!(
+            !aimer_widget::is_pointer_claimed(key),
+            "a swipe moves nothing while it is made"
+        );
     }
 
     #[test]
     fn gesture_detector_is_an_indexed_target() {
         let detector = counting_detector(Rc::new(std::cell::Cell::new(0)));
 
-        assert_eq!(
-            detector.event_tree_role(),
-            aimer_widget::EventTreeRole::IndexedTarget
-        );
+        assert_eq!(detector.event_tree_role(), aimer_widget::EventTreeRole::IndexedTarget);
         assert_eq!(detector.event_tree_bounds(), None);
     }
 
-    fn recording_detector(
-        behavior: GestureDetectorBehavior,
-        events: Rc<std::cell::Cell<usize>>,
-    ) -> AnyElement {
+    fn recording_detector(behavior: GestureDetectorBehavior, events: Rc<std::cell::Cell<usize>>) -> AnyElement {
         let cached_bounds = InteractionBounds::new();
         cached_bounds.save(0.0, 0.0, 100.0, 100.0);
 
@@ -941,11 +921,7 @@ mod tests {
         let detector = recording_detector(GestureDetectorBehavior::BlockChild, events.clone());
         let pointer = touch(5.0, 5.0, 7);
 
-        let pointer_result = dispatch_event(
-            detector.as_ref(),
-            pointer.pos,
-            &ElementEvent::PointerDown(pointer),
-        );
+        let pointer_result = dispatch_event(detector.as_ref(), pointer.pos, &ElementEvent::PointerDown(pointer));
         let _ = dispatch_focused_event(detector.as_ref(), &ElementEvent::FocusGained);
         let _ = broadcast_event(detector.as_ref(), &ElementEvent::FocusGained);
 
@@ -975,10 +951,7 @@ mod tests {
 
             let mut retained = 0;
             detector.visit_retained_children(&mut |_, _| retained += 1);
-            assert_eq!(
-                retained, 1,
-                "{behavior:?} must expose its child to the render tree"
-            );
+            assert_eq!(retained, 1, "{behavior:?} must expose its child to the render tree");
         }
     }
 
@@ -988,11 +961,7 @@ mod tests {
         let detector = recording_detector(GestureDetectorBehavior::PassThrough, events.clone());
         let pointer = touch(5.0, 5.0, 7);
 
-        let result = dispatch_event(
-            detector.as_ref(),
-            pointer.pos,
-            &ElementEvent::PointerDown(pointer),
-        );
+        let result = dispatch_event(detector.as_ref(), pointer.pos, &ElementEvent::PointerDown(pointer));
 
         assert!(result.is_consumed());
         assert_eq!(events.get(), 1);
@@ -1016,9 +985,7 @@ mod tests {
 
     #[test]
     fn a_detector_with_a_scroll_handler_consumes_the_scroll() {
-        let detector = GestureDetector::new()
-            .on_scroll(|_: ScrollData| {})
-            .child(TestWidget);
+        let detector = GestureDetector::new().on_scroll(|_: ScrollData| {}).child(TestWidget);
 
         assert!(detector.handlers.consumes_scroll());
     }
@@ -1160,12 +1127,7 @@ mod tests {
         let untracked = touch(115.0, 35.0, 8);
 
         assert!(
-            !should_accept_pointer_event(
-                &bounds,
-                &state,
-                &ElementEvent::PointerMove(untracked),
-                untracked.pos
-            ),
+            !should_accept_pointer_event(&bounds, &state, &ElementEvent::PointerMove(untracked), untracked.pos),
             "a hover, or another finger, outside is still not this detector's"
         );
     }
@@ -1175,8 +1137,7 @@ mod tests {
         let pointer = touch(5.0, 5.0, 7);
         let key = PointerKey::new(pointer.source, pointer.id);
 
-        let down =
-            pointer_capture_effect(EventResult::consumed(), &ElementEvent::PointerDown(pointer));
+        let down = pointer_capture_effect(EventResult::consumed(), &ElementEvent::PointerDown(pointer));
         let up = pointer_capture_effect(EventResult::consumed(), &ElementEvent::PointerUp(pointer));
 
         assert_eq!(down.capture_request(), CaptureRequest::Capture(key));
@@ -1310,11 +1271,7 @@ mod tests {
         let tree = RenderTree::new();
         let node = tree.add_root(Rect::new(200.0, 200.0, 10.0, 10.0)).unwrap();
 
-        detector.adopt_interaction_source(aimer_widget::InteractionSource::new(
-            tree,
-            node,
-            (50.0, 50.0),
-        ));
+        detector.adopt_interaction_source(aimer_widget::InteractionSource::new(tree, node, (50.0, 50.0)));
 
         assert_eq!(
             detector.pos_start_end(),
@@ -1397,8 +1354,7 @@ mod tests {
     fn a_move_neither_captures_nor_releases_the_pointer() {
         let pointer = touch(5.0, 5.0, 7);
 
-        let moved =
-            pointer_capture_effect(EventResult::consumed(), &ElementEvent::PointerMove(pointer));
+        let moved = pointer_capture_effect(EventResult::consumed(), &ElementEvent::PointerMove(pointer));
 
         assert_eq!(moved.capture_request(), CaptureRequest::None);
     }
@@ -1415,14 +1371,8 @@ mod tests {
 
         let result = detector.on_event(&ElementEvent::PointerMove(hover));
 
-        assert!(
-            !result.is_consumed(),
-            "an idle hover move must fall through"
-        );
-        assert!(
-            !result.needs_redraw(),
-            "nothing changed, nothing to repaint"
-        );
+        assert!(!result.is_consumed(), "an idle hover move must fall through");
+        assert!(!result.needs_redraw(), "nothing changed, nothing to repaint");
         assert!(
             !detector.window.take_redraw_request(),
             "no frame may be scheduled for a move that advanced no gesture"
@@ -1441,10 +1391,7 @@ mod tests {
         let result = detector.on_event(&ElementEvent::PointerMove(touch(12.0, 12.0, 2)));
 
         assert!(result.is_consumed(), "a held press owns its moves");
-        assert!(
-            result.needs_redraw(),
-            "a live gesture keeps the frames coming"
-        );
+        assert!(result.needs_redraw(), "a live gesture keeps the frames coming");
     }
 
     // ── Platform gestures ──────────────────────────────────────────────
@@ -1456,9 +1403,7 @@ mod tests {
     const CURSOR: Vec2d = Vec2d { x: 30.0, y: 40.0 };
 
     /// A laid-out detector with exactly the handlers `configure` installs.
-    fn detector_with(
-        configure: impl FnOnce(&mut GestureHandlers),
-    ) -> RawGestureDetector<TestElement> {
+    fn detector_with(configure: impl FnOnce(&mut GestureHandlers)) -> RawGestureDetector<TestElement> {
         let mut handlers = GestureHandlers::new();
         configure(&mut handlers);
 
@@ -1628,10 +1573,7 @@ mod tests {
         });
 
         detector.on_event(&ElementEvent::Pinch {
-            pos: Vec2d {
-                x: 5000.0,
-                y: 5000.0,
-            },
+            pos: Vec2d { x: 5000.0, y: 5000.0 },
             delta: 0.1,
             phase: TouchPhase::Started,
         });

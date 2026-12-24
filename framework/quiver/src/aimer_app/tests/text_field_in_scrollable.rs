@@ -53,11 +53,7 @@ fn form() -> Form<impl Widget + 'static> {
     let build = |(controller, node): &(TextEditingController, FocusNode)| {
         SizedBox::new()
             .height(40.0)
-            .box_child(
-                TextField::new()
-                    .controller(controller.clone())
-                    .focus_node(node.clone()),
-            )
+            .box_child(TextField::new().controller(controller.clone()).focus_node(node.clone()))
     };
     let root = Scrollable::new().box_child(Column::new().children([build(&first).boxed(), build(&second).boxed()]));
     let mut app = AimerApp::start_headless_with(
@@ -73,14 +69,13 @@ fn form() -> Form<impl Widget + 'static> {
 
 #[test]
 fn a_pressed_field_in_a_scrollable_receives_typed_text() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut form = form();
 
     press_at(&mut form.app, 20.0, 20.0);
     form.app.pump_frames(3);
-    form.app.send_user_event(AimerNativePlatformEvent::InsertText("ab".into()));
+    form.app
+        .send_user_event(AimerNativePlatformEvent::InsertText("ab".into()));
     form.app.pump_frames(3);
     form.app.send_window_event(WindowEvent::Ime(Ime::Commit("c".into())));
     form.app.pump_frames(3);
@@ -91,9 +86,7 @@ fn a_pressed_field_in_a_scrollable_receives_typed_text() {
 
 #[test]
 fn a_tapped_field_in_a_scrollable_receives_typed_text() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut form = form();
 
     tap_at(&mut form.app, 20.0, 20.0);
@@ -106,9 +99,7 @@ fn a_tapped_field_in_a_scrollable_receives_typed_text() {
 
 #[test]
 fn pressing_another_field_in_a_scrollable_moves_the_text_to_it() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut form = form();
 
     press_at(&mut form.app, 20.0, 20.0);
@@ -127,9 +118,7 @@ fn pressing_another_field_in_a_scrollable_moves_the_text_to_it() {
 
 #[test]
 fn pressing_empty_space_in_a_scrollable_takes_focus_from_the_field() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut form = form();
 
     press_at(&mut form.app, 20.0, 20.0);

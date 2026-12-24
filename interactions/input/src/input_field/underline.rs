@@ -182,22 +182,38 @@ mod tests {
         // Three bytes put in at 2, and four taken out of 2..6.
         assert_eq!(moved(&(4..9), edit(2..2, 2..5).as_ref()), Some(7..12));
         assert_eq!(moved(&(6..9), edit(2..6, 2..2).as_ref()), Some(2..5));
-        assert_eq!(moved(&(0..2), edit(2..6, 2..2).as_ref()), Some(0..2), "it ends where the edit begins");
+        assert_eq!(
+            moved(&(0..2), edit(2..6, 2..2).as_ref()),
+            Some(0..2),
+            "it ends where the edit begins"
+        );
         assert_eq!(moved(&(0..1), edit(2..2, 2..5).as_ref()), Some(0..1));
     }
 
     #[test]
     fn what_is_put_in_beside_a_range_is_not_in_it() {
         assert_eq!(moved(&(4..9), edit(9..9, 9..12).as_ref()), Some(4..9), "after its end");
-        assert_eq!(moved(&(4..9), edit(4..4, 4..6).as_ref()), Some(6..11), "before its start: it moves");
+        assert_eq!(
+            moved(&(4..9), edit(4..4, 4..6).as_ref()),
+            Some(6..11),
+            "before its start: it moves"
+        );
     }
 
     #[test]
     fn a_range_that_is_typed_in_grows_and_shrinks_with_what_is_typed() {
         assert_eq!(moved(&(4..9), edit(6..6, 6..8).as_ref()), Some(4..11));
         assert_eq!(moved(&(4..9), edit(6..8, 6..6).as_ref()), Some(4..7));
-        assert_eq!(moved(&(4..9), edit(4..9, 4..6).as_ref()), Some(4..6), "all of it replaced is a range of what replaced it");
-        assert_eq!(moved(&(4..9), edit(4..9, 4..4).as_ref()), None, "and all of it taken out has nothing left");
+        assert_eq!(
+            moved(&(4..9), edit(4..9, 4..6).as_ref()),
+            Some(4..6),
+            "all of it replaced is a range of what replaced it"
+        );
+        assert_eq!(
+            moved(&(4..9), edit(4..9, 4..4).as_ref()),
+            None,
+            "and all of it taken out has nothing left"
+        );
     }
 
     #[test]
@@ -209,14 +225,24 @@ mod tests {
     #[test]
     fn a_set_keeps_its_order_and_is_its_own_until_it_is_changed() {
         let set = Underlines::new(vec![Underline::new(4..9, RED), Underline::new(0..2, RED)]);
-        assert_eq!(set.items().iter().map(Underline::range).collect::<Vec<_>>(), [4..9, 0..2], "the order they are drawn in");
+        assert_eq!(
+            set.items().iter().map(Underline::range).collect::<Vec<_>>(),
+            [4..9, 0..2],
+            "the order they are drawn in"
+        );
         assert_eq!(set.len(), 2);
         assert!(!set.is_empty());
         assert!(set.same_as(&set.clone()));
-        assert!(!set.same_as(&Underlines::new(vec![Underline::new(4..9, RED), Underline::new(0..2, RED)])));
+        assert!(!set.same_as(&Underlines::new(vec![
+            Underline::new(4..9, RED),
+            Underline::new(0..2, RED)
+        ])));
         let thicker = set.clone().thickness(3.0);
         assert!(!thicker.same_as(&set), "a change of how they are drawn is a new set");
-        assert_eq!((thicker.line_thickness(), thicker.corner_radius()), (3.0, Underlines::DEFAULT_RADIUS));
+        assert_eq!(
+            (thicker.line_thickness(), thicker.corner_radius()),
+            (3.0, Underlines::DEFAULT_RADIUS)
+        );
         assert_eq!(set.clone().radius(-1.0).corner_radius(), 0.0, "never negative");
         assert!(set.text().is_none());
         assert!(set.of_text(TextSnapshot::from_text("abc")).text().is_some());

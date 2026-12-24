@@ -18,8 +18,8 @@ use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_foundation::{NSArray, NSObject, NSObjectProtocol, NSString, NSURL};
 use objc2_ui_kit::{
-    UIApplication, UIDocumentPickerDelegate, UIDocumentPickerViewController, UISceneActivationState,
-    UIViewController, UIWindowScene,
+    UIApplication, UIDocumentPickerDelegate, UIDocumentPickerViewController, UISceneActivationState, UIViewController,
+    UIWindowScene,
 };
 use objc2_uniform_type_identifiers::UTType;
 

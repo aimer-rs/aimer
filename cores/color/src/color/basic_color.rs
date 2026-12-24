@@ -63,12 +63,8 @@ impl Colors {
             Colors::Brown => 0xFFA52A2A,
             Colors::Transparent => 0x00000000,
             Colors::Custom(c) => *c,
-            Colors::Rgba(r, g, b, a) => {
-                ((*a as u32) << 24) | ((*r as u32) << 16) | ((*g as u32) << 8) | (*b as u32)
-            }
-            Colors::Rgb(r, g, b) => {
-                (0xFF << 24) | ((*r as u32) << 16) | ((*g as u32) << 8) | (*b as u32)
-            }
+            Colors::Rgba(r, g, b, a) => ((*a as u32) << 24) | ((*r as u32) << 16) | ((*g as u32) << 8) | (*b as u32),
+            Colors::Rgb(r, g, b) => (0xFF << 24) | ((*r as u32) << 16) | ((*g as u32) << 8) | (*b as u32),
         }
     }
 }

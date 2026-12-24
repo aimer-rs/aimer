@@ -141,10 +141,7 @@ impl AudioPlayer {
             s.volume = volume.clamp(0.0, 1.0);
             s.effective_volume()
         };
-        self.handle.send(|id| Command::SetVolume {
-            id,
-            volume: effective,
-        });
+        self.handle.send(|id| Command::SetVolume { id, volume: effective });
     }
 
     /// Mutes or unmutes without forgetting the volume.
@@ -154,10 +151,7 @@ impl AudioPlayer {
             s.muted = muted;
             s.effective_volume()
         };
-        self.handle.send(|id| Command::SetVolume {
-            id,
-            volume: effective,
-        });
+        self.handle.send(|id| Command::SetVolume { id, volume: effective });
     }
 
     /// Sets how many times the track plays; applies to the current and later

@@ -63,11 +63,7 @@ pub fn assign_texture_units<L: Copy>(
                     name.as_str(),
                 ));
             }
-            GlslResource::Texture {
-                group,
-                binding,
-                name,
-            } => {
+            GlslResource::Texture { group, binding, name } => {
                 textures.insert((*group, *binding, name.as_str()));
             }
             GlslResource::UniformBlock { .. } => {}
@@ -78,9 +74,7 @@ pub fn assign_texture_units<L: Copy>(
     let next_unit = |units: &Vec<TextureUnit<L>>| -> Result<u32, String> {
         let unit = units.len() as u32;
         if unit >= max_units {
-            Err(format!(
-                "texture count exceeds the texture-unit limit of {max_units}"
-            ))
+            Err(format!("texture count exceeds the texture-unit limit of {max_units}"))
         } else {
             Ok(unit)
         }
@@ -144,8 +138,7 @@ mod tests {
 
     #[test]
     fn a_sampler_takes_the_first_unit() {
-        let units =
-            assign_texture_units(&[sampler((1, 0), (1, 1), "t")], all_active, 8).unwrap();
+        let units = assign_texture_units(&[sampler((1, 0), (1, 1), "t")], all_active, 8).unwrap();
         assert_eq!(
             units,
             vec![TextureUnit {
@@ -188,10 +181,7 @@ mod tests {
     #[test]
     fn a_shared_sampler_appears_on_every_unit_that_uses_it() {
         let units = assign_texture_units(
-            &[
-                sampler((0, 3), (0, 2), "b"),
-                sampler((0, 1), (0, 2), "a"),
-            ],
+            &[sampler((0, 3), (0, 2), "b"), sampler((0, 1), (0, 2), "a")],
             all_active,
             8,
         )
@@ -226,7 +216,11 @@ mod tests {
 
     #[test]
     fn order_of_resources_does_not_change_the_assignment() {
-        let a = [sampler((0, 3), (0, 2), "b"), sampler((0, 1), (0, 2), "a"), texture((2, 0), "c")];
+        let a = [
+            sampler((0, 3), (0, 2), "b"),
+            sampler((0, 1), (0, 2), "a"),
+            texture((2, 0), "c"),
+        ];
         let mut b = a.clone();
         b.reverse();
         assert_eq!(

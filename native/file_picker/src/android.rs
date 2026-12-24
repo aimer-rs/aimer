@@ -51,8 +51,7 @@ struct Reply {
 }
 
 /// Requests the bridge has not answered yet, by token.
-static PENDING: LazyLock<Mutex<HashMap<i64, Completer<Reply>>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+static PENDING: LazyLock<Mutex<HashMap<i64, Completer<Reply>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 static NEXT_TOKEN: AtomicI64 = AtomicI64::new(1);
 
 fn pending() -> MutexGuard<'static, HashMap<i64, Completer<Reply>>> {

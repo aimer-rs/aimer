@@ -1,9 +1,9 @@
 //! Keyboard shortcuts bound to a region of the widget tree.
 
-use aimer_widget::CreatedAt;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_events::element::ElementEvent;
 use aimer_shortcut::{KeyChord, ShortcutScope};
+use aimer_widget::CreatedAt;
 use aimer_widget_core::base::BuildContext;
 use aimer_widget_core::components::event_element::{EventElement, EventResult, EventTreeRole};
 use aimer_widget_core::components::layout_element::LayoutElement;
@@ -69,7 +69,11 @@ impl Shortcuts {
     #[inline]
     #[track_caller]
     pub fn new() -> Self {
-        Self { created_at: CreatedAt::here(), child: RequiredChild, scope: ShortcutScope::new() }
+        Self {
+            created_at: CreatedAt::here(),
+            child: RequiredChild,
+            scope: ShortcutScope::new(),
+        }
     }
 
     /// Binds `chord` to `action`. Binding a chord twice keeps the last action.
@@ -120,7 +124,11 @@ impl Shortcuts {
     /// Attaches the required child and completes this builder.
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> Shortcuts<W> {
-        Shortcuts { created_at: self.created_at, child, scope: self.scope }
+        Shortcuts {
+            created_at: self.created_at,
+            child,
+            scope: self.scope,
+        }
     }
 
     /// Attaches `child` and erases the resulting widget's concrete type.
@@ -140,7 +148,11 @@ impl Default for Shortcuts {
 
 impl<W: Widget + 'static> Widget for Shortcuts<W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        RawShortcuts { scope: self.scope, child: self.child.to_element(ctx) }.boxed()
+        RawShortcuts {
+            scope: self.scope,
+            child: self.child.to_element(ctx),
+        }
+        .boxed()
         .created_at(self.created_at)
     }
 
@@ -223,7 +235,6 @@ impl VisitorElement for RawShortcuts {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());

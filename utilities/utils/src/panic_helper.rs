@@ -51,12 +51,8 @@ fn format_location(file: &str, line: u32, column: u32) -> String {
 /// [`None`] when the source is neither embedded nor readable, or when nothing
 /// remains to underline past `column`.
 pub(crate) fn source_snippet(file: &str, line: u32, column: u32) -> Option<String> {
-    let source_line = read_source(file).and_then(|source| {
-        source
-            .lines()
-            .nth(line.saturating_sub(1) as usize)
-            .map(str::to_owned)
-    })?;
+    let source_line =
+        read_source(file).and_then(|source| source.lines().nth(line.saturating_sub(1) as usize).map(str::to_owned))?;
     let (source_line, column) = dedent_source_line(&source_line, column);
     let highlight = highlight_source_line(&source_line, column)?;
 
@@ -82,10 +78,7 @@ const TAB_WIDTH: usize = 4;
 /// so the caret run computed from the returned column lands under the same
 /// characters no matter how the source was indented.
 fn dedent_source_line(source_line: &str, column: u32) -> (String, u32) {
-    let indent = source_line
-        .chars()
-        .take_while(char::is_ascii_whitespace)
-        .count();
+    let indent = source_line.chars().take_while(char::is_ascii_whitespace).count();
     let width: usize = source_line
         .chars()
         .take(indent)
@@ -132,12 +125,9 @@ fn read_source(file: &str) -> Option<Cow<'static, str>> {
 /// Unlike the working directory it is known however the app was launched.
 #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
 fn read_framework_source(file: &str) -> Option<String> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .find(|directory| {
-            fs::read_to_string(directory.join("Cargo.toml"))
-                .is_ok_and(|manifest| manifest.contains("[workspace]"))
-        })?;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().find(|directory| {
+        fs::read_to_string(directory.join("Cargo.toml")).is_ok_and(|manifest| manifest.contains("[workspace]"))
+    })?;
     fs::read_to_string(root.join(file)).ok()
 }
 
@@ -150,11 +140,7 @@ fn read_framework_source(file: &str) -> Option<String> {
 fn find_source(sources: Sources, file: &str) -> Option<&'static str> {
     let file = file.replace('\\', "/");
     let is_file = |path: &str| {
-        file == path
-            || path.contains('/')
-                && file
-                    .strip_suffix(path)
-                    .is_some_and(|prefix| prefix.ends_with('/'))
+        file == path || path.contains('/') && file.strip_suffix(path).is_some_and(|prefix| prefix.ends_with('/'))
     };
     sources
         .iter()
@@ -192,10 +178,7 @@ mod tests {
         let location = caller_location();
 
         assert!(location.contains(file!()), "{location}");
-        assert!(
-            location.contains("let location = caller_location();"),
-            "{location}"
-        );
+        assert!(location.contains("let location = caller_location();"), "{location}");
         assert!(location.contains("^^^^^^^^^^^^^^^^^"), "{location}");
     }
 

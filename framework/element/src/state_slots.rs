@@ -62,10 +62,7 @@ impl<T: Any + 'static> StateUpdaterGeneration<T> {
     /// Resolves this generation and runs `callback` while the arena borrow is held.
     #[inline]
     #[doc(hidden)]
-    pub fn try_resolve<R>(
-        self,
-        callback: impl FnOnce(&T) -> R,
-    ) -> Result<R, StateSlotResolutionError> {
+    pub fn try_resolve<R>(self, callback: impl FnOnce(&T) -> R) -> Result<R, StateSlotResolutionError> {
         with_arena(|arena| {
             let value = arena.resolve::<T>(self.key)?;
             Ok(callback(value))
@@ -81,10 +78,7 @@ impl<T: Any + 'static> StateUpdaterGeneration<T> {
     /// more read. `callback` must not release or acquire slots.
     #[inline]
     #[doc(hidden)]
-    pub fn try_resolve_unflushed<R>(
-        self,
-        callback: impl FnOnce(&T) -> R,
-    ) -> Result<R, StateSlotResolutionError> {
+    pub fn try_resolve_unflushed<R>(self, callback: impl FnOnce(&T) -> R) -> Result<R, StateSlotResolutionError> {
         STATE_SLOT_ARENA.with(|arena| {
             let arena = arena.borrow();
             let value = arena.resolve::<T>(self.key)?;
@@ -102,10 +96,7 @@ impl<T: Any + 'static> StateUpdaterGeneration<T> {
     /// `callback`, and that all access remains on the owning UI thread.
     #[inline]
     #[doc(hidden)]
-    pub unsafe fn resolve_unchecked<R>(
-        self,
-        callback: impl FnOnce(&T) -> R,
-    ) -> R {
+    pub unsafe fn resolve_unchecked<R>(self, callback: impl FnOnce(&T) -> R) -> R {
         with_arena(|arena| {
             // SAFETY: guaranteed by the caller's live-generation precondition.
             let slot = unsafe { arena.slots.get_unchecked(self.key.index as usize) };
@@ -128,9 +119,7 @@ impl<T: Any + 'static> StateUpdaterGeneration<T> {
     #[inline]
     #[doc(hidden)]
     pub unsafe fn read_guard_unchecked(self) -> StateSlotReadGuard<T> {
-        let (value, key) = with_arena_mut(|arena| unsafe {
-            arena.acquire_read_unchecked::<T>(self.key)
-        });
+        let (value, key) = with_arena_mut(|arena| unsafe { arena.acquire_read_unchecked::<T>(self.key) });
         StateSlotReadGuard {
             value,
             _lease: Rc::new(ReadLease { index: key.index }),
@@ -219,8 +208,7 @@ impl StateSlotArena {
     fn insert(&mut self, value: Box<dyn Any>) -> StateSlotKey {
         let index = loop {
             let Some(index) = self.free_indices.pop() else {
-                break u32::try_from(self.slots.len())
-                    .expect("exhausted all state slot indices");
+                break u32::try_from(self.slots.len()).expect("exhausted all state slot indices");
             };
             let Some(slot) = self.slots.get(index as usize) else {
                 continue;
@@ -255,10 +243,7 @@ impl StateSlotArena {
     }
 
     #[inline]
-    fn resolve<T: Any + 'static>(
-        &self,
-        key: StateSlotKey,
-    ) -> Result<&T, StateSlotResolutionError> {
+    fn resolve<T: Any + 'static>(&self, key: StateSlotKey) -> Result<&T, StateSlotResolutionError> {
         let Some(slot) = self.slots.get(key.index as usize) else {
             return Err(StateSlotResolutionError::Missing);
         };
@@ -268,9 +253,7 @@ impl StateSlotArena {
         let Some(value) = slot.value.as_ref() else {
             return Err(StateSlotResolutionError::Consumed);
         };
-        value
-            .downcast_ref::<T>()
-            .ok_or(StateSlotResolutionError::WrongType)
+        value.downcast_ref::<T>().ok_or(StateSlotResolutionError::WrongType)
     }
 
     #[inline]
@@ -293,10 +276,7 @@ impl StateSlotArena {
             if slot.readers != 0 {
                 return None;
             }
-            let value = slot
-                .value
-                .take()
-                .expect("checked that the state slot contains a value");
+            let value = slot.value.take().expect("checked that the state slot contains a value");
             (value, reusable)
         };
 
@@ -320,10 +300,7 @@ impl StateSlotArena {
         let Some(value) = slot.value.as_ref() else {
             return Err(StateSlotResolutionError::Consumed);
         };
-        let value = value
-            .downcast_ref::<T>()
-            .ok_or(StateSlotResolutionError::WrongType)?
-            as *const T;
+        let value = value.downcast_ref::<T>().ok_or(StateSlotResolutionError::WrongType)? as *const T;
         slot.readers += 1;
         Ok((value, key))
     }
@@ -337,10 +314,7 @@ impl StateSlotArena {
     /// removal by the incremented reader count and must be paired with one
     /// `release_reader` call through [`StateSlotReadGuard`].
     #[inline]
-    unsafe fn acquire_read_unchecked<T: Any + 'static>(
-        &mut self,
-        key: StateSlotKey,
-    ) -> (*const T, StateSlotKey) {
+    unsafe fn acquire_read_unchecked<T: Any + 'static>(&mut self, key: StateSlotKey) -> (*const T, StateSlotKey) {
         // SAFETY: guaranteed by the caller's live-slot precondition.
         let slot = unsafe { self.slots.get_unchecked_mut(key.index as usize) };
         // SAFETY: guaranteed by the caller's live-value precondition.
@@ -483,9 +457,7 @@ fn release_reader(index: u32) {
 
 fn flush_pending_releases() {
     loop {
-        let mut pending = match PENDING_SLOT_RELEASES
-            .try_with(|pending| std::mem::take(&mut *pending.borrow_mut()))
-        {
+        let mut pending = match PENDING_SLOT_RELEASES.try_with(|pending| std::mem::take(&mut *pending.borrow_mut())) {
             Ok(pending) => pending,
             Err(_) => return,
         };
@@ -506,9 +478,7 @@ fn flush_pending_releases() {
         match released {
             Ok(true) => {}
             Ok(false) => {
-                let _ = PENDING_SLOT_RELEASES.try_with(|deferred| {
-                    deferred.borrow_mut().append(&mut pending)
-                });
+                let _ = PENDING_SLOT_RELEASES.try_with(|deferred| deferred.borrow_mut().append(&mut pending));
                 return;
             }
             Err(_) => return,
@@ -520,9 +490,7 @@ fn flush_pending_releases() {
 
 fn flush_pending_readers() {
     loop {
-        let mut pending = match PENDING_READER_RELEASES
-            .try_with(|pending| std::mem::take(&mut *pending.borrow_mut()))
-        {
+        let mut pending = match PENDING_READER_RELEASES.try_with(|pending| std::mem::take(&mut *pending.borrow_mut())) {
             Ok(pending) => pending,
             Err(_) => return,
         };
@@ -533,8 +501,10 @@ fn flush_pending_readers() {
             let Ok(mut borrowed) = arena.try_borrow_mut() else {
                 return false;
             };
-            let values: Vec<_> =
-                pending.drain(..).filter_map(|index| borrowed.release_reader(index)).collect();
+            let values: Vec<_> = pending
+                .drain(..)
+                .filter_map(|index| borrowed.release_reader(index))
+                .collect();
             drop(borrowed);
             drop(values);
             true
@@ -542,9 +512,7 @@ fn flush_pending_readers() {
         match released {
             Ok(true) => {}
             Ok(false) => {
-                let _ = PENDING_READER_RELEASES.try_with(|deferred| {
-                    deferred.borrow_mut().append(&mut pending)
-                });
+                let _ = PENDING_READER_RELEASES.try_with(|deferred| deferred.borrow_mut().append(&mut pending));
                 return;
             }
             Err(_) => return,
@@ -557,8 +525,7 @@ mod tests {
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;
 
-    use super::{StateSlotArena, StateStorage, StateUpdaterGeneration,
-        StateSlotResolutionError};
+    use super::{StateSlotArena, StateSlotResolutionError, StateStorage, StateUpdaterGeneration};
 
     aimer_tls::thread_local! {
         static STORAGE_DROPPED_AFTER_ARENA: RefCell<Option<StateStorage>> = const {
@@ -595,13 +562,18 @@ mod tests {
         let (_kept, other) = StateStorage::insert(7_u32);
         let seen = Rc::new(Cell::new(0));
 
-        let (storage, _) = StateStorage::insert(ResolvesOnDrop { other, seen: seen.clone() });
+        let (storage, _) = StateStorage::insert(ResolvesOnDrop {
+            other,
+            seen: seen.clone(),
+        });
         drop(storage);
         assert_eq!(seen.get(), 7, "released by its owner");
 
         seen.set(0);
-        let (storage, generation) =
-            StateStorage::insert(ResolvesOnDrop { other, seen: seen.clone() });
+        let (storage, generation) = StateStorage::insert(ResolvesOnDrop {
+            other,
+            seen: seen.clone(),
+        });
         let guard = generation.try_read_guard().expect("the slot is live");
         drop(storage);
         drop(guard);
@@ -619,7 +591,10 @@ mod tests {
         assert_copy::<StateUpdaterGeneration<NonCopyState>>();
         let copied = generation;
         assert_eq!(generation.key(), copied.key());
-        assert_eq!(generation.try_resolve(|state| state.value.clone()), Ok(String::from("state")));
+        assert_eq!(
+            generation.try_resolve(|state| state.value.clone()),
+            Ok(String::from("state"))
+        );
         assert_eq!(drops.get(), 0);
 
         drop(storage);
@@ -647,7 +622,10 @@ mod tests {
         assert_eq!(copied.try_resolve(|value| *value), Ok(41));
         drop(storage);
 
-        assert_eq!(generation.try_resolve(|value| *value), Err(StateSlotResolutionError::Stale));
+        assert_eq!(
+            generation.try_resolve(|value| *value),
+            Err(StateSlotResolutionError::Stale)
+        );
         assert_eq!(copied.try_resolve(|value| *value), Err(StateSlotResolutionError::Stale));
     }
 
@@ -660,8 +638,14 @@ mod tests {
         let (new_storage, new_generation) = StateStorage::insert(String::from("new"));
         assert_eq!(old_key.index, new_generation.key().index);
         assert_ne!(old_key.generation, new_generation.key().generation);
-        assert_eq!(old_generation.try_resolve(|value| value.clone()), Err(StateSlotResolutionError::Stale));
-        assert_eq!(new_generation.try_resolve(|value| value.clone()), Ok(String::from("new")));
+        assert_eq!(
+            old_generation.try_resolve(|value| value.clone()),
+            Err(StateSlotResolutionError::Stale)
+        );
+        assert_eq!(
+            new_generation.try_resolve(|value| value.clone()),
+            Ok(String::from("new"))
+        );
 
         drop(new_storage);
     }
@@ -692,7 +676,10 @@ mod tests {
         assert_eq!(generation.try_resolve(|value| *value), Ok(9));
 
         drop(handoff);
-        assert_eq!(generation.try_resolve(|value| *value), Err(StateSlotResolutionError::Stale));
+        assert_eq!(
+            generation.try_resolve(|value| *value),
+            Err(StateSlotResolutionError::Stale)
+        );
     }
 
     #[test]
@@ -719,7 +706,10 @@ mod tests {
         });
 
         assert_eq!(result, Ok(13));
-        assert_eq!(generation.try_resolve(|value| *value), Err(StateSlotResolutionError::Stale));
+        assert_eq!(
+            generation.try_resolve(|value| *value),
+            Err(StateSlotResolutionError::Stale)
+        );
     }
 
     #[test]
@@ -730,7 +720,10 @@ mod tests {
         drop(storage);
         assert_eq!(guard.as_str(), "guarded");
         drop(guard);
-        assert_eq!(generation.try_resolve(|value| value.clone()), Err(StateSlotResolutionError::Stale));
+        assert_eq!(
+            generation.try_resolve(|value| value.clone()),
+            Err(StateSlotResolutionError::Stale)
+        );
     }
 
     #[test]

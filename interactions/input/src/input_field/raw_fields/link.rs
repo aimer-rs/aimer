@@ -33,7 +33,11 @@ pub(super) fn name_around(text: &str, at: usize) -> Option<Range<usize>> {
         .take_while(|(_, c)| is_name(*c))
         .last()
         .map_or(at, |(index, _)| index);
-    let end = at + text[at..].char_indices().find(|(_, c)| !is_name(*c)).map_or(text.len() - at, |(index, _)| index);
+    let end = at
+        + text[at..]
+            .char_indices()
+            .find(|(_, c)| !is_name(*c))
+            .map_or(text.len() - at, |(index, _)| index);
     (at - start <= REACH && end - at <= REACH).then_some(start..end)
 }
 
@@ -54,7 +58,10 @@ impl RawTextField {
     /// The bytes of the name that is shown as a link, if there is one and the text is as it was found.
     #[cfg(test)]
     pub(super) fn link_range(&self) -> Option<Range<usize>> {
-        self.link.get().filter(|(_, _, revision)| *revision == self.controller.revision()).map(|(start, end, _)| start..end)
+        self.link
+            .get()
+            .filter(|(_, _, revision)| *revision == self.controller.revision())
+            .map(|(start, end, _)| start..end)
     }
 
     /// The bytes of the name that is under the point `(x, y)` of the text, which the layout says is at the boundary `byte`.
@@ -68,13 +75,22 @@ impl RawTextField {
 
     /// The bytes of the name that is under the point `(x, y)` of the text, where `around` says which name holds a byte: see
     /// [`link_at`](Self::link_at).
-    pub(super) fn name_at(&self, geometry: &EditableGeometry, (x, y): (f32, f32), byte: usize, around: &dyn Fn(usize) -> Option<Range<usize>>) -> Option<Range<usize>> {
+    pub(super) fn name_at(
+        &self,
+        geometry: &EditableGeometry,
+        (x, y): (f32, f32),
+        byte: usize,
+        around: &dyn Fn(usize) -> Option<Range<usize>>,
+    ) -> Option<Range<usize>> {
         let value = self.controller.value();
         let after = (byte < value.len()).then(|| byte..value.ceil_to_boundary(byte + 1));
         let before = byte.checked_sub(1).map(|last| value.floor_to_boundary(last)..byte);
         let under = [after, before].into_iter().flatten().find(|chars| {
-            let rects = geometry.selection_rects(value.grapheme_of_byte(chars.start), value.grapheme_of_byte(chars.end));
-            rects.iter().any(|rect| rect.x <= x && x < rect.x + rect.width && rect.y <= y && y < rect.y + rect.height)
+            let rects =
+                geometry.selection_rects(value.grapheme_of_byte(chars.start), value.grapheme_of_byte(chars.end));
+            rects
+                .iter()
+                .any(|rect| rect.x <= x && x < rect.x + rect.width && rect.y <= y && y < rect.y + rect.height)
         })?;
         around(under.start)
     }
@@ -106,14 +122,18 @@ impl RawTextField {
         if !self.pending_link.take() {
             return;
         }
-        let found = self.hover_pos.get().filter(|_| Modifiers::current().command()).and_then(|pos: Vec2d| {
-            let x = pos.x - abs_x - pad_left + self.scroll_x_offset();
-            let y = pos.y - abs_y - pad_top - base_y + if is_multiline { self.painted_scroll_y() } else { 0.0 };
-            let grapheme = geometry.hit_test(x, y)?;
-            let byte = self.controller.value().byte_of_grapheme(grapheme);
-            let name = self.link_at(geometry, (x, y), byte)?;
-            Some((name.start, name.end, self.controller.revision()))
-        });
+        let found = self
+            .hover_pos
+            .get()
+            .filter(|_| Modifiers::current().command())
+            .and_then(|pos: Vec2d| {
+                let x = pos.x - abs_x - pad_left + self.scroll_x_offset();
+                let y = pos.y - abs_y - pad_top - base_y + if is_multiline { self.painted_scroll_y() } else { 0.0 };
+                let grapheme = geometry.hit_test(x, y)?;
+                let byte = self.controller.value().byte_of_grapheme(grapheme);
+                let name = self.link_at(geometry, (x, y), byte)?;
+                Some((name.start, name.end, self.controller.revision()))
+            });
         if found != self.link.replace(found) {
             // The pointer is a hand over a link and the text cursor over the rest of the text, which is what the
             // move that brought it here set before the name was known.
@@ -154,7 +174,11 @@ impl RawTextField {
         let styled = geometry
             .ranges
             .as_ref()
-            .and_then(|ranges| ranges.iter().find(|range| range.range.start <= start && start < range.range.end))
+            .and_then(|ranges| {
+                ranges
+                    .iter()
+                    .find(|range| range.range.start <= start && start < range.range.end)
+            })
             .map(|range| range.style.clone());
         let mut link = *style;
         if let Some(styled) = styled {
@@ -169,11 +193,17 @@ impl RawTextField {
         let recorded = widget.record_local_v2_into(
             canvas,
             text_context,
-            Vec2d { x: text_origin.x + rect.x, y: text_origin.y + rect.y },
+            Vec2d {
+                x: text_origin.x + rect.x,
+                y: text_origin.y + rect.y,
+            },
             false,
             |_| {},
         );
-        debug_assert!(recorded, "link text v2 support is the field's, which was checked before painting");
+        debug_assert!(
+            recorded,
+            "link text v2 support is the field's, which was checked before painting"
+        );
     }
 }
 
@@ -205,7 +235,11 @@ mod tests {
         let text = "(éabж)";
         assert_eq!(name_around(text, 1), Some(1..7));
         assert_eq!(name_around(text, 5), Some(1..7));
-        assert_eq!(name_around(text, 2), None, "the middle of a letter is not a byte to start from");
+        assert_eq!(
+            name_around(text, 2),
+            None,
+            "the middle of a letter is not a byte to start from"
+        );
         assert_eq!(name_around("end", 2), Some(0..3));
     }
 
@@ -219,7 +253,10 @@ mod tests {
     #[test]
     fn a_link_is_the_colour_of_the_name_brightened_and_keeps_its_transparency() {
         assert_eq!(brighter(Color::Rgba(0, 0, 0, 10)), Color::Rgba(90, 90, 90, 10));
-        assert_eq!(brighter(Color::Rgba(255, 255, 255, 255)), Color::Rgba(255, 255, 255, 255));
+        assert_eq!(
+            brighter(Color::Rgba(255, 255, 255, 255)),
+            Color::Rgba(255, 255, 255, 255)
+        );
         let (red, green, blue, _) = brighter(Color::Rgba(40, 120, 200, 255)).to_rgba();
         assert!(red > 40 && green > 120 && blue > 200);
     }

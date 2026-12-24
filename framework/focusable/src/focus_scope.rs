@@ -6,18 +6,18 @@
 //! type's documentation for the semantics and for what happens when the scope
 //! goes away.
 
-use aimer_widget::CreatedAt;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_events::element::ElementEvent;
+use aimer_widget::CreatedAt;
 
 use aimer_widget_core::base::BuildContext;
-use aimer_widget_core::{ContentHash, ContentHasher};
-use std::hash::Hash;
 use aimer_widget_core::components::event_element::{EventElement, EventResult, EventTreeRole};
 use aimer_widget_core::components::layout_element::LayoutElement;
 use aimer_widget_core::components::rebuildable::Rebuildable;
 use aimer_widget_core::components::visitor_element::VisitorElement;
 use aimer_widget_core::{AnyElement, AnyWidget, Drawable, Element, RequiredChild, Widget};
+use aimer_widget_core::{ContentHash, ContentHasher};
+use std::hash::Hash;
 
 /// Confines keyboard focus to its subtree while it traps.
 ///
@@ -185,7 +185,6 @@ impl Drawable for RawFocusScope {
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
         self.child.forward_paint_geometry(ctx);
     }
-
 }
 
 impl LayoutElement for RawFocusScope {
@@ -224,7 +223,6 @@ impl VisitorElement for RawFocusScope {
         visitor(self.child.as_ref());
     }
 
-
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
@@ -261,14 +259,10 @@ mod tests {
     #[test]
     fn focus_scope_is_transparent_without_changing_focus_trapping() {
         let child = TestChild.boxed();
-        let scope = RawFocusScope {
-            child,
-            traps: true,
-        };
+        let scope = RawFocusScope { child, traps: true };
 
         assert_eq!(scope.event_tree_role(), EventTreeRole::Transparent);
         assert!(scope.traps_focus());
         assert!(!scope.on_event(&ElementEvent::FocusGained).is_consumed());
     }
 }
-

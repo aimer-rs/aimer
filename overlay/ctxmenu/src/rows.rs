@@ -19,12 +19,11 @@ use std::sync::Arc;
 use aimer_attribute::{Bounds, ResolvedSize, Vec2d};
 use aimer_cupid::canvas::TextMetrics;
 use aimer_events::element::ElementEvent;
-use aimer_macro::{Rebuildable};
+use aimer_macro::Rebuildable;
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::{BuildContext, WindowHandle};
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventResult, LayoutElement, PointerKey,
-    VisitorElement, Widget,
+    AnyElement, Drawable, Element, EventElement, EventResult, LayoutElement, PointerKey, VisitorElement, Widget,
 };
 
 use crate::dismiss::ContextMenuDismiss;
@@ -167,13 +166,26 @@ impl Widget for ContextMenuRows {
         // A widget row is not one of these: it is not a row of words, and the rows element has no room for a child that takes its own
         // events. A menu with widgets is built by `sections`, which makes each run of words one of these; here they are left out, and a choice is
         // told by the number its row has among all the items given.
-        let (items, on_select): (Vec<ContextMenuItem>, Option<Rc<dyn Fn(usize)>>) = if self.items.iter().any(ContextMenuItem::is_widget) {
-            let original: Vec<usize> = self.items.iter().enumerate().filter(|(_, item)| !item.is_widget()).map(|(index, _)| index).collect();
-            let on_select = self.on_select.clone().map(|on_select| Rc::new(move |index: usize| on_select(original[index])) as Rc<dyn Fn(usize)>);
-            (self.items.into_iter().filter(|item| !item.is_widget()).collect(), on_select)
-        } else {
-            (self.items, self.on_select.clone())
-        };
+        let (items, on_select): (Vec<ContextMenuItem>, Option<Rc<dyn Fn(usize)>>) =
+            if self.items.iter().any(ContextMenuItem::is_widget) {
+                let original: Vec<usize> = self
+                    .items
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, item)| !item.is_widget())
+                    .map(|(index, _)| index)
+                    .collect();
+                let on_select = self
+                    .on_select
+                    .clone()
+                    .map(|on_select| Rc::new(move |index: usize| on_select(original[index])) as Rc<dyn Fn(usize)>);
+                (
+                    self.items.into_iter().filter(|item| !item.is_widget()).collect(),
+                    on_select,
+                )
+            } else {
+                (self.items, self.on_select.clone())
+            };
         let style = Rc::new(self.style);
         let paint_state = Rc::new(ContextMenuRowPaintState::default());
         let row_count = items.len();
@@ -182,7 +194,13 @@ impl Widget for ContextMenuRows {
         let gaps: Vec<f32> = items
             .iter()
             .enumerate()
-            .map(|(index, item)| if list && index > 0 && item.has_separator() { style.separator_gap } else { 0.0 })
+            .map(|(index, item)| {
+                if list && index > 0 && item.has_separator() {
+                    style.separator_gap
+                } else {
+                    0.0
+                }
+            })
             .collect();
         // Every label of a list is moved over for the icons if any row has one, so that the labels stay in line.
         let lead = icon_lead(&style, list, &items, self.icon_column);
@@ -318,19 +336,14 @@ impl RawContextMenuRows {
 
     /// The room the rows need, in logical pixels.
     fn intrinsic_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        let (width, height) =
-            geometry::content_size(self.shape, &self.style, &self.label_widths(ctx), &self.gaps);
-        ResolvedSize {
-            width,
-            height,
-        }
+        let (width, height) = geometry::content_size(self.shape, &self.style, &self.label_widths(ctx), &self.gaps);
+        ResolvedSize { width, height }
     }
 
     /// Local logical row rectangles, cached for the current scale and item set.
     fn local_row_rects(&self, ctx: &BuildContext) -> Ref<'_, Vec<Bounds>> {
         let scale = scale_of(ctx);
-        let needs_update = self.geometry_scale.get() != scale
-            || self.local_rows.borrow().len() != self.items.len();
+        let needs_update = self.geometry_scale.get() != scale || self.local_rows.borrow().len() != self.items.len();
         if needs_update {
             let widths = self.label_widths(ctx);
             *self.local_rows.borrow_mut() =
@@ -408,16 +421,12 @@ impl RawContextMenuRows {
     fn enabled_at(&self, pos: Vec2d) -> Option<usize> {
         let rows = self.hit_rows();
         let index = geometry::row_at(self.shape, &rows, pos.x, pos.y)?;
-        self.items
-            .get(index)
-            .filter(|item| item.is_enabled())
-            .map(|_| index)
+        self.items.get(index).filter(|item| item.is_enabled()).map(|_| index)
     }
 
     /// Whether an absolute logical position landed on the rows at all.
     fn contains(&self, pos: Vec2d) -> bool {
-        geometry::union(&self.hit_rows())
-            .is_some_and(|bounds| geometry::contains(bounds, pos.x, pos.y))
+        geometry::union(&self.hit_rows()).is_some_and(|bounds| geometry::contains(bounds, pos.x, pos.y))
     }
 
     /// Runs the chosen row and closes the menu unless told not to.
@@ -453,9 +462,7 @@ impl Drawable for RawContextMenuRows {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("ContextMenuRows")
     }
 
@@ -490,10 +497,7 @@ impl Drawable for RawContextMenuRows {
             row_ctx.box_constraint.max_width = row_ctx.parent_size.width;
             row_ctx.box_constraint.max_height = row_ctx.parent_size.height;
             ctx.canvas.save();
-            ctx.canvas.translate(Vec2d {
-                x: rect.x,
-                y: rect.y,
-            });
+            ctx.canvas.translate(Vec2d { x: rect.x, y: rect.y });
             row.update(&row_ctx);
             ctx.canvas.restore();
         }
@@ -511,18 +515,10 @@ impl Drawable for RawContextMenuRows {
         let local = self.local_row_rects(ctx);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let area = self.computed_size(ctx);
-        self.bounds
-            .save(abs_x, abs_y, area.width, area.height);
+        self.bounds.save(abs_x, abs_y, area.width, area.height);
         *self.rows.borrow_mut() = local
             .iter()
-            .map(|rect| {
-                Bounds::new(
-                    rect.x + abs_x,
-                    rect.y + abs_y,
-                    rect.width,
-                    rect.height,
-                )
-            })
+            .map(|rect| Bounds::new(rect.x + abs_x, rect.y + abs_y, rect.width, rect.height))
             .collect();
         self.paint_state.panel_size.set(self.intrinsic_size(ctx));
         let _ = self.text_metrics(ctx);
@@ -550,10 +546,7 @@ impl Drawable for RawContextMenuRows {
         ctx: &BuildContext,
         child: &dyn Element,
         child_index: usize,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         let rect = self.child_row_rect(ctx, child, child_index)?;
         Some((
             aimer_cupid::draw_cmd::Rect::new(rect.x, rect.y, rect.width, rect.height),
@@ -563,12 +556,7 @@ impl Drawable for RawContextMenuRows {
 }
 
 impl RawContextMenuRows {
-    fn child_row_rect(
-        &self,
-        ctx: &BuildContext,
-        child: &dyn Element,
-        child_index: usize,
-    ) -> Option<Bounds> {
+    fn child_row_rect(&self, ctx: &BuildContext, child: &dyn Element, child_index: usize) -> Option<Bounds> {
         let expected = self.row_elements.get(child_index)?;
         if !std::ptr::eq(child, expected.as_ref()) {
             return None;
@@ -637,7 +625,11 @@ impl Drawable for RawContextMenuRow {
         let canvas = aimer_canvas::Canvas::of(ctx);
         // The row's rectangle has the line that sets it apart in its top: the wash, the label and the rest are in what is under it.
         let (top, body) = (self.gap, size.height - self.gap);
-        let inset = if self.shape.is_horizontal() { 0.0 } else { self.style.highlight_inset };
+        let inset = if self.shape.is_horizontal() {
+            0.0
+        } else {
+            self.style.highlight_inset
+        };
         if self.gap > 0.0 {
             let (red, green, blue, alpha) = self.style.separator_color.to_rgba();
             let inset = self.style.item_padding;
@@ -648,8 +640,7 @@ impl Drawable for RawContextMenuRow {
         }
         if lit {
             let (red, green, blue, alpha) = self.style.highlight_color.to_rgba();
-            let [tl, tr, br, bl] = self
-                .radii(ctx.parent_size);
+            let [tl, tr, br, bl] = self.radii(ctx.parent_size);
             canvas.fill_rect_styled(
                 // Kept in from the sides where the style says so, which a rounded wash wants: a list only, for a pill's items touch.
                 aimer_cupid::utilities::Rect::new(inset, top, (size.width - inset * 2.0).max(0.0), body),
@@ -707,7 +698,12 @@ impl Drawable for RawContextMenuRow {
                 self.style.label.font_style,
                 self.style.label.font_weight.numeric(),
             );
-            let (red, green, blue, alpha) = if self.enabled { self.style.hint_color } else { self.style.disabled_label_color }.to_rgba();
+            let (red, green, blue, alpha) = if self.enabled {
+                self.style.hint_color
+            } else {
+                self.style.disabled_label_color
+            }
+            .to_rgba();
             canvas.draw_text_styled(
                 Arc::clone(hint),
                 aimer_cupid::utilities::Vec2d::new(size.width - self.style.item_padding - width, baseline),
@@ -771,11 +767,7 @@ impl EventElement for RawContextMenuRows {
                 self.pressed_by.set(Some(pointer));
                 let needs_redraw = self.request_row_repaint(self.sync_highlight());
                 let result = EventResult::consumed().with_pointer_capture(pointer);
-                if needs_redraw {
-                    result.with_redraw()
-                } else {
-                    result
-                }
+                if needs_redraw { result.with_redraw() } else { result }
             }
             ElementEvent::PointerMove(info) => {
                 let over = self.enabled_at(info.pos);
@@ -785,22 +777,14 @@ impl EventElement for RawContextMenuRows {
                 // way every button does.
                 if self.pressed_by.get() == Some(PointerKey::new(info.source, info.id)) {
                     let result = EventResult::consumed();
-                    return if needs_redraw {
-                        result.with_redraw()
-                    } else {
-                        result
-                    };
+                    return if needs_redraw { result.with_redraw() } else { result };
                 }
                 let result = if self.contains(info.pos) {
                     EventResult::consumed()
                 } else {
                     EventResult::ignored()
                 };
-                if needs_redraw {
-                    result.with_redraw()
-                } else {
-                    result
-                }
+                if needs_redraw { result.with_redraw() } else { result }
             }
             ElementEvent::PointerUp(info) => {
                 let pointer = PointerKey::new(info.source, info.id);
@@ -810,14 +794,10 @@ impl EventElement for RawContextMenuRows {
                 self.pressed_by.set(None);
                 let pressed = self.pressed.take();
                 let _ = self.request_row_repaint(self.sync_highlight());
-                if let Some(index) =
-                    pressed.filter(|index| self.enabled_at(info.pos) == Some(*index))
-                {
+                if let Some(index) = pressed.filter(|index| self.enabled_at(info.pos) == Some(*index)) {
                     self.choose(index);
                 }
-                EventResult::consumed()
-                    .with_redraw()
-                    .with_pointer_release(pointer)
+                EventResult::consumed().with_redraw().with_pointer_release(pointer)
             }
             ElementEvent::Cancel => {
                 self.pressed.set(None);
@@ -848,7 +828,6 @@ impl VisitorElement for RawContextMenuRows {
         }
     }
 
-
     fn event_children<'a>(&'a self, _visitor: &mut dyn FnMut(&'a dyn aimer_widget::Element)) {}
 }
 
@@ -870,7 +849,13 @@ pub(crate) fn icon_lead(style: &ContextMenuStyle, list: bool, items: &[ContextMe
 
 /// What each of `items` needs across, in logical pixels, measured at `scale`: the room for an icon, the label, and where it has a hint the
 /// room kept before it and the hint. A widget row needs nothing of words.
-pub(crate) fn content_widths(ctx: &BuildContext, items: &[ContextMenuItem], style: &ContextMenuStyle, list: bool, lead: f32) -> Vec<f32> {
+pub(crate) fn content_widths(
+    ctx: &BuildContext,
+    items: &[ContextMenuItem],
+    style: &ContextMenuStyle,
+    list: bool,
+    lead: f32,
+) -> Vec<f32> {
     let font_size = style.label.font_size as f32;
     let measure = |text: &str| {
         ctx.canvas.measure_text_styled(
@@ -887,7 +872,10 @@ pub(crate) fn content_widths(ctx: &BuildContext, items: &[ContextMenuItem], styl
             if item.is_widget() {
                 return 0.0;
             }
-            let hint = item.hint_text().filter(|_| list).map_or(0.0, |hint| style.hint_gap + measure(hint));
+            let hint = item
+                .hint_text()
+                .filter(|_| list)
+                .map_or(0.0, |hint| style.hint_gap + measure(hint));
             lead + measure(item.label()) + hint
         })
         .collect()
@@ -946,12 +934,7 @@ mod tests {
     }
 
     fn pointer_at(x: f32, y: f32) -> PointerInfo {
-        PointerInfo::new(
-            Vec2d { x, y },
-            PointerSource::Mouse,
-            0,
-            PointerButton::Primary,
-        )
+        PointerInfo::new(Vec2d { x, y }, PointerSource::Mouse, 0, PointerButton::Primary)
     }
 
     #[test]
@@ -1012,10 +995,7 @@ mod tests {
 
     #[test]
     fn a_press_that_missed_the_rows_is_left_to_the_barrier() {
-        let element = rows(
-            vec![ContextMenuItem::new("Copy")],
-            ContextMenuDismiss::new(),
-        );
+        let element = rows(vec![ContextMenuItem::new("Copy")], ContextMenuDismiss::new());
 
         assert!(
             !element.on_event(&press(400.0, 400.0)).is_consumed(),
@@ -1092,10 +1072,7 @@ mod tests {
         let element = RawContextMenuRows {
             on_select: Some(Rc::new(move |index| seen.set(Some(index)))),
             ..rows(
-                vec![
-                    ContextMenuItem::new("Copy"),
-                    ContextMenuItem::new("Select All"),
-                ],
+                vec![ContextMenuItem::new("Copy"), ContextMenuItem::new("Select All")],
                 ContextMenuDismiss::new(),
             )
         };
@@ -1106,7 +1083,6 @@ mod tests {
         assert_eq!(chosen.get(), Some(1));
     }
 
-
     /// Rows of which the second has a line above it, whose rectangle takes the line in its top.
     fn rows_with_a_line() -> RawContextMenuRows {
         let ran = Rc::new(Cell::new(None));
@@ -1116,12 +1092,17 @@ mod tests {
             ..rows(
                 vec![
                     ContextMenuItem::new("Copy").on_select(move || first.set(Some(0))),
-                    ContextMenuItem::new("Rename").separated().on_select(move || second.set(Some(1))),
+                    ContextMenuItem::new("Rename")
+                        .separated()
+                        .on_select(move || second.set(Some(1))),
                 ],
                 ContextMenuDismiss::new(),
             )
         };
-        element.place_for_test(vec![Bounds::new(10.0, 10.0, 150.0, 28.0), Bounds::new(10.0, 38.0, 150.0, 37.0)]);
+        element.place_for_test(vec![
+            Bounds::new(10.0, 10.0, 150.0, 28.0),
+            Bounds::new(10.0, 38.0, 150.0, 37.0),
+        ]);
         element
     }
 
@@ -1129,10 +1110,17 @@ mod tests {
     fn a_press_in_the_line_between_two_groups_runs_nothing_and_a_press_on_the_row_under_it_does() {
         let element = rows_with_a_line();
         // The line is the top nine of the second row's rectangle.
-        assert!(element.on_event(&press(20.0, 42.0)).is_consumed(), "the panel still takes it, so the menu is not dismissed");
+        assert!(
+            element.on_event(&press(20.0, 42.0)).is_consumed(),
+            "the panel still takes it, so the menu is not dismissed"
+        );
         let _ = element.on_event(&release(20.0, 42.0));
         assert_eq!(element.enabled_at(Vec2d { x: 20.0, y: 42.0 }), None);
-        assert_eq!(element.enabled_at(Vec2d { x: 20.0, y: 60.0 }), Some(1), "the row itself is under the line");
+        assert_eq!(
+            element.enabled_at(Vec2d { x: 20.0, y: 60.0 }),
+            Some(1),
+            "the row itself is under the line"
+        );
         assert_eq!(element.enabled_at(Vec2d { x: 20.0, y: 20.0 }), Some(0));
     }
 
@@ -1141,7 +1129,10 @@ mod tests {
         let element = rows_with_a_line();
         let chosen = Rc::new(Cell::new(None));
         let seen = Rc::clone(&chosen);
-        let element = RawContextMenuRows { on_select: Some(Rc::new(move |index| seen.set(Some(index)))), ..element };
+        let element = RawContextMenuRows {
+            on_select: Some(Rc::new(move |index| seen.set(Some(index)))),
+            ..element
+        };
         let _ = element.on_event(&press(20.0, 60.0));
         let _ = element.on_event(&release(20.0, 60.0));
         assert_eq!(chosen.get(), Some(1));
@@ -1150,13 +1141,22 @@ mod tests {
     #[test]
     fn a_list_with_an_icon_on_any_row_keeps_room_for_one_on_every_row() {
         let style = ContextMenuStyle::list();
-        let scene = Arc::new(aimer_cupid::svg::parse_svg(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>"#).expect("a scene"));
+        let scene = Arc::new(
+            aimer_cupid::svg::parse_svg(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>"#,
+            )
+            .expect("a scene"),
+        );
         let plain = [ContextMenuItem::new("Copy")];
         let drawn = [ContextMenuItem::new("Copy"), ContextMenuItem::new("Find").icon(scene)];
         let room = style.icon_size + style.icon_gap;
         assert_eq!(icon_lead(&style, true, &plain, false), 0.0);
         assert_eq!(icon_lead(&style, true, &drawn, false), room);
-        assert_eq!(icon_lead(&style, true, &plain, true), room, "a run of rows that has no icon keeps the room when another run has: the labels of the menu stay in line");
+        assert_eq!(
+            icon_lead(&style, true, &plain, true),
+            room,
+            "a run of rows that has no icon keeps the room when another run has: the labels of the menu stay in line"
+        );
         assert_eq!(icon_lead(&style, false, &drawn, true), 0.0, "a pill has none");
     }
 }

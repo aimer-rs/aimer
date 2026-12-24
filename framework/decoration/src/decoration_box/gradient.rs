@@ -1,13 +1,11 @@
 //! [`Gradient`], a linear, radial or conic color ramp decoration.
 
 use aimer_attribute::{ResolvedSize, Vec2d};
-use aimer_canvas::{
-    Canvas, GradientShape, MAX_GRADIENT_STOPS, MaterialDrawRequest, MaterialGradient, MaterialKind,
-};
+use aimer_canvas::{Canvas, GradientShape, MAX_GRADIENT_STOPS, MaterialDrawRequest, MaterialGradient, MaterialKind};
 use aimer_color::prelude::Color;
 
-use aimer_cupid::utilities::clamp_radius;
 use super::{Decoration, fitted_corner_radii};
+use aimer_cupid::utilities::clamp_radius;
 
 /// Paints a linear, radial or conic color ramp over a box.
 ///
@@ -227,12 +225,7 @@ impl Gradient {
             GradientShape::Radial => {
                 let (cx, cy) = (self.center[0] * width, self.center[1] * height);
                 let corner = std::f32::consts::SQRT_2 * self.radius;
-                [
-                    cx,
-                    cy,
-                    cx.max(width - cx) * corner,
-                    cy.max(height - cy) * corner,
-                ]
+                [cx, cy, cx.max(width - cx) * corner, cy.max(height - cy) * corner]
             }
             GradientShape::Conic => [
                 self.center[0] * width,

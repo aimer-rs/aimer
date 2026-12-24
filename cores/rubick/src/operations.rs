@@ -109,8 +109,7 @@ fn rebuild_mut<T: ?Sized>(template: *mut T, data: *mut u8) -> *mut T {
 const fn assert_pointer_layout<T: ?Sized>() {
     const {
         assert!(
-            size_of::<*const T>() == size_of::<usize>()
-                || size_of::<*const T>() == 2 * size_of::<usize>(),
+            size_of::<*const T>() == size_of::<usize>() || size_of::<*const T>() == 2 * size_of::<usize>(),
             "aimer_rubick requires thin or two-word pointers"
         );
     }
@@ -142,9 +141,7 @@ impl<T: ?Sized> Operations<T> {
     const fn describe<U>(projection: Projection<T>, capacity: usize) -> Self {
         let layout = Layout::new::<U>();
         let (heap_layout, heap_data_offset, heap_class) = match pool::heap_layout(layout) {
-            Some((heap_layout, data_offset)) => {
-                (Some(heap_layout), data_offset, pool::class_of(heap_layout))
-            }
+            Some((heap_layout, data_offset)) => (Some(heap_layout), data_offset, pool::class_of(heap_layout)),
             None => (None, 0, pool::UNPOOLED),
         };
         Self {
@@ -195,10 +192,8 @@ impl<T: ?Sized + 'static> Operations<T> {
 pub(crate) struct IdentityTable<T, const WORDS: usize>(PhantomData<fn() -> T>);
 
 impl<T: 'static, const WORDS: usize> IdentityTable<T, WORDS> {
-    const OPS: Operations<T> = Operations::describe::<T>(
-        Projection::Direct(ptr::null::<T>()),
-        WORDS * size_of::<*mut u8>(),
-    );
+    const OPS: Operations<T> =
+        Operations::describe::<T>(Projection::Direct(ptr::null::<T>()), WORDS * size_of::<*mut u8>());
 
     /// The promoted table for this concrete type and capacity.
     pub(crate) const REF: &'static Operations<T> = &Self::OPS;
@@ -218,9 +213,7 @@ impl<U: 'static, T: ?Sized + ErasedFrom<U>, const WORDS: usize> ErasedTable<U, T
 }
 
 /// The operation table for a payload borrowed through explicit adapters.
-pub(crate) struct AdaptedTable<U, P, PM, T: ?Sized, const WORDS: usize>(
-    PhantomData<(U, P, PM, *const T)>,
-);
+pub(crate) struct AdaptedTable<U, P, PM, T: ?Sized, const WORDS: usize>(PhantomData<(U, P, PM, *const T)>);
 
 impl<U, P, PM, T, const WORDS: usize> AdaptedTable<U, P, PM, T, WORDS>
 where

@@ -132,12 +132,8 @@ impl fmt::Display for PasskeyError {
             Self::NoCredential => f.write_str("no passkey is available for this request"),
             Self::AlreadyRegistered => f.write_str("a passkey for this account already exists here"),
             Self::TimedOut => f.write_str("the passkey request timed out"),
-            Self::NotAssociated => {
-                f.write_str("the relying party does not associate this application with its domain")
-            }
-            Self::MissingEntitlement => {
-                f.write_str("the application is not entitled to use passkeys")
-            }
+            Self::NotAssociated => f.write_str("the relying party does not associate this application with its domain"),
+            Self::MissingEntitlement => f.write_str("the application is not entitled to use passkeys"),
             Self::Unsupported => f.write_str("the platform cannot honor this passkey request"),
             Self::Interrupted => f.write_str("the passkey request was interrupted"),
             Self::Failed => f.write_str("the passkey provider reported a failure"),

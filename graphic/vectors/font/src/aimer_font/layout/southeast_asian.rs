@@ -11,17 +11,13 @@
 //! GPOS lookups are skipped while preserving supported GSUB substitutions.
 
 use super::super::{FontMetrics, SfntError, SfntFace};
-use super::indic::{
-    apply_alternate_lookup, apply_ligature_lookup, apply_multiple_lookup, apply_single_lookup,
-};
+use super::indic::{apply_alternate_lookup, apply_ligature_lookup, apply_multiple_lookup, apply_single_lookup};
 use super::{
-    ABVM_TAG, AimerShapedRun, BLWM_TAG, DIST_TAG, GPOS_TAG, Gdef, KERN_TAG,
-    KHMER_GSUB_FEATURE_TAGS, KHMR_TAG, LAOO_TAG, LayoutGlyph, LayoutState, LayoutTableState,
-    MARK_TAG, MAX_EXTENSION_DEPTH, MKMK_TAG, MYANMAR_GSUB_FEATURE_TAGS, MYM2_TAG, MYMR_TAG,
-    SOUTHEAST_ASIAN_GPOS_FEATURE_TAGS, SOUTHEAST_ASIAN_GSUB_FEATURE_TAGS, THAI_TAG, Tag,
-    apply_gpos, checked_add, checked_mul, context, coverage_index,
-    mark_to_base_adjustment_for_lookup, mark_to_mark_adjustment_for_lookup, read_u16, read_u32,
-    slice_from,
+    ABVM_TAG, AimerShapedRun, BLWM_TAG, DIST_TAG, GPOS_TAG, Gdef, KERN_TAG, KHMER_GSUB_FEATURE_TAGS, KHMR_TAG,
+    LAOO_TAG, LayoutGlyph, LayoutState, LayoutTableState, MARK_TAG, MAX_EXTENSION_DEPTH, MKMK_TAG,
+    MYANMAR_GSUB_FEATURE_TAGS, MYM2_TAG, MYMR_TAG, SOUTHEAST_ASIAN_GPOS_FEATURE_TAGS,
+    SOUTHEAST_ASIAN_GSUB_FEATURE_TAGS, THAI_TAG, Tag, apply_gpos, checked_add, checked_mul, context, coverage_index,
+    mark_to_base_adjustment_for_lookup, mark_to_mark_adjustment_for_lookup, read_u16, read_u32, slice_from,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -44,11 +40,7 @@ impl SoutheastAsianScript {
     }
 }
 
-fn script_tag_with_features(
-    layout: &LayoutTableState,
-    script: SoutheastAsianScript,
-    feature_tags: &[Tag],
-) -> Tag {
+fn script_tag_with_features(layout: &LayoutTableState, script: SoutheastAsianScript, feature_tags: &[Tag]) -> Tag {
     if matches!(script, SoutheastAsianScript::Myanmar)
         && !feature_tags.iter().any(|feature_tag| {
             !layout
@@ -157,9 +149,7 @@ fn is_prebase_mark(script: SoutheastAsianScript, codepoint: char) -> bool {
 
 #[inline]
 fn is_base(script: SoutheastAsianScript, codepoint: char) -> bool {
-    is_script_codepoint(script, codepoint)
-        && !is_sea_mark(script, codepoint)
-        && !is_join_control(codepoint)
+    is_script_codepoint(script, codepoint) && !is_sea_mark(script, codepoint) && !is_join_control(codepoint)
 }
 
 pub(super) fn shape_run_with_layout(
@@ -185,9 +175,7 @@ pub(super) fn shape_run_with_layout(
                 return Ok(None);
             };
             scratch.codepoints.push(codepoint);
-            scratch
-                .glyphs
-                .push(LayoutGlyph::from_glyph_id(glyph_id, cluster, 0));
+            scratch.glyphs.push(LayoutGlyph::from_glyph_id(glyph_id, cluster, 0));
             continue;
         }
         // U+17C4 KHMER VOWEL SIGN OO is decomposed by the Khmer shaper into
@@ -215,13 +203,9 @@ pub(super) fn shape_run_with_layout(
     }
 
     scratch.items.clear();
-    scratch.items.extend(
-        scratch
-            .codepoints
-            .iter()
-            .copied()
-            .zip(scratch.glyphs.drain(..)),
-    );
+    scratch
+        .items
+        .extend(scratch.codepoints.iter().copied().zip(scratch.glyphs.drain(..)));
     scratch.source_codepoints.clear();
     scratch.source_codepoints.extend(
         scratch
@@ -232,11 +216,8 @@ pub(super) fn shape_run_with_layout(
     // The cmap pass is in source order, so cluster keys are already sorted.
     // Keep this map before visual reordering; it also preserves the first
     // source codepoint for the Khmer composite glyph's duplicate cluster.
-    let reordered =
-        reorder_prebase_marks(&mut scratch.items, script, &mut scratch.myanmar_replacement);
-    scratch
-        .glyphs
-        .extend(scratch.items.drain(..).map(|(_, glyph)| glyph));
+    let reordered = reorder_prebase_marks(&mut scratch.items, script, &mut scratch.myanmar_replacement);
+    scratch.glyphs.extend(scratch.items.drain(..).map(|(_, glyph)| glyph));
 
     let Some((gsub_supported, gsub_changed)) = apply_southeast_asian_gsub(
         face,
@@ -269,12 +250,7 @@ pub(super) fn shape_run_with_layout(
     else {
         return Ok(None);
     };
-    normalize_sea_clusters(
-        &mut scratch.glyphs,
-        &scratch.codepoints,
-        &layout.gdef,
-        script,
-    )?;
+    normalize_sea_clusters(&mut scratch.glyphs, &scratch.codepoints, &layout.gdef, script)?;
 
     if !gsub_supported && !gpos_supported {
         return Ok(None);
@@ -322,8 +298,8 @@ fn reorder_prebase_marks(
             let next_base = (base_index + 1..segment_end)
                 .find(|candidate| is_base(script, items[*candidate].0))
                 .unwrap_or(segment_end);
-            let Some(prebase_index) = (base_index + 1..next_base)
-                .find(|candidate| is_prebase_mark(script, items[*candidate].0))
+            let Some(prebase_index) =
+                (base_index + 1..next_base).find(|candidate| is_prebase_mark(script, items[*candidate].0))
             else {
                 base_index = next_base;
                 continue;
@@ -338,15 +314,11 @@ fn reorder_prebase_marks(
     changed
 }
 
-fn reorder_myanmar_syllables(
-    items: &mut Vec<(char, LayoutGlyph)>,
-    replacement: &mut Vec<(char, LayoutGlyph)>,
-) -> bool {
+fn reorder_myanmar_syllables(items: &mut Vec<(char, LayoutGlyph)>, replacement: &mut Vec<(char, LayoutGlyph)>) -> bool {
     let mut changed = false;
     let mut segment_start = 0;
     while segment_start < items.len() {
-        while segment_start < items.len()
-            && !is_script_codepoint(SoutheastAsianScript::Myanmar, items[segment_start].0)
+        while segment_start < items.len() && !is_script_codepoint(SoutheastAsianScript::Myanmar, items[segment_start].0)
         {
             segment_start += 1;
         }
@@ -355,9 +327,7 @@ fn reorder_myanmar_syllables(
         }
         let segment_end = items[segment_start..]
             .iter()
-            .position(|(codepoint, _)| {
-                !is_script_codepoint(SoutheastAsianScript::Myanmar, *codepoint)
-            })
+            .position(|(codepoint, _)| !is_script_codepoint(SoutheastAsianScript::Myanmar, *codepoint))
             .map_or(items.len(), |offset| segment_start + offset);
 
         let mut syllable_start = segment_start;
@@ -375,13 +345,9 @@ fn reorder_myanmar_syllables(
 
 #[inline]
 fn is_myanmar_kinzi_prefix(items: &[(char, LayoutGlyph)], index: usize) -> bool {
-    items
-        .get(index..index.saturating_add(3))
-        .is_some_and(|sequence| {
-            sequence[0].0 == '\u{1004}'
-                && sequence[1].0 == '\u{103a}'
-                && sequence[2].0 == '\u{1039}'
-        })
+    items.get(index..index.saturating_add(3)).is_some_and(|sequence| {
+        sequence[0].0 == '\u{1004}' && sequence[1].0 == '\u{103a}' && sequence[2].0 == '\u{1039}'
+    })
 }
 
 #[inline]
@@ -411,8 +377,7 @@ fn reorder_myanmar_syllable(
     } else {
         start
     };
-    let Some(base_index) =
-        (kinzi_end..end).find(|index| is_base(SoutheastAsianScript::Myanmar, items[*index].0))
+    let Some(base_index) = (kinzi_end..end).find(|index| is_base(SoutheastAsianScript::Myanmar, items[*index].0))
     else {
         return false;
     };
@@ -480,9 +445,7 @@ fn reorder_khmer_syllables(items: &mut Vec<(char, LayoutGlyph)>) -> bool {
     let mut changed = false;
     let mut segment_start = 0;
     while segment_start < items.len() {
-        while segment_start < items.len()
-            && !is_script_codepoint(SoutheastAsianScript::Khmer, items[segment_start].0)
-        {
+        while segment_start < items.len() && !is_script_codepoint(SoutheastAsianScript::Khmer, items[segment_start].0) {
             segment_start += 1;
         }
         if segment_start == items.len() {
@@ -490,9 +453,7 @@ fn reorder_khmer_syllables(items: &mut Vec<(char, LayoutGlyph)>) -> bool {
         }
         let segment_end = items[segment_start..]
             .iter()
-            .position(|(codepoint, _)| {
-                !is_script_codepoint(SoutheastAsianScript::Khmer, *codepoint)
-            })
+            .position(|(codepoint, _)| !is_script_codepoint(SoutheastAsianScript::Khmer, *codepoint))
             .map_or(items.len(), |offset| segment_start + offset);
 
         let mut syllable_start = segment_start;
@@ -534,9 +495,8 @@ fn reorder_khmer_syllable(items: &mut Vec<(char, LayoutGlyph)>, start: usize, en
     let mut prebase_parts = Vec::new();
     let mut body = Vec::with_capacity(end - base_index);
     for (source_index, item) in items[base_index..end].iter().copied().enumerate() {
-        let composite_oo_component = item.0 == '\u{17c4}'
-            && source_index > 0
-            && items[base_index + source_index - 1].0 == '\u{17c1}';
+        let composite_oo_component =
+            item.0 == '\u{17c4}' && source_index > 0 && items[base_index + source_index - 1].0 == '\u{17c1}';
         if is_khmer_prebase_vowel(item.0) && !composite_oo_component {
             prebase_parts.push(item);
         } else {
@@ -597,19 +557,12 @@ fn apply_southeast_asian_gsub(
     let mut changed = false;
 
     for feature_tag in feature_tags {
-        let lookups = layout.feature_lookups_with_language(
-            script_tag,
-            None,
-            std::slice::from_ref(feature_tag),
-        );
+        let lookups = layout.feature_lookups_with_language(script_tag, None, std::slice::from_ref(feature_tag));
         if lookups.is_empty() {
             continue;
         }
         supported = true;
-        if lookups
-            .iter()
-            .any(|lookup| matches!(lookup.lookup_type, 5 | 6 | 7))
-        {
+        if lookups.iter().any(|lookup| matches!(lookup.lookup_type, 5 | 6 | 7)) {
             changed |= context::apply_contextual_substitutions(
                 face,
                 metrics,
@@ -624,8 +577,7 @@ fn apply_southeast_asian_gsub(
         for lookup in lookups {
             match lookup.execution_type {
                 1 => {
-                    changed |=
-                        apply_single_lookup(face, metrics, advances, glyphs, gdef, layout, lookup)?;
+                    changed |= apply_single_lookup(face, metrics, advances, glyphs, gdef, layout, lookup)?;
                 }
                 2 => {
                     changed |= apply_multiple_lookup(face, advances, glyphs, layout, lookup)?;
@@ -634,17 +586,12 @@ fn apply_southeast_asian_gsub(
                     changed |= apply_alternate_lookup(face, metrics, glyphs, gdef, layout, lookup)?;
                 }
                 4 => {
-                    changed |= apply_ligature_lookup(
-                        face, metrics, advances, glyphs, gdef, layout, lookup,
-                    )?;
+                    changed |= apply_ligature_lookup(face, metrics, advances, glyphs, gdef, layout, lookup)?;
                 }
                 7 => {
-                    changed |=
-                        apply_single_lookup(face, metrics, advances, glyphs, gdef, layout, lookup)?;
+                    changed |= apply_single_lookup(face, metrics, advances, glyphs, gdef, layout, lookup)?;
                     changed |= apply_multiple_lookup(face, advances, glyphs, layout, lookup)?;
-                    changed |= apply_ligature_lookup(
-                        face, metrics, advances, glyphs, gdef, layout, lookup,
-                    )?;
+                    changed |= apply_ligature_lookup(face, metrics, advances, glyphs, gdef, layout, lookup)?;
                 }
                 5 | 6 => {}
                 _ => return Ok(None),
@@ -676,11 +623,7 @@ fn apply_southeast_asian_gpos(
     let mut has_single_lookup = false;
 
     for feature_tag in SOUTHEAST_ASIAN_GPOS_FEATURE_TAGS {
-        let lookups = layout.feature_lookups_with_language(
-            script_tag,
-            None,
-            std::slice::from_ref(feature_tag),
-        );
+        let lookups = layout.feature_lookups_with_language(script_tag, None, std::slice::from_ref(feature_tag));
         if lookups.is_empty() {
             continue;
         }
@@ -724,8 +667,7 @@ fn apply_southeast_asian_gpos(
     }
 
     if has_single_lookup {
-        let Some(single_changed) =
-            apply_southeast_asian_single_positioning(face, glyphs, gdef, layout, script_tag)?
+        let Some(single_changed) = apply_southeast_asian_single_positioning(face, glyphs, gdef, layout, script_tag)?
         else {
             return Ok(None);
         };
@@ -787,15 +729,11 @@ fn apply_southeast_asian_single_positioning(
     layout: &LayoutTableState,
     script_tag: Tag,
 ) -> Result<Option<bool>, SfntError> {
-    let lookups =
-        layout.feature_lookups_with_language(script_tag, None, std::slice::from_ref(&DIST_TAG));
+    let lookups = layout.feature_lookups_with_language(script_tag, None, std::slice::from_ref(&DIST_TAG));
     if lookups.is_empty() {
         return Ok(Some(false));
     }
-    if lookups
-        .iter()
-        .any(|lookup| !matches!(lookup.lookup_type, 1 | 9))
-    {
+    if lookups.iter().any(|lookup| !matches!(lookup.lookup_type, 1 | 9)) {
         return Ok(None);
     }
 
@@ -807,13 +745,8 @@ fn apply_southeast_asian_single_positioning(
                 continue;
             }
             for subtable_offset in lookup.subtable_offsets.iter() {
-                let Some(adjustment) = single_position_adjustment(
-                    table,
-                    *subtable_offset,
-                    lookup.lookup_type,
-                    glyph.glyph_id,
-                    0,
-                )?
+                let Some(adjustment) =
+                    single_position_adjustment(table, *subtable_offset, lookup.lookup_type, glyph.glyph_id, 0)?
                 else {
                     continue;
                 };
@@ -841,9 +774,7 @@ fn single_position_adjustment(
         1 => {
             let format = read_u16(subtable, 0, GPOS_TAG)?;
             let coverage_offset = usize::from(read_u16(subtable, 2, GPOS_TAG)?);
-            let Some(coverage_index) =
-                coverage_index(subtable, coverage_offset, glyph_id, GPOS_TAG)?
-            else {
+            let Some(coverage_index) = coverage_index(subtable, coverage_offset, glyph_id, GPOS_TAG)? else {
                 return Ok(None);
             };
             let value_format = read_u16(subtable, 4, GPOS_TAG)?;
@@ -860,8 +791,7 @@ fn single_position_adjustment(
                 _ => return Ok(None),
             };
             super::ensure(subtable, record_offset, value_size, GPOS_TAG)?;
-            let (adjustment, _) =
-                super::read_value_adjustment(subtable, record_offset, value_format, GPOS_TAG)?;
+            let (adjustment, _) = super::read_value_adjustment(subtable, record_offset, value_format, GPOS_TAG)?;
             Ok(Some(adjustment))
         }
         9 => {
@@ -872,16 +802,10 @@ fn single_position_adjustment(
                 return Ok(None);
             }
             let extension_type = read_u16(subtable, 2, GPOS_TAG)?;
-            let extension_offset = usize::try_from(read_u32(subtable, 4, GPOS_TAG)?)
-                .map_err(|_| SfntError::ArithmeticOverflow)?;
+            let extension_offset =
+                usize::try_from(read_u32(subtable, 4, GPOS_TAG)?).map_err(|_| SfntError::ArithmeticOverflow)?;
             let extension = checked_add(subtable_offset, extension_offset)?;
-            single_position_adjustment(
-                table,
-                extension,
-                extension_type,
-                glyph_id,
-                extension_depth + 1,
-            )
+            single_position_adjustment(table, extension, extension_type, glyph_id, extension_depth + 1)
         }
         _ => Ok(None),
     }
@@ -907,8 +831,7 @@ fn apply_sea_mark_positioning(
         SoutheastAsianScript::Myanmar => [MARK_TAG, ABVM_TAG, BLWM_TAG],
         _ => [ABVM_TAG, BLWM_TAG, MARK_TAG],
     };
-    let mark_to_mark_lookups =
-        layout.feature_lookups_with_language(script_tag, None, std::slice::from_ref(&MKMK_TAG));
+    let mark_to_mark_lookups = layout.feature_lookups_with_language(script_tag, None, std::slice::from_ref(&MKMK_TAG));
     let has_base_lookups = base_feature_tags.iter().any(|feature_tag| {
         !layout
             .feature_lookups_with_language(script_tag, None, std::slice::from_ref(feature_tag))
@@ -932,27 +855,16 @@ fn apply_sea_mark_positioning(
     let table = layout.table(face)?;
     let mut changed = false;
     for mark_index in 0..glyphs.len() {
-        if !is_mark(
-            gdef,
-            glyphs[mark_index].glyph_id,
-            codepoints[mark_index],
-            script,
-        )? {
+        if !is_mark(gdef, glyphs[mark_index].glyph_id, codepoints[mark_index], script)? {
             continue;
         }
         let Some(base_index) = sea_base_index(glyphs, codepoints, gdef, script, mark_index)? else {
             continue;
         };
-        let mark_to_mark = is_mark(
-            gdef,
-            glyphs[base_index].glyph_id,
-            codepoints[base_index],
-            script,
-        )?;
+        let mark_to_mark = is_mark(gdef, glyphs[base_index].glyph_id, codepoints[base_index], script)?;
         if mark_to_mark {
             for lookup in mark_to_mark_lookups {
-                if apply_sea_mark_lookup(table, glyphs, gdef, lookup, mark_index, base_index, true)?
-                {
+                if apply_sea_mark_lookup(table, glyphs, gdef, lookup, mark_index, base_index, true)? {
                     changed = true;
                     break;
                 }
@@ -960,14 +872,9 @@ fn apply_sea_mark_positioning(
         } else {
             let mut attached = false;
             for feature_tag in base_feature_tags {
-                for lookup in layout.feature_lookups_with_language(
-                    script_tag,
-                    None,
-                    std::slice::from_ref(&feature_tag),
-                ) {
-                    if apply_sea_mark_lookup(
-                        table, glyphs, gdef, lookup, mark_index, base_index, false,
-                    )? {
+                for lookup in layout.feature_lookups_with_language(script_tag, None, std::slice::from_ref(&feature_tag))
+                {
+                    if apply_sea_mark_lookup(table, glyphs, gdef, lookup, mark_index, base_index, false)? {
                         changed = true;
                         attached = true;
                         break;
@@ -1006,9 +913,7 @@ fn apply_sea_mark_lookup(
             .get(subtable_index)
             .and_then(Option::as_ref)
             .filter(|compiled| compiled.is_mark_to_mark() == mark_to_mark)
-            .map(|compiled| {
-                compiled.mark_adjustment(glyphs[mark_index].glyph_id, glyphs[base_index].glyph_id)
-            })
+            .map(|compiled| compiled.mark_adjustment(glyphs[mark_index].glyph_id, glyphs[base_index].glyph_id))
             .transpose()?
             .flatten();
         let adjustment = match adjustment {
@@ -1066,12 +971,8 @@ fn sea_base_index(
         if !is_script_codepoint(script, codepoints[candidate]) {
             break;
         }
-        if !is_mark(
-            gdef,
-            glyphs[candidate].glyph_id,
-            codepoints[candidate],
-            script,
-        )? && glyphs[candidate].cluster <= glyphs[mark_index].cluster
+        if !is_mark(gdef, glyphs[candidate].glyph_id, codepoints[candidate], script)?
+            && glyphs[candidate].cluster <= glyphs[mark_index].cluster
         {
             return Ok(Some(candidate));
         }
@@ -1080,12 +981,7 @@ fn sea_base_index(
         if !is_script_codepoint(script, codepoints[candidate]) {
             break;
         }
-        if !is_mark(
-            gdef,
-            glyphs[candidate].glyph_id,
-            codepoints[candidate],
-            script,
-        )? {
+        if !is_mark(gdef, glyphs[candidate].glyph_id, codepoints[candidate], script)? {
             return Ok(Some(candidate));
         }
     }
@@ -1094,12 +990,7 @@ fn sea_base_index(
             if !is_script_codepoint(script, codepoints[candidate]) {
                 break;
             }
-            if !is_mark(
-                gdef,
-                glyphs[candidate].glyph_id,
-                codepoints[candidate],
-                script,
-            )? {
+            if !is_mark(gdef, glyphs[candidate].glyph_id, codepoints[candidate], script)? {
                 return Ok(Some(candidate));
             }
         }
@@ -1107,12 +998,7 @@ fn sea_base_index(
     Ok(None)
 }
 
-fn is_mark(
-    gdef: &Gdef,
-    glyph_id: u16,
-    codepoint: char,
-    script: SoutheastAsianScript,
-) -> Result<bool, SfntError> {
+fn is_mark(gdef: &Gdef, glyph_id: u16, codepoint: char, script: SoutheastAsianScript) -> Result<bool, SfntError> {
     Ok(gdef.class(glyph_id)? == 3 || is_sea_mark(script, codepoint))
 }
 
@@ -1123,12 +1009,7 @@ fn normalize_sea_clusters(
     script: SoutheastAsianScript,
 ) -> Result<(), SfntError> {
     for mark_index in 0..glyphs.len() {
-        if !is_mark(
-            gdef,
-            glyphs[mark_index].glyph_id,
-            codepoints[mark_index],
-            script,
-        )? {
+        if !is_mark(gdef, glyphs[mark_index].glyph_id, codepoints[mark_index], script)? {
             continue;
         }
         if let Some(base_index) = sea_base_index(glyphs, codepoints, gdef, script, mark_index)? {
@@ -1147,10 +1028,7 @@ mod tests {
         assert_eq!(script_for_text("สวัสดี"), Some(SoutheastAsianScript::Thai));
         assert_eq!(script_for_text("ສະບາຍດີ"), Some(SoutheastAsianScript::Lao));
         assert_eq!(script_for_text("សួស្តី"), Some(SoutheastAsianScript::Khmer));
-        assert_eq!(
-            script_for_text("မင်္ဂလာပါ"),
-            Some(SoutheastAsianScript::Myanmar)
-        );
+        assert_eq!(script_for_text("မင်္ဂလာပါ"), Some(SoutheastAsianScript::Myanmar));
         assert_eq!(script_for_text("สวัสดี ສະບາຍດີ"), None);
         assert_eq!(script_for_text("\u{0e31}"), None);
     }
@@ -1176,10 +1054,7 @@ mod tests {
             &mut Vec::new(),
         ));
         assert_eq!(
-            items
-                .iter()
-                .map(|(codepoint, _)| *codepoint)
-                .collect::<Vec<_>>(),
+            items.iter().map(|(codepoint, _)| *codepoint).collect::<Vec<_>>(),
             vec!['\u{1031}', '\u{1000}', '\u{1001}']
         );
     }
@@ -1197,10 +1072,7 @@ mod tests {
             &mut Vec::new(),
         ));
         assert_eq!(
-            ra_items
-                .iter()
-                .map(|(codepoint, _)| *codepoint)
-                .collect::<Vec<_>>(),
+            ra_items.iter().map(|(codepoint, _)| *codepoint).collect::<Vec<_>>(),
             vec!['\u{17d2}', '\u{179a}', '\u{1780}']
         );
 
@@ -1216,10 +1088,7 @@ mod tests {
             &mut Vec::new(),
         ));
         assert_eq!(
-            e_items
-                .iter()
-                .map(|(codepoint, _)| *codepoint)
-                .collect::<Vec<_>>(),
+            e_items.iter().map(|(codepoint, _)| *codepoint).collect::<Vec<_>>(),
             vec!['\u{17c1}', '\u{1781}', '\u{17d2}', '\u{1798}']
         );
     }

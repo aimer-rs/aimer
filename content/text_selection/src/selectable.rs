@@ -108,11 +108,7 @@ impl TextGeometry {
     }
 
     /// Replaces the optional shared Aimer layout used by selection queries.
-    pub fn set_interaction_layout(
-        &self,
-        layout: Option<TextInteractionLayout>,
-        transform: Mat3,
-    ) {
+    pub fn set_interaction_layout(&self, layout: Option<TextInteractionLayout>, transform: Mat3) {
         self.set_shared_interaction_layout(layout.map(Rc::new), transform);
     }
 
@@ -120,32 +116,19 @@ impl TextGeometry {
     ///
     /// Prepared paragraphs retain this data alongside their paint geometry, so
     /// a frame only needs another reference to install it in selection state.
-    pub fn set_shared_interaction_layout(
-        &self,
-        layout: Option<Rc<TextInteractionLayout>>,
-        transform: Mat3,
-    ) {
+    pub fn set_shared_interaction_layout(&self, layout: Option<Rc<TextInteractionLayout>>, transform: Mat3) {
         *self.interaction.borrow_mut() = layout
             .filter(|_| transform.inverse_transform_point(0.0, 0.0).is_some())
-            .map(|layout| InteractionSnapshot {
-                layout,
-                transform,
-            });
+            .map(|layout| InteractionSnapshot { layout, transform });
     }
 
     /// Returns a portable text accessibility snapshot of the last painted
     /// Aimer layout, if one exists.
-    pub fn accessibility_snapshot(
-        &self,
-        selection: Option<Range<usize>>,
-    ) -> Option<TextAccessibilitySnapshot> {
+    pub fn accessibility_snapshot(&self, selection: Option<Range<usize>>) -> Option<TextAccessibilitySnapshot> {
         let snapshot = self.interaction.borrow();
         let snapshot = snapshot.as_ref()?;
-        TextAccessibilitySnapshot::from_layout(
-            (*snapshot.layout).clone(),
-            snapshot.transform,
-        )
-        .map(|snapshot| snapshot.with_selection(selection))
+        TextAccessibilitySnapshot::from_layout((*snapshot.layout).clone(), snapshot.transform)
+            .map(|snapshot| snapshot.with_selection(selection))
     }
 
     /// Saves the logical axis-aligned bounds of a paragraph after its canvas
@@ -156,12 +139,8 @@ impl TextGeometry {
             return;
         }
         let bounds = transformed_rect_bounds(&transform, 0.0, 0.0, width, height);
-        self.bounds.set_bounds(Bounds::new(
-            bounds.x,
-            bounds.y,
-            bounds.width,
-            bounds.height,
-        ));
+        self.bounds
+            .set_bounds(Bounds::new(bounds.x, bounds.y, bounds.width, bounds.height));
     }
 
     /// How far the paragraph's render node has moved since it was painted, in
@@ -176,12 +155,7 @@ impl TextGeometry {
     /// node's once the tree supplies one, otherwise the canvas translation the
     /// caller read (`canvas_x`/`canvas_y`).
     pub fn origin(&self, canvas_x: f32, canvas_y: f32) -> Vec2d {
-        match self
-            .bounds
-            .is_adopted()
-            .then(|| self.bounds.get_bounds())
-            .flatten()
-        {
+        match self.bounds.is_adopted().then(|| self.bounds.get_bounds()).flatten() {
             Some(bounds) => Vec2d {
                 x: bounds.x,
                 y: bounds.y,
@@ -212,10 +186,7 @@ impl TextGeometry {
         let (shift_x, shift_y) = self.shift();
         let (x, y) = (x - shift_x, y - shift_y);
         if let Some(snapshot) = self.interaction.borrow().as_ref() {
-            let Some((local_x, local_y)) = snapshot
-                .transform
-                .inverse_transform_point(x, y)
-            else {
+            let Some((local_x, local_y)) = snapshot.transform.inverse_transform_point(x, y) else {
                 return false;
             };
             let left = snapshot.layout.origin_x;
@@ -225,9 +196,7 @@ impl TextGeometry {
             // the painted selection band.
             let top = match snapshot.layout.writing_mode {
                 TextWritingMode::HorizontalTb => {
-                    snapshot.layout.origin_y
-                        - snapshot.layout.metrics.ascent
-                        - snapshot.layout.metrics.line_gap * 0.5
+                    snapshot.layout.origin_y - snapshot.layout.metrics.ascent - snapshot.layout.metrics.line_gap * 0.5
                 }
                 TextWritingMode::VerticalRl => snapshot.layout.origin_y,
             };
@@ -237,9 +206,7 @@ impl TextGeometry {
                 && local_y <= top + snapshot.layout.metrics.height;
         }
 
-        self.bounds
-            .canvas_bounds()
-            .is_some_and(|bounds| bounds.is_inside(x, y))
+        self.bounds.canvas_bounds().is_some_and(|bounds| bounds.is_inside(x, y))
     }
 
     /// Reports whether `(x, y)` lands on real glyph geometry rather than
@@ -251,10 +218,7 @@ impl TextGeometry {
         let (shift_x, shift_y) = self.shift();
         let (x, y) = (x - shift_x, y - shift_y);
         if let Some(snapshot) = self.interaction.borrow().as_ref() {
-            let Some((local_x, local_y)) = snapshot
-                .transform
-                .inverse_transform_point(x, y)
-            else {
+            let Some((local_x, local_y)) = snapshot.transform.inverse_transform_point(x, y) else {
                 return false;
             };
             return snapshot.layout.clusters.iter().any(|cluster| {
@@ -288,10 +252,7 @@ impl TextGeometry {
 
         self.regions.borrow().iter().any(|region| {
             let bounds = region.bounds;
-            bounds.x <= x
-                && x <= bounds.x + bounds.width
-                && bounds.y <= y
-                && y <= bounds.y + bounds.height
+            bounds.x <= x && x <= bounds.x + bounds.width && bounds.y <= y && y <= bounds.y + bounds.height
         })
     }
 
@@ -306,14 +267,9 @@ impl Selectable for TextGeometry {
     #[inline]
     fn painted_bounds(&self) -> Option<Bounds> {
         let (shift_x, shift_y) = self.shift();
-        self.bounds.canvas_bounds().map(|bounds| {
-            Bounds::new(
-                bounds.x + shift_x,
-                bounds.y + shift_y,
-                bounds.width,
-                bounds.height,
-            )
-        })
+        self.bounds
+            .canvas_bounds()
+            .map(|bounds| Bounds::new(bounds.x + shift_x, bounds.y + shift_y, bounds.width, bounds.height))
     }
 
     #[inline]
@@ -321,9 +277,7 @@ impl Selectable for TextGeometry {
         let (shift_x, shift_y) = self.shift();
         let (x, y) = (x - shift_x, y - shift_y);
         if let Some(snapshot) = self.interaction.borrow().as_ref() {
-            let (local_x, local_y) = snapshot
-                .transform
-                .inverse_transform_point(x, y)?;
+            let (local_x, local_y) = snapshot.transform.inverse_transform_point(x, y)?;
             return snapshot.layout.hit_test(local_x, local_y);
         }
         text_offset_at(&self.regions.borrow(), x, y)
@@ -331,14 +285,8 @@ impl Selectable for TextGeometry {
 
     fn caret_rect(&self, offset: usize) -> Option<Bounds> {
         let (shift_x, shift_y) = self.shift();
-        self.caret_rect_painted(offset).map(|caret| {
-            Bounds::new(
-                caret.x + shift_x,
-                caret.y + shift_y,
-                caret.width,
-                caret.height,
-            )
-        })
+        self.caret_rect_painted(offset)
+            .map(|caret| Bounds::new(caret.x + shift_x, caret.y + shift_y, caret.width, caret.height))
     }
 }
 
@@ -347,41 +295,19 @@ impl TextGeometry {
     fn caret_rect_painted(&self, offset: usize) -> Option<Bounds> {
         if let Some(snapshot) = self.interaction.borrow().as_ref() {
             let caret = snapshot.layout.caret_geometry(offset)?;
-            let bounds = transformed_rect_bounds(
-                &snapshot.transform,
-                caret.x,
-                caret.y,
-                caret.width,
-                caret.height,
-            );
-            return Some(Bounds::new(
-                bounds.x,
-                bounds.y,
-                bounds.width,
-                bounds.height,
-            ));
+            let bounds = transformed_rect_bounds(&snapshot.transform, caret.x, caret.y, caret.width, caret.height);
+            return Some(Bounds::new(bounds.x, bounds.y, bounds.width, bounds.height));
         }
         let regions = self.regions.borrow();
-        if let Some(region) = regions
-            .iter()
-            .find(|region| region.source_range.start == offset)
-        {
+        if let Some(region) = regions.iter().find(|region| region.source_range.start == offset) {
             let bounds = region.bounds;
             return Some(Bounds::new(bounds.x, bounds.y, 0.0, bounds.height));
         }
-        let region = regions
-            .iter()
-            .rfind(|region| region.source_range.end <= offset)?;
+        let region = regions.iter().rfind(|region| region.source_range.end <= offset)?;
         let bounds = region.bounds;
-        Some(Bounds::new(
-            bounds.x + bounds.width,
-            bounds.y,
-            0.0,
-            bounds.height,
-        ))
+        Some(Bounds::new(bounds.x + bounds.width, bounds.y, 0.0, bounds.height))
     }
 }
-
 
 fn transformed_rect_bounds(transform: &Mat3, x: f32, y: f32, width: f32, height: f32) -> Bounds {
     let points = [
@@ -425,10 +351,7 @@ impl SelectionCoordinator {
     /// Grants the selection to `session`, clearing whichever session held it.
     pub fn claim(&self, session: &Rc<SelectionSession>) {
         let previous = self.current.borrow().upgrade();
-        if previous
-            .as_ref()
-            .is_some_and(|previous| Rc::ptr_eq(previous, session))
-        {
+        if previous.as_ref().is_some_and(|previous| Rc::ptr_eq(previous, session)) {
             return;
         }
         if let Some(previous) = previous {
@@ -471,11 +394,7 @@ pub struct SelectionBinding {
 impl SelectionBinding {
     /// Registers `text` with the ambient session of `ctx`, or with a fresh
     /// private one when the element sits outside a selection region.
-    pub fn new(
-        ctx: &BuildContext,
-        text: impl Into<crate::TextSource>,
-        fallback_color: Color,
-    ) -> Self {
+    pub fn new(ctx: &BuildContext, text: impl Into<crate::TextSource>, fallback_color: Color) -> Self {
         let window = ctx.window().clone();
         let (session, owns_session) = match ctx.get_state::<SelectionScope>() {
             Some(scope) => (Rc::clone(&scope.0), false),
@@ -511,9 +430,7 @@ impl SelectionBinding {
 mod tests {
     use super::{Selectable, TextGeometry};
     use aimer_attribute::Bounds;
-    use aimer_cupid::text_layout::{
-        ParagraphMetrics, TextCluster, TextInteractionLayout, TextLine, TextWritingMode,
-    };
+    use aimer_cupid::text_layout::{ParagraphMetrics, TextCluster, TextInteractionLayout, TextLine, TextWritingMode};
     use aimer_cupid::utilities::Mat3;
     use aimer_widget::base::WindowHandle;
     use winit::dpi::PhysicalSize;
@@ -564,10 +481,7 @@ mod tests {
         geometry.save_painted_bounds(transform, 10.0, 20.0);
         geometry.set_interaction_layout(Some(interaction_layout()), transform);
 
-        assert_eq!(
-            geometry.painted_bounds(),
-            Some(Bounds::new(20.0, 30.0, 20.0, 60.0))
-        );
+        assert_eq!(geometry.painted_bounds(), Some(Bounds::new(20.0, 30.0, 20.0, 60.0)));
         assert!(geometry.contains_point(24.0, 54.0));
         assert!(!geometry.contains_point(41.0, 30.0));
         assert!(geometry.hits_glyph(24.0, 54.0));
@@ -603,28 +517,19 @@ mod tests {
         geometry.set_interaction_layout(Some(interaction_layout()), transform);
         let tree = RenderTree::new();
         let node = tree.add_root(Rect::new(20.0, 100.0, 10.0, 20.0)).unwrap();
-        geometry.bounds.adopt(aimer_widget::InteractionSource::new(
-            tree.clone(),
-            node,
-            (10.0, 20.0),
-        ));
+        geometry
+            .bounds
+            .adopt(aimer_widget::InteractionSource::new(tree.clone(), node, (10.0, 20.0)));
         assert!(geometry.contains_point(24.0, 104.0), "where it was painted");
 
         // The content scrolls 30px up.
-        tree.set_bounds(node, Rect::new(20.0, 70.0, 10.0, 20.0))
-            .unwrap();
+        tree.set_bounds(node, Rect::new(20.0, 70.0, 10.0, 20.0)).unwrap();
 
-        assert!(
-            !geometry.contains_point(24.0, 104.0),
-            "the old place no longer hits"
-        );
+        assert!(!geometry.contains_point(24.0, 104.0), "the old place no longer hits");
         assert!(geometry.contains_point(24.0, 74.0));
         assert!(geometry.hits_glyph(24.0, 74.0));
         assert_eq!(Selectable::offset_at(&geometry, 24.0, 74.0), Some(0));
-        assert_eq!(
-            geometry.painted_bounds(),
-            Some(Bounds::new(20.0, 70.0, 10.0, 20.0))
-        );
+        assert_eq!(geometry.painted_bounds(), Some(Bounds::new(20.0, 70.0, 10.0, 20.0)));
         assert_eq!(
             Selectable::caret_rect(&geometry, 1),
             Some(Bounds::new(30.0, 74.0, 0.0, 20.0))

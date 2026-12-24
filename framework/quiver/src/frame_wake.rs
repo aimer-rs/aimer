@@ -57,10 +57,7 @@ mod tests {
 
     #[test]
     fn the_platform_route_matches_the_target() {
-        assert_eq!(
-            FrameWake::PLATFORM,
-            FrameWake::for_target(cfg!(target_os = "ios"))
-        );
+        assert_eq!(FrameWake::PLATFORM, FrameWake::for_target(cfg!(target_os = "ios")));
     }
 
     #[test]

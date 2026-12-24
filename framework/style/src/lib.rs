@@ -14,10 +14,10 @@ pub use theme::{Theme, ThemeData};
 pub use theme_controller::{ThemeController, ThemeSnapshot};
 pub use theme_mode::{ThemeMode, ThemeSelection};
 pub use tokens::{
-    ColorTokens, ComponentState, ControlTokens, Density, DensityTokens, Elevation, ElevationTokens,
-    FocusTokens, MotionDuration, MotionTokens, ShapeTokens, SpacingScale, SpacingTokens,
-    StateTokens, ThemeTokenVariants, ThemeTokens, ThemeVariant, TypographyStyle, TypographyTokens,
-    apply_state_layer, contrast_ratio, meets_contrast, relative_luminance,
+    ColorTokens, ComponentState, ControlTokens, Density, DensityTokens, Elevation, ElevationTokens, FocusTokens,
+    MotionDuration, MotionTokens, ShapeTokens, SpacingScale, SpacingTokens, StateTokens, ThemeTokenVariants,
+    ThemeTokens, ThemeVariant, TypographyStyle, TypographyTokens, apply_state_layer, contrast_ratio, meets_contrast,
+    relative_luminance,
 };
 
 #[doc(hidden)]
@@ -76,8 +76,8 @@ pub use aimer_attribute::BoxConstraint;
 pub use style::alignment::{ColumnAlignment, RowAlignment};
 // Compatibility exports; decoration types are owned by aimer_decoration.
 pub use aimer_decoration::{
-    BorderRadius, BorderSlice, BorderStyle, BoxBorder, BoxDecoration, BoxOutline, BoxShadow,
-    CornerStyle, ShadowSide, Stroke,
+    BorderRadius, BorderSlice, BorderStyle, BoxBorder, BoxDecoration, BoxOutline, BoxShadow, CornerStyle, ShadowSide,
+    Stroke,
 };
 pub use style::box_fit::BoxFit;
 pub use style::layout_spacing::LayoutSpacing;

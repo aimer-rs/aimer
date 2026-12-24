@@ -72,10 +72,7 @@ fn light_edge_reflection_strength_is_independent_and_normalized() {
         (f32::INFINITY, 0.35),
     ] {
         let edge = LightEdge::new().strength(0.8).reflection_strength(value);
-        assert!(
-            !edge.is_empty(),
-            "zero reflection keeps the primary highlight"
-        );
+        assert!(!edge.is_empty(), "zero reflection keeps the primary highlight");
         let recorded = request(edge);
         assert_eq!(recorded.edge_lighting, expected);
         assert_eq!(recorded.specular_highlight, 0.8);
@@ -98,10 +95,7 @@ fn light_edge_bounds_inputs_and_skips_invisible_paint() {
     assert_eq!(bounded.border_width, 16.0);
     assert_eq!(bounded.specular_highlight, 1.0);
     for (angle, expected) in [(-135.0, 225.0), (720.0, 0.0), (450.0, 90.0)] {
-        assert_eq!(
-            request(LightEdge::new().light_angle(angle)).light_angle,
-            expected
-        );
+        assert_eq!(request(LightEdge::new().light_angle(angle)).light_angle, expected);
     }
     let size = ResolvedSize {
         width: 80.0,
@@ -131,7 +125,10 @@ fn light_edge_bounds_inputs_and_skips_invisible_paint() {
         assert!(recorded(LightEdge::new(), size).is_empty());
     }
     let tiny = stacked_in(
-        ResolvedSize { width: 0.5, height: 1.0 },
+        ResolvedSize {
+            width: 0.5,
+            height: 1.0,
+        },
         &[&BorderRadius::from(1024.0), &LightEdge::new().width(16.0)],
     );
     assert_eq!(tiny.border_width, 0.25);
@@ -206,7 +203,10 @@ fn light_edge_takes_its_corners_from_preceding_shape_layers() {
         .top_right(8.0)
         .bottom_right(12.0)
         .bottom_left(16.0);
-    assert_eq!(stacked(&[&uneven, &LightEdge::new()]).corner_radii, [4.0, 8.0, 12.0, 16.0]);
+    assert_eq!(
+        stacked(&[&uneven, &LightEdge::new()]).corner_radii,
+        [4.0, 8.0, 12.0, 16.0]
+    );
     let shape = BoxDecoration::new().border_radius(10.0);
     assert_eq!(stacked(&[&shape, &LightEdge::new()]).corner_radii, [10.0; 4]);
 }

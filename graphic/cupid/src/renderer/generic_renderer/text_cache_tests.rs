@@ -75,10 +75,7 @@ fn a_stream_of_unique_strings_cannot_grow_the_text_caches_without_bound() {
         }
     }
 
-    assert!(
-        one_entry > 0,
-        "the shaping cache must account for what it holds"
-    );
+    assert!(one_entry > 0, "the shaping cache must account for what it holds");
     let shaping_limit = TextPipelineV2::<MetalBackend>::SHAPING_CACHE_BYTE_BUDGET + one_entry * 2;
     let layout_limit = TextPipelineV2::<MetalBackend>::LAYOUT_CACHE_BYTE_BUDGET + one_entry;
     assert!(

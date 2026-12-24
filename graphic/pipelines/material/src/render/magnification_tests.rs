@@ -3,8 +3,7 @@ use super::*;
 #[test]
 fn lens_style_parameters_use_box_anchor_and_only_capture_refraction_margin() {
     use crate::{MagnificationStyle as S, MaterialCapabilities};
-    let mut request =
-        MaterialRequest::new(MaterialKind::Magnification, [100.0, 200.0, 320.0, 208.0]);
+    let mut request = MaterialRequest::new(MaterialKind::Magnification, [100.0, 200.0, 320.0, 208.0]);
     request.magnification_style = S::UNIFORM | S::BULGE | S::HORIZONTAL | S::LEFT | S::BOTTOM;
     request.bulge_strength = 0.6;
     let uniform = MaterialUniform::from_request(request, 900, 800, false, None);
@@ -12,10 +11,7 @@ fn lens_style_parameters_use_box_anchor_and_only_capture_refraction_margin() {
     assert_eq!(uniform.liquid, [100.0, 408.0, 1.5, 0.6]);
     assert_eq!(&uniform.liquid2[1..3], &[0.0, 0.0]);
     let region = backdrop_region(request, 900, 800, 4096).unwrap();
-    assert_eq!(
-        (region.x, region.y, region.width, region.height),
-        (99, 199, 322, 210)
-    );
+    assert_eq!((region.x, region.y, region.width, region.height), (99, 199, 322, 210));
     request.magnification_style = S::REFRACTION | S::VERTICAL;
     let uniform = MaterialUniform::from_request(request, 900, 800, false, None);
     assert_eq!(uniform.effect, [3.0, 0.72, 0.0, 1.0]);
@@ -34,17 +30,11 @@ fn lens_style_parameters_use_box_anchor_and_only_capture_refraction_margin() {
         request.magnification = 1.0;
         request.bulge_strength = 0.0;
         request.bevel_radius = 0.0;
-        assert_eq!(
-            plan_material(request, capabilities).path,
-            MaterialRenderPath::Skip
-        );
+        assert_eq!(plan_material(request, capabilities).path, MaterialRenderPath::Skip);
     }
     request.magnification_style = S::BULGE;
     request.bulge_strength = 0.1;
-    assert_ne!(
-        plan_material(request, capabilities).path,
-        MaterialRenderPath::Skip
-    );
+    assert_ne!(plan_material(request, capabilities).path, MaterialRenderPath::Skip);
 }
 
 #[test]
@@ -57,8 +47,7 @@ fn wide_lens_plan_uses_full_resolution_with_hardware_and_pixel_budgets() {
     let mut request = MaterialRequest::new(MaterialKind::Magnification, [0.0, 0.0, 3_840.0, 120.0]);
     for quality in [1, 2, 4] {
         request.quality = quality;
-        let extent =
-            bounded_intermediate_extent(request, capabilities).expect("wide shallow lens fits");
+        let extent = bounded_intermediate_extent(request, capabilities).expect("wide shallow lens fits");
         assert_eq!(
             (extent.width, extent.height),
             (3_840, 120),
@@ -96,10 +85,7 @@ fn rounded_lens_bevel_width_fits_corners_without_reducing_depth() {
     ] {
         request.corner_radii = radii;
         let uniform = MaterialUniform::from_request(request, 640, 400, false, None);
-        assert_eq!(
-            uniform.liquid2[1], 64.0,
-            "corner rounding must not cap optical depth"
-        );
+        assert_eq!(uniform.liquid2[1], 64.0, "corner rounding must not cap optical depth");
         assert_eq!(uniform.liquid2[2], width);
     }
     request.bevel_radius = 0.0;
@@ -111,8 +97,7 @@ fn rounded_lens_bevel_width_fits_corners_without_reducing_depth() {
 
 #[test]
 fn lens_depth_scales_and_capture_margin_is_bounded() {
-    let mut request =
-        MaterialRequest::new(MaterialKind::Magnification, [100.0, 100.0, 320.0, 208.0]);
+    let mut request = MaterialRequest::new(MaterialKind::Magnification, [100.0, 100.0, 320.0, 208.0]);
     request.transform[0] = 2.0;
     request.transform[4] = 2.0;
     assert_eq!(lens_thickness_pixels(&request), 32.0);
@@ -151,33 +136,9 @@ fn shared_lens_capture_keeps_combined_extent_within_budget() {
     assert!(include_backdrop_region(wide, &mut extent, 4_096).is_some());
     assert_eq!(extent, [4_096, 64]);
     assert!(include_backdrop_region(tall, &mut extent, 4_096).is_none());
-    assert_eq!(
-        extent,
-        [4_096, 64],
-        "rejected capture must not grow the shared texture"
-    );
-    assert!(
-        include_backdrop_region(
-            BackdropRegion {
-                height: 1_024,
-                ..wide
-            },
-            &mut extent,
-            4_096
-        )
-        .is_some()
-    );
-    assert!(
-        include_backdrop_region(
-            BackdropRegion {
-                height: 1_025,
-                ..wide
-            },
-            &mut extent,
-            4_096
-        )
-        .is_none()
-    );
+    assert_eq!(extent, [4_096, 64], "rejected capture must not grow the shared texture");
+    assert!(include_backdrop_region(BackdropRegion { height: 1_024, ..wide }, &mut extent, 4_096).is_some());
+    assert!(include_backdrop_region(BackdropRegion { height: 1_025, ..wide }, &mut extent, 4_096).is_none());
     assert_eq!(extent, [4_096, 1_024]);
     assert!(include_backdrop_region(wide, &mut [1, 1], 2_048).is_none());
 }
@@ -186,17 +147,13 @@ fn shared_lens_capture_keeps_combined_extent_within_budget() {
 fn retina_action_bar_capture_includes_refraction_margin() {
     // RustForum's 992x60 logical bar fits under 2,048 device pixels itself,
     // but its refraction margin makes the capture wider on a Retina display.
-    let mut request =
-        MaterialRequest::new(MaterialKind::Magnification, [496.0, 0.0, 1_984.0, 120.0]);
+    let mut request = MaterialRequest::new(MaterialKind::Magnification, [496.0, 0.0, 1_984.0, 120.0]);
     request.transform[0] = 2.0;
     request.transform[4] = 2.0;
     request.bevel_radius = 32.0;
     assert!(backdrop_region(request, 2_480, 1_560, 2_048).is_none());
     let region = backdrop_region(request, 2_480, 1_560, 4_096).expect("Retina action bar capture");
-    assert_eq!(
-        (region.x, region.y, region.width, region.height),
-        (375, 0, 2_105, 241)
-    );
+    assert_eq!((region.x, region.y, region.width, region.height), (375, 0, 2_105, 241));
 }
 
 #[test]
@@ -229,10 +186,7 @@ fn steady_lens_frames_reuse_resources_without_gaussian_intermediates() {
         .request_adapter(&Default::default())
         .block()
         .expect("GPU adapter");
-    let (device, queue) = adapter
-        .request_device(&Default::default())
-        .block()
-        .expect("GPU device");
+    let (device, queue) = adapter.request_device(&Default::default()).block().expect("GPU device");
     let backend = aimer_wgpu::WgpuBackend::new(device, queue);
     let format = ::wgpu::TextureFormat::Rgba8Unorm;
     let source = backend.create_texture(&TextureDescriptor {
@@ -285,9 +239,7 @@ fn the_shoulder_radius_reaches_the_lens_uniform_in_device_pixels_bounded_by_the_
     request.transform = [2.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 1.0];
     request.magnification_style = S::UNIFORM | S::BULGE;
     request.bulge_strength = 0.5;
-    let radius = |request: MaterialRequest| {
-        MaterialUniform::from_request(request, 900, 800, false, None).liquid2[3]
-    };
+    let radius = |request: MaterialRequest| MaterialUniform::from_request(request, 900, 800, false, None).liquid2[3];
     // Unset keeps the bell: the shader reads zero as "no shoulders".
     assert_eq!(radius(request), 0.0);
     request.bulge_radius = 24.0;
@@ -340,9 +292,7 @@ fn a_radial_lens_pulls_across_the_whole_box_unless_given_a_narrower_band() {
     request.bevel_radius = 40.0;
     request.transform = [2.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 1.0];
     request.magnification_style = S::UNIFORM | S::RADIAL;
-    let uniform = |request: MaterialRequest| {
-        MaterialUniform::from_request(request, 640, 400, false, None)
-    };
+    let uniform = |request: MaterialRequest| MaterialUniform::from_request(request, 640, 400, false, None);
     // The pull is the thickness at the rim, in device pixels; refraction is not selected.
     assert_eq!(uniform(request).liquid2[1], 80.0);
     // The profile reaches the shader in a slot a lens never otherwise reads.

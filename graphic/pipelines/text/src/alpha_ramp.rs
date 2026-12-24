@@ -242,12 +242,7 @@ mod tests {
 
     #[test]
     fn a_ramp_with_no_length_holds_its_first_alpha() {
-        let ramp = AlphaRamp::new(
-            [5.0, 5.0, 5.0, 5.0],
-            [0.0, 0.0, 10.0, 10.0],
-            &[(0.0, 0.5), (1.0, 0.0)],
-        )
-        .unwrap();
+        let ramp = AlphaRamp::new([5.0, 5.0, 5.0, 5.0], [0.0, 0.0, 10.0, 10.0], &[(0.0, 0.5), (1.0, 0.0)]).unwrap();
         near(ramp.alpha_at(5.0, 5.0), 0.5);
     }
 }

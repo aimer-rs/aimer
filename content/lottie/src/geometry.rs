@@ -13,9 +13,19 @@ pub(crate) fn rect(center: Vec2, size: Vec2, roundness: f32, out: &mut Vec<SvgPa
     let (l, r) = (center[0] - hw, center[0] + hw);
     let (t, b) = (center[1] - hh, center[1] + hh);
     // A NaN radius fails the comparison and falls back to square corners.
-    let radius = if roundness > 0.0 { roundness.min(hw.min(hh)) } else { 0.0 };
+    let radius = if roundness > 0.0 {
+        roundness.min(hw.min(hh))
+    } else {
+        0.0
+    };
     if radius == 0.0 {
-        out.extend([MoveTo { x: l, y: t }, LineTo { x: r, y: t }, LineTo { x: r, y: b }, LineTo { x: l, y: b }, Close]);
+        out.extend([
+            MoveTo { x: l, y: t },
+            LineTo { x: r, y: t },
+            LineTo { x: r, y: b },
+            LineTo { x: l, y: b },
+            Close,
+        ]);
         return;
     }
     let k = radius * KAPPA;
@@ -68,7 +78,11 @@ pub(crate) fn ellipse(center: Vec2, size: Vec2, out: &mut Vec<SvgPathCommand>) {
 /// both tangents zero is a straight line and costs the tessellator less.
 pub(crate) fn bezier(path: &Bezier, out: &mut Vec<SvgPathCommand>) {
     // The fields are public, so do not trust them to be the same length.
-    let n = path.vertices.len().min(path.in_tangents.len()).min(path.out_tangents.len());
+    let n = path
+        .vertices
+        .len()
+        .min(path.in_tangents.len())
+        .min(path.out_tangents.len());
     if n == 0 {
         return;
     }
@@ -77,7 +91,10 @@ pub(crate) fn bezier(path: &Bezier, out: &mut Vec<SvgPathCommand>) {
     let segment = |from: usize, to: usize, out: &mut Vec<SvgPathCommand>| {
         let (leave, enter) = (path.out_tangents[from], path.in_tangents[to]);
         if leave == [0.0; 2] && enter == [0.0; 2] {
-            out.push(LineTo { x: v[to][0], y: v[to][1] });
+            out.push(LineTo {
+                x: v[to][0],
+                y: v[to][1],
+            });
         } else {
             out.push(CubicTo {
                 control1_x: v[from][0] + leave[0],

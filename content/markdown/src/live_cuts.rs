@@ -38,7 +38,11 @@ pub(crate) struct CutIndex {
 
 impl CutIndex {
     pub(crate) fn new() -> Self {
-        Self { text: TextSnapshot::new(), revision: 0, checkpoints: Vec::new() }
+        Self {
+            text: TextSnapshot::new(),
+            revision: 0,
+            checkpoints: Vec::new(),
+        }
     }
 
     /// Follows the index to `text`, which is the text it knew edited: the states before the first
@@ -78,7 +82,11 @@ impl CutIndex {
         let len = self.text.len();
         let range = range.start.min(len)..range.end.min(len);
         let from = self.checkpoints.partition_point(|state| state.at <= range.start);
-        let mut state = if from == 0 { Scan::START } else { self.checkpoints[from - 1] };
+        let mut state = if from == 0 {
+            Scan::START
+        } else {
+            self.checkpoints[from - 1]
+        };
         let mut first = state.last_cut;
         let mut cuts: Vec<usize> = Vec::new();
         let mut end = len;
@@ -156,7 +164,10 @@ mod tests {
                 4 => text.push_str(&format!("<!--\n\ncomment {index}\n-->\n\n")),
                 5 => text.push_str(&format!("| a | b |\n|---|---|\n| {index} | 2 |\n\n")),
                 6 => text.push_str(&format!("  indented under it {index}\n\n")),
-                _ => text.push_str(&format!("{}\n\n", format!("paragraph {index} words ").repeat(random.next(60) + 1))),
+                _ => text.push_str(&format!(
+                    "{}\n\n",
+                    format!("paragraph {index} words ").repeat(random.next(60) + 1)
+                )),
             }
         }
         text
@@ -188,9 +199,20 @@ mod tests {
                 let start = random.next(text.len());
                 let end = (start + random.next(6000)).min(text.len());
                 let found = index.pieces(start..end);
-                let first = pieces.iter().position(|piece| piece.contains(&start)).unwrap_or(pieces.len() - 1);
-                let last = pieces.iter().position(|piece| piece.contains(&end.saturating_sub(1).max(start))).unwrap_or(pieces.len() - 1);
-                assert_eq!(found, pieces[first..=last].to_vec(), "range {start}..{end} of {} bytes", text.len());
+                let first = pieces
+                    .iter()
+                    .position(|piece| piece.contains(&start))
+                    .unwrap_or(pieces.len() - 1);
+                let last = pieces
+                    .iter()
+                    .position(|piece| piece.contains(&end.saturating_sub(1).max(start)))
+                    .unwrap_or(pieces.len() - 1);
+                assert_eq!(
+                    found,
+                    pieces[first..=last].to_vec(),
+                    "range {start}..{end} of {} bytes",
+                    text.len()
+                );
             }
         }
     }
@@ -215,7 +237,11 @@ mod tests {
             for place in [at, random.next(whole.len()), whole.len() - 1] {
                 let found = index.pieces(place..place + 1);
                 let held = pieces.iter().position(|piece| piece.contains(&place)).unwrap();
-                assert_eq!(found, vec![pieces[held].clone()], "round {round}: byte {place}, edit {inserted:?} at {at}");
+                assert_eq!(
+                    found,
+                    vec![pieces[held].clone()],
+                    "round {round}: byte {place}, edit {inserted:?} at {at}"
+                );
             }
         }
     }
@@ -230,7 +256,10 @@ mod tests {
         let kept = index.checkpoints.len();
         assert!(kept <= 2, "a window at the top reads only the top: {kept} states");
         index.pieces(text.len() / 2..text.len() / 2 + 100);
-        assert!(index.checkpoints.len() > kept, "reading on from the top to the middle leaves states between");
+        assert!(
+            index.checkpoints.len() > kept,
+            "reading on from the top to the middle leaves states between"
+        );
         assert!(index.checkpoints.windows(2).all(|pair| pair[0].at < pair[1].at));
     }
 

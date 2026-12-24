@@ -54,7 +54,9 @@ impl CellGrid {
     /// A grid of cells `width` device pixels wide; `None` for no width or an unusable one.
     #[inline]
     pub(crate) fn new(width: Option<f32>) -> Option<Self> {
-        width.filter(|width| width.is_finite() && *width > 0.0).map(|width| Self { width })
+        width
+            .filter(|width| width.is_finite() && *width > 0.0)
+            .map(|width| Self { width })
     }
 
     /// The place within its span of a `glyph` that layout put at `pen`, `advance` wide.
@@ -92,7 +94,13 @@ mod tests {
     // line in a resizing box) has its letters shuffle against each other.
     #[test]
     fn a_run_keeps_its_letter_spacing_wherever_it_starts() {
-        let glyphs = [[0.0, 0.0], [31.332, 0.25], [48.849, 0.5], [54.206, 0.75], [158.942, 0.4]];
+        let glyphs = [
+            [0.0, 0.0],
+            [31.332, 0.25],
+            [48.849, 0.5],
+            [54.206, 0.75],
+            [158.942, 0.4],
+        ];
         let place = |run: [f32; 2], pen: [f32; 2], line_offset: f32| -> Vec<[f32; 2]> {
             glyphs
                 .iter()
@@ -104,7 +112,10 @@ mod tests {
                 .collect()
         };
         let spacing = |placed: &[[f32; 2]]| -> Vec<[f32; 2]> {
-            placed.iter().map(|at| [at[0] - placed[0][0], at[1] - placed[0][1]]).collect()
+            placed
+                .iter()
+                .map(|at| [at[0] - placed[0][0], at[1] - placed[0][1]])
+                .collect()
         };
         let still = spacing(&place([0.0, 0.0], [0.0, 0.0], 0.0));
 
@@ -117,7 +128,11 @@ mod tests {
             ] {
                 let placed = place(run, pen, line_offset);
 
-                assert_eq!(spacing(&placed), still, "run {run:?}, pen {pen:?}, offset {line_offset}");
+                assert_eq!(
+                    spacing(&placed),
+                    still,
+                    "run {run:?}, pen {pen:?}, offset {line_offset}"
+                );
                 for (at, glyph) in placed.iter().zip(&glyphs) {
                     assert_eq!(*at, snap_to_pixel_grid(*at), "a glyph left the pixel grid");
                     let exact = run[0] + pen[0] + line_offset + glyph[0];
@@ -149,7 +164,11 @@ mod tests {
         for (advance, cell) in [(17.230_77, 17.0), (16.6, 17.0), (9.0, 9.0)] {
             let whole = split_row(300, 0, advance, cell);
             for split in 1..300 {
-                assert_eq!(split_row(300, split, advance, cell), whole, "split at {split}, advance {advance}");
+                assert_eq!(
+                    split_row(300, split, advance, cell),
+                    whole,
+                    "split at {split}, advance {advance}"
+                );
             }
             for (column, x) in whole.iter().enumerate() {
                 assert_eq!(*x, 25.0 + column as f32 * cell, "column {column}");

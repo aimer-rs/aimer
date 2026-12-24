@@ -37,11 +37,7 @@ pub fn collect_semantic_tree(
     SemanticTree::new(group)
 }
 
-fn collect(
-    element: &dyn Element,
-    bounds_of: &mut dyn FnMut(ElementId) -> Option<Bounds>,
-    out: &mut Vec<SemanticNode>,
-) {
+fn collect(element: &dyn Element, bounds_of: &mut dyn FnMut(ElementId) -> Option<Bounds>, out: &mut Vec<SemanticNode>) {
     let published = element
         .element_id()
         .and_then(|id| Some((id, element.semantics(NodeId::new(id.get()))?)));
@@ -72,7 +68,11 @@ fn union_of(nodes: &[SemanticNode]) -> Option<Bounds> {
         right = right.max(bounds.x() + bounds.width());
         bottom = bottom.max(bounds.y() + bounds.height());
     }
-    if any { Bounds::new(left, top, right - left, bottom - top).ok() } else { None }
+    if any {
+        Bounds::new(left, top, right - left, bottom - top).ok()
+    } else {
+        None
+    }
 }
 
 /// Asks the element published as `node` to perform `action`.
@@ -80,11 +80,7 @@ fn union_of(nodes: &[SemanticNode]) -> Option<Bounds> {
 /// Returns whether an element with that identity exists and handled the action.
 /// This walks the tree, so it belongs on the assistive-technology path, not on a
 /// per-frame one.
-pub fn perform_semantic_action(
-    root: &dyn Element,
-    node: NodeId,
-    action: &SemanticAction,
-) -> bool {
+pub fn perform_semantic_action(root: &dyn Element, node: NodeId, action: &SemanticAction) -> bool {
     if root.element_id().is_some_and(|id| id.get() == node.get()) {
         return root.perform_semantic_action(action);
     }
@@ -115,11 +111,23 @@ mod tests {
 
     impl Probe {
         fn wrapper(children: Vec<AnyElement>) -> AnyElement {
-            Self { role: None, label: "", children, activated: RefCell::new(0) }.boxed()
+            Self {
+                role: None,
+                label: "",
+                children,
+                activated: RefCell::new(0),
+            }
+            .boxed()
         }
 
         fn node(role: Role, label: &'static str, children: Vec<AnyElement>) -> AnyElement {
-            Self { role: Some(role), label, children, activated: RefCell::new(0) }.boxed()
+            Self {
+                role: Some(role),
+                label,
+                children,
+                activated: RefCell::new(0),
+            }
+            .boxed()
         }
     }
 

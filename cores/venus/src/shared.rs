@@ -465,9 +465,7 @@ mod tests {
 
         let second = {
             let cell = cell.clone();
-            venus.run_until(async move {
-                cell.get_or_try_init(|| async { Ok::<u8, &str>(8) }).await.copied()
-            })
+            venus.run_until(async move { cell.get_or_try_init(|| async { Ok::<u8, &str>(8) }).await.copied() })
         };
         assert_eq!(second, Ok(8));
     }

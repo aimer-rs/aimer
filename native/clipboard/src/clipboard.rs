@@ -240,10 +240,7 @@ mod tests {
     fn unavailable_names_the_reason_it_failed() {
         let error = ClipboardError::Unavailable("no display server".into());
 
-        assert_eq!(
-            error.to_string(),
-            "clipboard is unavailable: no display server"
-        );
+        assert_eq!(error.to_string(), "clipboard is unavailable: no display server");
     }
 
     #[test]

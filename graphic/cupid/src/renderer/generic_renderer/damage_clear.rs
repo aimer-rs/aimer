@@ -1,7 +1,5 @@
 use super::Renderer;
-use crate::backend::{
-    GpuBackend, LoadOp, Operations, RenderPassColorAttachment, RenderPassDescriptor, StoreOp,
-};
+use crate::backend::{GpuBackend, LoadOp, Operations, RenderPassColorAttachment, RenderPassDescriptor, StoreOp};
 use crate::damage_region::DamageRect;
 
 pub(super) struct DamageClearTextureGeneric<B: GpuBackend> {
@@ -39,24 +37,18 @@ impl<B: GpuBackend> Renderer<B> {
         backend.submit(encoder);
     }
 
-    pub(super) fn ensure_damage_clear_texture(
-        &mut self,
-        backend: &B,
-        width: u32,
-        height: u32,
-    ) -> B::Texture {
-        let recreate = self.damage_clear_texture.as_ref().is_none_or(|target| {
-            target.width != width || target.height != height || target.format != self.format
-        });
+    pub(super) fn ensure_damage_clear_texture(&mut self, backend: &B, width: u32, height: u32) -> B::Texture {
+        let recreate = self
+            .damage_clear_texture
+            .as_ref()
+            .is_none_or(|target| target.width != width || target.height != height || target.format != self.format);
         if recreate {
             let byte_len = u64::from(width)
                 .checked_mul(u64::from(height))
                 .and_then(|pixels| pixels.checked_mul(4))
                 .and_then(|bytes| usize::try_from(bytes).ok())
                 .expect("damage clear texture size fits address space");
-            let bytes_per_row = width
-                .checked_mul(4)
-                .expect("damage clear texture row size fits u32");
+            let bytes_per_row = width.checked_mul(4).expect("damage clear texture row size fits u32");
             let texture = backend.create_texture(&crate::backend::TextureDescriptor {
                 label: Some("cupid damage clear texture".to_string()),
                 size: (width, height, 1),

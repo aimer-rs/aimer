@@ -261,9 +261,7 @@ impl WindowRenderTree {
 
         // The ancestors of `target`, outermost first, ending with `target`.
         let mut chain = vec![target];
-        while let Some(parent) =
-            cache.specs[*chain.last().expect("chain starts non-empty")].parent_index
-        {
+        while let Some(parent) = cache.specs[*chain.last().expect("chain starts non-empty")].parent_index {
             chain.push(parent);
         }
         chain.reverse();
@@ -378,10 +376,7 @@ impl WindowRenderTree {
         if !new_elements.is_empty()
             || element_ids != cache.element_ids[range.clone()]
             || specs.iter().enumerate().skip(1).any(|(offset, spec)| {
-                spec.parent_index
-                    != cache.specs[target + offset]
-                        .parent_index
-                        .map(|parent| parent - target)
+                spec.parent_index != cache.specs[target + offset].parent_index.map(|parent| parent - target)
             })
         {
             // What was kept is what the cache stored, but the tree may hold
@@ -398,21 +393,22 @@ impl WindowRenderTree {
                 clips[offset] = state.clip;
                 clip_radii[offset] = state.clip_radius;
             }
-            let Some(render_ids) =
-                self.splice_subtree(cache, target, end, specs, element_ids, clips, clip_radii)
+            let Some(render_ids) = self.splice_subtree(cache, target, end, specs, element_ids, clips, clip_radii)
             else {
                 return Scoped::Failed;
             };
             self.note_postponed(postponed);
             self.adopt_interaction_bounds(&interactive, &render_ids[target..]);
-            added.extend(new_elements.into_iter().map(|(index, element, context, element_path)| {
-                AddedRenderNode {
-                    element,
-                    render_node: render_ids[target + index],
-                    context,
-                    element_path,
-                }
-            }));
+            added.extend(
+                new_elements
+                    .into_iter()
+                    .map(|(index, element, context, element_path)| AddedRenderNode {
+                        element,
+                        render_node: render_ids[target + index],
+                        context,
+                        element_path,
+                    }),
+            );
             return Scoped::Done;
         }
 
@@ -569,4 +565,3 @@ impl WindowRenderTree {
         Some(render_ids)
     }
 }
-

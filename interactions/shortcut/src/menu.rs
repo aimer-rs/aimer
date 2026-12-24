@@ -53,7 +53,12 @@ pub struct MenuItem {
 
 impl MenuItem {
     fn new(title: String, chord: Option<KeyChord>, action: ShortcutAction) -> Self {
-        Self { id: MenuItemId(NEXT_ITEM.fetch_add(1, Ordering::Relaxed)), title, chord, action }
+        Self {
+            id: MenuItemId(NEXT_ITEM.fetch_add(1, Ordering::Relaxed)),
+            title,
+            chord,
+            action,
+        }
     }
 
     /// The identity a native menu reports back when the item is chosen.
@@ -103,7 +108,10 @@ impl Menu {
     /// Creates an empty menu.
     #[inline]
     pub fn new(title: impl Into<String>) -> Self {
-        Self { title: title.into(), entries: Vec::new() }
+        Self {
+            title: title.into(),
+            entries: Vec::new(),
+        }
     }
 
     /// Adds an item bound to the chord written as text.
@@ -119,13 +127,9 @@ impl Menu {
     }
 
     /// Adds an item with an optional, already parsed chord.
-    pub fn item_with(
-        mut self,
-        title: impl Into<String>,
-        chord: Option<KeyChord>,
-        action: impl Fn() + 'static,
-    ) -> Self {
-        self.entries.push(MenuEntry::Item(MenuItem::new(title.into(), chord, Rc::new(action))));
+    pub fn item_with(mut self, title: impl Into<String>, chord: Option<KeyChord>, action: impl Fn() + 'static) -> Self {
+        self.entries
+            .push(MenuEntry::Item(MenuItem::new(title.into(), chord, Rc::new(action))));
         self
     }
 
@@ -200,7 +204,8 @@ impl AppMenu {
         chord: Option<KeyChord>,
         action: impl Fn() + 'static,
     ) -> Self {
-        self.application.push(MenuEntry::Item(MenuItem::new(title.into(), chord, Rc::new(action))));
+        self.application
+            .push(MenuEntry::Item(MenuItem::new(title.into(), chord, Rc::new(action))));
         self
     }
 
@@ -260,7 +265,10 @@ fn notify_menu_changed() {
 /// time to swap the menu. A native host reads it with [`with_app_menu`] when it
 /// builds the menu bar.
 pub fn set_app_menu(menu: AppMenu) {
-    let installed = Installed { menu, _live: LiveToken::new() };
+    let installed = Installed {
+        menu,
+        _live: LiveToken::new(),
+    };
     // The old menu is dropped after the borrow ends: its actions may own
     // things whose drop reaches back here.
     let old = INSTALLED.with(|slot| slot.borrow_mut().replace(installed));

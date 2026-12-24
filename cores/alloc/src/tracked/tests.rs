@@ -52,7 +52,10 @@ fn tracking_and_releasing_a_vector_keep_its_buffer() {
     let tracked = track::<_, Mine>(plain);
     assert_eq!((tracked.as_ptr(), tracked.capacity()), (buffer, capacity));
     assert_eq!(tracked.as_slice(), ["a", "b"]);
-    assert_eq!((usage::<Mine>().bytes, usage::<Mine>().blocks), (capacity * size_of::<String>(), 1));
+    assert_eq!(
+        (usage::<Mine>().bytes, usage::<Mine>().blocks),
+        (capacity * size_of::<String>(), 1)
+    );
 
     let plain = release(tracked);
     assert_eq!((plain.as_ptr(), plain.capacity()), (buffer, capacity));
@@ -84,6 +87,8 @@ fn collecting_counts_under_the_tag_named_and_no_other() {
 fn a_vector_dropped_on_another_thread_is_taken_off_the_same_count() {
     memory_tag! { Mine = "threads"; }
     let numbers: TrackedVec<u32, Mine> = (0..50).collect_tracked();
-    std::thread::spawn(move || drop(numbers)).join().expect("the thread ends");
+    std::thread::spawn(move || drop(numbers))
+        .join()
+        .expect("the thread ends");
     assert_eq!((usage::<Mine>().bytes, usage::<Mine>().blocks), (0, 0));
 }

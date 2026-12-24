@@ -69,8 +69,7 @@ impl<T: Animatable + Clone> KeyframeTrack<T> {
         if self.duration.is_zero() {
             return self.animation.at(1.0);
         }
-        self.animation
-            .at(elapsed.as_secs_f32() / self.duration.as_secs_f32())
+        self.animation.at(elapsed.as_secs_f32() / self.duration.as_secs_f32())
     }
 
     /// Returns the value at `progress` through the whole track, where `0.0` is

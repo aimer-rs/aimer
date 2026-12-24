@@ -322,18 +322,10 @@ pub enum PointerEvent {
     Scroll { delta_x: f32, delta_y: f32 },
     /// A platform pinch: the trackpad's magnify gesture, or a pinch the
     /// operating system recognized itself. See [`crate::element::ElementEvent::Pinch`].
-    Pinch {
-        pos: Vec2d,
-        delta: f32,
-        phase: TouchPhase,
-    },
+    Pinch { pos: Vec2d, delta: f32, phase: TouchPhase },
     /// A platform rotation, in radians, clockwise positive. See
     /// [`crate::element::ElementEvent::Rotate`].
-    Rotate {
-        pos: Vec2d,
-        delta: f32,
-        phase: TouchPhase,
-    },
+    Rotate { pos: Vec2d, delta: f32, phase: TouchPhase },
     /// A platform multi-finger pan. See [`crate::element::ElementEvent::Pan`].
     Pan {
         pos: Vec2d,

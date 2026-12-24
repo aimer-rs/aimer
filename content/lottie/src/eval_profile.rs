@@ -24,7 +24,11 @@ fn time_ns(iterations: u32, mut work: impl FnMut(u32)) -> f64 {
 fn keys(n: usize, interpolation: Interpolation) -> Property<f32> {
     Property::Animated(
         (0..n)
-            .map(|i| Keyframe { time: i as f32 * 10.0, value: (i % 7) as f32, interpolation })
+            .map(|i| Keyframe {
+                time: i as f32 * 10.0,
+                value: (i % 7) as f32,
+                interpolation,
+            })
             .collect(),
     )
 }
@@ -33,7 +37,11 @@ fn keys(n: usize, interpolation: Interpolation) -> Property<f32> {
 /// rotation and scale.
 fn composition(layers: usize, depth: usize) -> Composition {
     let layer = |i: usize| {
-        let parent = if !i.is_multiple_of(depth) { format!(r#""parent":{},"#, i) } else { String::new() };
+        let parent = if !i.is_multiple_of(depth) {
+            format!(r#""parent":{},"#, i)
+        } else {
+            String::new()
+        };
         format!(
             r#"{{"ty":3,"ind":{ind},{parent}"ks":{{
                 "p":{{"a":1,"k":[{{"t":0,"s":[0,0]}},{{"t":100,"s":[50,20]}}]}},
@@ -56,14 +64,23 @@ fn eval_profile() {
     let linear = keys(64, Interpolation::Linear);
     let eased = keys(
         64,
-        Interpolation::Bezier { ease_out: [0.42, 0.0], ease_in: [0.58, 1.0] },
+        Interpolation::Bezier {
+            ease_out: [0.42, 0.0],
+            ease_in: [0.58, 1.0],
+        },
     );
-    println!("scalar, 64 keys, linear   {:8.1} ns/eval", time_ns(20_000, |i| {
-        black_box(linear.value_at(black_box(i as f32 % 630.0 + 0.37)));
-    }));
-    println!("scalar, 64 keys, bezier   {:8.1} ns/eval", time_ns(20_000, |i| {
-        black_box(eased.value_at(black_box(i as f32 % 630.0 + 0.37)));
-    }));
+    println!(
+        "scalar, 64 keys, linear   {:8.1} ns/eval",
+        time_ns(20_000, |i| {
+            black_box(linear.value_at(black_box(i as f32 % 630.0 + 0.37)));
+        })
+    );
+    println!(
+        "scalar, 64 keys, bezier   {:8.1} ns/eval",
+        time_ns(20_000, |i| {
+            black_box(eased.value_at(black_box(i as f32 % 630.0 + 0.37)));
+        })
+    );
 
     for (layers, depth) in [(10, 1), (100, 1), (100, 4), (400, 8)] {
         let c = composition(layers, depth);
@@ -112,7 +129,10 @@ fn eval_profile() {
 
     // The Jaime fingerprint scan: six animated trims and a layer transform, so
     // most of its 12 nodes rebuild their geometry every frame while it scans.
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../app/jaime/assets/lottie/FingerprintScan.json");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../app/jaime/assets/lottie/FingerprintScan.json"
+    );
     if let Ok(source) = std::fs::read_to_string(path) {
         let scene = LottieScene::new(Composition::parse(source).expect("valid document"));
         for (label, frame) in [("drawing on", 40.0f32), ("holding", 170.0)] {

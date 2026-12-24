@@ -122,8 +122,7 @@ impl AnimationController {
     /// Register a status listener. The listener will be called whenever
     /// the animation status changes during `tick()`.
     pub fn add_status_listener(&self, listener: Rc<dyn StatusListener>) {
-        self.listeners
-            .with_mut(|listeners| listeners.push(listener));
+        self.listeners.with_mut(|listeners| listeners.push(listener));
     }
 
     /// Start playing the animation forward from the current value.
@@ -197,10 +196,7 @@ impl AnimationController {
     /// Returns `true` if the animation is currently running (Forward or
     /// Reverse).
     pub fn is_animating(&self) -> bool {
-        matches!(
-            self.status(),
-            AnimationStatus::Forward | AnimationStatus::Reverse
-        )
+        matches!(self.status(), AnimationStatus::Forward | AnimationStatus::Reverse)
     }
 
     pub fn duration(&self) -> Duration {
@@ -256,8 +252,7 @@ impl AnimationController {
     }
 
     pub fn set_auto_reverse(&self, auto_reverse: bool) {
-        self.state
-            .with_mut(|state| state.auto_reverse = auto_reverse);
+        self.state.with_mut(|state| state.auto_reverse = auto_reverse);
     }
 
     fn set_status(state: &mut ControllerState, new_status: AnimationStatus) -> bool {
@@ -286,18 +281,12 @@ impl AnimationController {
     pub fn tick(&self, now: AnimInstant) -> f32 {
         let (curved, notification) = self.state.with_mut(|state| {
             let Some(start) = state.start_time else {
-                if matches!(
-                    state.status,
-                    AnimationStatus::Forward | AnimationStatus::Reverse
-                ) {
+                if matches!(state.status, AnimationStatus::Forward | AnimationStatus::Reverse) {
                     state.start_time = Some(now);
                 }
                 return (state.curve.transform(state.value), None);
             };
-            if !matches!(
-                state.status,
-                AnimationStatus::Forward | AnimationStatus::Reverse
-            ) {
+            if !matches!(state.status, AnimationStatus::Forward | AnimationStatus::Reverse) {
                 return (state.curve.transform(state.value), None);
             }
 
@@ -494,8 +483,7 @@ mod tests {
         let second = first.clone();
 
         first.forward();
-        let halfway =
-            first.state.with(|state| state.start_time.unwrap()) + Duration::from_millis(50);
+        let halfway = first.state.with(|state| state.start_time.unwrap()) + Duration::from_millis(50);
         first.tick(halfway);
 
         assert!((second.value() - 0.5).abs() < 0.01);
@@ -511,8 +499,7 @@ mod tests {
         ctrl.set_value(0.4);
         ctrl.forward();
 
-        let halfway_through_remaining =
-            ctrl.state.with(|state| state.start_time.unwrap()) + Duration::from_millis(30);
+        let halfway_through_remaining = ctrl.state.with(|state| state.start_time.unwrap()) + Duration::from_millis(30);
         let value = ctrl.tick(halfway_through_remaining);
 
         assert!((value - 0.7).abs() < 0.01, "expected 0.7, got {value}");
@@ -524,8 +511,7 @@ mod tests {
         ctrl.set_value(0.6);
         ctrl.reverse();
 
-        let halfway_through_remaining =
-            ctrl.state.with(|state| state.start_time.unwrap()) + Duration::from_millis(30);
+        let halfway_through_remaining = ctrl.state.with(|state| state.start_time.unwrap()) + Duration::from_millis(30);
         let value = ctrl.tick(halfway_through_remaining);
 
         assert!((value - 0.3).abs() < 0.01, "expected 0.3, got {value}");
@@ -536,8 +522,7 @@ mod tests {
         let ctrl = AnimationController::new(Duration::from_micros(500), curves::LINEAR);
         ctrl.forward();
 
-        let quarter =
-            ctrl.state.with(|state| state.start_time.unwrap()) + Duration::from_micros(125);
+        let quarter = ctrl.state.with(|state| state.start_time.unwrap()) + Duration::from_micros(125);
         let value = ctrl.tick(quarter);
 
         assert!(value.is_finite());

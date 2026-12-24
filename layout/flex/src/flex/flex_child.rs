@@ -1,13 +1,13 @@
-use aimer_widget::CreatedAt;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_macro::Rebuildable;
 use aimer_simd::kernels::{distribute_shares_f32, positive_sum_f32};
+use aimer_widget::CreatedAt;
 use aimer_widget::base::BuildContext;
-use aimer_widget::{ContentHash, ContentHasher};
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement,
-    RequiredChild, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement, RequiredChild,
+    VisitorElement, Widget,
 };
+use aimer_widget::{ContentHash, ContentHasher};
 
 /// A flex child that fills the remaining main-axis space inside a flex
 /// container (`Row`, `Column`, `Flex`), mirroring Flutter's `Expanded` widget.
@@ -341,11 +341,7 @@ mod in_place_tests {
 
             for (expected, actual) in expected.iter().zip(actual) {
                 assert_eq!(expected.is_sign_negative(), actual.is_sign_negative());
-                if expected.is_nan()
-                    || actual.is_nan()
-                    || !expected.is_finite()
-                    || !actual.is_finite()
-                {
+                if expected.is_nan() || actual.is_nan() || !expected.is_finite() || !actual.is_finite() {
                     assert_eq!(expected.to_bits(), actual.to_bits());
                 } else {
                     let expected_ordered = if expected.is_sign_negative() {
@@ -371,8 +367,8 @@ mod in_place_tests {
 
 #[cfg(test)]
 mod tests {
-    use std::hint::black_box;
     use aimer_time::Instant;
+    use std::hint::black_box;
 
     use super::*;
 
@@ -423,13 +419,7 @@ mod tests {
             (
                 "sparse-weights-256",
                 (0..256)
-                    .map(|index| {
-                        if index % 8 == 0 {
-                            (index % 5 + 1) as f32
-                        } else {
-                            -1.0
-                        }
-                    })
+                    .map(|index| if index % 8 == 0 { (index % 5 + 1) as f32 } else { -1.0 })
                     .collect(),
             ),
             ("uniform-weights-2048", vec![1.0; 2048]),
@@ -454,19 +444,13 @@ mod tests {
             let mut checksum = 0.0;
             for _ in 0..ROUNDS {
                 for _ in 0..WARMUP {
-                    let shares = black_box(distribute_flex_space(
-                        black_box(4096.0),
-                        black_box(&weights),
-                    ));
+                    let shares = black_box(distribute_flex_space(black_box(4096.0), black_box(&weights)));
                     checksum = black_box(checksum + shares[0]);
                 }
 
                 let start = Instant::now();
                 for _ in 0..MEASURED {
-                    let shares = black_box(distribute_flex_space(
-                        black_box(4096.0),
-                        black_box(&weights),
-                    ));
+                    let shares = black_box(distribute_flex_space(black_box(4096.0), black_box(&weights)));
                     checksum = black_box(checksum + shares[weights.len() / 2]);
                 }
                 samples.push(start.elapsed().as_secs_f64() * 1e6 / MEASURED as f64);
@@ -491,8 +475,7 @@ mod tests {
         let mut samples = Vec::with_capacity(ROUNDS);
         let mut checksum = 0.0;
         for _ in 0..ROUNDS {
-            let mut inputs: Vec<Vec<f32>> =
-                (0..WARMUP + MEASURED).map(|_| template.to_vec()).collect();
+            let mut inputs: Vec<Vec<f32>> = (0..WARMUP + MEASURED).map(|_| template.to_vec()).collect();
             let mut inputs = inputs.iter_mut();
 
             for _ in 0..WARMUP {
@@ -514,10 +497,7 @@ mod tests {
 
         assert!(checksum.is_finite());
         samples.sort_by(f64::total_cmp);
-        (
-            samples[ROUNDS / 2],
-            samples[(ROUNDS * 95).div_ceil(100) - 1],
-        )
+        (samples[ROUNDS / 2], samples[(ROUNDS * 95).div_ceil(100) - 1])
     }
 
     #[test]
@@ -528,13 +508,7 @@ mod tests {
             (
                 "sparse-weights-256",
                 (0..256)
-                    .map(|index| {
-                        if index % 8 == 0 {
-                            (index % 5 + 1) as f32
-                        } else {
-                            -1.0
-                        }
-                    })
+                    .map(|index| if index % 8 == 0 { (index % 5 + 1) as f32 } else { -1.0 })
                     .collect(),
             ),
             ("uniform-weights-2048", vec![1.0; 2048]),
@@ -556,20 +530,16 @@ mod tests {
 
         for (case_index, (name, template)) in cases.into_iter().enumerate() {
             let (scalar_p50, scalar_p95, optimized_p50, optimized_p95) = if case_index % 2 == 0 {
-                let (scalar_p50, scalar_p95) = measure_distribution_variant(
-                    &template,
-                    distribute_flex_space_in_place_scalar_reference,
-                );
+                let (scalar_p50, scalar_p95) =
+                    measure_distribution_variant(&template, distribute_flex_space_in_place_scalar_reference);
                 let (optimized_p50, optimized_p95) =
                     measure_distribution_variant(&template, distribute_flex_space_in_place);
                 (scalar_p50, scalar_p95, optimized_p50, optimized_p95)
             } else {
                 let (optimized_p50, optimized_p95) =
                     measure_distribution_variant(&template, distribute_flex_space_in_place);
-                let (scalar_p50, scalar_p95) = measure_distribution_variant(
-                    &template,
-                    distribute_flex_space_in_place_scalar_reference,
-                );
+                let (scalar_p50, scalar_p95) =
+                    measure_distribution_variant(&template, distribute_flex_space_in_place_scalar_reference);
                 (scalar_p50, scalar_p95, optimized_p50, optimized_p95)
             };
             println!(

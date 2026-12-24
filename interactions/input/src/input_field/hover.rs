@@ -52,7 +52,12 @@ impl TextHover {
     ///
     /// A name is a run of letters, digits and underscores, unless [`range_at`](Self::range_at) says what it is.
     pub fn new(delay: Duration, on_change: impl Fn(Option<HoverSpot>) + 'static) -> Self {
-        Self { delay, range_at: None, on_change: Rc::new(on_change), on_dismiss: None }
+        Self {
+            delay,
+            range_at: None,
+            on_change: Rc::new(on_change),
+            on_dismiss: None,
+        }
     }
 
     /// Says what is to be called when what was shown is to go at once: the user pressed in the text, typed or scrolled it, or the

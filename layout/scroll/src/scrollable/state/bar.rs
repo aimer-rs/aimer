@@ -6,9 +6,9 @@ use std::cell::Cell;
 use aimer_attribute::position::Vec2d;
 
 use super::controller::*;
-use aimer_input::mouse_region::{PointerState, SharedPointerState};
 use crate::scrollable::ScrollAxis;
 use crate::scrollable::constants::*;
+use aimer_input::mouse_region::{PointerState, SharedPointerState};
 
 /// Scroll bar state published by the bar and read by input.
 #[derive(Default)]
@@ -115,14 +115,9 @@ impl ScrollState {
             };
         }
         let p = self.to_device(p);
-        let (cross, along) = (
-            SCROLLBAR_TOUCH_SLOP_CROSS,
-            SCROLLBAR_TOUCH_SLOP_ALONG,
-        );
+        let (cross, along) = (SCROLLBAR_TOUCH_SLOP_CROSS, SCROLLBAR_TOUCH_SLOP_ALONG);
         let within = |rect: Option<(f32, f32, f32, f32)>, cross_x: bool| {
-            rect.is_some_and(|rect| {
-                touch_zone_overshoot(p, rect, cross_x, cross, along) == Vec2d::ZERO
-            })
+            rect.is_some_and(|rect| touch_zone_overshoot(p, rect, cross_x, cross, along) == Vec2d::ZERO)
         };
         if within(self.bar.v_thumb_rect.get(), true) {
             Some(DragMode::VerticalScrollbar)
@@ -149,10 +144,7 @@ impl ScrollState {
                 .to_string();
         };
         let device = self.to_device(p);
-        let (cross, along) = (
-            SCROLLBAR_TOUCH_SLOP_CROSS,
-            SCROLLBAR_TOUCH_SLOP_ALONG,
-        );
+        let (cross, along) = (SCROLLBAR_TOUCH_SLOP_CROSS, SCROLLBAR_TOUCH_SLOP_ALONG);
         let o = touch_zone_overshoot(device, rect, vertical, cross, along);
         // Across the bar is x for a vertical thumb and y for a horizontal one.
         let (across, along_by) = if vertical { (o.x, o.y) } else { (o.y, o.x) };
@@ -221,7 +213,11 @@ impl ScrollState {
         let shared = self.axis == ScrollAxis::Both && !self.scroll_bar_placement.reserves_space();
         let corner = if shared {
             (
-                if max.x > SNAP_EPSILON { horizontal_bar_height } else { 0.0 },
+                if max.x > SNAP_EPSILON {
+                    horizontal_bar_height
+                } else {
+                    0.0
+                },
                 if max.y > SNAP_EPSILON { vertical_bar_width } else { 0.0 },
             )
         } else {
@@ -266,18 +262,10 @@ impl ScrollState {
 
     /// Check if a point is inside the vertical scrollbar *track* but outside
     /// the thumb.
-    pub(crate) fn hit_test_v_track(
-        &self,
-        p: Vec2d,
-        viewport_w: f32,
-        viewport_h: f32,
-        track_width: f32,
-    ) -> bool {
+    pub(crate) fn hit_test_v_track(&self, p: Vec2d, viewport_w: f32, viewport_h: f32, track_width: f32) -> bool {
         let p = self.to_device(p);
         if let Some((_tx, y, _tw, h)) = self.bar.v_thumb_rect.get() {
-            let track_left = self
-                .scroll_bar_placement
-                .cross_offset(viewport_w, track_width);
+            let track_left = self.scroll_bar_placement.cross_offset(viewport_w, track_width);
             let in_track_x = p.x >= track_left && p.x <= track_left + track_width;
             let in_track_y = p.y >= 0.0 && p.y <= self.vertical_bar_length(viewport_h);
             let on_thumb = p.y >= y && p.y <= y + h;
@@ -289,18 +277,10 @@ impl ScrollState {
 
     /// Check if a point is inside the horizontal scrollbar *track* but outside
     /// the thumb.
-    pub(crate) fn hit_test_h_track(
-        &self,
-        p: Vec2d,
-        viewport_w: f32,
-        viewport_h: f32,
-        track_width: f32,
-    ) -> bool {
+    pub(crate) fn hit_test_h_track(&self, p: Vec2d, viewport_w: f32, viewport_h: f32, track_width: f32) -> bool {
         let p = self.to_device(p);
         if let Some((x, _ty, w, _th)) = self.bar.h_thumb_rect.get() {
-            let track_top = self
-                .scroll_bar_placement
-                .cross_offset(viewport_h, track_width);
+            let track_top = self.scroll_bar_placement.cross_offset(viewport_h, track_width);
             let in_track_y = p.y >= track_top && p.y <= track_top + track_width;
             let in_track_x = p.x >= 0.0 && p.x <= self.horizontal_bar_length(viewport_w);
             let on_thumb = p.x >= x && p.x <= x + w;
@@ -309,7 +289,6 @@ impl ScrollState {
             false
         }
     }
-
 }
 
 /// How far `p` lies outside the touch zone around `thumb`, per axis: zero on an

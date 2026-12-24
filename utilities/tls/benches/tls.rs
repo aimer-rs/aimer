@@ -11,9 +11,9 @@
 // The std side of the comparison is the whole point of this file.
 #![allow(clippy::disallowed_macros)]
 
+use aimer_time::Instant;
 use std::cell::{Cell, RefCell};
 use std::hint::black_box;
-use aimer_time::Instant;
 
 const BATCH: u32 = 200_000;
 const ROUNDS: usize = 15;

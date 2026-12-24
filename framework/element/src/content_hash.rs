@@ -245,7 +245,23 @@ macro_rules! impl_hash_content_via_hash {
 }
 
 impl_hash_content_via_hash!(
-    bool, char, u8, u16, u32, u64, u128, usize, i8, i16, i32, i64, i128, isize, (), str, String
+    bool,
+    char,
+    u8,
+    u16,
+    u32,
+    u64,
+    u128,
+    usize,
+    i8,
+    i16,
+    i32,
+    i64,
+    i128,
+    isize,
+    (),
+    str,
+    String
 );
 
 impl_hash_content_via_hash!(aimer_color::prelude::Color, aimer_color::prelude::Colors);
@@ -330,9 +346,18 @@ mod tests {
         assert_eq!(hash(&|h| 0.0f32.hash_content(h)), hash(&|h| (-0.0f32).hash_content(h)));
         assert_ne!(hash(&|h| 1i32.hash_content(h)), hash(&|h| 2i32.hash_content(h)));
         assert_ne!(hash(&|h| true.hash_content(h)), hash(&|h| false.hash_content(h)));
-        assert_ne!(hash(&|h| (1.0f32, 2.0f32).hash_content(h)), hash(&|h| (2.0f32, 1.0f32).hash_content(h)));
-        assert_ne!(hash(&|h| Some(1.0f32).hash_content(h)), hash(&|h| None::<f32>.hash_content(h)));
-        assert_ne!(hash(&|h| [1.0f32, 2.0].hash_content(h)), hash(&|h| [1.0f32, 3.0].hash_content(h)));
+        assert_ne!(
+            hash(&|h| (1.0f32, 2.0f32).hash_content(h)),
+            hash(&|h| (2.0f32, 1.0f32).hash_content(h))
+        );
+        assert_ne!(
+            hash(&|h| Some(1.0f32).hash_content(h)),
+            hash(&|h| None::<f32>.hash_content(h))
+        );
+        assert_ne!(
+            hash(&|h| [1.0f32, 2.0].hash_content(h)),
+            hash(&|h| [1.0f32, 3.0].hash_content(h))
+        );
     }
 
     #[test]
@@ -374,10 +399,7 @@ mod tests {
 
     #[test]
     fn field_boundaries_matter() {
-        assert_ne!(
-            of::<A>(|h| ("ab", "c").hash(h)),
-            of::<A>(|h| ("a", "bc").hash(h))
-        );
+        assert_ne!(of::<A>(|h| ("ab", "c").hash(h)), of::<A>(|h| ("a", "bc").hash(h)));
     }
 
     #[test]
@@ -392,10 +414,7 @@ mod tests {
     fn a_child_changes_the_parent() {
         let one = of::<B>(|h| 1u32.hash(h));
         let two = of::<B>(|h| 2u32.hash(h));
-        assert_ne!(
-            of::<A>(|h| h.write_child(one)),
-            of::<A>(|h| h.write_child(two))
-        );
+        assert_ne!(of::<A>(|h| h.write_child(one)), of::<A>(|h| h.write_child(two)));
     }
 
     /// Hashing small consecutive integers, the shape of real configurations,

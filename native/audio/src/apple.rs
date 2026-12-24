@@ -43,9 +43,7 @@ impl Backend for AppleBackend {
             VoiceData::Path(path) => {
                 let path = NSString::from_str(&path.to_string_lossy());
                 let url = NSURL::fileURLWithPath(&path);
-                let player = unsafe {
-                    AVAudioPlayer::initWithContentsOfURL_error(AVAudioPlayer::alloc(), &url)
-                };
+                let player = unsafe { AVAudioPlayer::initWithContentsOfURL_error(AVAudioPlayer::alloc(), &url) };
                 (player, None)
             }
             VoiceData::Stream(_) => unreachable!("handled above"),
@@ -53,8 +51,7 @@ impl Backend for AppleBackend {
             VoiceData::Asset(key) => return Err(AudioError::NotFound(key.clone())),
             VoiceData::Bytes(bytes) => {
                 let data = NSData::with_bytes(bytes);
-                let player =
-                    unsafe { AVAudioPlayer::initWithData_error(AVAudioPlayer::alloc(), &data) };
+                let player = unsafe { AVAudioPlayer::initWithData_error(AVAudioPlayer::alloc(), &data) };
                 (player, Some(data))
             }
         };
@@ -62,10 +59,7 @@ impl Backend for AppleBackend {
         // Preload buffers so the first `play` starts without a hiccup. A
         // failure here is not fatal; `play` reports it.
         unsafe { player.prepareToPlay() };
-        Ok(Box::new(AppleVoice {
-            player,
-            _data: data,
-        }))
+        Ok(Box::new(AppleVoice { player, _data: data }))
     }
 
     fn fetch(url: &str) -> Result<Vec<u8>, AudioError> {

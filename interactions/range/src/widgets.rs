@@ -13,9 +13,8 @@ use aimer_events::pointer::PointerButton;
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, ChildBuilder, Drawable, Element, EventElement, EventResult, EventTreeRole,
-    FocusNode, LayoutElement, PointerKey, Rebuildable, State, StateView, StateUpdater, StatefulElement,
-    VisitorElement, Widget,
+    AnyElement, ChildBuilder, Drawable, Element, EventElement, EventResult, EventTreeRole, FocusNode, LayoutElement,
+    PointerKey, Rebuildable, State, StateUpdater, StateView, StatefulElement, VisitorElement, Widget,
 };
 
 use super::visuals::{SliderTrack, SliderVisualState};
@@ -91,10 +90,7 @@ impl<T: RangeValue> SliderRuntime<T> {
         }
     }
 
-    fn default_visuals(
-        &self,
-        state: SliderVisualState,
-    ) -> (ChildBuilder, ChildBuilder, ChildBuilder) {
+    fn default_visuals(&self, state: SliderVisualState) -> (ChildBuilder, ChildBuilder, ChildBuilder) {
         let trail_style = trail_visual_style(state);
         let thumb_style = thumb_visual_style(state);
         let mut visuals = self.default_visuals.borrow_mut();
@@ -106,11 +102,7 @@ impl<T: RangeValue> SliderRuntime<T> {
             visuals.thumb = ChildBuilder::from_widget(SliderThumb::for_state(state));
             visuals.thumb_style = thumb_style;
         }
-        (
-            visuals.track.clone(),
-            visuals.trail.clone(),
-            visuals.thumb.clone(),
-        )
+        (visuals.track.clone(), visuals.trail.clone(), visuals.thumb.clone())
     }
 
     fn request_visual_rebuild(&self) {
@@ -160,22 +152,15 @@ impl<T: RangeValue> RangeSliderRuntime<T> {
             default_visuals: RefCell::new(RangeSliderDefaultVisuals {
                 track: ChildBuilder::from_widget(SliderTrack::new()),
                 trail: ChildBuilder::from_widget(SliderTrail::for_state(default_visual_state)),
-                lower_thumb: ChildBuilder::from_widget(SliderThumb::for_state(
-                    default_visual_state,
-                )),
-                upper_thumb: ChildBuilder::from_widget(SliderThumb::for_state(
-                    default_visual_state,
-                )),
+                lower_thumb: ChildBuilder::from_widget(SliderThumb::for_state(default_visual_state)),
+                upper_thumb: ChildBuilder::from_widget(SliderThumb::for_state(default_visual_state)),
                 trail_style: DefaultVisualStyle::Normal,
                 thumb_style: DefaultVisualStyle::Normal,
             }),
         }
     }
 
-    fn default_visuals(
-        &self,
-        state: SliderVisualState,
-    ) -> (ChildBuilder, ChildBuilder, ChildBuilder, ChildBuilder) {
+    fn default_visuals(&self, state: SliderVisualState) -> (ChildBuilder, ChildBuilder, ChildBuilder, ChildBuilder) {
         let trail_style = trail_visual_style(state);
         let thumb_style = thumb_visual_style(state);
         let mut visuals = self.default_visuals.borrow_mut();
@@ -296,15 +281,9 @@ impl<T: RangeValue> State<Slider<T>> for SliderState<T> {
         SliderSurface {
             model: this.model.clone(),
             runtime: Rc::clone(&this.runtime),
-            track: this.model
-                .track_child()
-                .unwrap_or_else(|| default_visuals.0),
-            trail: this.model
-                .trail_child()
-                .unwrap_or_else(|| default_visuals.1),
-            thumb: this.model
-                .thumb_child()
-                .unwrap_or_else(|| default_visuals.2),
+            track: this.model.track_child().unwrap_or_else(|| default_visuals.0),
+            trail: this.model.trail_child().unwrap_or_else(|| default_visuals.1),
+            thumb: this.model.thumb_child().unwrap_or_else(|| default_visuals.2),
         }
     }
 }
@@ -400,7 +379,6 @@ impl VisitorElement for RawSliderVisualSlot {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
@@ -593,8 +571,7 @@ impl<T: RangeValue> RawSlider<T> {
         let position = self
             .model
             .position_for_value(self.runtime.current.get(), logical_width as f64)
-            .unwrap_or(0.0) as f32
-           ;
+            .unwrap_or(0.0) as f32;
         (inset + position).clamp(inset, width - inset)
     }
 
@@ -608,8 +585,7 @@ impl<T: RangeValue> RawSlider<T> {
     fn place_visuals(&self, ctx: &BuildContext) -> (ResolvedSize, SliderPlacement) {
         let size = self.computed_size(ctx);
         let thumb_inset = self.thumb_inset(ctx, size);
-        self.visual_inset
-            .set(thumb_inset.max(0.0));
+        self.visual_inset.set(thumb_inset.max(0.0));
         let child_ctx = child_context(ctx, size);
 
         let track_size = self.track.computed_size(&child_ctx);
@@ -630,12 +606,7 @@ impl<T: RangeValue> RawSlider<T> {
                 x: 0.0,
                 y: (size.height - trail_size.height) / 2.0,
             },
-            clip: Some(Rect::new(
-                0.0,
-                0.0,
-                trail_width,
-                trail_height,
-            )),
+            clip: Some(Rect::new(0.0, 0.0, trail_width, trail_height)),
         };
 
         let thumb_size = self.thumb.computed_size(&child_ctx);
@@ -650,14 +621,7 @@ impl<T: RangeValue> RawSlider<T> {
         self.track_geometry.set(track);
         self.trail_geometry.set(trail);
         self.thumb_geometry.set(thumb);
-        (
-            size,
-            SliderPlacement {
-                track,
-                trail,
-                thumb,
-            },
-        )
+        (size, SliderPlacement { track, trail, thumb })
     }
 
     fn thumb_inset(&self, ctx: &BuildContext, size: ResolvedSize) -> f32 {
@@ -672,7 +636,6 @@ impl<T: RangeValue> VisitorElement for RawSlider<T> {
         visitor(self.trail.as_ref());
         visitor(self.thumb.as_ref());
     }
-
 
     // The visual slots are composable decorations. The slider itself owns the
     // pointer gesture so an interactive child cannot steal its capture.
@@ -710,9 +673,7 @@ impl<T: RangeValue> EventElement for RawSlider<T> {
                 self.runtime.pressed.set(true);
                 self.runtime.request_visual_rebuild();
                 self.propose_at(pointer.pos.x);
-                EventResult::consumed()
-                    .with_pointer_capture(key)
-                    .with_redraw()
+                EventResult::consumed().with_pointer_capture(key).with_redraw()
             }
             ElementEvent::PointerMove(pointer) => {
                 if self.model.is_disabled() {
@@ -732,8 +693,7 @@ impl<T: RangeValue> EventElement for RawSlider<T> {
                 }
             }
             ElementEvent::PointerUp(pointer)
-                if self.runtime.active_pointer.get()
-                    == Some(PointerKey::new(pointer.source, pointer.id)) =>
+                if self.runtime.active_pointer.get() == Some(PointerKey::new(pointer.source, pointer.id)) =>
             {
                 let key = PointerKey::new(pointer.source, pointer.id);
                 self.propose_at(pointer.pos.x);
@@ -741,9 +701,7 @@ impl<T: RangeValue> EventElement for RawSlider<T> {
                 self.runtime.pressed.set(false);
                 self.runtime.request_visual_rebuild();
                 self.end_change();
-                EventResult::consumed()
-                    .with_pointer_release(key)
-                    .with_redraw()
+                EventResult::consumed().with_pointer_release(key).with_redraw()
             }
             ElementEvent::PointerExited(_, _) => {
                 if self.runtime.hovered.replace(false) {
@@ -786,19 +744,14 @@ impl<T: RangeValue> EventElement for RawSlider<T> {
 
 impl<T: RangeValue> LayoutElement for RawSlider<T> {
     fn size(&self) -> Option<Size> {
-        Some(Size::new(
-            self.model.widget_width(),
-            self.model.widget_height(),
-        ))
+        Some(Size::new(self.model.widget_width(), self.model.widget_height()))
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        let requested = Size::new(self.model.widget_width(), self.model.widget_height()).resolve(
-            &ResolvedSize {
-                width: ctx.box_constraint.max_width,
-                height: ctx.box_constraint.max_height,
-            },
-        );
+        let requested = Size::new(self.model.widget_width(), self.model.widget_height()).resolve(&ResolvedSize {
+            width: ctx.box_constraint.max_width,
+            height: ctx.box_constraint.max_height,
+        });
         ResolvedSize {
             width: requested
                 .width
@@ -839,9 +792,7 @@ impl<T: RangeValue> Drawable for RawSlider<T> {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("RawSlider")
     }
 
@@ -977,8 +928,7 @@ impl<T: RangeValue> State<RangeSlider<T>> for RangeSliderState<T> {
 
     fn adopt_config_from(&mut self, new: Self) {
         let old_model = &self.model;
-        let values_changed =
-            old_model.lower() != new.model.lower() || old_model.upper() != new.model.upper();
+        let values_changed = old_model.lower() != new.model.lower() || old_model.upper() != new.model.upper();
         let domain_changed = old_model.range_bounds() != new.model.range_bounds()
             || old_model.step_value() != new.model.step_value()
             || old_model.reversed_bounds_policy_value() != new.model.reversed_bounds_policy_value();
@@ -995,11 +945,7 @@ impl<T: RangeValue> State<RangeSlider<T>> for RangeSliderState<T> {
                 .model
                 .canonical_value(super::RangeField::UpperValue, self.runtime.upper.get())
                 .unwrap_or(self.model.upper());
-            let (lower, upper) = if lower <= upper {
-                (lower, upper)
-            } else {
-                (upper, lower)
-            };
+            let (lower, upper) = if lower <= upper { (lower, upper) } else { (upper, lower) };
             self.runtime.lower.set(lower);
             self.runtime.upper.set(upper);
         }
@@ -1023,18 +969,10 @@ impl<T: RangeValue> State<RangeSlider<T>> for RangeSliderState<T> {
         RangeSliderSurface {
             model: this.model.clone(),
             runtime: Rc::clone(&this.runtime),
-            track: this.model
-                .track_child()
-                .unwrap_or_else(|| default_visuals.0),
-            trail: this.model
-                .trail_child()
-                .unwrap_or_else(|| default_visuals.1),
-            lower_thumb: this.model
-                .lower_thumb_child()
-                .unwrap_or_else(|| default_visuals.2),
-            upper_thumb: this.model
-                .upper_thumb_child()
-                .unwrap_or_else(|| default_visuals.3),
+            track: this.model.track_child().unwrap_or_else(|| default_visuals.0),
+            trail: this.model.trail_child().unwrap_or_else(|| default_visuals.1),
+            lower_thumb: this.model.lower_thumb_child().unwrap_or_else(|| default_visuals.2),
+            upper_thumb: this.model.upper_thumb_child().unwrap_or_else(|| default_visuals.3),
         }
     }
 }
@@ -1219,8 +1157,7 @@ impl<T: RangeValue> RawRangeSlider<T> {
         let position = self
             .model
             .position_for_value(value, logical_width as f64)
-            .unwrap_or(0.0) as f32
-           ;
+            .unwrap_or(0.0) as f32;
         (inset + position).clamp(inset, width - inset)
     }
 
@@ -1230,8 +1167,7 @@ impl<T: RangeValue> RawRangeSlider<T> {
     fn place_visuals(&self, ctx: &BuildContext) -> (ResolvedSize, RangePlacement) {
         let size = self.computed_size(ctx);
         let thumb_inset = self.thumb_inset(ctx, size);
-        self.visual_inset
-            .set(thumb_inset.max(0.0));
+        self.visual_inset.set(thumb_inset.max(0.0));
         let child_ctx = child_context(ctx, size);
 
         let track_size = self.track.computed_size(&child_ctx);
@@ -1254,12 +1190,7 @@ impl<T: RangeValue> RawRangeSlider<T> {
                 x: 0.0,
                 y: (size.height - trail_size.height) / 2.0,
             },
-            clip: Some(Rect::new(
-                clip_x,
-                0.0,
-                clip_width,
-                trail_height,
-            )),
+            clip: Some(Rect::new(clip_x, 0.0, clip_width, trail_height)),
         };
 
         let lower_size = self.lower_thumb.computed_size(&child_ctx);
@@ -1310,7 +1241,6 @@ impl<T: RangeValue> VisitorElement for RawRangeSlider<T> {
         visitor(self.upper_thumb.as_ref());
     }
 
-
     fn event_children<'a>(&'a self, _visitor: &mut dyn FnMut(&'a dyn Element)) {}
 }
 
@@ -1345,9 +1275,7 @@ impl<T: RangeValue> EventElement for RawRangeSlider<T> {
                 self.runtime.pressed.set(true);
                 self.runtime.request_visual_rebuild();
                 self.propose_at(pointer.pos.x, thumb);
-                EventResult::consumed()
-                    .with_pointer_capture(key)
-                    .with_redraw()
+                EventResult::consumed().with_pointer_capture(key).with_redraw()
             }
             ElementEvent::PointerMove(pointer) => {
                 if self.model.is_disabled() {
@@ -1369,8 +1297,7 @@ impl<T: RangeValue> EventElement for RawRangeSlider<T> {
                 }
             }
             ElementEvent::PointerUp(pointer)
-                if self.runtime.active_pointer.get()
-                    == Some(PointerKey::new(pointer.source, pointer.id)) =>
+                if self.runtime.active_pointer.get() == Some(PointerKey::new(pointer.source, pointer.id)) =>
             {
                 let key = PointerKey::new(pointer.source, pointer.id);
                 if let Some(thumb) = self.runtime.active_thumb.get() {
@@ -1380,9 +1307,7 @@ impl<T: RangeValue> EventElement for RawRangeSlider<T> {
                 self.runtime.active_thumb.set(None);
                 self.runtime.pressed.set(false);
                 self.runtime.request_visual_rebuild();
-                EventResult::consumed()
-                    .with_pointer_release(key)
-                    .with_redraw()
+                EventResult::consumed().with_pointer_release(key).with_redraw()
             }
             ElementEvent::PointerExited(_, _) => {
                 if self.runtime.hovered.replace(false) {
@@ -1446,19 +1371,14 @@ impl<T: RangeValue> EventElement for RawRangeSlider<T> {
 
 impl<T: RangeValue> LayoutElement for RawRangeSlider<T> {
     fn size(&self) -> Option<Size> {
-        Some(Size::new(
-            self.model.widget_width(),
-            self.model.widget_height(),
-        ))
+        Some(Size::new(self.model.widget_width(), self.model.widget_height()))
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        let requested = Size::new(self.model.widget_width(), self.model.widget_height()).resolve(
-            &ResolvedSize {
-                width: ctx.box_constraint.max_width,
-                height: ctx.box_constraint.max_height,
-            },
-        );
+        let requested = Size::new(self.model.widget_width(), self.model.widget_height()).resolve(&ResolvedSize {
+            width: ctx.box_constraint.max_width,
+            height: ctx.box_constraint.max_height,
+        });
         ResolvedSize {
             width: requested
                 .width
@@ -1500,9 +1420,7 @@ impl<T: RangeValue> Drawable for RawRangeSlider<T> {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("RawRangeSlider")
     }
 

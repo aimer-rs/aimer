@@ -54,7 +54,12 @@ unsafe extern "system" {
 }
 
 enum Request {
-    Register { id: GlobalShortcutId, modifiers: u32, vk: u32, reply: Sender<Result<(), GlobalShortcutError>> },
+    Register {
+        id: GlobalShortcutId,
+        modifiers: u32,
+        vk: u32,
+        reply: Sender<Result<(), GlobalShortcutError>>,
+    },
     Unregister(GlobalShortcutId),
     Quit,
 }
@@ -78,11 +83,18 @@ impl Windows {
             .spawn(move || pump(thread_queue, ready_tx))
             .ok()?;
         let thread_id = ready_rx.recv().ok()?;
-        Some(Self { queue, thread_id, thread: Some(thread) })
+        Some(Self {
+            queue,
+            thread_id,
+            thread: Some(thread),
+        })
     }
 
     fn send(&self, request: Request) {
-        self.queue.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).push_back(request);
+        self.queue
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .push_back(request);
         // SAFETY: plain thread message to a thread this struct started.
         unsafe { PostThreadMessageW(self.thread_id, WM_APP, 0, 0) };
     }
@@ -90,7 +102,14 @@ impl Windows {
 
 /// The message thread: wait for hot keys and for requests, forever.
 fn pump(queue: Queue, ready: Sender<u32>) {
-    let mut msg = Msg { hwnd: std::ptr::null_mut(), message: 0, w_param: 0, l_param: 0, time: 0, pt: Point { x: 0, y: 0 } };
+    let mut msg = Msg {
+        hwnd: std::ptr::null_mut(),
+        message: 0,
+        w_param: 0,
+        l_param: 0,
+        time: 0,
+        pt: Point { x: 0, y: 0 },
+    };
     // SAFETY: peeking creates this thread's message queue, which must exist
     // before anything can post to the thread.
     unsafe { PeekMessageW(&raw mut msg, std::ptr::null_mut(), WM_APP, WM_APP, PM_NOREMOVE) };
@@ -103,11 +122,19 @@ fn pump(queue: Queue, ready: Sender<u32>) {
         match msg.message {
             WM_HOTKEY => notify(GlobalShortcutId::from_raw(msg.w_param as u32)),
             WM_APP => {
-                let requests: Vec<Request> =
-                    queue.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).drain(..).collect();
+                let requests: Vec<Request> = queue
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .drain(..)
+                    .collect();
                 for request in requests {
                     match request {
-                        Request::Register { id, modifiers, vk, reply } => {
+                        Request::Register {
+                            id,
+                            modifiers,
+                            vk,
+                            reply,
+                        } => {
                             // SAFETY: a null window registers for this thread.
                             let ok = unsafe {
                                 RegisterHotKey(std::ptr::null_mut(), id.as_raw() as i32, modifiers | MOD_NOREPEAT, vk)
@@ -140,7 +167,12 @@ impl Backend for Windows {
     fn register(&mut self, id: GlobalShortcutId, chord: &KeyChord) -> Result<(), GlobalShortcutError> {
         let vk = windows_key(chord.key()).ok_or(GlobalShortcutError::KeyNotSupported)?;
         let (reply, answer) = mpsc::channel();
-        self.send(Request::Register { id, modifiers: windows_mods(chord.mods()), vk, reply });
+        self.send(Request::Register {
+            id,
+            modifiers: windows_mods(chord.mods()),
+            vk,
+            reply,
+        });
         answer
             .recv()
             .unwrap_or_else(|_| Err(GlobalShortcutError::Platform("the shortcut thread ended".into())))

@@ -3,8 +3,8 @@
 use std::fmt;
 use std::sync::Arc;
 
-use super::builtin::{CubicBezier, Standard};
 use super::Curve;
+use super::builtin::{CubicBezier, Standard};
 
 /// A curve of any kind, cheap to clone and compare.
 ///

@@ -27,15 +27,15 @@ fn with_clipboard<T>(
     call: impl FnOnce(&mut arboard::Clipboard) -> Result<T, ClipboardError>,
 ) -> Result<T, ClipboardError> {
     CLIPBOARD.with(|slot| {
-        let mut slot = slot.try_borrow_mut().map_err(|_| {
-            ClipboardError::Unavailable("the clipboard is already in use on this thread".into())
-        })?;
+        let mut slot = slot
+            .try_borrow_mut()
+            .map_err(|_| ClipboardError::Unavailable("the clipboard is already in use on this thread".into()))?;
         if slot.is_none() {
             *slot = arboard::Clipboard::new().ok();
         }
-        let clipboard = slot.as_mut().ok_or_else(|| {
-            ClipboardError::Unavailable("the platform clipboard could not be opened".into())
-        })?;
+        let clipboard = slot
+            .as_mut()
+            .ok_or_else(|| ClipboardError::Unavailable("the platform clipboard could not be opened".into()))?;
         call(clipboard)
     })
 }

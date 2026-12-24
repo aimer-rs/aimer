@@ -17,13 +17,15 @@ use aimer::animation::{AnimatedBuilder, AnimationController, curves};
 use aimer::decoration::{DecorationBox, ShaderEffectDecoration};
 use aimer::effects::{ParamWriter, ShaderEffect};
 use aimer::input::gesture::gesture_detector::GestureDetector;
-use aimer::style::{
-    BoxDecoration, Color, FontWeight, LayoutSpacing, TextAlign, TextStyle, Theme,
-    ThemeData,
-};
-use aimer::{Center, Column, Container, Positioned, ScrollAxis, Scrollable, Stack, State, StateView, StateUpdater, StatefulWidget, Widget};
 use aimer::quiver::AimerApp;
+use aimer::style::{
+    BoxDecoration, Color, FontWeight, LayoutSpacing, TextAlign, TextStyle, Theme, ThemeData,
+};
 use aimer::text::Text;
+use aimer::{
+    Center, Column, Container, Positioned, ScrollAxis, Scrollable, Stack, State, StateUpdater,
+    StateView, StatefulWidget, Widget,
+};
 use aimer_time::Instant;
 
 use crate::theme;
@@ -149,7 +151,8 @@ impl Fuel {
     /// Flips between burning and burning out. Forgets the last tick, because
     /// the clock may have been stopped for any length of time.
     fn toggle(&self) {
-        self.wanted.set(!self.wanted.get());
+        self.wanted
+            .set(!self.wanted.get());
         self.last.set(None);
     }
 
@@ -158,14 +161,16 @@ impl Fuel {
     /// A step that is not a plain forward amount of time adds nothing.
     fn advance(&self, seconds: f64) -> Fire {
         if seconds.is_finite() && seconds > 0.0 {
-            self.time.set(self.time.get() + seconds);
+            self.time
+                .set(self.time.get() + seconds);
             let level = f64::from(self.level.get());
             let next = if self.wanted.get() {
                 level + seconds / IGNITE_SECONDS
             } else {
                 level - seconds / EXHAUST_SECONDS
             };
-            self.level.set(next.clamp(0.0, 1.0) as f32);
+            self.level
+                .set(next.clamp(0.0, 1.0) as f32);
         }
         Fire {
             time: self.time.get() as f32,
@@ -178,7 +183,11 @@ impl Fuel {
         let step = self
             .last
             .replace(Some(now))
-            .map_or(0.0, |last| now.duration_since(last).as_secs_f64().min(MAX_STEP));
+            .map_or(0.0, |last| {
+                now.duration_since(last)
+                    .as_secs_f64()
+                    .min(MAX_STEP)
+            });
         self.advance(step)
     }
 }
@@ -260,35 +269,40 @@ impl State<FireButtonExample> for FireButtonExampleState {
                 updater.set_state(|_| {});
             }
         };
-        let button = GestureDetector::new().on_tap(on_tap).child(
-            Container::new()
-                .width(BUTTON_WIDTH)
-                .height(BUTTON_HEIGHT)
-                .box_decoration(
-                    BoxDecoration::new()
-                        .background_color(Color::Rgb(34, 20, 16))
-                        .border_radius(BUTTON_HEIGHT / 2.0),
-                )
-                .child(
-                    Text::new("Fire")
-                        .text_align(TextAlign::MidCenter)
-                        .text_style(
-                            TextStyle::new()
-                                .font_size(24)
-                                .font_weight(FontWeight::Bold)
-                                .color(Color::Rgb(255, 190, 110)),
-                        ),
-                ),
-        );
+        let button = GestureDetector::new()
+            .on_tap(on_tap)
+            .child(
+                Container::new()
+                    .width(BUTTON_WIDTH)
+                    .height(BUTTON_HEIGHT)
+                    .box_decoration(
+                        BoxDecoration::new()
+                            .background_color(Color::Rgb(34, 20, 16))
+                            .border_radius(BUTTON_HEIGHT / 2.0),
+                    )
+                    .child(
+                        Text::new("Fire")
+                            .text_align(TextAlign::MidCenter)
+                            .text_style(
+                                TextStyle::new()
+                                    .font_size(24)
+                                    .font_weight(FontWeight::Bold)
+                                    .color(Color::Rgb(255, 190, 110)),
+                            ),
+                    ),
+            );
         // The button is the same at every frame, so the animation builds it
         // once and only rebuilds the decoration around it.
-        let stage = Container::new().width(BOX_WIDTH).height(BOX_HEIGHT).child(
-            Stack::new().children([Positioned::new()
-                .left(BUTTON_LEFT)
-                .top(BUTTON_TOP)
-                .child(button)
-                .boxed()]),
-        );
+        let stage = Container::new()
+            .width(BOX_WIDTH)
+            .height(BOX_HEIGHT)
+            .child(
+                Stack::new().children([Positioned::new()
+                    .left(BUTTON_LEFT)
+                    .top(BUTTON_TOP)
+                    .child(button)
+                    .boxed()]),
+            );
         let fire = {
             let fuel = Rc::clone(&this.fuel);
             let ticker = this.ticker.clone();

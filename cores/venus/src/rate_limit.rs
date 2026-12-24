@@ -70,10 +70,7 @@ impl Debouncer {
     /// or no runtime is installed. The action is not run and the previously
     /// pending one, if any, is left alone.
     pub fn call(&self, action: impl FnOnce() + 'static) -> Result<(), TimeoutError> {
-        let scheduler = self
-            .scheduler
-            .as_deref()
-            .ok_or(TimeoutError::TimerUnavailable)?;
+        let scheduler = self.scheduler.as_deref().ok_or(TimeoutError::TimerUnavailable)?;
         // The new timer exists before the old one is cancelled, so a failure
         // loses nothing.
         let task = spawn_delayed_on(scheduler, ScopeId::ROOT, self.delay, action)?;
@@ -177,10 +174,7 @@ impl Throttler {
     pub fn call(&self, action: impl FnOnce() + 'static) -> Result<(), TimeoutError> {
         let now = Instant::now();
         let window = &self.window;
-        let since_last = window
-            .last_run
-            .get()
-            .map(|last| now.saturating_duration_since(last));
+        let since_last = window.last_run.get().map(|last| now.saturating_duration_since(last));
         let open = since_last.is_none_or(|elapsed| elapsed >= self.interval);
         let deferred_timer = window.timer.get();
 
@@ -192,14 +186,9 @@ impl Throttler {
             return Ok(());
         }
 
-        let scheduler = self
-            .scheduler
-            .as_deref()
-            .ok_or(TimeoutError::TimerUnavailable)?;
+        let scheduler = self.scheduler.as_deref().ok_or(TimeoutError::TimerUnavailable)?;
         if !deferred_timer.is_some_and(|task| scheduler.is_running(task)) {
-            let remaining = since_last.map_or(Duration::ZERO, |elapsed| {
-                self.interval.saturating_sub(elapsed)
-            });
+            let remaining = since_last.map_or(Duration::ZERO, |elapsed| self.interval.saturating_sub(elapsed));
             let closing = Rc::clone(window);
             let task = spawn_delayed_on(scheduler, ScopeId::ROOT, remaining, move || {
                 closing.timer.set(None);
@@ -219,8 +208,7 @@ impl Throttler {
     /// Drops the deferred action, returning whether there was one. The current
     /// window stays closed until it runs out.
     pub fn cancel(&self) -> bool {
-        if let (Some(task), Some(scheduler)) = (self.window.timer.take(), self.scheduler.as_deref())
-        {
+        if let (Some(task), Some(scheduler)) = (self.window.timer.take(), self.scheduler.as_deref()) {
             scheduler.abort(task);
         }
         self.window.trailing.borrow_mut().take().is_some()
@@ -266,10 +254,7 @@ pub fn debouncer(delay: Duration) -> Debouncer {
 /// would have to be deferred reports [`TimeoutError::TimerUnavailable`].
 #[inline]
 pub fn throttler(interval: Duration) -> Throttler {
-    Throttler::new(
-        Venus::current().map(|venus| venus.scheduler().clone()),
-        interval,
-    )
+    Throttler::new(Venus::current().map(|venus| venus.scheduler().clone()), interval)
 }
 
 #[cfg(test)]

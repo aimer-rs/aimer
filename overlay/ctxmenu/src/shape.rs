@@ -100,14 +100,8 @@ mod tests {
 
     #[test]
     fn the_pill_hangs_above_its_anchor_and_the_list_below_it() {
-        assert_eq!(
-            ContextMenuShape::Pill.placement(8.0).side_value(),
-            FloatingSide::Top
-        );
-        assert_eq!(
-            ContextMenuShape::List.placement(0.0).side_value(),
-            FloatingSide::Bottom
-        );
+        assert_eq!(ContextMenuShape::Pill.placement(8.0).side_value(), FloatingSide::Top);
+        assert_eq!(ContextMenuShape::List.placement(0.0).side_value(), FloatingSide::Bottom);
     }
 
     #[test]

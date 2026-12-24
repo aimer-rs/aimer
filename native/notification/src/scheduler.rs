@@ -37,7 +37,10 @@ pub(crate) struct Scheduler {
 impl Scheduler {
     pub(crate) fn new(fire: impl Fn(Notification) + Send + 'static) -> io::Result<Self> {
         let shared = Arc::new(Shared {
-            state: Mutex::new(State { pending: Vec::new(), shutdown: false }),
+            state: Mutex::new(State {
+                pending: Vec::new(),
+                shutdown: false,
+            }),
             wake: Condvar::new(),
         });
         let worker = Arc::clone(&shared);
@@ -173,7 +176,10 @@ mod tests {
         scheduler.schedule(note(1, "old"), Duration::from_millis(100));
         scheduler.schedule(note(1, "new"), SOON);
         assert_eq!(rx.recv_timeout(PATIENCE).expect("fires").title, "new");
-        assert!(rx.recv_timeout(Duration::from_millis(300)).is_err(), "the old one is gone");
+        assert!(
+            rx.recv_timeout(Duration::from_millis(300)).is_err(),
+            "the old one is gone"
+        );
     }
 
     #[test]

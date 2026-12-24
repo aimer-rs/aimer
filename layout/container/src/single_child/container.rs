@@ -12,8 +12,8 @@ pub use aimer_style::*;
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::*;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, EventTreeRole,
-    LayoutCache, LayoutElement, RequiredChild, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, EventTreeRole, LayoutCache, LayoutElement,
+    RequiredChild, VisitorElement, Widget,
 };
 
 mod decoration;
@@ -267,9 +267,7 @@ impl<W: Widget, D: Decoration + 'static> Widget for Container<W, D> {
             padding: self.padding,
             margin: self.margin,
             box_decoration: self.box_decoration,
-            decoration_source: self
-                .decoration_source
-                .map(decoration::RetainedDecorationState::new),
+            decoration_source: self.decoration_source.map(decoration::RetainedDecorationState::new),
             cache: LayoutCache::scoped(),
             bounds: InteractionBounds::new(),
             paint_state: std::cell::Cell::new(ContainerPaintState::new(
@@ -384,6 +382,8 @@ struct LocalV2ContainerGeometry {
     /// the live path computes them.
     clip_radii: [f32; 4],
     clips_child: bool,
+    /// What the margins, the padding and the border take of both axes.
+    insets: (f32, f32),
 }
 
 impl<E: Element, D: Decoration> RawContainer<E, D> {
@@ -413,9 +413,7 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
     /// wherever the slot it was handed was roomier than its content. The
     /// measured size is cached per constraint, so this adds no layout work.
     #[inline]
-    fn fit_paint_box(
-        &self, ctx: &BuildContext, margin: (f32, f32, f32, f32), width: f32, height: f32,
-    ) -> (f32, f32) {
+    fn fit_paint_box(&self, ctx: &BuildContext, margin: (f32, f32, f32, f32), width: f32, height: f32) -> (f32, f32) {
         let hug_width = self.width == Dimension::Auto;
         let hug_height = self.height == Dimension::Auto;
         if !self.fits_content() || !(hug_width || hug_height) {
@@ -424,8 +422,16 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
         let (m_left, m_top, m_right, m_bottom) = margin;
         let computed = self.computed_size(ctx);
         (
-            if hug_width { (computed.width - m_left - m_right).max(0.0) } else { width },
-            if hug_height { (computed.height - m_top - m_bottom).max(0.0) } else { height },
+            if hug_width {
+                (computed.width - m_left - m_right).max(0.0)
+            } else {
+                width
+            },
+            if hug_height {
+                (computed.height - m_top - m_bottom).max(0.0)
+            } else {
+                height
+            },
         )
     }
 
@@ -436,8 +442,16 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
             return size;
         }
         ResolvedSize {
-            width: if size.width > 0.0 { size.width } else { FIT_FALLBACK_WIDTH },
-            height: if size.height > 0.0 { size.height } else { FIT_FALLBACK_HEIGHT },
+            width: if size.width > 0.0 {
+                size.width
+            } else {
+                FIT_FALLBACK_WIDTH
+            },
+            height: if size.height > 0.0 {
+                size.height
+            } else {
+                FIT_FALLBACK_HEIGHT
+            },
         }
     }
 
@@ -474,16 +488,12 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
         let (margin_left, margin_top, margin_right, margin_bottom) = self.margin(ctx);
         let width = match self.width {
             Dimension::Px(width) => width,
-            Dimension::Percent(percent) => {
-                parent_width * (percent / 100.0) - margin_left - margin_right
-            }
+            Dimension::Percent(percent) => parent_width * (percent / 100.0) - margin_left - margin_right,
             Dimension::Auto => parent_width - margin_left - margin_right,
         };
         let height = match self.height {
             Dimension::Px(height) => height,
-            Dimension::Percent(percent) => {
-                parent_height * (percent / 100.0) - margin_top - margin_bottom
-            }
+            Dimension::Percent(percent) => parent_height * (percent / 100.0) - margin_top - margin_bottom,
             Dimension::Auto => parent_height - margin_top - margin_bottom,
         };
         let (width, height) = self.fit_paint_box(
@@ -522,7 +532,7 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
         #[cfg(test)]
         GEOMETRY_PASSES.with(|passes| passes.set(passes.get() + 1));
         let size = self.local_v2_paint_size(ctx)?;
-        let (margin_left, margin_top, _, _) = self.margin(ctx);
+        let (margin_left, margin_top, margin_right, margin_bottom) = self.margin(ctx);
         let width = size.width;
         let height = size.height;
         let padding_left = self.padding.left.resolve_inset(width);
@@ -543,7 +553,9 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
             width: at_least_zero(clip_size.width - padding_left - padding_right),
             height: at_least_zero(clip_size.height - padding_top - padding_bottom),
         };
-        let clip = self.decoration().child_clip_radius(ResolvedSize { width, height }, ctx.device_scale);
+        let clip = self
+            .decoration()
+            .child_clip_radius(ResolvedSize { width, height }, ctx.device_scale);
         // Written out rather than `[f32; 4]::map`: a debug build compiles the
         // array `map` into a chain of non-inlined calls, and this runs for every
         // container on every geometry query.
@@ -564,6 +576,10 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
             content_size,
             clip_radii,
             clips_child: clip.is_some(),
+            insets: (
+                margin_left + margin_right + border_left + border_right + padding_left + padding_right,
+                margin_top + margin_bottom + border_top + border_bottom + padding_top + padding_bottom,
+            ),
         })
     }
 
@@ -576,9 +592,7 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
     #[inline]
     fn child_paint_background(&self, ctx: &BuildContext) -> Color {
         aimer_canvas::composite_background(
-            self.decoration()
-                .background_color()
-                .or(self.fallback_background()),
+            self.decoration().background_color().or(self.fallback_background()),
             ctx.paint_background(),
         )
     }
@@ -588,8 +602,8 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
         Some(self.local_v2_child_context_in(ctx, &geometry))
     }
 
-    /// The child's render bounds and clip, local to this container, from geometry
-    /// and a child context the caller already derived.
+    /// The child's render bounds and clip, local to this container, and the radii
+    /// of that clip, from geometry and a child context the caller already derived.
     fn placed_child_geometry(
         &self,
         child: &dyn Element,
@@ -598,29 +612,31 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
     ) -> (
         aimer_cupid::draw_cmd::Rect,
         Option<aimer_cupid::draw_cmd::Rect>,
+        [f32; 4],
     ) {
         let child_size = child.content_size(child_ctx);
         let position = child.pos().unwrap_or_default();
         let x = geometry.child_origin.x + position.x;
         let y = geometry.child_origin.y + position.y;
-        let bounds = aimer_cupid::draw_cmd::Rect::new(
-            x,
-            y,
-            child_size.width,
-            child_size.height,
-        );
+        let bounds = aimer_cupid::draw_cmd::Rect::new(x, y, child_size.width, child_size.height);
         let clip = aimer_cupid::draw_cmd::Rect::new(
             geometry.clip_origin.x - x,
             geometry.clip_origin.y - y,
             geometry.clip_size.width.min(LOCAL_V2_CONTAINER_EXTENT_LIMIT),
             geometry.clip_size.height.min(LOCAL_V2_CONTAINER_EXTENT_LIMIT),
         );
-        let clip = geometry.clips_child.then_some(clip);
-        let clip = match (clip, child.retained_clip(child_ctx)) {
-            (Some(clip), Some(child_clip)) => Some(intersect_retained_clip(clip, child_clip)),
-            (clip, child_clip) => clip.or(child_clip),
-        };
-        (bounds, clip)
+        let radii = logical_clip_radii(geometry);
+        match (geometry.clips_child.then_some(clip), child.retained_clip(child_ctx)) {
+            (Some(clip), Some(child_clip)) => {
+                let narrowed = intersect_retained_clip(clip, child_clip);
+                (
+                    bounds,
+                    Some(narrowed),
+                    aimer_decoration::narrowed_clip_radii(clip, narrowed, radii),
+                )
+            }
+            (clip, child_clip) => (bounds, clip.or(child_clip), radii),
+        }
     }
 
     /// The child's context from geometry the caller already derived.
@@ -631,17 +647,16 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
     ) -> BuildContext<'a> {
         let mut child_ctx = ctx.clone();
         child_ctx.set_paint_background(self.child_paint_background(ctx));
-        child_ctx.box_constraint.max_width = geometry.content_size.width;
-        child_ctx.box_constraint.max_height = geometry.content_size.height;
+        constrain_child(
+            &mut child_ctx,
+            geometry.insets,
+            (geometry.content_size.width, geometry.content_size.height),
+        );
         child_ctx.parent_size = geometry.content_size;
-        child_ctx.set_visible_rect(ctx.visible_rect().map(|(x, y, width, height)| {
-            (
-                x - geometry.child_origin.x,
-                y - geometry.child_origin.y,
-                width,
-                height,
-            )
-        }));
+        child_ctx
+            .set_visible_rect(ctx.visible_rect().map(|(x, y, width, height)| {
+                (x - geometry.child_origin.x, y - geometry.child_origin.y, width, height)
+            }));
         child_ctx
     }
 }
@@ -683,6 +698,30 @@ fn finite_nonnegative(value: f32) -> f32 {
     } else {
         0.0
     }
+}
+
+/// Gives the child at most `max`, and at least what the container was to have
+/// at least, less its own `insets`.
+///
+/// Left as it was, the least would be more than the most in every padded
+/// container whose parent sets its size, such as a stretched cell of a grid.
+#[inline]
+fn constrain_child(child_ctx: &mut BuildContext<'_>, insets: (f32, f32), max: (f32, f32)) {
+    let constraint = &mut child_ctx.box_constraint;
+    constraint.min_width = least(constraint.min_width, insets.0, max.0);
+    constraint.min_height = least(constraint.min_height, insets.1, max.1);
+    constraint.max_width = max.0;
+    constraint.max_height = max.1;
+}
+
+#[inline(always)]
+fn least(min: f32, inset: f32, max: f32) -> f32 {
+    // Most parents ask for nothing.
+    if min <= 0.0 {
+        return 0.0;
+    }
+    let min = at_least_zero(min - inset);
+    if min > max { max } else { min }
 }
 
 #[inline]
@@ -731,9 +770,7 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("Container")
     }
 
@@ -757,13 +794,8 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
         // relative to the node, so the decorated box sits that far inside it;
         // otherwise a shadowed panel is drawn up and to the left of where it was
         // laid out, under children that are in the right place.
-        let [outset_left, outset_top, _, _] =
-            self.paint_outsets(ctx).unwrap_or([0.0; 4]);
-        canvas.add_background_color(
-            self.decoration()
-                .background_color()
-                .or(self.fallback_background()),
-        );
+        let [outset_left, outset_top, _, _] = self.paint_outsets(ctx).unwrap_or([0.0; 4]);
+        canvas.add_background_color(self.decoration().background_color().or(self.fallback_background()));
         self.decoration().paint_with_background(
             &canvas,
             Vec2d {
@@ -833,11 +865,7 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
         Some(outsets)
     }
 
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, child: &dyn Element) -> Option<BuildContext<'a>> {
         if !std::ptr::eq(child, &self.child as &dyn Element) {
             return None;
         }
@@ -851,7 +879,11 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
         let Some(geometry) = self.local_v2_geometry(ctx) else {
             return [0.0; 4];
         };
-        logical_clip_radii(&geometry)
+        if !geometry.clips_child {
+            return logical_clip_radii(&geometry);
+        }
+        let child_ctx = self.local_v2_child_context_in(ctx, &geometry);
+        self.placed_child_geometry(child, &geometry, &child_ctx).2
     }
 
     fn child_placement_at<'a>(
@@ -868,11 +900,11 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
         // context comes first because measuring the child below reads it.
         let geometry = self.local_v2_geometry(ctx)?;
         let context = self.local_v2_child_context_in(ctx, &geometry);
-        let placed = self.placed_child_geometry(child, &geometry, &context);
+        let (bounds, clip, clip_radius) = self.placed_child_geometry(child, &geometry, &context);
         Some(aimer_widget::ChildPlacement {
             context,
-            geometry: Some(placed),
-            clip_radius: logical_clip_radii(&geometry),
+            geometry: Some((bounds, clip)),
+            clip_radius,
         })
     }
 
@@ -880,16 +912,14 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
         &self,
         ctx: &BuildContext,
         child: &dyn Element,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         if !std::ptr::eq(child, &self.child as &dyn Element) {
             return None;
         }
         let geometry = self.local_v2_geometry(ctx)?;
         let child_ctx = self.local_v2_child_context_in(ctx, &geometry);
-        Some(self.placed_child_geometry(child, &geometry, &child_ctx))
+        let (bounds, clip, _) = self.placed_child_geometry(child, &geometry, &child_ctx);
+        Some((bounds, clip))
     }
 
     #[inline]
@@ -898,17 +928,13 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
         let (m_left, m_top, m_right, m_bottom) = self.margin(ctx);
         let box_width = match self.width {
             Dimension::Px(width) => width,
-            Dimension::Percent(percent) => {
-                constraint.max_width * (percent / 100.0) - (m_left + m_right)
-            }
+            Dimension::Percent(percent) => constraint.max_width * (percent / 100.0) - (m_left + m_right),
             Dimension::Auto => constraint.max_width - m_left - m_right,
         }
         .max(0.0);
         let box_height = match self.height {
             Dimension::Px(height) => height,
-            Dimension::Percent(percent) => {
-                constraint.max_height * (percent / 100.0) - (m_top + m_bottom)
-            }
+            Dimension::Percent(percent) => constraint.max_height * (percent / 100.0) - (m_top + m_bottom),
             Dimension::Auto => constraint.max_height - m_top - m_bottom,
         }
         .max(0.0);
@@ -918,50 +944,39 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
         let draw_width = (computed.width - m_left - m_right).max(0.0);
         let draw_height = (computed.height - m_top - m_bottom).max(0.0);
         if ctx.device_scale.is_finite() && ctx.device_scale > 0.0 {
-            self.bounds.measure_offset(
-                &ctx.canvas,
-                (m_left, m_top),
-                draw_width,
-                draw_height,
-            );
+            self.bounds
+                .measure_offset(&ctx.canvas, (m_left, m_top), draw_width, draw_height);
         }
 
         let padding_left = self.padding.left.resolve_inset(box_width);
         let padding_top = self.padding.top.resolve_inset(box_height);
         let [border_left, border_top, border_right, border_bottom] =
             self.decoration_insets(box_width, box_height, ctx.device_scale);
-        let content_width = (box_width
-            - padding_left
-            - border_left
-            - self.padding.right.resolve_inset(box_width)
-            - border_right)
-            .max(0.0);
-        let content_height = (box_height
-            - padding_top
-            - border_top
-            - self.padding.bottom.resolve_inset(box_height)
-            - border_bottom)
-            .max(0.0);
+        let inset_width = padding_left + border_left + self.padding.right.resolve_inset(box_width) + border_right;
+        let inset_height = padding_top + border_top + self.padding.bottom.resolve_inset(box_height) + border_bottom;
+        let content_width = (box_width - inset_width).max(0.0);
+        let content_height = (box_height - inset_height).max(0.0);
         let inset_x = m_left + padding_left + border_left;
         let inset_y = m_top + padding_top + border_top;
 
         let mut child_ctx = ctx.clone();
         child_ctx.set_paint_background(self.child_paint_background(ctx));
-        child_ctx.box_constraint.max_width = content_width;
-        child_ctx.box_constraint.max_height = content_height;
+        constrain_child(
+            &mut child_ctx,
+            (m_left + m_right + inset_width, m_top + m_bottom + inset_height),
+            (content_width, content_height),
+        );
         child_ctx.parent_size = ResolvedSize {
             width: content_width,
             height: content_height,
         };
-        child_ctx.set_visible_rect(ctx
-            .visible_rect()
-            .map(|(x, y, width, height)| (x - inset_x, y - inset_y, width, height)));
+        child_ctx.set_visible_rect(
+            ctx.visible_rect()
+                .map(|(x, y, width, height)| (x - inset_x, y - inset_y, width, height)),
+        );
 
         ctx.canvas.save();
-        ctx.canvas.translate(Vec2d {
-            x: inset_x,
-            y: inset_y,
-        });
+        ctx.canvas.translate(Vec2d { x: inset_x, y: inset_y });
         self.child.forward_paint_geometry(&child_ctx);
         ctx.canvas.restore();
     }
@@ -971,7 +986,6 @@ impl<T: Element, D: Decoration> VisitorElement for RawContainer<T, D> {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(&self.child);
     }
-
 
     /// The opaque container has one child in both structural views.
     #[inline]

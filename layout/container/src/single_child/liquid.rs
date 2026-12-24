@@ -1,20 +1,20 @@
 use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
-use std::hash::Hash;
 use std::cell::Cell;
+use std::hash::Hash;
 
 use aimer_decoration::{AnyDecor, BorderRadius, Decoration};
 use aimer_widget::base::{BuildContext, Color, ResolvedSize, Size, Vec2d};
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable,
-    RequiredChild, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable, RequiredChild, VisitorElement,
+    Widget,
 };
 
 use aimer_canvas::MaterialKind;
 
 use super::glass::{
-    GlassMaterial, MaterialMotionPolicy, build_material_request, decoration_needs_recording,
-    logical_size, paint_decoration, resolved_radii, surface_outsets, v2_color,
+    GlassMaterial, MaterialMotionPolicy, build_material_request, decoration_needs_recording, logical_size,
+    paint_decoration, resolved_radii, surface_outsets, v2_color,
 };
 
 /// Bounded values for a [`Liquid`] water-droplet surface.
@@ -256,12 +256,7 @@ impl LiquidMaterial {
     /// Injects deterministic animation time for a frame or a test.
     #[inline]
     pub fn animation_time(mut self, time: f32) -> Self {
-        self.animation_time = normalize(
-            time,
-            0.0,
-            -Self::MAX_ANIMATION_TIME,
-            Self::MAX_ANIMATION_TIME,
-        );
+        self.animation_time = normalize(time, 0.0, -Self::MAX_ANIMATION_TIME, Self::MAX_ANIMATION_TIME);
         self
     }
 
@@ -436,21 +431,10 @@ impl LiquidMaterial {
 
     pub(crate) fn normalized(mut self) -> Self {
         self.base = self.base.normalized();
-        self.distortion_strength = normalize(
-            self.distortion_strength,
-            0.12,
-            0.0,
-            Self::MAX_DISTORTION_STRENGTH,
-        );
+        self.distortion_strength = normalize(self.distortion_strength, 0.12, 0.0, Self::MAX_DISTORTION_STRENGTH);
         self.edge_lighting = normalize(self.edge_lighting, 0.6, 0.0, Self::MAX_EDGE_LIGHTING);
-        self.specular_highlight = normalize(
-            self.specular_highlight,
-            0.55,
-            0.0,
-            Self::MAX_SPECULAR_HIGHLIGHT,
-        );
-        self.animation_speed =
-            normalize(self.animation_speed, 0.35, 0.0, Self::MAX_ANIMATION_SPEED);
+        self.specular_highlight = normalize(self.specular_highlight, 0.55, 0.0, Self::MAX_SPECULAR_HIGHLIGHT);
+        self.animation_speed = normalize(self.animation_speed, 0.35, 0.0, Self::MAX_ANIMATION_SPEED);
         self.animation_time = normalize(
             self.animation_time,
             0.0,
@@ -462,12 +446,7 @@ impl LiquidMaterial {
         self.blob_seed = normalize(self.blob_seed, 0.5, 0.0, Self::MAX_BLOB_SEED);
         self.magnification = normalize(self.magnification, 0.45, 0.0, Self::MAX_MAGNIFICATION);
         self.tip_pull = normalize(self.tip_pull, 0.0, 0.0, Self::MAX_TIP_PULL);
-        self.chromatic_aberration = normalize(
-            self.chromatic_aberration,
-            0.3,
-            0.0,
-            Self::MAX_CHROMATIC_ABERRATION,
-        );
+        self.chromatic_aberration = normalize(self.chromatic_aberration, 0.3, 0.0, Self::MAX_CHROMATIC_ABERRATION);
         self.bevel_radius = normalize(self.bevel_radius, 28.0, 0.0, Self::MAX_BEVEL_RADIUS);
         self
     }
@@ -864,7 +843,8 @@ impl Drawable for RawLiquid {
             ));
         }
         canvas.finish();
-        self.recorded.set(self.decoration.as_ref().map(|decoration| decoration.revision()));
+        self.recorded
+            .set(self.decoration.as_ref().map(|decoration| decoration.revision()));
     }
 
     #[inline]
@@ -882,8 +862,7 @@ impl Drawable for RawLiquid {
     }
 }
 
-impl EventElement for RawLiquid {
-}
+impl EventElement for RawLiquid {}
 
 impl LayoutElement for RawLiquid {
     fn size(&self) -> Option<Size> {
@@ -928,7 +907,6 @@ impl VisitorElement for RawLiquid {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     #[inline]
     fn structural_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
@@ -996,17 +974,11 @@ mod tests {
         assert_eq!(material.interaction_value(), 0.0);
         assert_eq!(material.blob_amount_value(), 0.0);
         assert_eq!(material.blob_seed_value(), 0.0);
-        assert_eq!(
-            material.magnification_value(),
-            LiquidMaterial::MAX_MAGNIFICATION
-        );
+        assert_eq!(material.magnification_value(), LiquidMaterial::MAX_MAGNIFICATION);
         assert_eq!(material.tip_pull_value(), 0.0);
         assert_eq!(material.chromatic_aberration_value(), 0.3);
         assert_eq!(material.bevel_radius_value(), 0.0);
-        assert_eq!(
-            material.glass_material().quality_value(),
-            GlassMaterial::MAX_QUALITY
-        );
+        assert_eq!(material.glass_material().quality_value(), GlassMaterial::MAX_QUALITY);
     }
 
     #[test]

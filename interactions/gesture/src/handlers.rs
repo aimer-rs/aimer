@@ -9,12 +9,12 @@
 
 use aimer_events::pointer::PointerButton;
 
-use aimer_utils::callback::{CallbackExecutor, VoidCallback};
 use crate::{
-    DragCallback, DragUpdateCallback, DragUpdateData, GestureEvent, GestureMask, GestureOutput,
-    GestureStreamCallback, PanCallback, PanData, ScaleCallback, ScaleData, ScrollCallback,
-    ScrollData, SmartZoomCallback, SmartZoomData, SwipeCallback,
+    DragCallback, DragUpdateCallback, DragUpdateData, GestureEvent, GestureMask, GestureOutput, GestureStreamCallback,
+    PanCallback, PanData, ScaleCallback, ScaleData, ScrollCallback, ScrollData, SmartZoomCallback, SmartZoomData,
+    SwipeCallback,
 };
+use aimer_utils::callback::{CallbackExecutor, VoidCallback};
 
 /// Every handler a [`super::gesture_detector::GestureDetector`] may have, plus
 /// the [`GestureMask`] describing which of them are actually set.
@@ -129,12 +129,8 @@ impl GestureHandlers {
                 PointerButton::Secondary => Self::call(&self.on_right_tap, ()),
                 _ => {}
             },
-            GestureEvent::DoubleTap { pointer } if pointer.is_primary() => {
-                Self::call(&self.on_double_press, ())
-            }
-            GestureEvent::LongPress { pointer } if pointer.is_primary() => {
-                Self::call(&self.on_long_press, ())
-            }
+            GestureEvent::DoubleTap { pointer } if pointer.is_primary() => Self::call(&self.on_double_press, ()),
+            GestureEvent::LongPress { pointer } if pointer.is_primary() => Self::call(&self.on_long_press, ()),
             GestureEvent::DragStart { pointer } => Self::call(&self.on_drag_start, pointer),
             GestureEvent::DragUpdate {
                 pointer,
@@ -150,9 +146,7 @@ impl GestureHandlers {
             ),
             GestureEvent::DragEnd { .. } => Self::call(&self.on_drag_end, ()),
             GestureEvent::Swipe { direction, .. } => Self::call(&self.on_swipe, direction),
-            GestureEvent::Scroll { delta_x, delta_y } => {
-                Self::call(&self.on_scroll, ScrollData { delta_x, delta_y })
-            }
+            GestureEvent::Scroll { delta_x, delta_y } => Self::call(&self.on_scroll, ScrollData { delta_x, delta_y }),
             GestureEvent::ScaleUpdate {
                 focal_x,
                 focal_y,
@@ -175,23 +169,10 @@ impl GestureHandlers {
                     focal_delta_y,
                 },
             ),
-            GestureEvent::PanUpdate {
-                x,
-                y,
-                delta_x,
-                delta_y,
-            } => Self::call(
-                &self.on_pan,
-                PanData {
-                    x,
-                    y,
-                    delta_x,
-                    delta_y,
-                },
-            ),
-            GestureEvent::SmartZoom { x, y } => {
-                Self::call(&self.on_smart_zoom, SmartZoomData { x, y })
+            GestureEvent::PanUpdate { x, y, delta_x, delta_y } => {
+                Self::call(&self.on_pan, PanData { x, y, delta_x, delta_y })
             }
+            GestureEvent::SmartZoom { x, y } => Self::call(&self.on_smart_zoom, SmartZoomData { x, y }),
             // The press and long-press lifecycles, drag cancellation, and the
             // pinch and pan boundaries have no sugar setter of their own: they are read
             // through `on_gesture`, which has already been called above.
@@ -488,11 +469,7 @@ mod tests {
         let mut handlers = GestureHandlers::new();
         handlers.set_on_gesture(|_: GestureEvent| {});
 
-        for gesture in [
-            GestureMask::SCALE,
-            GestureMask::PAN,
-            GestureMask::SMART_ZOOM,
-        ] {
+        for gesture in [GestureMask::SCALE, GestureMask::PAN, GestureMask::SMART_ZOOM] {
             assert!(handlers.mask().contains(gesture));
             assert!(!handlers.claims(gesture));
         }

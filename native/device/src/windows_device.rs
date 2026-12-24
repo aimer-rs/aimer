@@ -11,15 +11,11 @@ use std::ptr;
 use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
 use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
 use windows_sys::Win32::System::SystemInformation::{
-    ComputerNamePhysicalDnsHostname, GetComputerNameExW, GlobalMemoryStatusEx, MEMORYSTATUSEX,
-    OSVERSIONINFOW,
+    ComputerNamePhysicalDnsHostname, GetComputerNameExW, GlobalMemoryStatusEx, MEMORYSTATUSEX, OSVERSIONINFOW,
 };
 
 use crate::virtualization::is_virtual_machine;
-use crate::{
-    DeviceInfo, DeviceInfoError, DeviceKind, OsVersion, Platform, PlatformDetails, Queried,
-    WindowsDetails,
-};
+use crate::{DeviceInfo, DeviceInfoError, DeviceKind, OsVersion, Platform, PlatformDetails, Queried, WindowsDetails};
 
 const BIOS_KEY: &str = r"HARDWARE\DESCRIPTION\System\BIOS";
 const VERSION_KEY: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
@@ -59,10 +55,7 @@ pub(super) fn query() -> Result<Queried, DeviceInfoError> {
             memory_bytes: physical_memory(),
         }),
     };
-    Ok(Queried {
-        info,
-        complete: true,
-    })
+    Ok(Queried { info, complete: true })
 }
 
 fn wide(text: &str) -> Vec<u16> {

@@ -8,11 +8,7 @@ use objc2_metal::MTLPixelFormat;
 
 const FORMAT: MTLPixelFormat = MTLPixelFormat::RGBA8Unorm;
 
-fn target(
-    backend: &MetalBackend,
-    width: u32,
-    height: u32,
-) -> <MetalBackend as GpuBackend>::Texture {
+fn target(backend: &MetalBackend, width: u32, height: u32) -> <MetalBackend as GpuBackend>::Texture {
     backend.create_texture(&TextureDescriptor {
         label: None,
         size: (width, height, 1),
@@ -74,12 +70,7 @@ fn resizing_full_repaints_does_not_allocate_cpu_clear_images() {
         renderer.render_packet(
             &backend,
             &view,
-            &packet(
-                width,
-                height,
-                DrawList::new(),
-                DamageSet::full(width, height),
-            ),
+            &packet(width, height, DrawList::new(), DamageSet::full(width, height)),
             false,
         );
         assert!(
@@ -110,15 +101,9 @@ fn gpu_full_clear_and_partial_clear_preserve_their_pixel_contract() {
         [0.0; 4],
         Color::transparent(),
     );
-    renderer.render_packet(
-        &backend,
-        &view,
-        &packet(64, 64, draw, DamageSet::full(64, 64)),
-        false,
-    );
+    renderer.render_packet(&backend, &view, &packet(64, 64, draw, DamageSet::full(64, 64)), false);
     let initial = pixels(&backend, &texture);
-    let pixel =
-        |bytes: &[u8], x: usize, y: usize| bytes[(y * 64 + x) * 4..(y * 64 + x + 1) * 4].to_vec();
+    let pixel = |bytes: &[u8], x: usize, y: usize| bytes[(y * 64 + x) * 4..(y * 64 + x + 1) * 4].to_vec();
     assert_eq!(pixel(&initial, 8, 8), [255, 0, 0, 255]);
     assert_eq!(pixel(&initial, 48, 48), [0, 0, 255, 255]);
     assert_eq!(pixel(&initial, 32, 32), [0; 4]);
@@ -134,12 +119,7 @@ fn gpu_full_clear_and_partial_clear_preserve_their_pixel_contract() {
 
     let mut damage = DamageSet::new(64, 64);
     damage.add(DamageRect::new(0, 0, 16, 16));
-    renderer.render_packet(
-        &backend,
-        &view,
-        &packet(64, 64, DrawList::new(), damage),
-        false,
-    );
+    renderer.render_packet(&backend, &view, &packet(64, 64, DrawList::new(), damage), false);
     let partial = pixels(&backend, &texture);
     assert_eq!(pixel(&partial, 8, 8), [0; 4]);
     assert_eq!(pixel(&partial, 48, 48), [0, 0, 255, 255]);

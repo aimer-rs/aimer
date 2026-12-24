@@ -6,8 +6,7 @@
 
 use super::glyph_rasterizer::{GlyphRasterizer, RasterizedGlyph};
 use super::text_layout::{
-    FontMetrics, ShapedText, TextLayoutOptions, layout_paragraph_with_shaper, layout_shaped_text,
-    shape_text_styled,
+    FontMetrics, ShapedText, TextLayoutOptions, layout_paragraph_with_shaper, layout_shaped_text, shape_text_styled,
 };
 use crate::font::{FontFamily, FontRegistration, FontRegistry, FontStyle, FontWeight};
 
@@ -38,9 +37,9 @@ fn milli(value: f32) -> i32 {
 fn bitmap_fingerprint(bitmap: &[u8]) -> u64 {
     const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
     const PRIME: u64 = 0x0000_0100_0000_01b3;
-    bitmap.iter().fold(OFFSET, |hash, byte| {
-        (hash ^ u64::from(*byte)).wrapping_mul(PRIME)
-    })
+    bitmap
+        .iter()
+        .fold(OFFSET, |hash, byte| (hash ^ u64::from(*byte)).wrapping_mul(PRIME))
 }
 
 fn glyph_snapshot(glyph: &RasterizedGlyph) -> (u32, u32, i32, i32, i32, u64) {
@@ -232,12 +231,7 @@ fn phase0_golden_snapshot() {
     assert_eq!(
         rtl.glyphs
             .iter()
-            .map(|glyph| (
-                glyph.glyph_id,
-                milli(glyph.x),
-                milli(glyph.y),
-                milli(glyph.advance)
-            ))
+            .map(|glyph| (glyph.glyph_id, milli(glyph.x), milli(glyph.y), milli(glyph.advance)))
             .collect::<Vec<_>>(),
         vec![
             (2_176, 3_250, 1_500, 11_440),
@@ -249,11 +243,7 @@ fn phase0_golden_snapshot() {
     assert_eq!(
         rtl.lines
             .iter()
-            .map(|line| (
-                line.text_range.clone(),
-                milli(line.baseline),
-                milli(line.width)
-            ))
+            .map(|line| (line.text_range.clone(), milli(line.baseline), milli(line.width)))
             .collect::<Vec<_>>(),
         vec![(0..8, 1_500, 37_616)]
     );
@@ -269,11 +259,7 @@ fn phase0_golden_snapshot() {
         clipped
             .lines
             .iter()
-            .map(|line| (
-                line.text_range.clone(),
-                line.glyph_range.clone(),
-                milli(line.baseline)
-            ))
+            .map(|line| (line.text_range.clone(), line.glyph_range.clone(), milli(line.baseline)))
             .collect::<Vec<_>>(),
         vec![(0..2, 0..2, 0), (3..7, 2..2, 18_000)]
     );
@@ -291,10 +277,7 @@ fn phase0_golden_snapshot() {
     assert_eq!(mixed_layout.len(), 3);
     assert_eq!(rtl.lines.len(), 1);
     assert_eq!(clipped.lines.len(), 2);
-    assert_eq!(
-        clipped.lines[1].glyph_range.start,
-        clipped.lines[1].glyph_range.end
-    );
+    assert_eq!(clipped.lines[1].glyph_range.start, clipped.lines[1].glyph_range.end);
     assert!(latin_layout.iter().all(|glyph| glyph.y.is_finite()));
     assert!(mixed_layout.iter().all(|glyph| glyph.y.is_finite()));
 }

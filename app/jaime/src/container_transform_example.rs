@@ -16,11 +16,13 @@
 use std::rc::Rc;
 use std::time::Duration;
 
-use aimer::text::Text;
-use aimer::animation::{curves, SharedElement};
+use aimer::animation::{SharedElement, curves};
 use aimer::input::button::Button;
-use aimer::router::{ContainerTransform, ContainerTransition, Navigator, NavigatorController, Router};
+use aimer::router::{
+    ContainerTransform, ContainerTransition, Navigator, NavigatorController, Router,
+};
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 use crate::theme;
@@ -64,7 +66,12 @@ fn row_tag(route: &RowRoute) -> Option<Key> {
 
 fn label(text: String, size: u32, color: Color) -> AnyWidget {
     Text::new(text)
-        .text_style(TextStyle::new().font_size(size).font_weight(FontWeight::Bold).color(color))
+        .text_style(
+            TextStyle::new()
+                .font_size(size)
+                .font_weight(FontWeight::Bold)
+                .color(color),
+        )
         .boxed()
 }
 
@@ -74,40 +81,54 @@ fn label(text: String, size: u32, color: Color) -> AnyWidget {
 /// lead the motion with that: scaled up first, then dissolved into the page.
 fn tile(id: u32, tag: Key, on_press: impl Fn() + 'static, white: Color) -> AnyWidget {
     let on_press = Rc::new(on_press);
-    SharedElement::new().tag(tag).child_with(move || {
-        let on_press = Rc::clone(&on_press);
-        Button::new()
-            .on_press(move || on_press())
-            .decoration(BoxDecoration::new().background_color(album_color(id)).border_radius(12))
-            .child(
-                Container::new()
-                    .width(Dimension::Px(TILE))
-                    .height(Dimension::Px(TILE))
-                    .padding(LayoutSpacing::all(12))
-                    .child(label(format!("Album {id}"), 18, white)),
-            )
-    }).boxed()
+    SharedElement::new()
+        .tag(tag)
+        .child_with(move || {
+            let on_press = Rc::clone(&on_press);
+            Button::new()
+                .on_press(move || on_press())
+                .decoration(
+                    BoxDecoration::new()
+                        .background_color(album_color(id))
+                        .border_radius(12),
+                )
+                .child(
+                    Container::new()
+                        .width(Dimension::Px(TILE))
+                        .height(Dimension::Px(TILE))
+                        .padding(LayoutSpacing::all(12))
+                        .child(label(format!("Album {id}"), 18, white)),
+                )
+        })
+        .boxed()
 }
 
 /// One row of the feed: as wide as the page, so the page is revealed from it.
 fn feed_row(id: u32, on_press: impl Fn() + 'static, white: Color) -> AnyWidget {
     let on_press = Rc::new(on_press);
     let tag = row_tag(&RowRoute::Row(id)).expect("rows have tags");
-    SharedElement::new().tag(tag).child_with(move || {
-        let on_press = Rc::clone(&on_press);
-        Button::new()
-            .on_press(move || on_press())
-            .decoration(BoxDecoration::new().background_color(album_color(id)).border_radius(12))
-            // A button is as big as its child, so the row asks for the whole
-            // width of its slot here.
-            .child(
-                Container::new()
-                    .width(Dimension::Percent(100.0))
-                    .height(Dimension::Px(ROW_HEIGHT))
-                    .padding(LayoutSpacing::all(12))
-                    .child(label(format!("Row {id}"), 18, white)),
-            )
-    }).boxed()
+    SharedElement::new()
+        .tag(tag)
+        .child_with(move || {
+            let on_press = Rc::clone(&on_press);
+            Button::new()
+                .on_press(move || on_press())
+                .decoration(
+                    BoxDecoration::new()
+                        .background_color(album_color(id))
+                        .border_radius(12),
+                )
+                // A button is as big as its child, so the row asks for the whole
+                // width of its slot here.
+                .child(
+                    Container::new()
+                        .width(Dimension::Percent(100.0))
+                        .height(Dimension::Px(ROW_HEIGHT))
+                        .padding(LayoutSpacing::all(12))
+                        .child(label(format!("Row {id}"), 18, white)),
+                )
+        })
+        .boxed()
 }
 
 fn grid(tile_for: impl Fn(u32) -> AnyWidget) -> impl Widget {
@@ -119,7 +140,11 @@ fn grid(tile_for: impl Fn(u32) -> AnyWidget) -> impl Widget {
     };
     Container::new()
         .padding(LayoutSpacing::all(8))
-        .child(Column::new().gaps(LayoutSpacing::new().bottom(12)).children([row(0), row(2)]))
+        .child(
+            Column::new()
+                .gaps(LayoutSpacing::new().bottom(12))
+                .children([row(0), row(2)]),
+        )
 }
 
 /// The page an album opens: full size, so it can grow from the tile to fill
@@ -134,15 +159,29 @@ fn album_page(id: u32, close: impl Fn() + 'static, white: Color) -> AnyWidget {
                 .children([
                     label(format!("Album {id}"), 28, white),
                     Text::new("Back shrinks this page into the tile it grew from.")
-                        .text_style(TextStyle::new().font_size(15).color(white))
+                        .text_style(
+                            TextStyle::new()
+                                .font_size(15)
+                                .color(white),
+                        )
                         .boxed(),
                     Button::new()
                         .on_press(close)
-                        .decoration(BoxDecoration::new().background_color(white.with_alpha(0.2)).border_radius(8))
+                        .decoration(
+                            BoxDecoration::new()
+                                .background_color(white.with_alpha(0.2))
+                                .border_radius(8),
+                        )
                         .child(
                             Container::new()
                                 .padding(LayoutSpacing::all(10))
-                                .child(Text::new("Back").text_style(TextStyle::new().font_size(15).color(white))),
+                                .child(
+                                    Text::new("Back").text_style(
+                                        TextStyle::new()
+                                            .font_size(15)
+                                            .color(white),
+                                    ),
+                                ),
                         )
                         .boxed(),
                 ]),
@@ -150,13 +189,22 @@ fn album_page(id: u32, close: impl Fn() + 'static, white: Color) -> AnyWidget {
         .boxed()
 }
 
-fn preview(title: &'static str, note: &'static str, body: impl Widget + 'static, theme: ThemeData) -> AnyWidget {
+fn preview(
+    title: &'static str,
+    note: &'static str,
+    body: impl Widget + 'static,
+    theme: ThemeData,
+) -> AnyWidget {
     Column::new()
         .gaps(LayoutSpacing::new().bottom(8))
         .children([
             label(title.to_owned(), 18, theme.on_background_color),
             Text::new(note)
-                .text_style(TextStyle::new().font_size(14).color(theme::muted_text(&theme)))
+                .text_style(
+                    TextStyle::new()
+                        .font_size(14)
+                        .color(theme::muted_text(&theme)),
+                )
                 .boxed(),
             SizedBox::new()
                 .width(PREVIEW_WIDTH as u32)
@@ -209,7 +257,11 @@ impl StatelessWidget for ContainerTransformExample {
                 Column::new()
                     .gaps(LayoutSpacing::new().bottom(20))
                     .children([
-                        label("Container transform".to_owned(), 26, theme.on_background_color),
+                        label(
+                            "Container transform".to_owned(),
+                            26,
+                            theme.on_background_color,
+                        ),
                         Row::new()
                             .gaps(LayoutSpacing::new().right(28))
                             .children([
@@ -256,7 +308,10 @@ impl State<StandalonePreview> for StandaloneState {
     }
 
     fn create(widget: StandalonePreview) -> Self {
-        StandaloneState { selected: None, updater: StateUpdater::empty() }
+        StandaloneState {
+            selected: None,
+            updater: StateUpdater::empty(),
+        }
     }
 
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
@@ -272,8 +327,13 @@ impl State<StandalonePreview> for StandaloneState {
             .curve(curves::LINEAR)
             .anchor_curve(curves::EASE_OUT)
             .page_curve(curves::EASE_IN_OUT)
-            .page(this.selected.map(|id| (standalone_tag(id), album_page(id, close, white))))
-            .child(grid(move |id| tile(id, standalone_tag(id), open(id), white)))
+            .page(
+                this.selected
+                    .map(|id| (standalone_tag(id), album_page(id, close, white))),
+            )
+            .child(grid(move |id| {
+                tile(id, standalone_tag(id), open(id), white)
+            }))
     }
 }
 
@@ -324,9 +384,11 @@ impl StatelessWidget for RoutedFeed {
             .child(
                 Column::new()
                     .gaps(LayoutSpacing::new().bottom(12))
-                    .children([0u32, 1, 2, 3].map(|id| {
-                        feed_row(id, move || navigator.push(RowRoute::Row(id)), white)
-                    })),
+                    .children(
+                        [0u32, 1, 2, 3].map(|id| {
+                            feed_row(id, move || navigator.push(RowRoute::Row(id)), white)
+                        }),
+                    ),
             )
     }
 }
@@ -354,7 +416,12 @@ impl StatelessWidget for RoutedGrid {
         let white = theme.on_primary_color;
         grid(move |id| {
             let route = AlbumRoute::Album(id);
-            tile(id, routed_tag(&route).expect("albums have tags"), move || navigator.push(route), white)
+            tile(
+                id,
+                routed_tag(&route).expect("albums have tags"),
+                move || navigator.push(route),
+                white,
+            )
         })
     }
 }
@@ -414,7 +481,10 @@ mod tests {
     fn app() -> aimer::quiver::HeadlessAimerApp<impl Widget + 'static> {
         let mut app = AimerApp::start_headless_with(
             theme::provide(container_transform_example()),
-            HeadlessOptions { size: PhysicalSize::new(WINDOW.0, WINDOW.1), scale_factor: 1.0 },
+            HeadlessOptions {
+                size: PhysicalSize::new(WINDOW.0, WINDOW.1),
+                scale_factor: 1.0,
+            },
         );
         app.pump_frames(6);
         app
@@ -423,35 +493,89 @@ mod tests {
     /// Every element paints through the retained path and the render tree syncs:
     /// the same rule the showcase holds every page to, here for a frame taken
     /// while the copy of the item is on screen.
-    fn assert_retained_paint(app: &aimer::quiver::HeadlessAimerApp<impl Widget + 'static>, when: &str) {
-        let census = app.paint_source_census().expect("a mounted page has a root");
-        assert!(census.declined_paint.is_empty(), "{when}: declined {:?}", census.declined_paint.iter().map(|e| e.debug_name).collect::<Vec<_>>());
-        assert!(census.drawn_unmapped.is_empty(), "{when}: unmapped {:?}", census.drawn_unmapped.iter().map(|e| e.debug_name).collect::<Vec<_>>());
-        assert!(census.invalid_bounds.is_empty(), "{when}: invalid bounds {:?}", census.invalid_bounds.iter().map(|e| e.debug_name).collect::<Vec<_>>());
-        assert!(census.sync_error.is_none(), "{when}: {:?}", census.sync_error);
+    fn assert_retained_paint(
+        app: &aimer::quiver::HeadlessAimerApp<impl Widget + 'static>,
+        when: &str,
+    ) {
+        let census = app
+            .paint_source_census()
+            .expect("a mounted page has a root");
+        assert!(
+            census
+                .declined_paint
+                .is_empty(),
+            "{when}: declined {:?}",
+            census
+                .declined_paint
+                .iter()
+                .map(|e| e.debug_name)
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            census
+                .drawn_unmapped
+                .is_empty(),
+            "{when}: unmapped {:?}",
+            census
+                .drawn_unmapped
+                .iter()
+                .map(|e| e.debug_name)
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            census
+                .invalid_bounds
+                .is_empty(),
+            "{when}: invalid bounds {:?}",
+            census
+                .invalid_bounds
+                .iter()
+                .map(|e| e.debug_name)
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            census
+                .sync_error
+                .is_none(),
+            "{when}: {:?}",
+            census.sync_error
+        );
     }
 
     fn center(bounds: ElementBounds) -> (f32, f32) {
-        (bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0)
+        (
+            bounds.x + bounds.width / 2.0,
+            bounds.y + bounds.height / 2.0,
+        )
     }
 
     fn near(actual: f32, expected: f32, what: &str) {
-        assert!((actual - expected).abs() < 1.5, "{what}: {actual} != {expected}");
+        assert!(
+            (actual - expected).abs() < 1.5,
+            "{what}: {actual} != {expected}"
+        );
     }
 
     #[test]
     fn tiles_are_registered_where_they_are_laid_out() {
         let _app = app();
 
-        for tag in [standalone_tag as fn(u32) -> Key, |id| routed_tag(&AlbumRoute::Album(id)).unwrap()] {
+        for tag in [standalone_tag as fn(u32) -> Key, |id| {
+            routed_tag(&AlbumRoute::Album(id)).unwrap()
+        }] {
             let [a, b, c, d] = [0, 1, 2, 3].map(|id| {
-                shared_element_bounds(&tag(id)).unwrap_or_else(|| panic!("tile {id} is not registered"))
+                shared_element_bounds(&tag(id))
+                    .unwrap_or_else(|| panic!("tile {id} is not registered"))
             });
             for tile in [a, b, c, d] {
                 near(tile.width, TILE, "tile width");
                 near(tile.height, TILE, "tile height");
                 assert!(tile.x >= 0.0 && tile.y >= 0.0, "{tile:?}");
-                assert!(tile.x + tile.width <= WINDOW.0 as f32 && tile.y + tile.height <= WINDOW.1 as f32, "{tile:?}");
+                assert!(
+                    tile.x + tile.width <= WINDOW.0 as f32
+                        && tile.y + tile.height <= WINDOW.1 as f32,
+                    "{tile:?}"
+                );
             }
             // A 2x2 grid with a 12px gap.
             near(b.x - a.x, TILE + 12.0, "column pitch");
@@ -473,7 +597,10 @@ mod tests {
         assert_retained_paint(&app, "standalone, mid-motion");
         let opening = settle(&mut app);
 
-        assert!(opening > 5, "opening should animate over several frames, got {opening}");
+        assert!(
+            opening > 5,
+            "opening should animate over several frames, got {opening}"
+        );
         // Nothing keeps requesting frames once the page is open.
         assert_eq!(app.pump_frames(1), 0);
     }
@@ -489,7 +616,10 @@ mod tests {
         assert_retained_paint(&app, "routed, mid-motion");
         let pushing = settle(&mut app);
 
-        assert!(pushing > 5, "the push should animate over several frames, got {pushing}");
+        assert!(
+            pushing > 5,
+            "the push should animate over several frames, got {pushing}"
+        );
         // The grid page is gone once the push finishes, but Back still needs to
         // know where this tile was.
         let remembered = last_shared_element_bounds(&tag).expect("the tile was remembered");
@@ -536,8 +666,14 @@ mod tests {
         let _app = app();
 
         for id in 0..4 {
-            let snapshot = aimer::animation::last_shared_element(&standalone_tag(id)).expect("registered");
-            assert!(snapshot.content.is_some(), "tile {id} should be repeatable");
+            let snapshot =
+                aimer::animation::last_shared_element(&standalone_tag(id)).expect("registered");
+            assert!(
+                snapshot
+                    .content
+                    .is_some(),
+                "tile {id} should be repeatable"
+            );
         }
     }
 
@@ -557,7 +693,10 @@ mod tests {
         // Both previews live on one page, so a shared tag would make the
         // registry answer with whichever grid synchronized last.
         for id in 0..4 {
-            assert_ne!(standalone_tag(id), routed_tag(&AlbumRoute::Album(id)).unwrap());
+            assert_ne!(
+                standalone_tag(id),
+                routed_tag(&AlbumRoute::Album(id)).unwrap()
+            );
         }
         assert!(routed_tag(&AlbumRoute::Grid).is_none());
     }
@@ -597,8 +736,13 @@ mod tests {
 
     #[test]
     fn albums_have_distinct_colors_within_a_grid() {
-        let colors: Vec<_> = (0..4).map(album_color).collect();
-        for (index, color) in colors.iter().enumerate() {
+        let colors: Vec<_> = (0..4)
+            .map(album_color)
+            .collect();
+        for (index, color) in colors
+            .iter()
+            .enumerate()
+        {
             assert!(!colors[index + 1..].contains(color));
         }
     }

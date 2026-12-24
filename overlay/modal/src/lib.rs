@@ -12,15 +12,12 @@ pub use anchor::{Anchor, AnchorHandle};
 pub use animation::ModalAnimation;
 pub use floating::Floating;
 pub use host::{
-    ModalController, ModalHandle, ModalHost, ModalId, OverlayContentHandle, OverlayLayer,
-    OverlayLayerHandle, OverlayPainter, WindowModalState, prepare_retained_render_tree,
+    ModalController, ModalHandle, ModalHost, ModalId, OverlayContentHandle, OverlayLayer, OverlayLayerHandle,
+    OverlayPainter, WindowModalState, prepare_retained_render_tree,
 };
 pub use modal::Modal;
+pub use placement::{FloatingAlign, FloatingPlacement, FloatingSide, OverflowPolicy, PlacementSpec, resolve_placement};
 pub use scope::ModalScope;
-pub use placement::{
-    FloatingAlign, FloatingPlacement, FloatingSide, OverflowPolicy, PlacementSpec,
-    resolve_placement,
-};
 
 #[cfg(test)]
 mod tests {
@@ -57,24 +54,9 @@ mod tests {
 
     #[test]
     fn animation_normalizes_invalid_content_scale() {
-        assert_eq!(
-            ModalAnimation::new()
-                .content_scale_from(f32::NAN)
-                .content_scale(),
-            1.0
-        );
-        assert_eq!(
-            ModalAnimation::new()
-                .content_scale_from(-1.0)
-                .content_scale(),
-            0.0
-        );
-        assert_eq!(
-            ModalAnimation::new()
-                .content_scale_from(2.0)
-                .content_scale(),
-            1.0
-        );
+        assert_eq!(ModalAnimation::new().content_scale_from(f32::NAN).content_scale(), 1.0);
+        assert_eq!(ModalAnimation::new().content_scale_from(-1.0).content_scale(), 0.0);
+        assert_eq!(ModalAnimation::new().content_scale_from(2.0).content_scale(), 1.0);
     }
 
     #[test]
@@ -88,5 +70,4 @@ mod tests {
         assert!(!handle.dismiss());
         assert_eq!(super::host::pending_command_count_for_test(), 2);
     }
-
 }

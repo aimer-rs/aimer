@@ -19,9 +19,7 @@
 use std::hint::black_box;
 use std::time::Duration;
 
-use aimer_animation::{
-    AnimInstant, AnimationController, AnyMotion, Curve, Motion, MotionState, curves, motions,
-};
+use aimer_animation::{AnimInstant, AnimationController, AnyMotion, Curve, Motion, MotionState, curves, motions};
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 
 fn config() -> Criterion {
@@ -65,7 +63,10 @@ fn controller_tick(c: &mut Criterion) {
 
 fn spring_step(c: &mut Criterion) {
     let mut group = c.benchmark_group("spring_step");
-    let state = MotionState { value: 0.2, velocity: -1.5 };
+    let state = MotionState {
+        value: 0.2,
+        velocity: -1.5,
+    };
     let dt = 1.0 / 120.0;
 
     let springs = [

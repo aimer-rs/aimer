@@ -139,11 +139,7 @@ impl WindowSpec {
     /// `item_extent` is the outer extent of one row. `viewport_offset` and
     /// `viewport_extent` are expressed in the same logical units as the
     /// existing scroll viewport.
-    pub fn new(
-        item_extent: f32,
-        viewport_offset: f32,
-        viewport_extent: f32,
-    ) -> Result<Self, WindowError> {
+    pub fn new(item_extent: f32, viewport_offset: f32, viewport_extent: f32) -> Result<Self, WindowError> {
         if !item_extent.is_finite() || item_extent <= 0.0 {
             return Err(WindowError::InvalidItemExtent);
         }

@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use aimer_cupid::svg::{
-    SvgFitPolicy, SvgGradient, SvgNodeId, SvgPaint, SvgPathCommand, SvgPreserveAspectRatio,
-    SvgResourceGraph, SvgScene, SvgTransform, SvgViewBox, SvgParsedDocument, parse_svg_document,
+    SvgFitPolicy, SvgGradient, SvgNodeId, SvgPaint, SvgParsedDocument, SvgPathCommand, SvgPreserveAspectRatio,
+    SvgResourceGraph, SvgScene, SvgTransform, SvgViewBox, parse_svg_document,
 };
 
 use crate::{SvgError, SvgSelector};
@@ -59,10 +59,7 @@ impl SvgDocument {
         Self::from_svg_with_limits(bytes, SvgLimits::default())
     }
 
-    pub fn from_svg_with_limits(
-        bytes: impl AsRef<[u8]>,
-        limits: SvgLimits,
-    ) -> Result<Self, SvgError> {
+    pub fn from_svg_with_limits(bytes: impl AsRef<[u8]>, limits: SvgLimits) -> Result<Self, SvgError> {
         let result = Self::parse_with_limits(bytes, limits);
         if let Err(error) = &result {
             aimer_utils::warn!("SVG parsing failed: {}", error);
@@ -80,13 +77,8 @@ impl SvgDocument {
             return Err(SvgError::EmptyInput);
         }
         check_limit("source bytes", bytes.len(), limits.max_source_bytes)?;
-        check_limit(
-            "source bytes",
-            bytes.len(),
-            SvgLimits::default().max_source_bytes,
-        )?;
-        let source =
-            std::str::from_utf8(bytes).map_err(|error| SvgError::Parse(error.to_string()))?;
+        check_limit("source bytes", bytes.len(), SvgLimits::default().max_source_bytes)?;
+        let source = std::str::from_utf8(bytes).map_err(|error| SvgError::Parse(error.to_string()))?;
         reject_non_finite_literals(source)?;
         let parsed = parse_svg_document(bytes).map_err(map_parse_error)?;
         let viewport = parsed.scene.viewport;
@@ -112,12 +104,7 @@ impl SvgDocument {
             .sum();
         check_limit("path commands", command_count, limits.max_path_commands)?;
 
-        let diagnostics = collect_diagnostics(
-            source,
-            &parsed.resources,
-            &parsed.scene,
-            &parsed.unsupported_elements,
-        );
+        let diagnostics = collect_diagnostics(source, &parsed.resources, &parsed.scene, &parsed.unsupported_elements);
         for diagnostic in &diagnostics {
             aimer_utils::warn!("SVG {}: {}", diagnostic.feature, diagnostic.message);
         }
@@ -194,21 +181,13 @@ impl SvgDocument {
         self.fit_policy
     }
 
-    pub fn fit_transform(
-        &self,
-        destination_width: f32,
-        destination_height: f32,
-    ) -> Result<SvgTransform, SvgError> {
+    pub fn fit_transform(&self, destination_width: f32, destination_height: f32) -> Result<SvgTransform, SvgError> {
         self.view_box
             .fit_transform(destination_width, destination_height, self.fit_policy)
             .map_err(|error| match error {
                 aimer_cupid::svg::SvgFitError::NonFinite(_) => SvgError::NonFinite,
-                aimer_cupid::svg::SvgFitError::NonPositive(message) => {
-                    SvgError::Parse(message.to_owned())
-                }
-                aimer_cupid::svg::SvgFitError::InvalidViewBox(message) => {
-                    SvgError::InvalidViewBox(message)
-                }
+                aimer_cupid::svg::SvgFitError::NonPositive(message) => SvgError::Parse(message.to_owned()),
+                aimer_cupid::svg::SvgFitError::InvalidViewBox(message) => SvgError::InvalidViewBox(message),
                 aimer_cupid::svg::SvgFitError::InvalidPreserveAspectRatio(message) => {
                     SvgError::InvalidPreserveAspectRatio(message)
                 }
@@ -248,10 +227,7 @@ impl SvgDocument {
             .ok_or(SvgError::NonFinite)
     }
 
-    pub fn select(
-        &self,
-        selector: impl TryInto<SvgSelector, Error = SvgError>,
-    ) -> Result<Vec<SvgNodeId>, SvgError> {
+    pub fn select(&self, selector: impl TryInto<SvgSelector, Error = SvgError>) -> Result<Vec<SvgNodeId>, SvgError> {
         let selector = selector.try_into()?;
         Ok(self
             .scene
@@ -278,12 +254,8 @@ impl SvgPath {
         );
         Self::from_svg(svg.as_bytes(), "#aimer-path").map_err(|error| match error {
             SvgError::Parse(message) => SvgError::InvalidPath(message),
-            SvgError::PathSelection(count) => {
-                SvgError::InvalidPath(format!("normalized path count was {count}"))
-            }
-            SvgError::NonFinite => {
-                SvgError::InvalidPath("path contains a non-finite value".to_owned())
-            }
+            SvgError::PathSelection(count) => SvgError::InvalidPath(format!("normalized path count was {count}")),
+            SvgError::NonFinite => SvgError::InvalidPath("path contains a non-finite value".to_owned()),
             other => other,
         })
     }
@@ -330,9 +302,7 @@ fn map_parse_error(error: aimer_cupid::svg::SvgParseError) -> SvgError {
         ParseError::InvalidRoot => SvgError::Parse("invalid SVG root or dimensions".to_owned()),
         ParseError::InvalidNumber => SvgError::NonFinite,
         ParseError::InvalidPath => SvgError::InvalidPath("invalid SVG path data".to_owned()),
-        ParseError::Unsupported(feature) => {
-            SvgError::Parse(format!("unsupported SVG feature: {feature}"))
-        }
+        ParseError::Unsupported(feature) => SvgError::Parse(format!("unsupported SVG feature: {feature}")),
         ParseError::InvalidViewBox => SvgError::InvalidViewBox("invalid viewBox".to_owned()),
         ParseError::InvalidPreserveAspectRatio => {
             SvgError::InvalidPreserveAspectRatio("invalid preserveAspectRatio".to_owned())
@@ -418,13 +388,9 @@ fn collect_diagnostics(
                         && scene
                             .node(aimer_cupid::svg::SvgNodeId(mask.nodes[0]))
                             .is_some_and(|mask_node| {
-                                mask_node
-                                    .fill_paint
-                                    .as_ref()
-                                    .map_or(mask_node.fill.is_some(), |paint| {
-                                        matches!(paint, aimer_cupid::svg::SvgPaint::Solid(_))
-                                    })
-                                    && mask_node.stroke.is_none()
+                                mask_node.fill_paint.as_ref().map_or(mask_node.fill.is_some(), |paint| {
+                                    matches!(paint, aimer_cupid::svg::SvgPaint::Solid(_))
+                                }) && mask_node.stroke.is_none()
                                     && scene.geometry(mask_node).is_some_and(is_rect_geometry)
                             })
                 })
@@ -433,7 +399,9 @@ fn collect_diagnostics(
     {
         diagnostics.push(SvgDiagnostic {
             feature: "mask",
-            message: Arc::from("only a single solid rectangular mask shape is applied; other masks are retained and skipped"),
+            message: Arc::from(
+                "only a single solid rectangular mask shape is applied; other masks are retained and skipped",
+            ),
         });
     }
     if scene.nodes.iter().any(|node| {
@@ -452,9 +420,7 @@ fn collect_diagnostics(
                                     .and_then(|index| scene.geometries.get(index))
                                     .is_some_and(is_rect_geometry)
                                 && pattern.nodes.iter().all(|node_id| {
-                                    let Some(pattern_node) =
-                                        scene.node(aimer_cupid::svg::SvgNodeId(*node_id))
-                                    else {
+                                    let Some(pattern_node) = scene.node(aimer_cupid::svg::SvgNodeId(*node_id)) else {
                                         return false;
                                     };
                                     pattern_node.geometry.is_none()
@@ -462,28 +428,16 @@ fn collect_diagnostics(
                                             && pattern_node.clip_path.is_none()
                                             && pattern_node.mask.is_none()
                                             && pattern_node.filter.is_none()
-                                            && !pattern_node.fill_paint.as_ref().is_some_and(
-                                                |paint| {
-                                                    matches!(
-                                                        paint,
-                                                        aimer_cupid::svg::SvgPaint::Pattern { .. }
-                                                    )
-                                                },
-                                            )
-                                            && !pattern_node.stroke_paint.as_ref().is_some_and(
-                                                |paint| {
-                                                    matches!(
-                                                        paint,
-                                                        aimer_cupid::svg::SvgPaint::Pattern { .. }
-                                                    )
-                                                },
-                                            )
+                                            && !pattern_node.fill_paint.as_ref().is_some_and(|paint| {
+                                                matches!(paint, aimer_cupid::svg::SvgPaint::Pattern { .. })
+                                            })
+                                            && !pattern_node.stroke_paint.as_ref().is_some_and(|paint| {
+                                                matches!(paint, aimer_cupid::svg::SvgPaint::Pattern { .. })
+                                            })
                                             && pattern_node
                                                 .stroke
                                                 .as_ref()
-                                                .map_or(true, |stroke| {
-                                                    stroke.dash_array.is_empty()
-                                                }))
+                                                .map_or(true, |stroke| stroke.dash_array.is_empty()))
                                 })
                         })
                 }
@@ -524,12 +478,13 @@ fn is_rect_geometry(geometry: &aimer_cupid::svg::SvgGeometry) -> bool {
 }
 
 fn reject_non_finite_literals(source: &str) -> Result<(), SvgError> {
-    for value in source.split(|character: char| {
-        !(character.is_ascii_alphanumeric() || matches!(character, '+' | '-' | '.'))
-    }) {
+    for value in
+        source.split(|character: char| !(character.is_ascii_alphanumeric() || matches!(character, '+' | '-' | '.')))
+    {
         match value.to_ascii_lowercase().as_str() {
-            "nan" | "+nan" | "-nan" | "inf" | "+inf" | "-inf" | "infinity" | "+infinity"
-            | "-infinity" => return Err(SvgError::NonFinite),
+            "nan" | "+nan" | "-nan" | "inf" | "+inf" | "-inf" | "infinity" | "+infinity" | "-infinity" => {
+                return Err(SvgError::NonFinite);
+            }
             _ => {}
         }
     }

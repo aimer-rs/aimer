@@ -21,18 +21,12 @@ async fn hover_and_press_keep_the_mounted_button_wrappers() {
         .decoration(BoxDecoration::new().background_color(Color::WHITE))
         .hover_decoration(BoxDecoration::new().background_color(Color::BLUE))
         .press_decoration(BoxDecoration::new().background_color(Color::RED))
-        .child(Probe {
-            builds: builds.clone(),
-        });
+        .child(Probe { builds: builds.clone() });
     let root = button.to_element(&ctx);
     root.update(&ctx);
     let mut dispatcher = aimer_widget::EventDispatcher::new();
     let outside = PointerInfo::mouse((-10.0, -10.0).into(), PointerButton::Primary);
-    let _ = dispatcher.dispatch(
-        root.as_ref(),
-        outside.pos,
-        &ElementEvent::PointerMove(outside),
-    );
+    let _ = dispatcher.dispatch(root.as_ref(), outside.pos, &ElementEvent::PointerMove(outside));
     root.rebuild_if_dirty(&ctx);
     let mounted = mounted_elements(root.as_ref());
     let pointer = PointerInfo::mouse((1.0, 1.0).into(), PointerButton::Primary);
@@ -128,11 +122,7 @@ async fn cancelling_a_retained_press_restores_hover_paint() {
     let mounted = mounted_elements(root.as_ref());
     let mut dispatcher = aimer_widget::EventDispatcher::new();
     let pointer = PointerInfo::mouse((1.0, 1.0).into(), PointerButton::Primary);
-    let _ = dispatcher.dispatch(
-        root.as_ref(),
-        pointer.pos,
-        &ElementEvent::PointerDown(pointer),
-    );
+    let _ = dispatcher.dispatch(root.as_ref(), pointer.pos, &ElementEvent::PointerDown(pointer));
     assert_eq!(decoration_paint(root.as_ref(), &ctx), Color::RED.into());
     let _ = dispatcher.broadcast(root.as_ref(), &ElementEvent::Cancel);
     root.rebuild_if_dirty(&ctx);
@@ -151,17 +141,14 @@ async fn retained_hover_observes_parent_decoration_and_disabled_updates() {
         .child(Probe {
             builds: Rc::new(Cell::new(0)),
         });
-    let (root, updater) =
-        aimer_widget::StatefulElement::new_with_name::<Button<_>, crate::button::ButtonState<_>>(button, &ctx, "Button", None);
+    let (root, updater) = aimer_widget::StatefulElement::new_with_name::<Button<_>, crate::button::ButtonState<_>>(
+        button, &ctx, "Button", None,
+    );
     let root = root.boxed();
     root.update(&ctx);
     let mut dispatcher = aimer_widget::EventDispatcher::new();
     let pointer = PointerInfo::mouse((1.0, 1.0).into(), PointerButton::Primary);
-    let _ = dispatcher.dispatch(
-        root.as_ref(),
-        pointer.pos,
-        &ElementEvent::PointerMove(pointer),
-    );
+    let _ = dispatcher.dispatch(root.as_ref(), pointer.pos, &ElementEvent::PointerMove(pointer));
     assert_eq!(decoration_paint(root.as_ref(), &ctx), Color::BLUE.into());
     updater.set_state(|state| {
         state.hover_decoration = Some(BoxDecoration::new().background_color(Color::RED));
@@ -259,18 +246,10 @@ async fn retained_feedback_refreshes_border_insets_and_rounded_clipping() {
     assert_eq!(child_geometry(root.as_ref(), &ctx), (98.0, 38.0, [7.0; 4]));
     let mut dispatcher = aimer_widget::EventDispatcher::new();
     let pointer = PointerInfo::mouse((10.0, 10.0).into(), PointerButton::Primary);
-    let _ = dispatcher.dispatch(
-        root.as_ref(),
-        pointer.pos,
-        &ElementEvent::PointerMove(pointer),
-    );
+    let _ = dispatcher.dispatch(root.as_ref(), pointer.pos, &ElementEvent::PointerMove(pointer));
     root.rebuild_if_dirty(&ctx);
     assert_eq!(child_geometry(root.as_ref(), &ctx), (94.0, 34.0, [9.0; 4]));
-    let _ = dispatcher.dispatch(
-        root.as_ref(),
-        pointer.pos,
-        &ElementEvent::PointerDown(pointer),
-    );
+    let _ = dispatcher.dispatch(root.as_ref(), pointer.pos, &ElementEvent::PointerDown(pointer));
     root.rebuild_if_dirty(&ctx);
     assert_eq!(child_geometry(root.as_ref(), &ctx), (94.0, 34.0, [13.0; 4]));
     assert_eq!(decoration_paint(root.as_ref(), &ctx), Color::RED.into());
@@ -287,7 +266,10 @@ async fn a_button_in_a_flex_hugs_its_child_on_both_axes() {
     use aimer_flex::{Column, Row};
 
     let mut ctx = button_context();
-    ctx.parent_size = ResolvedSize { width: 300.0, height: 200.0 };
+    ctx.parent_size = ResolvedSize {
+        width: 300.0,
+        height: 200.0,
+    };
     ctx.box_constraint.max_width = 300.0;
     ctx.box_constraint.max_height = 200.0;
     let button = || {
@@ -315,7 +297,10 @@ async fn a_button_with_a_padded_label_container_does_not_fill_the_flex() {
     use aimer_style::LayoutSpacing;
 
     let mut ctx = button_context();
-    ctx.parent_size = ResolvedSize { width: 300.0, height: 200.0 };
+    ctx.parent_size = ResolvedSize {
+        width: 300.0,
+        height: 200.0,
+    };
     ctx.box_constraint.max_width = 300.0;
     ctx.box_constraint.max_height = 200.0;
     let button = || {

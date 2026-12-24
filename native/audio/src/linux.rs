@@ -141,8 +141,7 @@ impl LinuxBackend {
         if let Some(output) = &self.output {
             return Ok(output.clone());
         }
-        let output = Output::start()
-            .map_err(|error| AudioError::Playback(format!("no audio output: {error}")))?;
+        let output = Output::start().map_err(|error| AudioError::Playback(format!("no audio output: {error}")))?;
         self.output = Some(output.clone());
         Ok(output)
     }

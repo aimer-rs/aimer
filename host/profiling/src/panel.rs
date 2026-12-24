@@ -126,7 +126,10 @@ mod tests {
         let [performance, system, help] = layout.rects;
         assert_eq!(system.x + system.width, 1024.0 - MARGIN, "right-aligned");
         assert_eq!(performance.y, system.y, "performance and system share a row");
-        assert!(help.y >= performance.y + performance.height + MARGIN, "help below performance");
+        assert!(
+            help.y >= performance.y + performance.height + MARGIN,
+            "help below performance"
+        );
         assert!(!overlap(performance, help) && !overlap(performance, system));
         assert!(layout.bottom >= help.y + help.height + MARGIN);
     }

@@ -5,12 +5,13 @@
 //! values back on the next rebuild, which is the controlled-component loop an
 //! application would use.
 
-use aimer::style::{
-    BoxDecoration, FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData,
-};
-use aimer::{AnyWidget, BuildContext, Column, Container, State, StateView, StateUpdater, StatefulWidget, Widget};
 use aimer::quiver::AimerApp;
+use aimer::style::{BoxDecoration, FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData};
 use aimer::text::Text;
+use aimer::{
+    AnyWidget, BuildContext, Column, Container, State, StateUpdater, StateView, StatefulWidget,
+    Widget,
+};
 
 use aimer::range::{RangeSlider, Slider, SliderKey, SliderThumb, SliderTrail};
 

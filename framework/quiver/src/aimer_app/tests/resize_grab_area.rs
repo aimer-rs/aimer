@@ -72,9 +72,7 @@ fn zone_at(x: f64, y: f64) -> Direction {
 fn zone_at_scale(x: f64, y: f64, scale: f64) -> Direction {
     let zones = Rc::new(RefCell::new(Vec::new()));
     let mut app = AimerApp::start_headless_with(
-        Layout {
-            zones: zones.clone(),
-        },
+        Layout { zones: zones.clone() },
         HeadlessOptions {
             size: PhysicalSize::new((600.0 * scale) as u32, (400.0 * scale) as u32),
             scale_factor: scale,
@@ -96,9 +94,7 @@ fn zone_at_scale(x: f64, y: f64, scale: f64) -> Direction {
 
 #[test]
 fn the_right_edge_is_grabbed_across_its_whole_configured_band() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut missed = Vec::new();
     // Inside the panel up to INNER from its edge, and outside it up to OUTER.
     for offset in [-13.0f32, -9.0, -5.0, -1.0, 1.0, 5.0, 9.0, 11.0] {
@@ -115,24 +111,14 @@ fn the_right_edge_is_grabbed_across_its_whole_configured_band() {
 
 #[test]
 fn the_right_edge_is_not_grabbed_beyond_its_band() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
-    assert_eq!(
-        zone_at(f64::from(WIDTH - INNER - 4.0), 200.0),
-        Direction::NONE
-    );
-    assert_eq!(
-        zone_at(f64::from(WIDTH + OUTER + 4.0), 200.0),
-        Direction::NONE
-    );
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    assert_eq!(zone_at(f64::from(WIDTH - INNER - 4.0), 200.0), Direction::NONE);
+    assert_eq!(zone_at(f64::from(WIDTH + OUTER + 4.0), 200.0), Direction::NONE);
 }
 
 #[test]
 fn the_zone_is_reported_empty_again_once_the_pointer_has_left_it() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     for exit_to in [
         (500.0, 200.0),
         (WIDTH + OUTER as f32 + 30.0, 200.0),
@@ -141,9 +127,7 @@ fn the_zone_is_reported_empty_again_once_the_pointer_has_left_it() {
     ] {
         let zones = Rc::new(RefCell::new(Vec::new()));
         let mut app = AimerApp::start_headless_with(
-            Layout {
-                zones: zones.clone(),
-            },
+            Layout { zones: zones.clone() },
             HeadlessOptions {
                 size: PhysicalSize::new(600, 400),
                 scale_factor: 1.0,
@@ -248,9 +232,7 @@ fn move_to<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, x: f64, y: f64) {
 
 #[test]
 fn a_screen_that_rebuilds_for_the_zone_is_told_when_the_pointer_leaves_it() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let log = Rc::new(RefCell::new(Vec::new()));
     let mut app = AimerApp::start_headless_with(
         ZoneScreen {
@@ -283,9 +265,7 @@ fn a_screen_that_rebuilds_for_the_zone_is_told_when_the_pointer_leaves_it() {
 
 #[test]
 fn a_screen_that_rebuilds_for_the_zone_keeps_the_zone_while_the_pointer_moves_inside_it() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let log = Rc::new(RefCell::new(Vec::new()));
     let mut app = AimerApp::start_headless_with(
         ZoneScreen {
@@ -298,13 +278,7 @@ fn a_screen_that_rebuilds_for_the_zone_keeps_the_zone_while_the_pointer_moves_in
         },
     );
     move_to(&mut app, 500.0, 200.0);
-    for x in [
-        WIDTH - 5.0,
-        WIDTH - 3.0,
-        WIDTH - 1.0,
-        WIDTH + 1.0,
-        WIDTH + 4.0,
-    ] {
+    for x in [WIDTH - 5.0, WIDTH - 3.0, WIDTH - 1.0, WIDTH + 1.0, WIDTH + 4.0] {
         move_to(&mut app, f64::from(x), 200.0);
     }
     let builds = log.borrow().len();
@@ -318,9 +292,7 @@ fn a_screen_that_rebuilds_for_the_zone_keeps_the_zone_while_the_pointer_moves_in
 
 #[test]
 fn the_right_edge_is_grabbed_across_its_whole_band_on_a_2x_display() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut missed = Vec::new();
     for offset in [-13.0f32, -9.0, -5.0, -1.0, 1.0, 5.0, 9.0, 11.0] {
         let zone = zone_at_scale(f64::from(WIDTH + offset), 200.0, 2.0);
@@ -381,16 +353,12 @@ impl Widget for ClaimingPane {
 
 #[test]
 fn the_outer_band_is_grabbed_even_when_the_neighbouring_pane_claims_the_pointer() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut missed = Vec::new();
     for offset in [1.0f32, 3.0, 5.0, 9.0, 11.0] {
         let zones = Rc::new(RefCell::new(Vec::new()));
         let mut app = AimerApp::start_headless_with(
-            ClaimingPane {
-                zones: zones.clone(),
-            },
+            ClaimingPane { zones: zones.clone() },
             HeadlessOptions {
                 size: PhysicalSize::new(600, 400),
                 scale_factor: 1.0,
@@ -458,9 +426,7 @@ impl Widget for HoverPanel {
 
 #[test]
 fn a_row_stops_being_hovered_when_the_pointer_slides_into_the_resize_band() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let hovered = Rc::new(std::cell::Cell::new(0));
     let mut app = AimerApp::start_headless_with(
         HoverPanel {
@@ -476,9 +442,7 @@ fn a_row_stops_being_hovered_when_the_pointer_slides_into_the_resize_band() {
     // Over the second row, then out along the row into the resize band, then
     // across it into the pane.
     let mut history = Vec::new();
-    for x in [
-        100.0, 200.0, 215.0, 240.0, 248.0, 252.0, 258.0, 300.0, 400.0,
-    ] {
+    for x in [100.0, 200.0, 215.0, 240.0, 248.0, 252.0, 258.0, 300.0, 400.0] {
         app.send_window_event(WindowEvent::CursorMoved {
             device_id: DeviceId::dummy(),
             position: PhysicalPosition::new(x, 60.0),
@@ -494,10 +458,7 @@ fn a_row_stops_being_hovered_when_the_pointer_slides_into_the_resize_band() {
     );
     // The rows are 210 wide (WIDTH - 40) from x = 0, so the pointer has left the
     // row by x = 215 and must not be counted as over it from then on.
-    let lingering: Vec<_> = history
-        .iter()
-        .filter(|(x, count)| *x > 215.0 && *count != 0)
-        .collect();
+    let lingering: Vec<_> = history.iter().filter(|(x, count)| *x > 215.0 && *count != 0).collect();
     assert!(
         lingering.is_empty(),
         "the row stayed hovered after the pointer left it: {history:?}"
@@ -545,9 +506,16 @@ impl State<ClickPanel> for ClickState {
                         aimer_input::gesture::gesture_detector::GestureDetector::new()
                             .behavior(aimer_input::gesture::gesture_detector::GestureDetectorBehavior::BlockChild)
                             .on_tap(move || updater.set_state(move |state| state.selected = index))
-                            .child(SizedBox::new().width(Dimension::Px(WIDTH - 40.0)).height(Dimension::Px(40.0)).color(
-                                if selected { Color::Rgb(120, 60, 50) } else { Color::Rgb(50, 40, 40) },
-                            )),
+                            .child(
+                                SizedBox::new()
+                                    .width(Dimension::Px(WIDTH - 40.0))
+                                    .height(Dimension::Px(40.0))
+                                    .color(if selected {
+                                        Color::Rgb(120, 60, 50)
+                                    } else {
+                                        Color::Rgb(50, 40, 40)
+                                    }),
+                            ),
                     )
             })
             .collect();
@@ -581,9 +549,7 @@ impl Widget for ClickPanel {
 
 #[test]
 fn hover_keeps_following_the_pointer_after_a_click_that_rebuilds_the_panel() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let hovered = Rc::new(std::cell::Cell::new(0));
     let mut app = AimerApp::start_headless_with(
         ClickPanel {
@@ -648,9 +614,7 @@ fn hover_keeps_following_the_pointer_after_a_click_that_rebuilds_the_panel() {
 
 #[test]
 fn a_screen_that_rebuilds_for_the_zone_is_told_when_the_pointer_jumps_out_to_the_pane() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     for target in [(300.0, 200.0), (500.0, 200.0), (500.0, 20.0)] {
         let log = Rc::new(RefCell::new(Vec::new()));
         let mut app = AimerApp::start_headless_with(

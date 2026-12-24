@@ -302,29 +302,14 @@ pub fn resolve_placement(
     origin.y += spec.offset.y;
 
     if spec.overflow != OverflowPolicy::Fixed {
-        origin.x = shift_inside(
-            origin.x,
-            panel.width,
-            usable.left,
-            viewport.width - usable.right,
-        );
-        origin.y = shift_inside(
-            origin.y,
-            panel.height,
-            usable.top,
-            viewport.height - usable.bottom,
-        );
+        origin.x = shift_inside(origin.x, panel.width, usable.left, viewport.width - usable.right);
+        origin.y = shift_inside(origin.y, panel.height, usable.top, viewport.height - usable.bottom);
     }
 
     FloatingPlacement { origin, side }
 }
 
-fn compose_origin(
-    side: FloatingSide,
-    spec: PlacementSpec,
-    anchor: Bounds,
-    panel: ResolvedSize,
-) -> Vec2d {
+fn compose_origin(side: FloatingSide, spec: PlacementSpec, anchor: Bounds, panel: ResolvedSize) -> Vec2d {
     let cross = cross_origin(side, spec.align, anchor, panel);
     match side {
         FloatingSide::Top => Vec2d {
@@ -346,12 +331,7 @@ fn compose_origin(
     }
 }
 
-fn cross_origin(
-    side: FloatingSide,
-    align: FloatingAlign,
-    anchor: Bounds,
-    panel: ResolvedSize,
-) -> f32 {
+fn cross_origin(side: FloatingSide, align: FloatingAlign, anchor: Bounds, panel: ResolvedSize) -> f32 {
     let (start, anchor_extent, panel_extent) = if side.is_vertical() {
         (anchor.x, anchor.width, panel.width)
     } else {
@@ -374,13 +354,9 @@ fn fits(
 ) -> bool {
     match side {
         FloatingSide::Top => anchor.y - panel.height - gap >= usable.top,
-        FloatingSide::Bottom => {
-            anchor.y + anchor.height + gap + panel.height <= viewport.height - usable.bottom
-        }
+        FloatingSide::Bottom => anchor.y + anchor.height + gap + panel.height <= viewport.height - usable.bottom,
         FloatingSide::Left => anchor.x - panel.width - gap >= usable.left,
-        FloatingSide::Right => {
-            anchor.x + anchor.width + gap + panel.width <= viewport.width - usable.right
-        }
+        FloatingSide::Right => anchor.x + anchor.width + gap + panel.width <= viewport.width - usable.right,
     }
 }
 
@@ -470,9 +446,7 @@ mod tests {
     #[test]
     fn gap_and_offset_translate_the_resolved_origin() {
         let placement = resolve_placement(
-            PlacementSpec::new()
-                .gap(8.0)
-                .offset(Vec2d { x: 4.0, y: -2.0 }),
+            PlacementSpec::new().gap(8.0).offset(Vec2d { x: 4.0, y: -2.0 }),
             Bounds::new(40.0, 60.0, 100.0, 20.0),
             panel(120.0, 90.0),
             VIEWPORT,
@@ -559,10 +533,7 @@ mod tests {
         // callout's preferred place — above it — is where touches belong to the
         // system.
         let placement = resolve_placement(
-            PlacementSpec::new()
-                .side(FloatingSide::Top)
-                .gap(8.0)
-                .safe_area(PHONE),
+            PlacementSpec::new().side(FloatingSide::Top).gap(8.0).safe_area(PHONE),
             Bounds::new(40.0, 70.0, 100.0, 20.0),
             panel(180.0, 44.0),
             VIEWPORT,
@@ -575,10 +546,7 @@ mod tests {
     #[test]
     fn a_panel_that_fits_above_the_status_bar_line_stays_there() {
         let placement = resolve_placement(
-            PlacementSpec::new()
-                .side(FloatingSide::Top)
-                .gap(8.0)
-                .safe_area(PHONE),
+            PlacementSpec::new().side(FloatingSide::Top).gap(8.0).safe_area(PHONE),
             Bounds::new(40.0, 140.0, 100.0, 20.0),
             panel(180.0, 44.0),
             VIEWPORT,
@@ -593,9 +561,7 @@ mod tests {
         // Neither side fits, so the panel keeps its side and slides inside —
         // and "inside" now stops at the status bar rather than at the window.
         let placement = resolve_placement(
-            PlacementSpec::new()
-                .side(FloatingSide::Top)
-                .safe_area(PHONE),
+            PlacementSpec::new().side(FloatingSide::Top).safe_area(PHONE),
             Bounds::new(40.0, 20.0, 100.0, 20.0),
             panel(180.0, 560.0),
             VIEWPORT,

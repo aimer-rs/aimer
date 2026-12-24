@@ -1,9 +1,8 @@
 use core::arch::aarch64::{
-    uint8x16_t, uint16x8_t, vaddq_u8, vaddq_u16, vaddv_u8, vand_u8, vbslq_u8, vbslq_u16,
-    vcgtq_u8, vcgtq_u16, vceqq_u8, vcombine_u8, vdupq_n_u8, vdupq_n_u16, vget_high_u8,
-    vget_high_u16, vget_low_u8, vget_low_u16, vld1_u8, vld1q_u8, vld1q_u16, vmaxvq_u8,
-    vmaxvq_u16, vmaxvq_u32, vmovn_u16, vmull_u8, vmull_u16, vmulq_u16, vst1q_u8, vst1q_u16,
-    vorrq_u8, vsubq_u8, vsubq_u16,
+    uint8x16_t, uint16x8_t, vaddq_u8, vaddq_u16, vaddv_u8, vand_u8, vbslq_u8, vbslq_u16, vceqq_u8, vcgtq_u8, vcgtq_u16,
+    vcombine_u8, vdupq_n_u8, vdupq_n_u16, vget_high_u8, vget_high_u16, vget_low_u8, vget_low_u16, vld1_u8, vld1q_u8,
+    vld1q_u16, vmaxvq_u8, vmaxvq_u16, vmaxvq_u32, vmovn_u16, vmull_u8, vmull_u16, vmulq_u16, vorrq_u8, vst1q_u8,
+    vst1q_u16, vsubq_u8, vsubq_u16,
 };
 
 #[cfg(not(feature = "force-scalar"))]
@@ -11,9 +10,7 @@ use core::arch::aarch64::vrshrn_n_u16;
 
 use super::Neon;
 use super::integer::{check_add_overflow, check_mul_overflow, check_sub_overflow};
-use crate::simd_traits::{
-    Simd, SimdAdd, SimdCompare, SimdEq, SimdMask, SimdMul, SimdSelect, SimdSub,
-};
+use crate::simd_traits::{Simd, SimdAdd, SimdCompare, SimdEq, SimdMask, SimdMul, SimdSelect, SimdSub};
 
 #[cfg(not(feature = "force-scalar"))]
 impl Neon {
@@ -104,8 +101,7 @@ macro_rules! impl_unsigned {
 }
 
 impl_unsigned!(
-    u8, 16, uint8x16_t, vld1q_u8, vst1q_u8, vdupq_n_u8, vaddq_u8, vsubq_u8, vcgtq_u8, vmaxvq_u8,
-    vbslq_u8
+    u8, 16, uint8x16_t, vld1q_u8, vst1q_u8, vdupq_n_u8, vaddq_u8, vsubq_u8, vcgtq_u8, vmaxvq_u8, vbslq_u8
 );
 impl_unsigned!(
     u16,

@@ -59,9 +59,7 @@ fn initial_state(source: &SvgSource) -> SvgLoadState {
     let SvgSource::Asset(key) = source else {
         return SvgLoadState::Loading;
     };
-    let assets = remembered_assets()
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner);
+    let assets = remembered_assets().lock().unwrap_or_else(PoisonError::into_inner);
     assets
         .get(key)
         .map_or(SvgLoadState::Loading, |document| SvgLoadState::Ready(document.clone()))
@@ -225,10 +223,7 @@ fn load_bytes(source: &SvgSource) -> Result<Vec<u8>, String> {
                 Err(error) => return Err(error.to_string()),
             };
             if !response.status().is_success() {
-                return Err(format!(
-                    "SVG request failed with status {}",
-                    response.status()
-                ));
+                return Err(format!("SVG request failed with status {}", response.status()));
             }
             let mut bytes = Vec::new();
             response
@@ -262,10 +257,7 @@ async fn load_bytes(source: &SvgSource) -> Result<Vec<u8>, String> {
         .dyn_into::<web_sys::Response>()
         .map_err(js_error)?;
     if !response.ok() {
-        return Err(format!(
-            "SVG request failed with status {}",
-            response.status()
-        ));
+        return Err(format!("SVG request failed with status {}", response.status()));
     }
     let buffer = JsFuture::from(response.array_buffer().map_err(js_error)?)
         .await
@@ -292,11 +284,9 @@ fn load_asset_bytes(key: &str) -> Result<Vec<u8>, String> {
         use std::ffi::CString;
         use std::io::Read;
 
-        let app = aimer_events::android_app::get_android_app()
-            .ok_or("Android app handle not available")?;
+        let app = aimer_events::android_app::get_android_app().ok_or("Android app handle not available")?;
         let manager = app.asset_manager();
-        let key_cstr =
-            CString::new(key).map_err(|error| format!("invalid asset key '{key}': {error}"))?;
+        let key_cstr = CString::new(key).map_err(|error| format!("invalid asset key '{key}': {error}"))?;
         let mut asset = manager
             .open(&key_cstr)
             .ok_or_else(|| format!("asset '{key}' not found in APK"))?;
@@ -404,8 +394,7 @@ mod tests {
         venus.install();
         use super::*;
         let loader = SvgLoader::new(SvgSource::Memory(Arc::from(
-            br#"<svg width="2" height="3" xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1v1z"/></svg>"#
-                .as_slice(),
+            br#"<svg width="2" height="3" xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1v1z"/></svg>"#.as_slice(),
         )));
         assert!(matches!(loader.state(), SvgLoadState::Loading));
 
@@ -435,28 +424,20 @@ mod tests {
             br#"<svg width="7" height="5" xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1v1z"/></svg>"#,
         )
         .unwrap();
-        let valid = SvgLoader::new(SvgSource::Asset(Arc::from(
-            valid_path.to_string_lossy().as_ref(),
-        )));
+        let valid = SvgLoader::new(SvgSource::Asset(Arc::from(valid_path.to_string_lossy().as_ref())));
         let SvgLoadState::Ready(document) = valid.load().await else {
             panic!("valid SVG asset should load");
         };
         assert_eq!(document.scene().viewport.width, 7.0);
 
         let missing = SvgLoader::new(SvgSource::Asset(Arc::from(
-            directory
-                .path()
-                .join("missing.svg")
-                .to_string_lossy()
-                .as_ref(),
+            directory.path().join("missing.svg").to_string_lossy().as_ref(),
         )));
         assert!(matches!(missing.load().await, SvgLoadState::Error(_)));
 
         let malformed_path = directory.path().join("malformed.svg");
         std::fs::write(&malformed_path, b"<svg>").unwrap();
-        let malformed = SvgLoader::new(SvgSource::Asset(Arc::from(
-            malformed_path.to_string_lossy().as_ref(),
-        )));
+        let malformed = SvgLoader::new(SvgSource::Asset(Arc::from(malformed_path.to_string_lossy().as_ref())));
         assert!(matches!(malformed.load().await, SvgLoadState::Error(_)));
         aimer_venus::Venus::uninstall();
     }
@@ -508,11 +489,9 @@ mod tests {
 
         let venus = aimer_venus::Venus::new();
         venus.install();
-        let state = SvgLoader::new(SvgSource::Network(Arc::from(format!(
-            "http://{address}/icon.svg"
-        ))))
-        .load()
-        .await;
+        let state = SvgLoader::new(SvgSource::Network(Arc::from(format!("http://{address}/icon.svg"))))
+            .load()
+            .await;
         aimer_venus::Venus::uninstall();
         server.join().unwrap();
 
@@ -538,18 +517,15 @@ mod tests {
             // connection on Windows, and the client then never sees the status.
             let mut request = [0_u8; 1024];
             let _ = std::io::Read::read(&mut stream, &mut request);
-            let response =
-                "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            let response = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
             stream.write_all(response.as_bytes()).unwrap();
         });
 
         let venus = aimer_venus::Venus::new();
         venus.install();
-        let state = SvgLoader::new(SvgSource::Network(Arc::from(format!(
-            "http://{address}/missing.svg"
-        ))))
-        .load()
-        .await;
+        let state = SvgLoader::new(SvgSource::Network(Arc::from(format!("http://{address}/missing.svg"))))
+            .load()
+            .await;
         aimer_venus::Venus::uninstall();
         server.join().unwrap();
 
@@ -584,11 +560,9 @@ mod tests {
 
         let venus = aimer_venus::Venus::new();
         venus.install();
-        let state = SvgLoader::new(SvgSource::Network(Arc::from(format!(
-            "http://{address}/large.svg"
-        ))))
-        .load()
-        .await;
+        let state = SvgLoader::new(SvgSource::Network(Arc::from(format!("http://{address}/large.svg"))))
+            .load()
+            .await;
         aimer_venus::Venus::uninstall();
         server.join().unwrap();
 

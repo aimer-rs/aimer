@@ -18,9 +18,9 @@
 //! cargo run -p aimer_cupid --example text_resize_benchmark --release
 //! ```
 
+use aimer_time::{Duration, Instant};
 use std::hint::black_box;
 use std::sync::Arc;
-use aimer_time::{Duration, Instant};
 
 use aimer_cupid::AntiAlias;
 use aimer_cupid::backend::wgpu::WgpuBackend;
@@ -69,9 +69,7 @@ fn document(line_count: usize, surface_width: u32) -> Vec<TextDrawRequest> {
             x: 16.0,
             y: index as f32 * LINE_HEIGHT,
             // Every line is unique, as a real document's lines are.
-            text: Arc::from(
-                format!("{index:>4} {}", SAMPLE_LINES[index % SAMPLE_LINES.len()]).as_str(),
-            ),
+            text: Arc::from(format!("{index:>4} {}", SAMPLE_LINES[index % SAMPLE_LINES.len()]).as_str()),
             font_size: FONT_SIZE,
             color: Rgba8::from_unorm([0.1, 0.1, 0.1, 1.0]),
             bounds_width: surface_width as f32 - 32.0,
@@ -102,11 +100,7 @@ fn main() {
         return;
     };
     let backend = WgpuBackend::new(device, queue);
-    let mut pipeline = TextPipelineV2::new(
-        &backend,
-        wgpu::TextureFormat::Rgba8Unorm,
-        AntiAlias::Analytic,
-    );
+    let mut pipeline = TextPipelineV2::new(&backend, wgpu::TextureFormat::Rgba8Unorm, AntiAlias::Analytic);
 
     let line_count = SURFACE_HEIGHT as usize / LINE_HEIGHT as usize * OVERDRAW_FACTOR;
 
@@ -115,14 +109,7 @@ fn main() {
     let mut warm_frames = 0;
     loop {
         let requests = document(line_count, SURFACE_WIDTH);
-        pipeline.prepare(
-            &backend,
-            SURFACE_WIDTH,
-            SURFACE_HEIGHT,
-            false,
-            &requests,
-            &[],
-        );
+        pipeline.prepare(&backend, SURFACE_WIDTH, SURFACE_HEIGHT, false, &requests, &[]);
         warm_frames += 1;
         if !pipeline.has_postponed_preparation() || warm_frames > 600 {
             break;
@@ -138,14 +125,7 @@ fn main() {
         let requests = document(line_count, width);
 
         let start = Instant::now();
-        pipeline.prepare(
-            &backend,
-            width,
-            SURFACE_HEIGHT,
-            false,
-            black_box(&requests),
-            &[],
-        );
+        pipeline.prepare(&backend, width, SURFACE_HEIGHT, false, black_box(&requests), &[]);
         let elapsed = start.elapsed();
         total += elapsed;
         worst = worst.max(elapsed);

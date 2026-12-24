@@ -7,17 +7,17 @@
 
 use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
-use std::hash::{Hash, Hasher};
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
 use aimer_attribute::{ResolvedSize, Size, Vec2d};
 use aimer_canvas::Canvas;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, Key, LayoutElement,
-    Rebuildable, RequiredChild, RetainedNodeHandle, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, Key, LayoutElement, Rebuildable,
+    RequiredChild, RetainedNodeHandle, VisitorElement, Widget,
 };
 
 use super::container_transform::ElementBounds;
@@ -198,7 +198,10 @@ pub fn last_shared_element_bounds(tag: &Key) -> Option<ElementBounds> {
 /// resolves before the grid has rebuilt the tile it is shrinking into.
 pub fn last_shared_element(tag: &Key) -> Option<SharedElementSnapshot> {
     let live = REGISTRY.with(|registry| {
-        registry.borrow().get(tag).map(|entry| (entry.node.clone(), entry.content.clone()))
+        registry
+            .borrow()
+            .get(tag)
+            .map(|entry| (entry.node.clone(), entry.content.clone()))
     });
     if let Some((node, content)) = live {
         // A registration whose node can no longer say where it is (it left the
@@ -394,7 +397,10 @@ impl Drop for RawSharedElement {
         let last = removed.and_then(|entry| {
             let (x, y, width, height) = entry.node.world_bounds()?;
             let bounds = ElementBounds::new(x, y, width, height);
-            bounds.is_valid().then_some(SharedElementSnapshot { bounds, content: entry.content })
+            bounds.is_valid().then_some(SharedElementSnapshot {
+                bounds,
+                content: entry.content,
+            })
         });
         if let Some(last) = last {
             REMEMBERED.with(|remembered| {
@@ -461,7 +467,6 @@ impl VisitorElement for RawSharedElement {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     #[inline]
     fn structural_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
@@ -615,9 +620,7 @@ mod tests {
         /// Runs the element's state synchronization against this node.
         fn sync(&self, element: &dyn Element, context: &BuildContext<'_>) -> bool {
             let retained = self.tree.context(self.id).unwrap();
-            context.with_local_v2_paint_context(retained, |context| {
-                element.sync_paint_state(context)
-            })
+            context.with_local_v2_paint_context(retained, |context| element.sync_paint_state(context))
         }
     }
 
@@ -652,7 +655,9 @@ mod tests {
         node.sync(element.as_ref(), &context);
 
         // A scroll moves the node; nothing synchronizes the element again.
-        node.tree.set_bounds(node.id, Rect::new(30.0, -60.0, 50.0, 60.0)).unwrap();
+        node.tree
+            .set_bounds(node.id, Rect::new(30.0, -60.0, 50.0, 60.0))
+            .unwrap();
 
         assert_eq!(bounds("follow"), Some(ElementBounds::new(30.0, -60.0, 50.0, 60.0)));
     }
@@ -819,7 +824,9 @@ mod tests {
         Node::at(Rect::new(1.0, 2.0, 30.0, 40.0)).sync(element.as_ref(), &context);
         assert_eq!(builds.get(), 1, "the real child is built once");
 
-        let content = snapshot("repeatable").and_then(|s| s.content).expect("a repeatable child");
+        let content = snapshot("repeatable")
+            .and_then(|s| s.content)
+            .expect("a repeatable child");
         let _copy = content.build().to_element(&context);
 
         assert_eq!(builds.get(), 2, "the overlay gets its own copy");
@@ -879,10 +886,16 @@ mod tests {
         let content = copy_of("rebuilt-before-registering").expect("remembered");
         let (old_before, new_before) = (old_builds.get(), new_builds.get());
         drop(content.build());
-        assert_eq!((old_builds.get(), new_builds.get()), (old_before, new_before + 1),
-            "the copy is the new element's");
+        assert_eq!(
+            (old_builds.get(), new_builds.get()),
+            (old_before, new_before + 1),
+            "the copy is the new element's"
+        );
         // Where the card was is still known, though the new element has not synced.
-        assert_eq!(snapshot("rebuilt-before-registering").unwrap().bounds, ElementBounds::new(5.0, 6.0, 7.0, 8.0));
+        assert_eq!(
+            snapshot("rebuilt-before-registering").unwrap().bounds,
+            ElementBounds::new(5.0, 6.0, 7.0, 8.0)
+        );
         drop(new);
     }
 
@@ -913,8 +926,15 @@ mod tests {
 
         let before = new_builds.get();
         drop(copy_of("rebuilt-while-live").expect("registered").build());
-        assert_eq!(new_builds.get(), before + 1, "the live registration follows the latest build");
-        assert_eq!(snapshot("rebuilt-while-live").unwrap().bounds, ElementBounds::new(1.0, 2.0, 30.0, 40.0));
+        assert_eq!(
+            new_builds.get(),
+            before + 1,
+            "the live registration follows the latest build"
+        );
+        assert_eq!(
+            snapshot("rebuilt-while-live").unwrap().bounds,
+            ElementBounds::new(1.0, 2.0, 30.0, 40.0)
+        );
         drop((old, new));
     }
 
@@ -928,7 +948,10 @@ mod tests {
 
         let plain = tagged("plain-after-content", &context);
 
-        assert!(copy_of("plain-after-content").is_some(), "an element given no way to copy itself says nothing about it");
+        assert!(
+            copy_of("plain-after-content").is_some(),
+            "an element given no way to copy itself says nothing about it"
+        );
         drop(plain);
     }
 }

@@ -119,7 +119,10 @@ fn empty_trailing_and_bom() {
     assert_eq!(kind("   "), JsonErrorKind::UnexpectedEnd);
     assert_eq!(kind("1 2"), JsonErrorKind::TrailingData);
     assert_eq!(kind("{} x"), JsonErrorKind::TrailingData);
-    assert_eq!(Json::parse(b"\xEF\xBB\xBF[1]"), Ok(Json::Array(vec![Json::Number(1.0)])));
+    assert_eq!(
+        Json::parse(b"\xEF\xBB\xBF[1]"),
+        Ok(Json::Array(vec![Json::Number(1.0)]))
+    );
 }
 
 #[test]
@@ -143,7 +146,9 @@ fn lottie_header_fixture() {
         {"ty":4,"nm":"box","ks":{"p":{"a":1,"k":[{"t":0,"s":[0,0]},{"t":60,"s":[100,50]}]}}}]}"#;
     let doc = parse(text).expect("valid");
     assert_eq!(doc.get("op"), Some(&Json::Number(120.0)));
-    let Some(Json::Array(layers)) = doc.get("layers") else { panic!("layers must be an array") };
+    let Some(Json::Array(layers)) = doc.get("layers") else {
+        panic!("layers must be an array")
+    };
     assert_eq!(layers.len(), 1);
     assert_eq!(layers[0].get("nm"), Some(&Json::String("box".into())));
 }

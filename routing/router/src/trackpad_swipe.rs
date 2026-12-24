@@ -121,7 +121,10 @@ pub(crate) struct TrackpadSwipe {
 
 impl TrackpadSwipe {
     pub(crate) fn new(config: TrackpadConfig) -> Self {
-        Self { config, state: State::Idle }
+        Self {
+            config,
+            state: State::Idle,
+        }
     }
 
     /// Whether a swipe is in progress, with the fingers on the surface or gliding
@@ -143,13 +146,23 @@ impl TrackpadSwipe {
 
     /// How far across `width` the swipe is, from `0.0` to `1.0`.
     pub(crate) fn progress(&self, width: f32) -> f32 {
-        let (State::Swiping { dx, .. } | State::Gliding { dx, .. }) = &self.state else { return 0.0 };
+        let (State::Swiping { dx, .. } | State::Gliding { dx, .. }) = &self.state else {
+            return 0.0;
+        };
         let travel = Self::travel(width);
-        if travel > 0.0 { (dx / travel).clamp(0.0, 1.0) } else { 0.0 }
+        if travel > 0.0 {
+            (dx / travel).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
     }
 
     fn travel(width: f32) -> f32 {
-        if width.is_finite() && width > 0.0 { width * TrackpadConfig::TRAVEL_FRACTION } else { 0.0 }
+        if width.is_finite() && width > 0.0 {
+            width * TrackpadConfig::TRAVEL_FRACTION
+        } else {
+            0.0
+        }
     }
 
     /// The page used the gesture, so the rest of it is the page's: a swipe is only
@@ -185,7 +198,14 @@ impl TrackpadSwipe {
 
     /// Takes one scroll event: `delta` pixels, in `phase`, with the fingers on the
     /// surface if `direct`, at `now` seconds, over a host `width` wide.
-    pub(crate) fn scroll(&mut self, delta: Vec2d, phase: TouchPhase, direct: bool, now: f32, width: f32) -> TrackpadOutput {
+    pub(crate) fn scroll(
+        &mut self,
+        delta: Vec2d,
+        phase: TouchPhase,
+        direct: bool,
+        now: f32,
+        width: f32,
+    ) -> TrackpadOutput {
         let delta = Vec2d {
             x: if delta.x.is_finite() { delta.x } else { 0.0 },
             y: if delta.y.is_finite() { delta.y } else { 0.0 },
@@ -202,7 +222,9 @@ impl TrackpadSwipe {
                 }
                 State::Gliding { .. } => {
                     self.advance(delta.x, width);
-                    let State::Gliding { since, last, .. } = &mut self.state else { unreachable!() };
+                    let State::Gliding { since, last, .. } = &mut self.state else {
+                        unreachable!()
+                    };
                     *last = now;
                     if ends || now - *since >= self.config.glide_cap {
                         self.finish_glide(now, width)
@@ -243,7 +265,10 @@ impl TrackpadSwipe {
                 }
                 if dx > 0.0 && dx > self.config.ratio * dy.abs() {
                     let dx = dx.min(Self::travel(width));
-                    self.state = State::Swiping { dx, samples: vec![(now, dx)] };
+                    self.state = State::Swiping {
+                        dx,
+                        samples: vec![(now, dx)],
+                    };
                     TrackpadOutput::Begin
                 } else {
                     self.state = State::Ignoring;
@@ -292,8 +317,14 @@ impl TrackpadSwipe {
         if flick || velocity.abs() < self.config.min_glide_velocity {
             return self.release(now, width, false);
         }
-        let State::Swiping { dx, .. } = &self.state else { return TrackpadOutput::None };
-        self.state = State::Gliding { dx: *dx, since: now, last: now };
+        let State::Swiping { dx, .. } = &self.state else {
+            return TrackpadOutput::None;
+        };
+        self.state = State::Gliding {
+            dx: *dx,
+            since: now,
+            last: now,
+        };
         TrackpadOutput::Update(self.progress(width))
     }
 
@@ -301,7 +332,9 @@ impl TrackpadSwipe {
     /// once nothing has moved it for a moment, or it has gone on for too long, even
     /// though no end was reported.
     pub(crate) fn poll(&mut self, now: f32, width: f32) -> TrackpadOutput {
-        let State::Gliding { since, last, .. } = self.state else { return TrackpadOutput::None };
+        let State::Gliding { since, last, .. } = self.state else {
+            return TrackpadOutput::None;
+        };
         if now - last >= self.config.glide_silence || now - since >= self.config.glide_cap {
             return self.finish_glide(now, width);
         }
@@ -333,9 +366,13 @@ impl TrackpadSwipe {
 
     /// The swipe's rightward speed over the last moments, in pixels a second.
     fn velocity(&self, now: f32) -> f32 {
-        let State::Swiping { samples, .. } = &self.state else { return 0.0 };
-        let recent: Vec<&(f32, f32)> =
-            samples.iter().filter(|(at, _)| now - at <= TrackpadConfig::VELOCITY_WINDOW).collect();
+        let State::Swiping { samples, .. } = &self.state else {
+            return 0.0;
+        };
+        let recent: Vec<&(f32, f32)> = samples
+            .iter()
+            .filter(|(at, _)| now - at <= TrackpadConfig::VELOCITY_WINDOW)
+            .collect();
         let Some((first, _)) = recent.first() else { return 0.0 };
         let travelled: f32 = recent.iter().map(|(_, dx)| dx).sum();
         travelled / (now - first).max(1.0 / 60.0)
@@ -378,7 +415,10 @@ mod tests {
     /// A gesture that has travelled far enough right to have begun.
     fn begun() -> TrackpadSwipe {
         let mut swipe = recognizer();
-        assert_eq!(feed(&mut swipe, TouchPhase::Started, at(30.0, 1.0), 0.0), TrackpadOutput::Begin);
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Started, at(30.0, 1.0), 0.0),
+            TrackpadOutput::Begin
+        );
         swipe
     }
 
@@ -386,9 +426,18 @@ mod tests {
     fn a_rightward_gesture_begins_once_it_has_travelled_past_the_slop() {
         let mut swipe = recognizer();
 
-        assert_eq!(feed(&mut swipe, TouchPhase::Started, at(4.0, 0.0), 0.00), TrackpadOutput::None);
-        assert_eq!(feed(&mut swipe, TouchPhase::Moved, at(4.0, 0.0), 0.01), TrackpadOutput::None);
-        assert_eq!(feed(&mut swipe, TouchPhase::Moved, at(12.0, 0.5), 0.02), TrackpadOutput::Begin);
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Started, at(4.0, 0.0), 0.00),
+            TrackpadOutput::None
+        );
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Moved, at(4.0, 0.0), 0.01),
+            TrackpadOutput::None
+        );
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Moved, at(12.0, 0.5), 0.02),
+            TrackpadOutput::Begin
+        );
         assert!(swipe.is_swiping());
     }
 
@@ -396,37 +445,67 @@ mod tests {
     fn a_gesture_that_is_not_clearly_sideways_is_the_pages() {
         // Mostly down: a scroll.
         let mut swipe = recognizer();
-        assert_eq!(feed(&mut swipe, TouchPhase::Started, at(3.0, 40.0), 0.0), TrackpadOutput::None);
-        assert_eq!(feed(&mut swipe, TouchPhase::Moved, at(60.0, 20.0), 0.1), TrackpadOutput::None);
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Started, at(3.0, 40.0), 0.0),
+            TrackpadOutput::None
+        );
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Moved, at(60.0, 20.0), 0.1),
+            TrackpadOutput::None
+        );
         assert!(!swipe.is_swiping(), "it stays the page's for the rest of the gesture");
 
         // Sideways but a little too diagonal: 20 across and 14 down.
         let mut swipe = recognizer();
-        assert_eq!(feed(&mut swipe, TouchPhase::Started, at(20.0, 14.0), 0.0), TrackpadOutput::None);
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Started, at(20.0, 14.0), 0.0),
+            TrackpadOutput::None
+        );
         // Sideways enough: 20 across and 8 down.
         let mut swipe = recognizer();
-        assert_eq!(feed(&mut swipe, TouchPhase::Started, at(20.0, 8.0), 0.0), TrackpadOutput::Begin);
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Started, at(20.0, 8.0), 0.0),
+            TrackpadOutput::Begin
+        );
     }
 
     #[test]
     fn a_leftward_gesture_never_begins() {
         let mut swipe = recognizer();
 
-        assert_eq!(feed(&mut swipe, TouchPhase::Started, at(-40.0, 0.0), 0.0), TrackpadOutput::None);
-        assert_eq!(feed(&mut swipe, TouchPhase::Moved, at(-40.0, 0.0), 0.1), TrackpadOutput::None);
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Started, at(-40.0, 0.0), 0.0),
+            TrackpadOutput::None
+        );
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Moved, at(-40.0, 0.0), 0.1),
+            TrackpadOutput::None
+        );
         assert!(!swipe.is_swiping());
     }
 
     #[test]
     fn a_gesture_the_page_keeps_is_judged_again_only_when_a_new_one_starts() {
         let mut swipe = recognizer();
-        assert_eq!(feed(&mut swipe, TouchPhase::Started, at(0.0, 50.0), 0.0), TrackpadOutput::None);
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Started, at(0.0, 50.0), 0.0),
+            TrackpadOutput::None
+        );
         // Drifting sideways later in the same gesture does not turn it into a swipe.
-        assert_eq!(feed(&mut swipe, TouchPhase::Moved, at(80.0, 0.0), 0.2), TrackpadOutput::None);
-        assert_eq!(feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 0.3), TrackpadOutput::None);
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Moved, at(80.0, 0.0), 0.2),
+            TrackpadOutput::None
+        );
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 0.3),
+            TrackpadOutput::None
+        );
 
         // The next one is its own.
-        assert_eq!(feed(&mut swipe, TouchPhase::Started, at(30.0, 0.0), 1.0), TrackpadOutput::Begin);
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Started, at(30.0, 0.0), 1.0),
+            TrackpadOutput::Begin
+        );
     }
 
     #[test]
@@ -438,25 +517,43 @@ mod tests {
         assert_near(swipe.progress(WIDTH), 0.5);
 
         // Back the way it came.
-        assert_near(progress_of(feed(&mut swipe, TouchPhase::Moved, at(-HALF / 2.0, 0.0), 0.2)), 0.25);
+        assert_near(
+            progress_of(feed(&mut swipe, TouchPhase::Moved, at(-HALF / 2.0, 0.0), 0.2)),
+            0.25,
+        );
         // Past where it began does not go negative, and past the end does not go over.
-        assert_eq!(progress_of(feed(&mut swipe, TouchPhase::Moved, at(-WIDTH, 0.0), 0.3)), 0.0);
-        assert_eq!(progress_of(feed(&mut swipe, TouchPhase::Moved, at(WIDTH * 3.0, 0.0), 0.4)), 1.0);
+        assert_eq!(
+            progress_of(feed(&mut swipe, TouchPhase::Moved, at(-WIDTH, 0.0), 0.3)),
+            0.0
+        );
+        assert_eq!(
+            progress_of(feed(&mut swipe, TouchPhase::Moved, at(WIDTH * 3.0, 0.0), 0.4)),
+            1.0
+        );
         // The travel past either end is not owed: coming back from far over the end
         // starts at the end.
-        assert_near(progress_of(feed(&mut swipe, TouchPhase::Moved, at(-HALF, 0.0), 0.5)), 0.5);
+        assert_near(
+            progress_of(feed(&mut swipe, TouchPhase::Moved, at(-HALF, 0.0), 0.5)),
+            0.5,
+        );
     }
 
     #[test]
     fn lifting_the_fingers_past_half_way_commits_and_short_of_it_cancels() {
         let mut swipe = begun();
         let _ = feed(&mut swipe, TouchPhase::Moved, at(HALF + 1.0 - 30.0, 0.0), 1.0);
-        assert_eq!(feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 2.0), TrackpadOutput::Release { commit: true });
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 2.0),
+            TrackpadOutput::Release { commit: true }
+        );
         assert!(!swipe.is_swiping());
 
         let mut swipe = begun();
         let _ = feed(&mut swipe, TouchPhase::Moved, at(HALF - 31.0, 0.0), 1.0);
-        assert_eq!(feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 2.0), TrackpadOutput::Release { commit: false });
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 2.0),
+            TrackpadOutput::Release { commit: false }
+        );
     }
 
     #[test]
@@ -465,14 +562,20 @@ mod tests {
         let mut swipe = begun();
         let _ = feed(&mut swipe, TouchPhase::Moved, at(20.0, 0.0), 0.04);
         let _ = feed(&mut swipe, TouchPhase::Moved, at(20.0, 0.0), 0.08);
-        assert_eq!(feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 0.09), TrackpadOutput::Release { commit: true });
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 0.09),
+            TrackpadOutput::Release { commit: true }
+        );
 
         // Far past half way, but heading back quickly when the fingers lift.
         let mut swipe = begun();
         let _ = feed(&mut swipe, TouchPhase::Moved, at(WIDTH, 0.0), 0.5);
         let _ = feed(&mut swipe, TouchPhase::Moved, at(-50.0, 0.0), 1.00);
         let _ = feed(&mut swipe, TouchPhase::Moved, at(-50.0, 0.0), 1.04);
-        assert_eq!(feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 1.06), TrackpadOutput::Release { commit: false });
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 1.06),
+            TrackpadOutput::Release { commit: false }
+        );
     }
 
     #[test]
@@ -480,7 +583,10 @@ mod tests {
         let mut swipe = begun();
         let _ = feed(&mut swipe, TouchPhase::Moved, at(20.0, 0.0), 0.04);
         // The fingers rest for a good while; the earlier speed is old news.
-        assert_eq!(feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 1.5), TrackpadOutput::Release { commit: false });
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 1.5),
+            TrackpadOutput::Release { commit: false }
+        );
     }
 
     /// A swipe that has gone 0.4 of the way and lifted at a moderate speed, so a glide
@@ -493,7 +599,10 @@ mod tests {
         let _ = feed(&mut swipe, TouchPhase::Moved, at(10.0, 0.0), 0.55);
         // 20 pixels in the last 80 ms: 250 a second.
         let lift = feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 0.58);
-        assert!(matches!(lift, TrackpadOutput::Update(_)), "the swipe goes on, awaiting its glide: {lift:?}");
+        assert!(
+            matches!(lift, TrackpadOutput::Update(_)),
+            "the swipe goes on, awaiting its glide: {lift:?}"
+        );
         assert!(swipe.is_swiping(), "and is not over");
         swipe
     }
@@ -509,7 +618,10 @@ mod tests {
         let before = swipe.progress(WIDTH);
         let output = glide(&mut swipe, 12.0, 0.60);
 
-        assert_near(progress_of(output), before + 12.0 / (WIDTH * TrackpadConfig::TRAVEL_FRACTION));
+        assert_near(
+            progress_of(output),
+            before + 12.0 / (WIDTH * TrackpadConfig::TRAVEL_FRACTION),
+        );
         assert!(swipe.holds(0.61), "it is the swipe's, not the page's");
     }
 
@@ -601,7 +713,10 @@ mod tests {
         let mut swipe = begun();
         let _ = feed(&mut swipe, TouchPhase::Moved, at(WIDTH, 0.0), 0.5);
 
-        assert_eq!(feed(&mut swipe, TouchPhase::Cancelled, at(0.0, 0.0), 0.6), TrackpadOutput::Release { commit: false });
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Cancelled, at(0.0, 0.0), 0.6),
+            TrackpadOutput::Release { commit: false }
+        );
     }
 
     #[test]
@@ -623,10 +738,16 @@ mod tests {
 
         // The glide that follows belongs to the swipe that has just ended.
         assert!(swipe.holds(1.2));
-        assert_eq!(swipe.scroll(at(8.0, 0.0), TouchPhase::Moved, false, 1.2, WIDTH), TrackpadOutput::None);
+        assert_eq!(
+            swipe.scroll(at(8.0, 0.0), TouchPhase::Moved, false, 1.2, WIDTH),
+            TrackpadOutput::None
+        );
         // Long after, a wheel of any kind is nothing to do with it.
         assert!(!swipe.holds(3.0));
-        assert_eq!(swipe.scroll(at(8.0, 0.0), TouchPhase::Moved, false, 3.0, WIDTH), TrackpadOutput::None);
+        assert_eq!(
+            swipe.scroll(at(8.0, 0.0), TouchPhase::Moved, false, 3.0, WIDTH),
+            TrackpadOutput::None
+        );
     }
 
     #[test]
@@ -643,14 +764,27 @@ mod tests {
     #[test]
     fn a_swipe_the_host_could_not_start_leaves_the_rest_of_the_gesture_to_the_page() {
         let mut swipe = recognizer();
-        assert_eq!(feed(&mut swipe, TouchPhase::Started, at(30.0, 0.0), 0.0), TrackpadOutput::Begin);
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Started, at(30.0, 0.0), 0.0),
+            TrackpadOutput::Begin
+        );
 
         swipe.decline();
 
         assert!(!swipe.is_swiping());
-        assert_eq!(feed(&mut swipe, TouchPhase::Moved, at(60.0, 0.0), 0.1), TrackpadOutput::None);
-        assert_eq!(feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 0.2), TrackpadOutput::None);
-        assert_eq!(feed(&mut swipe, TouchPhase::Started, at(30.0, 0.0), 1.0), TrackpadOutput::Begin, "the next is its own");
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Moved, at(60.0, 0.0), 0.1),
+            TrackpadOutput::None
+        );
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 0.2),
+            TrackpadOutput::None
+        );
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Started, at(30.0, 0.0), 1.0),
+            TrackpadOutput::Begin,
+            "the next is its own"
+        );
     }
 
     #[test]
@@ -658,16 +792,32 @@ mod tests {
         // The page took the very first frame.
         let mut swipe = recognizer();
         swipe.yield_to_page();
-        assert_eq!(feed(&mut swipe, TouchPhase::Moved, at(80.0, 0.0), 0.1), TrackpadOutput::None);
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Moved, at(80.0, 0.0), 0.1),
+            TrackpadOutput::None
+        );
         assert!(!swipe.is_swiping());
-        assert_eq!(feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 0.2), TrackpadOutput::None);
-        assert_eq!(feed(&mut swipe, TouchPhase::Started, at(30.0, 0.0), 1.0), TrackpadOutput::Begin, "the next is its own");
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Ended, at(0.0, 0.0), 0.2),
+            TrackpadOutput::None
+        );
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Started, at(30.0, 0.0), 1.0),
+            TrackpadOutput::Begin,
+            "the next is its own"
+        );
 
         // The page took a frame after the gesture was already being watched.
         let mut swipe = recognizer();
-        assert_eq!(feed(&mut swipe, TouchPhase::Started, at(4.0, 0.0), 0.0), TrackpadOutput::None);
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Started, at(4.0, 0.0), 0.0),
+            TrackpadOutput::None
+        );
         swipe.yield_to_page();
-        assert_eq!(feed(&mut swipe, TouchPhase::Moved, at(60.0, 0.0), 0.1), TrackpadOutput::None);
+        assert_eq!(
+            feed(&mut swipe, TouchPhase::Moved, at(60.0, 0.0), 0.1),
+            TrackpadOutput::None
+        );
         assert!(!swipe.is_swiping());
     }
 
@@ -677,7 +827,10 @@ mod tests {
 
         swipe.yield_to_page();
 
-        assert!(swipe.is_swiping(), "a swipe the host owns is not the page's to take back");
+        assert!(
+            swipe.is_swiping(),
+            "a swipe the host owns is not the page's to take back"
+        );
     }
 
     #[test]
@@ -686,7 +839,11 @@ mod tests {
         let _ = feed(&mut swipe, TouchPhase::Moved, at(WIDTH, 0.0), 0.5);
 
         assert_eq!(swipe.cancel(0.6), TrackpadOutput::Release { commit: false });
-        assert_eq!(swipe.cancel(0.7), TrackpadOutput::None, "and there is nothing left to cancel");
+        assert_eq!(
+            swipe.cancel(0.7),
+            TrackpadOutput::None,
+            "and there is nothing left to cancel"
+        );
     }
 
     #[test]

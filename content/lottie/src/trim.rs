@@ -122,14 +122,35 @@ fn measure(input: &[SvgPathCommand]) -> Vec<Subpath> {
                 push(&mut current, pos, Piece::Line { a: pos, b: [x, y] });
                 pos = [x, y];
             }
-            QuadraticTo { control_x, control_y, x, y } => {
+            QuadraticTo {
+                control_x,
+                control_y,
+                x,
+                y,
+            } => {
                 // Degree elevation: exactly the same curve as a cubic.
                 let (q, b) = ([control_x, control_y], [x, y]);
                 let lift = |p: Point, q: Point| [p[0] + 2.0 / 3.0 * (q[0] - p[0]), p[1] + 2.0 / 3.0 * (q[1] - p[1])];
-                push(&mut current, pos, Piece::Cubic { a: pos, c1: lift(pos, q), c2: lift(b, q), b });
+                push(
+                    &mut current,
+                    pos,
+                    Piece::Cubic {
+                        a: pos,
+                        c1: lift(pos, q),
+                        c2: lift(b, q),
+                        b,
+                    },
+                );
                 pos = b;
             }
-            CubicTo { control1_x, control1_y, control2_x, control2_y, x, y } => {
+            CubicTo {
+                control1_x,
+                control1_y,
+                control2_x,
+                control2_y,
+                x,
+                y,
+            } => {
                 let piece = Piece::Cubic {
                     a: pos,
                     c1: [control1_x, control1_y],
@@ -238,7 +259,12 @@ fn sub_piece(piece: &Piece, t0: f32, t1: f32) -> Piece {
             let (head, _) = split([a, c1, c2, b], t1);
             let local = if t1 > 0.0 { (t0 / t1).clamp(0.0, 1.0) } else { 0.0 };
             let (_, part) = split(head, local);
-            Piece::Cubic { a: part[0], c1: part[1], c2: part[2], b: part[3] }
+            Piece::Cubic {
+                a: part[0],
+                c1: part[1],
+                c2: part[2],
+                b: part[3],
+            }
         }
     }
 }
@@ -267,7 +293,10 @@ fn push_piece(piece: &Piece, out: &mut Vec<SvgPathCommand>) {
 fn cut(sub: &Subpath, d0: f32, d1: f32, out: &mut Vec<SvgPathCommand>) {
     if sub.closed && d0 <= 0.0 && d1 >= sub.length {
         // Whole and closed: keep it closed so the seam is a join, not two caps.
-        out.push(MoveTo { x: sub.start[0], y: sub.start[1] });
+        out.push(MoveTo {
+            x: sub.start[0],
+            y: sub.start[1],
+        });
         let kept = sub.pieces.len() - usize::from(sub.closing_piece);
         for (piece, _) in &sub.pieces[..kept] {
             push_piece(piece, out);

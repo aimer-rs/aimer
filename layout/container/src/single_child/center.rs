@@ -1,13 +1,11 @@
-use aimer_widget::CreatedAt;
 use aimer_attribute::BoxConstraint;
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::ResolvedSize;
 use aimer_macro::{EventElement, Rebuildable};
+use aimer_widget::CreatedAt;
 use aimer_widget::base::BuildContext;
+use aimer_widget::{AnyElement, AnyWidget, Drawable, Element, LayoutElement, RequiredChild, VisitorElement, Widget};
 use aimer_widget::{ContentHash, ContentHasher};
-use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, LayoutElement, RequiredChild, VisitorElement, Widget,
-};
 
 use super::hug::hugged_size;
 
@@ -64,14 +62,17 @@ impl Center {
             child: RequiredChild,
         }
     }
-    
+
     /// Create the centering child
-    /// 
+    ///
     /// Shorthand for the [`Center::new`] and [`Center::child`]
     #[inline]
     #[track_caller]
     pub fn with_child<W: Widget>(child: W) -> Center<W> {
-        Center { created_at: CreatedAt::here(),child}
+        Center {
+            created_at: CreatedAt::here(),
+            child,
+        }
     }
 
     /// Attaches the required child and completes this builder.
@@ -80,7 +81,10 @@ impl Center {
     /// branch type erasure.
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> Center<W> {
-        Center { created_at: self.created_at, child }
+        Center {
+            created_at: self.created_at,
+            child,
+        }
     }
 
     /// Attaches `child` and erases the resulting widget's concrete type.
@@ -153,11 +157,7 @@ impl RawCenter {
     /// The child sees exactly its own size, so a child that fills (a `Row`, a
     /// `Container` with an `Auto` axis) fills itself and not the whole parent.
     #[inline]
-    fn child_context<'a>(
-        ctx: &BuildContext<'a>,
-        offset: Vec2d,
-        size: ResolvedSize,
-    ) -> BuildContext<'a> {
+    fn child_context<'a>(ctx: &BuildContext<'a>, offset: Vec2d, size: ResolvedSize) -> BuildContext<'a> {
         let mut child_ctx = ctx.clone();
         child_ctx.parent_size = size;
         child_ctx.box_constraint = BoxConstraint {
@@ -166,9 +166,10 @@ impl RawCenter {
             max_width: size.width,
             max_height: size.height,
         };
-        child_ctx.set_visible_rect(ctx
-            .visible_rect()
-            .map(|(x, y, width, height)| (x - offset.x, y - offset.y, width, height)));
+        child_ctx.set_visible_rect(
+            ctx.visible_rect()
+                .map(|(x, y, width, height)| (x - offset.x, y - offset.y, width, height)),
+        );
         child_ctx
     }
 
@@ -180,8 +181,7 @@ impl RawCenter {
         }
         let (offset, size) = self.place(ctx);
         let valid = |value: f32| value.is_finite() && (0.0..=1_000_000.0).contains(&value);
-        if !valid(size.width) || !valid(size.height) || !offset.x.is_finite() || !offset.y.is_finite()
-        {
+        if !valid(size.width) || !valid(size.height) || !offset.x.is_finite() || !offset.y.is_finite() {
             return None;
         }
         Some((offset, Self::child_context(ctx, offset, size)))
@@ -195,11 +195,7 @@ impl Drawable for RawCenter {
 
     fn paint(&self, _ctx: &BuildContext) {}
 
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        _child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, _child: &dyn Element) -> Option<BuildContext<'a>> {
         self.retained_layout(ctx).map(|(_, child_ctx)| child_ctx)
     }
 
@@ -207,21 +203,14 @@ impl Drawable for RawCenter {
         &self,
         ctx: &BuildContext,
         child: &dyn Element,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         let (offset, child_ctx) = self.retained_layout(ctx)?;
         let position = child.pos().unwrap_or_default();
         let size = child
             .paint_bounds(&child_ctx)
             .unwrap_or_else(|| child.content_size(&child_ctx));
-        let bounds = aimer_cupid::draw_cmd::Rect::new(
-            offset.x + position.x,
-            offset.y + position.y,
-            size.width,
-            size.height,
-        );
+        let bounds =
+            aimer_cupid::draw_cmd::Rect::new(offset.x + position.x, offset.y + position.y, size.width, size.height);
         if !bounds.x.is_finite()
             || !bounds.y.is_finite()
             || !bounds.width.is_finite()
@@ -403,11 +392,7 @@ mod tests {
         ctx
     }
 
-    fn centered(
-        child_width: f32,
-        child_height: f32,
-        ctx: &BuildContext,
-    ) -> (AnyElement, Rc<Cell<Observation>>) {
+    fn centered(child_width: f32, child_height: f32, ctx: &BuildContext) -> (AnyElement, Rc<Cell<Observation>>) {
         let observation = Rc::new(Cell::new(Observation::default()));
         let element = Center::new()
             .child(Probe {

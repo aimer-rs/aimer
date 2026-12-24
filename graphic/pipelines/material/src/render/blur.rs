@@ -88,12 +88,7 @@ impl<B: GpuBackend> BackdropBlur<B> {
         }
     }
 
-    pub(super) fn prepare(
-        &mut self,
-        parent: &MaterialPipeline<B>,
-        backend: &B,
-        capture_changed: bool,
-    ) -> bool {
+    pub(super) fn prepare(&mut self, parent: &MaterialPipeline<B>, backend: &B, capture_changed: bool) -> bool {
         let texture_changed = self.width != parent.backdrop_width
             || self.height != parent.backdrop_height
             || self.format != parent.backdrop_format;
@@ -113,8 +108,7 @@ impl<B: GpuBackend> BackdropBlur<B> {
                 parent.backdrop_width,
                 parent.backdrop_height,
             );
-            self.view =
-                backend.create_texture_view(&self._texture, "backdrop horizontal blur view");
+            self.view = backend.create_texture_view(&self._texture, "backdrop horizontal blur view");
             self.width = parent.backdrop_width;
             self.height = parent.backdrop_height;
             self.format = parent.backdrop_format;
@@ -122,21 +116,14 @@ impl<B: GpuBackend> BackdropBlur<B> {
         }
         let buffer_changed = parent.requests.len() > self.capacity;
         if buffer_changed {
-            self.capacity = parent
-                .requests
-                .len()
-                .next_power_of_two()
-                .min(MAX_REQUESTS_PER_FRAME);
-            self.uniform_buffer =
-                create_uniform_buffer_generic(backend, self.stride, self.capacity * LANES);
+            self.capacity = parent.requests.len().next_power_of_two().min(MAX_REQUESTS_PER_FRAME);
+            self.uniform_buffer = create_uniform_buffer_generic(backend, self.stride, self.capacity * LANES);
         }
         let needs_scratch = parent
             .requests
             .iter()
             .zip(&parent.backdrop_regions)
-            .any(|(request, region)| {
-                region.is_some() && request_blur_factor(request) > 1
-            });
+            .any(|(request, region)| region.is_some() && request_blur_factor(request) > 1);
         let rebind = capture_changed || buffer_changed || texture_changed;
         let scratch_changed = needs_scratch && (self.scratch.is_none() || rebind);
         if rebind {
@@ -168,13 +155,7 @@ impl<B: GpuBackend> BackdropBlur<B> {
             }
             // The intermediate uses capture-local device coordinates. The final
             // pass keeps the original frame coordinates and clipping.
-            let mut uniform = MaterialUniform::from_request(
-                request,
-                self.width,
-                self.height,
-                false,
-                Some(region),
-            );
+            let mut uniform = MaterialUniform::from_request(request, self.width, self.height, false, Some(region));
             uniform.backdrop_rect[0] = 0.0;
             uniform.backdrop_rect[1] = 0.0;
             let factor = uniform.liquid[0].max(1.0) as u32;
@@ -188,8 +169,7 @@ impl<B: GpuBackend> BackdropBlur<B> {
             }
             // A large blur is made on a texture `factor` times smaller: the first
             // pass reads the capture, the other two read the small texture.
-            let (reduced_width, reduced_height) =
-                reduced_extent(region.width, region.height, factor);
+            let (reduced_width, reduced_height) = reduced_extent(region.width, region.height, factor);
             uniform.bounds = [0.0, 0.0, reduced_width as f32, reduced_height as f32];
             uniform.effect[0] = DECIMATE;
             self.write_uniform(0, index, &uniform);
@@ -206,8 +186,7 @@ impl<B: GpuBackend> BackdropBlur<B> {
 
     fn write_uniform(&mut self, lane: usize, index: usize, uniform: &MaterialUniform) {
         let start = (lane * self.capacity + index) * self.stride as usize;
-        self.upload[start..start + size_of::<MaterialUniform>()]
-            .copy_from_slice(bytemuck::bytes_of(uniform));
+        self.upload[start..start + size_of::<MaterialUniform>()].copy_from_slice(bytemuck::bytes_of(uniform));
     }
 
     fn create_scratch(&self, parent: &MaterialPipeline<B>, backend: &B) -> Scratch<B> {
@@ -284,12 +263,7 @@ fn request_blur_factor(request: &MaterialRequest) -> u32 {
     blur_downsample(blur_radius_pixels(&request.normalized()))
 }
 
-fn create_texture<B: GpuBackend>(
-    backend: &B,
-    format: B::TextureFormat,
-    width: u32,
-    height: u32,
-) -> B::Texture {
+fn create_texture<B: GpuBackend>(backend: &B, format: B::TextureFormat, width: u32, height: u32) -> B::Texture {
     backend.create_texture(&TextureDescriptor {
         label: Some("backdrop horizontal blur".to_string()),
         size: (width, height, 1),
@@ -331,8 +305,7 @@ mod tests {
             source_texture: Some(&source),
         };
         let mut parent = MaterialPipeline::new(&backend, format, crate::AntiAlias::Analytic);
-        let request =
-            MaterialRequest::new(MaterialKind::BackdropFilter, [160.0, 92.0, 320.0, 208.0]);
+        let request = MaterialRequest::new(MaterialKind::BackdropFilter, [160.0, 92.0, 320.0, 208.0]);
         parent.prepare_command(&request);
         parent.prepare(&ctx);
         let blur = parent.blur.as_ref().unwrap();

@@ -102,10 +102,7 @@ impl MagnificationStyle {
             (false, true) => 1.0,
             _ => 0.5,
         };
-        [
-            coordinate(Self::LEFT, Self::RIGHT),
-            coordinate(Self::TOP, Self::BOTTOM),
-        ]
+        [coordinate(Self::LEFT, Self::RIGHT), coordinate(Self::TOP, Self::BOTTOM)]
     }
 }
 

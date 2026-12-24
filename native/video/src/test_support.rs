@@ -105,9 +105,7 @@ impl PlatformVideo for Fake {
         let id = state.pending_frames.remove(0);
         state.shown_frame = Some(id);
         // SAFETY: the tests never dereference the texture handle.
-        let frame = unsafe {
-            StoredFrame::new(NativeTexture::Metal(NonNull::dangling()), 1920, 1080, Arc::new(id))
-        };
+        let frame = unsafe { StoredFrame::new(NativeTexture::Metal(NonNull::dangling()), 1920, 1080, Arc::new(id)) };
         frames.store(Some(frame));
         true
     }
@@ -142,4 +140,3 @@ pub(crate) fn ready_player() -> VideoPlayer {
     drop(state);
     player
 }
-

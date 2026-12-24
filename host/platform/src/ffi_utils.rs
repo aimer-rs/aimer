@@ -2,16 +2,16 @@
 pub mod android_appearance;
 #[cfg(target_os = "android")]
 pub mod android_screen;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+mod apple_accessibility;
+#[cfg(target_os = "ios")]
+pub mod ios_accessibility;
 #[cfg(target_os = "ios")]
 pub mod ios_appearance;
 #[cfg(target_os = "ios")]
 pub mod ios_safe_area;
 #[cfg(target_os = "ios")]
 pub mod ios_screen;
-#[cfg(any(target_os = "macos", target_os = "ios"))]
-mod apple_accessibility;
-#[cfg(target_os = "ios")]
-pub mod ios_accessibility;
 #[cfg(target_os = "macos")]
 pub mod macos_accessibility;
 #[cfg(target_os = "macos")]

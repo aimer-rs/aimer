@@ -65,8 +65,7 @@ impl MemoryAllocator {
                     required, requirements.size
                 )
             });
-        let memory_flags =
-            self.core.memory_properties.memory_types[memory_type as usize].property_flags;
+        let memory_flags = self.core.memory_properties.memory_types[memory_type as usize].property_flags;
         let non_coherent_host_memory = memory_flags.contains(vk::MemoryPropertyFlags::HOST_VISIBLE)
             && !memory_flags.contains(vk::MemoryPropertyFlags::HOST_COHERENT);
         let atom_alignment = if non_coherent_host_memory {
@@ -192,13 +191,9 @@ impl Allocation {
     }
 
     pub(super) fn write(&self, offset: u64, bytes: &[u8]) {
-        assert!(
-            self.is_host_visible(),
-            "Vulkan allocation is not host-visible"
-        );
+        assert!(self.is_host_visible(), "Vulkan allocation is not host-visible");
         assert!(offset.saturating_add(bytes.len() as u64) <= self.0.size);
-        let destination = (self.0.block.mapped_address as *mut u8)
-            .wrapping_add((self.0.offset + offset) as usize);
+        let destination = (self.0.block.mapped_address as *mut u8).wrapping_add((self.0.offset + offset) as usize);
         // SAFETY: the block is persistently mapped, and the preceding bounds
         // check keeps this exact copy within the allocation's requested size.
         unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), destination, bytes.len()) };
@@ -206,14 +201,10 @@ impl Allocation {
     }
 
     pub(super) fn read(&self, size: u64) -> Vec<u8> {
-        assert!(
-            self.is_host_visible(),
-            "Vulkan allocation is not host-visible"
-        );
+        assert!(self.is_host_visible(), "Vulkan allocation is not host-visible");
         assert!(size <= self.0.size);
         self.invalidate(0, size);
-        let source =
-            (self.0.block.mapped_address as *const u8).wrapping_add(self.0.offset as usize);
+        let source = (self.0.block.mapped_address as *const u8).wrapping_add(self.0.offset as usize);
         let mut bytes = vec![0; size as usize];
         // SAFETY: the block is persistently mapped and `size` was checked
         // against this allocation before constructing the source pointer.
@@ -239,14 +230,7 @@ impl Allocation {
         {
             return;
         }
-        let atom = self
-            .0
-            .block
-            .core
-            .properties
-            .limits
-            .non_coherent_atom_size
-            .max(1);
+        let atom = self.0.block.core.properties.limits.non_coherent_atom_size.max(1);
         let start = (self.0.offset + offset) / atom * atom;
         let end = align_up(self.0.offset + offset + size, atom).min(self.0.block.size);
         let range = vk::MappedMemoryRange::default()
@@ -255,17 +239,9 @@ impl Allocation {
             .size(end.saturating_sub(start));
         unsafe {
             if flush {
-                self.0
-                    .block
-                    .core
-                    .device
-                    .flush_mapped_memory_ranges(&[range])
+                self.0.block.core.device.flush_mapped_memory_ranges(&[range])
             } else {
-                self.0
-                    .block
-                    .core
-                    .device
-                    .invalidate_mapped_memory_ranges(&[range])
+                self.0.block.core.device.invalidate_mapped_memory_ranges(&[range])
             }
             .expect("synchronize non-coherent Vulkan memory");
         }

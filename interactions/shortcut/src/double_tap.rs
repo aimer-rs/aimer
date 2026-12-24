@@ -95,7 +95,11 @@ impl DoubleTap {
         let added = held.without(before);
         if held.contains(before) && Key::double_tap(added).is_some() {
             // Down on top of what is held, one at a time, starts a tap.
-            self.pressed = Some(Press { held: before, modifier: added, at: now });
+            self.pressed = Some(Press {
+                held: before,
+                modifier: added,
+                at: now,
+            });
         } else {
             self.interrupt();
         }
@@ -123,7 +127,10 @@ impl DoubleTap {
                     && first.held == press.held
                     && now.saturating_duration_since(first.at) <= Self::WINDOW =>
             {
-                Some(Tapped { modifier: press.modifier, held: press.held })
+                Some(Tapped {
+                    modifier: press.modifier,
+                    held: press.held,
+                })
             }
             _ => {
                 self.first = Some(Press { at: now, ..press });

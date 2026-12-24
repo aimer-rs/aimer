@@ -143,8 +143,7 @@ impl From<FontError> for BundleFontError {
 }
 
 /// Paths already registered by [`BundleFont`], so registering twice is free.
-static REGISTERED: Mutex<Vec<(&'static str, FontWeight, FontStyle, FontFamily)>> =
-    Mutex::new(Vec::new());
+static REGISTERED: Mutex<Vec<(&'static str, FontWeight, FontStyle, FontFamily)>> = Mutex::new(Vec::new());
 
 /// Variants whose load already failed, so the lazy conversion into a
 /// [`FontFamily`] reports the failure once instead of re-reading on every build.
@@ -228,9 +227,7 @@ impl BundleFont {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .iter()
-            .find(|(path, weight, style, _)| {
-                *path == self.path && *weight == self.weight && *style == self.style
-            })
+            .find(|(path, weight, style, _)| *path == self.path && *weight == self.weight && *style == self.style)
             .map(|entry| entry.3)
     }
 
@@ -266,9 +263,7 @@ impl BundleFont {
             } else {
                 format!("/{}", self.path)
             };
-            crate::fetch_bytes(&url)
-                .await
-                .map_err(BundleFontError::Read)?
+            crate::fetch_bytes(&url).await.map_err(BundleFontError::Read)?
         };
         self.register_bytes(&bytes)
     }
@@ -285,14 +280,10 @@ impl BundleFont {
             Err(FontError::DuplicateVariant { family, .. }) => family,
             Err(error) => return Err(error.into()),
         };
-        let mut registered = REGISTERED
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut registered = REGISTERED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         if !registered
             .iter()
-            .any(|(path, weight, style, _)| {
-                *path == self.path && *weight == self.weight && *style == self.style
-            })
+            .any(|(path, weight, style, _)| *path == self.path && *weight == self.weight && *style == self.style)
         {
             registered.push((self.path, self.weight, self.style, family));
         }
@@ -320,9 +311,7 @@ impl From<BundleFont> for FontFamily {
             return family;
         }
         let variant = (font.path, font.weight, font.style);
-        let mut failed = FAILED
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut failed = FAILED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         if failed.contains(&variant) {
             return FontFamily::SANS_SERIF;
         }
@@ -363,8 +352,7 @@ mod tests {
     /// Writes `bytes` to a per-process temp file and returns its absolute path
     /// as the `'static` string the const-friendly handles require.
     fn temp_file(name: &str, bytes: &[u8]) -> &'static str {
-        let path: PathBuf =
-            std::env::temp_dir().join(format!("aimer_bundled_{}_{name}", std::process::id()));
+        let path: PathBuf = std::env::temp_dir().join(format!("aimer_bundled_{}_{name}", std::process::id()));
         std::fs::write(&path, bytes).unwrap();
         Box::leak(path.to_string_lossy().into_owned().into_boxed_str())
     }
@@ -453,10 +441,7 @@ mod tests {
         let path = temp_file("invalid.ttf", b"not a font");
         let font = BundleFont::new("bundled_invalid_test", path);
 
-        assert_eq!(
-            font.register(),
-            Err(BundleFontError::Font(FontError::InvalidFont))
-        );
+        assert_eq!(font.register(), Err(BundleFontError::Font(FontError::InvalidFont)));
         assert_eq!(font.registered(), None);
     }
 
@@ -465,10 +450,7 @@ mod tests {
         let path = temp_file("reserved.ttf", FONT_BYTES);
         let font = BundleFont::new("monospace", path);
 
-        assert_eq!(
-            font.register(),
-            Err(BundleFontError::Font(FontError::ReservedFamily))
-        );
+        assert_eq!(font.register(), Err(BundleFontError::Font(FontError::ReservedFamily)));
     }
 
     #[test]

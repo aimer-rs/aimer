@@ -8,10 +8,10 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use aimer::quiver::AimerApp;
+use aimer::quiver::HeadlessOptions;
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
 use aimer::{Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
-use aimer::quiver::HeadlessOptions;
 use aimer_cupid::draw_cmd::{MorphGroup, MorphParams, MorphStyle, Rect, RenderOp};
 
 #[derive(Default)]
@@ -55,15 +55,18 @@ impl Element for CapturedElement {
 impl EventElement for CapturedElement {}
 impl Rebuildable for CapturedElement {
     fn rebuild_if_dirty(&self, ctx: &BuildContext) {
-        self.child.rebuild_if_dirty(ctx);
+        self.child
+            .rebuild_if_dirty(ctx);
     }
 }
 impl LayoutElement for CapturedElement {
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        self.child.computed_size(ctx)
+        self.child
+            .computed_size(ctx)
     }
     fn content_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        self.child.content_size(ctx)
+        self.child
+            .content_size(ctx)
     }
 }
 impl Drawable for CapturedElement {
@@ -74,10 +77,12 @@ impl Drawable for CapturedElement {
         aimer::canvas::Canvas::of(ctx).finish();
     }
     fn update(&self, ctx: &BuildContext) {
-        self.child.update(ctx);
+        self.child
+            .update(ctx);
         let mut buttons = Vec::new();
         collect_buttons(self.child.as_ref(), &mut buttons);
-        self.snapshot.replace(Snapshot { buttons });
+        self.snapshot
+            .replace(Snapshot { buttons });
     }
 }
 
@@ -116,14 +121,19 @@ fn click(app: &mut aimer::quiver::HeadlessAimerApp<impl Widget + 'static>, bound
 }
 
 /// The morph hosts in the frame's plan, with the source groups inside them.
-fn morphs(app: &aimer::quiver::HeadlessAimerApp<impl Widget + 'static>) -> Vec<(MorphParams, usize)> {
+fn morphs(
+    app: &aimer::quiver::HeadlessAimerApp<impl Widget + 'static>,
+) -> Vec<(MorphParams, usize)> {
     let mut hosts: Vec<(MorphParams, usize)> = Vec::new();
     for operation in app.render_ops() {
         if let RenderOp::BeginOpacityGroup { morph, .. } = operation {
             match morph {
                 Some(MorphGroup::Host(params)) => hosts.push((params, 0)),
                 Some(MorphGroup::From | MorphGroup::To) => {
-                    hosts.last_mut().expect("a source sits in its host").1 += 1
+                    hosts
+                        .last_mut()
+                        .expect("a source sits in its host")
+                        .1 += 1
                 }
                 None => {}
             }
@@ -150,7 +160,9 @@ fn start() -> (
 
 /// Waits out the page's morph and lets the tree settle.
 fn finish_morph(app: &mut aimer::quiver::HeadlessAimerApp<impl Widget + 'static>) {
-    std::thread::sleep(Duration::from_millis(crate::morph_transition_example::MORPH_MS + 200));
+    std::thread::sleep(Duration::from_millis(
+        crate::morph_transition_example::MORPH_MS + 200,
+    ));
     app.pump_frames(6);
 }
 
@@ -158,14 +170,22 @@ fn finish_morph(app: &mut aimer::quiver::HeadlessAimerApp<impl Widget + 'static>
 fn the_page_starts_without_a_morph() {
     let (app, snapshot) = start();
 
-    assert_eq!(snapshot.borrow().buttons.len(), 10);
+    assert_eq!(
+        snapshot
+            .borrow()
+            .buttons
+            .len(),
+        10
+    );
     assert!(morphs(&app).is_empty(), "the first card is shown as it is");
 }
 
 #[test]
 fn choosing_a_card_morphs_to_it_and_then_settles() {
     let (mut app, snapshot) = start();
-    let tall = snapshot.borrow().buttons[1];
+    let tall = snapshot
+        .borrow()
+        .buttons[1];
 
     click(&mut app, tall);
 
@@ -174,19 +194,30 @@ fn choosing_a_card_morphs_to_it_and_then_settles() {
     assert_eq!(running[0].1, 2, "the outgoing and the incoming card");
     assert_eq!(running[0].0.style, MorphStyle::Dissolve);
     assert!(
-        running[0].0.progress < 1.0,
+        running[0]
+            .0
+            .progress
+            < 1.0,
         "the morph is still under way: {}",
-        running[0].0.progress
+        running[0]
+            .0
+            .progress
     );
 
     finish_morph(&mut app);
-    assert!(morphs(&app).is_empty(), "the outgoing card is dropped when done");
+    assert!(
+        morphs(&app).is_empty(),
+        "the outgoing card is dropped when done"
+    );
 }
 
 #[test]
 fn the_chosen_style_reaches_the_renderer() {
     let (mut app, snapshot) = start();
-    let buttons = snapshot.borrow().buttons.clone();
+    let buttons = snapshot
+        .borrow()
+        .buttons
+        .clone();
     let styles = [
         (3, MorphStyle::Dissolve),
         (4, MorphStyle::Wipe),
@@ -215,7 +246,9 @@ fn the_chosen_style_reaches_the_renderer() {
 #[test]
 fn choosing_the_shown_card_again_changes_nothing() {
     let (mut app, snapshot) = start();
-    let compact = snapshot.borrow().buttons[0];
+    let compact = snapshot
+        .borrow()
+        .buttons[0];
 
     click(&mut app, compact);
 
@@ -225,7 +258,9 @@ fn choosing_the_shown_card_again_changes_nothing() {
 #[test]
 fn the_navigation_bar_pushes_its_title_and_divides_its_controls() {
     let (mut app, snapshot) = start();
-    let library = snapshot.borrow().buttons[9];
+    let library = snapshot
+        .borrow()
+        .buttons[9];
 
     click(&mut app, library);
 
@@ -237,7 +272,11 @@ fn the_navigation_bar_pushes_its_title_and_divides_its_controls() {
         .iter()
         .find(|(params, _)| params.style == MorphStyle::Slide)
         .expect("the title slides");
-    assert_eq!(slide.0.direction, [1.0, 0.0], "old out to the right, new in from the left");
+    assert_eq!(
+        slide.0.direction,
+        [1.0, 0.0],
+        "old out to the right, new in from the left"
+    );
     assert_eq!(slide.1, 2);
     let goo = running
         .iter()
@@ -309,12 +348,19 @@ fn capture(
                 rows_per_image: Some(height),
             },
         },
-        Extent3d { width, height, depth_or_array_layers: 1 },
+        Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
     );
     backend.submit(encoder);
     let padded = backend.read_buffer(&readback, u64::from(row) * u64::from(height));
     let mut ppm = format!("P6\n{width} {height}\n255\n").into_bytes();
-    for line in padded.chunks(row as usize).take(height as usize) {
+    for line in padded
+        .chunks(row as usize)
+        .take(height as usize)
+    {
         for pixel in line[..(width * 4) as usize].chunks_exact(4) {
             ppm.extend_from_slice(&pixel[..3]);
         }
@@ -328,7 +374,8 @@ fn capture(
 #[ignore = "writes images for a person to look at"]
 #[cfg(target_os = "macos")]
 fn capture_navigation_bar_frames() {
-    let dir = std::path::PathBuf::from(std::env::var("MORPH_CAPTURE_DIR").expect("MORPH_CAPTURE_DIR"));
+    let dir =
+        std::path::PathBuf::from(std::env::var("MORPH_CAPTURE_DIR").expect("MORPH_CAPTURE_DIR"));
     let backend = aimer_cupid::backend::metal::MetalBackend::new().expect("Metal");
     let format = <aimer_cupid::backend::metal::MetalBackend as aimer_cupid::backend::GpuBackend>::rgba8_unorm_format();
     let mut renderer = aimer_cupid::renderer::RendererImpl::with_antialiasing(
@@ -340,12 +387,25 @@ fn capture_navigation_bar_frames() {
     let size = (900, 800);
     capture(&app, &mut renderer, &backend, &dir.join("bar_00.ppm"), size);
 
-    let library = snapshot.borrow().buttons[9];
+    let library = snapshot
+        .borrow()
+        .buttons[9];
     click(&mut app, library);
     let started = aimer_time::Instant::now();
     for frame in 1..=20 {
-        capture(&app, &mut renderer, &backend, &dir.join(format!("bar_{frame:02}.ppm")), size);
-        println!("frame {frame} at {} ms", started.elapsed().as_millis());
+        capture(
+            &app,
+            &mut renderer,
+            &backend,
+            &dir.join(format!("bar_{frame:02}.ppm")),
+            size,
+        );
+        println!(
+            "frame {frame} at {} ms",
+            started
+                .elapsed()
+                .as_millis()
+        );
         std::thread::sleep(Duration::from_millis(45));
         app.render_frame();
     }

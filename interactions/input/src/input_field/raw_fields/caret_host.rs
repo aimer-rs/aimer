@@ -47,9 +47,7 @@ impl CaretSlot {
         if self.custom.get() != Some(custom) {
             let widget = builder
                 .map(|builder| builder.build(context.clone()))
-                .unwrap_or_else(|| {
-                    DefaultCaret::with_color_cell(context, self.builtin_color.clone()).boxed()
-                });
+                .unwrap_or_else(|| DefaultCaret::with_color_cell(context, self.builtin_color.clone()).boxed());
             let retained = ChildBuilder::from_widget(widget);
             let element = retained.build(ctx);
             *child = Some(retained);
@@ -121,10 +119,10 @@ impl RawTextFieldHost {
                 height: geometry.height,
             };
             if self.smooth {
-                let (drawn, moving) =
-                    self.glide
-                        .borrow_mut()
-                        .advance(rect, context.offset(), self.field.now());
+                let (drawn, moving) = self
+                    .glide
+                    .borrow_mut()
+                    .advance(rect, context.offset(), self.field.now());
                 if moving {
                     // The caret is on its way: nothing else changes while it
                     // travels, so it has to ask for the frames it moves on. A frame
@@ -136,10 +134,7 @@ impl RawTextFieldHost {
                 rect = drawn;
             }
             CaretPlacement {
-                offset: Vec2d {
-                    x: rect.x,
-                    y: rect.y,
-                },
+                offset: Vec2d { x: rect.x, y: rect.y },
                 size: ResolvedSize {
                     width: rect.width,
                     height: rect.height,
@@ -290,14 +285,10 @@ impl Drawable for RawCaretPlacement {
             max_width: placement.size.width,
             max_height: placement.size.height,
         };
-        caret_ctx.set_visible_rect(ctx.visible_rect().map(|(x, y, width, height)| {
-            (
-                x - placement.offset.x,
-                y - placement.offset.y,
-                width,
-                height,
-            )
-        }));
+        caret_ctx.set_visible_rect(
+            ctx.visible_rect()
+                .map(|(x, y, width, height)| (x - placement.offset.x, y - placement.offset.y, width, height)),
+        );
         ctx.canvas.save();
         ctx.canvas.translate(placement.offset);
         self.child.update(&caret_ctx);
@@ -313,7 +304,6 @@ impl Drawable for RawCaretPlacement {
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
         self.child.sync_paint_geometry(ctx);
     }
-
 }
 
 impl Drawable for RawTextFieldHost {
@@ -451,11 +441,7 @@ impl EventElement for RawTextFieldHost {
         self.field.perform_semantic_action(action)
     }
 
-    fn on_event_with_context(
-        &self,
-        event: &ElementEvent,
-        _context: &mut EventDispatchContext<'_, '_>,
-    ) -> EventResult {
+    fn on_event_with_context(&self, event: &ElementEvent, _context: &mut EventDispatchContext<'_, '_>) -> EventResult {
         // A press or release over an embedded widget belongs to the widget. It has
         // had its turn by the time the event gets here, because children go first,
         // and a widget that acts on the tap, such as a copy button, does not
@@ -557,10 +543,7 @@ impl Rebuildable for RawTextFieldHost {
     }
 
     fn adopt_runtime_state_from(&self, old: &dyn Element) {
-        let Some(old) = old
-            .option_any()
-            .and_then(|value| value.downcast_ref::<Self>())
-        else {
+        let Some(old) = old.option_any().and_then(|value| value.downcast_ref::<Self>()) else {
             return;
         };
         self.field.adopt_runtime_state_from(&old.field);
@@ -574,9 +557,9 @@ impl Rebuildable for RawTextFieldHost {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aimer_cupid::utilities::Rgba8;
     use crate::input_field::caret::{CaretBlink, CaretGeometry};
     use crate::input_field::raw_fields::test_support::{dummy_build_context, field_config};
+    use aimer_cupid::utilities::Rgba8;
 
     struct ProbeCaret(Rc<Cell<(f32, f32)>>);
 
@@ -590,8 +573,7 @@ mod tests {
 
     impl Drawable for ProbeCaretElement {
         fn update(&self, ctx: &BuildContext) {
-            self.0
-                .set((ctx.parent_size.width, ctx.parent_size.height));
+            self.0.set((ctx.parent_size.width, ctx.parent_size.height));
         }
     }
 
@@ -637,9 +619,7 @@ mod tests {
             .iter()
             .rev()
             .find_map(|command| match command {
-                aimer_cupid::draw_cmd::DrawCommand::FillRect { color, .. } => {
-                    Some(color.to_rgba8().0)
-                }
+                aimer_cupid::draw_cmd::DrawCommand::FillRect { color, .. } => Some(color.to_rgba8().0),
                 _ => None,
             })
     }
@@ -661,23 +641,13 @@ mod tests {
             false,
         );
 
-        let caret = slot.build(
-            None,
-            caret_context.clone(),
-            Colors::Red,
-            &context,
-        );
+        let caret = slot.build(None, caret_context.clone(), Colors::Red, &context);
         assert_eq!(
             recorded_fill_color(&caret, &context),
             Some(Rgba8::from_argb(Colors::Red.as_u32()).0)
         );
 
-        let caret = slot.build(
-            None,
-            caret_context,
-            Colors::Blue,
-            &context,
-        );
+        let caret = slot.build(None, caret_context, Colors::Blue, &context);
         assert_eq!(
             recorded_fill_color(&caret, &context),
             Some(Rgba8::from_argb(Colors::Blue.as_u32()).0)
@@ -763,7 +733,11 @@ mod tests {
 
         assert!(arrived > from + 10.0, "the cursor moved right: {from} -> {arrived}");
         assert!(midway > from && midway < arrived, "{from} < {midway} < {arrived}");
-        assert_eq!(arrived, host.field.caret_context().geometry().x, "it ends on the published caret");
+        assert_eq!(
+            arrived,
+            host.field.caret_context().geometry().x,
+            "it ends on the published caret"
+        );
     }
 
     /// Typing moves the caret as surely as an arrow key does, so it travels too:
@@ -788,7 +762,10 @@ mod tests {
         host.update(&context);
         let arrived = host.caret_placement.get().offset.x;
 
-        assert!(arrived > from + 3.0, "the caret moved past the typed letter: {from} -> {arrived}");
+        assert!(
+            arrived > from + 3.0,
+            "the caret moved past the typed letter: {from} -> {arrived}"
+        );
         assert!(midway > from && midway < arrived, "{from} < {midway} < {arrived}");
     }
 
@@ -820,7 +797,10 @@ mod tests {
         host.update(&context);
         let arrived = host.caret_placement.get().offset.x;
 
-        assert!(arrived > from + 3.0, "the caret moved past the typed letter: {from} -> {arrived}");
+        assert!(
+            arrived > from + 3.0,
+            "the caret moved past the typed letter: {from} -> {arrived}"
+        );
         assert!(midway > from && midway < arrived, "{from} < {midway} < {arrived}");
     }
 
@@ -845,18 +825,28 @@ mod tests {
         old.field.cursor.set_offset(11);
         old.update(&context);
         let from = old.caret_placement.get().offset.x;
-        assert!(from > 10.0, "the old host drew the caret at the end of the text: {from}");
+        assert!(
+            from > 10.0,
+            "the old host drew the caret at the end of the text: {from}"
+        );
 
         // The rebuild: a new host takes over from the old, then the letter arrives.
         let (new, context) = make();
         new.adopt_runtime_state_from(&old);
         assert!(new.field.insert_text("W"));
         new.update(&context);
-        assert_eq!(new.caret_placement.get().offset.x, from, "the caret leaves from where it was");
+        assert_eq!(
+            new.caret_placement.get().offset.x,
+            from,
+            "the caret leaves from where it was"
+        );
 
         new.field.test_clock.set(Some(start + CaretGlide::DURATION * 2));
         new.update(&context);
-        assert!(new.caret_placement.get().offset.x > from + 3.0, "and arrives past the new letter");
+        assert!(
+            new.caret_placement.get().offset.x > from + 3.0,
+            "and arrives past the new letter"
+        );
     }
 
     #[test]
@@ -884,7 +874,9 @@ mod tests {
         let (host, context) = glide_host(start);
         let repaints = Rc::new(Cell::new(0_u32));
         let counted = Rc::clone(&repaints);
-        host.field.caret_context().set_repaint_callback(Rc::new(move || counted.set(counted.get() + 1)));
+        host.field
+            .caret_context()
+            .set_repaint_callback(Rc::new(move || counted.set(counted.get() + 1)));
         host.field.cursor.set_offset(0);
         host.update(&context);
 
@@ -893,7 +885,10 @@ mod tests {
         host.field.test_clock.set(Some(start + CaretGlide::DURATION / 2));
         let before = repaints.get();
         host.update(&context);
-        assert!(repaints.get() > before, "still moving, so it asks for another frame of itself");
+        assert!(
+            repaints.get() > before,
+            "still moving, so it asks for another frame of itself"
+        );
 
         host.field.test_clock.set(Some(start + CaretGlide::DURATION * 2));
         host.update(&context);

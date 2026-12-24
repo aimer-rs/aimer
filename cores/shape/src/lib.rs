@@ -19,15 +19,14 @@ mod sdf;
 pub use fit::{FitError, ShapeFit};
 pub use geometry::{Point, ShapeBounds, ShapeSize, ShapeTransform};
 pub use hit_test::ShapeHitTest;
+pub use morph::{SdfFrame, SdfLook, SdfShape};
 pub use paint::{
-    DashSettings, FillRule, FillStyle, LineCap, LineJoin, PaintError, ShapeClip, ShapeColor,
-    ShapeFill, ShapeLineCap, ShapeLineJoin, ShapeStyle, StrokeStyle,
+    DashSettings, FillRule, FillStyle, LineCap, LineJoin, PaintError, ShapeClip, ShapeColor, ShapeFill, ShapeLineCap,
+    ShapeLineJoin, ShapeStyle, StrokeStyle,
 };
 pub use path::{
-    ArcError, ShapeCommand, ShapeError, ShapeLimits, ShapePath, ShapePathBuilder, ShapePathId,
-    ShapePolyline,
+    ArcError, ShapeCommand, ShapeError, ShapeLimits, ShapePath, ShapePathBuilder, ShapePathId, ShapePolyline,
 };
-pub use morph::{SdfFrame, SdfLook, SdfShape};
 pub use preset::ShapePreset;
 pub use sdf::{SDF_SPREAD, SdfError, ShapeSdf, decode_distance, encode_distance};
 

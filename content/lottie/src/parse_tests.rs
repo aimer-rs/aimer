@@ -74,8 +74,10 @@ fn header_errors() {
 
 #[test]
 fn layer_basics_and_defaults() {
-    let c = comp(r#"{"ty":3,"nm":"parent","ind":1,"ks":{}},
-                    {"ty":3,"nm":"child","ind":2,"parent":1,"ip":10,"op":50,"st":5,"hd":true,"ks":{}}"#);
+    let c = comp(
+        r#"{"ty":3,"nm":"parent","ind":1,"ks":{}},
+                    {"ty":3,"nm":"child","ind":2,"parent":1,"ip":10,"op":50,"st":5,"hd":true,"ks":{}}"#,
+    );
     let (a, b) = (&c.layers[0], &c.layers[1]);
     assert_eq!((a.index, a.parent, a.name.as_str()), (Some(1), None, "parent"));
     assert_eq!((a.in_frame, a.out_frame, a.start_frame), (0.0, 60.0, 0.0));
@@ -94,7 +96,10 @@ fn unsupported_layer_is_kept_and_reported() {
     assert_eq!(c.layers[0].index, Some(7));
     assert_eq!(
         c.diagnostics,
-        vec![Diagnostic::Unsupported { layer: "label".into(), feature: "layer type 5".into() }]
+        vec![Diagnostic::Unsupported {
+            layer: "label".into(),
+            feature: "layer type 5".into()
+        }]
     );
 }
 
@@ -104,7 +109,10 @@ fn layer_without_a_type_is_dropped_with_a_diagnostic() {
     assert!(c.layers.is_empty());
     assert_eq!(
         c.diagnostics,
-        vec![Diagnostic::Malformed { layer: "broken".into(), what: "layer type" }]
+        vec![Diagnostic::Malformed {
+            layer: "broken".into(),
+            what: "layer type"
+        }]
     );
 }
 
@@ -140,9 +148,16 @@ fn animated_vec2_with_bezier_and_linear_segments() {
             Keyframe {
                 time: 0.0,
                 value: [0.0, 0.0],
-                interpolation: Interpolation::Bezier { ease_out: [0.25, 0.5], ease_in: [0.75, 1.0] },
+                interpolation: Interpolation::Bezier {
+                    ease_out: [0.25, 0.5],
+                    ease_in: [0.75, 1.0]
+                },
             },
-            Keyframe { time: 30.0, value: [100.0, 50.0], interpolation: Interpolation::Linear },
+            Keyframe {
+                time: 30.0,
+                value: [100.0, 50.0],
+                interpolation: Interpolation::Linear
+            },
         ]))
     );
 }
@@ -155,11 +170,16 @@ fn animated_scalar_accepts_scalar_easing_and_hold() {
             {"t":10,"s":[90],"o":{"x":0.5,"y":0},"i":{"x":0.5,"y":1}},
             {"t":20,"s":[180]}]}}"#,
     );
-    let Property::Animated(keys) = t.rotation else { panic!("expected keyframes") };
+    let Property::Animated(keys) = t.rotation else {
+        panic!("expected keyframes")
+    };
     assert_eq!(keys[0].interpolation, Interpolation::Hold);
     assert_eq!(
         keys[1].interpolation,
-        Interpolation::Bezier { ease_out: [0.5, 0.0], ease_in: [0.5, 1.0] }
+        Interpolation::Bezier {
+            ease_out: [0.5, 0.0],
+            ease_in: [0.5, 1.0]
+        }
     );
     assert_eq!(keys[2].value, 180.0);
 }
@@ -167,7 +187,9 @@ fn animated_scalar_accepts_scalar_easing_and_hold() {
 #[test]
 fn old_style_end_value_fills_a_last_keyframe_without_start() {
     let t = transform(r#"{"r":{"a":1,"k":[{"t":0,"s":[0],"e":[10]},{"t":10}]}}"#);
-    let Property::Animated(keys) = t.rotation else { panic!("expected keyframes") };
+    let Property::Animated(keys) = t.rotation else {
+        panic!("expected keyframes")
+    };
     assert_eq!(keys.len(), 2);
     assert_eq!(keys[1].value, 10.0);
 }
@@ -232,19 +254,35 @@ fn group_with_rect_ellipse_fill_stroke() {
              "lc":2,"lj":3,"ml":7},
             {"ty":"tr","p":{"a":0,"k":[9,9]},"o":{"a":0,"k":80}}]}"#,
     );
-    let [Shape::Group(g)] = items.as_slice() else { panic!("one group expected") };
+    let [Shape::Group(g)] = items.as_slice() else {
+        panic!("one group expected")
+    };
     assert_eq!(g.name, "g");
     assert_eq!(g.transform.position, Position::Joint(st([9.0, 9.0])));
     assert_eq!(g.transform.opacity, st(80.0));
     assert_eq!(g.items.len(), 4, "the transform is lifted out of the items");
     assert_eq!(
         g.items[0],
-        Shape::Rect(Rect { position: st([1.0, 2.0]), size: st([30.0, 40.0]), roundness: st(4.0) })
+        Shape::Rect(Rect {
+            position: st([1.0, 2.0]),
+            size: st([30.0, 40.0]),
+            roundness: st(4.0)
+        })
     );
-    assert_eq!(g.items[1], Shape::Ellipse(Ellipse { position: st([0.0, 0.0]), size: st([8.0, 8.0]) }));
+    assert_eq!(
+        g.items[1],
+        Shape::Ellipse(Ellipse {
+            position: st([0.0, 0.0]),
+            size: st([8.0, 8.0])
+        })
+    );
     assert_eq!(
         g.items[2],
-        Shape::Fill(Fill { color: st([1.0, 0.5, 0.0, 1.0]), opacity: st(50.0), rule: FillRule::EvenOdd })
+        Shape::Fill(Fill {
+            color: st([1.0, 0.5, 0.0, 1.0]),
+            opacity: st(50.0),
+            rule: FillRule::EvenOdd
+        })
     );
     assert_eq!(
         g.items[3],
@@ -264,10 +302,19 @@ fn fill_and_stroke_defaults() {
     let items = shapes(r#"{"ty":"fl"},{"ty":"st"}"#);
     assert_eq!(
         items[0],
-        Shape::Fill(Fill { color: st([1.0; 4]), opacity: st(100.0), rule: FillRule::NonZero })
+        Shape::Fill(Fill {
+            color: st([1.0; 4]),
+            opacity: st(100.0),
+            rule: FillRule::NonZero
+        })
     );
-    let Shape::Stroke(s) = &items[1] else { panic!("stroke expected") };
-    assert_eq!((s.width.clone(), s.cap, s.join, s.miter_limit), (st(1.0), LineCap::Butt, LineJoin::Miter, 4.0));
+    let Shape::Stroke(s) = &items[1] else {
+        panic!("stroke expected")
+    };
+    assert_eq!(
+        (s.width.clone(), s.cap, s.join, s.miter_limit),
+        (st(1.0), LineCap::Butt, LineJoin::Miter, 4.0)
+    );
 }
 
 #[test]
@@ -276,8 +323,12 @@ fn path_shape() {
         r#"{"ty":"sh","ks":{"a":0,"k":{"c":true,
             "v":[[0,0],[10,0],[10,10]],"i":[[0,0],[0,0],[0,0]],"o":[[1,1],[0,0],[0,0]]}}}"#,
     );
-    let [Shape::Path(p)] = items.as_slice() else { panic!("one path expected") };
-    let Property::Static(b) = &p.path else { panic!("static path expected") };
+    let [Shape::Path(p)] = items.as_slice() else {
+        panic!("one path expected")
+    };
+    let Property::Static(b) = &p.path else {
+        panic!("static path expected")
+    };
     assert!(b.closed);
     assert_eq!(b.vertices, [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]]);
     assert_eq!(b.out_tangents[0], [1.0, 1.0]);
@@ -290,8 +341,12 @@ fn animated_path_reads_each_keyframe_shape() {
             {"t":0,"s":[{"c":false,"v":[[0,0],[1,1]],"i":[[0,0],[0,0]],"o":[[0,0],[0,0]]}]},
             {"t":9,"s":[{"c":false,"v":[[0,0],[5,5]],"i":[[0,0],[0,0]],"o":[[0,0],[0,0]]}]}]}}"#,
     );
-    let [Shape::Path(p)] = items.as_slice() else { panic!("one path expected") };
-    let Property::Animated(keys) = &p.path else { panic!("keyframes expected") };
+    let [Shape::Path(p)] = items.as_slice() else {
+        panic!("one path expected")
+    };
+    let Property::Animated(keys) = &p.path else {
+        panic!("keyframes expected")
+    };
     assert_eq!(keys[1].value.vertices[1], [5.0, 5.0]);
 }
 
@@ -303,7 +358,10 @@ fn path_with_mismatched_tangents_is_malformed() {
     );
     assert_eq!(
         c.diagnostics,
-        vec![Diagnostic::Malformed { layer: "p".into(), what: "path" }]
+        vec![Diagnostic::Malformed {
+            layer: "p".into(),
+            what: "path"
+        }]
     );
 }
 
@@ -313,7 +371,9 @@ fn trim_path() {
         r#"{"ty":"tm","s":{"a":0,"k":10},"e":{"a":1,"k":[{"t":0,"s":[0]},{"t":9,"s":[100]}]},
             "o":{"a":0,"k":90},"m":2}"#,
     );
-    let [Shape::Trim(t)] = items.as_slice() else { panic!("one trim expected") };
+    let [Shape::Trim(t)] = items.as_slice() else {
+        panic!("one trim expected")
+    };
     assert_eq!(t.start, st(10.0));
     assert!(matches!(t.end, Property::Animated(_)));
     assert_eq!(t.offset, st(90.0));
@@ -323,8 +383,13 @@ fn trim_path() {
 #[test]
 fn trim_defaults_cover_the_whole_path() {
     let items = shapes(r#"{"ty":"tm"}"#);
-    let [Shape::Trim(t)] = items.as_slice() else { panic!("one trim expected") };
-    assert_eq!((t.start.clone(), t.end.clone(), t.offset.clone()), (st(0.0), st(100.0), st(0.0)));
+    let [Shape::Trim(t)] = items.as_slice() else {
+        panic!("one trim expected")
+    };
+    assert_eq!(
+        (t.start.clone(), t.end.clone(), t.offset.clone()),
+        (st(0.0), st(100.0), st(0.0))
+    );
     assert!(t.simultaneous);
 }
 
@@ -336,12 +401,17 @@ fn unsupported_and_hidden_shapes_are_skipped() {
             {"ty":"fl","hd":true},
             {"ty":"el","p":{"a":0,"k":[0,0]},"s":{"a":0,"k":[2,2]}}]}"#,
     );
-    let LayerKind::Shape(items) = &c.layers[0].kind else { panic!("shape layer expected") };
+    let LayerKind::Shape(items) = &c.layers[0].kind else {
+        panic!("shape layer expected")
+    };
     assert_eq!(items.len(), 1);
     assert!(matches!(items[0], Shape::Ellipse(_)));
     assert_eq!(
         c.diagnostics,
-        vec![Diagnostic::Unsupported { layer: "s".into(), feature: "shape type `rp`".into() }]
+        vec![Diagnostic::Unsupported {
+            layer: "s".into(),
+            feature: "shape type `rp`".into()
+        }]
     );
 }
 
@@ -395,10 +465,16 @@ fn every_matte_mode_is_read() {
 #[test]
 fn a_matte_that_does_not_exist_is_dropped_with_a_diagnostic() {
     let c = comp(r#"{"ty":4,"nm":"orphan","ind":1,"tt":1,"tp":9,"ks":{},"shapes":[]}"#);
-    assert_eq!(c.layers[0].matte, None, "no matte to cut by, so the layer is drawn as it is");
+    assert_eq!(
+        c.layers[0].matte, None,
+        "no matte to cut by, so the layer is drawn as it is"
+    );
     assert_eq!(
         c.diagnostics,
-        [Diagnostic::Malformed { layer: "orphan".into(), what: "matte reference" }]
+        [Diagnostic::Malformed {
+            layer: "orphan".into(),
+            what: "matte reference"
+        }]
     );
 }
 
@@ -421,7 +497,10 @@ fn only_the_alpha_matte_is_free_of_diagnostics() {
             r#"{{"ty":4,"ind":1,"td":1,"ks":{{}},"shapes":[]}},{{"ty":4,"nm":"cut","ind":2,"tt":{code},"tp":1,"ks":{{}},"shapes":[]}}"#
         ));
         let expected: Vec<Diagnostic> = feature
-            .map(|feature| Diagnostic::Unsupported { layer: "cut".into(), feature: feature.into() })
+            .map(|feature| Diagnostic::Unsupported {
+                layer: "cut".into(),
+                feature: feature.into(),
+            })
             .into_iter()
             .collect();
         assert_eq!(c.diagnostics, expected, "tt {code}");

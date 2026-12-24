@@ -123,10 +123,7 @@ mod tests {
         let end = WebRecoveryEnd::new();
 
         assert_eq!(
-            ends_reported(
-                &end,
-                &[(true, false), (true, false), (false, false), (false, false)]
-            ),
+            ends_reported(&end, &[(true, false), (true, false), (false, false), (false, false)]),
             1,
             "the frame the edge lands on closes the gesture, and no later one"
         );
@@ -166,10 +163,7 @@ mod tests {
         let end = WebRecoveryEnd::new();
 
         assert_eq!(
-            ends_reported(
-                &end,
-                &[(true, false), (false, false), (true, false), (false, false),]
-            ),
+            ends_reported(&end, &[(true, false), (false, false), (true, false), (false, false),]),
             2
         );
     }

@@ -366,7 +366,9 @@ fn parse_timestamp(text: &str) -> Option<Duration> {
     }
     let millis: u64 = format!("{fraction:0<3}").parse().ok()?;
     let parts = clock.split(':').map(|part| {
-        (!part.is_empty() && part.bytes().all(|b| b.is_ascii_digit())).then(|| part.parse::<u64>().ok()).flatten()
+        (!part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| part.parse::<u64>().ok())
+            .flatten()
     });
     let parts: Option<Vec<u64>> = parts.collect();
     let parts = parts?;
@@ -378,7 +380,9 @@ fn parse_timestamp(text: &str) -> Option<Duration> {
     if minutes > 59 || seconds > 59 {
         return None;
     }
-    Some(Duration::from_millis(((hours * 60 + minutes) * 60 + seconds) * 1000 + millis))
+    Some(Duration::from_millis(
+        ((hours * 60 + minutes) * 60 + seconds) * 1000 + millis,
+    ))
 }
 
 /// Removes styling markup (`<i>`, `<c.yellow>`, `<v Speaker>`, `{\an8}`) and

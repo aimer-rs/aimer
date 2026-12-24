@@ -12,8 +12,8 @@ use aimer_canvas::Canvas;
 use aimer_platform::capture::{self, Error as WindowError};
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable,
-    RequiredChild, RetainedNodeHandle, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, RequiredChild,
+    RetainedNodeHandle, VisitorElement, Widget,
 };
 
 use crate::Image;
@@ -35,8 +35,12 @@ impl Region {
     /// A region, or `None` when it has no area or any of its numbers is not
     /// finite: there is no picture of nothing.
     pub fn new(x: f32, y: f32, width: f32, height: f32) -> Option<Self> {
-        ([x, y, width, height].iter().all(|v| v.is_finite()) && width > 0.0 && height > 0.0)
-            .then_some(Self { x, y, width, height })
+        ([x, y, width, height].iter().all(|v| v.is_finite()) && width > 0.0 && height > 0.0).then_some(Self {
+            x,
+            y,
+            width,
+            height,
+        })
     }
 }
 
@@ -83,7 +87,11 @@ pub struct CaptureRequest {
 
 impl CaptureRequest {
     pub(crate) fn new(region: Region, reply: Receiver<capture::Reply>) -> Self {
-        Self { region, reply, done: false }
+        Self {
+            region,
+            reply,
+            done: false,
+        }
     }
 
     /// The part of the window this will be a picture of.
@@ -130,7 +138,9 @@ impl CaptureRequest {
     fn finish(&self, reply: capture::Reply) -> Result<Image, ShotError> {
         let frame = reply?;
         let Region { x, y, width, height } = self.region;
-        Image::from_frame(&frame).crop_logical(x, y, width, height).ok_or(ShotError::OffScreen)
+        Image::from_frame(&frame)
+            .crop_logical(x, y, width, height)
+            .ok_or(ShotError::OffScreen)
     }
 }
 
@@ -237,7 +247,11 @@ impl Capture {
     #[inline]
     #[track_caller]
     pub fn new() -> Self {
-        Self { created_at: CreatedAt::here(), handle: None, child: RequiredChild }
+        Self {
+            created_at: CreatedAt::here(),
+            handle: None,
+            child: RequiredChild,
+        }
     }
 }
 
@@ -253,7 +267,11 @@ impl<W> Capture<W> {
     /// Attaches the required child and completes this builder.
     #[inline]
     pub fn child<C: Widget>(self, child: C) -> Capture<C> {
-        Capture { created_at: self.created_at, handle: self.handle, child }
+        Capture {
+            created_at: self.created_at,
+            handle: self.handle,
+            child,
+        }
     }
 
     /// Attaches `child` and erases the resulting widget's concrete type.
@@ -265,7 +283,12 @@ impl<W> Capture<W> {
 
 impl<W: Widget> Widget for Capture<W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        RawCapture { handle: self.handle, child: self.child.to_element(ctx), owner: next_owner() }.boxed()
+        RawCapture {
+            handle: self.handle,
+            child: self.child.to_element(ctx),
+            owner: next_owner(),
+        }
+        .boxed()
         .created_at(self.created_at)
     }
 
@@ -336,7 +359,6 @@ impl VisitorElement for RawCapture {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     #[inline]
     fn structural_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {

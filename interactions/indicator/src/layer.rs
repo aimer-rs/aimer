@@ -9,8 +9,8 @@ use aimer_canvas::Mat3;
 use aimer_events::element::ElementEvent;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventResult, LayoutElement, Rebuildable,
-    VisitorElement, Widget, request_isolated_animation_frame,
+    AnyElement, Drawable, Element, EventElement, EventResult, LayoutElement, Rebuildable, VisitorElement, Widget,
+    request_isolated_animation_frame,
 };
 
 use crate::controller::{IndicatorController, IndicatorSample};
@@ -68,16 +68,23 @@ unsafe impl Sync for IndicatorLayerElement {}
 
 impl IndicatorLayerElement {
     /// How the child is shown for `sample`. `size` is the child's logical size.
-    fn presentation(
-        &self,
-        sample: IndicatorSample,
-        size: ResolvedSize,
-        outsets: [f32; 2],
-    ) -> PaintPresentation {
+    fn presentation(&self, sample: IndicatorSample, size: ResolvedSize, outsets: [f32; 2]) -> PaintPresentation {
         let shown = self.style.present(self.layer, sample.lift);
-        let scale = if shown.scale.is_finite() && shown.scale > 0.0 { shown.scale } else { 1.0 };
-        let opacity = if shown.opacity.is_finite() { shown.opacity.clamp(0.0, 1.0) } else { 0.0 };
-        let presence = if sample.presence.is_finite() { sample.presence.clamp(0.0, 1.0) } else { 0.0 };
+        let scale = if shown.scale.is_finite() && shown.scale > 0.0 {
+            shown.scale
+        } else {
+            1.0
+        };
+        let opacity = if shown.opacity.is_finite() {
+            shown.opacity.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let presence = if sample.presence.is_finite() {
+            sample.presence.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         let opacity = opacity * presence;
         let (x, y) = self.track.origin(sample.position);
         // Scale about the center of the child's layout box, then move it to the
@@ -89,7 +96,11 @@ impl IndicatorLayerElement {
             y + (size.height * 0.5 + outsets[1]) * (1.0 - scale),
         )
         .mul(&Mat3::scale(scale, scale));
-        PaintPresentation { transform, opacity, ..PaintPresentation::IDENTITY_OPAQUE }
+        PaintPresentation {
+            transform,
+            opacity,
+            ..PaintPresentation::IDENTITY_OPAQUE
+        }
     }
 }
 
@@ -103,7 +114,11 @@ impl IndicatorLayerElement {
     fn update_child_presented(&self, ctx: &BuildContext) {
         let (x, y) = self.track.origin(self.controller.position());
         let shown = self.style.present(self.layer, self.controller.lift());
-        let scale = if shown.scale.is_finite() && shown.scale > 0.0 { shown.scale } else { 1.0 };
+        let scale = if shown.scale.is_finite() && shown.scale > 0.0 {
+            shown.scale
+        } else {
+            1.0
+        };
         if !x.is_finite() || !y.is_finite() {
             self.child.update(ctx);
             return;
@@ -193,7 +208,6 @@ impl VisitorElement for IndicatorLayerElement {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     fn structural_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());

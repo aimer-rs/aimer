@@ -7,8 +7,7 @@ use aimer_widget::{AnyElement, Widget};
 
 use super::clock::Clock;
 use super::overlay::{
-    Announcement, Announcer, DismissReason, OverlayHost, OverlayId, OverlayKind, OverlayRequest,
-    PlacementSpec, Rect,
+    Announcement, Announcer, DismissReason, OverlayHost, OverlayId, OverlayKind, OverlayRequest, PlacementSpec, Rect,
 };
 
 /// Policy controlling whether a tooltip may be opened by touch.
@@ -159,8 +158,7 @@ impl Widget for Tooltip {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         // A tooltip's popup presentation is host-owned. Rendering its text as
         // an inline widget is the portable fallback for trees without a host.
-        Text::new(self.text).to_element(ctx)
-        .created_at(self.created_at)
+        Text::new(self.text).to_element(ctx).created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -308,11 +306,7 @@ impl<C: Clock> TooltipController<C> {
         self.pump_inner(host, announcer)
     }
 
-    fn pump_inner<H: OverlayHost>(
-        &mut self,
-        host: &mut H,
-        mut announcer: Option<&mut dyn Announcer>,
-    ) -> TooltipEvent {
+    fn pump_inner<H: OverlayHost>(&mut self, host: &mut H, mut announcer: Option<&mut dyn Announcer>) -> TooltipEvent {
         let now = self.clock.now();
         let should_show = self.should_show();
 
@@ -410,10 +404,7 @@ mod tests {
 
         assert!(matches!(controller.pump(&mut host), TooltipEvent::Pending));
         clock.advance(Duration::from_millis(400));
-        assert!(matches!(
-            controller.pump(&mut host),
-            TooltipEvent::Presented(_)
-        ));
+        assert!(matches!(controller.pump(&mut host), TooltipEvent::Presented(_)));
     }
 
     #[derive(Default)]

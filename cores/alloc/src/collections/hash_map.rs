@@ -80,13 +80,19 @@ impl<K, V, S, A: Allocator> HashMap<K, V, S, A> {
     /// An empty map that hashes with `hasher` and takes memory from `allocator`.
     #[inline]
     pub fn with_hasher_in(hasher: S, allocator: A) -> Self {
-        Self { table: Table::new_in(allocator), hasher }
+        Self {
+            table: Table::new_in(allocator),
+            hasher,
+        }
     }
 
     /// As [`with_hasher_in`](Self::with_hasher_in), with room for `capacity` entries.
     #[inline]
     pub fn with_capacity_and_hasher_in(capacity: usize, hasher: S, allocator: A) -> Self {
-        Self { table: Table::with_capacity_in(capacity, allocator), hasher }
+        Self {
+            table: Table::with_capacity_in(capacity, allocator),
+            hasher,
+        }
     }
 
     /// How many entries there are.
@@ -124,7 +130,10 @@ impl<K, V, S, A: Allocator> HashMap<K, V, S, A> {
     #[inline]
     pub fn drain(&mut self) -> Drain<'_, K, V, A> {
         let full = FullSlots::of(&self.table);
-        Drain { table: &mut self.table, full }
+        Drain {
+            table: &mut self.table,
+            full,
+        }
     }
 
     /// The entries, in no order that means anything.
@@ -235,7 +244,10 @@ impl<K: Eq + Hash, V, S: BuildHasher, A: Allocator> HashMap<K, V, S, A> {
     /// For a key that is dear to build, such as one that owns a string: hash a borrowed view of it
     /// with [`hash_of`](Self::hash_of) and compare against that view.
     pub fn find_by(&self, hash: u64, mut is_match: impl FnMut(&K) -> bool) -> Option<(&K, &V)> {
-        let index = self.table.probe(self.table.spread(hash), |entry| is_match(&entry.0)).ok()?;
+        let index = self
+            .table
+            .probe(self.table.spread(hash), |entry| is_match(&entry.0))
+            .ok()?;
         // SAFETY: a search gives full slots.
         let entry = unsafe { self.table.entry(index) };
         Some((&entry.0, &entry.1))
@@ -243,7 +255,10 @@ impl<K: Eq + Hash, V, S: BuildHasher, A: Allocator> HashMap<K, V, S, A> {
 
     /// As [`find_by`](Self::find_by), with the value mutable.
     pub fn find_by_mut(&mut self, hash: u64, mut is_match: impl FnMut(&K) -> bool) -> Option<(&K, &mut V)> {
-        let index = self.table.probe(self.table.spread(hash), |entry| is_match(&entry.0)).ok()?;
+        let index = self
+            .table
+            .probe(self.table.spread(hash), |entry| is_match(&entry.0))
+            .ok()?;
         // SAFETY: a search gives full slots.
         let entry = unsafe { self.table.entry_mut(index) };
         Some((&entry.0, &mut entry.1))
@@ -267,8 +282,15 @@ impl<K: Eq + Hash, V, S: BuildHasher, A: Allocator> HashMap<K, V, S, A> {
     pub fn entry(&mut self, key: K) -> Entry<'_, K, V, A> {
         let hash = self.table.spread(self.hasher.hash_one(&key));
         match self.table.probe(hash, |entry| entry.0 == key) {
-            Ok(index) => Entry::Occupied(OccupiedEntry { table: &mut self.table, index }),
-            Err(_) => Entry::Vacant(VacantEntry { table: &mut self.table, key, hash }),
+            Ok(index) => Entry::Occupied(OccupiedEntry {
+                table: &mut self.table,
+                index,
+            }),
+            Err(_) => Entry::Vacant(VacantEntry {
+                table: &mut self.table,
+                key,
+                hash,
+            }),
         }
     }
 
@@ -314,7 +336,10 @@ impl<K, V, S: Default, A: Allocator + Default> Default for HashMap<K, V, S, A> {
 
 impl<K: Clone, V: Clone, S: Clone, A: Allocator + Clone> Clone for HashMap<K, V, S, A> {
     fn clone(&self) -> Self {
-        Self { table: self.table.clone(), hasher: self.hasher.clone() }
+        Self {
+            table: self.table.clone(),
+            hasher: self.hasher.clone(),
+        }
     }
 }
 
@@ -516,13 +541,21 @@ pub struct Iter<'a, K, V> {
 
 impl<'a, K, V> Iter<'a, K, V> {
     fn new<A: Allocator>(table: &'a Table<(K, V), A>) -> Self {
-        Self { slots: table.slots(), full: FullSlots::of(table), borrows: PhantomData }
+        Self {
+            slots: table.slots(),
+            full: FullSlots::of(table),
+            borrows: PhantomData,
+        }
     }
 }
 
 impl<K, V> Clone for Iter<'_, K, V> {
     fn clone(&self) -> Self {
-        Self { slots: self.slots, full: self.full.clone(), borrows: PhantomData }
+        Self {
+            slots: self.slots,
+            full: self.full.clone(),
+            borrows: PhantomData,
+        }
     }
 }
 
@@ -556,7 +589,11 @@ pub struct IterMut<'a, K, V> {
 
 impl<'a, K, V> IterMut<'a, K, V> {
     fn new<A: Allocator>(table: &'a mut Table<(K, V), A>) -> Self {
-        Self { slots: table.slots(), full: FullSlots::of(table), borrows: PhantomData }
+        Self {
+            slots: table.slots(),
+            full: FullSlots::of(table),
+            borrows: PhantomData,
+        }
     }
 }
 
@@ -651,7 +688,10 @@ impl<K, V, S, A: Allocator> IntoIterator for HashMap<K, V, S, A> {
 
     fn into_iter(self) -> IntoIter<K, V, A> {
         let full = FullSlots::of(&self.table);
-        IntoIter { table: self.table, full }
+        IntoIter {
+            table: self.table,
+            full,
+        }
     }
 }
 
@@ -701,15 +741,24 @@ macro_rules! view {
 
 view!(
     /// The keys of a [`HashMap`].
-    Keys, Iter, &'a K, |key, _value| key
+    Keys,
+    Iter,
+    &'a K,
+    |key, _value| key
 );
 view!(
     /// The values of a [`HashMap`].
-    Values, Iter, &'a V, |_key, value| value
+    Values,
+    Iter,
+    &'a V,
+    |_key, value| value
 );
 view!(
     /// The values of a [`HashMap`], mutably.
-    ValuesMut, IterMut, &'a mut V, |_key, value| value
+    ValuesMut,
+    IterMut,
+    &'a mut V,
+    |_key, value| value
 );
 
 #[cfg(test)]
@@ -797,13 +846,23 @@ mod tests {
 
     #[test]
     fn keys_that_all_collide_are_still_told_apart() {
-        matches_std(HashMap::with_hasher(BuildHasherDefault::<Constant>::default()), 2, 60, steps(8_000));
+        matches_std(
+            HashMap::with_hasher(BuildHasherDefault::<Constant>::default()),
+            2,
+            60,
+            steps(8_000),
+        );
     }
 
     #[test]
     fn interleaved_runs_survive_removal() {
         for seed in 0..8 {
-            matches_std(HashMap::with_hasher(BuildHasherDefault::<Few>::default()), seed, 48, steps(4_000));
+            matches_std(
+                HashMap::with_hasher(BuildHasherDefault::<Few>::default()),
+                seed,
+                48,
+                steps(4_000),
+            );
         }
     }
 
@@ -882,7 +941,11 @@ mod tests {
         let mut map: HashMap<(String, u32), u32> = HashMap::new();
         map.insert(("label".to_owned(), 12), 7);
         let hash = map.hash_of(&("label", 12u32));
-        assert_eq!(hash, map.hash_of(&("label".to_owned(), 12u32)), "a borrowed view hashes like the key");
+        assert_eq!(
+            hash,
+            map.hash_of(&("label".to_owned(), 12u32)),
+            "a borrowed view hashes like the key"
+        );
         let found = map.find_by(hash, |(text, size)| text == "label" && *size == 12);
         assert_eq!(found.map(|(_, value)| *value), Some(7));
         if let Some((_, value)) = map.find_by_mut(hash, |(_, size)| *size == 12) {
@@ -995,7 +1058,11 @@ mod tests {
             });
             assert_eq!(map.len(), wanted.iter().filter(|kept| **kept).count());
             for key in 0..count {
-                assert_eq!(map.get(&key), wanted[key as usize].then_some(&1), "key {key} of {count}");
+                assert_eq!(
+                    map.get(&key),
+                    wanted[key as usize].then_some(&1),
+                    "key {key} of {count}"
+                );
             }
         }
     }
@@ -1111,7 +1178,10 @@ mod tests {
                         worst = worst.max(into.table.mean_displacement());
                     }
                 }
-                assert!(worst < 8.0, "{label}, pair {pair}, a {part}th of the keys: {worst:.1} slots from home on average");
+                assert!(
+                    worst < 8.0,
+                    "{label}, pair {pair}, a {part}th of the keys: {worst:.1} slots from home on average"
+                );
             }
         }
     }
@@ -1136,7 +1206,10 @@ mod tests {
                 for _ in 0..seeds() {
                     let map: HashMap<u64, (), S> = (0..steps(40_000) as u64).map(|n| (n * stride, ())).collect();
                     let mean = map.table.mean_displacement();
-                    assert!(mean < 4.0, "{label}, stride {stride}: {mean:.1} slots from home on average");
+                    assert!(
+                        mean < 4.0,
+                        "{label}, stride {stride}: {mean:.1} slots from home on average"
+                    );
                 }
             }
         }
@@ -1217,13 +1290,31 @@ mod tests {
         use std::hash::RandomState;
 
         let rows = [
-            ("aimer HashMap (fast)", workloads!(HashMap::<K, u64>::new(), keys, absent)),
-            ("hashbrown (foldhash)", workloads!(hashbrown::HashMap::<K, u64>::new(), keys, absent)),
-            ("hashbrown (fast)", workloads!(hashbrown::HashMap::<K, u64, FastBuildHasher>::default(), keys, absent)),
-            ("std (SipHash)", workloads!(StdHashMap::<K, u64, RandomState>::default(), keys, absent)),
-            ("std (fast)", workloads!(StdHashMap::<K, u64, FastBuildHasher>::default(), keys, absent)),
+            (
+                "aimer HashMap (fast)",
+                workloads!(HashMap::<K, u64>::new(), keys, absent),
+            ),
+            (
+                "hashbrown (foldhash)",
+                workloads!(hashbrown::HashMap::<K, u64>::new(), keys, absent),
+            ),
+            (
+                "hashbrown (fast)",
+                workloads!(hashbrown::HashMap::<K, u64, FastBuildHasher>::default(), keys, absent),
+            ),
+            (
+                "std (SipHash)",
+                workloads!(StdHashMap::<K, u64, RandomState>::default(), keys, absent),
+            ),
+            (
+                "std (fast)",
+                workloads!(StdHashMap::<K, u64, FastBuildHasher>::default(), keys, absent),
+            ),
         ];
-        println!("\n{title}, ns per operation\n{:<24}{:>9}{:>9}{:>9}{:>9}", "", "hit", "miss", "build", "churn");
+        println!(
+            "\n{title}, ns per operation\n{:<24}{:>9}{:>9}{:>9}{:>9}",
+            "", "hit", "miss", "build", "churn"
+        );
         for (name, [hit, miss, build, churn]) in rows {
             println!("{name:<24}{hit:>9.1}{miss:>9.1}{build:>9.1}{churn:>9.1}");
         }

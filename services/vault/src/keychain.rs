@@ -15,8 +15,7 @@ use security_framework_sys::base::{
     errSecItemNotFound as ERR_SEC_ITEM_NOT_FOUND,
 };
 use security_framework_sys::item::{
-    kSecAttrAccessControl, kSecAttrAccount, kSecAttrService, kSecClass, kSecClassGenericPassword,
-    kSecValueData,
+    kSecAttrAccessControl, kSecAttrAccount, kSecAttrService, kSecClass, kSecClassGenericPassword, kSecValueData,
 };
 use security_framework_sys::keychain_item::{SecItemAdd, SecItemDelete, SecItemUpdate};
 
@@ -284,10 +283,7 @@ mod tests {
 
     #[test]
     fn an_invalid_application_id_is_rejected() {
-        assert!(matches!(
-            KeychainVault::for_app("a/b"),
-            Err(VaultError::InvalidKey)
-        ));
+        assert!(matches!(KeychainVault::for_app("a/b"), Err(VaultError::InvalidKey)));
         assert!(matches!(KeychainVault::for_app(""), Err(VaultError::InvalidKey)));
     }
 }

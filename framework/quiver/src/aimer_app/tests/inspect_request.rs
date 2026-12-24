@@ -18,8 +18,17 @@ use super::*;
 
 #[test]
 fn an_idle_app_answers_with_its_tree_and_where_each_element_is() {
-    let widget = SizedBox::new().width(200.0).height(100.0).color(Color::Rgb(200, 30, 30));
-    let mut app = AimerApp::start_headless_with(widget, HeadlessOptions { size: PhysicalSize::new(400, 300), scale_factor: 1.0 });
+    let widget = SizedBox::new()
+        .width(200.0)
+        .height(100.0)
+        .color(Color::Rgb(200, 30, 30));
+    let mut app = AimerApp::start_headless_with(
+        widget,
+        HeadlessOptions {
+            size: PhysicalSize::new(400, 300),
+            scale_factor: 1.0,
+        },
+    );
     app.render_frame();
     assert!(!app.take_redraw_request(), "premise: an idle app asks for nothing");
 
@@ -62,13 +71,27 @@ impl Drop for Watched {
 }
 
 fn red_box() -> (HeadlessAimerApp<impl Widget + 'static>, u64) {
-    let widget = SizedBox::new().width(200.0).height(100.0).color(Color::Rgb(200, 30, 30));
-    let mut app = AimerApp::start_headless_with(widget, HeadlessOptions { size: PhysicalSize::new(400, 300), scale_factor: 1.0 });
+    let widget = SizedBox::new()
+        .width(200.0)
+        .height(100.0)
+        .color(Color::Rgb(200, 30, 30));
+    let mut app = AimerApp::start_headless_with(
+        widget,
+        HeadlessOptions {
+            size: PhysicalSize::new(400, 300),
+            scale_factor: 1.0,
+        },
+    );
     app.render_frame();
     let reply = inspect::request();
     redraw(&mut app);
     let tree = reply.try_recv().expect("answered").expect("a tree");
-    let id = tree.nodes.iter().find(|node| node.name == "SizedBox").and_then(|node| node.id).expect("the box");
+    let id = tree
+        .nodes
+        .iter()
+        .find(|node| node.name == "SizedBox")
+        .and_then(|node| node.id)
+        .expect("the box");
     (app, id)
 }
 
@@ -129,11 +152,17 @@ fn labels<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<String> {
 }
 
 fn pointer(at: (f32, f32)) -> PointerInfo {
-    PointerInfo::mouse(Vec2d { x: at.0, y: at.1 }, aimer_events::pointer::PointerButton::Primary)
+    PointerInfo::mouse(
+        Vec2d { x: at.0, y: at.1 },
+        aimer_events::pointer::PointerButton::Primary,
+    )
 }
 
 fn inject<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, event: ElementEvent) {
-    app.send_user_event(AimerNativePlatformEvent::NativeInput { event, modifiers: Default::default() });
+    app.send_user_event(AimerNativePlatformEvent::NativeInput {
+        event,
+        modifiers: Default::default(),
+    });
     app.render_frame();
 }
 
@@ -169,12 +198,19 @@ fn a_press_while_picking_chooses_what_is_under_it() {
 
     click(&mut app, (50.0, 40.0));
     let status = inspect::status();
-    assert_eq!((status.picks, status.picked, status.picking), (picks + 1, Some(hovered), true));
+    assert_eq!(
+        (status.picks, status.picked, status.picking),
+        (picks + 1, Some(hovered), true)
+    );
     assert_eq!(inspect::highlight(), Some(hovered));
     let reply = inspect::request();
     redraw(&mut app);
     let tree = reply.try_recv().expect("answered").expect("a tree");
-    let bounds = tree.nodes.iter().find(|node| node.id == status.picked).and_then(|node| node.bounds);
+    let bounds = tree
+        .nodes
+        .iter()
+        .find(|node| node.id == status.picked)
+        .and_then(|node| node.bounds);
     assert_eq!(bounds.map(|b| (b.width, b.height)), Some((200.0, 100.0)));
 }
 
@@ -192,7 +228,13 @@ fn a_connected_inspector_takes_the_apps_clicks_until_told_not_to() {
 
     inspect::set_picking(false);
     click(&mut app, (20.0, 30.0));
-    assert!(events.lock().unwrap().iter().any(|event| matches!(event, ElementEvent::PointerUp(_))));
+    assert!(
+        events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|event| matches!(event, ElementEvent::PointerUp(_)))
+    );
 }
 
 #[test]
@@ -228,17 +270,37 @@ fn scrolling_still_reaches_the_app_while_picking() {
         app.render_frame();
     }
 
-    assert!(events.lock().unwrap().iter().any(|event| matches!(event, ElementEvent::Scroll { .. })));
+    assert!(
+        events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|event| matches!(event, ElementEvent::Scroll { .. }))
+    );
 }
 
 #[test]
 fn the_box_follows_the_pointer_and_goes_back_to_what_was_picked_when_it_leaves() {
     let _watched = Watched::start();
     let widget = aimer_flex::Column::new().children(vec![
-        SizedBox::new().width(200.0).height(100.0).color(Color::Rgb(200, 30, 30)).boxed(),
-        SizedBox::new().width(150.0).height(50.0).color(Color::Rgb(30, 30, 200)).boxed(),
+        SizedBox::new()
+            .width(200.0)
+            .height(100.0)
+            .color(Color::Rgb(200, 30, 30))
+            .boxed(),
+        SizedBox::new()
+            .width(150.0)
+            .height(50.0)
+            .color(Color::Rgb(30, 30, 200))
+            .boxed(),
     ]);
-    let mut app = AimerApp::start_headless_with(widget, HeadlessOptions { size: PhysicalSize::new(400, 300), scale_factor: 1.0 });
+    let mut app = AimerApp::start_headless_with(
+        widget,
+        HeadlessOptions {
+            size: PhysicalSize::new(400, 300),
+            scale_factor: 1.0,
+        },
+    );
     app.render_frame();
 
     click(&mut app, (50.0, 40.0));
@@ -306,11 +368,22 @@ fn the_inspector_badge_switches_between_inspecting_and_using_the_app() {
 
     click(&mut app, badge);
     assert!(!inspect::is_picking(), "normal mode");
-    assert!(events.lock().unwrap().is_empty(), "the badge's own press: {:?}", events.lock().unwrap());
+    assert!(
+        events.lock().unwrap().is_empty(),
+        "the badge's own press: {:?}",
+        events.lock().unwrap()
+    );
     assert_eq!(inspect::status().picks, picks, "and picks nothing");
 
     click(&mut app, (20.0, 30.0));
-    assert!(events.lock().unwrap().iter().any(|event| matches!(event, ElementEvent::PointerUp(_))), "the app's again");
+    assert!(
+        events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|event| matches!(event, ElementEvent::PointerUp(_))),
+        "the app's again"
+    );
 
     inspect::set_highlight(Some(1));
     events.lock().unwrap().clear();
@@ -318,10 +391,20 @@ fn the_inspector_badge_switches_between_inspecting_and_using_the_app() {
     inject(&mut app, ElementEvent::PointerDown(touch));
     inject(&mut app, ElementEvent::PointerUp(touch));
     assert!(inspect::is_picking(), "a finger switches it too");
-    assert!(!events.lock().unwrap().iter().any(|event| matches!(event, ElementEvent::PointerDown(_))));
+    assert!(
+        !events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|event| matches!(event, ElementEvent::PointerDown(_)))
+    );
 
     click(&mut app, badge);
-    assert_eq!((inspect::is_picking(), inspect::highlight()), (false, None), "leaving takes the box away");
+    assert_eq!(
+        (inspect::is_picking(), inspect::highlight()),
+        (false, None),
+        "leaving takes the box away"
+    );
 }
 
 #[test]
@@ -362,18 +445,26 @@ struct CounterState {
 
 impl State<Counter> for CounterState {
     fn create(widget: Counter) -> Self {
-        CounterState { height: 100.0, updater: widget.updater }
+        CounterState {
+            height: 100.0,
+            updater: widget.updater,
+        }
     }
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         *this.updater.borrow_mut() = Some(this.updater());
-        SizedBox::new().width(200.0).height(this.height).color(Color::Rgb(200, 30, 30))
+        SizedBox::new()
+            .width(200.0)
+            .height(this.height)
+            .color(Color::Rgb(200, 30, 30))
     }
 }
 
 impl Widget for Counter {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        StatefulElement::new_with_name::<Self, CounterState>(self, ctx, "Counter", None).0.boxed()
+        StatefulElement::new_with_name::<Self, CounterState>(self, ctx, "Counter", None)
+            .0
+            .boxed()
     }
 }
 
@@ -382,8 +473,13 @@ fn the_revision_moves_when_widgets_are_rebuilt_and_not_when_only_drawn() {
     let _watched = Watched::start();
     let updater = Updater::default();
     let mut app = AimerApp::start_headless_with(
-        Counter { updater: updater.clone() },
-        HeadlessOptions { size: PhysicalSize::new(400, 300), scale_factor: 1.0 },
+        Counter {
+            updater: updater.clone(),
+        },
+        HeadlessOptions {
+            size: PhysicalSize::new(400, 300),
+            scale_factor: 1.0,
+        },
     );
     app.render_frame();
     redraw(&mut app);
@@ -414,7 +510,10 @@ fn a_texts_rectangle_is_where_the_text_is_drawn() {
                 Text::new("A label").boxed(),
             ]),
         );
-        let options = HeadlessOptions { size: PhysicalSize::new(800, 600), scale_factor: 2.0 };
+        let options = HeadlessOptions {
+            size: PhysicalSize::new(800, 600),
+            scale_factor: 2.0,
+        };
         let mut app = AimerApp::start_headless_with(widget, options);
         app.render_frame();
         let reply = inspect::request();
@@ -429,7 +528,10 @@ fn a_texts_rectangle_is_where_the_text_is_drawn() {
 
         // The middle of the box's width and of the row's height.
         let centre = (bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0);
-        assert!((centre.0 - 30.0).abs() <= 1.0 && (centre.1 - 20.0).abs() <= 1.0, "{bounds:?}");
+        assert!(
+            (centre.0 - 30.0).abs() <= 1.0 && (centre.1 - 20.0).abs() <= 1.0,
+            "{bounds:?}"
+        );
         assert!(bounds.width < 40.0 && bounds.height < 30.0, "{bounds:?}");
 
         // And a press on the glyphs picks them.

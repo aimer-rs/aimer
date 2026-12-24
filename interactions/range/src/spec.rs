@@ -87,11 +87,7 @@ impl RangeSpec {
         self.clamp_and_snap_field(RangeField::Value, value)
     }
 
-    pub(crate) fn clamp_and_snap_field(
-        &self,
-        field: RangeField,
-        value: f64,
-    ) -> Result<f64, RangeError> {
+    pub(crate) fn clamp_and_snap_field(&self, field: RangeField, value: f64) -> Result<f64, RangeError> {
         require_finite(field, value)?;
 
         if self.min == self.max {

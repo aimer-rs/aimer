@@ -216,7 +216,11 @@ impl DbusMenu {
         Ok((state.revision, layout))
     }
 
-    fn get_group_properties(&self, ids: Vec<i32>, _property_names: Vec<String>) -> Vec<(i32, HashMap<String, OwnedValue>)> {
+    fn get_group_properties(
+        &self,
+        ids: Vec<i32>,
+        _property_names: Vec<String>,
+    ) -> Vec<(i32, HashMap<String, OwnedValue>)> {
         let state = self.0.lock();
         ids.into_iter().map(|id| (id, properties(&state.menu, id))).collect()
     }
@@ -281,10 +285,16 @@ pub(super) fn create(
     let connection = Connection::session().map_err(platform)?;
     {
         let objects = connection.object_server();
-        objects.at(ITEM_PATH, StatusNotifierItem(shared.clone())).map_err(platform)?;
+        objects
+            .at(ITEM_PATH, StatusNotifierItem(shared.clone()))
+            .map_err(platform)?;
         objects.at(MENU_PATH, DbusMenu(shared.clone())).map_err(platform)?;
     }
-    let name = format!("org.kde.StatusNotifierItem-{}-{}", std::process::id(), NEXT_TRAY.fetch_add(1, Ordering::Relaxed));
+    let name = format!(
+        "org.kde.StatusNotifierItem-{}-{}",
+        std::process::id(),
+        NEXT_TRAY.fetch_add(1, Ordering::Relaxed)
+    );
     connection.request_name(name.as_str()).map_err(platform)?;
     connection
         .call_method(
@@ -302,11 +312,19 @@ impl LinuxTray {
     /// Tells the host that a property of the item changed. A failed signal only
     /// means the host refreshes later; there is nobody to tell.
     fn announce_item(&self, signal: &str) {
-        let _ = self.connection.emit_signal(None::<&str>, ITEM_PATH, ITEM_INTERFACE, signal, &());
+        let _ = self
+            .connection
+            .emit_signal(None::<&str>, ITEM_PATH, ITEM_INTERFACE, signal, &());
     }
 
     fn announce_layout(&self, revision: u32) {
-        let _ = self.connection.emit_signal(None::<&str>, MENU_PATH, MENU_INTERFACE, "LayoutUpdated", &(revision, 0i32));
+        let _ = self.connection.emit_signal(
+            None::<&str>,
+            MENU_PATH,
+            MENU_INTERFACE,
+            "LayoutUpdated",
+            &(revision, 0i32),
+        );
     }
 }
 

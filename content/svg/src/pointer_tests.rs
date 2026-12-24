@@ -28,7 +28,10 @@ fn with_element(svg: Svg, test: impl FnOnce(&dyn Element)) {
     let inner = aimer_canvas::InnerCanvas::new();
     let mut context = aimer_widget::base::BuildContext::new(
         aimer_canvas::FrameCanvas::new(&inner),
-        aimer_attribute::ResolvedSize { width: 48.0, height: 48.0 },
+        aimer_attribute::ResolvedSize {
+            width: 48.0,
+            height: 48.0,
+        },
         1.0,
         Default::default(),
         Default::default(),
@@ -96,9 +99,7 @@ fn a_press_callback_on_the_hit_path_takes_the_press_and_runs_on_release() {
 fn a_press_callback_for_another_selector_leaves_the_press_alone() {
     let presses = Rc::new(Cell::new(0));
     let observed = presses.clone();
-    let svg = Svg::new(&LINE).on_path_press("#somewhere-else", move |_: SvgHit| {
-        observed.set(observed.get() + 1)
-    });
+    let svg = Svg::new(&LINE).on_path_press("#somewhere-else", move |_: SvgHit| observed.set(observed.get() + 1));
 
     with_element(svg, |element| {
         let (down, up) = press(element, on_the_path());

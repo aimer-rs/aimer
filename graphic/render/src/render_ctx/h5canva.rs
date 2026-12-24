@@ -18,13 +18,13 @@ pub mod render_ctx {
     #[cfg(all(feature = "web", not(feature = "wgpu")))]
     use aimer_cupid::{WebGpuBackend, WebGpuTextureView};
     use aimer_utils::info;
+    use std::sync::Arc;
     use winit::dpi::PhysicalSize;
     use winit::platform::web::WindowExtWebSys;
-    use std::sync::Arc;
     use winit::window::Window;
 
-    use aimer_frame_stats::{FramePhase, PhaseTimer};
     use crate::render_ctx::PresentOutcome;
+    use aimer_frame_stats::{FramePhase, PhaseTimer};
 
     #[cfg(all(feature = "web", not(feature = "wgpu")))]
     enum BrowserGpuState {
@@ -117,9 +117,7 @@ pub mod render_ctx {
 
             #[cfg(all(feature = "web", not(feature = "wgpu")))]
             {
-                let canvas = window
-                    .canvas()
-                    .expect("winit did not provide a browser canvas");
+                let canvas = window.canvas().expect("winit did not provide a browser canvas");
                 let state = self.state.clone();
                 let antialiasing = self.antialiasing;
                 // The task owns the window for as long as it draws into it.
@@ -129,11 +127,8 @@ pub mod render_ctx {
                         Ok(backend) => {
                             backend.resize(size.width, size.height);
                             let surface_view = backend.surface_view();
-                            let renderer = Renderer::<WebGpuBackend>::with_antialiasing(
-                                &backend,
-                                backend.format(),
-                                antialiasing,
-                            );
+                            let renderer =
+                                Renderer::<WebGpuBackend>::with_antialiasing(&backend, backend.format(), antialiasing);
                             info!("WebGPU initialized; using it as the browser renderer.");
                             BrowserGpuState::WebGpu {
                                 backend,
@@ -143,10 +138,9 @@ pub mod render_ctx {
                         }
                         Err(error) if error.can_fallback_to_webgl() => {
                             info!("WebGPU unavailable ({error}); falling back to WebGL2.");
-                            let backend = WebGl2Backend::new(canvas)
-                                .unwrap_or_else(|webgl_error| {
-                                    panic!("WebGPU failed ({error}); WebGL2 fallback failed: {webgl_error}")
-                                });
+                            let backend = WebGl2Backend::new(canvas).unwrap_or_else(|webgl_error| {
+                                panic!("WebGPU failed ({error}); WebGL2 fallback failed: {webgl_error}")
+                            });
                             backend.resize(size.width, size.height);
                             let surface_view = backend.surface_view();
                             let renderer = Renderer::<WebGl2Backend>::with_antialiasing(
@@ -203,12 +197,8 @@ pub mod render_ctx {
                 #[cfg(all(feature = "web", not(feature = "wgpu")))]
                 {
                     match &state.backend {
-                        BrowserGpuState::WebGpu { backend, .. } => {
-                            backend.resize(size.width, size.height)
-                        }
-                        BrowserGpuState::WebGl { backend, .. } => {
-                            backend.resize(size.width, size.height)
-                        }
+                        BrowserGpuState::WebGpu { backend, .. } => backend.resize(size.width, size.height),
+                        BrowserGpuState::WebGl { backend, .. } => backend.resize(size.width, size.height),
                     }
                     state.size = (size.width, size.height);
                 }
@@ -219,10 +209,7 @@ pub mod render_ctx {
 
         /// Render a frame using the GPU pipeline, matching the native WgpuApi
         /// interface.
-        pub fn render_frame(
-            &mut self,
-            draw_fn: impl FnOnce(&CupidCanvas, u32, u32),
-        ) -> PresentOutcome {
+        pub fn render_frame(&mut self, draw_fn: impl FnOnce(&CupidCanvas, u32, u32)) -> PresentOutcome {
             match self.build_frame_packet(|canvas, width, height| {
                 draw_fn(canvas, width, height);
                 (1.0, DamageSet::full(width, height))
@@ -254,10 +241,7 @@ pub mod render_ctx {
         /// texture is held here too.
         ///
         /// Returns `None` until the browser GPU context is usable.
-        pub fn build_frame(
-            &mut self,
-            draw_fn: impl FnOnce(&CupidCanvas, u32, u32),
-        ) -> Option<Frame> {
+        pub fn build_frame(&mut self, draw_fn: impl FnOnce(&CupidCanvas, u32, u32)) -> Option<Frame> {
             self.build_frame_packet(|canvas, width, height| {
                 draw_fn(canvas, width, height);
                 (1.0, DamageSet::full(width, height))
@@ -292,22 +276,12 @@ pub mod render_ctx {
             let draw_list = state.canvas.take_draw_list();
             let frame = Frame::new(draw_list, width, height);
             let metadata = FrameRenderMetadata::new(scale, 0, 0, 0, 0, damage);
-            let scene = render_plan.is_none().then(|| {
-                CompositorScene::from_draw_list(
-                    &frame.draw_list,
-                    width,
-                    height,
-                    metadata.damage().clone(),
-                )
-            });
+            let scene = render_plan
+                .is_none()
+                .then(|| CompositorScene::from_draw_list(&frame.draw_list, width, height, metadata.damage().clone()));
             build.finish(FramePhase::Build);
 
-            Some(FramePacket::with_render_plan(
-                frame,
-                metadata,
-                scene,
-                render_plan,
-            ))
+            Some(FramePacket::with_render_plan(frame, metadata, scene, render_plan))
         }
 
         /// Encode a recorded frame and put it on screen.
@@ -333,9 +307,7 @@ pub mod render_ctx {
             };
 
             let presented = Self::encode(state, &packet);
-            state
-                .canvas
-                .recycle_draw_list(packet.into_frame().into_draw_list());
+            state.canvas.recycle_draw_list(packet.into_frame().into_draw_list());
             PresentOutcome::from_presented(presented)
         }
 

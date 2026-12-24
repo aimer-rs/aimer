@@ -63,9 +63,7 @@ impl VisitorElement for CountingList {
         let event_child_count = children.len();
         let mut visual_index = 0;
         self.visit_children(&mut |child| {
-            if visual_index < event_child_count
-                && std::ptr::eq(children[visual_index], child)
-            {
+            if visual_index < event_child_count && std::ptr::eq(children[visual_index], child) {
                 visual_index += 1;
                 return;
             }
@@ -109,7 +107,11 @@ fn run(rows: usize, overrides_structural: bool, focus_first: bool) {
         let y = index as f32 * 10.0;
         elements.push(
             FocusKeyElement {
-                node: if index == if focus_first { 0 } else { rows - 1 } { focused.clone() } else { FocusNode::new() },
+                node: if index == if focus_first { 0 } else { rows - 1 } {
+                    focused.clone()
+                } else {
+                    FocusNode::new()
+                },
                 bounds: (Vec2d { x: 0.0, y }, Vec2d { x: 10.0, y: y + 10.0 }),
                 key_events: Rc::new(Cell::new(0)),
                 consume_keys: Rc::new(Cell::new(index == if focus_first { 0 } else { rows - 1 })),
@@ -117,7 +119,12 @@ fn run(rows: usize, overrides_structural: bool, focus_first: bool) {
             .boxed(),
         );
     }
-    let root = CountingList { rows: elements, overrides_structural, visits: visits.clone() }.boxed();
+    let root = CountingList {
+        rows: elements,
+        overrides_structural,
+        visits: visits.clone(),
+    }
+    .boxed();
     let mut dispatcher = EventDispatcher::new();
     focused.request_focus();
 
@@ -129,7 +136,10 @@ fn run(rows: usize, overrides_structural: bool, focus_first: bool) {
     let after_first = visits.snapshot();
     let second = dispatcher.dispatch(root.as_ref(), Vec2d::default(), &key(NamedKey::Enter));
     let after_second = visits.snapshot();
-    assert!(first.is_consumed() && second.is_consumed(), "the focused row must take the key");
+    assert!(
+        first.is_consumed() && second.is_consumed(),
+        "the focused row must take the key"
+    );
     // The free function a `RawFocusable` calls for each key event it forwards.
     let focused_a = dispatch_focused_event(root.as_ref(), &key(NamedKey::Enter));
     let after_focused_a = visits.snapshot();

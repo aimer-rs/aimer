@@ -98,7 +98,13 @@ mod tests {
 
     #[test]
     fn no_filters_offer_everything() {
-        assert_eq!(query(&[]), Query { media: false, mime_types: vec![] });
+        assert_eq!(
+            query(&[]),
+            Query {
+                media: false,
+                mime_types: vec![]
+            }
+        );
     }
 
     #[test]
@@ -132,7 +138,13 @@ mod tests {
     #[test]
     fn an_untranslatable_extension_offers_everything() {
         let query = query(&[FileFilter::new("x").extension("png").extension("fbx")]);
-        assert_eq!(query, Query { media: false, mime_types: vec![] });
+        assert_eq!(
+            query,
+            Query {
+                media: false,
+                mime_types: vec![]
+            }
+        );
     }
 
     #[test]

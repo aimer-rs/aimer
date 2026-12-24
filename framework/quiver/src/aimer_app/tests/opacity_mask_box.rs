@@ -6,9 +6,7 @@ use aimer_space::{Positioned, Stack};
 
 #[test]
 fn an_opacity_mask_box_is_planned_as_a_group_of_its_alpha_then_its_content() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let widget = Stack::new().add_child(
         Positioned::new().left(20).top(30).child(
             OpacityGradient::linear()
@@ -63,14 +61,19 @@ fn an_opacity_mask_box_is_planned_as_a_group_of_its_alpha_then_its_content() {
         .collect();
     assert_eq!(inside.first().map(|item| item.element), Some(*group));
     assert!(
-        matches!(inside[0].snapshot().commands.first(), Some(LocalCommand::DrawCustom { .. })),
+        matches!(
+            inside[0].snapshot().commands.first(),
+            Some(LocalCommand::DrawCustom { .. })
+        ),
         "the marker heads the decoration's list"
     );
     assert!(
-        inside[1..].iter().any(|item| item.snapshot().commands.iter().any(|command| matches!(
-            command,
-            LocalCommand::FillRect { color, .. } if (color.r, color.g, color.b) == (0, 0, 255)
-        ))),
+        inside[1..]
+            .iter()
+            .any(|item| item.snapshot().commands.iter().any(|command| matches!(
+                command,
+                LocalCommand::FillRect { color, .. } if (color.r, color.g, color.b) == (0, 0, 255)
+            ))),
         "the blue child is among the content"
     );
     assert!(

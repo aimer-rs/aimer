@@ -183,8 +183,7 @@ impl ScrollState {
         );
         if prev.device_scale.get() == self.device_scale.get() {
             self.cached_content_size.set(prev.cached_content_size.get());
-            self.cached_content_size_valid
-                .set(prev.cached_content_size_valid.get());
+            self.cached_content_size_valid.set(prev.cached_content_size_valid.get());
         }
     }
 

@@ -52,7 +52,9 @@ impl<T, A: Allocator> SentinelList<T, A> {
     /// An empty list whose memory will come from `allocator`.
     #[inline]
     pub const fn new_in(allocator: A) -> Self {
-        Self { nodes: SlotMap::new_in(allocator) }
+        Self {
+            nodes: SlotMap::new_in(allocator),
+        }
     }
 
     /// How many values there are.
@@ -207,15 +209,28 @@ impl<T, A: Allocator> SentinelList<T, A> {
             let sentinel = self.nodes.full(SENTINEL);
             (sentinel.next, sentinel.prev)
         };
-        ListIter { list: self, front, back, left: self.len() }
+        ListIter {
+            list: self,
+            front,
+            back,
+            left: self.len(),
+        }
     }
 
     /// A node of `value` that is not linked yet.
     fn new_node(&mut self, value: T) -> SlotKey {
         if self.nodes.is_empty() {
-            self.nodes.insert(SentinelNode { prev: SENTINEL, next: SENTINEL, value: None });
+            self.nodes.insert(SentinelNode {
+                prev: SENTINEL,
+                next: SENTINEL,
+                value: None,
+            });
         }
-        self.nodes.insert(SentinelNode { prev: SENTINEL, next: SENTINEL, value: Some(value) })
+        self.nodes.insert(SentinelNode {
+            prev: SENTINEL,
+            next: SENTINEL,
+            value: Some(value),
+        })
     }
 
     #[inline]
@@ -289,7 +304,9 @@ impl<T, A: Allocator + Default> Default for SentinelList<T, A> {
 impl<T: Clone, A: Allocator + Clone> Clone for SentinelList<T, A> {
     /// The copy answers to the same ids.
     fn clone(&self) -> Self {
-        Self { nodes: self.nodes.clone() }
+        Self {
+            nodes: self.nodes.clone(),
+        }
     }
 }
 
@@ -319,8 +336,14 @@ mod tests {
     fn an_empty_list_has_no_ends_and_allocates_nothing() {
         memory_tag! { Mine = "list empty"; }
         let mut list: SentinelList<u8, Tracked<Mine>> = SentinelList::new_in(Tracked::new());
-        assert_eq!((list.len(), list.front(), list.back(), list.front_id()), (0, None, None, None));
-        assert_eq!((list.pop_front(), list.pop_back(), list.iter().next()), (None, None, None));
+        assert_eq!(
+            (list.len(), list.front(), list.back(), list.front_id()),
+            (0, None, None, None)
+        );
+        assert_eq!(
+            (list.pop_front(), list.pop_back(), list.iter().next()),
+            (None, None, None)
+        );
         list.clear();
         assert_eq!(usage::<Mine>().blocks, 0);
     }
@@ -333,7 +356,10 @@ mod tests {
         let three = list.push_back(3);
         assert_eq!(order(&list), [1, 2, 3]);
         assert_eq!((list.front_id(), list.back_id()), (Some(one), Some(three)));
-        assert_eq!((list.next_id(one), list.prev_id(one), list.next_id(three)), (Some(two), None, None));
+        assert_eq!(
+            (list.next_id(one), list.prev_id(one), list.next_id(three)),
+            (Some(two), None, None)
+        );
         assert!(list.move_to_front(three));
         assert_eq!(order(&list), [3, 1, 2]);
         assert!(list.move_to_back(three));
@@ -349,8 +375,14 @@ mod tests {
         let old = list.push_back(1);
         list.remove(old);
         let new = list.push_back(2);
-        assert_eq!((list.remove(old), list.move_to_front(old), list.get(old)), (None, false, None));
-        assert_eq!((list.next_id(old), list.contains(old), list.get(new)), (None, false, Some(&2)));
+        assert_eq!(
+            (list.remove(old), list.move_to_front(old), list.get(old)),
+            (None, false, None)
+        );
+        assert_eq!(
+            (list.next_id(old), list.contains(old), list.get(new)),
+            (None, false, Some(&2))
+        );
         list.clear();
         list.push_back(3);
         assert_eq!(list.get(new), None);
@@ -380,7 +412,10 @@ mod tests {
                 6 if !model.is_empty() => {
                     let (id, value) = model[pick(&mut rng, model.len())];
                     *list.get_mut(id).expect("a live id") = value + 1;
-                    model.iter_mut().filter(|entry| entry.0 == id).for_each(|entry| entry.1 = value + 1);
+                    model
+                        .iter_mut()
+                        .filter(|entry| entry.0 == id)
+                        .for_each(|entry| entry.1 = value + 1);
                 }
                 _ => {}
             }

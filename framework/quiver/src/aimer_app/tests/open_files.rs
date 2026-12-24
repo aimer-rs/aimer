@@ -11,8 +11,17 @@ use aimer_platform::file_inbox;
 use super::*;
 
 fn app() -> HeadlessAimerApp<ModalHost<RecordingWidget>> {
-    let widget = RecordingWidget { builds: Arc::new(AtomicUsize::new(0)), cancels: Arc::new(AtomicUsize::new(0)) };
-    AimerApp::start_headless_with(widget, HeadlessOptions { size: PhysicalSize::new(400, 300), scale_factor: 1.0 })
+    let widget = RecordingWidget {
+        builds: Arc::new(AtomicUsize::new(0)),
+        cancels: Arc::new(AtomicUsize::new(0)),
+    };
+    AimerApp::start_headless_with(
+        widget,
+        HeadlessOptions {
+            size: PhysicalSize::new(400, 300),
+            scale_factor: 1.0,
+        },
+    )
 }
 
 #[test]
@@ -32,13 +41,18 @@ fn a_file_posted_from_the_platform_reaches_the_registered_handler_when_the_loop_
     assert!(opened.borrow().is_empty(), "nothing is delivered on the posting thread");
     app.send_user_event(AimerNativePlatformEvent::OpenFiles);
 
-    assert_eq!(*opened.borrow(), [PathBuf::from("/work/main.rs"), PathBuf::from("/work/lib.rs")]);
+    assert_eq!(
+        *opened.borrow(),
+        [PathBuf::from("/work/main.rs"), PathBuf::from("/work/lib.rs")]
+    );
 }
 
 #[test]
 fn a_file_that_launched_the_app_waits_for_the_first_handler_to_claim_it() {
     let mut app = app();
-    std::thread::spawn(|| file_inbox::post_files([PathBuf::from("/work/launch.rs")])).join().unwrap();
+    std::thread::spawn(|| file_inbox::post_files([PathBuf::from("/work/launch.rs")]))
+        .join()
+        .unwrap();
     app.send_user_event(AimerNativePlatformEvent::OpenFiles);
 
     let mut claimed = Vec::new();

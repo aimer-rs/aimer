@@ -34,9 +34,7 @@ use unsupported as native;
 
 /// Connects to the native surface, or to the tray when the native one is
 /// missing and an icon was offered.
-pub(crate) fn create(
-    tray_icon: Option<TrayIcon>,
-) -> Result<(Box<dyn Backend>, Presentation), LiveActivityError> {
+pub(crate) fn create(tray_icon: Option<TrayIcon>) -> Result<(Box<dyn Backend>, Presentation), LiveActivityError> {
     match native::create() {
         Ok(backend) => Ok((backend, Presentation::Native)),
         Err(error) => match tray_icon {

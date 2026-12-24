@@ -7,8 +7,7 @@ use aimer_canvas::Canvas;
 use aimer_cupid::utilities::Rect;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable,
-    VisitorElement, Widget,
+    AnyElement, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, VisitorElement, Widget,
 };
 
 use crate::VideoPlayer;

@@ -16,10 +16,7 @@ impl SvgSelector {
     pub(crate) fn matches(&self, node: &SvgNode) -> bool {
         match self {
             Self::Id(id) => node.svg_id.as_deref() == Some(id),
-            Self::Class(class) => node
-                .classes
-                .iter()
-                .any(|value| value.as_ref() == class.as_ref()),
+            Self::Class(class) => node.classes.iter().any(|value| value.as_ref() == class.as_ref()),
             Self::Element(element) => match node.element {
                 aimer_cupid::svg::SvgElementKind::Group => element.as_ref() == "g",
                 aimer_cupid::svg::SvgElementKind::Path => element.as_ref() == "path",
@@ -38,8 +35,7 @@ impl FromStr for SvgSelector {
         } else if let Some(class) = value.strip_prefix('.') {
             validate_selector_name(class, value).map(|_| Self::Class(Arc::from(class)))
         } else {
-            validate_selector_name(value, value)
-                .map(|_| Self::Element(Arc::from(value.to_ascii_lowercase())))
+            validate_selector_name(value, value).map(|_| Self::Element(Arc::from(value.to_ascii_lowercase())))
         }
     }
 }

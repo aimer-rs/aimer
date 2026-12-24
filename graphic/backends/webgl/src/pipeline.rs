@@ -2,15 +2,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use web_sys::{
-    WebGl2RenderingContext as Gl, WebGlBuffer, WebGlFramebuffer, WebGlProgram, WebGlSampler,
-    WebGlShader, WebGlTexture, WebGlVertexArrayObject,
+    WebGl2RenderingContext as Gl, WebGlBuffer, WebGlFramebuffer, WebGlProgram, WebGlSampler, WebGlShader, WebGlTexture,
+    WebGlVertexArrayObject,
 };
 
 use crate::backend::{
-    BackendError, BindGroupLayoutEntry, BindingType, BlendFactor, BlendOperation, ColorWriteMask,
-    CompareFunction, DepthBiasState, Face, FrontFace, GpuRenderPass, IndexFormat, LoadOp,
-    PolygonMode, PrimitiveState, PrimitiveTopology, RenderPassDescriptor, RenderPipelineDescriptor,
-    StencilOperation, StencilState, VertexAttribute, VertexFormat, VertexStepMode,
+    BackendError, BindGroupLayoutEntry, BindingType, BlendFactor, BlendOperation, ColorWriteMask, CompareFunction,
+    DepthBiasState, Face, FrontFace, GpuRenderPass, IndexFormat, LoadOp, PolygonMode, PrimitiveState,
+    PrimitiveTopology, RenderPassDescriptor, RenderPipelineDescriptor, StencilOperation, StencilState, VertexAttribute,
+    VertexFormat, VertexStepMode,
 };
 
 use super::{WebGl2Backend, WebGl2Shared};
@@ -113,10 +113,9 @@ impl WebGl2TextureView {
                 shared.gl.drawing_buffer_width().max(0) as u32,
                 shared.gl.drawing_buffer_height().max(0) as u32,
             ),
-            WebGl2ViewTarget::Texture { texture, level, .. } => (
-                (texture.0.size.0 >> *level).max(1),
-                (texture.0.size.1 >> *level).max(1),
-            ),
+            WebGl2ViewTarget::Texture { texture, level, .. } => {
+                ((texture.0.size.0 >> *level).max(1), (texture.0.size.1 >> *level).max(1))
+            }
         }
     }
 }
@@ -288,11 +287,7 @@ pub(super) struct WebGlDepthState {
 }
 
 impl WebGl2ShaderModule {
-    pub(super) fn create(
-        shared: &Rc<WebGl2Shared>,
-        source: &[u8],
-        label: &str,
-    ) -> Result<Self, BackendError> {
+    pub(super) fn create(shared: &Rc<WebGl2Shared>, source: &[u8], label: &str) -> Result<Self, BackendError> {
         let source = std::str::from_utf8(source).map_err(|error| {
             backend_error(
                 "create_shader_module",
@@ -304,12 +299,7 @@ impl WebGl2ShaderModule {
         let vertex = if vertex_source.is_empty() {
             None
         } else {
-            Some(compile_shader(
-                shared,
-                Gl::VERTEX_SHADER,
-                vertex_source,
-                label,
-            )?)
+            Some(compile_shader(shared, Gl::VERTEX_SHADER, vertex_source, label)?)
         };
         let fragment = if fragment_source.is_empty() {
             None
@@ -357,9 +347,7 @@ fn parse_shader_package(source: &str) -> Result<(&str, &str, Vec<ShaderResource>
         let parts: Vec<_> = line.split_whitespace().collect();
         let resource = match parts.as_slice() {
             ["UBO", group, binding, name] => ShaderResource::UniformBlock {
-                group: group
-                    .parse()
-                    .map_err(|_| format!("invalid UBO group in `{line}`"))?,
+                group: group.parse().map_err(|_| format!("invalid UBO group in `{line}`"))?,
                 binding: binding
                     .parse()
                     .map_err(|_| format!("invalid UBO binding in `{line}`"))?,
@@ -403,18 +391,11 @@ fn parse_shader_package(source: &str) -> Result<(&str, &str, Vec<ShaderResource>
     Ok((vertex.trim(), fragment.trim(), resources))
 }
 
-fn compile_shader(
-    shared: &WebGl2Shared,
-    stage: u32,
-    source: &str,
-    label: &str,
-) -> Result<WebGlShader, BackendError> {
-    let shader = shared.gl.create_shader(stage).ok_or_else(|| {
-        backend_error(
-            "create_shader_module",
-            format!("{label}: createShader returned null"),
-        )
-    })?;
+fn compile_shader(shared: &WebGl2Shared, stage: u32, source: &str, label: &str) -> Result<WebGlShader, BackendError> {
+    let shader = shared
+        .gl
+        .create_shader(stage)
+        .ok_or_else(|| backend_error("create_shader_module", format!("{label}: createShader returned null")))?;
     let source = webgl_shader_source(source);
     shared.gl.shader_source(&shader, &source);
     shared.gl.compile_shader(&shader);
@@ -482,21 +463,15 @@ pub(super) fn create_render_pipeline(
         ));
     }
     if desc.layout.is_some_and(|layout| {
-        layout
-            .0
-            .groups
-            .iter()
-            .flat_map(|group| &group.0.entries)
-            .any(|entry| {
-                matches!(
-                    &entry.ty,
-                    BindingType::Buffer {
-                        ty: crate::backend::BufferBindingType::Storage
-                            | crate::backend::BufferBindingType::ReadOnlyStorage,
-                        ..
-                    } | BindingType::StorageTexture { .. }
-                )
-            })
+        layout.0.groups.iter().flat_map(|group| &group.0.entries).any(|entry| {
+            matches!(
+                &entry.ty,
+                BindingType::Buffer {
+                    ty: crate::backend::BufferBindingType::Storage | crate::backend::BufferBindingType::ReadOnlyStorage,
+                    ..
+                } | BindingType::StorageTexture { .. }
+            )
+        })
     }) {
         return Err(backend_error(
             "create_render_pipeline",
@@ -504,22 +479,23 @@ pub(super) fn create_render_pipeline(
         ));
     }
 
-    let vertex_shader = desc.vertex.module.0.vertex.as_ref().ok_or_else(|| {
-        backend_error(
-            "create_render_pipeline",
-            "vertex module has no vertex stage",
-        )
-    })?;
+    let vertex_shader = desc
+        .vertex
+        .module
+        .0
+        .vertex
+        .as_ref()
+        .ok_or_else(|| backend_error("create_render_pipeline", "vertex module has no vertex stage"))?;
     let fragment_shader = desc
         .fragment
         .as_ref()
         .map(|fragment| {
-            fragment.module.0.fragment.as_ref().ok_or_else(|| {
-                backend_error(
-                    "create_render_pipeline",
-                    "fragment module has no fragment stage",
-                )
-            })
+            fragment
+                .module
+                .0
+                .fragment
+                .as_ref()
+                .ok_or_else(|| backend_error("create_render_pipeline", "fragment module has no fragment stage"))
         })
         .transpose()?;
     let gl = &shared.gl;
@@ -548,21 +524,14 @@ pub(super) fn create_render_pipeline(
     let mut uniform_blocks = Vec::new();
     let mut sampler_resources = BTreeSet::new();
     let mut texture_resources = BTreeSet::new();
-    for module in std::iter::once(&desc.vertex.module.0)
-        .chain(desc.fragment.iter().map(|fragment| &fragment.module.0))
+    for module in std::iter::once(&desc.vertex.module.0).chain(desc.fragment.iter().map(|fragment| &fragment.module.0))
     {
         for resource in &module.resources {
             match resource {
-                ShaderResource::UniformBlock {
-                    group,
-                    binding,
-                    name,
-                } => {
+                ShaderResource::UniformBlock { group, binding, name } => {
                     let block_index = gl.get_uniform_block_index(&program, name);
                     if block_index != u32::MAX {
-                        let binding_point = group
-                            .saturating_mul(BINDINGS_PER_GROUP)
-                            .saturating_add(*binding);
+                        let binding_point = group.saturating_mul(BINDINGS_PER_GROUP).saturating_add(*binding);
                         if binding_point >= shared.max_uniform_buffer_bindings {
                             gl.delete_program(Some(&program));
                             gl.delete_vertex_array(Some(&vertex_array));
@@ -572,9 +541,10 @@ pub(super) fn create_render_pipeline(
                             ));
                         }
                         gl.uniform_block_binding(&program, block_index, binding_point);
-                        if !uniform_blocks.iter().any(|known: &UniformBlockBinding| {
-                            known.group == *group && known.binding == *binding
-                        }) {
+                        if !uniform_blocks
+                            .iter()
+                            .any(|known: &UniformBlockBinding| known.group == *group && known.binding == *binding)
+                        {
                             uniform_blocks.push(UniformBlockBinding {
                                 group: *group,
                                 binding: *binding,
@@ -598,11 +568,7 @@ pub(super) fn create_render_pipeline(
                         name.clone(),
                     ));
                 }
-                ShaderResource::Texture {
-                    group,
-                    binding,
-                    name,
-                } => {
+                ShaderResource::Texture { group, binding, name } => {
                     texture_resources.insert((*group, *binding, name.clone()));
                 }
             }
@@ -612,8 +578,7 @@ pub(super) fn create_render_pipeline(
     let mut samplers = Vec::new();
     let mut textures = Vec::new();
     let mut next_unit = 0_u32;
-    for (texture_group, texture_binding, sampler_group, sampler_binding, name) in sampler_resources
-    {
+    for (texture_group, texture_binding, sampler_group, sampler_binding, name) in sampler_resources {
         if next_unit >= shared.max_texture_units {
             gl.delete_program(Some(&program));
             gl.delete_vertex_array(Some(&vertex_array));
@@ -729,9 +694,7 @@ pub(super) fn begin_render_pass<'a>(
         ));
     }
     let (framebuffer, extent) = framebuffer_for_pass(shared, desc)?;
-    shared
-        .gl
-        .bind_framebuffer(Gl::FRAMEBUFFER, framebuffer.as_ref());
+    shared.gl.bind_framebuffer(Gl::FRAMEBUFFER, framebuffer.as_ref());
     shared.gl.viewport(0, 0, extent.0 as i32, extent.1 as i32);
     shared.gl.disable(Gl::SCISSOR_TEST);
     shared.gl.color_mask(true, true, true, true);
@@ -744,12 +707,9 @@ pub(super) fn begin_render_pass<'a>(
         match color.ops.load {
             LoadOp::Load => {}
             LoadOp::Clear(clear) => {
-                shared.gl.clear_color(
-                    clear[0] as f32,
-                    clear[1] as f32,
-                    clear[2] as f32,
-                    clear[3] as f32,
-                );
+                shared
+                    .gl
+                    .clear_color(clear[0] as f32, clear[1] as f32, clear[2] as f32, clear[3] as f32);
                 clear_mask |= Gl::COLOR_BUFFER_BIT;
             }
         }
@@ -788,9 +748,7 @@ pub(super) fn begin_render_pass<'a>(
     }
 
     let attachments = [
-        desc.color_attachments
-            .first()
-            .map(|attachment| attachment.view.clone()),
+        desc.color_attachments.first().map(|attachment| attachment.view.clone()),
         desc.depth_stencil_attachment
             .as_ref()
             .map(|attachment| attachment.view.clone()),
@@ -867,12 +825,11 @@ fn framebuffer_for_pass(
     let framebuffer = if let Some(framebuffer) = shared.framebuffer_cache.borrow().get(&key) {
         framebuffer.clone()
     } else {
-        let framebuffer = shared.gl.create_framebuffer().ok_or_else(|| {
-            backend_error("create_framebuffer", "createFramebuffer returned null")
-        })?;
-        shared
+        let framebuffer = shared
             .gl
-            .bind_framebuffer(Gl::FRAMEBUFFER, Some(&framebuffer));
+            .create_framebuffer()
+            .ok_or_else(|| backend_error("create_framebuffer", "createFramebuffer returned null"))?;
+        shared.gl.bind_framebuffer(Gl::FRAMEBUFFER, Some(&framebuffer));
         for (view, attachment) in attachment_views {
             attach_texture_view(shared, &framebuffer, &view, attachment);
         }
@@ -890,10 +847,7 @@ fn framebuffer_for_pass(
                 format!("framebuffer status {status:#x}"),
             ));
         }
-        shared
-            .framebuffer_cache
-            .borrow_mut()
-            .insert(key, framebuffer.clone());
+        shared.framebuffer_cache.borrow_mut().insert(key, framebuffer.clone());
         framebuffer
     };
     Ok((Some(framebuffer), extent))
@@ -920,17 +874,9 @@ fn append_attachment(
     }
     match &view.0.target {
         WebGl2ViewTarget::Surface(_) => *has_surface = true,
-        WebGl2ViewTarget::Texture {
-            texture,
-            level,
-            layer,
-        } => {
-            key.attachments.push((
-                attachment,
-                texture.0.id,
-                *level,
-                layer.map_or(-1, |layer| layer as i32),
-            ));
+        WebGl2ViewTarget::Texture { texture, level, layer } => {
+            key.attachments
+                .push((attachment, texture.0.id, *level, layer.map_or(-1, |layer| layer as i32)));
             views.push((view.clone(), attachment));
         }
     }
@@ -942,21 +888,11 @@ pub(super) fn framebuffer_for_view(
     view: &WebGl2TextureView,
     attachment: u32,
 ) -> Result<Option<WebGlFramebuffer>, BackendError> {
-    let WebGl2ViewTarget::Texture {
-        texture,
-        level,
-        layer,
-    } = &view.0.target
-    else {
+    let WebGl2ViewTarget::Texture { texture, level, layer } = &view.0.target else {
         return Ok(None);
     };
     let key = FramebufferKey {
-        attachments: vec![(
-            attachment,
-            texture.0.id,
-            *level,
-            layer.map_or(-1, |layer| layer as i32),
-        )],
+        attachments: vec![(attachment, texture.0.id, *level, layer.map_or(-1, |layer| layer as i32))],
     };
     if let Some(framebuffer) = shared.framebuffer_cache.borrow().get(&key) {
         return Ok(Some(framebuffer.clone()));
@@ -965,9 +901,7 @@ pub(super) fn framebuffer_for_view(
         .gl
         .create_framebuffer()
         .ok_or_else(|| backend_error("create_framebuffer", "createFramebuffer returned null"))?;
-    shared
-        .gl
-        .bind_framebuffer(Gl::FRAMEBUFFER, Some(&framebuffer));
+    shared.gl.bind_framebuffer(Gl::FRAMEBUFFER, Some(&framebuffer));
     attach_texture_view(shared, &framebuffer, view, attachment);
     if attachment == Gl::COLOR_ATTACHMENT0 {
         set_draw_buffers(&shared.gl, &[Gl::COLOR_ATTACHMENT0]);
@@ -983,10 +917,7 @@ pub(super) fn framebuffer_for_view(
             format!("framebuffer status {status:#x}"),
         ));
     }
-    shared
-        .framebuffer_cache
-        .borrow_mut()
-        .insert(key, framebuffer.clone());
+    shared.framebuffer_cache.borrow_mut().insert(key, framebuffer.clone());
     Ok(Some(framebuffer))
 }
 
@@ -996,12 +927,7 @@ pub(super) fn attach_texture_view(
     view: &WebGl2TextureView,
     attachment: u32,
 ) {
-    let WebGl2ViewTarget::Texture {
-        texture,
-        level,
-        layer,
-    } = &view.0.target
-    else {
+    let WebGl2ViewTarget::Texture { texture, level, layer } = &view.0.target else {
         return;
     };
     if let Some(layer) = layer {
@@ -1062,16 +988,8 @@ impl GpuRenderPass<WebGl2Backend> for WebGl2RenderPass<'_> {
         self.pipeline = Some(pipeline.clone());
     }
 
-    fn set_bind_group(
-        &mut self,
-        index: u32,
-        bind_group: &WebGl2BindGroup,
-        dynamic_offsets: &[u32],
-    ) {
-        let pipeline = self
-            .pipeline
-            .as_ref()
-            .expect("WebGL2 bind group set before pipeline");
+    fn set_bind_group(&mut self, index: u32, bind_group: &WebGl2BindGroup, dynamic_offsets: &[u32]) {
+        let pipeline = self.pipeline.as_ref().expect("WebGL2 bind group set before pipeline");
         let shared = &self.encoder.shared;
         let mut dynamic_index = 0;
         for entry in &bind_group.0.layout.0.entries {
@@ -1128,18 +1046,15 @@ impl GpuRenderPass<WebGl2Backend> for WebGl2RenderPass<'_> {
                     }
                 }
                 WebGl2BoundResource::TextureView(view) => {
-                    if let Some(binding) =
-                        pipeline.0.textures.iter().find(|binding| {
-                            binding.group == index && binding.binding == entry.binding
-                        })
+                    if let Some(binding) = pipeline
+                        .0
+                        .textures
+                        .iter()
+                        .find(|binding| binding.group == index && binding.binding == entry.binding)
                     {
                         if let WebGl2ViewTarget::Texture { texture, .. } = &view.0.target {
-                            shared
-                                .gl
-                                .active_texture(Gl::TEXTURE0 + binding.texture_unit);
-                            shared
-                                .gl
-                                .bind_texture(texture.0.target, Some(&texture.0.object));
+                            shared.gl.active_texture(Gl::TEXTURE0 + binding.texture_unit);
+                            shared.gl.bind_texture(texture.0.target, Some(&texture.0.object));
                             if !pipeline
                                 .0
                                 .samplers
@@ -1152,21 +1067,18 @@ impl GpuRenderPass<WebGl2Backend> for WebGl2RenderPass<'_> {
                     }
                 }
                 WebGl2BoundResource::Sampler(sampler) => {
-                    if let Some(binding) = pipeline.0.samplers.iter().find(|binding| {
-                        binding.sampler_group == index && binding.sampler_binding == entry.binding
-                    }) {
-                        shared
-                            .gl
-                            .bind_sampler(binding.texture_unit, Some(&sampler.0.object));
+                    if let Some(binding) = pipeline
+                        .0
+                        .samplers
+                        .iter()
+                        .find(|binding| binding.sampler_group == index && binding.sampler_binding == entry.binding)
+                    {
+                        shared.gl.bind_sampler(binding.texture_unit, Some(&sampler.0.object));
                     }
                 }
             }
         }
-        assert_eq!(
-            dynamic_index,
-            dynamic_offsets.len(),
-            "too many WebGL2 dynamic offsets"
-        );
+        assert_eq!(dynamic_index, dynamic_offsets.len(), "too many WebGL2 dynamic offsets");
         shared.gl.active_texture(Gl::TEXTURE0);
     }
 
@@ -1182,12 +1094,7 @@ impl GpuRenderPass<WebGl2Backend> for WebGl2RenderPass<'_> {
         self.applied_vertex_offsets = None;
     }
 
-    fn write_buffer_before_draw(
-        &mut self,
-        buffer: &WebGl2Buffer,
-        offset: u64,
-        data: &[u8],
-    ) -> bool {
+    fn write_buffer_before_draw(&mut self, buffer: &WebGl2Buffer, offset: u64, data: &[u8]) -> bool {
         super::trait_impl::write_buffer_immediate(&self.encoder.shared, buffer, offset, data);
         true
     }
@@ -1231,12 +1138,7 @@ impl GpuRenderPass<WebGl2Backend> for WebGl2RenderPass<'_> {
         );
     }
 
-    fn draw_indexed(
-        &mut self,
-        indices: std::ops::Range<u32>,
-        base_vertex: i32,
-        instances: std::ops::Range<u32>,
-    ) {
+    fn draw_indexed(&mut self, indices: std::ops::Range<u32>, base_vertex: i32, instances: std::ops::Range<u32>) {
         let topology = primitive_topology(
             self.pipeline
                 .as_ref()
@@ -1272,9 +1174,7 @@ impl WebGl2RenderPass<'_> {
             return;
         };
         for (slot, bound) in self.vertex_buffers.iter().enumerate() {
-            let (Some((buffer, offset)), Some(Some(layout))) =
-                (bound, pipeline.0.vertex_slots.get(slot))
-            else {
+            let (Some((buffer, offset)), Some(Some(layout))) = (bound, pipeline.0.vertex_slots.get(slot)) else {
                 continue;
             };
             let mut adjusted = *offset;
@@ -1296,10 +1196,7 @@ impl WebGl2RenderPass<'_> {
 }
 
 fn bind_vertex_buffer(gl: &Gl, layout: &VertexBufferSlot, buffer: &WebGl2Buffer, base_offset: u64) {
-    gl.bind_buffer(
-        Gl::ARRAY_BUFFER,
-        Some(buffer.0.object_for_target(Gl::ARRAY_BUFFER)),
-    );
+    gl.bind_buffer(Gl::ARRAY_BUFFER, Some(buffer.0.object_for_target(Gl::ARRAY_BUFFER)));
     for attribute in &layout.attributes {
         let (components, format, normalized, integer) = vertex_format(attribute.format);
         let offset = base_offset.saturating_add(attribute.offset);
@@ -1382,12 +1279,7 @@ fn apply_pipeline_state(gl: &Gl, state: &WebGl2RenderPipelineInner) {
             } else {
                 depth.stencil.back
             };
-            gl.stencil_func_separate(
-                face,
-                compare_function(stencil.compare),
-                0,
-                depth.stencil.read_mask,
-            );
+            gl.stencil_func_separate(face, compare_function(stencil.compare), 0, depth.stencil.read_mask);
             gl.stencil_op_separate(
                 face,
                 stencil_operation(stencil.fail_op),
@@ -1416,10 +1308,7 @@ fn apply_pipeline_state(gl: &Gl, state: &WebGl2RenderPipelineInner) {
 }
 
 fn has_constant_blend_factor(factor: BlendFactor) -> bool {
-    matches!(
-        factor,
-        BlendFactor::Constant | BlendFactor::OneMinusConstant
-    )
+    matches!(factor, BlendFactor::Constant | BlendFactor::OneMinusConstant)
 }
 
 fn primitive_topology(topology: PrimitiveTopology) -> u32 {

@@ -17,11 +17,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use windows::Foundation::{TimeSpan, TypedEventHandler, Uri};
 use windows::Media::Core::MediaSource;
 use windows::Media::Playback::{
-    IMediaPlaybackSource, MediaPlaybackSession, MediaPlaybackState, MediaPlayer,
-    MediaPlayerFailedEventArgs,
+    IMediaPlaybackSource, MediaPlaybackSession, MediaPlaybackState, MediaPlayer, MediaPlayerFailedEventArgs,
 };
-use windows::Storage::StorageFile;
 use windows::Security::Cryptography::CryptographicBuffer;
+use windows::Storage::StorageFile;
 use windows::Storage::Streams::{DataReader, InMemoryRandomAccessStream};
 use windows::Web::Http::HttpClient;
 use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
@@ -258,7 +257,10 @@ impl Voice for WindowsVoice {
 
     fn is_buffering(&self) -> bool {
         self.intent
-            && matches!(self.state(), MediaPlaybackState::Buffering | MediaPlaybackState::Opening)
+            && matches!(
+                self.state(),
+                MediaPlaybackState::Buffering | MediaPlaybackState::Opening
+            )
     }
 
     fn buffered(&self) -> f64 {

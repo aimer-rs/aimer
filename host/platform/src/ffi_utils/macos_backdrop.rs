@@ -14,9 +14,8 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject};
 use objc2::{MainThreadMarker, msg_send};
 use objc2_app_kit::{
-    NSAutoresizingMaskOptions, NSColor, NSGlassEffectView, NSGlassEffectViewStyle, NSView,
-    NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView,
-    NSWindow, NSWindowOrderingMode,
+    NSAutoresizingMaskOptions, NSColor, NSGlassEffectView, NSGlassEffectViewStyle, NSView, NSVisualEffectBlendingMode,
+    NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView, NSWindow, NSWindowOrderingMode,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::Window;
@@ -223,15 +222,7 @@ fn install(mtm: MainThreadMarker, window: &NSWindow, material: WindowMaterial) -
 
     if let Some(previous) = previous {
         previous.effect.remove();
-        APPLIED.with_borrow_mut(|applied| {
-            applied.insert(
-                key(window),
-                Applied {
-                    effect,
-                    ..previous
-                },
-            )
-        });
+        APPLIED.with_borrow_mut(|applied| applied.insert(key(window), Applied { effect, ..previous }));
         return true;
     }
 

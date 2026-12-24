@@ -67,16 +67,12 @@ pub fn glyph_runs(glyphs: Vec<(GlyphKey, f32)>) -> Vec<GlyphRun> {
 pub fn group_into_runs(mut glyphs: Vec<(GlyphKey, f32)>, max_run: usize) -> Vec<GlyphRun> {
     debug_assert!(max_run > 0, "a run must be able to hold a glyph");
 
-    glyphs.sort_unstable_by_key(|(key, font_size)| {
-        (key.font_id, font_size.to_bits(), key.glyph_id, key.weight)
-    });
+    glyphs.sort_unstable_by_key(|(key, font_size)| (key.font_id, font_size.to_bits(), key.glyph_id, key.weight));
 
     let mut runs: Vec<GlyphRun> = Vec::new();
     for (key, font_size) in glyphs {
         let joins_last = runs.last().is_some_and(|run| {
-            run.keys.len() < max_run
-                && run.font_id() == key.font_id
-                && run.font_size.to_bits() == font_size.to_bits()
+            run.keys.len() < max_run && run.font_id() == key.font_id && run.font_size.to_bits() == font_size.to_bits()
         });
         if joins_last {
             // The check above proved there is a last run.
@@ -132,16 +128,13 @@ mod tests {
 
         for run in &runs {
             assert!(
-                run.keys.iter().all(|key| key.font_id == run.font_id()
-                    && key.size_tenths == (run.font_size * 10.0) as u32),
+                run.keys
+                    .iter()
+                    .all(|key| key.font_id == run.font_id() && key.size_tenths == (run.font_size * 10.0) as u32),
                 "one scaler draws one face at one size"
             );
         }
-        assert_eq!(
-            runs.len(),
-            4,
-            "two faces at two sizes cannot share a scaler"
-        );
+        assert_eq!(runs.len(), 4, "two faces at two sizes cannot share a scaler");
     }
 
     #[test]

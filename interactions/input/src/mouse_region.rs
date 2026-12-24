@@ -9,8 +9,8 @@ use aimer_events::window::request_animation_frame;
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::*;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventDispatchContext, EventElement, EventResult,
-    EventTreeRole, LayoutElement, PointerKey, Rebuildable, RequiredChild, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventDispatchContext, EventElement, EventResult, EventTreeRole,
+    LayoutElement, PointerKey, Rebuildable, RequiredChild, VisitorElement, Widget,
 };
 
 use crate::callback::{CallbackExecutor, VoidCallback};
@@ -46,7 +46,10 @@ pub(crate) struct ForcePress {
 
 impl ForcePress {
     pub(crate) fn new(callback: ForcePressCallback) -> Self {
-        Self { callback, stage: Cell::new(PressureStage::None) }
+        Self {
+            callback,
+            stage: Cell::new(PressureStage::None),
+        }
     }
 }
 
@@ -287,20 +290,14 @@ impl<E: Element> RawMouseRegion<E> {
                     self.window.set_cursor(icon);
                     self.cursor_claim.take();
                 }
-                aimer_utils::pointer_trace!(
-                    "region enter, bounds {:?}",
-                    self.cached_bounds.get_bounds()
-                );
+                aimer_utils::pointer_trace!("region enter, bounds {:?}", self.cached_bounds.get_bounds());
                 Self::execute_void_callback(&self.on_hover_enter);
                 self.current_state.set(PointerState::Inside);
                 request_animation_frame()
             }
         } else if matches!(self.current_state.get(), PointerState::Inside) {
             self.give_cursor_back();
-            aimer_utils::pointer_trace!(
-                "region exit, bounds {:?}",
-                self.cached_bounds.get_bounds()
-            );
+            aimer_utils::pointer_trace!("region exit, bounds {:?}", self.cached_bounds.get_bounds());
             Self::execute_void_callback(&self.on_hover_exit);
             self.current_state.set(PointerState::Outside);
             request_animation_frame()
@@ -335,9 +332,7 @@ impl<E: Element> RawMouseRegion<E> {
             return;
         }
         let inside = self.cached_bounds.is_inside(cursor.x, cursor.y);
-        if inside
-            && aimer_widget::pointer_capture_active()
-            && matches!(self.current_state.get(), PointerState::Outside)
+        if inside && aimer_widget::pointer_capture_active() && matches!(self.current_state.get(), PointerState::Outside)
         {
             return;
         }
@@ -389,17 +384,14 @@ impl<E: Element> RawMouseRegion<E> {
             return self.handle_pressure(*pos, *stage, event, context);
         }
         let pointer = match event {
-            ElementEvent::PointerDown(info)
-            | ElementEvent::PointerUp(info)
-            | ElementEvent::PointerMove(info) => Some(PointerKey::new(info.source, info.id)),
+            ElementEvent::PointerDown(info) | ElementEvent::PointerUp(info) | ElementEvent::PointerMove(info) => {
+                Some(PointerKey::new(info.source, info.id))
+            }
             ElementEvent::PointerExited(source, id) => Some(PointerKey::new(*source, *id)),
             _ => None,
         };
-        let was_captured = pointer.is_some_and(|pointer| {
-            context
-                .as_ref()
-                .is_some_and(|context| context.is_captured(pointer))
-        });
+        let was_captured =
+            pointer.is_some_and(|pointer| context.as_ref().is_some_and(|context| context.is_captured(pointer)));
 
         if matches!(event, ElementEvent::PointerExited(PointerSource::Mouse, _)) {
             self.give_cursor_back();
@@ -422,9 +414,9 @@ impl<E: Element> RawMouseRegion<E> {
             };
         }
         let pos = match event {
-            ElementEvent::PointerDown(info)
-            | ElementEvent::PointerUp(info)
-            | ElementEvent::PointerMove(info) => info.pos,
+            ElementEvent::PointerDown(info) | ElementEvent::PointerUp(info) | ElementEvent::PointerMove(info) => {
+                info.pos
+            }
             ElementEvent::PointerExited(_, _) | ElementEvent::Cancel => Vec2d::default(),
             _ => return EventResult::ignored(),
         };
@@ -432,8 +424,7 @@ impl<E: Element> RawMouseRegion<E> {
         // An exit carries no position, only the placeholder origin above, which
         // a region at the corner of the window would find itself under and so
         // re-enter the moment it was told the pointer had gone.
-        let is_inside = !matches!(event, ElementEvent::PointerExited(..))
-            && self.cached_bounds.is_inside(pos.x, pos.y);
+        let is_inside = !matches!(event, ElementEvent::PointerExited(..)) && self.cached_bounds.is_inside(pos.x, pos.y);
 
         let is_mouse = matches!(
             pointer,
@@ -459,11 +450,8 @@ impl<E: Element> RawMouseRegion<E> {
         } else {
             EventResult::ignored()
         };
-        let is_captured = pointer.is_some_and(|pointer| {
-            context
-                .as_ref()
-                .is_some_and(|context| context.is_captured(pointer))
-        });
+        let is_captured =
+            pointer.is_some_and(|pointer| context.as_ref().is_some_and(|context| context.is_captured(pointer)));
         let result = match event {
             // A child claiming a hover move is not a child changing pixels:
             // upgrading every consumed move to a redraw repainted the window
@@ -509,10 +497,7 @@ impl<E: Element + 'static> Rebuildable for RawMouseRegion<E> {
     /// The shared cell a caller passes to [`MouseRegion::current_state`] is
     /// already the same cell on both sides and is left alone.
     fn adopt_runtime_state_from(&self, old: &dyn Element) {
-        let Some(old) = old
-            .option_any()
-            .and_then(|value| value.downcast_ref::<Self>())
-        else {
+        let Some(old) = old.option_any().and_then(|value| value.downcast_ref::<Self>()) else {
             return;
         };
         if !Rc::ptr_eq(&self.current_state, &old.current_state) {
@@ -531,7 +516,6 @@ impl<E: Element> VisitorElement for RawMouseRegion<E> {
     fn visit_children<'b>(&'b self, visitor: &mut dyn FnMut(&'b dyn Element)) {
         visitor(&self.child);
     }
-
 
     fn event_children<'b>(&'b self, visitor: &mut dyn FnMut(&'b dyn Element)) {
         visitor(&self.child);
@@ -562,11 +546,7 @@ impl<E: Element> EventElement for RawMouseRegion<E> {
         self.handle_event(event, None)
     }
 
-    fn on_event_with_context(
-        &self,
-        event: &ElementEvent,
-        context: &mut EventDispatchContext<'_, '_>,
-    ) -> EventResult {
+    fn on_event_with_context(&self, event: &ElementEvent, context: &mut EventDispatchContext<'_, '_>) -> EventResult {
         self.handle_event(event, Some(context))
     }
 }
@@ -609,7 +589,8 @@ impl<E: Element> Drawable for RawMouseRegion<E> {
 
     fn update(&self, ctx: &BuildContext<'_>) {
         let child_size = self.child.computed_size(ctx);
-        self.cached_bounds.measure(&ctx.canvas, child_size.width, child_size.height);
+        self.cached_bounds
+            .measure(&ctx.canvas, child_size.width, child_size.height);
         self.sync_hover_from_paint(self.pointer_for_hover(ctx));
         self.child.update(ctx);
     }
@@ -641,15 +622,14 @@ impl<E: Element> Drawable for RawMouseRegion<E> {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.cached_bounds.disagreement("MouseRegion")
     }
 
     fn sync_paint_geometry(&self, ctx: &BuildContext<'_>) {
         let child_size = self.child.computed_size(ctx);
-        self.cached_bounds.measure(&ctx.canvas, child_size.width, child_size.height);
+        self.cached_bounds
+            .measure(&ctx.canvas, child_size.width, child_size.height);
 
         self.sync_hover_from_paint(self.pointer_for_hover(ctx));
         self.child.forward_paint_geometry(ctx);
@@ -742,10 +722,12 @@ mod tests {
         fn on_event(&self, event: &ElementEvent) -> EventResult {
             self.events.set(self.events.get() + 1);
             match event {
-                ElementEvent::PointerDown(info) => EventResult::consumed()
-                    .with_pointer_capture(PointerKey::new(info.source, info.id)),
-                ElementEvent::PointerUp(info) => EventResult::consumed()
-                    .with_pointer_release(PointerKey::new(info.source, info.id)),
+                ElementEvent::PointerDown(info) => {
+                    EventResult::consumed().with_pointer_capture(PointerKey::new(info.source, info.id))
+                }
+                ElementEvent::PointerUp(info) => {
+                    EventResult::consumed().with_pointer_release(PointerKey::new(info.source, info.id))
+                }
                 _ => EventResult::consumed(),
             }
         }
@@ -807,7 +789,12 @@ mod tests {
             cursor_claim: aimer_utils::cursor::CursorClaim::new(),
         };
         let at = |x: f32, source: PointerSource| {
-            PointerInfo::new(aimer_attribute::position::Vec2d { x, y: 10.0 }, source, 1, PointerButton::Primary)
+            PointerInfo::new(
+                aimer_attribute::position::Vec2d { x, y: 10.0 },
+                source,
+                1,
+                PointerButton::Primary,
+            )
         };
 
         let _ = region.on_event(&ElementEvent::PointerMove(at(10.0, PointerSource::Mouse)));
@@ -821,7 +808,10 @@ mod tests {
     }
 
     /// A region over the top-left 50 by 50 that records where it is force-clicked.
-    fn force_region() -> (RawMouseRegion<TestElement>, Rc<std::cell::RefCell<Vec<aimer_attribute::position::Vec2d>>>) {
+    fn force_region() -> (
+        RawMouseRegion<TestElement>,
+        Rc<std::cell::RefCell<Vec<aimer_attribute::position::Vec2d>>>,
+    ) {
         let seen = Rc::new(std::cell::RefCell::new(Vec::new()));
         let record = seen.clone();
         let region = RawMouseRegion {
@@ -841,7 +831,11 @@ mod tests {
     }
 
     fn press(x: f32, pressure: f32, stage: aimer_events::element::PressureStage) -> ElementEvent {
-        ElementEvent::Pressure { pos: aimer_attribute::position::Vec2d { x, y: 10.0 }, pressure, stage }
+        ElementEvent::Pressure {
+            pos: aimer_attribute::position::Vec2d { x, y: 10.0 },
+            pressure,
+            stage,
+        }
     }
 
     #[test]
@@ -850,10 +844,16 @@ mod tests {
         let (region, seen) = force_region();
 
         // The press goes in: a click, and then deeper.
-        assert!(!region.on_event(&press(10.0, 0.3, Click)).is_consumed(), "a click is not a force click");
+        assert!(
+            !region.on_event(&press(10.0, 0.3, Click)).is_consumed(),
+            "a click is not a force click"
+        );
         let deep = region.on_event(&press(12.0, 0.9, Force));
         assert!(deep.is_consumed(), "the region took it, so what is behind it does not");
-        assert_eq!(*seen.borrow(), vec![aimer_attribute::position::Vec2d { x: 12.0, y: 10.0 }]);
+        assert_eq!(
+            *seen.borrow(),
+            vec![aimer_attribute::position::Vec2d { x: 12.0, y: 10.0 }]
+        );
         // It stays deep, and moves about in it: that is the same press.
         assert!(!region.on_event(&press(12.0, 1.0, Force)).is_consumed());
         let _ = region.on_event(&press(13.0, 0.95, Force));
@@ -885,7 +885,8 @@ mod tests {
     }
 
     #[test]
-    fn a_force_press_outside_the_region_is_not_the_regions_and_a_press_held_on_leaving_and_coming_back_is_not_a_new_one() {
+    fn a_force_press_outside_the_region_is_not_the_regions_and_a_press_held_on_leaving_and_coming_back_is_not_a_new_one()
+     {
         use aimer_events::element::PressureStage::{Click, Force};
         let (region, seen) = force_region();
         // Beside it: not its press.
@@ -1002,11 +1003,7 @@ mod tests {
             7,
             PointerButton::Primary,
         ));
-        let result = EventDispatcher::new().dispatch(
-            region.as_ref(),
-            event.get_pointer_pos().unwrap(),
-            &event,
-        );
+        let result = EventDispatcher::new().dispatch(region.as_ref(), event.get_pointer_pos().unwrap(), &event);
 
         assert!(result.is_consumed());
         assert!(result.needs_redraw());
@@ -1037,10 +1034,21 @@ mod tests {
             phase: aimer_events::element::TouchPhase::Moved,
             is_direct_manipulation: false,
         };
-        let over = EventDispatcher::new().dispatch(region.as_ref(), aimer_attribute::position::Vec2d { x: 10.0, y: 10.0 }, &wheel);
+        let over = EventDispatcher::new().dispatch(
+            region.as_ref(),
+            aimer_attribute::position::Vec2d { x: 10.0, y: 10.0 },
+            &wheel,
+        );
         assert!(over.is_consumed(), "the child had it");
-        let beside = EventDispatcher::new().dispatch(region.as_ref(), aimer_attribute::position::Vec2d { x: 400.0, y: 400.0 }, &wheel);
-        assert!(!beside.is_consumed(), "a wheel that is not over the region is not its child's");
+        let beside = EventDispatcher::new().dispatch(
+            region.as_ref(),
+            aimer_attribute::position::Vec2d { x: 400.0, y: 400.0 },
+            &wheel,
+        );
+        assert!(
+            !beside.is_consumed(),
+            "a wheel that is not over the region is not its child's"
+        );
     }
 
     // Regression for "moving the cursor pins a core": a child claiming a hover
@@ -1072,11 +1080,7 @@ mod tests {
             7,
             PointerButton::Primary,
         ));
-        let result = EventDispatcher::new().dispatch(
-            region.as_ref(),
-            event.get_pointer_pos().unwrap(),
-            &event,
-        );
+        let result = EventDispatcher::new().dispatch(region.as_ref(), event.get_pointer_pos().unwrap(), &event);
 
         assert!(result.is_consumed());
         assert!(!result.needs_redraw(), "a hover claim is not a repaint");
@@ -1111,14 +1115,8 @@ mod tests {
             PointerButton::Primary,
         )));
 
-        assert!(
-            result.is_consumed(),
-            "the icon lives only while the move is claimed"
-        );
-        assert!(
-            !result.needs_redraw(),
-            "claiming the cursor repaints nothing"
-        );
+        assert!(result.is_consumed(), "the icon lives only while the move is claimed");
+        assert!(!result.needs_redraw(), "claiming the cursor repaints nothing");
     }
 
     // The pointer can move straight from one region to the next, and the first is
@@ -1235,11 +1233,7 @@ mod tests {
         };
         let tree = RenderTree::new();
         let node = tree.add_root(Rect::new(200.0, 200.0, 10.0, 10.0)).unwrap();
-        region.adopt_interaction_source(aimer_widget::InteractionSource::new(
-            tree,
-            node,
-            (50.0, 50.0),
-        ));
+        region.adopt_interaction_source(aimer_widget::InteractionSource::new(tree, node, (50.0, 50.0)));
         let moved_to = |x: f32, y: f32| {
             ElementEvent::PointerMove(PointerInfo::new(
                 aimer_attribute::position::Vec2d { x, y },
@@ -1283,10 +1277,7 @@ mod tests {
             tokio::runtime::Handle::current(),
         );
 
-        assert_eq!(
-            region.interaction_size(&ctx),
-            Some(region.child.computed_size(&ctx))
-        );
+        assert_eq!(region.interaction_size(&ctx), Some(region.child.computed_size(&ctx)));
     }
 
     #[test]
@@ -1342,10 +1333,7 @@ mod tests {
             cursor: None,
             current_state: Rc::new(Cell::new(PointerState::Outside)),
             cached_bounds: bounds,
-            child: CapturingElement {
-                events: events.clone(),
-            }
-            .boxed(),
+            child: CapturingElement { events: events.clone() }.boxed(),
             window: WindowHandle::headless(PhysicalSize::new(100, 100), 1.0),
             cursor_claim: aimer_utils::cursor::CursorClaim::new(),
         }
@@ -1363,10 +1351,7 @@ mod tests {
         let _ = dispatcher.dispatch(
             region.as_ref(),
             Vec2d { x: 200.0, y: 200.0 },
-            &ElementEvent::PointerMove(PointerInfo::touch(
-                Vec2d { x: 200.0, y: 200.0 },
-                pointer.id,
-            )),
+            &ElementEvent::PointerMove(PointerInfo::touch(Vec2d { x: 200.0, y: 200.0 }, pointer.id)),
         );
         let _ = dispatcher.dispatch(
             region.as_ref(),
@@ -1408,10 +1393,7 @@ mod tests {
         let _ = dispatcher.dispatch(
             root.as_ref(),
             Vec2d { x: 200.0, y: 200.0 },
-            &ElementEvent::PointerMove(PointerInfo::touch(
-                Vec2d { x: 200.0, y: 200.0 },
-                pointer.id,
-            )),
+            &ElementEvent::PointerMove(PointerInfo::touch(Vec2d { x: 200.0, y: 200.0 }, pointer.id)),
         );
         let _ = dispatcher.dispatch(
             root.as_ref(),
@@ -1492,11 +1474,7 @@ mod tests {
             &ElementEvent::PointerUp(PointerInfo::touch(Vec2d { x: 200.0, y: 200.0 }, pointer.id)),
         );
 
-        assert_eq!(
-            events.get(),
-            2,
-            "the child must hear the release it is owed"
-        );
+        assert_eq!(events.get(), 2, "the child must hear the release it is owed");
         assert!(!dispatcher.is_captured(pointer));
     }
 }

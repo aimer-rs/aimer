@@ -25,9 +25,7 @@ use std::hint::black_box;
 use std::time::Duration;
 
 use aimer_element::base::BuildContext;
-use aimer_element::{
-    AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement,
-};
+use aimer_element::{AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 
 struct Node {
@@ -321,10 +319,9 @@ fn nodes(c: &mut Criterion) {
         group.bench_function(BenchmarkId::new("element_id_on_leaves", nodes.leaves.len()), |b| {
             b.iter(|| visit_flat(black_box(&nodes.leaves)))
         });
-        group.bench_function(
-            BenchmarkId::new("visit_children_on_leaves", nodes.leaves.len()),
-            |b| b.iter(|| visit_children_flat(black_box(&nodes.leaves))),
-        );
+        group.bench_function(BenchmarkId::new("visit_children_on_leaves", nodes.leaves.len()), |b| {
+            b.iter(|| visit_children_flat(black_box(&nodes.leaves)))
+        });
         group.throughput(Throughput::Elements(nodes.internal.len() as u64));
         group.bench_function(
             BenchmarkId::new("visit_children_on_internal_x4", nodes.internal.len()),

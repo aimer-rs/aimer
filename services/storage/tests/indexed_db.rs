@@ -9,10 +9,7 @@
 
 use std::cell::Cell;
 
-use aimer_storage::{
-    IndexedDbStorage, QuotaKind, Storage, StorageBatch, StorageError, StorageLimits,
-    StorageLocation,
-};
+use aimer_storage::{IndexedDbStorage, QuotaKind, Storage, StorageBatch, StorageError, StorageLimits, StorageLocation};
 use js_sys::{Function, Promise, Reflect};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::JsValue;
@@ -70,7 +67,11 @@ async fn round_trip_read_write_metadata_list_remove() {
     storage.write("profile", "mode", b"dark").await.expect("write");
     assert_eq!(read(&storage, "profile", "mode").await, Some(b"dark".to_vec()));
     assert_eq!(
-        storage.metadata("profile", "mode").await.expect("metadata").map(|m| m.size()),
+        storage
+            .metadata("profile", "mode")
+            .await
+            .expect("metadata")
+            .map(|m| m.size()),
         Some(4)
     );
     assert_eq!(keys(&storage, "profile").await, ["mode"]);
@@ -125,18 +126,28 @@ async fn namespaces_that_share_a_prefix_do_not_leak_into_each_other() {
     let (storage, _) = store("prefixes");
     let namespaces = ["a", "ab", "a b", "a-", "a~", "a\u{ffff}", "a😀", "z"];
     for namespace in namespaces {
-        storage.write(namespace, "key", namespace.as_bytes()).await.expect("write");
+        storage
+            .write(namespace, "key", namespace.as_bytes())
+            .await
+            .expect("write");
         storage.write(namespace, "other", b"x").await.expect("write");
     }
 
     for namespace in namespaces {
         assert_eq!(keys(&storage, namespace).await, ["key", "other"], "{namespace:?}");
-        assert_eq!(read(&storage, namespace, "key").await, Some(namespace.as_bytes().to_vec()));
+        assert_eq!(
+            read(&storage, namespace, "key").await,
+            Some(namespace.as_bytes().to_vec())
+        );
     }
 
     assert_eq!(storage.clear("a").await.expect("clear"), 2);
     for namespace in namespaces.into_iter().filter(|namespace| *namespace != "a") {
-        assert_eq!(keys(&storage, namespace).await.len(), 2, "clearing `a` hit {namespace:?}");
+        assert_eq!(
+            keys(&storage, namespace).await.len(),
+            2,
+            "clearing `a` hit {namespace:?}"
+        );
     }
 }
 
@@ -194,26 +205,42 @@ async fn quotas_are_enforced_and_accounted_exactly() {
 
     assert!(matches!(
         storage.write("ns", "big", &[0; 9]).await,
-        Err(StorageError::QuotaExceeded { kind: QuotaKind::ValueBytes, .. })
+        Err(StorageError::QuotaExceeded {
+            kind: QuotaKind::ValueBytes,
+            ..
+        })
     ));
 
     storage.write("ns", "a", &[0; 6]).await.expect("a");
     storage.write("ns", "b", &[0; 6]).await.expect("b");
     assert!(matches!(
         storage.write("ns", "c", &[0; 1]).await,
-        Err(StorageError::QuotaExceeded { kind: QuotaKind::TotalBytes, requested: 13, limit: 12 })
+        Err(StorageError::QuotaExceeded {
+            kind: QuotaKind::TotalBytes,
+            requested: 13,
+            limit: 12
+        })
     ));
 
     // Replacing counts the difference, and freeing makes room.
     storage.write("ns", "a", &[0; 2]).await.expect("shrink");
-    storage.write("ns", "c", &[0; 4]).await.expect("c fits after shrinking a");
+    storage
+        .write("ns", "c", &[0; 4])
+        .await
+        .expect("c fits after shrinking a");
     assert!(storage.remove("ns", "b").await.expect("remove"));
-    storage.write("ns", "d", &[0; 6]).await.expect("d fits after removing b");
+    storage
+        .write("ns", "d", &[0; 6])
+        .await
+        .expect("d fits after removing b");
 
     // Entries: a, c, d is three; a fourth is refused whatever its size.
     assert!(matches!(
         storage.write("ns", "e", b"").await,
-        Err(StorageError::QuotaExceeded { kind: QuotaKind::Entries, .. })
+        Err(StorageError::QuotaExceeded {
+            kind: QuotaKind::Entries,
+            ..
+        })
     ));
 }
 
@@ -247,7 +274,11 @@ async fn writes_issued_together_cannot_overshoot_the_quota() {
     assert!(second.await.is_ok());
     assert!(matches!(
         third.await,
-        Err(StorageError::QuotaExceeded { kind: QuotaKind::TotalBytes, requested: 12, .. })
+        Err(StorageError::QuotaExceeded {
+            kind: QuotaKind::TotalBytes,
+            requested: 12,
+            ..
+        })
     ));
     assert!(fourth.await.is_ok(), "a later write that fits is still admitted");
     assert_eq!(keys(&storage, "ns").await, ["a", "b", "d"]);
@@ -264,7 +295,10 @@ async fn two_connections_to_one_database_share_one_quota() {
     // `second` has never seen `a`, but the usage lives in the database.
     assert!(matches!(
         second.write("ns", "b", &[0; 6]).await,
-        Err(StorageError::QuotaExceeded { kind: QuotaKind::TotalBytes, .. })
+        Err(StorageError::QuotaExceeded {
+            kind: QuotaKind::TotalBytes,
+            ..
+        })
     ));
     second.write("ns", "b", &[0; 4]).await.expect("b fits");
 }
@@ -306,11 +340,16 @@ async fn operations_take_effect_in_the_order_they_were_issued() {
 #[wasm_bindgen_test]
 async fn many_unawaited_writes_to_one_key_leave_the_last() {
     let (storage, _) = store("many");
-    let writes: Vec<_> = (0..50u32).map(|n| storage.write("ns", "counter", &n.to_le_bytes())).collect();
+    let writes: Vec<_> = (0..50u32)
+        .map(|n| storage.write("ns", "counter", &n.to_le_bytes()))
+        .collect();
     for write in writes {
         write.await.expect("write");
     }
-    assert_eq!(read(&storage, "ns", "counter").await, Some(49u32.to_le_bytes().to_vec()));
+    assert_eq!(
+        read(&storage, "ns", "counter").await,
+        Some(49u32.to_le_bytes().to_vec())
+    );
 }
 
 // ───────────────────────────────── batches ─────────────────────────────────
@@ -367,14 +406,20 @@ async fn a_rejected_batch_applies_nothing() {
     oversized.remove("ns", "existing").write("ns", "huge", &[0; 9]);
     assert!(matches!(
         storage.commit(oversized).await,
-        Err(StorageError::QuotaExceeded { kind: QuotaKind::ValueBytes, .. })
+        Err(StorageError::QuotaExceeded {
+            kind: QuotaKind::ValueBytes,
+            ..
+        })
     ));
 
     let mut over_total = StorageBatch::new();
     over_total.write("ns", "a", &[0; 5]).write("ns", "b", &[0; 5]);
     assert!(matches!(
         storage.commit(over_total).await,
-        Err(StorageError::QuotaExceeded { kind: QuotaKind::TotalBytes, .. })
+        Err(StorageError::QuotaExceeded {
+            kind: QuotaKind::TotalBytes,
+            ..
+        })
     ));
 
     assert_eq!(keys(&storage, "ns").await, ["existing"]);
@@ -398,7 +443,10 @@ async fn a_batch_can_swap_entries_in_a_full_store_and_accounting_stays_exact() {
     assert_eq!(keys(&storage, "ns").await, ["new-1", "new-2"]);
     assert!(storage.write("ns", "overflow", b"5").await.is_err(), "still full");
     assert!(storage.remove("ns", "new-1").await.expect("remove"));
-    storage.write("ns", "overflow", b"5").await.expect("one removal, one write");
+    storage
+        .write("ns", "overflow", b"5")
+        .await
+        .expect("one removal, one write");
 }
 
 #[wasm_bindgen_test]
@@ -425,7 +473,9 @@ async fn an_empty_batch_succeeds_and_a_batch_is_ordered_with_its_neighbours() {
 async fn a_committed_batch_survives_reopening() {
     let (first, name) = store("batch-reopen");
     let mut batch = StorageBatch::new();
-    batch.write("settings", "theme", b"dark").write("drafts", "note", b"hello");
+    batch
+        .write("settings", "theme", b"dark")
+        .write("drafts", "note", b"hello");
     first.commit(batch).await.expect("commit");
     drop(first);
 
@@ -446,8 +496,16 @@ async fn data_roaming_and_cache_locations_map_to_the_right_databases() {
     data.write("ns", "k", b"data").await.expect("write");
     cache.write("ns", "k", b"cache").await.expect("write");
 
-    assert_eq!(read(&roaming, "ns", "k").await, Some(b"data".to_vec()), "roaming is data");
-    assert_eq!(read(&cache, "ns", "k").await, Some(b"cache".to_vec()), "cache is separate");
+    assert_eq!(
+        read(&roaming, "ns", "k").await,
+        Some(b"data".to_vec()),
+        "roaming is data"
+    );
+    assert_eq!(
+        read(&cache, "ns", "k").await,
+        Some(b"cache".to_vec()),
+        "cache is separate"
+    );
     assert_eq!(read(&data, "ns", "k").await, Some(b"data".to_vec()));
 }
 
@@ -457,7 +515,10 @@ fn temp_is_not_a_database_and_bad_app_ids_are_rejected() {
         IndexedDbStorage::for_location("app", StorageLocation::Temp),
         Err(StorageError::Unsupported { .. })
     ));
-    assert!(matches!(IndexedDbStorage::for_app("../escape"), Err(StorageError::InvalidKey)));
+    assert!(matches!(
+        IndexedDbStorage::for_app("../escape"),
+        Err(StorageError::InvalidKey)
+    ));
     assert!(matches!(IndexedDbStorage::for_app(""), Err(StorageError::InvalidKey)));
 }
 
@@ -506,7 +567,13 @@ async fn a_foreign_value_is_reported_as_corruption_not_misread() {
     put_raw(&name, "ns\0theirs", JsValue::from_str("a string, not bytes")).await;
 
     assert_eq!(read(&storage, "ns", "ours").await, Some(b"fine".to_vec()));
-    assert!(matches!(storage.read("ns", "theirs").await, Err(StorageError::Corrupt { .. })));
-    assert!(matches!(storage.metadata("ns", "theirs").await, Err(StorageError::Corrupt { .. })));
+    assert!(matches!(
+        storage.read("ns", "theirs").await,
+        Err(StorageError::Corrupt { .. })
+    ));
+    assert!(matches!(
+        storage.metadata("ns", "theirs").await,
+        Err(StorageError::Corrupt { .. })
+    ));
     assert!(matches!(storage.list("ns", 8).await, Err(StorageError::Corrupt { .. })));
 }

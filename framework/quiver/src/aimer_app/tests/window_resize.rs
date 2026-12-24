@@ -42,10 +42,7 @@ fn uikit_resize_and_redraw_share_one_deferred_frame() {
         "non-frame events stay on their normal path"
     );
     app.render_frame();
-    assert_eq!(
-        app.last_frame_result.as_ref().unwrap().1.target_size(),
-        (1800, 1100)
-    );
+    assert_eq!(app.last_frame_result.as_ref().unwrap().1.target_size(), (1800, 1100));
 }
 
 #[test]
@@ -98,10 +95,7 @@ fn ios_redraw_refreshes_a_viewport_before_its_resize_event_is_delivered() {
     assert_eq!(app.app.pending_resize, Some(next));
     app.render_frame();
     assert_eq!(app.physical_size(), next);
-    assert_eq!(
-        app.last_frame_result.as_ref().unwrap().1.target_size(),
-        (1800, 1100)
-    );
+    assert_eq!(app.last_frame_result.as_ref().unwrap().1.target_size(), (1800, 1100));
     // Ordinary frames must not repeatedly invalidate layout or enqueue resize.
     WindowEventHandler::refresh_uikit_viewport(&mut app.app);
     assert_eq!(app.app.pending_resize, None);
@@ -156,9 +150,7 @@ fn ios_window_size_follows_resize_orientation() {
 
 #[test]
 fn window_resize_tracks_current_viewport_instead_of_device_resolution() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = AimerApp::start_headless_with(
         SizedBox::new().color(Color::RED),
         HeadlessOptions {
@@ -197,10 +189,7 @@ fn window_resize_tracks_current_viewport_instead_of_device_resolution() {
             }
         );
         let (_, packet) = direct_headless_frame_packet(&mut app);
-        assert_eq!(
-            (packet.frame().width, packet.frame().height),
-            (size.width, size.height)
-        );
+        assert_eq!((packet.frame().width, packet.frame().height), (size.width, size.height));
         assert_eq!(
             app.last_frame_result.as_ref().unwrap().1.target_size(),
             (size.width, size.height)

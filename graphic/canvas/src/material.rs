@@ -1,9 +1,7 @@
-use aimer_cupid::utilities::clamp_radius;
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::ResolvedSize;
-pub use aimer_cupid::material::{
-    GradientShape, MAX_GRADIENT_STOPS, MagnificationStyle, MaterialGradient,
-};
+pub use aimer_cupid::material::{GradientShape, MAX_GRADIENT_STOPS, MagnificationStyle, MaterialGradient};
+use aimer_cupid::utilities::clamp_radius;
 
 use crate::canvas::FrameCanvas;
 
@@ -173,8 +171,7 @@ impl MaterialDrawRequest {
     /// Exact byte length of [`Self::encode`] for a [`MaterialKind::Magnification`].
     pub const MAGNIFICATION_PACKET_LEN: usize = Self::PACKET_LEN + 8;
     /// Exact byte length of [`Self::encode`] for a [`MaterialKind::Gradient`].
-    pub const GRADIENT_PACKET_LEN: usize =
-        Self::PACKET_LEN + aimer_cupid::material::GRADIENT_PACKET_EXTENSION_LEN;
+    pub const GRADIENT_PACKET_LEN: usize = Self::PACKET_LEN + aimer_cupid::material::GRADIENT_PACKET_EXTENSION_LEN;
     /// Maximum blur accepted by the bridge.
     pub const MAX_BLUR_RADIUS: f32 = 96.0;
     /// Maximum shadow blur accepted by the bridge.
@@ -215,11 +212,7 @@ impl MaterialDrawRequest {
             interaction: 0.0,
             blob_amount: 0.0,
             blob_seed: 0.5,
-            magnification: if kind == MaterialKind::Magnification {
-                1.5
-            } else {
-                0.45
-            },
+            magnification: if kind == MaterialKind::Magnification { 1.5 } else { 0.45 },
             tip_pull: 0.0,
             chromatic_aberration: 0.3,
             bevel_radius: if kind == MaterialKind::Magnification {
@@ -232,11 +225,7 @@ impl MaterialDrawRequest {
             } else {
                 MagnificationStyle::NONE
             },
-            bulge_strength: if kind == MaterialKind::Magnification {
-                0.25
-            } else {
-                0.0
-            },
+            bulge_strength: if kind == MaterialKind::Magnification { 0.25 } else { 0.0 },
             bulge_radius: 0.0,
             bevel_width: 0.0,
             light_angle: 225.0,
@@ -258,9 +247,7 @@ impl MaterialDrawRequest {
     pub fn normalized(mut self) -> Self {
         self.bounds = normalize_rect(self.bounds);
         self.transform = normalize_transform(self.transform);
-        self.clip = self
-            .clip
-            .map(|clip| MaterialClip::new(clip.rect, clip.corner_radii));
+        self.clip = self.clip.map(|clip| MaterialClip::new(clip.rect, clip.corner_radii));
         self.tint = normalize_color(self.tint);
         self.opacity = normalize(self.opacity, 0.72, 0.0, 1.0);
         self.blur_radius = normalize(self.blur_radius, 16.0, 0.0, Self::MAX_BLUR_RADIUS);
@@ -348,7 +335,9 @@ impl MaterialDrawRequest {
         bytes.extend_from_slice(&request.z_order.to_le_bytes());
         bytes.push(request.clip.is_some() as u8);
         // Flags: bit 0 confines a backdrop filter to its bounds and clip.
-        bytes.push(u8::from(request.confine_backdrop && request.kind == MaterialKind::BackdropFilter));
+        bytes.push(u8::from(
+            request.confine_backdrop && request.kind == MaterialKind::BackdropFilter,
+        ));
         bytes.extend_from_slice(&[0, 0]);
 
         push_f32s(&mut bytes, &request.bounds);
@@ -548,8 +537,7 @@ mod tests {
 
     #[test]
     fn request_normalization_removes_non_finite_and_out_of_range_values() {
-        let request =
-            MaterialDrawRequest::new(MaterialKind::Liquid, [0.0, 0.0, 20.0, 10.0]).normalized();
+        let request = MaterialDrawRequest::new(MaterialKind::Liquid, [0.0, 0.0, 20.0, 10.0]).normalized();
         let mut invalid = request;
         invalid.opacity = f32::NAN;
         invalid.blur_radius = f32::INFINITY;
@@ -591,7 +579,10 @@ mod tests {
         glass.bulge_radius = 12.0;
         glass.bevel_width = 12.0;
         assert_eq!(glass.encode().len(), MaterialDrawRequest::PACKET_LEN);
-        assert_eq!((glass.normalized().bulge_radius, glass.normalized().bevel_width), (0.0, 0.0));
+        assert_eq!(
+            (glass.normalized().bulge_radius, glass.normalized().bevel_width),
+            (0.0, 0.0)
+        );
     }
 
     #[test]
@@ -609,10 +600,7 @@ mod tests {
     fn clip_and_transform_are_carried_without_platform_values() {
         let mut request = MaterialDrawRequest::new(MaterialKind::Glass, [0.0, 0.0, 50.0, 30.0]);
         request.transform = [2.0, 0.0, 0.0, 0.0, 2.0, 0.0, 4.0, 5.0, 1.0];
-        request.clip = Some(MaterialClip::new(
-            [1.0, 2.0, 40.0, 20.0],
-            [8.0, 8.0, 8.0, 8.0],
-        ));
+        request.clip = Some(MaterialClip::new([1.0, 2.0, 40.0, 20.0], [8.0, 8.0, 8.0, 8.0]));
         let encoded = request.encode();
         assert_eq!(encoded.len(), MaterialDrawRequest::PACKET_LEN);
         assert_eq!(request.transform[6], 4.0);

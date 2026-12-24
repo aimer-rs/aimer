@@ -72,7 +72,13 @@ pub(super) struct TrayBackend {
 
 impl TrayBackend {
     pub(super) fn new(icon: TrayIcon) -> Self {
-        Self { icon, state: RefCell::new(State { board: Board::default(), handle: None }) }
+        Self {
+            icon,
+            state: RefCell::new(State {
+                board: Board::default(),
+                handle: None,
+            }),
+        }
     }
 }
 

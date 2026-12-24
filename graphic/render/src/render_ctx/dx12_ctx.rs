@@ -7,19 +7,19 @@ pub mod render_ctx {
     use aimer_cupid::damage_region::DamageSet;
     use aimer_cupid::frame::{Frame, FramePacket, FrameRenderMetadata};
     use aimer_cupid::renderer::RendererImpl;
+    use aimer_time::Instant;
     use aimer_utils::info;
     use raw_window_handle::RawWindowHandle;
     use std::ffi::c_void;
-    use aimer_time::Instant;
+    use std::sync::Arc;
     use windows::Win32::Foundation::HWND;
     use winit::dpi::PhysicalSize;
     use winit::platform::windows::WindowExtWindows;
-    use std::sync::Arc;
     use winit::window::Window;
 
-    use aimer_frame_stats::{FramePhase, PhaseTimer};
     use crate::render_ctx::PresentOutcome;
     use crate::render_ctx::capture_readback;
+    use aimer_frame_stats::{FramePhase, PhaseTimer};
 
     // The flip-model swap chain uses UNORM storage and an sRGB render-target view.
     const SURFACE_FORMAT: Dx12TextureFormat = Dx12TextureFormat::Bgra8UnormSrgb;
@@ -55,10 +55,7 @@ pub mod render_ctx {
         }
 
         fn clamp(size: PhysicalSize<u32>, max_dimension: u32) -> PhysicalSize<u32> {
-            PhysicalSize::new(
-                size.width.min(max_dimension),
-                size.height.min(max_dimension),
-            )
+            PhysicalSize::new(size.width.min(max_dimension), size.height.min(max_dimension))
         }
 
         fn resize(&mut self, size: PhysicalSize<u32>) -> bool {
@@ -128,8 +125,7 @@ pub mod render_ctx {
             }
             let startup_started = Instant::now();
             let backend_started = Instant::now();
-            let backend =
-                Dx12Backend::new().expect("create the system Direct3D 12 device and queue");
+            let backend = Dx12Backend::new().expect("create the system Direct3D 12 device and queue");
             // info!(
             //     "DX12 startup stage: device, command queue, and descriptor heaps {:.2} ms",
             //     backend_started.elapsed().as_secs_f64() * 1000.0
@@ -161,8 +157,7 @@ pub mod render_ctx {
             //     surface_started.elapsed().as_secs_f64() * 1000.0
             // );
             let renderer_started = Instant::now();
-            let mut renderer =
-                RendererImpl::with_antialiasing(&backend, SURFACE_FORMAT, self.antialiasing);
+            let mut renderer = RendererImpl::with_antialiasing(&backend, SURFACE_FORMAT, self.antialiasing);
             renderer.enable_first_render_timing();
             // info!(
             //     "DX12 startup stage: built-in renderer pipelines (HLSL compile and PSO creation) {:.2} ms",
@@ -199,10 +194,7 @@ pub mod render_ctx {
         }
 
         /// Records and presents a full-damage frame.
-        pub fn render_frame(
-            &mut self,
-            draw_fn: impl FnOnce(&CupidCanvas, u32, u32),
-        ) -> PresentOutcome {
+        pub fn render_frame(&mut self, draw_fn: impl FnOnce(&CupidCanvas, u32, u32)) -> PresentOutcome {
             self.render_frame_packet(|canvas, width, height| {
                 draw_fn(canvas, width, height);
                 (1.0, DamageSet::full(width, height))
@@ -244,10 +236,7 @@ pub mod render_ctx {
         }
 
         /// Records a frame without acquiring a swap-chain buffer.
-        pub fn build_frame(
-            &mut self,
-            draw_fn: impl FnOnce(&CupidCanvas, u32, u32),
-        ) -> Option<Frame> {
+        pub fn build_frame(&mut self, draw_fn: impl FnOnce(&CupidCanvas, u32, u32)) -> Option<Frame> {
             self.build_frame_packet(|canvas, width, height| {
                 draw_fn(canvas, width, height);
                 (1.0, DamageSet::full(width, height))
@@ -285,12 +274,7 @@ pub mod render_ctx {
                 damage,
             );
             build.finish(FramePhase::Build);
-            Some(FramePacket::with_render_plan(
-                frame,
-                metadata,
-                None,
-                render_plan,
-            ))
+            Some(FramePacket::with_render_plan(frame, metadata, None, render_plan))
         }
 
         /// Presents a frame packet and recycles its draw-list storage.
@@ -325,9 +309,9 @@ pub mod render_ctx {
         }
 
         pub(crate) fn worker_max_dimension(&self) -> u32 {
-            self.backend.as_ref().map_or(u32::MAX, |backend| {
-                backend.limits().max_texture_dimension_2d
-            })
+            self.backend
+                .as_ref()
+                .map_or(u32::MAX, |backend| backend.limits().max_texture_dimension_2d)
         }
 
         pub(crate) fn present_worker_packet(&mut self, packet: &FramePacket) -> bool {
@@ -341,11 +325,9 @@ pub mod render_ctx {
         }
 
         fn present_inner(&mut self, packet: &FramePacket) -> bool {
-            let (Some(backend), Some(surface), Some(renderer)) = (
-                self.backend.as_ref(),
-                self.surface.as_mut(),
-                self.renderer.as_mut(),
-            ) else {
+            let (Some(backend), Some(surface), Some(renderer)) =
+                (self.backend.as_ref(), self.surface.as_mut(), self.renderer.as_mut())
+            else {
                 return false;
             };
             let frame = packet.frame();
@@ -371,10 +353,8 @@ pub mod render_ctx {
             }
             // Someone asked for a picture of the window. Taken only now that a buffer is
             // in hand: a frame that could not be drawn leaves the request waiting.
-            let capture = capture_readback::take_request(
-                true,
-                capture_readback::can_answer_capture(packet.metadata().damage()),
-            );
+            let capture =
+                capture_readback::take_request(true, capture_readback::can_answer_capture(packet.metadata().damage()));
             let encode = PhaseTimer::start();
             let encode_started = startup_timing.then(Instant::now);
             if capture.is_none() && (width, height) == (frame.width, frame.height) {
@@ -416,8 +396,18 @@ pub mod render_ctx {
             // The frame is on its way; only now wait for the copy, so taking a picture
             // does not delay showing one.
             if let (Some(pending), Some(readback)) = (capture, readback) {
-                let bgra = matches!(SURFACE_FORMAT, Dx12TextureFormat::Bgra8Unorm | Dx12TextureFormat::Bgra8UnormSrgb);
-                capture_readback::finish(backend, pending, &readback, (width, height), packet.metadata().device_scale(), bgra);
+                let bgra = matches!(
+                    SURFACE_FORMAT,
+                    Dx12TextureFormat::Bgra8Unorm | Dx12TextureFormat::Bgra8UnormSrgb
+                );
+                capture_readback::finish(
+                    backend,
+                    pending,
+                    &readback,
+                    (width, height),
+                    packet.metadata().device_scale(),
+                    bgra,
+                );
             }
             success
         }

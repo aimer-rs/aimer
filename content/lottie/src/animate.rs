@@ -38,9 +38,7 @@ impl Lerp for Bezier {
         if self.vertices.len() != other.vertices.len() {
             return if t < 1.0 { self.clone() } else { other.clone() };
         }
-        let blend = |a: &[Vec2], b: &[Vec2]| -> Vec<Vec2> {
-            a.iter().zip(b).map(|(a, b)| a.lerp(b, t)).collect()
-        };
+        let blend = |a: &[Vec2], b: &[Vec2]| -> Vec<Vec2> { a.iter().zip(b).map(|(a, b)| a.lerp(b, t)).collect() };
         Bezier {
             closed: self.closed,
             vertices: blend(&self.vertices, &other.vertices),
@@ -80,9 +78,7 @@ impl<T: Lerp> Property<T> {
         match a.interpolation {
             Interpolation::Linear => a.value.lerp(&b.value, t),
             Interpolation::Hold => a.value.clone(),
-            Interpolation::Bezier { ease_out, ease_in } => {
-                a.value.lerp(&b.value, cubic_bezier(ease_out, ease_in, t))
-            }
+            Interpolation::Bezier { ease_out, ease_in } => a.value.lerp(&b.value, cubic_bezier(ease_out, ease_in, t)),
         }
     }
 }

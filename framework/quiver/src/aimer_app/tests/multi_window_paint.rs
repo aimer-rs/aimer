@@ -18,14 +18,8 @@ impl Widget for HoverButton {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         Button::new()
             .decoration(aimer_style::BoxDecoration::new().background_color(Color::Rgb(30, 30, 90)))
-            .hover_decoration(
-                aimer_style::BoxDecoration::new().background_color(Color::Rgb(240, 100, 70)),
-            )
-            .child(
-                SizedBox::new()
-                    .width(Dimension::Px(60.0))
-                    .height(Dimension::Px(40.0)),
-            )
+            .hover_decoration(aimer_style::BoxDecoration::new().background_color(Color::Rgb(240, 100, 70)))
+            .child(SizedBox::new().width(Dimension::Px(60.0)).height(Dimension::Px(40.0)))
             .to_element(ctx)
     }
 }
@@ -48,18 +42,12 @@ fn open(size: PhysicalSize<u32>) -> HeadlessAimerApp<impl Widget + 'static + use
 }
 
 fn damage(app: &HeadlessAimerApp<impl Widget + 'static>) -> DamageSet {
-    app.last_frame_result
-        .as_ref()
-        .expect("a frame was drawn")
-        .1
-        .clone()
+    app.last_frame_result.as_ref().expect("a frame was drawn").1.clone()
 }
 
 #[test]
 fn a_settled_window_is_not_repainted_in_full_because_another_window_drew() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut a = open(PhysicalSize::new(400, 300));
     let mut b = open(PhysicalSize::new(800, 600));
 
@@ -78,9 +66,7 @@ fn a_settled_window_is_not_repainted_in_full_because_another_window_drew() {
 
 #[test]
 fn a_full_repaint_asked_of_one_window_is_not_spent_by_another() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut a = open(PhysicalSize::new(400, 300));
     let mut b = open(PhysicalSize::new(800, 600));
     for _ in 0..2 {
@@ -109,9 +95,7 @@ fn a_full_repaint_asked_of_one_window_is_not_spent_by_another() {
 fn a_dialog_shown_in_one_window_is_not_shown_in_another() {
     use aimer_modal::{Modal, ModalController};
 
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut a = open(PhysicalSize::new(400, 300));
     let mut b = open(PhysicalSize::new(800, 600));
 
@@ -148,9 +132,7 @@ fn a_dialog_traps_keyboard_focus_in_its_own_window_only() {
     use aimer_modal::Modal;
     use aimer_widget::focus::active_focus_trap;
 
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut a = open(PhysicalSize::new(400, 300));
     let mut b = open(PhysicalSize::new(800, 600));
 

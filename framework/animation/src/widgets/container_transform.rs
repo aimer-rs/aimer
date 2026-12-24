@@ -26,12 +26,7 @@ pub struct ElementBounds {
 impl ElementBounds {
     /// Creates bounds from the top-left corner and size.
     pub const fn new(x: f32, y: f32, width: f32, height: f32) -> Self {
-        Self {
-            x,
-            y,
-            width,
-            height,
-        }
+        Self { x, y, width, height }
     }
 
     /// Whether the bounds are finite and enclose a positive area.
@@ -150,7 +145,11 @@ const DEFAULT_BLEND: f32 = 0.1;
 /// third each, computed as `1 / 3` and `3`, as a motion with no overlap always
 /// has been.
 fn stage_timing(overlap: f32) -> (f32, f32) {
-    let overlap = if overlap.is_finite() { overlap.clamp(0.0, MAX_STAGE_OVERLAP) } else { 0.0 };
+    let overlap = if overlap.is_finite() {
+        overlap.clamp(0.0, MAX_STAGE_OVERLAP)
+    } else {
+        0.0
+    };
     let inverse_length = 3.0 - 2.0 * overlap;
     ((1.0 - overlap) / inverse_length, inverse_length)
 }
@@ -297,7 +296,11 @@ impl StageSpans {
     /// peak. Progress is of the expansion, so
     /// collapsing asks with reversed progress.
     pub fn blur(&self, progress: f32) -> f32 {
-        let progress = if progress.is_finite() { progress.clamp(0.0, 1.0) } else { 1.0 };
+        let progress = if progress.is_finite() {
+            progress.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
         let (start, end) = self.spans[1];
         let stage = ((progress - start) / (end - start)).clamp(0.0, 1.0);
         blur_swell(stage, self.blur_hold)
@@ -305,7 +308,10 @@ impl StageSpans {
 
     /// Where each stage starts, and the reciprocal of its length.
     fn timing(&self) -> ([f32; 3], [f32; 3]) {
-        (self.spans.map(|(start, _)| start), self.spans.map(|(start, end)| 1.0 / (end - start)))
+        (
+            self.spans.map(|(start, _)| start),
+            self.spans.map(|(start, end)| 1.0 / (end - start)),
+        )
     }
 }
 
@@ -316,10 +322,8 @@ impl ContainerTransformSpec {
     /// viewport's top-left corner. Returns `None` if either has no positive,
     /// finite area.
     pub fn new(source: ElementBounds, viewport: ResolvedSize) -> Option<Self> {
-        let viewport_ok = viewport.width.is_finite()
-            && viewport.height.is_finite()
-            && viewport.width > 0.0
-            && viewport.height > 0.0;
+        let viewport_ok =
+            viewport.width.is_finite() && viewport.height.is_finite() && viewport.width > 0.0 && viewport.height > 0.0;
         (source.is_valid() && viewport_ok).then_some(Self {
             source,
             viewport,
@@ -359,11 +363,7 @@ impl ContainerTransformSpec {
     /// Sets how much the page behind fades by the time the page is on top, in
     /// `0.0..=1.0`. The default is `0.35`.
     pub fn scrim(mut self, scrim: f32) -> Self {
-        self.scrim = if scrim.is_finite() {
-            scrim.clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
+        self.scrim = if scrim.is_finite() { scrim.clamp(0.0, 1.0) } else { 0.0 };
         self
     }
 
@@ -484,7 +484,11 @@ impl ContainerTransformSpec {
     /// [overlap](Self::stage_overlap) by `overlap`: the swell spans the middle
     /// stage wherever that falls. An overlap that is not finite counts as none.
     pub fn staged_blur_with(progress: f32, overlap: f32) -> f32 {
-        let progress = if progress.is_finite() { progress.clamp(0.0, 1.0) } else { 1.0 };
+        let progress = if progress.is_finite() {
+            progress.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
         let (stride, inverse_length) = stage_timing(overlap);
         let stage = ((progress - stride) * inverse_length).clamp(0.0, 1.0);
         (stage * std::f32::consts::PI).sin().max(0.0)
@@ -494,7 +498,11 @@ impl ContainerTransformSpec {
     /// expansion in `0.0..=1.0`. The default is `0.25`. A non-finite value is
     /// ignored.
     pub fn handoff(mut self, handoff: f32) -> Self {
-        self.handoff = if handoff.is_finite() { handoff.clamp(0.0, 1.0) } else { DEFAULT_HANDOFF };
+        self.handoff = if handoff.is_finite() {
+            handoff.clamp(0.0, 1.0)
+        } else {
+            DEFAULT_HANDOFF
+        };
         self
     }
 
@@ -502,7 +510,11 @@ impl ContainerTransformSpec {
     /// on the handoff, in `0.0..=1.0`. Zero swaps them at the handoff. The
     /// default is `0.1`. A non-finite value is ignored.
     pub fn blend(mut self, blend: f32) -> Self {
-        self.blend = if blend.is_finite() { blend.clamp(0.0, 1.0) } else { DEFAULT_BLEND };
+        self.blend = if blend.is_finite() {
+            blend.clamp(0.0, 1.0)
+        } else {
+            DEFAULT_BLEND
+        };
         self
     }
 
@@ -561,7 +573,10 @@ impl ContainerTransformSpec {
 
         // Where the page starts: scaled to the item's width at its corner, or, to
         // fit, scaled to fit inside the item about the item's centre.
-        let centre = (self.source.x + self.source.width / 2.0, self.source.y + self.source.height / 2.0);
+        let centre = (
+            self.source.x + self.source.width / 2.0,
+            self.source.y + self.source.height / 2.0,
+        );
         let (start_scale, start_x, start_y) = if self.fit {
             let fit = (self.source.width / self.viewport.width).min(self.source.height / self.viewport.height);
             (fit, centre.0 * (1.0 - fit), centre.1 * (1.0 - fit))
@@ -601,7 +616,10 @@ impl ContainerTransformSpec {
                     reveal: None,
                 },
                 backdrop,
-                anchor: PaintPresentation { opacity: 0.0, ..PaintPresentation::IDENTITY_OPAQUE },
+                anchor: PaintPresentation {
+                    opacity: 0.0,
+                    ..PaintPresentation::IDENTITY_OPAQUE
+                },
             };
         }
 
@@ -642,7 +660,11 @@ impl ContainerTransformSpec {
         };
         // How far the item has travelled to the card: it arrives at the handoff
         // and then keeps pace with the card.
-        let lead = if self.handoff > 0.0 { self.anchor_curve.transform((p / self.handoff).min(1.0)) } else { 1.0 };
+        let lead = if self.handoff > 0.0 {
+            self.anchor_curve.transform((p / self.handoff).min(1.0))
+        } else {
+            1.0
+        };
         // The item scaled to the card's width, which keeps the item's own
         // proportions, anchored at the card's corner.
         let card_scale = scale * self.viewport.width / self.source.width;
@@ -799,11 +821,7 @@ pub(super) fn valid_or(curve: impl Curve, fallback: AnyCurve) -> AnyCurve {
 }
 
 pub(super) fn sanitize(radius: f32) -> f32 {
-    if radius.is_finite() {
-        radius.max(0.0)
-    } else {
-        0.0
-    }
+    if radius.is_finite() { radius.max(0.0) } else { 0.0 }
 }
 
 #[cfg(test)]
@@ -817,8 +835,7 @@ mod tests {
     };
 
     fn spec() -> ContainerTransformSpec {
-        ContainerTransformSpec::new(ElementBounds::new(20.0, 120.0, 160.0, 160.0), VIEWPORT)
-            .unwrap()
+        ContainerTransformSpec::new(ElementBounds::new(20.0, 120.0, 160.0, 160.0), VIEWPORT).unwrap()
     }
 
     fn point(frame: &ContainerTransformFrame, x: f32, y: f32) -> (f32, f32) {
@@ -910,7 +927,10 @@ mod tests {
         for step in 0..=10 {
             let frame = fit_spec().sample(step as f32 / 10.0);
             let centre = point(&frame, 200.0, 340.0);
-            assert!((centre.0 - 200.0).abs() < 1e-3 && (centre.1 - 340.0).abs() < 1e-3, "step {step}");
+            assert!(
+                (centre.0 - 200.0).abs() < 1e-3 && (centre.1 - 340.0).abs() < 1e-3,
+                "step {step}"
+            );
         }
 
         let end = fit_spec().sample(1.0);
@@ -985,7 +1005,10 @@ mod tests {
         let mut last = (f32::INFINITY, f32::NEG_INFINITY);
         for step in 0..=20 {
             let frame = row_spec().sample(step as f32 / 20.0);
-            let window = frame.page.reveal.unwrap_or(ElementBounds::new(0.0, 0.0, 400.0, VIEWPORT.height));
+            let window = frame
+                .page
+                .reveal
+                .unwrap_or(ElementBounds::new(0.0, 0.0, 400.0, VIEWPORT.height));
             let top = point(&frame, 0.0, 0.0).1;
             let bottom = top + window.height;
             assert!(top <= last.0 && bottom >= last.1, "step {step}");
@@ -1043,9 +1066,15 @@ mod tests {
         // The copy starts as the item and ends lifted about its centre.
         assert_eq!(start.anchor.transform.transform_point(0.0, 0.0), (0.0, 260.0));
         let corner = end.anchor.transform.transform_point(0.0, 0.0);
-        assert!((corner.0 - -12.0).abs() < 1e-3 && (corner.1 - 260.0 + 4.8).abs() < 1e-3, "{corner:?}");
+        assert!(
+            (corner.0 - -12.0).abs() < 1e-3 && (corner.1 - 260.0 + 4.8).abs() < 1e-3,
+            "{corner:?}"
+        );
         let far = end.anchor.transform.transform_point(400.0, 160.0);
-        assert!((far.0 - 412.0).abs() < 1e-3 && (far.1 - (420.0 + 4.8)).abs() < 1e-3, "{far:?}");
+        assert!(
+            (far.0 - 412.0).abs() < 1e-3 && (far.1 - (420.0 + 4.8)).abs() < 1e-3,
+            "{far:?}"
+        );
         assert_eq!((start.anchor.opacity, end.anchor.opacity), (1.0, 1.0));
         assert_eq!((start.page.opacity, end.page.opacity), (0.0, 0.0));
         // The page's window has not started to grow.
@@ -1083,7 +1112,10 @@ mod tests {
         assert_eq!(point(&start, 0.0, 0.0), (0.0, 260.0));
         // Halfway through the stage the window is halfway to the viewport.
         let window = middle.page.reveal.unwrap();
-        assert!((window.width - 400.0).abs() < 1e-3 && (window.height - 480.0).abs() < 1e-2, "{window:?}");
+        assert!(
+            (window.width - 400.0).abs() < 1e-3 && (window.height - 480.0).abs() < 1e-2,
+            "{window:?}"
+        );
         let corner = point(&middle, 0.0, 0.0);
         assert!(corner.0.abs() < 1e-3 && (corner.1 - 130.0).abs() < 1e-2, "{corner:?}");
         assert_eq!(end.page.transform, Mat3::identity());
@@ -1098,9 +1130,13 @@ mod tests {
         let linear = staged_spec();
 
         // The first stage's curve eases the lift, and only the lift.
-        let lifted = |spec: &ContainerTransformSpec| spec.sample(1.0 / 6.0).anchor.transform.transform_point(400.0, 0.0).0;
+        let lifted =
+            |spec: &ContainerTransformSpec| spec.sample(1.0 / 6.0).anchor.transform.transform_point(400.0, 0.0).0;
         assert!(lifted(&eased) > lifted(&linear));
-        assert_eq!(eased.sample(1.0 / 3.0).anchor.transform, linear.sample(1.0 / 3.0).anchor.transform);
+        assert_eq!(
+            eased.sample(1.0 / 3.0).anchor.transform,
+            linear.sample(1.0 / 3.0).anchor.transform
+        );
         // The last stage's curve eases the window, and only the window.
         let height = |spec: &ContainerTransformSpec| spec.sample(5.0 / 6.0).page.reveal.unwrap().height;
         assert!(height(&eased) < height(&linear));
@@ -1149,7 +1185,10 @@ mod tests {
         // Nothing waits: the lift is done where the window starts, and the copy is
         // gone where the window is done.
         assert!((corner(&spec.sample(0.5)) - corner(&spec.sample(1.0))).abs() < 1e-3);
-        assert_eq!(spec.sample(0.5).page.reveal, Some(ElementBounds::new(0.0, 0.0, 400.0, 160.0)));
+        assert_eq!(
+            spec.sample(0.5).page.reveal,
+            Some(ElementBounds::new(0.0, 0.0, 400.0, 160.0))
+        );
         assert!(spec.sample(0.75).anchor.opacity.abs() < 1e-5);
     }
 
@@ -1159,10 +1198,18 @@ mod tests {
             let spec = staged_spec().stage_overlap(overlap);
             let (start, end) = (spec.sample(0.0), spec.sample(1.0));
 
-            assert_eq!(start.anchor.transform, staged_spec().sample(0.0).anchor.transform, "{overlap}");
+            assert_eq!(
+                start.anchor.transform,
+                staged_spec().sample(0.0).anchor.transform,
+                "{overlap}"
+            );
             assert_eq!((start.anchor.opacity, start.page.opacity), (1.0, 0.0), "{overlap}");
             assert_eq!(end.page.transform, Mat3::identity(), "{overlap}");
-            assert_eq!((end.page.reveal, end.page.corner_radius, end.anchor.opacity), (None, 0.0, 0.0), "{overlap}");
+            assert_eq!(
+                (end.page.reveal, end.page.corner_radius, end.anchor.opacity),
+                (None, 0.0, 0.0),
+                "{overlap}"
+            );
         }
     }
 
@@ -1170,14 +1217,22 @@ mod tests {
     fn no_overlap_is_three_stages_one_after_the_other() {
         for step in 0..=30 {
             let p = step as f32 / 30.0;
-            assert_eq!(staged_spec().stage_overlap(0.0).sample(p), staged_spec().sample(p), "{p}");
+            assert_eq!(
+                staged_spec().stage_overlap(0.0).sample(p),
+                staged_spec().sample(p),
+                "{p}"
+            );
         }
     }
 
     #[test]
     fn a_bad_overlap_is_ignored_or_kept_in_range() {
         for bad in [f32::NAN, f32::INFINITY, -1.0] {
-            assert_eq!(staged_spec().stage_overlap(bad).sample(0.4), staged_spec().sample(0.4), "{bad}");
+            assert_eq!(
+                staged_spec().stage_overlap(bad).sample(0.4),
+                staged_spec().sample(0.4),
+                "{bad}"
+            );
         }
         // Everything at once is as far as it goes; it must still be showable.
         for overlap in [1.0, 5.0] {
@@ -1200,7 +1255,10 @@ mod tests {
         assert_eq!(blur(1.0), 0.0);
         assert_eq!(blur(f32::NAN), 0.0);
         for progress in [0.0, 0.2, 0.5, 0.9, 1.0] {
-            assert_eq!(ContainerTransformSpec::staged_blur_with(progress, 0.0), ContainerTransformSpec::staged_blur(progress));
+            assert_eq!(
+                ContainerTransformSpec::staged_blur_with(progress, 0.0),
+                ContainerTransformSpec::staged_blur(progress)
+            );
         }
     }
 
@@ -1242,7 +1300,10 @@ mod tests {
         assert_eq!(start.anchor.transform, staged_spec().sample(0.0).anchor.transform);
         assert_eq!((start.anchor.opacity, start.page.opacity), (1.0, 0.0));
         assert_eq!(end.page.transform, Mat3::identity());
-        assert_eq!((end.page.reveal, end.page.corner_radius, end.anchor.opacity), (None, 0.0, 0.0));
+        assert_eq!(
+            (end.page.reveal, end.page.corner_radius, end.anchor.opacity),
+            (None, 0.0, 0.0)
+        );
     }
 
     #[test]
@@ -1270,7 +1331,11 @@ mod tests {
                 assert!(frame.page.is_finite() && frame.anchor.is_finite(), "{spans:?} {p}");
                 assert!(spans.blur(p).is_finite(), "{spans:?} {p}");
             }
-            assert_eq!(staged_spec().stage_spans(spans).sample(1.0).page.reveal, None, "{spans:?}");
+            assert_eq!(
+                staged_spec().stage_spans(spans).sample(1.0).page.reveal,
+                None,
+                "{spans:?}"
+            );
         }
     }
 
@@ -1320,7 +1385,10 @@ mod tests {
         for step in 0..=10 {
             let p = step as f32 / 10.0;
             assert!((spec.sample(p).backdrop.opacity - (1.0 - 0.5 * p)).abs() < 1e-6, "{p}");
-            assert!((placed.sample(p).backdrop.opacity - (1.0 - 0.5 * p)).abs() < 1e-6, "{p}");
+            assert!(
+                (placed.sample(p).backdrop.opacity - (1.0 - 0.5 * p)).abs() < 1e-6,
+                "{p}"
+            );
         }
     }
 
@@ -1331,7 +1399,9 @@ mod tests {
         assert_eq!(bad.dim(), 0.0..1.0);
         assert_eq!(long_lift().dimmed_over(0.9..0.1).dim().start, 0.9);
         for step in 0..=20 {
-            let frame = staged_spec().stage_spans(long_lift().dimmed_over(0.5..0.5)).sample(step as f32 / 20.0);
+            let frame = staged_spec()
+                .stage_spans(long_lift().dimmed_over(0.5..0.5))
+                .sample(step as f32 / 20.0);
             assert!(frame.backdrop.is_finite(), "{step}");
         }
     }
@@ -1469,10 +1539,7 @@ mod tests {
 
     #[test]
     fn radii_and_scrim_are_sanitized() {
-        let spec = spec()
-            .source_radius(-5.0)
-            .page_radius(f32::NAN)
-            .scrim(f32::NAN);
+        let spec = spec().source_radius(-5.0).page_radius(f32::NAN).scrim(f32::NAN);
 
         let frame = spec.sample(0.0);
         assert_eq!(frame.page.corner_radius, 0.0);
@@ -1513,7 +1580,10 @@ mod tests {
         let card_left = corner_of(&frame.page, 0.0, 0.0);
         let card_right = corner_of(&frame.page, VIEWPORT.width, 0.0);
         assert!((anchor_left.0 - card_left.0).abs() < 1e-3 && (anchor_left.1 - card_left.1).abs() < 1e-3);
-        assert!((anchor_right.0 - card_right.0).abs() < 1e-3, "{anchor_right:?} vs {card_right:?}");
+        assert!(
+            (anchor_right.0 - card_right.0).abs() < 1e-3,
+            "{anchor_right:?} vs {card_right:?}"
+        );
         // The anchor is a uniform scale, so its height follows its width.
         let scale = (anchor_right.0 - anchor_left.0) / 160.0;
         let anchor_bottom = corner_of(&frame.anchor, 0.0, 160.0);
@@ -1549,7 +1619,10 @@ mod tests {
             let frame = spec.sample(step as f32 / 100.0);
             let anchor = corner_of(&frame.anchor, 0.0, 0.0);
             let card = corner_of(&frame.page, 0.0, 0.0);
-            assert!((anchor.0 - card.0).abs() < 1e-3 && (anchor.1 - card.1).abs() < 1e-3, "step {step}");
+            assert!(
+                (anchor.0 - card.0).abs() < 1e-3 && (anchor.1 - card.1).abs() < 1e-3,
+                "step {step}"
+            );
         }
     }
 
@@ -1657,7 +1730,10 @@ mod tests {
             let card = anchored().sample(at).page.transform.transform_point(0.0, 0.0);
             let expected = (20.0 + (card.0 - 20.0) * 0.125, 120.0 + (card.1 - 120.0) * 0.125);
             let got = frame.anchor.transform.transform_point(0.0, 0.0);
-            assert!((got.0 - expected.0).abs() < 1e-3 && (got.1 - expected.1).abs() < 1e-3, "{got:?} vs {expected:?}");
+            assert!(
+                (got.0 - expected.0).abs() < 1e-3 && (got.1 - expected.1).abs() < 1e-3,
+                "{got:?} vs {expected:?}"
+            );
             // The fade is untouched.
             assert_eq!(frame.anchor.opacity, anchored().sample(at).anchor.opacity);
         }
@@ -1666,12 +1742,17 @@ mod tests {
         fn the_copy_still_lands_on_the_card_at_the_handoff_with_any_curves() {
             for anchor in all_curves() {
                 for page in all_curves() {
-                    let frame = anchored().anchor_curve(anchor.clone()).page_curve(page.clone()).sample(0.25);
+                    let frame = anchored()
+                        .anchor_curve(anchor.clone())
+                        .page_curve(page.clone())
+                        .sample(0.25);
 
                     let copy = frame.anchor.transform.transform_point(0.0, 0.0);
                     let card = frame.page.transform.transform_point(0.0, 0.0);
-                    assert!((copy.0 - card.0).abs() < 1e-2 && (copy.1 - card.1).abs() < 1e-2,
-                        "{anchor:?}/{page:?}: {copy:?} vs {card:?}");
+                    assert!(
+                        (copy.0 - card.0).abs() < 1e-2 && (copy.1 - card.1).abs() < 1e-2,
+                        "{anchor:?}/{page:?}: {copy:?} vs {card:?}"
+                    );
                     let copy_right = frame.anchor.transform.transform_point(160.0, 0.0).0;
                     let card_right = frame.page.transform.transform_point(VIEWPORT.width, 0.0).0;
                     assert!((copy_right - card_right).abs() < 1e-2, "{anchor:?}/{page:?}");
@@ -1687,7 +1768,10 @@ mod tests {
                 let frame = spec.sample(step as f32 / 100.0);
                 let copy = frame.anchor.transform.transform_point(0.0, 0.0);
                 let card = frame.page.transform.transform_point(0.0, 0.0);
-                assert!((copy.0 - card.0).abs() < 1e-2 && (copy.1 - card.1).abs() < 1e-2, "step {step}");
+                assert!(
+                    (copy.0 - card.0).abs() < 1e-2 && (copy.1 - card.1).abs() < 1e-2,
+                    "step {step}"
+                );
             }
         }
 
@@ -1696,11 +1780,17 @@ mod tests {
             // An overshoot would push the corner radius negative, and a frame with
             // a negative radius is declined by the host: the page would blink out.
             for curve in all_curves() {
-                let spec = anchored().anchor_curve(curve.clone()).page_curve(curve.clone()).source_radius(12.0).page_radius(0.0);
+                let spec = anchored()
+                    .anchor_curve(curve.clone())
+                    .page_curve(curve.clone())
+                    .source_radius(12.0)
+                    .page_radius(0.0);
                 for step in 0..=100 {
                     let frame = spec.sample(step as f32 / 100.0);
-                    assert!(frame.page.is_finite() && frame.anchor.is_finite() && frame.backdrop.is_finite(),
-                        "{curve:?} at step {step}");
+                    assert!(
+                        frame.page.is_finite() && frame.anchor.is_finite() && frame.backdrop.is_finite(),
+                        "{curve:?} at step {step}"
+                    );
                     assert!(frame.page.corner_radius >= 0.0, "{curve:?} at step {step}");
                 }
             }
@@ -1710,7 +1800,10 @@ mod tests {
         fn the_ends_are_unchanged_by_curves() {
             let spec = anchored().anchor_curve(curves::EASE_OUT).page_curve(curves::EASE_IN);
 
-            assert_eq!(spec.sample(0.0).anchor.transform, anchored().sample(0.0).anchor.transform);
+            assert_eq!(
+                spec.sample(0.0).anchor.transform,
+                anchored().sample(0.0).anchor.transform
+            );
             assert_eq!(spec.sample(1.0).page.transform, Mat3::identity());
             assert_eq!(spec.sample(1.0).page.corner_radius, 0.0);
         }

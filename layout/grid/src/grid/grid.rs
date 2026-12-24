@@ -1,14 +1,12 @@
 use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
-use std::hash::{Hash, Hasher};
 use std::cell::RefCell;
+use std::hash::{Hash, Hasher};
 
 use aimer_widget::base::BuildContext;
 use aimer_widget::{AnyElement, AnyWidget, Element, Widget};
 
-use super::raw_grid::{
-    GridPlacement, GridTrack, RawGrid, RawGridItem, resolve_placements, resolve_tracks,
-};
+use super::raw_grid::{GridPlacement, GridTrack, RawGrid, RawGridItem, resolve_placements, resolve_tracks};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum GridAlignment {
@@ -225,10 +223,7 @@ impl<W: Widget + 'static> Grid<W> {
     /// child type inside each [`GridItem`] and preserves all track, gap,
     /// alignment, and overflow settings.
     #[track_caller]
-    pub fn children<C: Widget + 'static>(
-        self,
-        children: impl IntoIterator<Item = GridItem<C>>,
-    ) -> Grid<C> {
+    pub fn children<C: Widget + 'static>(self, children: impl IntoIterator<Item = GridItem<C>>) -> Grid<C> {
         let children = children.into_iter().collect::<Vec<_>>();
         Grid {
             created_at: self.created_at,
@@ -266,15 +261,9 @@ impl<W: Widget + 'static> Widget for Grid<W> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        let placements = self
-            .children
-            .iter()
-            .map(|item| item.placement)
-            .collect::<Vec<_>>();
+        let placements = self.children.iter().map(|item| item.placement).collect::<Vec<_>>();
         let validation = resolve_placements(&placements, self.columns.len(), self.rows.len())
-            .and_then(|_| {
-                resolve_tracks(&self.columns, 1.0, self.column_gap, &[], "columns").map(|_| ())
-            })
+            .and_then(|_| resolve_tracks(&self.columns, 1.0, self.column_gap, &[], "columns").map(|_| ()))
             .and_then(|_| resolve_tracks(&self.rows, 1.0, self.row_gap, &[], "rows").map(|_| ()));
 
         if let Err(error) = validation {
@@ -313,5 +302,3 @@ impl<W: Widget + 'static> Widget for Grid<W> {
         "Grid"
     }
 }
-
-

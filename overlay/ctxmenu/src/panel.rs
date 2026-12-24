@@ -13,9 +13,7 @@ use aimer_events::element::ElementEvent;
 use aimer_macro::Rebuildable;
 use aimer_style::{BoxDecoration, BoxShadow};
 use aimer_widget::base::{BuildContext, Color};
-use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventResult, LayoutElement, VisitorElement,
-};
+use aimer_widget::{AnyElement, Drawable, Element, EventElement, EventResult, LayoutElement, VisitorElement};
 
 use crate::style::ContextMenuStyle;
 
@@ -77,10 +75,7 @@ impl RawContextMenuPanel {
         }
     }
 
-    fn retained_child_layout<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-    ) -> (Vec2d, ResolvedSize, BuildContext<'a>) {
+    fn retained_child_layout<'a>(&self, ctx: &BuildContext<'a>) -> (Vec2d, ResolvedSize, BuildContext<'a>) {
         let size = self.panel_size(ctx);
         let (left, top, right, bottom) = self.insets(ctx);
         let outsets = self
@@ -122,48 +117,27 @@ fn retained_panel_metrics(
     size: ResolvedSize,
     device_scale: f32,
 ) -> Option<RetainedPanelMetrics> {
-    if !size.width.is_finite()
-        || !size.height.is_finite()
-        || size.width <= 0.0
-        || size.height <= 0.0
-    {
+    if !size.width.is_finite() || !size.height.is_finite() || size.width <= 0.0 || size.height <= 0.0 {
         return None;
     }
 
-    let radii = decoration
-        .border_radius
-        .resolve(size.width, size.height);
+    let radii = decoration.border_radius.resolve(size.width, size.height);
     if !radii.iter().all(|radius| radius.is_finite()) {
         return None;
     }
 
-    let (border_left, border_top, border_right, border_bottom) =
-        decoration.border.strokes(size.width, size.height);
+    let (border_left, border_top, border_right, border_bottom) = decoration.border.strokes(size.width, size.height);
     let (outline_left, outline_top, outline_right, outline_bottom) =
         decoration.outline.strokes(size.width, size.height);
-    let has_border = decoration
-        .border
-        .has_visible_border(size.width, size.height);
-    let has_outline = decoration
-        .outline
-        .has_visible_outline(size.width, size.height);
+    let has_border = decoration.border.has_visible_border(size.width, size.height);
+    let has_outline = decoration.outline.has_visible_outline(size.width, size.height);
     let border_width = if has_border {
-        [
-            border_top,
-            border_right,
-            border_bottom,
-            border_left,
-        ]
+        [border_top, border_right, border_bottom, border_left]
     } else {
         [0.0; 4]
     };
     let outline_width = if has_outline {
-        [
-            outline_top,
-            outline_right,
-            outline_bottom,
-            outline_left,
-        ]
+        [outline_top, outline_right, outline_bottom, outline_left]
     } else {
         [0.0; 4]
     };
@@ -192,16 +166,12 @@ fn retained_panel_metrics(
     }
 
     let border_color = if has_border {
-        decoration
-            .border
-            .effective_color(size.width, size.height)
+        decoration.border.effective_color(size.width, size.height)
     } else {
         Color::Transparent
     };
     let outline_color = if has_outline {
-        decoration
-            .outline
-            .effective_color(size.width, size.height)
+        decoration.outline.effective_color(size.width, size.height)
     } else {
         Color::Transparent
     };
@@ -275,8 +245,7 @@ fn retained_shadow_command(
         return None;
     }
     let (params, side) = retained_shadow_parameters(shadow, device_scale)?;
-    if params[2] == 0.0 && params[3] == 0.0 && params[0] == 0.0 && params[1] == 0.0 && !shadow.inset
-    {
+    if params[2] == 0.0 && params[3] == 0.0 && params[0] == 0.0 && params[1] == 0.0 && !shadow.inset {
         return None;
     }
     Some(DrawCommand::DrawShadowRect {
@@ -310,12 +279,10 @@ fn retained_shadow_parameters(shadow: &BoxShadow, device_scale: f32) -> Option<(
         shadow.spread / device_scale,
     ];
     let side = shadow.side.to_shader_params();
-    [
-        params[0], params[1], params[2], params[3], side.0, side.1, side.2,
-    ]
-    .iter()
-    .all(|value| value.is_finite())
-    .then_some((params, [side.0, side.1, side.2]))
+    [params[0], params[1], params[2], params[3], side.0, side.1, side.2]
+        .iter()
+        .all(|value| value.is_finite())
+        .then_some((params, [side.0, side.1, side.2]))
 }
 
 fn retained_color(color: Color) -> aimer_cupid::utilities::Color {
@@ -368,8 +335,7 @@ impl Drawable for RawContextMenuPanel {
     }
 
     fn paint_outsets(&self, ctx: &BuildContext) -> Option<[f32; 4]> {
-        self.retained_panel_metrics(ctx)
-            .map(|metrics| metrics.paint_outsets)
+        self.retained_panel_metrics(ctx).map(|metrics| metrics.paint_outsets)
     }
 
     fn child_context_at<'a>(
@@ -389,21 +355,13 @@ impl Drawable for RawContextMenuPanel {
         ctx: &BuildContext,
         child: &dyn Element,
         child_index: usize,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         if child_index != 0 || !std::ptr::eq(child, self.child.as_ref()) {
             return None;
         }
         let (offset, child_size, _) = self.retained_child_layout(ctx);
         Some((
-            aimer_cupid::draw_cmd::Rect::new(
-                offset.x,
-                offset.y,
-                child_size.width,
-                child_size.height,
-            ),
+            aimer_cupid::draw_cmd::Rect::new(offset.x, offset.y, child_size.width, child_size.height),
             None,
         ))
     }
@@ -434,7 +392,6 @@ impl VisitorElement for RawContextMenuPanel {
         visitor(self.child.as_ref());
     }
 
-
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
@@ -464,11 +421,7 @@ mod tests {
             .style(BorderStyle::Solid)
             .stroke(Dimension::Px(4.0))
             .color(Color::Rgba(40, 50, 60, 255));
-        let shadow = BoxShadow::new()
-            .offset_x(3.0)
-            .offset_y(-4.0)
-            .blur(5.0)
-            .spread(2.0);
+        let shadow = BoxShadow::new().offset_x(3.0).offset_y(-4.0).blur(5.0).spread(2.0);
         let inset_shadow = BoxShadow::new().inset(true).blur(1.0);
         let decoration = BoxDecoration::new()
             .background_color(Color::Rgba(70, 80, 90, 255))
@@ -504,10 +457,7 @@ mod tests {
         else {
             panic!("outer shadow is recorded before the panel");
         };
-        assert_eq!(
-            *shadow_color,
-            aimer_cupid::utilities::Color::rgba8(0, 0, 0, 128)
-        );
+        assert_eq!(*shadow_color, aimer_cupid::utilities::Color::rgba8(0, 0, 0, 128));
         assert_eq!(shadow_rect.x, 5.0);
         assert_eq!(shadow_rect.y, 5.5);
         assert_eq!(*shadow_params, [1.5, -2.0, 2.5, 1.0]);
@@ -525,24 +475,14 @@ mod tests {
         else {
             panic!("panel fill and stroke follow its outer shadow");
         };
-        assert_eq!(
-            *color,
-            aimer_cupid::utilities::Color::rgba8(70, 80, 90, 255)
-        );
+        assert_eq!(*color, aimer_cupid::utilities::Color::rgba8(70, 80, 90, 255));
         assert_eq!((rect.x, rect.y), (5.0, 5.5));
         assert_eq!(*border_radius, [8.0; 4]);
         assert_eq!(*border_width, [2.0; 4]);
-        assert_eq!(
-            *border_color,
-            aimer_cupid::utilities::Color::rgba8(10, 20, 30, 255)
-        );
+        assert_eq!(*border_color, aimer_cupid::utilities::Color::rgba8(10, 20, 30, 255));
         assert_eq!(*outline_width, [4.0; 4]);
-        assert_eq!(
-            *outline_color,
-            aimer_cupid::utilities::Color::rgba8(40, 50, 60, 255)
-        );
-        let aimer_cupid::draw_cmd::DrawCommand::DrawShadowRect { inset, .. } = &commands[2]
-        else {
+        assert_eq!(*outline_color, aimer_cupid::utilities::Color::rgba8(40, 50, 60, 255));
+        let aimer_cupid::draw_cmd::DrawCommand::DrawShadowRect { inset, .. } = &commands[2] else {
             panic!("inset shadow is recorded after the panel");
         };
         assert!(inset);

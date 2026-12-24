@@ -3,9 +3,7 @@ use aimer_events::element::{ElementEvent, KeyAction, Modifiers, NamedKey};
 use aimer_events::pointer::{FILE_DRAG_POINTER_ID, PointerButton, PointerInfo, PointerSource};
 use aimer_widget::{CaptureRequest, EventResult, PointerKey, Widget};
 use winit::dpi::{PhysicalPosition, PhysicalSize};
-use winit::event::{
-    ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, Touch, TouchPhase, WindowEvent,
-};
+use winit::event::{ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, Touch, TouchPhase, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
 use winit::window::{CursorIcon, Theme, WindowId};
 
@@ -22,12 +20,7 @@ pub struct WindowEventHandler;
 /// outside the window, which is reported far above and left of it, is in no
 /// strip.
 #[inline]
-fn press_starts_window_drag(
-    band: Option<f32>,
-    pos: Vec2d,
-    button: PointerButton,
-    claimed: bool,
-) -> bool {
+fn press_starts_window_drag(band: Option<f32>, pos: Vec2d, button: PointerButton, claimed: bool) -> bool {
     button == PointerButton::Primary
         && !claimed
         && band.is_some_and(|band| pos.x >= 0.0 && pos.y >= 0.0 && pos.y < band)
@@ -45,10 +38,7 @@ pub(crate) const CURSOR_OUTSIDE_POSITION: Vec2d = Vec2d {
 /// `CursorMoved` arrives), `fallback` is queried for the platform's live
 /// pointer position in the window.
 #[inline]
-pub(crate) fn resolve_press_cursor_pos(
-    cached: Vec2d,
-    fallback: impl FnOnce() -> Option<(f32, f32)>,
-) -> Vec2d {
+pub(crate) fn resolve_press_cursor_pos(cached: Vec2d, fallback: impl FnOnce() -> Option<(f32, f32)>) -> Vec2d {
     if cached == CURSOR_OUTSIDE_POSITION
         && let Some((x, y)) = fallback()
     {
@@ -135,7 +125,10 @@ impl WindowEventHandler {
 
     /// Closes the window: the render worker is stopped first, and the loop exits
     /// once it has.
-    pub(crate) fn close_window<W: Widget + 'static>(app: &mut AimerApplicationHandler<W>, event_loop: &ActiveEventLoop) {
+    pub(crate) fn close_window<W: Widget + 'static>(
+        app: &mut AimerApplicationHandler<W>,
+        event_loop: &ActiveEventLoop,
+    ) {
         #[cfg(not(target_arch = "wasm32"))]
         {
             app.render_ctx.close();
@@ -160,10 +153,7 @@ impl WindowEventHandler {
     /// that *do* depend on the driver — closing, redrawing, and resizing, each
     /// of which the windowed loop answers by calling back into `winit` — are
     /// handled by the callers instead.
-    fn handle_common_event<W: Widget + 'static>(
-        app: &mut AimerApplicationHandler<W>,
-        event: WindowEvent,
-    ) {
+    fn handle_common_event<W: Widget + 'static>(app: &mut AimerApplicationHandler<W>, event: WindowEvent) {
         match event {
             WindowEvent::Touch(item) => Self::handle_touch(item, app),
 
@@ -182,9 +172,7 @@ impl WindowEventHandler {
 
             WindowEvent::CursorEntered { .. } => Self::handle_cursor_entered(app),
 
-            WindowEvent::MouseInput { state, button, .. } => {
-                Self::handle_mouse_input(state, button, app)
-            }
+            WindowEvent::MouseInput { state, button, .. } => Self::handle_mouse_input(state, button, app),
 
             WindowEvent::ModifiersChanged(mods) => {
                 let state = mods.state();
@@ -407,10 +395,7 @@ impl WindowEventHandler {
     ///
     /// On the platforms that reserve nothing this compiles to an empty body:
     /// there is no query, and not even a look at the window.
-    #[cfg_attr(
-        not(any(target_os = "ios", target_arch = "wasm32")),
-        allow(unused_variables)
-    )]
+    #[cfg_attr(not(any(target_os = "ios", target_arch = "wasm32")), allow(unused_variables))]
     fn refresh_safe_area<W: Widget + 'static>(app: &AimerApplicationHandler<W>) {
         #[cfg(any(target_os = "ios", target_arch = "wasm32"))]
         if let Some(window) = app.native_window() {
@@ -695,18 +680,12 @@ impl WindowEventHandler {
             || app
                 .event_dispatcher
                 .is_captured(PointerKey::new(PointerSource::Mouse, 0));
-        if press_starts_window_drag(app.macos_windowing.window_drag_height(), pos, button, claimed)
-        {
+        if press_starts_window_drag(app.macos_windowing.window_drag_height(), pos, button, claimed) {
             app.macos_windowing.begin_window_drag((pos.x, pos.y));
             return true;
         }
         if app.window_attr.is_extended_into_titlebar()
-            && press_starts_window_drag(
-                app.window_attr.titlebar_drag_height_value(),
-                pos,
-                button,
-                claimed,
-            )
+            && press_starts_window_drag(app.window_attr.titlebar_drag_height_value(), pos, button, claimed)
         {
             let now = aimer_time::Instant::now();
             let is_double_click = app.last_titlebar_click.is_some_and(|(prev_time, prev_pos)| {
@@ -741,10 +720,7 @@ impl WindowEventHandler {
     /// A drag only lives while the primary button is held. One whose release
     /// the application never saw — focus was lost mid-drag — would otherwise
     /// carry the window along with an idle pointer.
-    fn move_window_with_pointer<W: Widget + 'static>(
-        app: &mut AimerApplicationHandler<W>,
-        pos: Vec2d,
-    ) -> bool {
+    fn move_window_with_pointer<W: Widget + 'static>(app: &mut AimerApplicationHandler<W>, pos: Vec2d) -> bool {
         if !app.macos_windowing.window_drag_active() {
             return false;
         }
@@ -753,8 +729,7 @@ impl WindowEventHandler {
             return false;
         }
         if let Some(window) = app.window.as_ref().and_then(|window| window.native_window()) {
-            app.macos_windowing
-                .move_window_with_pointer(window, (pos.x, pos.y));
+            app.macos_windowing.move_window_with_pointer(window, (pos.x, pos.y));
         }
         true
     }
@@ -808,10 +783,7 @@ impl WindowEventHandler {
         }
     }
 
-    fn handle_keyboard_input<W: Widget + 'static>(
-        event: KeyEvent,
-        app: &mut AimerApplicationHandler<W>,
-    ) {
+    fn handle_keyboard_input<W: Widget + 'static>(event: KeyEvent, app: &mut AimerApplicationHandler<W>) {
         use winit::event::ElementState;
         use winit::keyboard::{Key, NamedKey as WinitNamedKey};
 
@@ -853,8 +825,7 @@ impl WindowEventHandler {
                 if !chords || alt_gr {
                     return None;
                 }
-                super::shortcut_keys::chord_key_name(event.physical_key)
-                    .map(|name| NamedKey::Other(name.into()))
+                super::shortcut_keys::chord_key_name(event.physical_key).map(|name| NamedKey::Other(name.into()))
             });
             if let Some(key) = named {
                 let ev = ElementEvent::KeyInput {
@@ -1071,10 +1042,7 @@ impl WindowEventHandler {
         if app.active_root().is_some() {
             aimer_widget::record_scroll_event();
             let multiply = Self::wheel_multiplier(kind);
-            let delta = PhysicalPosition::new(
-                scroll_delta.x as f64 * multiply,
-                scroll_delta.y as f64 * multiply,
-            );
+            let delta = PhysicalPosition::new(scroll_delta.x as f64 * multiply, scroll_delta.y as f64 * multiply);
             match kind {
                 aimer_events::element::ScrollDeltaKind::Pixel => {
                     app.scroll_smoother.on_pixel_delta(delta, phase);
@@ -1143,14 +1111,9 @@ impl WindowEventHandler {
             return false;
         }
         let pos = app.cursor_pos;
-        let started = Self::dispatch_platform_gesture(
-            app,
-            platform_gesture::pinch(pos, f64::from(step), TouchPhase::Started),
-        );
-        Self::dispatch_platform_gesture(
-            app,
-            platform_gesture::pinch(pos, 0.0, TouchPhase::Ended),
-        );
+        let started =
+            Self::dispatch_platform_gesture(app, platform_gesture::pinch(pos, f64::from(step), TouchPhase::Started));
+        Self::dispatch_platform_gesture(app, platform_gesture::pinch(pos, 0.0, TouchPhase::Ended));
         started.is_consumed()
     }
 
@@ -1256,7 +1219,11 @@ impl WindowEventHandler {
         #[cfg(target_os = "macos")]
         // The fields are named, not read through `native_window`, so the borrow of
         // the window does not cover the rest of the application.
-        if let Some(window) = app.window.as_ref().and_then(aimer_widget::base::WindowHandle::native_window) {
+        if let Some(window) = app
+            .window
+            .as_ref()
+            .and_then(aimer_widget::base::WindowHandle::native_window)
+        {
             app.macos_windowing.window_layout_changed(window);
         }
 
@@ -1291,10 +1258,7 @@ impl WindowEventHandler {
     /// instead re-runs every `build` in the application for a window that got
     /// one pixel wider, which on a page of any size is the difference between a
     /// drag that tracks the cursor and one that crawls.
-    pub(super) fn apply_resize<W: Widget + 'static>(
-        size: PhysicalSize<u32>,
-        app: &mut AimerApplicationHandler<W>,
-    ) {
+    pub(super) fn apply_resize<W: Widget + 'static>(size: PhysicalSize<u32>, app: &mut AimerApplicationHandler<W>) {
         app.pending_resize = Some(size);
         app.native_window_size = Some(aimer_attribute::ResolvedSize {
             width: size.width as f32,
@@ -1328,9 +1292,7 @@ impl WindowEventHandler {
     }
 
     /// The file drag left the window without dropping.
-    pub(super) fn handle_file_hover_cancelled<W: Widget + 'static>(
-        app: &mut AimerApplicationHandler<W>,
-    ) {
+    pub(super) fn handle_file_hover_cancelled<W: Widget + 'static>(app: &mut AimerApplicationHandler<W>) {
         app.file_drag.finish();
         Self::handle_generic_event(app, &ElementEvent::HoveredFileCancelled);
     }
@@ -1357,9 +1319,7 @@ impl WindowEventHandler {
     /// the last cursor position is the best answer available and is used as-is:
     /// it is correct on the platforms that keep sending motion during a drag,
     /// and no worse than the previous behaviour on the ones that do not.
-    fn refresh_file_drag_cursor<W: Widget + 'static>(
-        app: &mut AimerApplicationHandler<W>,
-    ) -> Option<Vec2d> {
+    fn refresh_file_drag_cursor<W: Widget + 'static>(app: &mut AimerApplicationHandler<W>) -> Option<Vec2d> {
         #[cfg(target_os = "macos")]
         if let Some(window) = app.native_window()
             && let Some(pos) = crate::ffi_utils::macos_drag::cursor_in_window(window)
@@ -1373,10 +1333,7 @@ impl WindowEventHandler {
     /// Converts a physical cursor position into the logical coordinates every
     /// element is measured in.
     #[inline]
-    fn logical_cursor<W: Widget + 'static>(
-        position: PhysicalPosition<f64>,
-        app: &AimerApplicationHandler<W>,
-    ) -> Vec2d {
+    fn logical_cursor<W: Widget + 'static>(position: PhysicalPosition<f64>, app: &AimerApplicationHandler<W>) -> Vec2d {
         let scale = app.window_scale as f32;
         Vec2d {
             x: position.x as f32 / scale,
@@ -1432,10 +1389,7 @@ impl WindowEventHandler {
         }
     }
 
-    fn handle_generic_event<W: Widget + 'static>(
-        app: &mut AimerApplicationHandler<W>,
-        event: &ElementEvent,
-    ) {
+    fn handle_generic_event<W: Widget + 'static>(app: &mut AimerApplicationHandler<W>, event: &ElementEvent) {
         // info!("ElementEvent : {:?}", event);
         let mut result = app.dispatch_element_event(app.cursor_pos, event);
 

@@ -13,9 +13,7 @@ use aimer::indicator::{IndicatorController, TabBar, TabItem};
 use aimer::modal::ModalHost;
 use aimer::quiver::aimer_app::HeadlessAimerApp;
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
-use aimer::quiver::winit::event::{
-    DeviceId, ElementState, MouseButton, Touch, TouchPhase, WindowEvent,
-};
+use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, Touch, TouchPhase, WindowEvent};
 use aimer::quiver::{AimerApp, HeadlessOptions};
 
 const ITEM_WIDTH: f64 = 96.0;
@@ -95,11 +93,7 @@ impl Bar {
     /// takes to arrive depends on how fast the machine renders them. Waiting for
     /// the arrival, rather than for a fixed time, is what keeps a test of the
     /// arrival from depending on that.
-    fn run_until(
-        &mut self,
-        limit_millis: u64,
-        done: impl Fn(&IndicatorController) -> bool,
-    ) -> bool {
+    fn run_until(&mut self, limit_millis: u64, done: impl Fn(&IndicatorController) -> bool) -> bool {
         for _ in 0..limit_millis / 16 {
             if done(&self.controller) {
                 return true;
@@ -122,10 +116,7 @@ impl Bar {
     fn drag_to(&mut self, from: f64, to: f64) {
         let steps = 12;
         for step in 1..=steps {
-            self.move_to(
-                from + (to - from) * f64::from(step) / f64::from(steps),
-                ROW_Y,
-            );
+            self.move_to(from + (to - from) * f64::from(step) / f64::from(steps), ROW_Y);
             self.app.render_frame();
             std::thread::sleep(Duration::from_millis(16));
         }
@@ -299,10 +290,7 @@ fn a_drag_the_platform_cancels_puts_the_indicator_back_and_proposes_nothing() {
     std::thread::sleep(Duration::from_millis(350));
     bar.touch(TouchPhase::Started, centre(1.0));
     for step in 1..=8 {
-        bar.touch(
-            TouchPhase::Moved,
-            centre(1.0) + ITEM_WIDTH * f64::from(step) / 8.0,
-        );
+        bar.touch(TouchPhase::Moved, centre(1.0) + ITEM_WIDTH * f64::from(step) / 8.0);
     }
     assert!(
         (bar.controller.target() - 2.0).abs() < 0.05,

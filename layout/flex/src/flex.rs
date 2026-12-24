@@ -915,9 +915,9 @@ mod layout_scope_tests;
 #[doc(hidden)]
 pub mod raw_flex;
 pub mod row_column;
-pub(crate) mod slot;
 #[cfg(test)]
 mod saturation_tests;
+pub(crate) mod slot;
 #[cfg(test)]
 pub(crate) mod test_support;
 pub(crate) mod wrap_layout;

@@ -19,11 +19,7 @@ pub enum CompositorTransform {
         origin_y: f32,
     },
     /// Rotates around `(origin_x, origin_y)` in radians.
-    Rotate {
-        radians: f32,
-        origin_x: f32,
-        origin_y: f32,
-    },
+    Rotate { radians: f32, origin_x: f32, origin_y: f32 },
 }
 
 /// One sampled frame of a compositor-safe animation.
@@ -307,10 +303,7 @@ pub trait Drawable {
     /// the border box (`computed_size`).
     #[doc(hidden)]
     #[inline]
-    fn interaction_size(
-        &self,
-        _ctx: &BuildContext,
-    ) -> Option<aimer_attribute::size::ResolvedSize> {
+    fn interaction_size(&self, _ctx: &BuildContext) -> Option<aimer_attribute::size::ResolvedSize> {
         None
     }
 
@@ -326,20 +319,14 @@ pub trait Drawable {
     /// rectangle, after it reported an interaction size.
     #[doc(hidden)]
     #[inline]
-    fn adopt_interaction_source(
-        &self,
-        _source: crate::components::interaction_bounds::InteractionSource,
-    ) {
-    }
+    fn adopt_interaction_source(&self, _source: crate::components::interaction_bounds::InteractionSource) {}
 
     /// Reports how the render-tree interaction rectangle differs from the one
     /// measured through the canvas transform, when they differ by more than a
     /// pixel. Diagnostic: tests use it before the canvas measurement retires.
     #[doc(hidden)]
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<crate::components::interaction_bounds::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<crate::components::interaction_bounds::InteractionDisagreement> {
         None
     }
 
@@ -348,11 +335,7 @@ pub trait Drawable {
     /// unbounded scroll-axis constraint and visible window for virtualization.
     #[doc(hidden)]
     #[inline]
-    fn child_context<'a>(
-        &self,
-        _ctx: &BuildContext<'a>,
-        _child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, _ctx: &BuildContext<'a>, _child: &dyn Element) -> Option<BuildContext<'a>> {
         None
     }
 
@@ -495,7 +478,6 @@ pub trait Drawable {
     fn compositor_animation(&self, _ctx: &BuildContext) -> CompositorAnimationDecision {
         CompositorAnimationDecision::None
     }
-
 }
 
 impl Drawable for Box<dyn Drawable> {
@@ -530,10 +512,7 @@ impl Drawable for Box<dyn Drawable> {
     }
 
     #[inline]
-    fn interaction_size(
-        &self,
-        ctx: &BuildContext,
-    ) -> Option<aimer_attribute::size::ResolvedSize> {
+    fn interaction_size(&self, ctx: &BuildContext) -> Option<aimer_attribute::size::ResolvedSize> {
         self.as_ref().interaction_size(ctx)
     }
 
@@ -543,17 +522,12 @@ impl Drawable for Box<dyn Drawable> {
     }
 
     #[inline]
-    fn adopt_interaction_source(
-        &self,
-        source: crate::components::interaction_bounds::InteractionSource,
-    ) {
+    fn adopt_interaction_source(&self, source: crate::components::interaction_bounds::InteractionSource) {
         self.as_ref().adopt_interaction_source(source)
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<crate::components::interaction_bounds::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<crate::components::interaction_bounds::InteractionDisagreement> {
         self.as_ref().interaction_disagreement()
     }
 
@@ -581,5 +555,4 @@ impl Drawable for Box<dyn Drawable> {
     fn compositor_animation(&self, ctx: &BuildContext) -> CompositorAnimationDecision {
         self.as_ref().compositor_animation(ctx)
     }
-
 }

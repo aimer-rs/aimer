@@ -43,7 +43,11 @@ pub struct FsLoader {
 
 impl ModuleLoader for FsLoader {
     fn load(&self, module: &[String]) -> Result<String> {
-        let segs = if module.first().map(String::as_str) == Some("aimer") { &module[1..] } else { module };
+        let segs = if module.first().map(String::as_str) == Some("aimer") {
+            &module[1..]
+        } else {
+            module
+        };
         if segs.is_empty() {
             bail!("cannot import the bare module `{}`", module.join("::"));
         }
@@ -52,7 +56,13 @@ impl ModuleLoader for FsLoader {
             path.push(s);
         }
         path.set_extension("aimer");
-        std::fs::read_to_string(&path).map_err(|e| Error::new(format!("cannot read module `{}` ({}): {e}", module.join("::"), path.display())))
+        std::fs::read_to_string(&path).map_err(|e| {
+            Error::new(format!(
+                "cannot read module `{}` ({}): {e}",
+                module.join("::"),
+                path.display()
+            ))
+        })
     }
 }
 
@@ -82,7 +92,10 @@ impl MemoryLoader {
 impl ModuleLoader for MemoryLoader {
     fn load(&self, module: &[String]) -> Result<String> {
         let key = module.join("::");
-        self.modules.get(&key).cloned().ok_or_else(|| Error::new(format!("cannot read module `{key}`: not provided")))
+        self.modules
+            .get(&key)
+            .cloned()
+            .ok_or_else(|| Error::new(format!("cannot read module `{key}`: not provided")))
     }
 }
 
@@ -117,13 +130,18 @@ impl Program {
             Stage::Vertex => "vertex",
             Stage::Fragment => "fragment",
         };
-        self.items.iter().find(|i| i.attr(want).is_some() && matches!(i.kind, ItemKind::Fn { .. }))
+        self.items
+            .iter()
+            .find(|i| i.attr(want).is_some() && matches!(i.kind, ItemKind::Fn { .. }))
     }
 }
 
 pub fn item_name(item: &Item) -> Option<&str> {
     match &item.kind {
-        ItemKind::Const { name, .. } | ItemKind::Struct { name, .. } | ItemKind::Resource { name, .. } | ItemKind::Fn { name, .. } => Some(name),
+        ItemKind::Const { name, .. }
+        | ItemKind::Struct { name, .. }
+        | ItemKind::Resource { name, .. }
+        | ItemKind::Fn { name, .. } => Some(name),
         ItemKind::Import { .. } => None,
     }
 }
@@ -144,7 +162,10 @@ fn import_target(path: &[String], glob: bool) -> Result<(String, Option<String>)
     if glob {
         Ok((path.join("::"), None))
     } else if path.len() < 2 {
-        bail!("`import {};` must name an item inside a module, or end in `::*`", path.join("::"))
+        bail!(
+            "`import {};` must name an item inside a module, or end in `::*`",
+            path.join("::")
+        )
     } else {
         Ok((path[..path.len() - 1].join("::"), Some(path[path.len() - 1].clone())))
     }
@@ -205,10 +226,15 @@ fn build_scope(
     let own: HashSet<String> = scope.names.keys().cloned().collect();
     let mut explicit: HashMap<String, String> = HashMap::new();
     for it in items {
-        let ItemKind::Import { path, glob: false } = &it.kind else { continue };
+        let ItemKind::Import { path, glob: false } = &it.kind else {
+            continue;
+        };
         let (module, wanted) = import_target(path, false)?;
         let w = wanted.expect("explicit import");
-        let item = modules[&module].iter().find(|i| item_name(i) == Some(&w)).ok_or_else(|| Error::new(format!("module `{module}` has no item `{w}`")))?;
+        let item = modules[&module]
+            .iter()
+            .find(|i| item_name(i) == Some(&w))
+            .ok_or_else(|| Error::new(format!("module `{module}` has no item `{w}`")))?;
         if !item.public {
             bail!("`{w}` is private in module `{module}`; mark it `pub` to import it");
         }
@@ -224,7 +250,9 @@ fn build_scope(
     }
     let mut glob_src: HashMap<String, (String, String)> = HashMap::new();
     for it in items {
-        let ItemKind::Import { path, glob: true } = &it.kind else { continue };
+        let ItemKind::Import { path, glob: true } = &it.kind else {
+            continue;
+        };
         let (module, _) = import_target(path, true)?;
         for (n, item) in named_items(&modules[&module]) {
             if !item.public || own.contains(n) || explicit.contains_key(n) {
@@ -233,7 +261,9 @@ fn build_scope(
             let target = fin(&module, n);
             match glob_src.get(n) {
                 Some((m, t)) if *t != target => {
-                    scope.ambiguous.insert(n.to_string(), vec![format!("`{m}`"), format!("`{module}`")]);
+                    scope
+                        .ambiguous
+                        .insert(n.to_string(), vec![format!("`{m}`"), format!("`{module}`")]);
                 }
                 Some(_) => {}
                 None => {
@@ -254,13 +284,24 @@ fn build_scope(
     Ok(scope)
 }
 
-fn rename_file(key: &str, items: &[Item], scope: &Scope, finals: &HashMap<(String, String), String>) -> Result<Vec<Item>> {
+fn rename_file(
+    key: &str,
+    items: &[Item],
+    scope: &Scope,
+    finals: &HashMap<(String, String), String>,
+) -> Result<Vec<Item>> {
     let mut out = Vec::new();
     for it in items.iter().filter(|i| !matches!(i.kind, ItemKind::Import { .. })) {
         let mut it = it.clone();
         let old = item_name(&it).expect("named item").to_string();
         let new = finals[&(key.to_string(), old)].clone();
-        crate::rename::rename_item(&mut it, scope, &new).map_err(|e| if key == MAIN { e } else { e.context(format!("in module `{key}`")) })?;
+        crate::rename::rename_item(&mut it, scope, &new).map_err(|e| {
+            if key == MAIN {
+                e
+            } else {
+                e.context(format!("in module `{key}`"))
+            }
+        })?;
         out.push(it);
     }
     Ok(out)
@@ -279,19 +320,33 @@ pub fn build_program(main: File, default_name: &str, loader: &dyn ModuleLoader) 
 
     let mut items: Vec<Item> = Vec::new();
     for (key, file_items) in &files {
-        let scope = build_scope(key, file_items, &modules, &finals).map_err(|e| if key == MAIN { e } else { e.context(format!("in module `{key}`")) })?;
+        let scope = build_scope(key, file_items, &modules, &finals).map_err(|e| {
+            if key == MAIN {
+                e
+            } else {
+                e.context(format!("in module `{key}`"))
+            }
+        })?;
         let renamed = rename_file(key, file_items, &scope, &finals)?;
         items.extend(renamed);
     }
-    let main_count = main.items.iter().filter(|i| !matches!(i.kind, ItemKind::Import { .. })).count();
+    let main_count = main
+        .items
+        .iter()
+        .filter(|i| !matches!(i.kind, ItemKind::Import { .. }))
+        .count();
     let module_item_count = items.len() - main_count;
 
     // `pub import m::*;` re-exports the public functions of `m`.
     let mut extra_roots: Vec<String> = Vec::new();
     for it in main.items.iter().filter(|i| i.public) {
-        let ItemKind::Import { path, glob } = &it.kind else { continue };
+        let ItemKind::Import { path, glob } = &it.kind else {
+            continue;
+        };
         let (key, wanted) = import_target(path, *glob)?;
-        let Some(module_items) = modules.get(&key) else { continue };
+        let Some(module_items) = modules.get(&key) else {
+            continue;
+        };
         for (n, item) in named_items(module_items) {
             if item.public && matches!(item.kind, ItemKind::Fn { .. }) && wanted.as_deref().is_none_or(|w| w == n) {
                 extra_roots.push(finals[&(key.clone(), n.to_string())].clone());
@@ -309,7 +364,12 @@ pub fn build_program(main: File, default_name: &str, loader: &dyn ModuleLoader) 
     let globals = build_globals(&items)?;
     validate(&items, &globals)?;
     let items = prune(items, module_item_count, &extra_roots);
-    Ok(Program { name, items, globals, external })
+    Ok(Program {
+        name,
+        items,
+        globals,
+        external,
+    })
 }
 
 fn load_imports(
@@ -320,12 +380,17 @@ fn load_imports(
     stack: &mut Vec<String>,
 ) -> Result<()> {
     for it in items {
-        let ItemKind::Import { path, glob } = &it.kind else { continue };
+        let ItemKind::Import { path, glob } = &it.kind else {
+            continue;
+        };
         let (module, wanted) = if *glob {
             (path.clone(), None)
         } else {
             if path.len() < 2 {
-                bail!("`import {};` must name an item inside a module, or end in `::*`", path.join("::"));
+                bail!(
+                    "`import {};` must name an item inside a module, or end in `::*`",
+                    path.join("::")
+                );
             }
             (path[..path.len() - 1].to_vec(), Some(path[path.len() - 1].clone()))
         };
@@ -365,7 +430,13 @@ fn build_globals(items: &[Item]) -> Result<Globals> {
             }
             ItemKind::Const { name, value, .. } => {
                 // Type is filled in below, once every struct and const value is known.
-                g.consts.insert(name.clone(), ConstInfo { ty: Ty::Unit, value: value.clone() });
+                g.consts.insert(
+                    name.clone(),
+                    ConstInfo {
+                        ty: Ty::Unit,
+                        value: value.clone(),
+                    },
+                );
             }
             _ => {}
         }
@@ -375,7 +446,8 @@ fn build_globals(items: &[Item]) -> Result<Globals> {
         match &it.kind {
             ItemKind::Struct { name, fields, .. } => {
                 for f in fields {
-                    g.resolve_type(&f.ty).map_err(|e| e.context(format!("field `{}.{}`", name, f.name)))?;
+                    g.resolve_type(&f.ty)
+                        .map_err(|e| e.context(format!("field `{}.{}`", name, f.name)))?;
                 }
             }
             ItemKind::Const { name, ty, .. } => {
@@ -389,14 +461,23 @@ fn build_globals(items: &[Item]) -> Result<Globals> {
                     (_, None) => bail!("resource `{name}` needs a type"),
                 };
                 match (kind, &t) {
-                    (ResourceKind::Texture, Ty::Texture) | (ResourceKind::Sampler, Ty::Sampler) | (ResourceKind::Uniform, Ty::Struct(_)) => {}
-                    _ => bail!("resource `{name}` has type {}, which does not match its kind", t.describe()),
+                    (ResourceKind::Texture, Ty::Texture)
+                    | (ResourceKind::Sampler, Ty::Sampler)
+                    | (ResourceKind::Uniform, Ty::Struct(_)) => {}
+                    _ => bail!(
+                        "resource `{name}` has type {}, which does not match its kind",
+                        t.describe()
+                    ),
                 }
                 g.resources.insert(name.clone(), t);
             }
             ItemKind::Fn { name, params, ret, .. } => {
                 let ctx = |e: Error| e.context(format!("fn `{name}`"));
-                let ps = params.iter().map(|p| g.resolve_type(&p.ty)).collect::<Result<Vec<_>>>().map_err(ctx)?;
+                let ps = params
+                    .iter()
+                    .map(|p| g.resolve_type(&p.ty))
+                    .collect::<Result<Vec<_>>>()
+                    .map_err(ctx)?;
                 let ret = match ret {
                     Some(r) => g.resolve_type(r).map_err(ctx)?,
                     None => Ty::Unit,
@@ -453,7 +534,14 @@ fn check_const_expr(g: &Globals, e: &Expr) -> Result<()> {
             return;
         }
         let bad = match x {
-            Expr::Int(_) | Expr::Float(_) | Expr::Bool(_) | Expr::Unary(..) | Expr::Binary(..) | Expr::Cast(..) | Expr::ArrayLit(_) | Expr::Index(..) => None,
+            Expr::Int(_)
+            | Expr::Float(_)
+            | Expr::Bool(_)
+            | Expr::Unary(..)
+            | Expr::Binary(..)
+            | Expr::Cast(..)
+            | Expr::ArrayLit(_)
+            | Expr::Index(..) => None,
             Expr::Field(..) => None,
             Expr::Path(n) if g.consts.contains_key(n) => None,
             Expr::Path(n) => Some(format!("`{n}` is not a const")),
@@ -480,7 +568,11 @@ fn validate(items: &[Item], g: &Globals) -> Result<()> {
                 let want = g.resolve_type(ty).map_err(ctx)?;
                 let got = g.type_of(&mut crate::sema::Env::new(), value).map_err(ctx)?;
                 if want != got {
-                    bail!("const `{name}`: declared {}, initialiser is {}", want.describe(), got.describe());
+                    bail!(
+                        "const `{name}`: declared {}, initialiser is {}",
+                        want.describe(),
+                        got.describe()
+                    );
                 }
             }
             ItemKind::Resource { name, .. } => {
@@ -516,7 +608,9 @@ fn validate(items: &[Item], g: &Globals) -> Result<()> {
 /// `#[bind(group, binding)]` as numbers.
 pub fn bind_args(item: &Item) -> Result<(u32, u32)> {
     use crate::lexer::Tok;
-    let a = item.attr("bind").ok_or_else(|| Error::new("missing `#[bind(group, binding)]`"))?;
+    let a = item
+        .attr("bind")
+        .ok_or_else(|| Error::new("missing `#[bind(group, binding)]`"))?;
     match a.args.as_slice() {
         [Tok::Int(g), Tok::Punct(","), Tok::Int(b)] => {
             let p = |s: &String| crate::sema::parse_int_literal(s).and_then(|v| u32::try_from(v).ok());
@@ -560,7 +654,11 @@ fn prune(items: Vec<Item>, module_item_count: usize, extra_roots: &[String]) -> 
         if !live.insert(n.clone()) {
             continue;
         }
-        if let Some(Item { kind: ItemKind::Fn { body, .. }, .. }) = fns.get(n.as_str()).copied() {
+        if let Some(Item {
+            kind: ItemKind::Fn { body, .. },
+            ..
+        }) = fns.get(n.as_str()).copied()
+        {
             walk_block(body, &mut |e| {
                 if let Expr::Call { name, .. } = e {
                     if fns.contains_key(name.as_str()) {

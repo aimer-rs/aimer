@@ -1,11 +1,11 @@
 //! [`MaskedDecorationBox`], which shows a decoration only where its child has coverage.
 
-use aimer_widget::CreatedAt;
-use aimer_widget::{ContentHash, ContentHasher};
 use crate::decoration_box::{ChildMask, decoration_element_with};
 use crate::{BoxDecoration, Decoration};
+use aimer_widget::CreatedAt;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{AnyElement, AnyWidget, RequiredChild, Widget};
+use aimer_widget::{ContentHash, ContentHasher};
 
 /// Shows one decoration only where its child has coverage.
 ///

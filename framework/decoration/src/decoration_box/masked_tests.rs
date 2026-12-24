@@ -69,7 +69,10 @@ async fn a_masked_box_keeps_its_childs_layout_and_events() {
         .decoration(Gradient::rainbow())
         .child(SizedBox::new().width(24.0).height(12.0))
         .to_element(&ctx);
-    let expected = ResolvedSize { width: 24.0, height: 12.0 };
+    let expected = ResolvedSize {
+        width: 24.0,
+        height: 12.0,
+    };
     assert_eq!(sized.computed_size(&ctx), expected);
     sized.visit_children(&mut |child| assert_eq!(child.computed_size(&ctx), expected));
 }

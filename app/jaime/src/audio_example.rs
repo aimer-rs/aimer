@@ -23,8 +23,11 @@ use aimer::style::{
     BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing, TextAlign,
     TextStyle, Theme, ThemeData,
 };
-use aimer::{AnyWidget, BuildContext, Column, Container, Dimension, Row, ScrollAxis, Scrollable, SizedBox, State, StateView, StateUpdater, StatefulWidget, Widget};
 use aimer::text::Text;
+use aimer::{
+    AnyWidget, BuildContext, Column, Container, Dimension, Row, ScrollAxis, Scrollable, SizedBox,
+    State, StateUpdater, StateView, StatefulWidget, Widget,
+};
 
 use crate::{Assets, theme};
 
@@ -94,7 +97,11 @@ impl State<AudioExample> for AudioExampleState {
         let back = {
             let player = player.clone();
             control_button("-5 s", app_theme, false, move || {
-                player.seek(player.position().saturating_sub(SKIP));
+                player.seek(
+                    player
+                        .position()
+                        .saturating_sub(SKIP),
+                );
             })
         };
         let forward = {
@@ -226,7 +233,11 @@ impl State<AudioExample> for AudioExampleState {
 }
 
 /// The time readout, the seek bar, and the player's state.
-fn progress_view(player: &AudioPlayer, scrub: &Rc<Cell<Option<f64>>>, app_theme: ThemeData) -> AnyWidget {
+fn progress_view(
+    player: &AudioPlayer,
+    scrub: &Rc<Cell<Option<f64>>>,
+    app_theme: ThemeData,
+) -> AnyWidget {
     let duration = player.duration();
     // While dragging, show where the thumb is, not where the audio is.
     let position = scrub
@@ -261,9 +272,13 @@ fn progress_view(player: &AudioPlayer, scrub: &Rc<Cell<Option<f64>>>, app_theme:
                         .color(app_theme.on_surface_color),
                 )
                 .boxed(),
-            SizedBox::new().height(8).boxed(),
+            SizedBox::new()
+                .height(8)
+                .boxed(),
             seek_bar(player, scrub, position, duration, app_theme),
-            SizedBox::new().height(8).boxed(),
+            SizedBox::new()
+                .height(8)
+                .boxed(),
             Text::new(status)
                 .text_style(
                     TextStyle::new()
@@ -323,7 +338,9 @@ pub(crate) fn format_time(time: Duration) -> String {
 }
 
 pub(crate) fn gap() -> AnyWidget {
-    SizedBox::new().width(12).boxed()
+    SizedBox::new()
+        .width(12)
+        .boxed()
 }
 
 pub(crate) fn label(text: &'static str, app_theme: ThemeData) -> AnyWidget {
@@ -368,7 +385,11 @@ pub(crate) fn control_button(
         .child(
             Container::new()
                 .height(Dimension::Px(32.0))
-                .padding(LayoutSpacing::new().left(14).right(14))
+                .padding(
+                    LayoutSpacing::new()
+                        .left(14)
+                        .right(14),
+                )
                 .child(
                     Text::new(label)
                         .text_align(TextAlign::MidCenter)

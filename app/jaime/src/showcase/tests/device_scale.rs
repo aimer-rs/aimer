@@ -31,8 +31,17 @@ fn boxes(example: ExampleId, scale: f64) -> Vec<Vec<[f32; 4]>> {
     app.render_plan()
         .iter()
         // What is painted inside a box is in brackets, after where the box is.
-        .map(|line| line.split(" [").next().unwrap_or(line))
-        .map(|line| line.split("Rect { ").skip(1).map(numbers).collect())
+        .map(|line| {
+            line.split(" [")
+                .next()
+                .unwrap_or(line)
+        })
+        .map(|line| {
+            line.split("Rect { ")
+                .skip(1)
+                .map(numbers)
+                .collect()
+        })
         .collect()
 }
 
@@ -43,9 +52,21 @@ fn numbers(rect: &str) -> [f32; 4] {
         .next()
         .unwrap_or(rect)
         .split(',')
-        .map(|field| field.rsplit(' ').find(|part| !part.is_empty()))
-        .map(|number| number.and_then(|number| number.parse().ok()).expect("a rectangle has four numbers"));
-    std::array::from_fn(|_| fields.next().expect("a rectangle has four numbers"))
+        .map(|field| {
+            field
+                .rsplit(' ')
+                .find(|part| !part.is_empty())
+        })
+        .map(|number| {
+            number
+                .and_then(|number| number.parse().ok())
+                .expect("a rectangle has four numbers")
+        });
+    std::array::from_fn(|_| {
+        fields
+            .next()
+            .expect("a rectangle has four numbers")
+    })
 }
 
 fn assert_laid_out_as_at_one(scale: f64) {
@@ -53,13 +74,34 @@ fn assert_laid_out_as_at_one(scale: f64) {
         let (at_one, scaled) = (boxes(*example, 1.0), boxes(*example, scale));
         let page = example.key();
         assert!(!at_one.is_empty(), "{page} draws nothing");
-        assert_eq!(at_one.len(), scaled.len(), "{page} draws as many boxes at {scale}");
-        for (index, (one, other)) in at_one.iter().zip(&scaled).enumerate() {
-            assert_eq!(one.len(), other.len(), "{page}, box {index} at {scale}: {one:?} and {other:?}");
-            let far = one.iter().flatten().zip(other.iter().flatten()).any(|(one, other)| {
-                one.abs() < UNBOUNDED && (one - other).abs() > TOLERANCE
-            });
-            assert!(!far, "{page}, box {index} at {scale}: {one:?} and {other:?}");
+        assert_eq!(
+            at_one.len(),
+            scaled.len(),
+            "{page} draws as many boxes at {scale}"
+        );
+        for (index, (one, other)) in at_one
+            .iter()
+            .zip(&scaled)
+            .enumerate()
+        {
+            assert_eq!(
+                one.len(),
+                other.len(),
+                "{page}, box {index} at {scale}: {one:?} and {other:?}"
+            );
+            let far = one
+                .iter()
+                .flatten()
+                .zip(
+                    other
+                        .iter()
+                        .flatten(),
+                )
+                .any(|(one, other)| one.abs() < UNBOUNDED && (one - other).abs() > TOLERANCE);
+            assert!(
+                !far,
+                "{page}, box {index} at {scale}: {one:?} and {other:?}"
+            );
         }
     }
 }

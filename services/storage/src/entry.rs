@@ -55,10 +55,7 @@ pub struct StorageList {
 impl StorageList {
     /// Builds a listing from entries already in key order, keeping at most
     /// `limit` of them.
-    pub(crate) fn from_sorted(
-        sorted: impl IntoIterator<Item = (String, usize)>,
-        limit: usize,
-    ) -> Self {
+    pub(crate) fn from_sorted(sorted: impl IntoIterator<Item = (String, usize)>, limit: usize) -> Self {
         let mut sorted = sorted.into_iter();
         let entries: Vec<StorageEntry> = sorted
             .by_ref()

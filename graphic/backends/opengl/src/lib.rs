@@ -15,13 +15,13 @@ mod surface;
 mod trait_impl;
 
 pub use pipeline::{
-    OpenGlBindGroup, OpenGlBindGroupLayout, OpenGlCommandEncoder, OpenGlPipelineLayout,
-    OpenGlRenderPass, OpenGlRenderPipeline, OpenGlShaderModule,
+    OpenGlBindGroup, OpenGlBindGroupLayout, OpenGlCommandEncoder, OpenGlPipelineLayout, OpenGlRenderPass,
+    OpenGlRenderPipeline, OpenGlShaderModule,
 };
 pub use surface::{OpenGlSurface, OpenGlSurfaceFrame};
 
-use std::cell::{Cell, RefCell};
 use aimer_alloc::HashMap;
+use std::cell::{Cell, RefCell};
 use std::ffi::CStr;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -173,10 +173,9 @@ impl OpenGlTextureView {
     pub(crate) fn gl_view_size(&self) -> (u32, u32) {
         match &self.0.target {
             OpenGlViewTarget::Surface { size } => size.get(),
-            OpenGlViewTarget::Texture { texture, level, .. } => (
-                (texture.0.size.0 >> *level).max(1),
-                (texture.0.size.1 >> *level).max(1),
-            ),
+            OpenGlViewTarget::Texture { texture, level, .. } => {
+                ((texture.0.size.0 >> *level).max(1), (texture.0.size.1 >> *level).max(1))
+            }
         }
     }
 }
@@ -236,12 +235,7 @@ impl OpenGlShared {
     }
 
     pub(crate) fn set_capability(&self, capability: u32, enabled: bool) {
-        let changed = self
-            .state
-            .capabilities
-            .borrow_mut()
-            .insert(capability, enabled)
-            != Some(enabled);
+        let changed = self.state.capabilities.borrow_mut().insert(capability, enabled) != Some(enabled);
         if changed {
             unsafe {
                 if enabled {
@@ -261,12 +255,7 @@ impl OpenGlShared {
 
     pub(crate) fn bind_texture(&self, unit: u32, target: u32, texture: GLuint) {
         self.active_texture(unit);
-        let changed = self
-            .state
-            .textures
-            .borrow_mut()
-            .insert((unit, target), texture)
-            != Some(texture);
+        let changed = self.state.textures.borrow_mut().insert((unit, target), texture) != Some(texture);
         if changed {
             unsafe { (self.gl.bind_texture)(target, texture) };
         }
@@ -279,20 +268,9 @@ impl OpenGlShared {
         }
     }
 
-    pub(crate) fn bind_uniform_buffer(
-        &self,
-        point: u32,
-        buffer: GLuint,
-        offset: isize,
-        size: isize,
-    ) {
+    pub(crate) fn bind_uniform_buffer(&self, point: u32, buffer: GLuint, offset: isize, size: isize) {
         let binding = (buffer, offset, size);
-        let changed = self
-            .state
-            .uniform_buffers
-            .borrow_mut()
-            .insert(point, binding)
-            != Some(binding);
+        let changed = self.state.uniform_buffers.borrow_mut().insert(point, binding) != Some(binding);
         if changed {
             unsafe { (self.gl.bind_buffer_range)(gl::UNIFORM_BUFFER, point, buffer, offset, size) };
         }
@@ -327,17 +305,11 @@ impl OpenGlShared {
     }
 
     pub(crate) fn invalidate_sampler(&self, sampler: GLuint) {
-        self.state
-            .samplers
-            .borrow_mut()
-            .retain(|_, bound| *bound != sampler);
+        self.state.samplers.borrow_mut().retain(|_, bound| *bound != sampler);
     }
 
     pub(crate) fn invalidate_texture(&self, texture: GLuint) {
-        self.state
-            .textures
-            .borrow_mut()
-            .retain(|_, bound| *bound != texture);
+        self.state.textures.borrow_mut().retain(|_, bound| *bound != texture);
     }
 
     pub(crate) fn invalidate_framebuffers_for(&self, texture: GLuint) {
@@ -351,11 +323,7 @@ impl OpenGlShared {
                     .then_some(*framebuffer)
             })
             .collect();
-        cache.retain(|key, _| {
-            !key.attachments
-                .iter()
-                .any(|attachment| attachment.1 == texture)
-        });
+        cache.retain(|key, _| !key.attachments.iter().any(|attachment| attachment.1 == texture));
         for framebuffer in stale {
             if self.state.read_framebuffer.get() == Some(framebuffer) {
                 self.state.read_framebuffer.set(None);
@@ -403,19 +371,12 @@ impl OpenGlBackend {
     }
 
     /// Creates an OpenGL 3.3 Core backend and an attached window surface.
-    pub fn new_windowed<W>(
-        window: Arc<W>,
-        size: (u32, u32),
-    ) -> Result<(Self, OpenGlSurface), OpenGlError>
+    pub fn new_windowed<W>(window: Arc<W>, size: (u32, u32)) -> Result<(Self, OpenGlSurface), OpenGlError>
     where
-        W: raw_window_handle::HasDisplayHandle
-            + raw_window_handle::HasWindowHandle
-            + Send
-            + Sync
-            + 'static,
+        W: raw_window_handle::HasDisplayHandle + raw_window_handle::HasWindowHandle + Send + Sync + 'static,
     {
-        let context = NativeContext::new(window, size)
-            .map_err(|error| OpenGlError::new("create OpenGL context", error))?;
+        let context =
+            NativeContext::new(window, size).map_err(|error| OpenGlError::new("create OpenGL context", error))?;
         let shared = Self::shared_from_context(context)?;
         let surface = OpenGlSurface::new(shared.clone(), size);
         Ok((Self { shared }, surface))
@@ -426,8 +387,8 @@ impl OpenGlBackend {
     /// This is intended for GPU tests and readback workflows. On Linux it uses
     /// an EGL pbuffer; on Windows it uses a hidden WGL window.
     pub fn new_headless() -> Result<Self, OpenGlError> {
-        let context = NativeContext::new_headless()
-            .map_err(|error| OpenGlError::new("create headless OpenGL context", error))?;
+        let context =
+            NativeContext::new_headless().map_err(|error| OpenGlError::new("create headless OpenGL context", error))?;
         Ok(Self {
             shared: Self::shared_from_context(context)?,
         })
@@ -457,14 +418,10 @@ impl OpenGlBackend {
             );
             (gl.get_integerv)(gl::MAX_TEXTURE_IMAGE_UNITS, &mut max_texture_units);
             (gl.get_integerv)(gl::MAX_VERTEX_ATTRIBS, &mut max_vertex_attributes);
-            (gl.get_integerv)(
-                gl::MAX_UNIFORM_BUFFER_BINDINGS,
-                &mut max_uniform_buffer_bindings,
-            );
+            (gl.get_integerv)(gl::MAX_UNIFORM_BUFFER_BINDINGS, &mut max_uniform_buffer_bindings);
         }
         if (gl_major, gl_minor) < (3, 3) {
-            let version =
-                unsafe { CStr::from_ptr((gl.get_string)(gl::VERSION).cast()) }.to_string_lossy();
+            let version = unsafe { CStr::from_ptr((gl.get_string)(gl::VERSION).cast()) }.to_string_lossy();
             return Err(OpenGlError::new(
                 "validate OpenGL version",
                 format!("OpenGL 3.3 Core is required; driver reports {version}"),
@@ -482,8 +439,7 @@ impl OpenGlBackend {
             gl,
             limits: GpuLimits {
                 max_texture_dimension_2d: max_texture_dimension_2d.max(1) as u32,
-                min_uniform_buffer_offset_alignment: min_uniform_buffer_offset_alignment.max(1)
-                    as u32,
+                min_uniform_buffer_offset_alignment: min_uniform_buffer_offset_alignment.max(1) as u32,
             },
             max_texture_units: max_texture_units.max(1) as u32,
             max_vertex_attributes: max_vertex_attributes.max(1) as u32,

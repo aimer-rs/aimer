@@ -137,10 +137,7 @@ mod tests {
 
         let batch = drag.moved_to(at(40.0, 10.0)).expect("the drag has moved");
 
-        assert_eq!(
-            &*batch,
-            [PathBuf::from("/tmp/a.png"), PathBuf::from("/tmp/b.png")]
-        );
+        assert_eq!(&*batch, [PathBuf::from("/tmp/a.png"), PathBuf::from("/tmp/b.png")]);
     }
 
     /// The same file announced twice is one file: winit repeats a path when a

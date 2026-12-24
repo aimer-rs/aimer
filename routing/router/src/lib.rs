@@ -1,19 +1,19 @@
 mod container_transform;
 mod expand_transition;
 mod link;
+pub mod navigator;
+pub mod outlet;
+mod routed_shell;
+pub mod router;
+pub mod shell;
 mod shell_swipe;
 mod swipe_back;
 mod trackpad_swipe;
-pub mod navigator;
-pub mod outlet;
-pub mod router;
-pub mod shell;
 pub mod transition;
 mod transition_host;
-mod routed_shell;
-pub use routed_shell::RoutedShell;
 pub use container_transform::ContainerTransform;
 pub use expand_transition::{Companion, ExpandTransition};
+pub use routed_shell::RoutedShell;
 pub use swipe_back::{SwipeBack, SwipeBackArea};
 
 pub use navigator::*;

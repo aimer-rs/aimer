@@ -38,7 +38,10 @@ fn ctrl_k() -> KeyChord {
 }
 
 fn press_ctrl<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, letter: &str) {
-    let modifiers = Modifiers { ctrl: true, ..Modifiers::default() };
+    let modifiers = Modifiers {
+        ctrl: true,
+        ..Modifiers::default()
+    };
     app.send_user_event(AimerNativePlatformEvent::NativeInput {
         event: ElementEvent::KeyInput {
             key: NamedKey::Other(letter.into()),
@@ -110,7 +113,10 @@ fn a_double_tap_made_with_a_modifier_held_runs_its_own_shortcut() {
 
     // The tap that finished it is let go, and the modifier held through it is not.
     let double_tap = |meta: bool| {
-        let modifiers = Modifiers { meta, ..Modifiers::default() };
+        let modifiers = Modifiers {
+            meta,
+            ..Modifiers::default()
+        };
         AimerNativePlatformEvent::NativeInput {
             event: ElementEvent::KeyInput {
                 key: NamedKey::Other("DoubleShift".into()),
@@ -123,7 +129,11 @@ fn a_double_tap_made_with_a_modifier_held_runs_its_own_shortcut() {
     app.send_user_event(double_tap(true));
     assert_eq!((plain.get(), held.get()), (0, 1), "Cmd held runs only the Cmd shortcut");
     app.send_user_event(double_tap(false));
-    assert_eq!((plain.get(), held.get()), (1, 1), "nothing held runs only the plain one");
+    assert_eq!(
+        (plain.get(), held.get()),
+        (1, 1),
+        "nothing held runs only the plain one"
+    );
 }
 
 #[test]
@@ -131,7 +141,9 @@ fn a_menu_item_chosen_in_the_native_menu_runs_in_the_app() {
     let hits = Rc::new(Cell::new(0));
     let seen = Rc::clone(&hits);
     let menu = Menu::new("File").item_with("Save", Some(ctrl_k()), move || seen.set(seen.get() + 1));
-    let MenuEntry::Item(item) = &menu.entries()[0] else { panic!("an item") };
+    let MenuEntry::Item(item) = &menu.entries()[0] else {
+        panic!("an item")
+    };
     let id = item.id();
     set_app_menu(AppMenu::new().menu(menu));
     let mut app = AimerApp::start_headless(Blank);
@@ -164,12 +176,18 @@ fn a_tray_event_runs_its_handler_in_the_app_until_it_is_unsubscribed() {
     let mut app = AimerApp::start_headless(Blank);
     app.render_frame();
 
-    app.send_user_event(AimerNativePlatformEvent::Tray { id, event: TrayEvent::MenuItem(TrayItemId(3)) });
+    app.send_user_event(AimerNativePlatformEvent::Tray {
+        id,
+        event: TrayEvent::MenuItem(TrayItemId(3)),
+    });
     assert_eq!(seen.get(), Some(TrayEvent::MenuItem(TrayItemId(3))));
 
     drop(subscription);
     seen.set(None);
-    app.send_user_event(AimerNativePlatformEvent::Tray { id, event: TrayEvent::Click(TrayButton::Left) });
+    app.send_user_event(AimerNativePlatformEvent::Tray {
+        id,
+        event: TrayEvent::Click(TrayButton::Left),
+    });
     assert_eq!(seen.get(), None, "a tray nobody holds is ignored");
 }
 
@@ -189,7 +207,10 @@ fn a_watcher_of_the_modifiers_hears_them_wherever_the_pointer_is() {
         event: ElementEvent::ModifiersChanged(modifiers),
         modifiers,
     };
-    app.send_user_event(changed(Modifiers { shift: true, ..Modifiers::default() }));
+    app.send_user_event(changed(Modifiers {
+        shift: true,
+        ..Modifiers::default()
+    }));
     app.send_user_event(changed(Modifiers::default()));
 
     assert_eq!(&*seen.borrow(), &[ChordMods::SHIFT, ChordMods::NONE]);

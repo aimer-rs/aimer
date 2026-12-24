@@ -71,9 +71,7 @@ fn compute_wrap_layout(
 
     for child in children {
         let (child_main, child_cross, max_main, main_gap, cross_gap) = match direction {
-            FlexDirection::Row | FlexDirection::Inherit => {
-                (child.width, child.height, max_width, gap_x, gap_y)
-            }
+            FlexDirection::Row | FlexDirection::Inherit => (child.width, child.height, max_width, gap_x, gap_y),
             FlexDirection::Column => (child.height, child.width, max_height, gap_y, gap_x),
         };
         // One offset is pushed per child, so their count is this child's index.
@@ -167,12 +165,7 @@ fn compute_wrap_layout(
 }
 
 impl RawFlex {
-    pub(crate) fn wrapped_layout(
-        &self,
-        ctx: &BuildContext,
-        gap_x: f32,
-        gap_y: f32,
-    ) -> (Vec<ResolvedSize>, WrapLayout) {
+    pub(crate) fn wrapped_layout(&self, ctx: &BuildContext, gap_x: f32, gap_y: f32) -> (Vec<ResolvedSize>, WrapLayout) {
         // A line break depends on every preceding child, so wrapping cannot be
         // windowed: a data-driven source has to hand over its whole range.
         self.materialize_all(ctx);
@@ -227,19 +220,14 @@ impl RawFlex {
     ///
     /// The retained tree asks for every child's slot in turn, so recomputing
     /// the whole line set per child would be quadratic in the child count.
-    pub(crate) fn wrapped_layout_cached(
-        &self,
-        ctx: &BuildContext,
-    ) -> Rc<(Vec<ResolvedSize>, WrapLayout)> {
+    pub(crate) fn wrapped_layout_cached(&self, ctx: &BuildContext) -> Rc<(Vec<ResolvedSize>, WrapLayout)> {
         let scale_bits = ctx.device_scale.to_bits();
         let constraint = ctx.box_constraint;
         let valid = self.cache.get_computed(constraint, scale_bits).is_some();
         if valid {
             let hit = self.cache.with_extra(|slot: &mut Option<CachedWrap>| {
                 slot.as_ref()
-                    .filter(|cached| {
-                        cached.constraint == constraint && cached.scale_bits == scale_bits
-                    })
+                    .filter(|cached| cached.constraint == constraint && cached.scale_bits == scale_bits)
                     .map(|cached| cached.layout.clone())
             });
             if let Some(hit) = hit {
@@ -284,9 +272,10 @@ impl RawFlex {
         };
         let is_row = !matches!(self.direction, FlexDirection::Column);
         let mut child_ctx = self.slots.context(ctx, child, child_size, is_row);
-        child_ctx.set_visible_rect(ctx
-            .visible_rect()
-            .map(|(x, y, width, height)| (x - offset_x, y - offset_y, width, height)));
+        child_ctx.set_visible_rect(
+            ctx.visible_rect()
+                .map(|(x, y, width, height)| (x - offset_x, y - offset_y, width, height)),
+        );
         Some((offset, child_ctx))
     }
 
@@ -329,9 +318,10 @@ impl RawFlex {
 
             let is_row = !matches!(self.direction, FlexDirection::Column);
             let mut child_ctx = self.slots.context(ctx, child, child_size, is_row);
-            child_ctx.set_visible_rect(ctx
-                .visible_rect()
-                .map(|(x, y, width, height)| (x - offset_x, y - offset_y, width, height)));
+            child_ctx.set_visible_rect(
+                ctx.visible_rect()
+                    .map(|(x, y, width, height)| (x - offset_x, y - offset_y, width, height)),
+            );
             draw_commands.push((child.layer(), offset_x, offset_y, child_ctx, child));
         }
 
@@ -358,8 +348,8 @@ fn align_offset(alignment: BoxAlignment, extra: f32) -> f32 {
 
 #[cfg(test)]
 mod wrap_tests {
-    use std::hint::black_box;
     use aimer_time::Instant;
+    use std::hint::black_box;
 
     use aimer_attribute::size::ResolvedSize;
 
@@ -616,12 +606,8 @@ mod wrap_tests {
                         gap_y,
                         justify,
                     ));
-                    checksum = black_box(
-                        checksum
-                            + layout.size.width
-                            + layout.size.height
-                            + layout.offsets.len() as f32,
-                    );
+                    checksum =
+                        black_box(checksum + layout.size.width + layout.size.height + layout.offsets.len() as f32);
                 }
 
                 let start = Instant::now();
@@ -636,12 +622,8 @@ mod wrap_tests {
                         gap_y,
                         justify,
                     ));
-                    checksum = black_box(
-                        checksum
-                            + layout.size.width
-                            + layout.size.height
-                            + layout.offsets.len() as f32,
-                    );
+                    checksum =
+                        black_box(checksum + layout.size.width + layout.size.height + layout.offsets.len() as f32);
                 }
                 samples.push(start.elapsed().as_secs_f64() * 1e6 / MEASURED as f64);
             }

@@ -102,7 +102,11 @@ impl Voice for FakeVoice {
     fn buffered(&self) -> f64 {
         let state = self.0.borrow();
         // Only a stream or a still-opening player has partial data.
-        if state.streamed || state.opening { state.buffered } else { state.duration }
+        if state.streamed || state.opening {
+            state.buffered
+        } else {
+            state.duration
+        }
     }
     fn error(&self) -> Option<AudioError> {
         self.0.borrow().error.clone()
@@ -432,7 +436,10 @@ fn seeks_are_clamped_to_the_track_and_nan_goes_to_the_start() {
     rig.engine.handle(Command::Seek { id: 1, seconds: -5.0 });
     assert_eq!(voice.borrow().position, 0.0);
     rig.engine.handle(Command::Seek { id: 1, seconds: 4.0 });
-    rig.engine.handle(Command::Seek { id: 1, seconds: f64::NAN });
+    rig.engine.handle(Command::Seek {
+        id: 1,
+        seconds: f64::NAN,
+    });
     assert_eq!(voice.borrow().position, 0.0);
 }
 
@@ -472,7 +479,8 @@ fn volume_and_loops_set_before_a_load_reach_the_voice_that_opens() {
     });
     assert_eq!(voice.borrow().volume, 0.9);
     assert_eq!(
-        voice.borrow().extra_loops, 0,
+        voice.borrow().extra_loops,
+        0,
         "finite repeats are counted by the engine, not delegated"
     );
     rig.engine.handle(Command::SetLoops {
@@ -555,10 +563,7 @@ fn pausing_midway_keeps_the_remaining_repeats_and_stop_restores_them() {
     rig.engine.handle(Command::Play { id: 1 });
     voices().last().unwrap().borrow_mut().playing = false;
     rig.engine.tick();
-    assert!(
-        voices().last().unwrap().borrow().playing,
-        "stop restored the repeat"
-    );
+    assert!(voices().last().unwrap().borrow().playing, "stop restored the repeat");
 }
 
 #[test]
@@ -905,7 +910,11 @@ fn an_infinite_stream_loop_is_driven_by_the_engine_not_the_platform() {
     rig.engine.handle(Command::Play { id: 1 });
     stream_becomes_playable(&voices()[0], 10.0, 10.0);
 
-    assert_eq!(voices()[0].borrow().extra_loops, 0, "a player has no native loop for a stream");
+    assert_eq!(
+        voices()[0].borrow().extra_loops,
+        0,
+        "a player has no native loop for a stream"
+    );
     for round in 2..=4 {
         voices()[0].borrow_mut().playing = false;
         rig.engine.tick();
@@ -1094,7 +1103,8 @@ fn a_seek_is_never_moved_past_another_command_of_its_track() {
     tx.send(Command::Seek { id: 1, seconds: 2.0 }).unwrap();
     tx.send(Command::Stop { id: 1 }).unwrap();
 
-    rig.engine.handle_pending(Some(Command::Seek { id: 1, seconds: 1.0 }), &rx);
+    rig.engine
+        .handle_pending(Some(Command::Seek { id: 1, seconds: 1.0 }), &rx);
 
     let voice = voices()[0].clone();
     assert_eq!(voice.borrow().seeks, vec![2.0], "the stop came after the seek");

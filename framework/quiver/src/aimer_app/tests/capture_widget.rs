@@ -16,12 +16,19 @@ fn page(handle: &CaptureHandle) -> HeadlessAimerApp<ModalHost<aimer_space::Stack
         aimer_space::Positioned::new()
             .left(30)
             .top(20)
-            .box_child(Capture::new().handle(handle).child(SizedBox::new().width(100.0).height(60.0)))
+            .box_child(
+                Capture::new()
+                    .handle(handle)
+                    .child(SizedBox::new().width(100.0).height(60.0)),
+            )
             .boxed(),
     ]);
     let mut app = AimerApp::start_headless_with(
         widget,
-        HeadlessOptions { size: PhysicalSize::new(400, 300), scale_factor: 1.0 },
+        HeadlessOptions {
+            size: PhysicalSize::new(400, 300),
+            scale_factor: 1.0,
+        },
     );
     app.pump_frames(4);
     app
@@ -35,7 +42,13 @@ fn window_frame() -> Frame {
             pixels.extend_from_slice(&[x as u8, y as u8, 0, 255]);
         }
     }
-    Frame { width: 400, height: 300, scale: 1.0, bgra: false, pixels }
+    Frame {
+        width: 400,
+        height: 300,
+        scale: 1.0,
+        bgra: false,
+        pixels,
+    }
 }
 
 #[test]
@@ -50,7 +63,10 @@ fn the_handle_reports_exactly_where_the_child_is_and_the_wrapper_adds_nothing() 
     let handle = CaptureHandle::new();
     let _app = page(&handle);
     let region = handle.bounds().expect("drawn, so it has a place");
-    assert_eq!((region.x, region.y, region.width, region.height), (30.0, 20.0, 100.0, 60.0));
+    assert_eq!(
+        (region.x, region.y, region.width, region.height),
+        (30.0, 20.0, 100.0, 60.0)
+    );
 }
 
 #[test]
@@ -63,6 +79,14 @@ fn the_picture_is_that_part_of_the_frame() {
     let image = request.wait(Duration::from_secs(1)).expect("a picture");
     assert_eq!((image.width(), image.height()), (100, 60));
     let at = |x: u32, y: u32| -> [u8; 4] { image.rgba()[((y * 100 + x) * 4) as usize..][..4].try_into().unwrap() };
-    assert_eq!(at(0, 0), [30, 20, 0, 255], "its top-left corner is the window's (30, 20)");
-    assert_eq!(at(99, 59), [129, 79, 0, 255], "and its bottom-right the window's (129, 79)");
+    assert_eq!(
+        at(0, 0),
+        [30, 20, 0, 255],
+        "its top-left corner is the window's (30, 20)"
+    );
+    assert_eq!(
+        at(99, 59),
+        [129, 79, 0, 255],
+        "and its bottom-right the window's (129, 79)"
+    );
 }

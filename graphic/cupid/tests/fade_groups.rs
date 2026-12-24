@@ -2,8 +2,7 @@
 //! whose own commands provide the alpha its descendants are shown through.
 
 use aimer_cupid::draw_cmd::{
-    COVERAGE_MASK_PIPELINE_NAME, DrawCommand, FADE_MASK_PIPELINE_NAME, Rect, RenderNodeId,
-    RenderOp, RenderTree,
+    COVERAGE_MASK_PIPELINE_NAME, DrawCommand, FADE_MASK_PIPELINE_NAME, Rect, RenderNodeId, RenderOp, RenderTree,
 };
 use aimer_cupid::utilities::Color;
 use std::sync::Arc;
@@ -50,10 +49,7 @@ fn plan(tree: &RenderTree) -> Vec<String> {
         .into_iter()
         .map(|operation| match operation {
             RenderOp::BeginOpacityGroup {
-                element,
-                masked,
-                fade,
-                ..
+                element, masked, fade, ..
             } => format!(
                 "[{}{}{}",
                 element.get(),
@@ -98,10 +94,7 @@ fn a_marked_node_with_children_is_planned_as_a_fade_group() {
 fn an_unmarked_node_plans_exactly_as_before() {
     let (tree, root, faded, content) = sample();
     record(&tree, faded, vec![fill(60.0, 30.0)]);
-    assert_eq!(
-        plan(&tree),
-        [root, faded, content].map(|id| format!("d{}", id.get()))
-    );
+    assert_eq!(plan(&tree), [root, faded, content].map(|id| format!("d{}", id.get())));
 }
 
 #[test]
@@ -150,10 +143,7 @@ fn opacity_and_a_fade_share_one_group() {
         .iter()
         .filter_map(|operation| match operation {
             RenderOp::BeginOpacityGroup {
-                element,
-                opacity,
-                fade,
-                ..
+                element, opacity, fade, ..
             } => Some((element.get(), *opacity, *fade)),
             _ => None,
         })

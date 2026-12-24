@@ -10,8 +10,8 @@ use aimer_attribute::ResolvedSize;
 use aimer_venus::Venus;
 use aimer_widget::base::{BuildContext, WindowHandle};
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, FutureSnapshotExt, Key, LayoutElement,
-    Rebuildable, StatelessElement, VisitorElement,
+    AnyElement, Drawable, Element, EventElement, FutureSnapshotExt, Key, LayoutElement, Rebuildable, StatelessElement,
+    VisitorElement,
 };
 
 struct RecordingAllocator;

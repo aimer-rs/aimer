@@ -4,13 +4,13 @@
 //! can each be used as a decoration on their own, so they can be stacked in a list
 //! without wrapping them in a [`BoxDecoration`].
 
-use aimer_attribute::Dimension;
 use crate::{BorderSlice, BorderStyle};
-use aimer_cupid::utilities::inset_radius;
+use aimer_attribute::Dimension;
 use aimer_attribute::{ResolvedSize, Vec2d};
 use aimer_canvas::Canvas;
 use aimer_color::prelude::Color;
 use aimer_cupid::utilities::Rect;
+use aimer_cupid::utilities::inset_radius;
 
 use crate::{BorderRadius, BoxBorder, BoxDecoration, BoxOutline, BoxShadow, Decoration};
 
@@ -18,10 +18,15 @@ use crate::{BorderRadius, BoxBorder, BoxDecoration, BoxOutline, BoxShadow, Decor
 /// right, bottom and left.
 fn inspect_slices(properties: &mut aimer_widget::InspectProperties, width: &str, color: &str, sides: [BorderSlice; 4]) {
     let drawn = |side: &BorderSlice| {
-        side.style != BorderStyle::None && !matches!(side.stroke, Dimension::Px(px) if px <= 0.0) && side.stroke != Dimension::Auto
+        side.style != BorderStyle::None
+            && !matches!(side.stroke, Dimension::Px(px) if px <= 0.0)
+            && side.stroke != Dimension::Auto
     };
     if let Some(first) = sides.iter().find(|side| drawn(side)) {
-        properties.sides(width, sides.map(|side| if drawn(&side) { side.stroke } else { Dimension::Px(0.0) }));
+        properties.sides(
+            width,
+            sides.map(|side| if drawn(&side) { side.stroke } else { Dimension::Px(0.0) }),
+        );
         properties.color(color, first.color);
     }
 }
@@ -86,7 +91,12 @@ impl Decoration for Color {
 /// The border alone does not clip the child or supply a background color.
 impl Decoration for BoxBorder {
     fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
-        inspect_slices(properties, "border", "border_color", [self.top, self.right, self.bottom, self.left]);
+        inspect_slices(
+            properties,
+            "border",
+            "border_color",
+            [self.top, self.right, self.bottom, self.left],
+        );
     }
 
     #[inline]
@@ -101,10 +111,15 @@ impl Decoration for BoxBorder {
 
     #[inline]
     fn paint_with_background(
-        &self, canvas: &Canvas, origin: Vec2d, size: ResolvedSize, scale: f32,
+        &self,
+        canvas: &Canvas,
+        origin: Vec2d,
+        size: ResolvedSize,
+        scale: f32,
         background: Option<Color>,
     ) {
-        BoxDecoration::new().border(*self)
+        BoxDecoration::new()
+            .border(*self)
             .paint_with_background(canvas, origin, size, scale, background);
     }
 
@@ -128,7 +143,12 @@ impl Decoration for BoxBorder {
 /// Paints outside the box without changing child insets or clipping.
 impl Decoration for BoxOutline {
     fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
-        inspect_slices(properties, "outline", "outline_color", [self.top, self.right, self.bottom, self.left]);
+        inspect_slices(
+            properties,
+            "outline",
+            "outline_color",
+            [self.top, self.right, self.bottom, self.left],
+        );
     }
 
     #[inline]
@@ -143,10 +163,15 @@ impl Decoration for BoxOutline {
 
     #[inline]
     fn paint_with_background(
-        &self, canvas: &Canvas, origin: Vec2d, size: ResolvedSize, scale: f32,
+        &self,
+        canvas: &Canvas,
+        origin: Vec2d,
+        size: ResolvedSize,
+        scale: f32,
         background: Option<Color>,
     ) {
-        BoxDecoration::new().outline(*self)
+        BoxDecoration::new()
+            .outline(*self)
             .paint_with_background(canvas, origin, size, scale, background);
     }
 
@@ -183,12 +208,19 @@ impl Decoration for BoxShadow {
             return;
         }
         self.record_local_v2(
-            canvas, Rect::new(origin.x, origin.y, size.width, size.height), &[0.0; 4], scale,
+            canvas,
+            Rect::new(origin.x, origin.y, size.width, size.height),
+            &[0.0; 4],
+            scale,
         );
     }
 
     fn paint_with_background(
-        &self, canvas: &Canvas, origin: Vec2d, size: ResolvedSize, scale: f32,
+        &self,
+        canvas: &Canvas,
+        origin: Vec2d,
+        size: ResolvedSize,
+        scale: f32,
         background: Option<Color>,
     ) {
         if !scale.is_finite() || scale <= 0.0 {
@@ -222,7 +254,10 @@ impl Decoration for BorderRadius {
     fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
         let corners = [self.top_left, self.top_right, self.bottom_right, self.bottom_left];
         // An unset corner is `auto`, which draws as square as zero does.
-        if corners.iter().any(|corner| !matches!(corner, Dimension::Auto) && !matches!(corner, Dimension::Px(px) if *px == 0.0)) {
+        if corners
+            .iter()
+            .any(|corner| !matches!(corner, Dimension::Auto) && !matches!(corner, Dimension::Px(px) if *px == 0.0))
+        {
             properties.sides("radius", corners);
         }
     }
@@ -242,12 +277,17 @@ impl Decoration for BorderRadius {
 
     #[inline]
     fn paint_with_background(
-        &self, canvas: &Canvas, origin: Vec2d, size: ResolvedSize, scale: f32,
+        &self,
+        canvas: &Canvas,
+        origin: Vec2d,
+        size: ResolvedSize,
+        scale: f32,
         background: Option<Color>,
     ) {
         // A zero-valued default radius is not forwarded as a shape, so declare it here.
         self.paint(canvas, origin, size, scale);
-        BoxDecoration::new().border_radius(*self)
+        BoxDecoration::new()
+            .border_radius(*self)
             .paint_with_background(canvas, origin, size, scale, background);
     }
 

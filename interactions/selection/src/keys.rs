@@ -4,8 +4,8 @@ use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_events::element::{ElementEvent, KeyAction, NamedKey};
 use aimer_widget::base::{BuildContext, Vec2d};
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventResult, LayoutElement, Rebuildable,
-    RequiredChild, VisitorElement, Widget,
+    AnyElement, Drawable, Element, EventElement, EventResult, LayoutElement, Rebuildable, RequiredChild,
+    VisitorElement, Widget,
 };
 
 /// A platform-neutral key used by the choice controls.
@@ -55,9 +55,7 @@ pub(crate) fn map_named_key(key: &NamedKey) -> Option<Key> {
         NamedKey::ArrowDown => Some(Key::ArrowDown),
         NamedKey::ArrowLeft => Some(Key::ArrowLeft),
         NamedKey::ArrowRight => Some(Key::ArrowRight),
-        NamedKey::Other(name)
-            if name.eq_ignore_ascii_case("space") || name == " " || name == "Space" =>
-        {
+        NamedKey::Other(name) if name.eq_ignore_ascii_case("space") || name == " " || name == "Space" => {
             Some(Key::Space)
         }
         _ => None,
@@ -117,7 +115,6 @@ impl VisitorElement for RawKeyRelay {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
@@ -192,14 +189,14 @@ impl EventElement for RawKeyRelay {
 
     fn on_event(&self, event: &ElementEvent) -> EventResult {
         let key = match event {
-            ElementEvent::KeyInput { key, action, .. }
-                if matches!(action, KeyAction::Pressed | KeyAction::Repeat) =>
-            {
+            ElementEvent::KeyInput { key, action, .. } if matches!(action, KeyAction::Pressed | KeyAction::Repeat) => {
                 map_named_key(key)
             }
-            ElementEvent::CharInput {
-                ch: ' ', action, ..
-            } if matches!(action, KeyAction::Pressed | KeyAction::Repeat) => Some(Key::Space),
+            ElementEvent::CharInput { ch: ' ', action, .. }
+                if matches!(action, KeyAction::Pressed | KeyAction::Repeat) =>
+            {
+                Some(Key::Space)
+            }
             ElementEvent::TextInput { text, action, .. }
                 if text == " " && matches!(action, KeyAction::Pressed | KeyAction::Repeat) =>
             {

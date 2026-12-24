@@ -8,17 +8,18 @@ use std::time::Duration;
 
 use aimer::animation::{AnimatedSwitcher, curves};
 use aimer::macros::Router;
+use aimer::quiver::AimerApp;
 use aimer::router::{Navigator, Outlet, Router, Shell};
 use aimer::style::{AnimatedTheme, Theme, ThemeData};
-use aimer::{AnyWidget, BuildContext, Container, Provider, ProviderContext, StatelessWidget, Widget, router};
-use aimer::quiver::AimerApp;
 use aimer::text::Text;
+use aimer::{
+    AnyWidget, BuildContext, Container, Provider, ProviderContext, StatelessWidget, Widget, router,
+};
 
 #[derive(Clone, Copy)]
 struct RoutingContextValue;
 
-#[derive(Router)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Router, Clone, Copy, Debug, PartialEq, Eq)]
 enum ContextRoute {
     #[route("/")]
     Home,
@@ -28,8 +29,7 @@ enum ContextRoute {
     Dashboard(ContextChildRoute),
 }
 
-#[derive(Router)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Router, Clone, Copy, Debug, PartialEq, Eq)]
 enum ContextChildRoute {
     #[route("/")]
     Overview,

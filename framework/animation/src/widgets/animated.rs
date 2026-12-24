@@ -1,7 +1,7 @@
 use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
-use std::hash::Hash;
 use std::cell::Cell;
+use std::hash::Hash;
 
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
@@ -9,9 +9,8 @@ use aimer_events::element::ElementEvent;
 use aimer_events::window::request_animation_frame;
 use aimer_widget::base::*;
 use aimer_widget::{
-    AnyElement, CompositorAnimationDecision, CompositorAnimationFrame, CompositorTransform,
-    Drawable, Element, EventElement, EventResult, LayoutElement, Rebuildable, RequiredChild,
-    VisitorElement, Widget,
+    AnyElement, CompositorAnimationDecision, CompositorAnimationFrame, CompositorTransform, Drawable, Element,
+    EventElement, EventResult, LayoutElement, Rebuildable, RequiredChild, VisitorElement, Widget,
 };
 
 use crate::control::PlaybackWatch;
@@ -55,7 +54,12 @@ impl std::hash::Hash for AnimationEffect {
                 hash_f32(from, state);
                 hash_f32(to, state);
             }
-            Self::Translate { from_x, from_y, to_x, to_y } => {
+            Self::Translate {
+                from_x,
+                from_y,
+                to_x,
+                to_y,
+            } => {
                 hash_f32(from_x, state);
                 hash_f32(from_y, state);
                 hash_f32(to_x, state);
@@ -83,9 +87,7 @@ impl AnimationEffect {
                 to_x,
                 to_y,
             } => from_x.is_finite() && from_y.is_finite() && to_x.is_finite() && to_y.is_finite(),
-            Self::SlideX { from, to } | Self::SlideY { from, to } => {
-                from.is_finite() && to.is_finite()
-            }
+            Self::SlideX { from, to } | Self::SlideY { from, to } => from.is_finite() && to.is_finite(),
         }
     }
 
@@ -104,9 +106,7 @@ impl AnimationEffect {
                 to_x,
                 to_y,
             } => Self::lerp(from_x, to_x, t).is_finite() && Self::lerp(from_y, to_y, t).is_finite(),
-            Self::SlideX { from, to } | Self::SlideY { from, to } => {
-                Self::lerp(from, to, t).is_finite()
-            }
+            Self::SlideX { from, to } | Self::SlideY { from, to } => Self::lerp(from, to, t).is_finite(),
         }
     }
 
@@ -171,10 +171,7 @@ impl AnimationEffect {
             }
         };
         valid &= clip.is_none_or(|size| {
-            size.width.is_finite()
-                && size.height.is_finite()
-                && size.width >= 0.0
-                && size.height >= 0.0
+            size.width.is_finite() && size.height.is_finite() && size.width >= 0.0 && size.height >= 0.0
         });
 
         CompositorAnimationFrame::new(progress, transform, opacity, clip, active, valid)
@@ -351,7 +348,6 @@ impl VisitorElement for AnimatedElement {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());

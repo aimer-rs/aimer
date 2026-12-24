@@ -1,8 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::{
-    AssetRef, AssetSource, Icon, IconContext, IconDirection, IconSource, IconTheme, IconTint,
-};
+use super::{AssetRef, AssetSource, Icon, IconContext, IconDirection, IconSource, IconTheme, IconTint};
 
 #[test]
 fn source_identity_is_stable_and_includes_network_request_variants() {
@@ -11,16 +9,8 @@ fn source_identity_is_stable_and_includes_network_request_variants() {
     let mut lowercase = BTreeMap::new();
     lowercase.insert("accept".to_owned(), "image/avif".to_owned());
 
-    let first = AssetRef::new(AssetSource::network(
-        "https://cdn.example/icon.svg",
-        uppercase,
-    ))
-    .unwrap();
-    let second = AssetRef::new(AssetSource::network(
-        "https://cdn.example/icon.svg",
-        lowercase,
-    ))
-    .unwrap();
+    let first = AssetRef::new(AssetSource::network("https://cdn.example/icon.svg", uppercase)).unwrap();
+    let second = AssetRef::new(AssetSource::network("https://cdn.example/icon.svg", lowercase)).unwrap();
     assert_eq!(first.id(), second.id());
 
     let changed = AssetRef::new(AssetSource::network(

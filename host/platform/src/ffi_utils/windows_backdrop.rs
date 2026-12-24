@@ -28,12 +28,7 @@ struct Margins {
 
 #[link(name = "dwmapi")]
 unsafe extern "system" {
-    fn DwmSetWindowAttribute(
-        hwnd: *mut c_void,
-        attribute: u32,
-        value: *const c_void,
-        size: u32,
-    ) -> i32;
+    fn DwmSetWindowAttribute(hwnd: *mut c_void, attribute: u32, value: *const c_void, size: u32) -> i32;
     fn DwmExtendFrameIntoClientArea(hwnd: *mut c_void, margins: *const Margins) -> i32;
 }
 

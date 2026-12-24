@@ -1,13 +1,11 @@
-use aimer::canvas::{
-    Canvas as RetainedCanvas, FrameCanvas, InnerCanvas, MaterialDrawRequest, MaterialKind,
-};
+use aimer::canvas::{Canvas as RetainedCanvas, FrameCanvas, InnerCanvas, MaterialDrawRequest, MaterialKind};
+use aimer::widget::base::WindowHandle;
+use aimer::{BuildContext, Color, Glass, ResolvedSize, SizedBox, Vec2d, Widget};
 use aimer_cupid::WgpuBackend;
 use aimer_cupid::damage_region::DamageSet;
 use aimer_cupid::draw_cmd::{Rect, RenderFrame, RenderNodeId, RenderPaintSource, RenderTree};
 use aimer_cupid::frame::{FramePacket, FrameRenderMetadata};
 use aimer_cupid::renderer::Renderer;
-use aimer::widget::base::WindowHandle;
-use aimer::{BuildContext, Color, Glass, ResolvedSize, SizedBox, Vec2d, Widget};
 use aimer_utils::SyncFuture;
 
 const FRAME_WIDTH: u32 = 2_176;
@@ -47,10 +45,7 @@ fn glass_frame(blur_radius: f32) -> aimer_cupid::render_list::DrawList {
         1.0,
         Vec2d::default(),
         Vec2d::default(),
-        WindowHandle::headless(
-            winit::dpi::PhysicalSize::new(FRAME_WIDTH, FRAME_HEIGHT),
-            1.0,
-        ),
+        WindowHandle::headless(winit::dpi::PhysicalSize::new(FRAME_WIDTH, FRAME_HEIGHT), 1.0),
         runtime.handle().clone(),
     );
 
@@ -86,11 +81,7 @@ fn glass_frame(blur_radius: f32) -> aimer_cupid::render_list::DrawList {
         .border_width(0.0)
         .shadow_blur(0.0)
         .border_radius(0.0)
-        .child(
-            SizedBox::new()
-                .width(GLASS_SIZE as f32)
-                .height(GLASS_SIZE as f32),
-        )
+        .child(SizedBox::new().width(GLASS_SIZE as f32).height(GLASS_SIZE as f32))
         .to_element(&context);
     element.layout(&context);
     canvas.save();
@@ -120,10 +111,7 @@ fn tinted_glass_frame() -> aimer_cupid::render_list::DrawList {
         1.0,
         Vec2d::default(),
         Vec2d::default(),
-        WindowHandle::headless(
-            winit::dpi::PhysicalSize::new(FRAME_WIDTH, FRAME_HEIGHT),
-            1.0,
-        ),
+        WindowHandle::headless(winit::dpi::PhysicalSize::new(FRAME_WIDTH, FRAME_HEIGHT), 1.0),
         runtime.handle().clone(),
     );
 
@@ -150,11 +138,7 @@ fn tinted_glass_frame() -> aimer_cupid::render_list::DrawList {
         .border_width(0.0)
         .shadow_blur(0.0)
         .border_radius(0.0)
-        .child(
-            SizedBox::new()
-                .width(GLASS_SIZE as f32)
-                .height(GLASS_SIZE as f32),
-        )
+        .child(SizedBox::new().width(GLASS_SIZE as f32).height(GLASS_SIZE as f32))
         .to_element(&context);
     element.layout(&context);
     canvas.save();
@@ -232,10 +216,7 @@ fn render_and_read(
     device
         .poll(wgpu::PollType::wait_indefinitely())
         .expect("glass readback to finish");
-    let pixels = slice
-        .get_mapped_range()
-        .expect("glass readback range")
-        .to_vec();
+    let pixels = slice.get_mapped_range().expect("glass readback range").to_vec();
     readback.unmap();
     pixels
 }
@@ -245,16 +226,10 @@ fn retained_v2_glass_tree() -> (RenderTree, RenderNodeId) {
     let root = tree
         .add_root(Rect::new(0.0, 0.0, FRAME_WIDTH as f32, FRAME_HEIGHT as f32))
         .unwrap();
-    tree.set_paint_source(root, RenderPaintSource::LocalV2)
-        .unwrap();
+    tree.set_paint_source(root, RenderPaintSource::LocalV2).unwrap();
     let background = RetainedCanvas::of(&tree.context(root).unwrap());
     background.fill_rect(
-        Rect::new(
-            GLASS_X as f32,
-            0.0,
-            GLASS_SIZE as f32 / 2.0,
-            GLASS_SIZE as f32,
-        ),
+        Rect::new(GLASS_X as f32, 0.0, GLASS_SIZE as f32 / 2.0, GLASS_SIZE as f32),
         [0, 0, 0, 255],
     );
     background.fill_rect(
@@ -274,20 +249,12 @@ fn retained_v2_glass_tree() -> (RenderTree, RenderNodeId) {
             Rect::new(GLASS_X as f32, 0.0, GLASS_SIZE as f32, GLASS_SIZE as f32),
         )
         .unwrap();
-    tree.set_paint_source(glass, RenderPaintSource::LocalV2)
-        .unwrap();
+    tree.set_paint_source(glass, RenderPaintSource::LocalV2).unwrap();
     (tree, glass)
 }
 
-fn retained_v2_glass_packet(
-    tree: &RenderTree,
-    glass: RenderNodeId,
-    blur_radius: f32,
-) -> FramePacket {
-    let mut request = MaterialDrawRequest::new(
-        MaterialKind::Glass,
-        [0.0, 0.0, GLASS_SIZE as f32, GLASS_SIZE as f32],
-    );
+fn retained_v2_glass_packet(tree: &RenderTree, glass: RenderNodeId, blur_radius: f32) -> FramePacket {
+    let mut request = MaterialDrawRequest::new(MaterialKind::Glass, [0.0, 0.0, GLASS_SIZE as f32, GLASS_SIZE as f32]);
     request.tint = [0.0; 4];
     request.opacity = 0.0;
     request.blur_radius = blur_radius;
@@ -437,13 +404,7 @@ fn configured_glass_tint_reaches_the_edge_when_lighting_is_disabled() {
     };
     let backend = WgpuBackend::new(device.clone(), queue.clone());
     let mut renderer = Renderer::new(&backend, FORMAT);
-    let pixels = render_and_read(
-        &device,
-        &queue,
-        &backend,
-        &mut renderer,
-        &tinted_glass_frame(),
-    );
+    let pixels = render_and_read(&device, &queue, &backend, &mut renderer, &tinted_glass_frame());
     let edge = pixel(&pixels, GLASS_X + 1, GLASS_SIZE / 2);
 
     assert!(

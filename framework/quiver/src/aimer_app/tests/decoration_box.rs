@@ -21,9 +21,7 @@ fn decoration_element(root: &dyn Element) -> Option<ElementId> {
 
 #[test]
 fn decoration_box_headless_preserves_placement_and_retained_child_paint() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let source = Rc::new(
         BoxDecoration::new()
             .background_color(Color::RED)
@@ -31,13 +29,7 @@ fn decoration_box_headless_preserves_placement_and_retained_child_paint() {
             .outline(BoxOutline::all(
                 BorderSlice::new().style(BorderStyle::Solid).stroke(3.0),
             ))
-            .add_shadow(
-                BoxShadow::new()
-                    .blur(2.0)
-                    .spread(2.0)
-                    .offset_x(4.0)
-                    .offset_y(-2.0),
-            ),
+            .add_shadow(BoxShadow::new().blur(2.0).spread(2.0).offset_x(4.0).offset_y(-2.0)),
     );
     let widget = Stack::new().add_child(
         Positioned::new().left(20).top(30).child(
@@ -58,11 +50,7 @@ fn decoration_box_headless_preserves_placement_and_retained_child_paint() {
         },
     );
     app.pump_frames(3);
-    let root = app
-        .app
-        .widget_root
-        .as_ref()
-        .expect("headless frame mounted the root");
+    let root = app.app.widget_root.as_ref().expect("headless frame mounted the root");
     let element = decoration_element(root.as_ref()).unwrap_or_else(|| {
         fn names(root: &dyn Element, out: &mut Vec<&'static str>) {
             out.push(root.name());
@@ -82,10 +70,7 @@ fn decoration_box_headless_preserves_placement_and_retained_child_paint() {
             _ => None,
         })
         .collect();
-    let decorated_index = draws
-        .iter()
-        .position(|item| item.element == decorated_node)
-        .unwrap();
+    let decorated_index = draws.iter().position(|item| item.element == decorated_node).unwrap();
     let decorated = &draws[decorated_index];
     let blue_index = draws
         .iter()
@@ -98,10 +83,7 @@ fn decoration_box_headless_preserves_placement_and_retained_child_paint() {
         .unwrap();
     let blue = &draws[blue_index];
 
-    assert!(
-        decorated_index < blue_index,
-        "decoration paints behind its child"
-    );
+    assert!(decorated_index < blue_index, "decoration paints behind its child");
     assert_eq!(decorated.bounds, Rect::new(17.0, 25.0, 49.0, 38.0));
     let fill = decorated
         .snapshot()
@@ -122,10 +104,7 @@ fn decoration_box_headless_preserves_placement_and_retained_child_paint() {
         Rect::new(20.0, 30.0, 40.0, 30.0)
     );
     assert_eq!(blue.bounds, Rect::new(23.0, 33.0, 24.0, 12.0));
-    assert_eq!(
-        blue.clip_radius, [0.0; 4],
-        "decoration corners do not clip the child"
-    );
+    assert_eq!(blue.clip_radius, [0.0; 4], "decoration corners do not clip the child");
 
     let decoration_revision = decorated.snapshot().revision;
     let child_revision = blue.snapshot().revision;
@@ -137,18 +116,12 @@ fn decoration_box_headless_preserves_placement_and_retained_child_paint() {
     assert!(updated.commands.iter().any(|command| matches!(command,
         LocalCommand::FillRect { color, .. }
         if (color.r, color.g, color.b, color.a) == (0, 0, 0, 255))));
-    assert_eq!(
-        tree.draw_list_revision(blue.element).unwrap(),
-        child_revision
-    );
+    assert_eq!(tree.draw_list_revision(blue.element).unwrap(), child_revision);
     let damage = &app.last_frame_result.as_ref().unwrap().1;
     assert!(
         damage.is_full()
             || damage.regions().iter().any(|region| {
-                region.x <= 34
-                    && region.y <= 50
-                    && region.x + region.width >= 132
-                    && region.y + region.height >= 126
+                region.x <= 34 && region.y <= 50 && region.x + region.width >= 132 && region.y + region.height >= 126
             }),
         "repaint damage must include the shadow and outline"
     );
@@ -156,9 +129,7 @@ fn decoration_box_headless_preserves_placement_and_retained_child_paint() {
 
 #[test]
 fn backdrop_filter_headless_preserves_logical_bounds_and_retained_paint() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let widget = Stack::new().add_child(
         Positioned::new().left(20).top(30).child(
             DecorationBox::new()

@@ -1,16 +1,15 @@
 use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
-use std::hash::Hash;
 use std::cell::Cell;
+use std::hash::Hash;
 
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_events::element::ElementEvent;
 use aimer_widget::base::*;
 use aimer_widget::{
-    AnyElement, CompositorAnimationDecision, CompositorAnimationFrame, CompositorTransform,
-    Drawable, Element, EventElement, EventResult, LayoutElement, Rebuildable, VisitorElement,
-    Widget,
+    AnyElement, CompositorAnimationDecision, CompositorAnimationFrame, CompositorTransform, Drawable, Element,
+    EventElement, EventResult, LayoutElement, Rebuildable, VisitorElement, Widget,
 };
 
 use crate::control::PlaybackWatch;
@@ -26,11 +25,7 @@ fn request_next_frame() {
 /// The retained render tree applies the sampled transform and opacity to the
 /// child's node, so nothing is drawn or transformed here.
 #[inline]
-fn update_transition_frame(
-    ctx: &BuildContext,
-    child: &dyn Element,
-    frame: CompositorAnimationFrame,
-) {
+fn update_transition_frame(ctx: &BuildContext, child: &dyn Element, frame: CompositorAnimationFrame) {
     child.update(ctx);
     if frame.active {
         request_next_frame();
@@ -57,7 +52,11 @@ impl<T: Widget> FadeTransition<T> {
     /// Creates an opacity transition without starting or resetting `opacity`.
     #[track_caller]
     pub fn new(opacity: AnimationController, child: T) -> Self {
-        Self { created_at: CreatedAt::here(), opacity, child }
+        Self {
+            created_at: CreatedAt::here(),
+            opacity,
+            child,
+        }
     }
 }
 
@@ -430,7 +429,11 @@ impl<T: Widget> ScaleTransition<T> {
     /// `scale`.
     #[track_caller]
     pub fn new(scale: AnimationController, child: T) -> Self {
-        Self { created_at: CreatedAt::here(), scale, child }
+        Self {
+            created_at: CreatedAt::here(),
+            scale,
+            child,
+        }
     }
 }
 
@@ -728,12 +731,7 @@ impl RotationTransitionElement {
     }
 
     #[inline]
-    fn frame_at(
-        &self,
-        ctx: &BuildContext,
-        progress: f32,
-        active: bool,
-    ) -> CompositorAnimationFrame {
+    fn frame_at(&self, ctx: &BuildContext, progress: f32, active: bool) -> CompositorAnimationFrame {
         let turns = interpolate_turns(self.begin_turns, self.end_turns, progress);
         let angle = turns * std::f32::consts::TAU;
         let cx = ctx.box_constraint.max_width / 2.0;
@@ -876,8 +874,7 @@ mod tests {
 
     fn dummy_build_context() -> BuildContext<'static> {
         let canvas = {
-            let leaked: &'static aimer_canvas::InnerCanvas =
-                Box::leak(Box::new(aimer_canvas::InnerCanvas::new()));
+            let leaked: &'static aimer_canvas::InnerCanvas = Box::leak(Box::new(aimer_canvas::InnerCanvas::new()));
             aimer_canvas::FrameCanvas::new(leaked)
         };
         let mut context = BuildContext::new(
@@ -951,13 +948,30 @@ mod tests {
         let ctx = dummy_build_context();
         let bounds = Some(BOUNDS);
 
-        assert_eq!(FadeTransition::new(controller(), PlacedWidget).to_element(&ctx).pos_start_end(), bounds);
         assert_eq!(
-            SlideTransition::new(controller(), (10.0, 10.0), PlacedWidget).to_element(&ctx).pos_start_end(),
+            FadeTransition::new(controller(), PlacedWidget)
+                .to_element(&ctx)
+                .pos_start_end(),
             bounds
         );
-        assert_eq!(ScaleTransition::new(controller(), PlacedWidget).to_element(&ctx).pos_start_end(), bounds);
-        assert_eq!(RotationTransition::new(controller(), PlacedWidget).to_element(&ctx).pos_start_end(), bounds);
+        assert_eq!(
+            SlideTransition::new(controller(), (10.0, 10.0), PlacedWidget)
+                .to_element(&ctx)
+                .pos_start_end(),
+            bounds
+        );
+        assert_eq!(
+            ScaleTransition::new(controller(), PlacedWidget)
+                .to_element(&ctx)
+                .pos_start_end(),
+            bounds
+        );
+        assert_eq!(
+            RotationTransition::new(controller(), PlacedWidget)
+                .to_element(&ctx)
+                .pos_start_end(),
+            bounds
+        );
     }
 
     #[test]
@@ -1009,5 +1023,4 @@ mod tests {
         assert_defers_next_frame(ScaleTransition::new(controller(), TestWidget));
         assert_defers_next_frame(RotationTransition::new(controller(), TestWidget));
     }
-
 }

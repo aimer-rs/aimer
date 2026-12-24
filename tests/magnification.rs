@@ -14,10 +14,7 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 fn magnification_composable_styles() {
     let (device, queue) = gpu().expect("GPU for magnification style validation");
     let backend = WgpuBackend::new(device.clone(), queue.clone());
-    for aa in [
-        aimer_cupid::AntiAlias::Analytic,
-        aimer_cupid::AntiAlias::Msaa4x,
-    ] {
+    for aa in [aimer_cupid::AntiAlias::Analytic, aimer_cupid::AntiAlias::Msaa4x] {
         let mut renderer = Renderer::with_antialiasing(&backend, FORMAT, aa);
         styles::styles_match_sampling_and_preserve_disabled_axes(|packet| {
             render_packet_and_read(&device, &queue, &backend, &mut renderer, packet)
@@ -29,10 +26,7 @@ fn magnification_composable_styles() {
 fn magnification_centered_zoom_depth_and_alpha() {
     let (device, queue) = gpu().expect("GPU for magnification validation");
     let backend = WgpuBackend::new(device.clone(), queue.clone());
-    for aa in [
-        aimer_cupid::AntiAlias::Analytic,
-        aimer_cupid::AntiAlias::Msaa4x,
-    ] {
+    for aa in [aimer_cupid::AntiAlias::Analytic, aimer_cupid::AntiAlias::Msaa4x] {
         let mut renderer = Renderer::with_antialiasing(&backend, FORMAT, aa);
         pixels::centered_zoom_depth_and_alpha(|packet| {
             render_packet_and_read(&device, &queue, &backend, &mut renderer, packet)
@@ -84,10 +78,7 @@ fn magnification_nested_filters_and_budget_fallback() {
 fn magnification_thick_rounded_corners_have_no_seam() {
     let (device, queue) = gpu().expect("GPU for rounded lens validation");
     let backend = WgpuBackend::new(device.clone(), queue.clone());
-    for aa in [
-        aimer_cupid::AntiAlias::Analytic,
-        aimer_cupid::AntiAlias::Msaa4x,
-    ] {
+    for aa in [aimer_cupid::AntiAlias::Analytic, aimer_cupid::AntiAlias::Msaa4x] {
         let mut renderer = Renderer::with_antialiasing(&backend, FORMAT, aa);
         pixels::thick_rounded_corners_have_no_interior_normal_seam(|packet| {
             render_packet_and_read(&device, &queue, &backend, &mut renderer, packet)
@@ -171,10 +162,7 @@ fn render_packet_and_read(
     device
         .poll(wgpu::PollType::wait_indefinitely())
         .expect("magnification readback to finish");
-    let pixels = slice
-        .get_mapped_range()
-        .expect("magnification readback range")
-        .to_vec();
+    let pixels = slice.get_mapped_range().expect("magnification readback range").to_vec();
     readback.unmap();
     pixels
 }

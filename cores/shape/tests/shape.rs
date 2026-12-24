@@ -1,6 +1,6 @@
 use aimer_shape::{
-    DashSettings, FillRule, FillStyle, Point, ShapeColor, ShapeError, ShapeFit, ShapeHitTest,
-    ShapeLimits, ShapePathBuilder, ShapeSize, StrokeStyle,
+    DashSettings, FillRule, FillStyle, Point, ShapeColor, ShapeError, ShapeFit, ShapeHitTest, ShapeLimits,
+    ShapePathBuilder, ShapeSize, StrokeStyle,
 };
 
 #[test]
@@ -61,10 +61,7 @@ fn builder_rejects_malformed_non_finite_zero_length_and_excessive_paths() {
         Err(ShapeError::NonFinite { .. })
     ));
     assert!(matches!(
-        ShapePathBuilder::new()
-            .move_to(1.0, 1.0)
-            .line_to(1.0, 1.0)
-            .build(),
+        ShapePathBuilder::new().move_to(1.0, 1.0).line_to(1.0, 1.0).build(),
         Err(ShapeError::ZeroLengthSegment { .. })
     ));
     assert!(matches!(
@@ -111,22 +108,11 @@ fn builder_rejects_malformed_non_finite_zero_length_and_excessive_paths() {
         aimer_shape::ShapePath::try_from_commands_with_limits(
             [
                 aimer_shape::ShapeCommand::move_to(0.0, 0.0),
-                aimer_shape::ShapeCommand::arc_to(
-                    3.0,
-                    0.0,
-                    3.0,
-                    3.0,
-                    std::f32::consts::PI,
-                    std::f32::consts::TAU,
-                    0.0,
-                ),
+                aimer_shape::ShapeCommand::arc_to(3.0, 0.0, 3.0, 3.0, std::f32::consts::PI, std::f32::consts::TAU, 0.0,),
             ],
             arc_limits,
         ),
-        Err(ShapeError::CoordinateOutOfRange {
-            field: "extent",
-            ..
-        })
+        Err(ShapeError::CoordinateOutOfRange { field: "extent", .. })
     ));
 }
 
@@ -148,12 +134,7 @@ fn paint_validation_hit_testing_and_fit_are_bounded() {
         .unwrap()
         .with_dash([3.0, 2.0], 0.5)
         .unwrap();
-    assert!(square.hit_test(
-        Point::new(5.0, 0.0),
-        ShapeHitTest::Stroke,
-        None,
-        Some(&stroke)
-    ));
+    assert!(square.hit_test(Point::new(5.0, 0.0), ShapeHitTest::Stroke, None, Some(&stroke)));
     assert!(StrokeStyle::new(f32::NAN, ShapeColor::BLACK).is_err());
     assert!(
         StrokeStyle::new(1.0, ShapeColor::BLACK)
@@ -213,22 +194,7 @@ fn fill_rules_distinguish_a_nested_contour() {
     let even_odd = FillStyle::new(color, FillRule::EvenOdd);
     let non_zero = FillStyle::new(color, FillRule::NonZero);
 
-    assert!(!nested.hit_test(
-        Point::new(10.0, 10.0),
-        ShapeHitTest::Fill,
-        Some(&even_odd),
-        None,
-    ));
-    assert!(nested.hit_test(
-        Point::new(10.0, 10.0),
-        ShapeHitTest::Fill,
-        Some(&non_zero),
-        None,
-    ));
-    assert!(nested.hit_test(
-        Point::new(2.0, 2.0),
-        ShapeHitTest::Fill,
-        Some(&even_odd),
-        None,
-    ));
+    assert!(!nested.hit_test(Point::new(10.0, 10.0), ShapeHitTest::Fill, Some(&even_odd), None,));
+    assert!(nested.hit_test(Point::new(10.0, 10.0), ShapeHitTest::Fill, Some(&non_zero), None,));
+    assert!(nested.hit_test(Point::new(2.0, 2.0), ShapeHitTest::Fill, Some(&even_odd), None,));
 }

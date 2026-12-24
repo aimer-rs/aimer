@@ -404,10 +404,7 @@ mod tests {
     fn a_pill_is_as_round_as_it_is_tall() {
         let pill = ContextMenuStyle::pill();
 
-        assert_eq!(
-            pill.panel_radius(200.0, PILL_HEIGHT),
-            [PILL_HEIGHT * 0.5; 4]
-        );
+        assert_eq!(pill.panel_radius(200.0, PILL_HEIGHT), [PILL_HEIGHT * 0.5; 4]);
     }
 
     #[test]
@@ -425,10 +422,7 @@ mod tests {
             .gap(14.0)
             .screen_margin(15.0);
 
-        assert_eq!(
-            styled.panel.background_color.get(),
-            Some(Color::Rgba(1, 2, 3, 4))
-        );
+        assert_eq!(styled.panel.background_color.get(), Some(Color::Rgba(1, 2, 3, 4)));
         assert!(styled.padding == LayoutSpacing::all(3));
         assert_eq!(styled.label.font_size, 20);
         assert_eq!(styled.disabled_label_color, Color::Rgba(5, 5, 5, 5));
@@ -455,19 +449,35 @@ mod tests {
 
     #[test]
     fn the_new_parts_of_the_look_can_be_replaced_too() {
-        let styled = ContextMenuStyle::list().hint_color(Color::Rgba(1, 1, 1, 1)).hint_gap(2.0).separator_gap(3.0).icon_size(4.0).icon_gap(5.0);
+        let styled = ContextMenuStyle::list()
+            .hint_color(Color::Rgba(1, 1, 1, 1))
+            .hint_gap(2.0)
+            .separator_gap(3.0)
+            .icon_size(4.0)
+            .icon_gap(5.0);
         assert_eq!(styled.hint_color, Color::Rgba(1, 1, 1, 1));
-        assert_eq!((styled.hint_gap, styled.separator_gap, styled.icon_size, styled.icon_gap), (2.0, 3.0, 4.0, 5.0));
+        assert_eq!(
+            (styled.hint_gap, styled.separator_gap, styled.icon_size, styled.icon_gap),
+            (2.0, 3.0, 4.0, 5.0)
+        );
     }
 
     #[test]
     fn the_wash_under_a_row_is_square_and_edge_to_edge_unless_it_is_asked_to_be_otherwise() {
         let list = ContextMenuStyle::list();
-        assert_eq!((list.highlight_radius, list.highlight_inset), (0.0, 0.0), "the look that menus had stays the look they have");
+        assert_eq!(
+            (list.highlight_radius, list.highlight_inset),
+            (0.0, 0.0),
+            "the look that menus had stays the look they have"
+        );
         let styled = list.highlight_radius(5.0).highlight_inset(4.0);
         assert_eq!((styled.highlight_radius, styled.highlight_inset), (5.0, 4.0));
         let pill = ContextMenuStyle::pill();
-        assert_eq!((pill.highlight_radius, pill.highlight_inset), (0.0, 0.0), "a pill's items are rounded by the pill");
+        assert_eq!(
+            (pill.highlight_radius, pill.highlight_inset),
+            (0.0, 0.0),
+            "a pill's items are rounded by the pill"
+        );
     }
 
     #[test]

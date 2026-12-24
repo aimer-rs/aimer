@@ -10,9 +10,7 @@ use objc2::MainThreadMarker;
 use objc2_ui_kit::UIDevice;
 
 use crate::apple_device::{os_version, sysctl_string};
-use crate::{
-    DeviceInfo, DeviceInfoError, DeviceKind, IosDetails, Platform, PlatformDetails, Queried,
-};
+use crate::{DeviceInfo, DeviceInfoError, DeviceKind, IosDetails, Platform, PlatformDetails, Queried};
 
 /// Whether this binary can only run on the iOS simulator: the `-sim` targets,
 /// and the x86-64 one, which predates the `sim` ABI marker.
@@ -27,9 +25,7 @@ pub(super) fn query() -> Result<Queried, DeviceInfoError> {
         sysctl_string(c"hw.machine")
     };
     let kind = match model.as_deref() {
-        Some(model) if model.starts_with("iPhone") || model.starts_with("iPod") => {
-            DeviceKind::Phone
-        }
+        Some(model) if model.starts_with("iPhone") || model.starts_with("iPod") => DeviceKind::Phone,
         Some(model) if model.starts_with("iPad") => DeviceKind::Tablet,
         _ => DeviceKind::Unknown,
     };
@@ -40,9 +36,7 @@ pub(super) fn query() -> Result<Queried, DeviceInfoError> {
             let device = UIDevice::currentDevice(mtm);
             (
                 Some(device.name().to_string()),
-                device
-                    .identifierForVendor()
-                    .map(|uuid| uuid.UUIDString().to_string()),
+                device.identifierForVendor().map(|uuid| uuid.UUIDString().to_string()),
             )
         }
         None => (None, None),

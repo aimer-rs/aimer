@@ -64,10 +64,13 @@ mod tests {
     use aimer_attribute::ResolvedSize;
     use aimer_venus::Venus;
 
+    use crate::{AsyncSnapshot, AsyncSnapshotError, FutureSnapshotExt};
     use aimer_widget_core::base::{BuildContext, WindowHandle};
     use aimer_widget_core::widget::stateless::StatelessElement;
-    use crate::{AsyncSnapshot, AsyncSnapshotError, FutureSnapshotExt};
-    use aimer_widget_core::{AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, State, StateView, StateUpdater, StatefulElement, VisitorElement, Widget};
+    use aimer_widget_core::{
+        AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, State, StateUpdater, StateView,
+        StatefulElement, VisitorElement, Widget,
+    };
 
     struct Leaf;
 
@@ -92,7 +95,10 @@ mod tests {
 
         static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
         let runtime = RUNTIME.get_or_init(|| {
-            tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap()
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
         });
         let _entered = runtime.enter();
 
@@ -158,7 +164,11 @@ mod tests {
                     let fail = probe.fail.get();
                     let task = async move {
                         polls.set(polls.get() + 1);
-                        if fail { Err("failed") } else { Ok::<u32, &'static str>(id) }
+                        if fail {
+                            Err("failed")
+                        } else {
+                            Ok::<u32, &'static str>(id)
+                        }
                     }
                     .watch(("job", id));
                     probe.seen.borrow_mut().push(label(&task.read()));
@@ -284,7 +294,12 @@ mod tests {
                 "Watcher",
             )
         };
-        Watcher { element, key, ask, dropped }
+        Watcher {
+            element,
+            key,
+            ask,
+            dropped,
+        }
     }
 
     #[test]
@@ -408,8 +423,12 @@ mod tests {
     fn a_stateful_widget_is_rebuilt_when_its_watched_future_finishes() {
         let (venus, ctx) = context();
         let seen = Rc::new(RefCell::new(Vec::new()));
-        let (element, _updater) =
-            StatefulElement::new_with_name::<Fetching, FetchingState>(Fetching { seen: seen.clone() }, &ctx, "Fetching", None);
+        let (element, _updater) = StatefulElement::new_with_name::<Fetching, FetchingState>(
+            Fetching { seen: seen.clone() },
+            &ctx,
+            "Fetching",
+            None,
+        );
         assert_eq!(*seen.borrow(), ["waiting"]);
         assert!(!element.is_dirty());
 

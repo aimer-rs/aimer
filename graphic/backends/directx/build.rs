@@ -52,7 +52,7 @@ fn main() {
 #[cfg(windows)]
 fn compile(path: &Path, source: &str, entry: &str, target: &str) -> Vec<u8> {
     use windows::Win32::Graphics::Direct3D::Fxc::D3DCompile;
-    use windows::Win32::Graphics::Direct3D::{ID3DBlob, ID3DInclude, D3D_SHADER_MACRO};
+    use windows::Win32::Graphics::Direct3D::{D3D_SHADER_MACRO, ID3DBlob, ID3DInclude};
     use windows::core::PCSTR;
 
     let entry = std::ffi::CString::new(entry).unwrap();
@@ -77,15 +77,19 @@ fn compile(path: &Path, source: &str, entry: &str, target: &str) -> Vec<u8> {
         )
     };
     let blob_bytes = |blob: &ID3DBlob| unsafe {
-        std::slice::from_raw_parts(blob.GetBufferPointer().cast::<u8>(), blob.GetBufferSize())
-            .to_vec()
+        std::slice::from_raw_parts(blob.GetBufferPointer().cast::<u8>(), blob.GetBufferSize()).to_vec()
     };
     if let Err(error) = result {
         let message = errors
             .as_ref()
             .map(|blob| String::from_utf8_lossy(&blob_bytes(blob)).into_owned())
             .unwrap_or_else(|| error.to_string());
-        panic!("{}: {:?} ({}): {message}", path.display(), entry, target.to_string_lossy());
+        panic!(
+            "{}: {:?} ({}): {message}",
+            path.display(),
+            entry,
+            target.to_string_lossy()
+        );
     }
     blob_bytes(code.as_ref().expect("D3DCompile returned no bytecode"))
 }

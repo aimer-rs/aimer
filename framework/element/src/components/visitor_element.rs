@@ -76,10 +76,7 @@ pub trait VisitorElement {
     /// can override this visitor while keeping `visit_children` unchanged for
     /// reconciliation and event structure.
     #[doc(hidden)]
-    fn visit_retained_children<'a>(
-        &'a self,
-        visitor: &mut dyn FnMut(usize, &'a dyn Element),
-    ) {
+    fn visit_retained_children<'a>(&'a self, visitor: &mut dyn FnMut(usize, &'a dyn Element)) {
         let mut index = 0;
         self.visit_children(&mut |child| {
             visitor(index, child);
@@ -119,7 +116,7 @@ pub trait VisitorElement {
                     .is_some_and(|event| std::ptr::eq(event, child))
             {
                 visual_index += 1;
-                return
+                return;
             }
 
             visual_index += 1;
@@ -207,11 +204,7 @@ pub trait VisitorElement {
     /// buffer. Direct callers still get the historical behavior, and large
     /// containers can override this method to query retained bounds directly.
     #[inline]
-    fn hit_test_children_at_reversed<'a>(
-        &'a self,
-        _pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at_reversed<'a>(&'a self, _pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         self.hit_test_children_reversed(visitor);
     }
 

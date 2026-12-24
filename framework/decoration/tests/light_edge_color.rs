@@ -9,9 +9,7 @@ use aimer_cupid::draw_cmd::DrawCommand;
 use aimer_cupid::material::{MaterialKind, MaterialRequest};
 use aimer_decoration::{BoxDecoration, Decoration, DecorationBox, LightEdge, MultiDecorationBox};
 use aimer_widget::base::{BuildContext, WindowHandle};
-use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget,
-};
+use aimer_widget::{AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget};
 
 fn context(inner: &InnerCanvas, scale: f32) -> BuildContext<'_> {
     let mut ctx = BuildContext::new(
@@ -107,21 +105,11 @@ async fn light_edge_auto_color_inherits_containers_and_decoration_boxes() {
                 .to_element(&ctx),
             Container::new()
                 .color(Color::WHITE)
-                .child(
-                    Container::new().child(
-                        DecorationBox::new()
-                            .decoration(LightEdge::new())
-                            .child(content()),
-                    ),
-                )
+                .child(Container::new().child(DecorationBox::new().decoration(LightEdge::new()).child(content())))
                 .to_element(&ctx),
             DecorationBox::new()
                 .decoration(BoxDecoration::new().background_color(Color::WHITE))
-                .child(
-                    MultiDecorationBox::new()
-                        .decoration(LightEdge::new())
-                        .child(content()),
-                )
+                .child(MultiDecorationBox::new().decoration(LightEdge::new()).child(content()))
                 .to_element(&ctx),
         ];
         for element in elements {
@@ -130,11 +118,9 @@ async fn light_edge_auto_color_inherits_containers_and_decoration_boxes() {
         let dark_inner = Container::new()
             .color(Color::WHITE)
             .child(
-                Container::new().color(Color::BLACK).child(
-                    DecorationBox::new()
-                        .decoration(LightEdge::new())
-                        .child(content()),
-                ),
+                Container::new()
+                    .color(Color::BLACK)
+                    .child(DecorationBox::new().decoration(LightEdge::new()).child(content())),
             )
             .to_element(&ctx);
         assert_eq!(colors(dark_inner.as_ref(), &ctx), vec![[1.0; 4]]);
@@ -187,10 +173,7 @@ async fn light_edge_auto_color_composites_transparency_and_respects_layer_order(
         .decoration(LightEdge::new().color(Color::Rgba(255, 0, 0, 128)))
         .child(content())
         .to_element(&ctx);
-    assert_eq!(
-        colors(explicit.as_ref(), &ctx),
-        vec![[1.0, 0.0, 0.0, 128.0 / 255.0]]
-    );
+    assert_eq!(colors(explicit.as_ref(), &ctx), vec![[1.0, 0.0, 0.0, 128.0 / 255.0]]);
     let automatic = MultiDecorationBox::new()
         .decoration(BoxDecoration::new().background_color(Color::WHITE))
         .decoration(LightEdge::new().color(Color::RED).color(None))
@@ -206,11 +189,7 @@ async fn light_edge_auto_color_repaints_retained_children_when_surface_color_cha
     let background = Rc::new(BoxDecoration::new().background_color(Color::BLACK));
     let element = DecorationBox::new()
         .decoration(background.clone())
-        .child(
-            DecorationBox::new()
-                .decoration(LightEdge::new())
-                .child(content()),
-        )
+        .child(DecorationBox::new().decoration(LightEdge::new()).child(content()))
         .to_element(&ctx);
     assert_eq!(colors(element.as_ref(), &ctx), vec![[1.0; 4]]);
     background.update_color(Color::WHITE);
@@ -238,25 +217,15 @@ async fn light_edge_auto_color_keeps_sibling_surfaces_independent() {
                 .width(40)
                 .height(20)
                 .color(Color::WHITE)
-                .child(
-                    DecorationBox::new()
-                        .decoration(LightEdge::new())
-                        .child(content()),
-                )
+                .child(DecorationBox::new().decoration(LightEdge::new()).child(content()))
                 .boxed(),
             Container::new()
                 .width(40)
                 .height(20)
                 .color(Color::BLACK)
-                .child(
-                    DecorationBox::new()
-                        .decoration(LightEdge::new())
-                        .child(content()),
-                )
+                .child(DecorationBox::new().decoration(LightEdge::new()).child(content()))
                 .boxed(),
-            DecorationBox::new()
-                .decoration(LightEdge::new())
-                .box_child(content()),
+            DecorationBox::new().decoration(LightEdge::new()).box_child(content()),
         ])
         .to_element(&ctx);
     assert_eq!(

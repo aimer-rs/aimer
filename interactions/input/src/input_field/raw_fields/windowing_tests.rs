@@ -55,9 +55,12 @@ fn painted(field: &RawTextField, ctx: &BuildContext<'_>) -> Vec<(String, f32, Op
         .commands
         .iter()
         .filter_map(|command| match command {
-            DrawCommand::DrawText { text, position, bounds_height, .. } => {
-                Some((text.to_string(), position.y, *bounds_height))
-            }
+            DrawCommand::DrawText {
+                text,
+                position,
+                bounds_height,
+                ..
+            } => Some((text.to_string(), position.y, *bounds_height)),
             _ => None,
         })
         .collect()
@@ -70,14 +73,22 @@ fn frame(field: &RawTextField, ctx: &BuildContext<'_>) -> Vec<(String, f32, Opti
 }
 
 fn index_of(field: &RawTextField) -> Rc<LineIndex> {
-    field.line_index.borrow().as_ref().cloned().expect("the field windows its text")
+    field
+        .line_index
+        .borrow()
+        .as_ref()
+        .cloned()
+        .expect("the field windows its text")
 }
 
 fn ctrl(name: &str) -> ElementEvent {
     ElementEvent::KeyInput {
         key: NamedKey::Other(name.to_owned()),
         action: KeyAction::Pressed,
-        modifiers: Modifiers { ctrl: true, ..Modifiers::default() },
+        modifiers: Modifiers {
+            ctrl: true,
+            ..Modifiers::default()
+        },
     }
 }
 
@@ -153,7 +164,11 @@ fn the_caret_at_the_end_is_revealed_and_its_lines_painted() {
 
     let last = text.trim_end().lines().last().unwrap();
     let painted = runs.iter().map(|run| run.0.as_str()).collect::<String>();
-    assert!(painted.contains(last), "the last line was not painted: {:?}", &painted[painted.len().saturating_sub(80)..]);
+    assert!(
+        painted.contains(last),
+        "the last line was not painted: {:?}",
+        &painted[painted.len().saturating_sub(80)..]
+    );
     let index = index_of(&field);
     let viewport_bottom = f64::from(field.scroll_y.get()) + 10.0 * f64::from(index.metrics().line_height);
     assert!(
@@ -179,7 +194,14 @@ fn scrolling_to_the_middle_paints_the_middle() {
     let runs = frame(&field, &ctx);
 
     let first = runs[0].0.lines().next().unwrap();
-    let number: usize = first.strip_prefix("Line ").unwrap().split(':').next().unwrap().parse().unwrap();
+    let number: usize = first
+        .strip_prefix("Line ")
+        .unwrap()
+        .split(':')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
     assert!((1000..2000).contains(&number), "painted from {first:?}");
     let window = field.window_lines.get().unwrap();
     let viewport = 10.0 * f64::from(index.metrics().line_height);
@@ -289,7 +311,11 @@ fn regaining_focus_does_not_scroll_back_to_the_caret() {
         field.set_focused(false);
         field.set_focused(true);
         frame(&field, &ctx);
-        assert_eq!(field.scroll_y.get(), scrolled, "threshold {threshold}: focus brought the view back to the caret");
+        assert_eq!(
+            field.scroll_y.get(),
+            scrolled,
+            "threshold {threshold}: focus brought the view back to the caret"
+        );
     }
 }
 
@@ -320,7 +346,10 @@ fn the_text_stays_put_when_what_was_estimated_above_it_is_corrected() {
 
     // An index that thinks graphemes are four times as wide as they are, so every
     // line above the viewport is much taller than it is.
-    let metrics = LineMetrics { advance: before.metrics().advance * 4.0, ..before.metrics() };
+    let metrics = LineMetrics {
+        advance: before.metrics().advance * 4.0,
+        ..before.metrics()
+    };
     let wrong = Rc::new(LineIndex::new(before.text().clone(), metrics));
     *field.line_index.borrow_mut() = Some(Rc::clone(&wrong));
     field.window_lines.set(None);
@@ -342,7 +371,10 @@ fn the_text_stays_put_when_what_was_estimated_above_it_is_corrected() {
     frame(&field, &ctx);
 
     assert!(wrong.version() > version, "lines above were laid out and corrected");
-    assert!((wrong.total_height() - after_far).abs() > 50.0, "the estimates were off");
+    assert!(
+        (wrong.total_height() - after_far).abs() > 50.0,
+        "the estimates were off"
+    );
     let now = wrong.top(line) + offset_in_line - f64::from(field.scroll_y.get());
     assert!(now.abs() < 0.5, "the line that was at the top moved by {now}px");
 }
@@ -389,7 +421,10 @@ fn typing_at_the_end_of_a_long_note_lands_at_the_end_and_undoes() {
     let mut runs = frame(&field, &ctx);
     runs = frame(&field, &ctx).into_iter().chain(runs).collect::<Vec<_>>();
     assert!(field.controller.text().ends_with("XYZ"));
-    assert!(runs.iter().any(|run| run.0.ends_with("XYZ")), "the typed text is painted");
+    assert!(
+        runs.iter().any(|run| run.0.ends_with("XYZ")),
+        "the typed text is painted"
+    );
 
     let _ = field.on_event(&ctrl("z"));
     frame(&field, &ctx);
@@ -414,7 +449,10 @@ fn select_all_and_end_need_no_layout_of_the_note() {
     assert!(!runs.is_empty());
     // The selection reaches the end; the caret is revealed there; the window follows.
     let after = field.window_lines.get().unwrap();
-    assert!(after.1 - after.0 < index_of(&field).len() / 4, "{laid_out:?} then {after:?}");
+    assert!(
+        after.1 - after.0 < index_of(&field).len() / 4,
+        "{laid_out:?} then {after:?}"
+    );
     let _ = key(NamedKey::End);
 }
 
@@ -427,10 +465,17 @@ fn the_box_of_a_windowed_text_covers_its_window_and_not_the_note() {
     let runs = frame(&field, &ctx);
     let index = index_of(&field);
     let height = runs[0].2.expect("a wrapped run declares its box");
-    assert!(height < index.total_height() as f32 / 4.0, "{height} for a note {}px tall", index.total_height());
+    assert!(
+        height < index.total_height() as f32 / 4.0,
+        "{height} for a note {}px tall",
+        index.total_height()
+    );
     let window = field.window_lines.get().unwrap();
     let window_height = index.top(window.1.min(index.len() - 1)) - index.top(window.0);
-    assert!(f64::from(height) >= window_height * 0.9, "{height} for a window {window_height}px tall");
+    assert!(
+        f64::from(height) >= window_height * 0.9,
+        "{height} for a window {window_height}px tall"
+    );
 }
 
 /// Scrolls `field` through its whole text, so that every line has been laid out and its
@@ -474,13 +519,22 @@ fn clicks_and_drags_select_what_the_whole_layout_selects() {
             let mut cursors = Vec::new();
             for field in [&whole, &windowed] {
                 let down = Vec2d { x, y };
-                let _ = field.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(down, PointerButton::Primary)));
+                let _ = field.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(
+                    down,
+                    PointerButton::Primary,
+                )));
                 field.update(&ctx);
-                let _ = field.on_event(&ElementEvent::PointerUp(PointerInfo::mouse(down, PointerButton::Primary)));
+                let _ = field.on_event(&ElementEvent::PointerUp(PointerInfo::mouse(
+                    down,
+                    PointerButton::Primary,
+                )));
                 field.update(&ctx);
                 cursors.push((field.cursor.offset(), field.cursor.selection_anchor()));
             }
-            assert_eq!(cursors[0], cursors[1], "a click at ({x}, {y}) with the note scrolled to {scroll}");
+            assert_eq!(
+                cursors[0], cursors[1],
+                "a click at ({x}, {y}) with the note scrolled to {scroll}"
+            );
         }
 
         // A drag from one place to another.
@@ -488,15 +542,24 @@ fn clicks_and_drags_select_what_the_whole_layout_selects() {
         for field in [&whole, &windowed] {
             let from = Vec2d { x: 30.0, y: 20.0 };
             let to = Vec2d { x: 220.0, y: 150.0 };
-            let _ = field.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(from, PointerButton::Primary)));
+            let _ = field.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(
+                from,
+                PointerButton::Primary,
+            )));
             field.update(&ctx);
-            let _ = field.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(to, PointerButton::Primary)));
+            let _ = field.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(
+                to,
+                PointerButton::Primary,
+            )));
             field.update(&ctx);
             let _ = field.on_event(&ElementEvent::PointerUp(PointerInfo::mouse(to, PointerButton::Primary)));
             field.update(&ctx);
             selections.push((field.cursor.selection_anchor(), field.cursor.offset()));
         }
-        assert_eq!(selections[0], selections[1], "a drag with the note scrolled to {scroll}");
+        assert_eq!(
+            selections[0], selections[1],
+            "a drag with the note scrolled to {scroll}"
+        );
     }
 }
 
@@ -537,7 +600,10 @@ fn a_field_that_grows_with_its_text_lays_out_what_its_parent_shows() {
         assert!(painted < text.len() / 5, "{painted} bytes painted");
         windows.push((window, index.total_height()));
     }
-    assert!(windows[0].0.0 < windows[1].0.0 && windows[1].0.0 < windows[2].0.0, "{windows:?}");
+    assert!(
+        windows[0].0.0 < windows[1].0.0 && windows[1].0.0 < windows[2].0.0,
+        "{windows:?}"
+    );
     // The field is as tall as the note, which is what the parent scrolls over.
     assert!(windows[0].1 > 30_000.0, "{windows:?}");
 }
@@ -559,7 +625,9 @@ fn field_in_an_area(text: &str, threshold: usize) -> (RawTextField, super::Selec
         aimer_widget::base::Color::Rgba(51, 153, 255, 96),
     );
     let participant = context
-        .with_state(SelectionScope(session), |inner| super::SelectionParticipant::from_context(inner, Rc::from(text)))
+        .with_state(SelectionScope(session), |inner| {
+            super::SelectionParticipant::from_context(inner, Rc::from(text))
+        })
         .expect("the context is inside a selection area");
     let caret = CaretBlink::new();
     let mut config = field_config(TextEditingController::with_text(text));
@@ -586,13 +654,21 @@ fn a_windowed_field_leaves_the_selection_area_alone() {
     whole.cursor.set_offset(0);
     whole_participant.set_range(8, 2);
     whole.sync_cursor_from_area();
-    assert_eq!(whole.cursor.offset(), 2, "a field that is laid out whole follows its area");
+    assert_eq!(
+        whole.cursor.offset(),
+        2,
+        "a field that is laid out whole follows its area"
+    );
 
     let (windowed, participant) = field_in_an_area(&text, 0);
     windowed.cursor.set_offset(0);
     participant.set_range(8, 2);
     windowed.sync_cursor_from_area();
-    assert_eq!(windowed.cursor.offset(), 0, "a windowed field has no layout of its text for an area to select");
+    assert_eq!(
+        windowed.cursor.offset(),
+        0,
+        "a windowed field has no layout of its text for an area to select"
+    );
 }
 
 #[test]
@@ -610,16 +686,25 @@ fn a_drag_selects_in_a_windowed_field_inside_a_selection_area_as_it_does_in_one_
         frame(field, &ctx);
         let from = Vec2d { x: 30.0, y: 20.0 };
         let to = Vec2d { x: 220.0, y: 60.0 };
-        let _ = field.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(from, PointerButton::Primary)));
+        let _ = field.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(
+            from,
+            PointerButton::Primary,
+        )));
         field.update(&ctx);
-        let _ = field.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(to, PointerButton::Primary)));
+        let _ = field.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(
+            to,
+            PointerButton::Primary,
+        )));
         field.update(&ctx);
         let _ = field.on_event(&ElementEvent::PointerUp(PointerInfo::mouse(to, PointerButton::Primary)));
         field.update(&ctx);
         selections.push((field.cursor.selection_anchor(), field.cursor.offset()));
     }
     let (anchor, focus) = selections[1];
-    assert!(anchor.is_some() && anchor != Some(focus), "the windowed field selected nothing: {selections:?}");
+    assert!(
+        anchor.is_some() && anchor != Some(focus),
+        "the windowed field selected nothing: {selections:?}"
+    );
     assert_eq!(selections[0], selections[1], "a drag selects the same text either way");
 }
 
@@ -631,7 +716,10 @@ fn click_at(field: &RawTextField, ctx: &BuildContext<'_>, at: (f32, f32)) {
     use aimer_events::pointer::{PointerButton, PointerInfo};
 
     let at = Vec2d { x: at.0, y: at.1 };
-    let _ = field.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(at, PointerButton::Primary)));
+    let _ = field.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(
+        at,
+        PointerButton::Primary,
+    )));
     field.update(ctx);
     let _ = field.on_event(&ElementEvent::PointerUp(PointerInfo::mouse(at, PointerButton::Primary)));
     field.update(ctx);
@@ -639,12 +727,18 @@ fn click_at(field: &RawTextField, ctx: &BuildContext<'_>, at: (f32, f32)) {
 
 fn hold_shift(held: bool) {
     use aimer_events::element::Modifiers;
-    Modifiers::set_current(Modifiers { shift: held, ..Modifiers::default() });
+    Modifiers::set_current(Modifiers {
+        shift: held,
+        ..Modifiers::default()
+    });
 }
 
 /// The selection as (anchor, focus), the anchor being the caret when nothing is selected.
 fn selection_of(field: &RawTextField) -> (usize, usize) {
-    (field.cursor.selection_anchor().unwrap_or(field.cursor.offset()), field.cursor.offset())
+    (
+        field.cursor.selection_anchor().unwrap_or(field.cursor.offset()),
+        field.cursor.offset(),
+    )
 }
 
 #[test]
@@ -660,7 +754,10 @@ fn a_shift_click_selects_from_the_caret_to_where_it_lands_in_a_field_laid_out_wh
         hold_shift(false);
         click_at(&field, &ctx, (60.0, 20.0));
         let caret = field.cursor.offset();
-        assert!(field.cursor.selection_range().is_none(), "{what}: a click selects nothing");
+        assert!(
+            field.cursor.selection_range().is_none(),
+            "{what}: a click selects nothing"
+        );
 
         // Shift and a click somewhere else selects from the caret to there.
         hold_shift(true);
@@ -678,9 +775,15 @@ fn a_shift_click_selects_from_the_caret_to_where_it_lands_in_a_field_laid_out_wh
             use aimer_attribute::Vec2d;
             use aimer_events::pointer::{PointerButton, PointerInfo};
             let (from, to) = (Vec2d { x: 60.0, y: 20.0 }, Vec2d { x: 220.0, y: 90.0 });
-            let _ = dragged.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(from, PointerButton::Primary)));
+            let _ = dragged.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(
+                from,
+                PointerButton::Primary,
+            )));
             dragged.update(&ctx);
-            let _ = dragged.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(to, PointerButton::Primary)));
+            let _ = dragged.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(
+                to,
+                PointerButton::Primary,
+            )));
             dragged.update(&ctx);
             let _ = dragged.on_event(&ElementEvent::PointerUp(PointerInfo::mouse(to, PointerButton::Primary)));
             dragged.update(&ctx);
@@ -728,7 +831,10 @@ fn a_click_without_shift_still_clears_the_selection_and_a_shift_click_is_not_a_d
 
     hold_shift(false);
     click_at(&field, &ctx, (120.0, 60.0));
-    assert!(field.cursor.selection_range().is_none(), "a plain click clears the selection");
+    assert!(
+        field.cursor.selection_range().is_none(),
+        "a plain click clears the selection"
+    );
 
     // Two shift clicks in the same place, quickly, are not a double click that selects a word.
     hold_shift(true);
@@ -736,7 +842,11 @@ fn a_click_without_shift_still_clears_the_selection_and_a_shift_click_is_not_a_d
     let first = selection_of(&field);
     click_at(&field, &ctx, (200.0, 100.0));
     hold_shift(false);
-    assert_eq!(selection_of(&field), first, "the second shift click extends to the same place: it selects no word");
+    assert_eq!(
+        selection_of(&field),
+        first,
+        "the second shift click extends to the same place: it selects no word"
+    );
 }
 
 #[test]
@@ -759,7 +869,10 @@ fn shift_does_not_change_what_a_finger_does() {
     let _ = field.on_event(&ElementEvent::PointerUp(PointerInfo::touch(at, 1)));
     field.update(&ctx);
     hold_shift(false);
-    assert!(field.cursor.selection_range().is_none(), "a touch has no shift: it places the caret");
+    assert!(
+        field.cursor.selection_range().is_none(),
+        "a touch has no shift: it places the caret"
+    );
 }
 
 #[test]
@@ -816,14 +929,22 @@ fn markdown_highlighter() -> TextHighlighter {
     TextHighlighter::by_line((), |line: &str, _: &()| {
         let mut ranges = Vec::new();
         if line.starts_with("## ") {
-            ranges.push(StyledRange::new(0..line.trim_end().len(), SpanStyle::new().font_size(28)));
+            ranges.push(StyledRange::new(
+                0..line.trim_end().len(),
+                SpanStyle::new().font_size(28),
+            ));
         }
         let mut from = 0;
         while let Some(open) = line[from..].find("**") {
             let open = from + open;
-            let Some(close) = line[open + 2..].find("**") else { break };
+            let Some(close) = line[open + 2..].find("**") else {
+                break;
+            };
             let end = open + 2 + close + 2;
-            ranges.push(StyledRange::new(open..end, SpanStyle::new().color(aimer_widget::base::Color::Rgba(200, 30, 30, 255))));
+            ranges.push(StyledRange::new(
+                open..end,
+                SpanStyle::new().color(aimer_widget::base::Color::Rgba(200, 30, 30, 255)),
+            ));
             from = end;
         }
         (ranges, ())
@@ -863,7 +984,10 @@ fn a_highlighted_note_is_laid_out_and_painted_as_a_window_too() {
     assert!(!runs.is_empty());
     let painted = runs.iter().map(|run| run.0.len()).sum::<usize>();
     assert!(painted < text.len() / 5, "{painted} bytes painted of {}", text.len());
-    assert!(runs.iter().any(|run| run.0.contains("Heading 0")), "the top of the note");
+    assert!(
+        runs.iter().any(|run| run.0.contains("Heading 0")),
+        "the top of the note"
+    );
     let window = field.window_lines.get().expect("a window");
     assert!(window.1 < index_of(&field).len() / 5, "{window:?}");
 }
@@ -898,13 +1022,22 @@ fn a_highlighted_window_is_the_wholes_once_the_lines_are_laid_out() {
             let mut cursors = Vec::new();
             for field in [&whole, &windowed] {
                 let down = Vec2d { x, y };
-                let _ = field.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(down, PointerButton::Primary)));
+                let _ = field.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(
+                    down,
+                    PointerButton::Primary,
+                )));
                 field.update(&ctx);
-                let _ = field.on_event(&ElementEvent::PointerUp(PointerInfo::mouse(down, PointerButton::Primary)));
+                let _ = field.on_event(&ElementEvent::PointerUp(PointerInfo::mouse(
+                    down,
+                    PointerButton::Primary,
+                )));
                 field.update(&ctx);
                 cursors.push(field.cursor.offset());
             }
-            assert_eq!(cursors[0], cursors[1], "a click at ({x}, {y}) with the note scrolled to {scroll}");
+            assert_eq!(
+                cursors[0], cursors[1],
+                "a click at ({x}, {y}) with the note scrolled to {scroll}"
+            );
         }
     }
 }
@@ -912,7 +1045,9 @@ fn a_highlighted_window_is_the_wholes_once_the_lines_are_laid_out() {
 /// Blocks of `code` between fences, one embed each, with a few lines of text around them.
 fn embedded_note(blocks: usize) -> String {
     (0..blocks)
-        .map(|index| format!("intro {index} of the note, a line of some length\n```\ncode {index}\n```\nafter {index}\n"))
+        .map(|index| {
+            format!("intro {index} of the note, a line of some length\n```\ncode {index}\n```\nafter {index}\n")
+        })
         .collect()
 }
 
@@ -927,7 +1062,11 @@ fn fence_embedder(height: f32, updated_at: Rc<Cell<(f32, f32)>>) -> TextEmbedder
                     None => open = Some(at),
                     Some(start) => {
                         let probe = Probe::new(height, Rc::clone(&updated_at));
-                        embeds.push(TextEmbed::new(start..at + line.trim_end().len(), embeds.len() as u64, move || probe.clone()));
+                        embeds.push(TextEmbed::new(
+                            start..at + line.trim_end().len(),
+                            embeds.len() as u64,
+                            move || probe.clone(),
+                        ));
                     }
                 }
             }
@@ -958,7 +1097,9 @@ fn embeds_are_laid_out_and_published_only_for_the_window() {
     field.embeds.sync();
     let window = field.window_lines.get().unwrap();
     let bytes = index.line_bytes(window.0).start..index.line_bytes(window.1 - 1).end;
-    let placed = (0..1500u64).filter(|&block| field.embeds.placement_of(block).is_some()).collect::<Vec<_>>();
+    let placed = (0..1500u64)
+        .filter(|&block| field.embeds.placement_of(block).is_some())
+        .collect::<Vec<_>>();
     let in_window = (0..1500u64)
         .filter(|&block| {
             let start = text.find(&format!("code {block}\n")).unwrap();
@@ -966,9 +1107,19 @@ fn embeds_are_laid_out_and_published_only_for_the_window() {
         })
         .collect::<Vec<_>>();
     assert!(!in_window.is_empty());
-    assert_eq!(placed.first(), in_window.first(), "the placed embeds are those of the window");
-    assert!(placed.len() >= in_window.len() && placed.len() <= in_window.len() + 2, "{placed:?} against {in_window:?}");
-    assert!(field.embeds.placement_of(0).is_none(), "the embeds at the top are no longer placed");
+    assert_eq!(
+        placed.first(),
+        in_window.first(),
+        "the placed embeds are those of the window"
+    );
+    assert!(
+        placed.len() >= in_window.len() && placed.len() <= in_window.len() + 2,
+        "{placed:?} against {in_window:?}"
+    );
+    assert!(
+        field.embeds.placement_of(0).is_none(),
+        "the embeds at the top are no longer placed"
+    );
 }
 
 #[test]
@@ -1014,7 +1165,12 @@ fn a_windowed_highlighter_is_asked_for_the_lines_that_are_laid_out_and_no_others
     let text = markdown(1200);
     assert!(text.len() > 150_000);
     let asked = Rc::new(RefCell::new(Vec::new()));
-    let field = rich_field(&text, 64 * 1024, Some(windowed_markdown_highlighter(Rc::clone(&asked))), None);
+    let field = rich_field(
+        &text,
+        64 * 1024,
+        Some(windowed_markdown_highlighter(Rc::clone(&asked))),
+        None,
+    );
     let by_line = rich_field(&text, 64 * 1024, Some(markdown_highlighter()), None);
     let ctx = dummy_build_context(800.0, 600.0);
 
@@ -1023,7 +1179,11 @@ fn a_windowed_highlighter_is_asked_for_the_lines_that_are_laid_out_and_no_others
     let asked = asked.borrow().clone();
     assert!(!asked.is_empty(), "it was asked");
     for range in &asked {
-        assert!(range.len() < text.len() / 5, "{range:?} of {}: a window, not the note", text.len());
+        assert!(
+            range.len() < text.len() / 5,
+            "{range:?} of {}: a window, not the note",
+            text.len()
+        );
     }
     // The same note styled a line at a time looks the same: the headings are as tall.
     assert_eq!(runs, frame(&by_line, &ctx));
@@ -1042,14 +1202,23 @@ fn a_window_that_is_the_same_after_its_layout_taught_the_heights_is_laid_out_onc
 
     frame(&field, &ctx);
 
-    assert_eq!(super::rich_window_layouts() - before, 1, "the window was laid out again for the same lines");
+    assert_eq!(
+        super::rich_window_layouts() - before,
+        1,
+        "the window was laid out again for the same lines"
+    );
 }
 
 #[test]
 fn a_windowed_highlighter_is_not_asked_again_for_a_frame_that_changes_nothing() {
     let text = markdown(1200);
     let asked = Rc::new(RefCell::new(Vec::new()));
-    let field = rich_field(&text, 64 * 1024, Some(windowed_markdown_highlighter(Rc::clone(&asked))), None);
+    let field = rich_field(
+        &text,
+        64 * 1024,
+        Some(windowed_markdown_highlighter(Rc::clone(&asked))),
+        None,
+    );
     let ctx = dummy_build_context(800.0, 600.0);
     frame(&field, &ctx);
     let first = asked.borrow().len();
@@ -1063,7 +1232,12 @@ fn a_windowed_highlighter_is_not_asked_again_for_a_frame_that_changes_nothing() 
 fn a_windowed_highlighter_follows_an_edit_in_the_window() {
     let text = markdown(1200);
     let asked = Rc::new(RefCell::new(Vec::new()));
-    let field = rich_field(&text, 64 * 1024, Some(windowed_markdown_highlighter(Rc::clone(&asked))), None);
+    let field = rich_field(
+        &text,
+        64 * 1024,
+        Some(windowed_markdown_highlighter(Rc::clone(&asked))),
+        None,
+    );
     let ctx = dummy_build_context(800.0, 600.0);
     frame(&field, &ctx);
     let before = asked.borrow().len();
@@ -1074,7 +1248,10 @@ fn a_windowed_highlighter_follows_an_edit_in_the_window() {
 
     assert!(asked.borrow().len() > before, "the edited text is styled again");
     assert!(asked.borrow().iter().all(|range| range.len() < text.len() / 5));
-    assert!(runs.iter().any(|run| run.0.contains("## ") || run.0.contains("Heading")));
+    assert!(
+        runs.iter()
+            .any(|run| run.0.contains("## ") || run.0.contains("Heading"))
+    );
 }
 
 /// [`fence_embedder`] as one that reads a window: blocks start at a line that begins "intro", so
@@ -1087,7 +1264,10 @@ fn windowed_fence_embedder(height: f32, asked: Rc<RefCell<Vec<Range<usize>>>>) -
         let start = range.start.saturating_sub(300) + from.rfind("intro").unwrap_or(0);
         let start = if range.start < 300 { 0 } else { start };
         let end = (range.end + 300).min(text.len());
-        let end = text.slice(range.end..end).find("after").map_or(end, |after| range.end + after);
+        let end = text
+            .slice(range.end..end)
+            .find("after")
+            .map_or(end, |after| range.end + after);
         let slice = text.slice(start..end);
         let mut embeds = Vec::new();
         let mut open: Option<usize> = None;
@@ -1097,9 +1277,16 @@ fn windowed_fence_embedder(height: f32, asked: Rc<RefCell<Vec<Range<usize>>>>) -
                 match open.take() {
                     None => open = Some(at),
                     Some(first) => {
-                        let number = text.slice(first..at).trim_start_matches("```\ncode ").trim().parse::<u64>().unwrap_or(0);
+                        let number = text
+                            .slice(first..at)
+                            .trim_start_matches("```\ncode ")
+                            .trim()
+                            .parse::<u64>()
+                            .unwrap_or(0);
                         let probe = Probe::new(height, Rc::default());
-                        embeds.push(TextEmbed::new(first..at + line.trim_end().len(), number, move || probe.clone()));
+                        embeds.push(TextEmbed::new(first..at + line.trim_end().len(), number, move || {
+                            probe.clone()
+                        }));
                     }
                 }
             }
@@ -1113,7 +1300,12 @@ fn windowed_fence_embedder(height: f32, asked: Rc<RefCell<Vec<Range<usize>>>>) -
 fn a_windowed_embedder_is_asked_for_the_lines_that_are_laid_out_and_places_only_those() {
     let text = embedded_note(1500);
     let asked = Rc::new(RefCell::new(Vec::new()));
-    let field = rich_field(&text, 64 * 1024, None, Some(windowed_fence_embedder(60.0, Rc::clone(&asked))));
+    let field = rich_field(
+        &text,
+        64 * 1024,
+        None,
+        Some(windowed_fence_embedder(60.0, Rc::clone(&asked))),
+    );
     let ctx = dummy_build_context(800.0, 600.0);
 
     frame(&field, &ctx);
@@ -1134,9 +1326,14 @@ fn a_windowed_embedder_is_asked_for_the_lines_that_are_laid_out_and_places_only_
     field.scroll_y.set((index.total_height() / 2.0) as f32);
     frame(&field, &ctx);
     field.embeds.sync();
-    let placed = (0..1500u64).filter(|&block| field.embeds.placement_of(block).is_some()).collect::<Vec<_>>();
+    let placed = (0..1500u64)
+        .filter(|&block| field.embeds.placement_of(block).is_some())
+        .collect::<Vec<_>>();
     assert!(!placed.is_empty() && placed.len() < 100, "{placed:?}");
-    assert!(placed.iter().all(|&block| block > 100), "{placed:?}: the middle of the note");
+    assert!(
+        placed.iter().all(|&block| block > 100),
+        "{placed:?}: the middle of the note"
+    );
     assert!(field.embeds.placement_of(0).is_none());
 }
 
@@ -1166,7 +1363,10 @@ fn a_caret_scrolled_out_of_its_field_is_not_drawn_outside_it() {
         field.cursor.set_offset(0);
         let ctx = dummy_build_context(800.0, 600.0);
         frame(&field, &ctx);
-        assert!(field.caret_context.is_available(), "{what}: the caret is in view at the top");
+        assert!(
+            field.caret_context.is_available(),
+            "{what}: the caret is in view at the top"
+        );
 
         // Scrolled away from the caret, as a wheel does: the caret stays where it is in
         // the text, which is no longer where the field shows.
@@ -1181,14 +1381,20 @@ fn a_caret_scrolled_out_of_its_field_is_not_drawn_outside_it() {
         // And back.
         field.scroll_y.set(0.0);
         frame(&field, &ctx);
-        assert!(field.caret_context.is_available(), "{what}: the caret returns with its line");
+        assert!(
+            field.caret_context.is_available(),
+            "{what}: the caret returns with its line"
+        );
 
         // A caret below the viewport too.
         field.cursor.set_offset(field.controller.grapheme_count());
         field.reveal_caret.set(false);
         field.scroll_y.set(0.0);
         frame(&field, &ctx);
-        assert!(!field.caret_context.is_available(), "{what}: the caret is below the viewport");
+        assert!(
+            !field.caret_context.is_available(),
+            "{what}: the caret is below the viewport"
+        );
     }
 }
 
@@ -1205,10 +1411,19 @@ fn a_caret_is_told_where_the_visible_part_of_its_field_ends_so_that_what_hangs_f
             .visible_extent()
             .unwrap_or_else(|| panic!("{what}: a field that has been laid out says where it ends"));
         let caret = field.caret_context.geometry();
-        assert!(caret.x >= 0.0 && caret.x + caret.width <= right + 0.5, "{what}: the caret is inside {right} across: {caret:?}");
-        assert!(caret.y >= 0.0 && caret.y + caret.height <= bottom + 0.5, "{what}: the caret is inside {bottom} down: {caret:?}");
+        assert!(
+            caret.x >= 0.0 && caret.x + caret.width <= right + 0.5,
+            "{what}: the caret is inside {right} across: {caret:?}"
+        );
+        assert!(
+            caret.y >= 0.0 && caret.y + caret.height <= bottom + 0.5,
+            "{what}: the caret is inside {bottom} down: {caret:?}"
+        );
         // The extent is the visible part: four hundred lines are far taller than the 600 the window gives.
-        assert!(bottom <= 600.5, "{what}: the visible part ends at {bottom}, not at the end of the text");
+        assert!(
+            bottom <= 600.5,
+            "{what}: the visible part ends at {bottom}, not at the end of the text"
+        );
         // A caret that has scrolled out of view does not change where the visible part ends.
         field.reveal_caret.set(false);
         field.scroll_y.set(2000.0);
@@ -1237,7 +1452,11 @@ fn the_wheel_scrolls_a_field_whether_or_not_it_is_windowed() {
             is_direct_manipulation: false,
         });
         frame(&field, &ctx);
-        assert!(field.scroll_y.get() > before + 100.0, "{what}: scrolled from {before} to {}", field.scroll_y.get());
+        assert!(
+            field.scroll_y.get() > before + 100.0,
+            "{what}: scrolled from {before} to {}",
+            field.scroll_y.get()
+        );
     }
 }
 
@@ -1248,7 +1467,11 @@ fn a_composition_in_a_long_note_keeps_the_note_windowed() {
     let mut config = super::test_support::field_config(controller.clone());
     config.min_lines = Some(3);
     config.max_lines = Some(10);
-    let mut field = RawTextField::new(config, crate::input_field::caret::CaretBlink::new(), aimer_widget::FocusNode::new());
+    let mut field = RawTextField::new(
+        config,
+        crate::input_field::caret::CaretBlink::new(),
+        aimer_widget::FocusNode::new(),
+    );
     let _ = field.on_event(&ElementEvent::FocusGained);
     field.text_style = field.text_style.text_overflow(TextOverflow::Wrap);
     field.window_threshold = 64 * 1024;
@@ -1270,10 +1493,20 @@ fn a_composition_in_a_long_note_keeps_the_note_windowed() {
     let window = field.window_lines.get().expect("still windowed");
     assert!(window.1 - window.0 < index_of(&field).len() / 4, "{window:?}");
     let painted = runs.iter().map(|run| run.0.len()).sum::<usize>();
-    assert!(painted < text.len() / 5, "{painted} bytes painted: the window, not the note");
+    assert!(
+        painted < text.len() / 5,
+        "{painted} bytes painted: the window, not the note"
+    );
     // What the field lays out is the text without the composition, which the input method owns.
-    assert_eq!(index_of(&field).text().len(), text.len(), "the text of the note, and not the composition in it");
-    assert!(controller.text().len() > text.len(), "the controller holds the composition");
+    assert_eq!(
+        index_of(&field).text().len(),
+        text.len(),
+        "the text of the note, and not the composition in it"
+    );
+    assert!(
+        controller.text().len() > text.len(),
+        "the controller holds the composition"
+    );
 }
 
 // ── Enter in a field that scrolls inside a number of visible lines ─────────────
@@ -1282,7 +1515,11 @@ fn a_composition_in_a_long_note_keeps_the_note_windowed() {
 fn enter_breaks_the_line_however_many_lines_the_field_shows() {
     // `max_lines` is how many lines are visible; past that the field scrolls. It is not a
     // limit on the lines of the text, so Enter works at the last visible line and beyond.
-    for (what, lines, threshold) in [("a short note", 3usize, usize::MAX), ("past max_lines", 40, usize::MAX), ("windowed", 3000, 64 * 1024)] {
+    for (what, lines, threshold) in [
+        ("a short note", 3usize, usize::MAX),
+        ("past max_lines", 40, usize::MAX),
+        ("windowed", 3000, 64 * 1024),
+    ] {
         let text = note(lines);
         let field = field(&text, threshold);
         let ctx = dummy_build_context(800.0, 600.0);
@@ -1295,7 +1532,11 @@ fn enter_breaks_the_line_however_many_lines_the_field_shows() {
         frame(&field, &ctx);
 
         let after = field.controller.text();
-        assert_eq!(after.matches('\n').count(), before + 1, "{what}: Enter inserted a line break");
+        assert_eq!(
+            after.matches('\n').count(),
+            before + 1,
+            "{what}: Enter inserted a line break"
+        );
         assert!(after.ends_with("\nx"), "{what}: and the next text is on the new line");
     }
 }
@@ -1332,7 +1573,11 @@ fn a_note_over_a_million_pixels_tall_still_paints_on_a_dense_screen() {
 
     let total = index_of(&field).total_height();
     assert!(total > 1_000_000.0, "the note must be taller than the limit: {total}");
-    assert!(runs.iter().any(|run| run.0.contains("Heading 0")), "the top of the note: {} runs", runs.len());
+    assert!(
+        runs.iter().any(|run| run.0.contains("Heading 0")),
+        "the top of the note: {} runs",
+        runs.len()
+    );
     let painted = runs.iter().map(|run| run.0.len()).sum::<usize>();
     assert!(painted < text.len() / 20, "{painted} bytes painted of {}", text.len());
 }
@@ -1347,8 +1592,15 @@ fn a_note_over_a_million_logical_pixels_tall_still_paints() {
     let runs = frame(&field, &ctx);
 
     let total = index_of(&field).total_height();
-    assert!(total > 1_000_000.0, "the note must be taller than a million pixels: {total}");
-    assert!(runs.iter().any(|run| run.0.contains("Heading 0")), "the top of the note: {} runs", runs.len());
+    assert!(
+        total > 1_000_000.0,
+        "the note must be taller than a million pixels: {total}"
+    );
+    assert!(
+        runs.iter().any(|run| run.0.contains("Heading 0")),
+        "the top of the note: {} runs",
+        runs.len()
+    );
 }
 
 /// How long each frame of scrolling a long highlighted note takes. A timing, not a check:
@@ -1372,7 +1624,11 @@ fn bench_scroll_frames() {
             let runs = frame(&field, &ctx);
             times.push((started.elapsed(), step));
             if step == 400 {
-                println!("  last frame paints {} runs, from {:?}", runs.len(), runs.first().map(|run| run.0.clone()));
+                println!(
+                    "  last frame paints {} runs, from {:?}",
+                    runs.len(),
+                    runs.first().map(|run| run.0.clone())
+                );
             }
         }
         let mut sorted: Vec<_> = times.iter().map(|t| t.0).collect();
@@ -1387,7 +1643,11 @@ fn bench_scroll_frames() {
             pick(0.5),
             pick(0.95),
             pick(1.0),
-            worst.iter().take(6).map(|t| (t.1, format!("{:.1?}", t.0))).collect::<Vec<_>>(),
+            worst
+                .iter()
+                .take(6)
+                .map(|t| (t.1, format!("{:.1?}", t.0)))
+                .collect::<Vec<_>>(),
         );
     }
 }
@@ -1411,7 +1671,11 @@ fn a_pass_that_does_not_know_what_is_shown_keeps_the_window_that_is_on_screen() 
     ctx.set_visible_rect(None);
     frame(&field, &ctx);
 
-    assert_eq!(field.window_lines.get(), Some(window), "the window stays where the viewport was");
+    assert_eq!(
+        field.window_lines.get(),
+        Some(window),
+        "the window stays where the viewport was"
+    );
     assert!(
         Rc::ptr_eq(&geometry, &field.geometry_cache.latest().unwrap()),
         "and nothing was laid out again in its place"
@@ -1445,7 +1709,10 @@ fn bench_scroll_frames_with_embeds() {
         sorted.sort();
         let pick = |p: f32| sorted[((sorted.len() - 1) as f32 * p) as usize];
         let mean = sorted.iter().sum::<std::time::Duration>() / sorted.len() as u32;
-        let slow = sorted.iter().filter(|time| **time > std::time::Duration::from_millis(16)).count();
+        let slow = sorted
+            .iter()
+            .filter(|time| **time > std::time::Duration::from_millis(16))
+            .count();
         println!(
             "{:>7} bytes with embeds: mean {mean:>9.2?}  p50 {:>9.2?}  p95 {:>9.2?}  max {:>9.2?}  over 16 ms: {slow}/400",
             text.len(),

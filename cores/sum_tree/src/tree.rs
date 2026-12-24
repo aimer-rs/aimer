@@ -42,7 +42,9 @@ pub struct SumTree<T: Item> {
 impl<T: Item> Clone for SumTree<T> {
     #[inline]
     fn clone(&self) -> Self {
-        Self { root: Arc::clone(&self.root) }
+        Self {
+            root: Arc::clone(&self.root),
+        }
     }
 }
 
@@ -54,13 +56,19 @@ impl<T: Item> Default for SumTree<T> {
 
 impl<T: Item> fmt::Debug for SumTree<T> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("SumTree").field("len", &self.len()).field("height", &self.root.height).finish()
+        formatter
+            .debug_struct("SumTree")
+            .field("len", &self.len())
+            .field("height", &self.root.height)
+            .finish()
     }
 }
 
 impl<T: Item> FromIterator<T> for SumTree<T> {
     fn from_iter<I: IntoIterator<Item = T>>(items: I) -> Self {
-        Self { root: build(items.into_iter().collect()) }
+        Self {
+            root: build(items.into_iter().collect()),
+        }
     }
 }
 
@@ -148,7 +156,11 @@ impl<T: Item> SumTree<T> {
     ///
     /// Panics if `range` is reversed or past the end.
     pub fn slice(&self, range: Range<usize>) -> Self {
-        assert!(range.start <= range.end && range.end <= self.len(), "{range:?} is not in 0..{}", self.len());
+        assert!(
+            range.start <= range.end && range.end <= self.len(),
+            "{range:?} is not in 0..{}",
+            self.len()
+        );
         let (_, rest) = self.split_at(range.start);
         let (middle, _) = rest.split_at(range.end - range.start);
         middle
@@ -160,7 +172,11 @@ impl<T: Item> SumTree<T> {
     ///
     /// Panics if `range` is reversed or past the end.
     pub fn replace_range(&mut self, range: Range<usize>, items: impl IntoIterator<Item = T>) {
-        assert!(range.start <= range.end && range.end <= self.len(), "{range:?} is not in 0..{}", self.len());
+        assert!(
+            range.start <= range.end && range.end <= self.len(),
+            "{range:?} is not in 0..{}",
+            self.len()
+        );
         let (head, rest) = self.split_at(range.start);
         let (_, tail) = rest.split_at(range.end - range.start);
         let mut edited = head;
@@ -245,12 +261,21 @@ impl<T: Item> SumTree<T> {
         where
             T::Summary: PartialEq + fmt::Debug,
         {
-            let mut again = Node::<T> { height: node.height, count: 0, summary: Default::default(), kind: node.kind.clone_shallow() };
+            let mut again = Node::<T> {
+                height: node.height,
+                count: 0,
+                summary: Default::default(),
+                kind: node.kind.clone_shallow(),
+            };
             again.recompute();
             assert_eq!(again.count, node.count, "count");
             assert_eq!(again.summary, node.summary, "summary");
             if let Kind::Internal(children) = &node.kind {
-                assert!(!children.is_empty() && children.len() <= crate::node::MAX, "{} children", children.len());
+                assert!(
+                    !children.is_empty() && children.len() <= crate::node::MAX,
+                    "{} children",
+                    children.len()
+                );
                 for child in children {
                     assert_eq!(child.height + 1, node.height, "a child is one level down");
                     assert!(child.count > 0, "a child is empty");

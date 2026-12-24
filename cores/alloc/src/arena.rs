@@ -117,7 +117,9 @@ impl<A: Allocator> Arena<A> {
 
 impl<A: Allocator> Clone for Arena<A> {
     fn clone(&self) -> Self {
-        Self { inner: Rc::clone(&self.inner) }
+        Self {
+            inner: Rc::clone(&self.inner),
+        }
     }
 }
 
@@ -180,7 +182,12 @@ unsafe impl<A: Allocator> Allocator for Arena<A> {
         // SAFETY: the caller keeps the contract of `grow_zeroed`, which is that of `grow`.
         let block = unsafe { self.grow(ptr, old, new)? };
         // SAFETY: the block is `new.size()` bytes long, of which the first `old.size()` are kept.
-        unsafe { block.cast::<u8>().add(old.size()).write_bytes(0, new.size() - old.size()) };
+        unsafe {
+            block
+                .cast::<u8>()
+                .add(old.size())
+                .write_bytes(0, new.size() - old.size())
+        };
         Ok(block)
     }
 

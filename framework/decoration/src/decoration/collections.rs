@@ -73,7 +73,11 @@ impl<D: Decoration> Decoration for [D] {
     }
 
     fn paint_with_background(
-        &self, canvas: &Canvas, origin: Vec2d, size: ResolvedSize, scale: f32,
+        &self,
+        canvas: &Canvas,
+        origin: Vec2d,
+        size: ResolvedSize,
+        scale: f32,
         background: Option<Color>,
     ) {
         let Some((first, rest)) = self.split_first() else {

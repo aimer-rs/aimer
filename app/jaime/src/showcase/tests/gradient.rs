@@ -1,11 +1,11 @@
 use super::*;
 
 use aimer::quiver::AimerApp;
-use aimer_cupid::draw_cmd::{COVERAGE_MASK_PIPELINE_NAME, DrawCommand};
-use aimer_cupid::material::{GradientShape, MaterialKind, MaterialRequest};
+use aimer::quiver::HeadlessOptions;
 use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer::{Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
-use aimer::quiver::HeadlessOptions;
+use aimer_cupid::draw_cmd::{COVERAGE_MASK_PIPELINE_NAME, DrawCommand};
+use aimer_cupid::material::{GradientShape, MaterialKind, MaterialRequest};
 use aimer_widget::testing::RecordedPaint;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -44,15 +44,18 @@ impl Element for CapturedElement {
 impl EventElement for CapturedElement {}
 impl Rebuildable for CapturedElement {
     fn rebuild_if_dirty(&self, ctx: &BuildContext) {
-        self.child.rebuild_if_dirty(ctx);
+        self.child
+            .rebuild_if_dirty(ctx);
     }
 }
 impl LayoutElement for CapturedElement {
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        self.child.computed_size(ctx)
+        self.child
+            .computed_size(ctx)
     }
     fn content_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        self.child.content_size(ctx)
+        self.child
+            .content_size(ctx)
     }
 }
 impl Drawable for CapturedElement {
@@ -63,9 +66,13 @@ impl Drawable for CapturedElement {
         aimer::canvas::Canvas::of(ctx).finish();
     }
     fn update(&self, ctx: &BuildContext) {
-        self.child.update(ctx);
+        self.child
+            .update(ctx);
         self.paints
-            .replace(aimer_widget::testing::record_retained_paint(self.child.as_ref(), ctx));
+            .replace(aimer_widget::testing::record_retained_paint(
+                self.child.as_ref(),
+                ctx,
+            ));
     }
 }
 
@@ -99,7 +106,11 @@ fn gradient_page_paints_each_shape_and_places_decorations_behind_over_and_throug
             .filter(|paint| paint.element == "DecorationBox")
             .flat_map(materials)
             .filter(|request| request.kind == MaterialKind::Gradient)
-            .map(|request| request.gradient.shape)
+            .map(|request| {
+                request
+                    .gradient
+                    .shape
+            })
             .collect();
         assert_eq!(
             shapes,
@@ -122,15 +133,28 @@ fn gradient_page_paints_each_shape_and_places_decorations_behind_over_and_throug
                 .count()
         };
         assert_eq!(edges("DecorationBox"), 1, "the edge behind the card");
-        assert_eq!(edges("ForegroundDecorationLayer"), 1, "the edge over the card");
+        assert_eq!(
+            edges("ForegroundDecorationLayer"),
+            1,
+            "the edge over the card"
+        );
 
         // A retained child is reached through a proxy that records an empty list
         // under the child's name; only lists with commands are paint.
         let masked: Vec<_> = paints
             .iter()
-            .filter(|paint| paint.element == "MaskedDecorationBox" && !paint.commands.is_empty())
+            .filter(|paint| {
+                paint.element == "MaskedDecorationBox"
+                    && !paint
+                        .commands
+                        .is_empty()
+            })
             .collect();
-        assert_eq!(masked.len(), 2, "a rainbow and a glass caption, scale {scale}");
+        assert_eq!(
+            masked.len(),
+            2,
+            "a rainbow and a glass caption, scale {scale}"
+        );
         for paint in &masked {
             assert!(
                 matches!(paint.commands.first(), Some(DrawCommand::DrawCustom { pipeline_name, .. })
@@ -141,11 +165,21 @@ fn gradient_page_paints_each_shape_and_places_decorations_behind_over_and_throug
         let kinds: Vec<_> = masked
             .iter()
             .flat_map(|paint| materials(paint))
-            .map(|request| (request.kind, request.gradient.stop_count))
+            .map(|request| {
+                (
+                    request.kind,
+                    request
+                        .gradient
+                        .stop_count,
+                )
+            })
             .collect();
         assert_eq!(
             kinds,
-            [(MaterialKind::Gradient, 7), (MaterialKind::BackdropFilter, 0)],
+            [
+                (MaterialKind::Gradient, 7),
+                (MaterialKind::BackdropFilter, 0)
+            ],
             "a seven-stop rainbow, then a backdrop filter"
         );
     }
@@ -178,9 +212,17 @@ fn dragging_a_retained_slider_keeps_following_the_pointer() {
             .filter(|paint| paint.element == "DecorationBox")
             .flat_map(materials)
             .find(|request| {
-                request.kind == MaterialKind::Gradient && request.gradient.shape == GradientShape::Linear
+                request.kind == MaterialKind::Gradient
+                    && request
+                        .gradient
+                        .shape
+                        == GradientShape::Linear
             })
-            .map(|request| request.gradient.geometry)
+            .map(|request| {
+                request
+                    .gradient
+                    .geometry
+            })
             .expect("the linear card paints a gradient")
     };
 
@@ -190,13 +232,21 @@ fn dragging_a_retained_slider_keeps_following_the_pointer() {
         .into_iter()
         .filter_map(|operation| match operation {
             RenderOp::Draw(item) if item.bounds.width == 20.0 && item.bounds.height == 20.0 => {
-                Some((item.bounds.y, item.bounds.x, item.bounds.width, item.bounds.height))
+                Some((
+                    item.bounds.y,
+                    item.bounds.x,
+                    item.bounds.width,
+                    item.bounds.height,
+                ))
             }
             _ => None,
         })
         .reduce(|a, b| if (b.0, b.1) < (a.0, a.1) { b } else { a })
         .expect("a slider thumb is on screen");
-    let (start_x, y) = (f64::from(thumb.1 + thumb.2 / 2.0), f64::from(thumb.0 + thumb.3 / 2.0));
+    let (start_x, y) = (
+        f64::from(thumb.1 + thumb.2 / 2.0),
+        f64::from(thumb.0 + thumb.3 / 2.0),
+    );
 
     let device = DeviceId::dummy();
     let mut seen = vec![linear_geometry()];

@@ -4,8 +4,8 @@ use std::rc::Rc;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, CompositorAnimationDecision, CompositorAnimationFrame, CompositorTransform,
-    Drawable, Element, LayoutElement, VisitorElement,
+    AnyElement, CompositorAnimationDecision, CompositorAnimationFrame, CompositorTransform, Drawable, Element,
+    LayoutElement, VisitorElement,
 };
 
 use crate::ModalAnimation;
@@ -174,10 +174,7 @@ fn animation_frame(
     let valid = progress.is_finite()
         && opacity.is_finite()
         && (!scale_content
-            || (size.width.is_finite()
-                && size.height.is_finite()
-                && size.width >= 0.0
-                && size.height >= 0.0));
+            || (size.width.is_finite() && size.height.is_finite() && size.width >= 0.0 && size.height >= 0.0));
     CompositorAnimationFrame::new(progress, transform, Some(opacity), None, active, valid)
 }
 
@@ -188,9 +185,7 @@ mod tests {
 
     use aimer_attribute::size::ResolvedSize;
     use aimer_cupid::utilities::Mat3;
-    use aimer_widget::{
-        CompositorTransform, Drawable, Element, EventElement, LayoutElement, VisitorElement,
-    };
+    use aimer_widget::{CompositorTransform, Drawable, Element, EventElement, LayoutElement, VisitorElement};
 
     use super::animation_frame;
     use crate::ModalAnimation;
@@ -227,7 +222,10 @@ mod tests {
 
     #[test]
     fn a_sliding_content_rises_from_below_by_its_own_height_and_settles_in_place() {
-        let size = ResolvedSize { width: 200.0, height: 80.0 };
+        let size = ResolvedSize {
+            width: 200.0,
+            height: 80.0,
+        };
         let animation = ModalAnimation::new().content_slide_from(1.0);
 
         let start = animation_frame(0.0, true, &animation, true, size);
@@ -242,7 +240,10 @@ mod tests {
 
     #[test]
     fn a_sliding_content_does_not_scale_and_its_barrier_does_not_slide() {
-        let size = ResolvedSize { width: 200.0, height: 80.0 };
+        let size = ResolvedSize {
+            width: 200.0,
+            height: 80.0,
+        };
         let animation = ModalAnimation::new().content_slide_from(1.0).content_scale_from(0.5);
 
         let barrier = animation_frame(0.0, true, &animation, false, size);

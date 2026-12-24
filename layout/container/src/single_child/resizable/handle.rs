@@ -124,12 +124,7 @@ impl ResizeHandle {
     ///     Some(ResizeHandle::Right)
     /// );
     /// ```
-    pub fn hit_in(
-        bounds: Bounds,
-        point: Vec2d,
-        thickness: f32,
-        direction: Direction,
-    ) -> Option<Self> {
+    pub fn hit_in(bounds: Bounds, point: Vec2d, thickness: f32, direction: Direction) -> Option<Self> {
         Self::hit_band(bounds, point, ResizeBand::inside(thickness), direction)
     }
 
@@ -168,17 +163,11 @@ impl ResizeHandle {
     ///     Some(ResizeHandle::BottomRight)
     /// );
     /// ```
-    pub fn hit_band(
-        bounds: Bounds,
-        point: Vec2d,
-        band: ResizeBand,
-        direction: Direction,
-    ) -> Option<Self> {
+    pub fn hit_band(bounds: Bounds, point: Vec2d, band: ResizeBand, direction: Direction) -> Option<Self> {
         // The outer reach makes a point beyond one border but level with the
         // middle of the widget a legitimate hit, so the grown rectangle — not the
         // widget's own — is what rules a far-away point out.
-        if band.is_empty() || direction.is_empty() || !band.grow(bounds).is_inside(point.x, point.y)
-        {
+        if band.is_empty() || direction.is_empty() || !band.grow(bounds).is_inside(point.x, point.y) {
             return None;
         }
 
@@ -492,10 +481,7 @@ mod tests {
 
     #[test]
     fn a_thickness_of_zero_disables_every_handle() {
-        assert_eq!(
-            ResizeHandle::hit(BOUNDS, Vec2d { x: 10.0, y: 20.0 }, 0.0),
-            None
-        );
+        assert_eq!(ResizeHandle::hit(BOUNDS, Vec2d { x: 10.0, y: 20.0 }, 0.0), None);
     }
 
     // A widget dragged down to a sliver has overlapping bands: the far edge must

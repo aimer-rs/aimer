@@ -1,13 +1,11 @@
-use aimer_widget::CreatedAt;
 use aimer_attribute::size::ResolvedSize;
 use aimer_attribute::{BoxConstraint, Size};
 use aimer_macro::{EventElement, Rebuildable};
+use aimer_widget::CreatedAt;
 use aimer_widget::base::BuildContext;
+use aimer_widget::{AnyElement, AnyWidget, Drawable, Element, LayoutElement, RequiredChild, VisitorElement, Widget};
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::Hash;
-use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, LayoutElement, RequiredChild, VisitorElement, Widget,
-};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum RatioOption {
@@ -177,10 +175,7 @@ fn resolve_ratio_size_with_option(
         width = height * ratio;
     }
 
-    (
-        width.min(constraints.max_width),
-        height.min(constraints.max_height),
-    )
+    (width.min(constraints.max_width), height.min(constraints.max_height))
 }
 
 #[derive(EventElement, Rebuildable)]
@@ -203,11 +198,7 @@ impl Drawable for RawAspectRatio {
             && size.height <= 1_000_000.0
     }
 
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        _child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, _child: &dyn Element) -> Option<BuildContext<'a>> {
         let size = self.computed_size(ctx);
         let mut child_ctx = ctx.clone();
         child_ctx.parent_size = size;
@@ -255,11 +246,7 @@ impl LayoutElement for RawAspectRatio {
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        let (width, height) = resolve_ratio_size_with_option(
-            ctx.box_constraint,
-            self.aspect_ratio,
-            self.ratio_option,
-        );
+        let (width, height) = resolve_ratio_size_with_option(ctx.box_constraint, self.aspect_ratio, self.ratio_option);
         ResolvedSize { width, height }
     }
 
@@ -334,4 +321,3 @@ mod tests {
         );
     }
 }
-

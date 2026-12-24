@@ -7,10 +7,7 @@ use crate::backend::{BindingType, BufferBindingType};
 
 /// The Vulkan descriptor family a bind-group entry must be created as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(
-    not(any(target_os = "linux", target_os = "android")),
-    allow(dead_code)
-)]
+#[cfg_attr(not(any(target_os = "linux", target_os = "android")), allow(dead_code))]
 pub(crate) enum DescriptorKind {
     UniformBuffer,
     UniformBufferDynamic,
@@ -28,10 +25,7 @@ pub(crate) enum DescriptorKind {
 /// for a plain one, so every draw would read the uniform at offset zero; the
 /// material pipeline, which selects a request's uniform by offset, then drew
 /// each of its commands with the first command's data.
-#[cfg_attr(
-    not(any(target_os = "linux", target_os = "android")),
-    allow(dead_code)
-)]
+#[cfg_attr(not(any(target_os = "linux", target_os = "android")), allow(dead_code))]
 pub(crate) fn descriptor_kind(ty: &BindingType) -> DescriptorKind {
     match ty {
         BindingType::Buffer {
@@ -90,14 +84,8 @@ mod tests {
     #[test]
     fn storage_buffers_follow_the_same_rule() {
         for ty in [BufferBindingType::Storage, BufferBindingType::ReadOnlyStorage] {
-            assert_eq!(
-                descriptor_kind(&buffer(ty, false)),
-                DescriptorKind::StorageBuffer
-            );
-            assert_eq!(
-                descriptor_kind(&buffer(ty, true)),
-                DescriptorKind::StorageBufferDynamic
-            );
+            assert_eq!(descriptor_kind(&buffer(ty, false)), DescriptorKind::StorageBuffer);
+            assert_eq!(descriptor_kind(&buffer(ty, true)), DescriptorKind::StorageBufferDynamic);
         }
     }
 

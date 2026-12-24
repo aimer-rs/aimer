@@ -226,7 +226,10 @@ mod tests {
         assert_eq!(limits(BoxConstraint::new().width(300)), (300.0, 300.0));
         assert_eq!(limits(BoxConstraint::new().width(300.5)), (300.5, 300.5));
         assert_eq!(limits(BoxConstraint::new().width(Dimension::Px(40.0))), (40.0, 40.0));
-        assert_eq!(limits(BoxConstraint::new().width(9).width(Dimension::Auto)), (0.0, f32::MAX));
+        assert_eq!(
+            limits(BoxConstraint::new().width(9).width(Dimension::Auto)),
+            (0.0, f32::MAX)
+        );
     }
 
     #[test]

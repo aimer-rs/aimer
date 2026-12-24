@@ -1,7 +1,6 @@
 use aimer_picker::{
-    CalendarError, CancelReason, Date, DateBounds, DatePicker, DatePickerError, DateRangePolicy,
-    DateSelection, FocusRestorer, FocusTarget, OverlayAnchor, OverlayConsumer, OverlayRequest,
-    PickerOutcome, PickerSession,
+    CalendarError, CancelReason, Date, DateBounds, DatePicker, DatePickerError, DateRangePolicy, DateSelection,
+    FocusRestorer, FocusTarget, OverlayAnchor, OverlayConsumer, OverlayRequest, PickerOutcome, PickerSession,
 };
 
 #[derive(Default)]
@@ -67,9 +66,7 @@ fn session_opens_through_the_host_and_confirm_restores_focus() {
     let focus_target = FocusTarget::new(99);
     let mut session = PickerSession::new(11_u8);
     let mut host = RecordingHost::default();
-    let mut overlay = session
-        .open_with_overlay(&mut host, request, focus_target)
-        .unwrap();
+    let mut overlay = session.open_with_overlay(&mut host, request, focus_target).unwrap();
     let mut focus = RecordingFocus::default();
 
     session.set_draft(22).unwrap();
@@ -114,21 +111,14 @@ fn date_picker_overlay_cancel_rolls_back_calendar_draft_and_restores_focus() {
     let focus_target = FocusTarget::new(100);
     let mut picker = DatePicker::try_new(Some(initial), bounds).unwrap();
     let mut host = RecordingHost::default();
-    let mut overlay = picker
-        .open_with_overlay(&mut host, request, focus_target)
-        .unwrap();
+    let mut overlay = picker.open_with_overlay(&mut host, request, focus_target).unwrap();
     let mut focus = RecordingFocus::default();
 
     picker.select(maximum).unwrap();
     assert_eq!(picker.draft(), DateSelection::Single(Some(maximum)));
     assert_eq!(
         picker
-            .cancel_with_overlay(
-                &mut overlay,
-                CancelReason::OutsideClick,
-                &mut host,
-                &mut focus,
-            )
+            .cancel_with_overlay(&mut overlay, CancelReason::OutsideClick, &mut host, &mut focus,)
             .unwrap(),
         PickerOutcome::Cancelled {
             reason: CancelReason::OutsideClick,
@@ -175,9 +165,7 @@ fn date_picker_overlay_confirm_commits_the_calendar_draft_and_closes() {
     let focus_target = FocusTarget::new(100);
     let mut picker = DatePicker::try_new(Some(initial), bounds).unwrap();
     let mut host = RecordingHost::default();
-    let mut overlay = picker
-        .open_with_overlay(&mut host, request, focus_target)
-        .unwrap();
+    let mut overlay = picker.open_with_overlay(&mut host, request, focus_target).unwrap();
     let mut focus = RecordingFocus::default();
 
     picker.select(maximum).unwrap();
@@ -203,8 +191,7 @@ fn date_picker_overlay_does_not_close_on_an_incomplete_range_confirmation() {
         end: None,
     };
     let request = OverlayRequest::new(OverlayAnchor::new(8), true);
-    let mut picker =
-        DatePicker::try_range(selection, bounds, DateRangePolicy::inclusive()).unwrap();
+    let mut picker = DatePicker::try_range(selection, bounds, DateRangePolicy::inclusive()).unwrap();
     let mut host = RecordingHost::default();
     let mut overlay = picker
         .open_with_overlay(&mut host, request, FocusTarget::new(100))
@@ -265,9 +252,7 @@ fn date_picker_exposes_disabled_dates_through_its_calendar_policy() {
     picker.open();
     assert_eq!(
         picker.select(disabled),
-        Err(DatePickerError::Calendar(CalendarError::DisabledDate(
-            disabled
-        )))
+        Err(DatePickerError::Calendar(CalendarError::DisabledDate(disabled)))
     );
     assert_eq!(picker.draft(), DateSelection::Single(Some(initial)));
 }

@@ -16,7 +16,10 @@ fn shaders() -> Vec<(String, String)> {
     for e in std::fs::read_dir(shader_dir()).unwrap() {
         let p = e.unwrap().path();
         if p.extension().is_some_and(|x| x == "aimer") {
-            out.push((p.file_stem().unwrap().to_string_lossy().to_string(), std::fs::read_to_string(&p).unwrap()));
+            out.push((
+                p.file_stem().unwrap().to_string_lossy().to_string(),
+                std::fs::read_to_string(&p).unwrap(),
+            ));
         }
     }
     out.sort();
@@ -24,14 +27,17 @@ fn shaders() -> Vec<(String, String)> {
 }
 
 fn loader() -> FsLoader {
-    FsLoader { root: shader_dir().join("lib") }
+    FsLoader {
+        root: shader_dir().join("lib"),
+    }
 }
 
 #[test]
 fn wgsl_validates_with_naga() {
     for (name, src) in shaders() {
         let wgsl = aimer_transpiler::compile_wgsl(&src, &name, &loader()).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let module = naga::front::wgsl::parse_str(&wgsl).unwrap_or_else(|e| panic!("{name}: naga parse failed:\n{}\n---\n{wgsl}", e.emit_to_string(&wgsl)));
+        let module = naga::front::wgsl::parse_str(&wgsl)
+            .unwrap_or_else(|e| panic!("{name}: naga parse failed:\n{}\n---\n{wgsl}", e.emit_to_string(&wgsl)));
         naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
             .validate(&module)
             .unwrap_or_else(|e| panic!("{name}: naga validation failed: {e:?}\n---\n{wgsl}"));
@@ -40,7 +46,11 @@ fn wgsl_validates_with_naga() {
 
 #[test]
 fn glsl_compiles_and_links() {
-    if !Command::new("glslangValidator").arg("--version").output().is_ok_and(|o| o.status.success()) {
+    if !Command::new("glslangValidator")
+        .arg("--version")
+        .output()
+        .is_ok_and(|o| o.status.success())
+    {
         eprintln!("skipping GLSL checks: glslangValidator is not installed");
         return;
     }
@@ -49,8 +59,12 @@ fn glsl_compiles_and_links() {
     let mut failures = Vec::new();
     for (name, src) in shaders() {
         for es in [false, true] {
-            let out = if es { aimer_transpiler::compile_glsl_es(&src, &name, &loader()) } else { aimer_transpiler::compile_glsl(&src, &name, &loader()) }
-                .unwrap_or_else(|e| panic!("{name}: {e}"));
+            let out = if es {
+                aimer_transpiler::compile_glsl_es(&src, &name, &loader())
+            } else {
+                aimer_transpiler::compile_glsl(&src, &name, &loader())
+            }
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
             let label = format!("{name} ({})", if es { "es" } else { "desktop" });
             let mut files = Vec::new();
             for (ext, text) in [("vert", &out.vertex), ("frag", &out.fragment)] {
@@ -63,11 +77,19 @@ fn glsl_compiles_and_links() {
             for f in &files {
                 let r = Command::new("glslangValidator").arg(f).output().unwrap();
                 if !r.status.success() {
-                    failures.push(format!("{label}: {}\n{}", f.display(), String::from_utf8_lossy(&r.stdout)));
+                    failures.push(format!(
+                        "{label}: {}\n{}",
+                        f.display(),
+                        String::from_utf8_lossy(&r.stdout)
+                    ));
                 }
             }
             if files.len() > 1 {
-                let r = Command::new("glslangValidator").arg("-l").args(&files).output().unwrap();
+                let r = Command::new("glslangValidator")
+                    .arg("-l")
+                    .args(&files)
+                    .output()
+                    .unwrap();
                 if !r.status.success() {
                     failures.push(format!("{label}: link failed\n{}", String::from_utf8_lossy(&r.stdout)));
                 }
@@ -83,7 +105,11 @@ fn layout_json_lists_every_vertex_attribute() {
     for (name, src) in shaders() {
         let p = aimer_transpiler::load_program(&src, &name, &loader()).unwrap_or_else(|e| panic!("{name}: {e}"));
         let json = aimer_transpiler::layout::json(&p).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let expected: usize = aimer_transpiler::layout::vertex_layout(&p).unwrap().iter().map(|b| b.attributes.len()).sum();
+        let expected: usize = aimer_transpiler::layout::vertex_layout(&p)
+            .unwrap()
+            .iter()
+            .map(|b| b.attributes.len())
+            .sum();
         assert_eq!(json.matches("\"field\":").count(), expected, "{name}:\n{json}");
     }
 }

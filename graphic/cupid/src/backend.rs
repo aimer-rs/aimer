@@ -14,7 +14,6 @@
 
 pub use aimer_cupid_gpu::*;
 
-
 // WGPU is an opt-in compatibility backend.
 #[cfg(feature = "wgpu")]
 pub use aimer_wgpu as wgpu;

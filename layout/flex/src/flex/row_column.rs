@@ -1,8 +1,8 @@
 use aimer_style::LayoutSpacing;
 use aimer_widget::base::BuildContext;
+use aimer_widget::{AnyElement, AnyWidget, Element, RequiredChild, Widget};
 use aimer_widget::{ContentHash, ContentHasher, CreatedAt};
 use std::hash::Hash;
-use aimer_widget::{AnyElement, AnyWidget, Element, RequiredChild, Widget};
 
 use crate::flex::children_source::EagerChildren;
 use crate::flex::flex_list::FlexList;
@@ -139,10 +139,7 @@ impl Column {
     /// [`Widget::boxed`]. Use it when different branches need to return one
     /// [`AnyWidget`] type.
     #[inline]
-    pub fn box_children<W: Widget + 'static>(
-        self,
-        children: impl IntoIterator<Item = W>,
-    ) -> AnyWidget {
+    pub fn box_children<W: Widget + 'static>(self, children: impl IntoIterator<Item = W>) -> AnyWidget {
         Column {
             created_at: self.created_at,
             vertical_alignment: self.vertical_alignment,
@@ -223,12 +220,7 @@ impl<W: Widget + 'static> Widget for Column<W> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        let children = EagerChildren::new(
-            self.children
-                .into_iter()
-                .map(|c| c.to_element(ctx))
-                .collect(),
-        );
+        let children = EagerChildren::new(self.children.into_iter().map(|c| c.to_element(ctx)).collect());
         RawFlex {
             direction: FlexDirection::Column,
             vertical_alignment: self.vertical_alignment,
@@ -398,10 +390,7 @@ impl Row {
     /// This is equivalent to [`Row::children`] followed by [`Widget::boxed`].
     /// Use it when different branches need to return one [`AnyWidget`] type.
     #[inline]
-    pub fn box_children<W: Widget + 'static>(
-        self,
-        children: impl IntoIterator<Item = W>,
-    ) -> AnyWidget {
+    pub fn box_children<W: Widget + 'static>(self, children: impl IntoIterator<Item = W>) -> AnyWidget {
         Row {
             created_at: self.created_at,
             vertical_alignment: self.vertical_alignment,
@@ -457,12 +446,7 @@ impl<W: Widget + 'static> Widget for Row<W> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        let children = EagerChildren::new(
-            self.children
-                .into_iter()
-                .map(|c| c.to_element(ctx))
-                .collect(),
-        );
+        let children = EagerChildren::new(self.children.into_iter().map(|c| c.to_element(ctx)).collect());
         RawFlex {
             direction: FlexDirection::Row,
             vertical_alignment: self.vertical_alignment,
@@ -522,7 +506,6 @@ mod tests {
         assert!(row.overflow == OverflowBehavior::Visible);
     }
 
-
     #[cfg(debug_assertions)]
     #[tokio::test]
     async fn a_row_says_how_it_lays_its_children_out() {
@@ -558,7 +541,11 @@ mod tests {
     fn source(element: &aimer_widget::AnyElement) -> Option<String> {
         let mut properties = aimer_widget::InspectProperties::default();
         element.inspect(&mut properties);
-        properties.entries().iter().find(|(name, _)| name == "source").map(|(_, place)| place.clone())
+        properties
+            .entries()
+            .iter()
+            .find(|(name, _)| name == "source")
+            .map(|(_, place)| place.clone())
     }
 
     #[cfg(debug_assertions)]
@@ -570,7 +557,9 @@ mod tests {
         let place = |line: u32| Some(format!("{}:{line}", file!()));
 
         let (row, line) = (Row::new(), line!());
-        let row = row.gaps(LayoutSpacing::all(4)).children(vec![ErrorWidget::new("one").boxed()]);
+        let row = row
+            .gaps(LayoutSpacing::all(4))
+            .children(vec![ErrorWidget::new("one").boxed()]);
         assert_eq!(source(&row.to_element(&ctx)), place(line));
 
         let (column, line) = (Column::new(), line!());
@@ -582,6 +571,9 @@ mod tests {
         assert_eq!(source(&flex.to_element(&ctx)), place(line));
 
         let (row, line) = (Row::default(), line!());
-        assert_eq!(source(&row.children(Vec::<aimer_widget::AnyWidget>::new()).to_element(&ctx)), place(line));
+        assert_eq!(
+            source(&row.children(Vec::<aimer_widget::AnyWidget>::new()).to_element(&ctx)),
+            place(line)
+        );
     }
 }

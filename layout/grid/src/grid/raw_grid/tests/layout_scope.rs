@@ -2,9 +2,7 @@
 //! out again and leaves a sibling grid's layout alone.
 
 use aimer_container::SizedBox;
-use aimer_widget::{
-    State, StateUpdater, StateView, StatefulElement, Widget, rebuild_layout_root,
-};
+use aimer_widget::{State, StateUpdater, StateView, StatefulElement, Widget, rebuild_layout_root};
 
 use super::*;
 

@@ -34,9 +34,7 @@ fn main() {
             continue;
         };
         let relative_path = relative_path.replace('\\', "/");
-        generated.push_str(&format!(
-            "    ({relative_path:?}, include_str!({source_path:?})),\n"
-        ));
+        generated.push_str(&format!("    ({relative_path:?}, include_str!({source_path:?})),\n"));
         if let Some(parent) = source_file.parent() {
             source_directories.insert(parent.to_owned());
         }
@@ -46,10 +44,7 @@ fn main() {
     let output = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("embedded_sources.rs");
     fs::write(output, generated).unwrap();
 
-    println!(
-        "cargo:rerun-if-changed={}",
-        workspace_root.join("Cargo.toml").display()
-    );
+    println!("cargo:rerun-if-changed={}", workspace_root.join("Cargo.toml").display());
     for directory in source_directories {
         // Cargo scans a watched directory recursively. The root holds `target`
         // and `.git`, so watching it made every build walk all of `target` and
@@ -77,9 +72,7 @@ fn app_reads_sources() -> bool {
 fn workspace_root(manifest_dir: &Path) -> Option<PathBuf> {
     manifest_dir.ancestors().find_map(|directory| {
         let manifest = fs::read_to_string(directory.join("Cargo.toml")).ok()?;
-        manifest
-            .contains("[workspace]")
-            .then(|| directory.to_owned())
+        manifest.contains("[workspace]").then(|| directory.to_owned())
     })
 }
 
@@ -103,15 +96,7 @@ fn is_ignored_directory(path: &Path) -> bool {
     path.file_name().is_some_and(|name| {
         matches!(
             name.to_str(),
-            Some(
-                ".git"
-                    | ".junie"
-                    | "node_modules"
-                    | "target"
-                    | ".github"
-                    | ".codegraph"
-                    | "Cargo.lock"
-            )
+            Some(".git" | ".junie" | "node_modules" | "target" | ".github" | ".codegraph" | "Cargo.lock")
         )
     })
 }

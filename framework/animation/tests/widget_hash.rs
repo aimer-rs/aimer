@@ -6,9 +6,8 @@ use std::time::Duration;
 
 use aimer_animation::layout::AnimatedLayout;
 use aimer_animation::{
-    Animated, AnimatedPaint, AnimatedSwitcher, AnimationController, AnimationEffect, FadeTransition,
-    MorphStyle, MorphTransition, RotationTransition, ScaleTransition, SharedElement, SlideTransition,
-    curves,
+    Animated, AnimatedPaint, AnimatedSwitcher, AnimationController, AnimationEffect, FadeTransition, MorphStyle,
+    MorphTransition, RotationTransition, ScaleTransition, SharedElement, SlideTransition, curves,
 };
 use aimer_widget::base::BuildContext;
 use aimer_widget::testing::assert_hashes_distinct;
@@ -40,7 +39,10 @@ fn transitions_hash_their_controller_by_identity_and_their_child() {
     let c = controller();
     let fade = |c: &AnimationController, child: ErrorWidget| hash_of(FadeTransition::new(c.clone(), child));
     assert_eq!(fade(&c, leaf()), fade(&c, leaf()));
-    assert_hashes_distinct(fade(&c, leaf()), &[fade(&controller(), leaf()), fade(&c, ErrorWidget::new("y"))]);
+    assert_hashes_distinct(
+        fade(&c, leaf()),
+        &[fade(&controller(), leaf()), fade(&c, ErrorWidget::new("y"))],
+    );
 
     let scale = |c: &AnimationController| hash_of(ScaleTransition::new(c.clone(), leaf()));
     assert_eq!(scale(&c), scale(&c));
@@ -71,7 +73,8 @@ fn rotation_transition_hashes_its_turn_range() {
 fn animated_hashes_controller_effect_and_child() {
     let c = controller();
     let effect = AnimationEffect::Opacity { from: 0.0, to: 1.0 };
-    let animated = |c: &AnimationController, effect, child: ErrorWidget| hash_of(Animated::new(c.clone(), effect, child));
+    let animated =
+        |c: &AnimationController, effect, child: ErrorWidget| hash_of(Animated::new(c.clone(), effect, child));
     assert_eq!(animated(&c, effect, leaf()), animated(&c, effect, leaf()));
     assert_hashes_distinct(
         animated(&c, effect, leaf()),
@@ -82,7 +85,16 @@ fn animated_hashes_controller_effect_and_child() {
             animated(&c, AnimationEffect::SlideX { from: 0.0, to: 1.0 }, leaf()),
             animated(&c, AnimationEffect::SlideY { from: 0.0, to: 1.0 }, leaf()),
             animated(&c, AnimationEffect::Rotate { from: 0.0, to: 1.0 }, leaf()),
-            animated(&c, AnimationEffect::Translate { from_x: 0.0, from_y: 0.0, to_x: 1.0, to_y: 1.0 }, leaf()),
+            animated(
+                &c,
+                AnimationEffect::Translate {
+                    from_x: 0.0,
+                    from_y: 0.0,
+                    to_x: 1.0,
+                    to_y: 1.0,
+                },
+                leaf(),
+            ),
             animated(&c, effect, ErrorWidget::new("y")),
         ],
     );
@@ -108,7 +120,10 @@ fn animated_layout_hashes_its_configuration_and_child() {
 #[test]
 fn animated_paint_hashes_its_stock_effects_and_not_its_closures() {
     let c = controller();
-    assert_eq!(hash_of(AnimatedPaint::new(c.clone(), leaf())), hash_of(AnimatedPaint::new(c.clone(), leaf())));
+    assert_eq!(
+        hash_of(AnimatedPaint::new(c.clone(), leaf())),
+        hash_of(AnimatedPaint::new(c.clone(), leaf()))
+    );
     assert_hashes_distinct(
         hash_of(AnimatedPaint::new(c.clone(), leaf())),
         &[
@@ -118,7 +133,10 @@ fn animated_paint_hashes_its_stock_effects_and_not_its_closures() {
         ],
     );
     // A closure made at build time can never equal the one before it.
-    assert_eq!(hash_of(AnimatedPaint::new(c, leaf()).effect(|_| aimer_animation::PaintPresentation::IDENTITY_OPAQUE)), None);
+    assert_eq!(
+        hash_of(AnimatedPaint::new(c, leaf()).effect(|_| aimer_animation::PaintPresentation::IDENTITY_OPAQUE)),
+        None
+    );
 }
 
 #[test]
@@ -127,7 +145,11 @@ fn shared_element_hashes_its_tag_and_child() {
     assert_eq!(shared("a"), shared("a"));
     assert_hashes_distinct(
         shared("a"),
-        &[shared("b"), hash_of(SharedElement::new().child(leaf())), hash_of(SharedElement::new().tag("a").child(ErrorWidget::new("y")))],
+        &[
+            shared("b"),
+            hash_of(SharedElement::new().child(leaf())),
+            hash_of(SharedElement::new().tag("a").child(ErrorWidget::new("y"))),
+        ],
     );
 }
 
@@ -139,8 +161,16 @@ fn morph_transition_hashes_every_setting_and_its_child() {
         hash_of(morph()),
         &[
             hash_of(MorphTransition::new(Duration::from_millis(200), curves::LINEAR, leaf())),
-            hash_of(MorphTransition::new(Duration::from_millis(100), curves::EASE_IN, leaf())),
-            hash_of(MorphTransition::new(Duration::from_millis(100), curves::LINEAR, ErrorWidget::new("y"))),
+            hash_of(MorphTransition::new(
+                Duration::from_millis(100),
+                curves::EASE_IN,
+                leaf(),
+            )),
+            hash_of(MorphTransition::new(
+                Duration::from_millis(100),
+                curves::LINEAR,
+                ErrorWidget::new("y"),
+            )),
             hash_of(morph().style(MorphStyle::Wipe)),
             hash_of(morph().direction(0.0, 1.0)),
             hash_of(morph().softness(0.9)),
@@ -152,7 +182,14 @@ fn morph_transition_hashes_every_setting_and_its_child() {
             hash_of(morph().key("k")),
         ],
     );
-    assert_eq!(hash_of(MorphTransition::new(Duration::from_millis(100), curves::LINEAR, Unhashable)), None);
+    assert_eq!(
+        hash_of(MorphTransition::new(
+            Duration::from_millis(100),
+            curves::LINEAR,
+            Unhashable
+        )),
+        None
+    );
 }
 
 #[test]
@@ -162,9 +199,21 @@ fn animated_switcher_hashes_every_setting_and_its_child() {
     assert_hashes_distinct(
         hash_of(switcher()),
         &[
-            hash_of(AnimatedSwitcher::new(Duration::from_millis(200), curves::LINEAR, leaf())),
-            hash_of(AnimatedSwitcher::new(Duration::from_millis(100), curves::EASE_IN, leaf())),
-            hash_of(AnimatedSwitcher::new(Duration::from_millis(100), curves::LINEAR, ErrorWidget::new("y"))),
+            hash_of(AnimatedSwitcher::new(
+                Duration::from_millis(200),
+                curves::LINEAR,
+                leaf(),
+            )),
+            hash_of(AnimatedSwitcher::new(
+                Duration::from_millis(100),
+                curves::EASE_IN,
+                leaf(),
+            )),
+            hash_of(AnimatedSwitcher::new(
+                Duration::from_millis(100),
+                curves::LINEAR,
+                ErrorWidget::new("y"),
+            )),
             hash_of(switcher().with_switch_out_curve(curves::EASE_OUT)),
             hash_of(switcher().child_key("c")),
             hash_of(switcher().key("k")),

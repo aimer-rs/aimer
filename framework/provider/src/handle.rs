@@ -54,10 +54,7 @@ impl<T: 'static> Shared<T> {
         let shared = Rc::downgrade(self);
         Observation(Some(Box::new(move || {
             if let Some(shared) = shared.upgrade() {
-                shared
-                    .observers
-                    .borrow_mut()
-                    .retain(|(observer, _)| *observer != id);
+                shared.observers.borrow_mut().retain(|(observer, _)| *observer != id);
             }
         })))
     }
@@ -185,7 +182,10 @@ impl<T: 'static> ProviderStore<T> {
         let (slot, generation) = StateStorage::insert(shared.clone());
         Self {
             slot,
-            handle: ProviderHandle { slot: generation, _ui_thread_only: PhantomData },
+            handle: ProviderHandle {
+                slot: generation,
+                _ui_thread_only: PhantomData,
+            },
             shared,
         }
     }
@@ -327,9 +327,7 @@ impl<T: 'static> ProviderHandle<T> {
     /// Returns the nearest handle for `T`, or `None` when no matching provider
     /// is in scope.
     pub fn try_of(context: &BuildContext) -> Option<Self> {
-        context
-            .get_state::<Provided<T>>()
-            .map(|provided| provided.0.handle())
+        context.get_state::<Provided<T>>().map(|provided| provided.0.handle())
     }
 
     /// Returns the nearest handle for `T`.

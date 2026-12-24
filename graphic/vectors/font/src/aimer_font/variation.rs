@@ -120,10 +120,7 @@ struct PointDelta {
 impl<'a> SfntFace<'a> {
     /// Returns the cached variation metadata, if this face carries `fvar`.
     pub(crate) fn variation_info(&self) -> Result<Option<&VariationInfo>, SfntError> {
-        match self
-            .variation_cache
-            .get_or_init(|| parse_variation_info(self))
-        {
+        match self.variation_cache.get_or_init(|| parse_variation_info(self)) {
             Ok(Some(info)) => Ok(Some(info)),
             Ok(None) => Ok(None),
             Err(error) => Err(*error),
@@ -148,21 +145,13 @@ impl<'a> SfntFace<'a> {
     }
 
     /// Returns the `HVAR` advance-width delta for one requested weight.
-    pub(crate) fn horizontal_advance_delta(
-        &self,
-        glyph_id: u16,
-        weight: u16,
-    ) -> Result<i32, SfntError> {
+    pub(crate) fn horizontal_advance_delta(&self, glyph_id: u16, weight: u16) -> Result<i32, SfntError> {
         Ok(self.horizontal_metric_deltas(glyph_id, weight)?[0])
     }
 
     /// Returns HVAR deltas for advance width, left side bearing, and right
     /// side bearing, respectively.
-    pub(crate) fn horizontal_metric_deltas(
-        &self,
-        glyph_id: u16,
-        weight: u16,
-    ) -> Result<[i32; 3], SfntError> {
+    pub(crate) fn horizontal_metric_deltas(&self, glyph_id: u16, weight: u16) -> Result<[i32; 3], SfntError> {
         let Some(info) = self.variation_info()? else {
             return Ok([0; 3]);
         };
@@ -190,11 +179,7 @@ impl<'a> SfntFace<'a> {
 
     /// Returns the VVAR deltas for advance height, top side bearing, and
     /// vertical origin, respectively.
-    pub(crate) fn vertical_metric_deltas(
-        &self,
-        glyph_id: u16,
-        weight: u16,
-    ) -> Result<[i32; 3], SfntError> {
+    pub(crate) fn vertical_metric_deltas(&self, glyph_id: u16, weight: u16) -> Result<[i32; 3], SfntError> {
         let Some(info) = self.variation_info()? else {
             return Ok([0; 3]);
         };
@@ -251,10 +236,7 @@ impl<'a> SfntFace<'a> {
     }
 
     /// Returns the selected weight instance as normalized coordinates.
-    pub(crate) fn coordinates_for_weight_instance(
-        &self,
-        weight: u16,
-    ) -> ([f32; FVAR_MAX_AXES as usize], usize) {
+    pub(crate) fn coordinates_for_weight_instance(&self, weight: u16) -> ([f32; FVAR_MAX_AXES as usize], usize) {
         self.variation_info()
             .ok()
             .flatten()
@@ -330,16 +312,14 @@ fn parse_variation_info(face: &SfntFace<'_>) -> Result<Option<VariationInfo>, Sf
 
 impl MetricVariationTable {
     fn deltas(&self, glyph_id: u16, coordinates: &[f32]) -> Result<[i32; 3], SfntError> {
-        let index = |map: Option<&DeltaSetIndexMap>| {
-            map.map_or(DeltaSetIndex::direct(glyph_id), |map| map.get(glyph_id))
-        };
+        let index =
+            |map: Option<&DeltaSetIndexMap>| map.map_or(DeltaSetIndex::direct(glyph_id), |map| map.get(glyph_id));
         Ok([
             self.store
                 .compute_delta(index(self.advance_map.as_ref()), coordinates)?,
             self.store
                 .compute_delta(index(self.side_bearing_map.as_ref()), coordinates)?,
-            self.store
-                .compute_delta(index(self.third_map.as_ref()), coordinates)?,
+            self.store.compute_delta(index(self.third_map.as_ref()), coordinates)?,
         ])
     }
 }
@@ -392,16 +372,11 @@ impl ItemVariationStore {
         if !delta.is_finite() {
             return Err(malformed(self.tag));
         }
-        Ok(delta
-            .round()
-            .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32)
+        Ok(delta.round().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32)
     }
 }
 
-fn coordinates_for_weight(
-    info: &VariationInfo,
-    weight: u16,
-) -> ([f32; FVAR_MAX_AXES as usize], usize) {
+fn coordinates_for_weight(info: &VariationInfo, weight: u16) -> ([f32; FVAR_MAX_AXES as usize], usize) {
     let mut coordinates = [0.0; FVAR_MAX_AXES as usize];
     if let Some(weight_axis) = info.weight_axis {
         coordinates[weight_axis] = normalize_weight(info.axes[weight_axis], f32::from(weight));
@@ -409,11 +384,7 @@ fn coordinates_for_weight(
     (coordinates, info.axes.len())
 }
 
-fn coordinates_for_axes(
-    info: &VariationInfo,
-    weight: u16,
-    axes: &[(u32, f32)],
-) -> Option<Vec<f32>> {
+fn coordinates_for_axes(info: &VariationInfo, weight: u16, axes: &[(u32, f32)]) -> Option<Vec<f32>> {
     if axes.is_empty() {
         return None;
     }
@@ -449,33 +420,29 @@ fn parse_metric_variation_table(
         return Err(malformed(tag));
     }
 
-    let store_offset = usize::try_from(reader.u32(4).map_err(|_| malformed(tag))?)
-        .map_err(|_| SfntError::ArithmeticOverflow)?;
+    let store_offset =
+        usize::try_from(reader.u32(4).map_err(|_| malformed(tag))?).map_err(|_| SfntError::ArithmeticOverflow)?;
     let store = parse_item_variation_store(table, store_offset, axis_count, tag)?;
     let advance_map = parse_optional_delta_set_index_map(
         table,
-        usize::try_from(reader.u32(8).map_err(|_| malformed(tag))?)
-            .map_err(|_| SfntError::ArithmeticOverflow)?,
+        usize::try_from(reader.u32(8).map_err(|_| malformed(tag))?).map_err(|_| SfntError::ArithmeticOverflow)?,
         tag,
     )?;
     let side_bearing_map = parse_optional_delta_set_index_map(
         table,
-        usize::try_from(reader.u32(12).map_err(|_| malformed(tag))?)
-            .map_err(|_| SfntError::ArithmeticOverflow)?,
+        usize::try_from(reader.u32(12).map_err(|_| malformed(tag))?).map_err(|_| SfntError::ArithmeticOverflow)?,
         tag,
     )?;
     let third_map = if vertical {
         parse_optional_delta_set_index_map(
             table,
-            usize::try_from(reader.u32(20).map_err(|_| malformed(tag))?)
-                .map_err(|_| SfntError::ArithmeticOverflow)?,
+            usize::try_from(reader.u32(20).map_err(|_| malformed(tag))?).map_err(|_| SfntError::ArithmeticOverflow)?,
             tag,
         )?
     } else {
         parse_optional_delta_set_index_map(
             table,
-            usize::try_from(reader.u32(16).map_err(|_| malformed(tag))?)
-                .map_err(|_| SfntError::ArithmeticOverflow)?,
+            usize::try_from(reader.u32(16).map_err(|_| malformed(tag))?).map_err(|_| SfntError::ArithmeticOverflow)?,
             tag,
         )?
     };
@@ -499,16 +466,10 @@ fn parse_optional_delta_set_index_map(
     parse_delta_set_index_map(table, offset, tag).map(Some)
 }
 
-fn parse_delta_set_index_map(
-    table: &[u8],
-    offset: usize,
-    tag: Tag,
-) -> Result<DeltaSetIndexMap, SfntError> {
+fn parse_delta_set_index_map(table: &[u8], offset: usize, tag: Tag) -> Result<DeltaSetIndexMap, SfntError> {
     let reader = Reader::new(table);
     let format = reader.u8(offset).map_err(|_| malformed(tag))?;
-    let entry_format = reader
-        .u8(checked_add(offset, 1)?)
-        .map_err(|_| malformed(tag))?;
+    let entry_format = reader.u8(checked_add(offset, 1)?).map_err(|_| malformed(tag))?;
     let entry_size = usize::from((entry_format >> 4 & 0x03) + 1);
     let inner_bits = usize::from((entry_format & 0x0f) + 1);
     if inner_bits > 16 || inner_bits > entry_size * 8 {
@@ -516,20 +477,12 @@ fn parse_delta_set_index_map(
     }
     let (map_count, map_data_offset) = match format {
         0 => (
-            usize::from(
-                reader
-                    .u16(checked_add(offset, 2)?)
-                    .map_err(|_| malformed(tag))?,
-            ),
+            usize::from(reader.u16(checked_add(offset, 2)?).map_err(|_| malformed(tag))?),
             checked_add(offset, 4)?,
         ),
         1 => (
-            usize::try_from(
-                reader
-                    .u32(checked_add(offset, 2)?)
-                    .map_err(|_| malformed(tag))?,
-            )
-            .map_err(|_| SfntError::ArithmeticOverflow)?,
+            usize::try_from(reader.u32(checked_add(offset, 2)?).map_err(|_| malformed(tag))?)
+                .map_err(|_| SfntError::ArithmeticOverflow)?,
             checked_add(offset, 6)?,
         ),
         _ => return Err(malformed(tag)),
@@ -541,9 +494,7 @@ fn parse_delta_set_index_map(
         return Ok(DeltaSetIndexMap { entries: None });
     }
     let data_size = checked_mul(map_count, entry_size)?;
-    let data = reader
-        .range(map_data_offset, data_size)
-        .map_err(|_| malformed(tag))?;
+    let data = reader.range(map_data_offset, data_size).map_err(|_| malformed(tag))?;
     let mut entries = Vec::with_capacity(map_count);
     for index in 0..map_count {
         let entry_offset = checked_mul(index, entry_size)?;
@@ -572,9 +523,7 @@ fn parse_delta_set_index_map(
             inner: u16::try_from(entry & mask).unwrap_or(u16::MAX),
         });
     }
-    Ok(DeltaSetIndexMap {
-        entries: Some(entries),
-    })
+    Ok(DeltaSetIndexMap { entries: Some(entries) })
 }
 
 fn parse_item_variation_store(
@@ -586,18 +535,15 @@ fn parse_item_variation_store(
     let store = Reader::new(table)
         .range(
             offset,
-            table
-                .len()
-                .checked_sub(offset)
-                .ok_or(SfntError::ArithmeticOverflow)?,
+            table.len().checked_sub(offset).ok_or(SfntError::ArithmeticOverflow)?,
         )
         .map_err(|_| malformed(tag))?;
     let reader = Reader::new(store);
     if reader.u16(0).map_err(|_| malformed(tag))? != 1 {
         return Err(malformed(tag));
     }
-    let region_offset = usize::try_from(reader.u32(2).map_err(|_| malformed(tag))?)
-        .map_err(|_| SfntError::ArithmeticOverflow)?;
+    let region_offset =
+        usize::try_from(reader.u32(2).map_err(|_| malformed(tag))?).map_err(|_| SfntError::ArithmeticOverflow)?;
     let data_count = usize::from(reader.u16(6).map_err(|_| malformed(tag))?);
     if data_count > MAX_VARIATION_DATA_SUBTABLES {
         return Err(malformed(tag));
@@ -635,40 +581,23 @@ fn parse_variation_regions(
 ) -> Result<Vec<Vec<VariationRegionAxis>>, SfntError> {
     let reader = Reader::new(store);
     let region_axis_count = usize::from(reader.u16(offset).map_err(|_| malformed(tag))?);
-    let region_count = usize::from(
-        reader
-            .u16(checked_add(offset, 2)?)
-            .map_err(|_| malformed(tag))?,
-    );
+    let region_count = usize::from(reader.u16(checked_add(offset, 2)?).map_err(|_| malformed(tag))?);
     if region_axis_count != axis_count || region_count > MAX_VARIATION_REGIONS {
         return Err(malformed(tag));
     }
     let region_size = checked_mul(region_axis_count, 6)?;
     let total_size = checked_add(4, checked_mul(region_count, region_size)?)?;
-    reader
-        .range(offset, total_size)
-        .map_err(|_| malformed(tag))?;
+    reader.range(offset, total_size).map_err(|_| malformed(tag))?;
 
     let mut regions = Vec::with_capacity(region_count);
     for region_index in 0..region_count {
-        let region_offset = checked_add(
-            offset,
-            checked_add(4, checked_mul(region_index, region_size)?)?,
-        )?;
+        let region_offset = checked_add(offset, checked_add(4, checked_mul(region_index, region_size)?)?)?;
         let mut region = Vec::with_capacity(region_axis_count);
         for axis_index in 0..region_axis_count {
             let axis_offset = checked_add(region_offset, checked_mul(axis_index, 6)?)?;
             let start = fixed_2_14(reader.i16(axis_offset).map_err(|_| malformed(tag))?);
-            let peak = fixed_2_14(
-                reader
-                    .i16(checked_add(axis_offset, 2)?)
-                    .map_err(|_| malformed(tag))?,
-            );
-            let end = fixed_2_14(
-                reader
-                    .i16(checked_add(axis_offset, 4)?)
-                    .map_err(|_| malformed(tag))?,
-            );
+            let peak = fixed_2_14(reader.i16(checked_add(axis_offset, 2)?).map_err(|_| malformed(tag))?);
+            let end = fixed_2_14(reader.i16(checked_add(axis_offset, 4)?).map_err(|_| malformed(tag))?);
             if start > peak || peak > end {
                 return Err(malformed(tag));
             }
@@ -687,16 +616,10 @@ fn parse_variation_data(
 ) -> Result<VariationData, SfntError> {
     let reader = Reader::new(store);
     let item_count = usize::from(reader.u16(offset).map_err(|_| malformed(tag))?);
-    let word_delta_count = reader
-        .u16(checked_add(offset, 2)?)
-        .map_err(|_| malformed(tag))?;
+    let word_delta_count = reader.u16(checked_add(offset, 2)?).map_err(|_| malformed(tag))?;
     let long_words = word_delta_count & 0x8000 != 0;
     let word_count = usize::from(word_delta_count & 0x7fff);
-    let region_count = usize::from(
-        reader
-            .u16(checked_add(offset, 4)?)
-            .map_err(|_| malformed(tag))?,
-    );
+    let region_count = usize::from(reader.u16(checked_add(offset, 4)?).map_err(|_| malformed(tag))?);
     if word_count > region_count || region_count > regions.len() {
         return Err(malformed(tag));
     }
@@ -707,10 +630,7 @@ fn parse_variation_data(
         .range(region_indices_offset, region_indices_size)
         .map_err(|_| malformed(tag))?;
     let row_size = if long_words {
-        checked_add(
-            checked_mul(word_count, 4)?,
-            checked_mul(region_count - word_count, 2)?,
-        )?
+        checked_add(checked_mul(word_count, 4)?, checked_mul(region_count - word_count, 2)?)?
     } else {
         checked_add(checked_mul(word_count, 2)?, region_count - word_count)?
     };
@@ -807,20 +727,16 @@ fn parse_gvar(table: &[u8], expected_axis_count: usize) -> Result<GvarInfo, Sfnt
         return Err(malformed(GVAR_TAG));
     }
     let shared_tuple_count = usize::from(reader.u16(6)?);
-    let shared_tuples_offset =
-        usize::try_from(reader.u32(8)?).map_err(|_| SfntError::ArithmeticOverflow)?;
+    let shared_tuples_offset = usize::try_from(reader.u32(8)?).map_err(|_| SfntError::ArithmeticOverflow)?;
     let glyph_count = usize::from(reader.u16(12)?);
     if glyph_count > GVAR_MAX_GLYPHS {
         return Err(malformed(GVAR_TAG));
     }
     let flags = reader.u16(14)?;
-    let data_offset =
-        usize::try_from(reader.u32(16)?).map_err(|_| SfntError::ArithmeticOverflow)?;
+    let data_offset = usize::try_from(reader.u32(16)?).map_err(|_| SfntError::ArithmeticOverflow)?;
     let offset_size = if flags & 1 != 0 { 4 } else { 2 };
     let offsets_size = checked_mul(
-        glyph_count
-            .checked_add(1)
-            .ok_or(SfntError::ArithmeticOverflow)?,
+        glyph_count.checked_add(1).ok_or(SfntError::ArithmeticOverflow)?,
         offset_size,
     )?;
     let offsets = reader.range(20, offsets_size)?;
@@ -832,8 +748,7 @@ fn parse_gvar(table: &[u8], expected_axis_count: usize) -> Result<GvarInfo, Sfnt
     for index in 0..=glyph_count {
         let offset = checked_mul(index, offset_size)?;
         let value = if offset_size == 4 {
-            usize::try_from(Reader::new(offsets).u32(offset)?)
-                .map_err(|_| SfntError::ArithmeticOverflow)?
+            usize::try_from(Reader::new(offsets).u32(offset)?).map_err(|_| SfntError::ArithmeticOverflow)?
         } else {
             checked_mul(usize::from(Reader::new(offsets).u16(offset)?), 2)?
         };
@@ -897,10 +812,7 @@ pub(crate) fn apply_gvar_at_coordinates(
     let Some(gvar) = info.gvar.as_ref() else {
         return Ok(false);
     };
-    if coordinates
-        .iter()
-        .all(|coordinate| coordinate.abs() < f32::EPSILON)
-    {
+    if coordinates.iter().all(|coordinate| coordinate.abs() < f32::EPSILON) {
         return Ok(false);
     }
 
@@ -1023,9 +935,7 @@ fn decode_glyph_variations(
 
     for header in headers {
         let tuple_end = checked_add(data_cursor, header.data_size)?;
-        let tuple_data = data
-            .get(data_cursor..tuple_end)
-            .ok_or_else(|| malformed(GVAR_TAG))?;
+        let tuple_data = data.get(data_cursor..tuple_end).ok_or_else(|| malformed(GVAR_TAG))?;
         data_cursor = tuple_end;
 
         let peak = header
@@ -1052,15 +962,11 @@ fn decode_glyph_variations(
             (shared_points.clone(), 0)
         };
         let delta_count = points.as_ref().map_or(total_point_count, Vec::len);
-        let delta_data = tuple_data
-            .get(point_data_offset..)
-            .ok_or_else(|| malformed(GVAR_TAG))?;
+        let delta_data = tuple_data.get(point_data_offset..).ok_or_else(|| malformed(GVAR_TAG))?;
         let x_deltas = decode_packed_deltas(delta_data, delta_count)?;
         let y_offset = packed_delta_stream_len(delta_data, delta_count)?;
         let y_deltas = decode_packed_deltas(
-            delta_data
-                .get(y_offset..)
-                .ok_or_else(|| malformed(GVAR_TAG))?,
+            delta_data.get(y_offset..).ok_or_else(|| malformed(GVAR_TAG))?,
             delta_count,
         )?;
 
@@ -1105,11 +1011,7 @@ fn decode_glyph_variations(
     Ok(())
 }
 
-fn read_tuple(
-    reader: &Reader<'_>,
-    cursor: &mut usize,
-    axis_count: usize,
-) -> Result<Vec<f32>, SfntError> {
+fn read_tuple(reader: &Reader<'_>, cursor: &mut usize, axis_count: usize) -> Result<Vec<f32>, SfntError> {
     let mut tuple = Vec::with_capacity(axis_count);
     for _ in 0..axis_count {
         tuple.push(fixed_2_14(reader.i16(*cursor)?));
@@ -1200,9 +1102,7 @@ fn decode_packed_points(data: &[u8]) -> Result<(Option<Vec<usize>>, usize), Sfnt
                 cursor = checked_add(cursor, 1)?;
                 value
             };
-            point = point
-                .checked_add(delta)
-                .ok_or(SfntError::ArithmeticOverflow)?;
+            point = point.checked_add(delta).ok_or(SfntError::ArithmeticOverflow)?;
             if points.last().is_some_and(|previous| point <= *previous) {
                 return Err(malformed(GVAR_TAG));
             }
@@ -1311,32 +1211,14 @@ fn interpolate_iup(outline: &GlyphOutline, deltas: &mut [PointDelta], present: &
             let previous_delta = deltas[contour.start + previous];
             let next_delta = deltas[contour.start + next];
             deltas[contour.start + index] = PointDelta {
-                x: interpolate_axis(
-                    point.x,
-                    previous_point.x,
-                    next_point.x,
-                    previous_delta.x,
-                    next_delta.x,
-                ),
-                y: interpolate_axis(
-                    point.y,
-                    previous_point.y,
-                    next_point.y,
-                    previous_delta.y,
-                    next_delta.y,
-                ),
+                x: interpolate_axis(point.x, previous_point.x, next_point.x, previous_delta.x, next_delta.x),
+                y: interpolate_axis(point.y, previous_point.y, next_point.y, previous_delta.y, next_delta.y),
             };
         }
     }
 }
 
-fn interpolate_axis(
-    value: f32,
-    first: f32,
-    second: f32,
-    first_delta: f32,
-    second_delta: f32,
-) -> f32 {
+fn interpolate_axis(value: f32, first: f32, second: f32, first_delta: f32, second_delta: f32) -> f32 {
     if first == second {
         return first_delta;
     }
@@ -1355,12 +1237,7 @@ fn interpolate_axis(
 }
 
 pub(super) fn update_bounds(outline: &mut GlyphOutline) {
-    let mut bounds = [
-        f32::INFINITY,
-        f32::INFINITY,
-        f32::NEG_INFINITY,
-        f32::NEG_INFINITY,
-    ];
+    let mut bounds = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
     for point in &outline.points {
         bounds[0] = bounds[0].min(point.x);
         bounds[1] = bounds[1].min(point.y);
@@ -1411,10 +1288,7 @@ fn fixed_2_14(value: i16) -> f32 {
 
 fn reader_i32(reader: &Reader<'_>, offset: usize) -> Result<i32, SfntError> {
     Ok(i32::from_be_bytes(
-        reader
-            .range(offset, 4)?
-            .try_into()
-            .expect("range is four bytes"),
+        reader.range(offset, 4)?.try_into().expect("range is four bytes"),
     ))
 }
 
@@ -1468,9 +1342,8 @@ mod tests {
             vvar: None,
         };
 
-        let coordinates =
-            coordinates_for_axes(&info, 700, &[(u32::from_be_bytes(*b"wdth"), 112.5)])
-                .expect("known finite axes should normalize");
+        let coordinates = coordinates_for_axes(&info, 700, &[(u32::from_be_bytes(*b"wdth"), 112.5)])
+            .expect("known finite axes should normalize");
 
         assert_eq!(coordinates.len(), 2);
         assert!((coordinates[0] - 0.6).abs() < 0.0001);
@@ -1492,9 +1365,7 @@ mod tests {
             vvar: None,
         };
 
-        assert!(
-            coordinates_for_axes(&info, 400, &[(u32::from_be_bytes(*b"opsz"), 12.0)]).is_none()
-        );
+        assert!(coordinates_for_axes(&info, 400, &[(u32::from_be_bytes(*b"opsz"), 12.0)]).is_none());
         assert!(
             coordinates_for_axes(
                 &info,
@@ -1506,9 +1377,7 @@ mod tests {
             )
             .is_none()
         );
-        assert!(
-            coordinates_for_axes(&info, 400, &[(u32::from_be_bytes(*b"wdth"), f32::NAN)]).is_none()
-        );
+        assert!(coordinates_for_axes(&info, 400, &[(u32::from_be_bytes(*b"wdth"), f32::NAN)]).is_none());
     }
 
     #[test]

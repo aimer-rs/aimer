@@ -27,10 +27,7 @@ impl Size {
 
     pub fn square(side: impl Into<Dimension>) -> Self {
         let d = side.into();
-        Self {
-            width: d,
-            height: d,
-        }
+        Self { width: d, height: d }
     }
 
     pub fn zero() -> Self {

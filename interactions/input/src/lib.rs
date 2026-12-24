@@ -19,19 +19,21 @@ pub use aimer_text::TextButton;
 
 pub mod input {
     pub use crate::input_field::caret::*;
-    pub use crate::input_field::raw_fields::*;
-    pub use crate::input_field::chrome::TextFieldVisualState;
-    pub use crate::input_field::embed::{EmbedHeight, TextEmbed, TextEmbedder};
-    pub use crate::input_field::highlight::{HighlightContext, TextHighlighter};
     pub use crate::input_field::caret_marks::{CaretMark, CaretMarks};
-    pub use crate::input_field::hover::{HoverSpot, TextHover};
+    pub use crate::input_field::chrome::TextFieldVisualState;
     pub use crate::input_field::context_menu::{ContextMenuExtras, ContextMenuRequest};
-    pub use crate::input_field::gutter::{GutterMarker, GutterMarkers, GutterRule, GutterSwatch, LineBar, LineBars, LineNumberAlign, LineNumbers};
+    pub use crate::input_field::embed::{EmbedHeight, TextEmbed, TextEmbedder};
+    pub use crate::input_field::gutter::{
+        GutterMarker, GutterMarkers, GutterRule, GutterSwatch, LineBar, LineBars, LineNumberAlign, LineNumbers,
+    };
+    pub use crate::input_field::highlight::{HighlightContext, TextHighlighter};
+    pub use crate::input_field::hover::{HoverSpot, TextHover};
     pub use crate::input_field::inlay::{Inlay, Inlays};
-    pub use crate::input_field::underline::{Underline, Underlines};
     pub use crate::input_field::line_labels::{FieldSpot, LineLabel, LineLabels};
-    pub use aimer_text_buffer::TextSnapshot;
-    pub use aimer_text::{InlineBox, SpanStyle, StyledRange};
+    pub use crate::input_field::raw_fields::*;
+    pub use crate::input_field::underline::{Underline, Underlines};
     pub use crate::input_field::{TextField, TextFieldState};
     pub use crate::{TextArea, TextEditingController, TextEditingValue, TextRange, TextSelection};
+    pub use aimer_text::{InlineBox, SpanStyle, StyledRange};
+    pub use aimer_text_buffer::TextSnapshot;
 }

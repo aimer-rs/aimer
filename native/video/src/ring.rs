@@ -25,7 +25,9 @@ impl<T, E> Ring<T, E> {
     /// The index of a buffer nobody else holds.
     pub(crate) fn free(&self) -> Option<usize> {
         // The ring's own reference is the one.
-        self.entries.iter().position(|(buffer, _)| Arc::strong_count(buffer) == 1)
+        self.entries
+            .iter()
+            .position(|(buffer, _)| Arc::strong_count(buffer) == 1)
     }
 
     /// Whether another buffer may be added.

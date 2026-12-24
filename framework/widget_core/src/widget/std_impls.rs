@@ -9,8 +9,8 @@ use aimer_attribute::{Dimension, Size};
 
 use crate::base::BuildContext;
 use crate::{
-    AnyElement, ContentHash, ContentHasher, Drawable, Element, EventElement, EventTreeRole, Key,
-    LayoutElement, Rebuildable, VisitorElement, Widget,
+    AnyElement, ContentHash, ContentHasher, Drawable, Element, EventElement, EventTreeRole, Key, LayoutElement,
+    Rebuildable, VisitorElement, Widget,
 };
 
 /// The name `None` reports, as a widget and as an element.
@@ -301,10 +301,16 @@ mod tests {
         assert_eq!(element.name(), "Vacant");
         // Nothing to lay out: the placeholder is a zero-size leaf.
         let size = element.size().expect("the placeholder declares its size");
-        assert_eq!(format!("{:?}", size), format!("{:?}", aimer_attribute::Size {
-            width: aimer_attribute::Dimension::Px(0.0),
-            height: aimer_attribute::Dimension::Px(0.0),
-        }));
+        assert_eq!(
+            format!("{:?}", size),
+            format!(
+                "{:?}",
+                aimer_attribute::Size {
+                    width: aimer_attribute::Dimension::Px(0.0),
+                    height: aimer_attribute::Dimension::Px(0.0),
+                }
+            )
+        );
     }
 
     /// An empty slot must still be recognisable as unchanged, and as different

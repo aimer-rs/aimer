@@ -3,11 +3,11 @@
 //! They live beside the renderer rather than in `aimer_opengl` because
 //! they need draw lists, and the backend crate must not depend on them.
 
-use aimer_opengl::*;
 use crate::backend::*;
 use crate::render_list::DrawList;
 use crate::renderer::RendererImpl;
 use crate::utilities::{Color, Rect};
+use aimer_opengl::*;
 
 #[test]
 fn generic_renderer_renders_and_reads_back_with_headless_opengl() {
@@ -19,8 +19,7 @@ fn generic_renderer_renders_and_reads_back_with_headless_opengl() {
             return;
         }
     };
-    let mut renderer =
-        RendererImpl::<OpenGlBackend>::new(&backend, OpenGlBackend::rgba8_unorm_format());
+    let mut renderer = RendererImpl::<OpenGlBackend>::new(&backend, OpenGlBackend::rgba8_unorm_format());
     let mut draw = DrawList::new();
     draw.fill_rect(
         Rect::new(0.0, 0.0, SIZE as f32, (SIZE / 2) as f32),
@@ -117,8 +116,7 @@ fn svg_indexed_draw_binds_its_index_buffer_with_headless_opengl() {
             return;
         }
     };
-    let mut renderer =
-        RendererImpl::<OpenGlBackend>::new(&backend, OpenGlBackend::rgba8_unorm_format());
+    let mut renderer = RendererImpl::<OpenGlBackend>::new(&backend, OpenGlBackend::rgba8_unorm_format());
     let svg_scene = Arc::new(crate::svg::SvgScene {
         viewport: crate::svg::SvgViewport {
             width: 10.0,
@@ -162,11 +160,7 @@ fn svg_indexed_draw_binds_its_index_buffer_with_headless_opengl() {
         resources: Arc::new(crate::svg::SvgResourceGraph::empty()),
     });
     let mut draw = DrawList::new();
-    draw.draw_svg(
-        svg_scene,
-        Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32),
-        Arc::new([]),
-    );
+    draw.draw_svg(svg_scene, Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32), Arc::new([]));
     let target = backend.create_texture(&TextureDescriptor {
         label: Some("Cupid OpenGL SVG test target".to_owned()),
         size: (SIZE, SIZE, 1),
@@ -272,8 +266,7 @@ fn opacity_groups_with_partial_damage_update_on_headless_opengl() {
             return;
         }
     };
-    let mut renderer =
-        RendererImpl::<OpenGlBackend>::new(&backend, OpenGlBackend::rgba8_unorm_format());
+    let mut renderer = RendererImpl::<OpenGlBackend>::new(&backend, OpenGlBackend::rgba8_unorm_format());
     let target = backend.create_texture(&TextureDescriptor {
         label: Some("Cupid OpenGL opacity target".to_owned()),
         size: (SIZE, SIZE, 1),
@@ -285,17 +278,11 @@ fn opacity_groups_with_partial_damage_update_on_headless_opengl() {
     });
     let view = backend.create_texture_view(&target, "Cupid OpenGL opacity view");
     let tree = RenderTree::new();
-    let root = tree
-        .add_root(Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32))
-        .unwrap();
+    let root = tree.add_root(Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32)).unwrap();
     tree.set_opacity(root, 0.5).unwrap();
-    let group = tree
-        .add_child(root, Rect::new(48.0, 48.0, 32.0, 32.0))
-        .unwrap();
+    let group = tree.add_child(root, Rect::new(48.0, 48.0, 32.0, 32.0)).unwrap();
     tree.set_opacity(group, 0.5).unwrap();
-    let yellow = tree
-        .add_child(group, Rect::new(0.0, 0.0, 32.0, 32.0))
-        .unwrap();
+    let yellow = tree.add_child(group, Rect::new(0.0, 0.0, 32.0, 32.0)).unwrap();
     tree.context(yellow)
         .unwrap()
         .begin_recording()
@@ -371,10 +358,10 @@ fn render_material_node(
     configure: impl FnOnce(&mut aimer_material_pipeline::MaterialRequest),
 ) -> Option<Vec<u8>> {
     // red on the top half, blue on the bottom half: a vertical flip must show.
-    use aimer_material_pipeline::{MATERIAL_PIPELINE_NAME, MaterialKind, MaterialRequest};
     use crate::damage_region::DamageSet;
     use crate::draw_cmd::{DrawCommand as V2DrawCommand, RenderFrame, RenderTree};
     use crate::frame::{FramePacket, FrameRenderMetadata};
+    use aimer_material_pipeline::{MATERIAL_PIPELINE_NAME, MaterialKind, MaterialRequest};
     use std::sync::Arc;
 
     const SIZE: u32 = 128;
@@ -385,8 +372,7 @@ fn render_material_node(
             return None;
         }
     };
-    let mut renderer =
-        RendererImpl::<OpenGlBackend>::new(&backend, OpenGlBackend::rgba8_unorm_format());
+    let mut renderer = RendererImpl::<OpenGlBackend>::new(&backend, OpenGlBackend::rgba8_unorm_format());
     let fill = |rect: Rect, color: Color| V2DrawCommand::FillRect {
         rect,
         color,
@@ -397,12 +383,8 @@ fn render_material_node(
         outline_color: Color::transparent(),
     };
     let tree = RenderTree::new();
-    let root = tree
-        .add_root(Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32))
-        .unwrap();
-    let node = tree
-        .add_child(root, Rect::new(16.0, 16.0, 96.0, 96.0))
-        .unwrap();
+    let root = tree.add_root(Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32)).unwrap();
+    let node = tree.add_child(root, Rect::new(16.0, 16.0, 96.0, 96.0)).unwrap();
     tree.context(root)
         .unwrap()
         .begin_recording()
@@ -460,7 +442,9 @@ fn render_material_node(
 /// The identity filter must show the red above and the blue below, whether or
 /// not the node needs a group of its own.
 fn assert_backdrop_orientation(opacity: f32) {
-    let Some(pixels) = render_faded_filter(opacity) else { return };
+    let Some(pixels) = render_faded_filter(opacity) else {
+        return;
+    };
     assert_red_over_blue(&pixels, &format!("opacity {opacity}"));
 }
 
@@ -498,7 +482,7 @@ fn gl_pixel_sized(data: &[u8], size: u32, x: u32, y: u32) -> [u8; 4] {
 /// came out as a black area instead of the backdrop it enlarges.
 #[test]
 fn magnification_lens_shows_the_upright_backdrop_on_headless_opengl() {
-    use aimer_material_pipeline::{MaterialKind, MagnificationStyle};
+    use aimer_material_pipeline::{MagnificationStyle, MaterialKind};
     for opacity in [1.0, 0.5] {
         let Some(pixels) = render_material_node(opacity, |request| {
             request.kind = MaterialKind::Magnification;
@@ -539,15 +523,13 @@ fn blurred_backdrop_filter_keeps_the_backdrop_upright_on_headless_opengl() {
 #[test]
 fn dropping_one_opengl_context_leaves_the_others_usable() {
     const SIZE: u32 = 16;
-    let (Ok(parent), Ok(child)) = (OpenGlBackend::new_headless(), OpenGlBackend::new_headless())
-    else {
+    let (Ok(parent), Ok(child)) = (OpenGlBackend::new_headless(), OpenGlBackend::new_headless()) else {
         eprintln!("skipping: a headless OpenGL 3.3 context is unavailable");
         return;
     };
     drop(child);
 
-    let mut renderer =
-        RendererImpl::<OpenGlBackend>::new(&parent, OpenGlBackend::rgba8_unorm_format());
+    let mut renderer = RendererImpl::<OpenGlBackend>::new(&parent, OpenGlBackend::rgba8_unorm_format());
     let mut draw = DrawList::new();
     draw.fill_rect(
         Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32),

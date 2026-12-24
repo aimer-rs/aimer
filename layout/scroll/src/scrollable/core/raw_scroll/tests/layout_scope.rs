@@ -3,9 +3,7 @@
 
 use aimer_container::SizedBox;
 use aimer_flex::Column;
-use aimer_widget::{
-    State, StateUpdater, StateView, StatefulElement, Widget, rebuild_layout_root,
-};
+use aimer_widget::{State, StateUpdater, StateView, StatefulElement, Widget, rebuild_layout_root};
 
 use super::*;
 

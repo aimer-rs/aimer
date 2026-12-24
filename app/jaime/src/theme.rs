@@ -1,10 +1,10 @@
+use aimer::markdown::MarkdownTheme;
 use aimer::style::{
     AnimatedTheme, BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, Stroke,
     TextDecoration, TextStyle, ThemeData,
 };
-use aimer::{Color, Colors, Widget};
-use aimer::markdown::MarkdownTheme;
 use aimer::text::SpanStyle;
+use aimer::{Color, Colors, Widget};
 
 /// The single visual theme used by Jaime's showcase shell and regular examples.
 ///

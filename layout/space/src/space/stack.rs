@@ -6,12 +6,12 @@ use aimer_attribute::BoxConstraint;
 use aimer_attribute::position::Vec2d;
 use aimer_macro::{LayoutElement, Rebuildable};
 use aimer_widget::base::BuildContext;
+use aimer_widget::{
+    AnyElement, AnyWidget, COVERED_CURSOR, Drawable, Element, EventElement, LayoutElement, VisitorElement, Widget,
+    pointer_occluded_at, request_pointer_view_frame,
+};
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::Hash;
-use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, VisitorElement, Widget,
-    COVERED_CURSOR, pointer_occluded_at, request_pointer_view_frame,
-};
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum StackDirection {
@@ -119,11 +119,7 @@ impl<W: Widget + 'static> Widget for Stack<W> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        let children = self
-            .children
-            .into_iter()
-            .map(|c| c.to_element(ctx))
-            .collect();
+        let children = self.children.into_iter().map(|c| c.to_element(ctx)).collect();
         RawStackElement {
             children,
             direction: self.direction,
@@ -223,12 +219,7 @@ impl RawStackElement {
     ///
     /// Only the layers above that one are scanned, so a stack whose layers do
     /// not cover the pointer costs one bounds check per layer.
-    fn reachable_layers(
-        &self,
-        topmost_first: impl Iterator<Item = usize>,
-        total: usize,
-        pos: Vec2d,
-    ) -> usize {
+    fn reachable_layers(&self, topmost_first: impl Iterator<Item = usize>, total: usize, pos: Vec2d) -> usize {
         if !self.layers_cover_each_other() || !pos.x.is_finite() || !pos.y.is_finite() {
             return total;
         }
@@ -436,12 +427,7 @@ impl RawStackElement {
     }
 
     #[inline]
-    fn visit_indexed<'a>(
-        &'a self,
-        pos: Vec2d,
-        reversed: bool,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn visit_indexed<'a>(&'a self, pos: Vec2d, reversed: bool, visitor: &mut dyn FnMut(&'a dyn Element)) {
         self.ensure_hit_test_index();
         let candidates = unsafe {
             (&*self.hit_test_index.get())
@@ -583,7 +569,6 @@ impl VisitorElement for RawStackElement {
         }
     }
 
-
     /// The structural order is the retained child order; layer sorting is only
     /// a paint and hit-test concern.
     #[inline]
@@ -642,11 +627,7 @@ impl VisitorElement for RawStackElement {
 
     /// Visits indexed candidates in topmost-first order for pointer routing.
     #[inline]
-    fn hit_test_children_at_reversed<'a>(
-        &'a self,
-        pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at_reversed<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         self.visit_indexed(pos, true, visitor);
     }
 }
@@ -705,14 +686,7 @@ mod tests {
     struct BoundedElement {
         layer: u32,
         name: &'static str,
-        bounds: Rc<
-            Cell<
-                Option<(
-                    aimer_attribute::position::Vec2d,
-                    aimer_attribute::position::Vec2d,
-                )>,
-            >,
-        >,
+        bounds: Rc<Cell<Option<(aimer_attribute::position::Vec2d, aimer_attribute::position::Vec2d)>>>,
     }
 
     impl Drawable for BoundedElement {
@@ -734,12 +708,7 @@ mod tests {
             self.layer
         }
 
-        fn pos_start_end(
-            &self,
-        ) -> Option<(
-            aimer_attribute::position::Vec2d,
-            aimer_attribute::position::Vec2d,
-        )> {
+        fn pos_start_end(&self) -> Option<(aimer_attribute::position::Vec2d, aimer_attribute::position::Vec2d)> {
             self.bounds.get()
         }
     }
@@ -771,11 +740,24 @@ mod tests {
     fn event_children_follow_layer_order_while_structure_keeps_list_order() {
         let stack = RawStackElement {
             children: vec![
-                BoundedElement { layer: 3, name: "top", bounds: Rc::new(Cell::new(None)) }.boxed(),
-                BoundedElement { layer: 1, name: "bottom", bounds: Rc::new(Cell::new(None)) }
-                    .boxed(),
-                BoundedElement { layer: 2, name: "middle", bounds: Rc::new(Cell::new(None)) }
-                    .boxed(),
+                BoundedElement {
+                    layer: 3,
+                    name: "top",
+                    bounds: Rc::new(Cell::new(None)),
+                }
+                .boxed(),
+                BoundedElement {
+                    layer: 1,
+                    name: "bottom",
+                    bounds: Rc::new(Cell::new(None)),
+                }
+                .boxed(),
+                BoundedElement {
+                    layer: 2,
+                    name: "middle",
+                    bounds: Rc::new(Cell::new(None)),
+                }
+                .boxed(),
             ],
             direction: StackDirection::Normal,
             paint_order: UnsafeCell::new(None),
@@ -847,19 +829,14 @@ mod tests {
         assert!(!cached.as_ref().expect("index should be built").dense);
 
         let mut names = Vec::new();
-        stack.hit_test_children_at_reversed(Vec2d { x: 5.0, y: 5.0 }, &mut |child| {
-            names.push(child.name())
-        });
+        stack.hit_test_children_at_reversed(Vec2d { x: 5.0, y: 5.0 }, &mut |child| names.push(child.name()));
 
         assert_eq!(names, ["unknown", "inside"]);
     }
 
     #[test]
     fn hit_test_index_rebuilds_after_bounds_invalidation() {
-        let bounds = Rc::new(Cell::new(Some((
-            Vec2d { x: 0.0, y: 0.0 },
-            Vec2d { x: 10.0, y: 10.0 },
-        ))));
+        let bounds = Rc::new(Cell::new(Some((Vec2d { x: 0.0, y: 0.0 }, Vec2d { x: 10.0, y: 10.0 }))));
         let mut children = vec![
             BoundedElement {
                 layer: 1,
@@ -890,15 +867,10 @@ mod tests {
         };
 
         let mut names = Vec::new();
-        stack.hit_test_children_at_reversed(Vec2d { x: 5.0, y: 5.0 }, &mut |child| {
-            names.push(child.name())
-        });
+        stack.hit_test_children_at_reversed(Vec2d { x: 5.0, y: 5.0 }, &mut |child| names.push(child.name()));
         assert_eq!(names, ["child"]);
 
-        bounds.set(Some((
-            Vec2d { x: 20.0, y: 20.0 },
-            Vec2d { x: 30.0, y: 30.0 },
-        )));
+        bounds.set(Some((Vec2d { x: 20.0, y: 20.0 }, Vec2d { x: 30.0, y: 30.0 })));
         assert_eq!(
             stack.children[0].pos_start_end(),
             Some((Vec2d { x: 20.0, y: 20.0 }, Vec2d { x: 30.0, y: 30.0 },))
@@ -907,16 +879,11 @@ mod tests {
         stack.ensure_hit_test_index();
         let cached = unsafe { &*stack.hit_test_index.get() };
         assert_eq!(
-            (
-                cached.as_ref().unwrap().min_y,
-                cached.as_ref().unwrap().max_y
-            ),
+            (cached.as_ref().unwrap().min_y, cached.as_ref().unwrap().max_y),
             (20.0, 101.0)
         );
         names.clear();
-        stack.hit_test_children_at_reversed(Vec2d { x: 5.0, y: 5.0 }, &mut |child| {
-            names.push(child.name())
-        });
+        stack.hit_test_children_at_reversed(Vec2d { x: 5.0, y: 5.0 }, &mut |child| names.push(child.name()));
         assert!(names.is_empty());
     }
 }

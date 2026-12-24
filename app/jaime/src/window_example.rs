@@ -1,11 +1,11 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use aimer::quiver::{AimerApp, ExitPolicy, NewWindow, Window, WindowAttr, WindowId};
-use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::macros::StatefulWidget;
+use aimer::quiver::{AimerApp, ExitPolicy, NewWindow, Window, WindowAttr, WindowId};
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 const SIDEBAR_WIDTH: f32 = 252.0;
@@ -736,7 +736,11 @@ fn player_bar(
         )
         .hover_decoration(
             BoxDecoration::new()
-                .background_color(app_theme.primary_color.with_alpha(0.10))
+                .background_color(
+                    app_theme
+                        .primary_color
+                        .with_alpha(0.10),
+                )
                 .border_radius(30),
         )
         .child(player(app_theme, playback))
@@ -1155,10 +1159,12 @@ fn queue_row(
 
 #[cfg(test)]
 mod tests {
-    use aimer::quiver::windows::host::{OpenRequest, Request, WindowCommand, drain, mark_closed, mark_open};
+    use aimer::Widget;
+    use aimer::quiver::windows::host::{
+        OpenRequest, Request, WindowCommand, drain, mark_closed, mark_open,
+    };
     use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
     use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
-    use aimer::Widget;
     use aimer::quiver::{AimerApp, HeadlessAimerApp, HeadlessOptions, WindowAttr, WindowId};
 
     use super::{MusicMainMenu, Playback, TRACKS, WindowShowcase};
@@ -1191,7 +1197,13 @@ mod tests {
         };
 
         playback.select(3);
-        assert_eq!(playback, Playback { track: 3, playing: true });
+        assert_eq!(
+            playback,
+            Playback {
+                track: 3,
+                playing: true
+            }
+        );
 
         playback.select(usize::MAX);
         assert_eq!(playback.track, TRACKS.len() - 1);
@@ -1200,7 +1212,11 @@ mod tests {
     #[test]
     fn every_track_has_a_progress_inside_the_bar() {
         for track in 0..TRACKS.len() {
-            let progress = Playback { track, playing: true }.progress();
+            let progress = Playback {
+                track,
+                playing: true,
+            }
+            .progress();
 
             assert!((0.0..=1.0).contains(&progress), "track {track}: {progress}");
         }
@@ -1294,7 +1310,9 @@ mod tests {
     fn launching_again_brings_the_open_menu_forward() {
         let mut app = window(WindowShowcase::new());
         click(&mut app, LAUNCH.0, LAUNCH.1);
-        let menu = opened().remove(0).id;
+        let menu = opened()
+            .remove(0)
+            .id;
         // The event loop has created it.
         mark_open(menu);
 
@@ -1302,7 +1320,9 @@ mod tests {
 
         let requests = drain();
         assert!(
-            requests.iter().all(|request| matches!(request, Request::Command(..))),
+            requests
+                .iter()
+                .all(|request| matches!(request, Request::Command(..))),
             "a second main menu was opened"
         );
         let commands: Vec<_> = requests
@@ -1319,7 +1339,9 @@ mod tests {
     fn launching_after_the_menu_was_closed_opens_a_new_one() {
         let mut app = window(WindowShowcase::new());
         click(&mut app, LAUNCH.0, LAUNCH.1);
-        let menu = opened().remove(0).id;
+        let menu = opened()
+            .remove(0)
+            .id;
         mark_open(menu);
         mark_closed(menu);
 
@@ -1371,7 +1393,9 @@ mod tests {
         let player = opened().remove(0);
 
         // The user closes the player window; the event loop reports it.
-        (player.on_closed.expect("the event loop is told when it closes"))();
+        (player
+            .on_closed
+            .expect("the event loop is told when it closes"))();
         app.pump_frames(8);
         click(&mut app, PLAYER_BAR.0, PLAYER_BAR.1);
 

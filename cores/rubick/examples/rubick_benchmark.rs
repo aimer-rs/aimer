@@ -11,8 +11,8 @@
 //! reported, which keeps the numbers stable under a noisy scheduler. The
 //! reported unit is nanoseconds per operation.
 
-use std::hint::black_box;
 use aimer_time::Instant;
+use std::hint::black_box;
 
 use aimer_rubick::{ErasedFrom, INLINE_CAPACITY, Rubick, UiMemory};
 
@@ -96,16 +96,8 @@ fn report_layout() {
         size_of::<Rubick<usize>>(),
         align_of::<Rubick<usize>>()
     );
-    println!(
-        "{:<52} {:>4} bytes",
-        "Rubick<dyn Node>",
-        size_of::<Rubick<dyn Node>>()
-    );
-    println!(
-        "{:<52} {:>4} bytes",
-        "Box<dyn Node>",
-        size_of::<Box<dyn Node>>()
-    );
+    println!("{:<52} {:>4} bytes", "Rubick<dyn Node>", size_of::<Rubick<dyn Node>>());
+    println!("{:<52} {:>4} bytes", "Box<dyn Node>", size_of::<Box<dyn Node>>());
     println!("{:<52} {:>4} bytes", "INLINE_CAPACITY", INLINE_CAPACITY);
     println!(
         "{:<52} {:>4} / {} / {} bytes",
@@ -155,8 +147,7 @@ fn bench_construction() {
     });
     measure("Rubick<dyn Node> from Tiny", COUNT, || {
         for index in 0..COUNT {
-            let owner: Rubick<dyn Node> =
-                Rubick::new_projected(Tiny::new(black_box(index)), project, project_mut);
+            let owner: Rubick<dyn Node> = Rubick::new_projected(Tiny::new(black_box(index)), project, project_mut);
             black_box(owner);
         }
     });
@@ -168,8 +159,7 @@ fn bench_construction() {
     });
     measure("Rubick<dyn Node> from Medium", COUNT, || {
         for index in 0..COUNT {
-            let owner: Rubick<dyn Node> =
-                Rubick::new_projected(Medium::new(black_box(index)), project, project_mut);
+            let owner: Rubick<dyn Node> = Rubick::new_projected(Medium::new(black_box(index)), project, project_mut);
             black_box(owner);
         }
     });
@@ -181,8 +171,7 @@ fn bench_construction() {
     });
     measure("Rubick<dyn Node> from Large", COUNT, || {
         for index in 0..COUNT {
-            let owner: Rubick<dyn Node> =
-                Rubick::new_projected(Large::new(black_box(index)), project, project_mut);
+            let owner: Rubick<dyn Node> = Rubick::new_projected(Large::new(black_box(index)), project, project_mut);
             black_box(owner);
         }
     });
@@ -239,27 +228,15 @@ fn bench_dispatch() {
     for index in 0..NODES {
         match index % 3 {
             0 => {
-                owners.push(Rubick::new_projected(
-                    Tiny::new(index),
-                    project,
-                    project_mut,
-                ));
+                owners.push(Rubick::new_projected(Tiny::new(index), project, project_mut));
                 boxes.push(Box::new(Tiny::new(index)));
             }
             1 => {
-                owners.push(Rubick::new_projected(
-                    Medium::new(index),
-                    project,
-                    project_mut,
-                ));
+                owners.push(Rubick::new_projected(Medium::new(index), project, project_mut));
                 boxes.push(Box::new(Medium::new(index)));
             }
             _ => {
-                owners.push(Rubick::new_projected(
-                    Large::new(index),
-                    project,
-                    project_mut,
-                ));
+                owners.push(Rubick::new_projected(Large::new(index), project, project_mut));
                 boxes.push(Box::new(Large::new(index)));
             }
         }
@@ -336,21 +313,9 @@ fn bench_tree_rebuild() {
             let mut tree: Vec<Rubick<dyn Node>> = Vec::with_capacity(NODES);
             for index in 0..NODES {
                 match index % 3 {
-                    0 => tree.push(Rubick::new_projected(
-                        Tiny::new(index),
-                        project,
-                        project_mut,
-                    )),
-                    1 => tree.push(Rubick::new_projected(
-                        Medium::new(index),
-                        project,
-                        project_mut,
-                    )),
-                    _ => tree.push(Rubick::new_projected(
-                        Large::new(index),
-                        project,
-                        project_mut,
-                    )),
+                    0 => tree.push(Rubick::new_projected(Tiny::new(index), project, project_mut)),
+                    1 => tree.push(Rubick::new_projected(Medium::new(index), project, project_mut)),
+                    _ => tree.push(Rubick::new_projected(Large::new(index), project, project_mut)),
                 }
             }
             let mut total = 0_usize;
@@ -377,12 +342,29 @@ fn bench_tree_rebuild() {
             black_box(total);
         }
     });
-    measure(
-        "Rubick erased tree frame, widget capacity",
-        NODES * FRAMES,
-        || {
+    measure("Rubick erased tree frame, widget capacity", NODES * FRAMES, || {
+        for _ in 0..FRAMES {
+            let mut tree: Vec<Wide> = Vec::with_capacity(NODES);
+            for index in 0..NODES {
+                match index % 3 {
+                    0 => tree.push(Rubick::erase(Tiny::new(index))),
+                    1 => tree.push(Rubick::erase(Medium::new(index))),
+                    _ => tree.push(Rubick::erase(Large::new(index))),
+                }
+            }
+            let mut total = 0_usize;
+            for node in &tree {
+                total = total.wrapping_add(node.value());
+            }
+            black_box(total);
+        }
+    });
+    let ui_memory = UiMemory::new(UI_MEMORY_LIMIT);
+    let ui_allocator = ui_memory.allocator();
+    measure("UiMemory erased tree frame, matched capacity", NODES * FRAMES, || {
+        ui_allocator.scope(|| {
             for _ in 0..FRAMES {
-                let mut tree: Vec<Wide> = Vec::with_capacity(NODES);
+                let mut tree: Vec<Rubick<dyn Node>> = Vec::with_capacity(NODES);
                 for index in 0..NODES {
                     match index % 3 {
                         0 => tree.push(Rubick::erase(Tiny::new(index))),
@@ -396,56 +378,27 @@ fn bench_tree_rebuild() {
                 }
                 black_box(total);
             }
-        },
-    );
-    let ui_memory = UiMemory::new(UI_MEMORY_LIMIT);
-    let ui_allocator = ui_memory.allocator();
-    measure(
-        "UiMemory erased tree frame, matched capacity",
-        NODES * FRAMES,
-        || {
-            ui_allocator.scope(|| {
-                for _ in 0..FRAMES {
-                    let mut tree: Vec<Rubick<dyn Node>> = Vec::with_capacity(NODES);
-                    for index in 0..NODES {
-                        match index % 3 {
-                            0 => tree.push(Rubick::erase(Tiny::new(index))),
-                            1 => tree.push(Rubick::erase(Medium::new(index))),
-                            _ => tree.push(Rubick::erase(Large::new(index))),
-                        }
+        });
+    });
+    measure("UiMemory erased tree frame, element capacity", NODES * FRAMES, || {
+        ui_allocator.scope(|| {
+            for _ in 0..FRAMES {
+                let mut tree: Vec<Rubick<dyn Node, 1>> = Vec::with_capacity(NODES);
+                for index in 0..NODES {
+                    match index % 3 {
+                        0 => tree.push(Rubick::erase(Tiny::new(index))),
+                        1 => tree.push(Rubick::erase(Medium::new(index))),
+                        _ => tree.push(Rubick::erase(Large::new(index))),
                     }
-                    let mut total = 0_usize;
-                    for node in &tree {
-                        total = total.wrapping_add(node.value());
-                    }
-                    black_box(total);
                 }
-            });
-        },
-    );
-    measure(
-        "UiMemory erased tree frame, element capacity",
-        NODES * FRAMES,
-        || {
-            ui_allocator.scope(|| {
-                for _ in 0..FRAMES {
-                    let mut tree: Vec<Rubick<dyn Node, 1>> = Vec::with_capacity(NODES);
-                    for index in 0..NODES {
-                        match index % 3 {
-                            0 => tree.push(Rubick::erase(Tiny::new(index))),
-                            1 => tree.push(Rubick::erase(Medium::new(index))),
-                            _ => tree.push(Rubick::erase(Large::new(index))),
-                        }
-                    }
-                    let mut total = 0_usize;
-                    for node in &tree {
-                        total = total.wrapping_add(node.value());
-                    }
-                    black_box(total);
+                let mut total = 0_usize;
+                for node in &tree {
+                    total = total.wrapping_add(node.value());
                 }
-            });
-        },
-    );
+                black_box(total);
+            }
+        });
+    });
     measure("Box tree frame", NODES * FRAMES, || {
         for _ in 0..FRAMES {
             let mut tree: Vec<Box<dyn Node>> = Vec::with_capacity(NODES);
@@ -467,11 +420,7 @@ fn bench_tree_rebuild() {
 }
 
 fn main() {
-    let profile = if cfg!(debug_assertions) {
-        "debug"
-    } else {
-        "release"
-    };
+    let profile = if cfg!(debug_assertions) { "debug" } else { "release" };
     println!("aimer_rubick benchmark ({profile} profile)\n");
     report_layout();
     bench_construction();

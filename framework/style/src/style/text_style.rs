@@ -473,10 +473,7 @@ pub enum TextOverflow {
 mod tests {
     use aimer_color::prelude::Color;
 
-    use super::{
-        FontFamily, FontWeight, LineHeight, TextDecorationLine, TextShadow, TextStyle,
-        TextTransform,
-    };
+    use super::{FontFamily, FontWeight, LineHeight, TextDecorationLine, TextShadow, TextStyle, TextTransform};
 
     #[test]
     fn text_style_selects_a_font_family() {

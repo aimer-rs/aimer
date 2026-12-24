@@ -5,8 +5,7 @@ use aimer_attribute::dimension::Dimension;
 use aimer_style::LayoutSpacing;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, ChildBuilder, CreatedAt, RequiredChild, State, StateView, StatefulElement,
-    Widget,
+    AnyElement, AnyWidget, ChildBuilder, CreatedAt, RequiredChild, State, StateView, StatefulElement, Widget,
 };
 
 use super::spacing::Padding;
@@ -118,15 +117,10 @@ impl<W> KeyboardAvoiding<W> {
 impl<W: Widget + 'static> Widget for KeyboardAvoiding<W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let created_at = self.created_at;
-        StatefulElement::new_with_name::<Self, KeyboardAvoidingState<W>>(
-            self,
-            ctx,
-            "KeyboardAvoiding",
-            None,
-        )
-        .0
-        .boxed()
-        .created_at(created_at)
+        StatefulElement::new_with_name::<Self, KeyboardAvoidingState<W>>(self, ctx, "KeyboardAvoiding", None)
+            .0
+            .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

@@ -124,7 +124,10 @@ pub struct Env {
 
 impl Env {
     pub fn new() -> Env {
-        Env { scopes: vec![HashMap::new()], loops: Vec::new() }
+        Env {
+            scopes: vec![HashMap::new()],
+            loops: Vec::new(),
+        }
     }
 
     pub fn push(&mut self) {
@@ -145,8 +148,15 @@ impl Env {
 
     /// Reserve an emitted name without making it visible to source lookups.
     pub fn declare_hidden(&mut self, emitted: &str) {
-        let var = Var { ty: Ty::Unit, mutable: false, emitted: emitted.to_string() };
-        self.scopes.last_mut().expect("scope").insert(format!("${emitted}"), var);
+        let var = Var {
+            ty: Ty::Unit,
+            mutable: false,
+            emitted: emitted.to_string(),
+        };
+        self.scopes
+            .last_mut()
+            .expect("scope")
+            .insert(format!("${emitted}"), var);
     }
 
     /// Is `emitted` already used by a visible local?
@@ -156,9 +166,44 @@ impl Env {
 }
 
 const SAME_AS_FIRST: &[&str] = &[
-    "abs", "sign", "floor", "ceil", "round", "trunc", "fract", "sqrt", "inverseSqrt", "sin", "cos", "tan", "asin",
-    "acos", "atan", "sinh", "cosh", "tanh", "exp", "exp2", "log", "log2", "saturate", "normalize", "min", "max",
-    "clamp", "mix", "pow", "fma", "atan2", "reflect", "cross", "dpdx", "dpdy", "fwidth", "degrees", "radians",
+    "abs",
+    "sign",
+    "floor",
+    "ceil",
+    "round",
+    "trunc",
+    "fract",
+    "sqrt",
+    "inverseSqrt",
+    "sin",
+    "cos",
+    "tan",
+    "asin",
+    "acos",
+    "atan",
+    "sinh",
+    "cosh",
+    "tanh",
+    "exp",
+    "exp2",
+    "log",
+    "log2",
+    "saturate",
+    "normalize",
+    "min",
+    "max",
+    "clamp",
+    "mix",
+    "pow",
+    "fma",
+    "atan2",
+    "reflect",
+    "cross",
+    "dpdx",
+    "dpdy",
+    "fwidth",
+    "degrees",
+    "radians",
 ];
 const SAME_AS_LAST: &[&str] = &["step", "smoothstep"];
 const ELEM_OF_FIRST: &[&str] = &["length", "dot", "distance"];
@@ -293,7 +338,10 @@ impl Globals {
     }
 
     pub fn field_type(&self, struct_name: &str, field: &str) -> Result<Ty> {
-        let fields = self.structs.get(struct_name).ok_or_else(|| crate::error::Error::new(format!("unknown struct `{struct_name}`")))?;
+        let fields = self
+            .structs
+            .get(struct_name)
+            .ok_or_else(|| crate::error::Error::new(format!("unknown struct `{struct_name}`")))?;
         match fields.iter().find(|f| f.name == field) {
             Some(f) => self.resolve_type(&f.ty),
             None => bail!("struct `{struct_name}` has no field `{field}`"),
@@ -312,7 +360,12 @@ impl Globals {
         let mut diverges = false;
         for s in &b.stmts {
             match s {
-                Stmt::Let { mutable, name, ty, init } => {
+                Stmt::Let {
+                    mutable,
+                    name,
+                    ty,
+                    init,
+                } => {
                     let declared = ty.as_ref().map(|t| self.resolve_type(t)).transpose()?;
                     let inferred = match init {
                         Some(e) => Some(self.type_of(env, e)?),
@@ -326,7 +379,14 @@ impl Globals {
                         (None, Some(i)) => i,
                         (None, None) => bail!("`{name}` needs a type annotation or an initialiser"),
                     };
-                    env.declare(name, Var { ty, mutable: *mutable, emitted: name.clone() });
+                    env.declare(
+                        name,
+                        Var {
+                            ty,
+                            mutable: *mutable,
+                            emitted: name.clone(),
+                        },
+                    );
                 }
                 Stmt::Expr(e) => {
                     if self.type_of(env, e)? == Ty::Never {
@@ -343,7 +403,11 @@ impl Globals {
 
     pub fn type_of(&self, env: &mut Env, e: &Expr) -> Result<Ty> {
         match e {
-            Expr::Int(s) => Ok(Ty::Scalar(if s.ends_with('u') || s.ends_with("u32") { Scalar::U32 } else { Scalar::I32 })),
+            Expr::Int(s) => Ok(Ty::Scalar(if s.ends_with('u') || s.ends_with("u32") {
+                Scalar::U32
+            } else {
+                Scalar::I32
+            })),
             Expr::Float(_) => Ok(Ty::f32()),
             Expr::Bool(_) => Ok(Ty::bool()),
             Expr::Path(n) => {
@@ -374,22 +438,35 @@ impl Globals {
             Expr::Assign { op, target, value } => {
                 let tt = self.type_of(env, target)?;
                 let vt = self.type_of(env, value)?;
-                let Some(root) = root_var(target) else { bail!("invalid assignment target") };
+                let Some(root) = root_var(target) else {
+                    bail!("invalid assignment target")
+                };
                 match env.lookup(root) {
-                    Some(v) if !v.mutable => bail!("cannot assign to immutable variable `{root}`; declare it with `let mut`"),
+                    Some(v) if !v.mutable => {
+                        bail!("cannot assign to immutable variable `{root}`; declare it with `let mut`")
+                    }
                     Some(_) => {}
                     None => bail!("cannot assign to `{root}`: only local variables can be assigned"),
                 }
                 match op {
                     None => {
                         if vt != tt && vt != Ty::Never {
-                            bail!("mismatched types in assignment: expected {}, found {}", tt.describe(), vt.describe());
+                            bail!(
+                                "mismatched types in assignment: expected {}, found {}",
+                                tt.describe(),
+                                vt.describe()
+                            );
                         }
                     }
                     Some(op) => {
                         let r = self.binary_type(*op, &tt, &vt)?;
                         if r != tt {
-                            bail!("`{}=` would change the type from {} to {}", op.text(), tt.describe(), r.describe());
+                            bail!(
+                                "`{}=` would change the type from {} to {}",
+                                op.text(),
+                                tt.describe(),
+                                r.describe()
+                            );
                         }
                     }
                 }
@@ -403,7 +480,12 @@ impl Globals {
                     }
                     for (i, (p, a)) in sig.params.iter().zip(&tys).enumerate() {
                         if p != a {
-                            bail!("argument {} of `{name}`: expected {}, found {}", i + 1, p.describe(), a.describe());
+                            bail!(
+                                "argument {} of `{name}`: expected {}, found {}",
+                                i + 1,
+                                p.describe(),
+                                a.describe()
+                            );
                         }
                     }
                     return Ok(sig.ret.clone());
@@ -449,17 +531,27 @@ impl Globals {
                 let from = self.type_of(env, x)?;
                 let to = self.resolve_type(t)?;
                 if !matches!(from, Ty::Scalar(_)) || !matches!(to, Ty::Scalar(_)) {
-                    bail!("`as` converts scalars only, found {} as {}", from.describe(), to.describe());
+                    bail!(
+                        "`as` converts scalars only, found {} as {}",
+                        from.describe(),
+                        to.describe()
+                    );
                 }
                 Ok(to)
             }
             Expr::StructLit { name, fields, base } => {
-                let Some(decl) = self.structs.get(name) else { bail!("unknown struct `{name}`") };
+                let Some(decl) = self.structs.get(name) else {
+                    bail!("unknown struct `{name}`")
+                };
                 for (f, v) in fields {
                     let want = self.field_type(name, f)?;
                     let got = self.type_of(env, v)?;
                     if want != got {
-                        bail!("field `{f}` of `{name}`: expected {}, found {}", want.describe(), got.describe());
+                        bail!(
+                            "field `{f}` of `{name}`: expected {}, found {}",
+                            want.describe(),
+                            got.describe()
+                        );
                     }
                 }
                 match base {
@@ -485,7 +577,9 @@ impl Globals {
                 Ok(Ty::Struct(name.clone()))
             }
             Expr::ArrayLit(items) => {
-                let Some(first) = items.first() else { bail!("empty array literal") };
+                let Some(first) = items.first() else {
+                    bail!("empty array literal")
+                };
                 let t = self.type_of(env, first)?;
                 for it in &items[1..] {
                     let u = self.type_of(env, it)?;
@@ -536,7 +630,11 @@ impl Globals {
                 let frame = env.loops.pop().expect("loop frame");
                 r?;
                 if frame.values.is_empty() {
-                    return Ok(if frame.bare || has_break(b) { Ty::Unit } else { Ty::Never });
+                    return Ok(if frame.bare || has_break(b) {
+                        Ty::Unit
+                    } else {
+                        Ty::Never
+                    });
                 }
                 if frame.bare {
                     bail!("a `loop` is used as a value, so every `break` must carry a value");
@@ -567,10 +665,21 @@ impl Globals {
                 let lt = self.type_of(env, lo)?;
                 let ht = self.type_of(env, hi)?;
                 if lt != ht || !matches!(lt, Ty::Scalar(Scalar::I32 | Scalar::U32)) {
-                    bail!("`for` range bounds must be the same integer type, found {} and {}", lt.describe(), ht.describe());
+                    bail!(
+                        "`for` range bounds must be the same integer type, found {} and {}",
+                        lt.describe(),
+                        ht.describe()
+                    );
                 }
                 env.push();
-                env.declare(var, Var { ty: lt, mutable: false, emitted: var.clone() });
+                env.declare(
+                    var,
+                    Var {
+                        ty: lt,
+                        mutable: false,
+                        emitted: var.clone(),
+                    },
+                );
                 env.loops.push(LoopFrame::default());
                 let r = self.type_of_block(env, body);
                 env.loops.pop();
@@ -599,7 +708,14 @@ impl Globals {
     }
 
     fn binary_type(&self, op: BinOp, l: &Ty, r: &Ty) -> Result<Ty> {
-        let mismatch = || crate::error::Error::new(format!("cannot apply `{}` to {} and {}", op.text(), l.describe(), r.describe()));
+        let mismatch = || {
+            crate::error::Error::new(format!(
+                "cannot apply `{}` to {} and {}",
+                op.text(),
+                l.describe(),
+                r.describe()
+            ))
+        };
         match op {
             BinOp::And | BinOp::Or => {
                 if *l == Ty::bool() && *r == Ty::bool() {
@@ -632,7 +748,9 @@ impl Globals {
                 match (l, r) {
                     (Ty::Scalar(a), Ty::Vec(_, b)) if a == b && *a != Scalar::Bool => Ok(r.clone()),
                     (Ty::Vec(_, a), Ty::Scalar(b)) if a == b && *a != Scalar::Bool => Ok(l.clone()),
-                    (Ty::Scalar(Scalar::F32), Ty::Mat(_)) | (Ty::Mat(_), Ty::Scalar(Scalar::F32)) if op == BinOp::Mul => {
+                    (Ty::Scalar(Scalar::F32), Ty::Mat(_)) | (Ty::Mat(_), Ty::Scalar(Scalar::F32))
+                        if op == BinOp::Mul =>
+                    {
                         Ok(if matches!(l, Ty::Mat(_)) { l.clone() } else { r.clone() })
                     }
                     (Ty::Mat(n), Ty::Vec(m, Scalar::F32)) if n == m && op == BinOp::Mul => Ok(r.clone()),
@@ -675,8 +793,14 @@ impl Globals {
                 Some(g) => self.resolve_type(g),
                 None => bail!("`bitcast` needs a target type: `bitcast<u32>(x)`"),
             },
-            n if SAME_AS_FIRST.contains(&n) => args.first().cloned().ok_or_else(|| crate::error::Error::new(format!("`{n}` needs arguments"))),
-            n if SAME_AS_LAST.contains(&n) => args.last().cloned().ok_or_else(|| crate::error::Error::new(format!("`{n}` needs arguments"))),
+            n if SAME_AS_FIRST.contains(&n) => args
+                .first()
+                .cloned()
+                .ok_or_else(|| crate::error::Error::new(format!("`{n}` needs arguments"))),
+            n if SAME_AS_LAST.contains(&n) => args
+                .last()
+                .cloned()
+                .ok_or_else(|| crate::error::Error::new(format!("`{n}` needs arguments"))),
             n if ELEM_OF_FIRST.contains(&n) => match args.first().and_then(Ty::scalar_of) {
                 Some(s) => Ok(Ty::Scalar(s)),
                 None => bail!("`{n}` needs a scalar or vector argument"),

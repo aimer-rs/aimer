@@ -31,9 +31,7 @@ pub use transition::{FadeTransition, RotationTransition, ScaleTransition, SlideT
 #[cfg(test)]
 pub(crate) mod mount_probe {
     use aimer_widget::base::BuildContext;
-    use aimer_widget::{
-        AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement,
-    };
+    use aimer_widget::{AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
 
     pub(crate) struct Mounting(pub(crate) std::rc::Rc<std::cell::Cell<usize>>);
     struct MountingState(std::rc::Rc<std::cell::Cell<usize>>);
@@ -41,7 +39,9 @@ pub(crate) mod mount_probe {
 
     impl aimer_widget::Widget for Mounting {
         fn to_element(self, ctx: &aimer_widget::base::BuildContext) -> aimer_widget::AnyElement {
-            aimer_widget::StatefulElement::new_with_name::<Self, MountingState>(self, ctx, "Mounting", None).0.boxed()
+            aimer_widget::StatefulElement::new_with_name::<Self, MountingState>(self, ctx, "Mounting", None)
+                .0
+                .boxed()
         }
     }
 
@@ -54,7 +54,10 @@ pub(crate) mod mount_probe {
             self.0.set(self.0.get() + 1);
         }
 
-        fn build(_this: aimer_widget::StateView<Self>, _ctx: &aimer_widget::base::BuildContext) -> impl aimer_widget::Widget {
+        fn build(
+            _this: aimer_widget::StateView<Self>,
+            _ctx: &aimer_widget::base::BuildContext,
+        ) -> impl aimer_widget::Widget {
             MountingLeaf
         }
     }
@@ -88,8 +91,7 @@ pub(crate) mod mount_probe {
             })
             .enter();
         let canvas = {
-            let leaked: &'static aimer_canvas::InnerCanvas =
-                Box::leak(Box::new(aimer_canvas::InnerCanvas::new()));
+            let leaked: &'static aimer_canvas::InnerCanvas = Box::leak(Box::new(aimer_canvas::InnerCanvas::new()));
             aimer_canvas::FrameCanvas::new(leaked)
         };
         BuildContext::new(

@@ -114,7 +114,9 @@ impl InspectorListener {
     /// What has arrived, without waiting.
     fn arrived(&self) -> Vec<InspectorEvent> {
         // Someone waiting in `next` is given it instead.
-        self.events.try_lock().map_or_else(|_| Vec::new(), |events| events.try_iter().collect())
+        self.events
+            .try_lock()
+            .map_or_else(|_| Vec::new(), |events| events.try_iter().collect())
     }
 }
 
@@ -124,7 +126,12 @@ impl InspectorWatch {
         let (ask, asked) = mpsc::channel();
         let (tell, events) = mpsc::channel();
         thread::spawn(move || watch(&locate, &asked, &tell));
-        Self { ask, events: InspectorListener { events: Arc::new(Mutex::new(events)) } }
+        Self {
+            ask,
+            events: InspectorListener {
+                events: Arc::new(Mutex::new(events)),
+            },
+        }
     }
 
     /// Passes `request` on to the app.
@@ -226,9 +233,10 @@ impl Reader {
                     self.picking = status.picking;
                     seen.push(InspectorEvent::Picking(status.picking));
                 }
-                let moved_on = !self.frames && self
-                    .read
-                    .is_some_and(|(revision, at)| revision != status.revision && at.elapsed() >= REREAD);
+                let moved_on = !self.frames
+                    && self
+                        .read
+                        .is_some_and(|(revision, at)| revision != status.revision && at.elapsed() >= REREAD);
                 self.stale |= moved_on;
                 status.revision
             }
@@ -362,20 +370,26 @@ mod tests {
                             "watch" => format!("ok watch {}\n", app.status),
                             "tree" => {
                                 let tree = Tree {
-                                    nodes: vec![Node { name: app.name.into(), ..Node::default() }],
+                                    nodes: vec![Node {
+                                        name: app.name.into(),
+                                        ..Node::default()
+                                    }],
                                 }
                                 .encode();
                                 format!("ok tree {}\n{tree}", tree.len())
                             }
                             "vitals" => "ok vitals 7\nheap=5\n".to_owned(),
-                            request if request.starts_with("frames ") && !request.ends_with("off") => match app.frames {
-                                Some(last) => {
-                                    let seen = request["frames ".len()..].parse().unwrap_or(0);
-                                    let text: String = (seen + 1..=last).map(|n| format!("{n} 0 1 1 1 1 0\n")).collect();
-                                    format!("ok frames {}\n{text}", text.len())
+                            request if request.starts_with("frames ") && !request.ends_with("off") => {
+                                match app.frames {
+                                    Some(last) => {
+                                        let seen = request["frames ".len()..].parse().unwrap_or(0);
+                                        let text: String =
+                                            (seen + 1..=last).map(|n| format!("{n} 0 1 1 1 1 0\n")).collect();
+                                        format!("ok frames {}\n{text}", text.len())
+                                    }
+                                    None => "err unknown command\n".to_owned(),
                                 }
-                                None => "err unknown command\n".to_owned(),
-                            },
+                            }
                             other => {
                                 if !other.starts_with("hello ") {
                                     app.asked.push(other.to_owned());
@@ -447,7 +461,11 @@ mod tests {
     fn highlights_and_picks_go_to_the_app_and_what_was_picked_comes_back() {
         let (endpoint, app) = app("App");
         // Picked before this inspector came: not news to it.
-        app.lock().unwrap().status = Status { picks: 3, picked: Some(1), ..Status::default() };
+        app.lock().unwrap().status = Status {
+            picks: 3,
+            picked: Some(1),
+            ..Status::default()
+        };
         let watch = watching(endpoint);
         name(&watch);
 
@@ -460,9 +478,23 @@ mod tests {
         }
 
         app.lock().unwrap().status.picking = true;
-        assert!(until(&watch, |seen| if let InspectorEvent::Picking(on) = seen { Some(on) } else { None }));
-        app.lock().unwrap().status = Status { picks: 4, picked: Some(9), ..Status::default() };
-        let picked = until(&watch, |seen| if let InspectorEvent::Picked(id) = seen { Some(id) } else { None });
+        assert!(until(&watch, |seen| if let InspectorEvent::Picking(on) = seen {
+            Some(on)
+        } else {
+            None
+        }));
+        app.lock().unwrap().status = Status {
+            picks: 4,
+            picked: Some(9),
+            ..Status::default()
+        };
+        let picked = until(&watch, |seen| {
+            if let InspectorEvent::Picked(id) = seen {
+                Some(id)
+            } else {
+                None
+            }
+        });
         assert_eq!(picked, 9, "and the pick from before was never reported");
     }
 
@@ -477,7 +509,9 @@ mod tests {
 
         let next = |watch: &InspectorWatch| {
             until(watch, |seen| match seen {
-                InspectorEvent::Frames(frames) => Some(frames.frames.iter().map(|frame| frame.index).collect::<Vec<_>>()),
+                InspectorEvent::Frames(frames) => {
+                    Some(frames.frames.iter().map(|frame| frame.index).collect::<Vec<_>>())
+                }
                 _ => None,
             })
         };
@@ -504,7 +538,13 @@ mod tests {
         let watch = watching(app("App").0);
         name(&watch);
         let heap = |watch: &InspectorWatch| {
-            until(watch, |seen| if let InspectorEvent::Vitals(vitals) = seen { vitals.heap } else { None })
+            until(watch, |seen| {
+                if let InspectorEvent::Vitals(vitals) = seen {
+                    vitals.heap
+                } else {
+                    None
+                }
+            })
         };
         watch.ask(InspectorRequest::Vitals(true));
         assert_eq!((heap(&watch), heap(&watch)), (5, 5));

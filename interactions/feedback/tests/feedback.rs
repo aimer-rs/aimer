@@ -1,11 +1,10 @@
 use std::time::Duration;
 
 use aimer_feedback::{
-    Announcement, AnnouncementPriority, Announcer, DismissReason, FocusTarget, ManualClock,
-    MotionPolicy, OverlayHost, OverlayId, OverlayLifecycle, OverlayModality, OverlayRequest,
-    ProgressError, ProgressIndicator, ProgressState, Spinner, StatusBanner, StatusKind, Toast,
-    ToastAction, ToastQueue, ToastQueueEvent, Tooltip, TooltipController, TooltipEvent,
-    TooltipTouch, TouchPolicy,
+    Announcement, AnnouncementPriority, Announcer, DismissReason, FocusTarget, ManualClock, MotionPolicy, OverlayHost,
+    OverlayId, OverlayLifecycle, OverlayModality, OverlayRequest, ProgressError, ProgressIndicator, ProgressState,
+    Spinner, StatusBanner, StatusKind, Toast, ToastAction, ToastQueue, ToastQueueEvent, Tooltip, TooltipController,
+    TooltipEvent, TooltipTouch, TouchPolicy,
 };
 
 #[derive(Default)]
@@ -72,10 +71,7 @@ fn queue_timeout_excludes_a_paused_interval_and_advances_in_order() {
     queue.enqueue(Toast::new("second").persistent());
     let mut host = TestHost::default();
 
-    assert!(matches!(
-        queue.pump(&mut host, None),
-        ToastQueueEvent::Presented(_)
-    ));
+    assert!(matches!(queue.pump(&mut host, None), ToastQueueEvent::Presented(_)));
     clock.advance(Duration::from_millis(500));
     assert!(queue.pause());
     clock.advance(Duration::from_secs(2));
@@ -92,10 +88,7 @@ fn queue_timeout_excludes_a_paused_interval_and_advances_in_order() {
         }
     ));
     assert_eq!(host.dismissed[0].1, DismissReason::Timeout);
-    assert!(matches!(
-        queue.pump(&mut host, None),
-        ToastQueueEvent::Presented(_)
-    ));
+    assert!(matches!(queue.pump(&mut host, None), ToastQueueEvent::Presented(_)));
     assert_eq!(queue.active().map(Toast::message), Some("second"));
 }
 
@@ -116,14 +109,8 @@ fn queue_replacement_updates_the_active_overlay_and_actions_dismiss_it() {
             .kind(aimer_feedback::ToastKind::Success)
             .replacement_key("save"),
     );
-    assert_eq!(
-        queue.active_handles().map(|handles| handles.0),
-        Some(replacement_id)
-    );
-    assert!(matches!(
-        queue.pump(&mut host, None),
-        ToastQueueEvent::Updated(_)
-    ));
+    assert_eq!(queue.active_handles().map(|handles| handles.0), Some(replacement_id));
+    assert!(matches!(queue.pump(&mut host, None), ToastQueueEvent::Updated(_)));
     assert_eq!(queue.active().map(Toast::message), Some("saved"));
     assert_eq!(host.dismissed[0].1, DismissReason::Replaced);
 
@@ -159,10 +146,7 @@ fn queue_keeps_the_previous_overlay_when_replacement_cannot_be_dismissed() {
     assert_eq!(queue.active().map(Toast::message), Some("old"));
 
     host.reject_dismiss = false;
-    assert!(matches!(
-        queue.pump(&mut host, None),
-        ToastQueueEvent::Updated(_)
-    ));
+    assert!(matches!(queue.pump(&mut host, None), ToastQueueEvent::Updated(_)));
     assert_eq!(queue.active().map(Toast::message), Some("new"));
 }
 
@@ -217,10 +201,7 @@ fn overlay_lifecycle_keeps_previous_request_when_replacement_is_rejected() {
 
     assert_eq!(returned, first);
     assert_eq!(lifecycle.active_id(), Some(first));
-    assert_eq!(
-        lifecycle.active_request().map(OverlayRequest::text),
-        Some("first")
-    );
+    assert_eq!(lifecycle.active_request().map(OverlayRequest::text), Some("first"));
     assert_eq!(host.presented.len(), 1);
 }
 
@@ -241,14 +222,8 @@ fn tooltip_waits_for_hover_delay_and_dismisses_when_the_trigger_leaves() {
     clock.advance(Duration::from_millis(499));
     assert!(matches!(tooltip.pump(&mut host), TooltipEvent::Pending));
     clock.advance(Duration::from_millis(1));
-    assert!(matches!(
-        tooltip.pump(&mut host),
-        TooltipEvent::Presented(_)
-    ));
-    assert_eq!(
-        host.presented[0].kind(),
-        aimer_feedback::OverlayKind::Tooltip
-    );
+    assert!(matches!(tooltip.pump(&mut host), TooltipEvent::Presented(_)));
+    assert_eq!(host.presented[0].kind(), aimer_feedback::OverlayKind::Tooltip);
     assert_eq!(
         host.presented[0].modality_value(),
         aimer_feedback::OverlayModality::NonModal
@@ -272,16 +247,10 @@ fn visible_tooltip_reanchors_through_the_same_host_lifecycle() {
     let mut host = TestHost::default();
     tooltip.set_anchor(aimer_feedback::Rect::new(4.0, 4.0, 12.0, 12.0));
     tooltip.set_hovered(true);
-    assert!(matches!(
-        tooltip.pump(&mut host),
-        TooltipEvent::Presented(_)
-    ));
+    assert!(matches!(tooltip.pump(&mut host), TooltipEvent::Presented(_)));
 
     tooltip.set_anchor(aimer_feedback::Rect::new(80.0, 80.0, 12.0, 12.0));
-    assert!(matches!(
-        tooltip.pump(&mut host),
-        TooltipEvent::Presented(_)
-    ));
+    assert!(matches!(tooltip.pump(&mut host), TooltipEvent::Presented(_)));
     assert_eq!(host.dismissed[0].1, DismissReason::Replaced);
     assert_eq!(host.presented[1].anchor_value().unwrap().x(), 80.0);
 }
@@ -289,14 +258,10 @@ fn visible_tooltip_reanchors_through_the_same_host_lifecycle() {
 #[test]
 fn tooltip_keeps_visible_state_when_the_host_rejects_dismissal() {
     let clock = ManualClock::new();
-    let mut tooltip =
-        TooltipController::new(Tooltip::new("Still visible").delay(Duration::ZERO), clock);
+    let mut tooltip = TooltipController::new(Tooltip::new("Still visible").delay(Duration::ZERO), clock);
     let mut host = TestHost::default();
     tooltip.set_hovered(true);
-    assert!(matches!(
-        tooltip.pump(&mut host),
-        TooltipEvent::Presented(_)
-    ));
+    assert!(matches!(tooltip.pump(&mut host), TooltipEvent::Presented(_)));
 
     host.reject_dismiss = true;
     tooltip.set_hovered(false);
@@ -327,10 +292,7 @@ fn immediate_touch_policy_can_show_without_hover_and_hides_on_touch_end() {
     let mut host = TestHost::default();
 
     tooltip.touch(TooltipTouch::Started);
-    assert!(matches!(
-        tooltip.pump(&mut host),
-        TooltipEvent::Presented(_)
-    ));
+    assert!(matches!(tooltip.pump(&mut host), TooltipEvent::Presented(_)));
     tooltip.touch(TooltipTouch::Ended);
     assert!(matches!(
         tooltip.pump(&mut host),
@@ -345,9 +307,7 @@ fn immediate_touch_policy_can_show_without_hover_and_hides_on_touch_end() {
 fn focused_tooltip_can_announce_through_the_explicit_accessibility_adapter() {
     let clock = ManualClock::new();
     let mut tooltip = TooltipController::new(
-        Tooltip::new("Keyboard help")
-            .delay(Duration::ZERO)
-            .show_on_hover(false),
+        Tooltip::new("Keyboard help").delay(Duration::ZERO).show_on_hover(false),
         clock,
     );
     let mut host = TestHost::default();
@@ -370,22 +330,11 @@ fn progress_accepts_finite_boundaries_and_rejects_invalid_fractions() {
     assert_eq!(progress.semantics().min, 0.0);
     assert_eq!(progress.semantics().max, 1.0);
 
-    progress
-        .set_determinate(1.0)
-        .expect("one is a valid boundary");
+    progress.set_determinate(1.0).expect("one is a valid boundary");
     assert_eq!(progress.fraction(), Some(1.0));
-    assert_eq!(
-        ProgressIndicator::determinate(-0.01),
-        Err(ProgressError::OutOfRange)
-    );
-    assert_eq!(
-        ProgressIndicator::determinate(1.01),
-        Err(ProgressError::OutOfRange)
-    );
-    assert_eq!(
-        ProgressIndicator::determinate(f32::NAN),
-        Err(ProgressError::NonFinite)
-    );
+    assert_eq!(ProgressIndicator::determinate(-0.01), Err(ProgressError::OutOfRange));
+    assert_eq!(ProgressIndicator::determinate(1.01), Err(ProgressError::OutOfRange));
+    assert_eq!(ProgressIndicator::determinate(f32::NAN), Err(ProgressError::NonFinite));
 
     progress.set_indeterminate();
     assert_eq!(progress.state(), ProgressState::Indeterminate);
@@ -416,9 +365,7 @@ fn feedback_indicators_and_status_banners_are_composable_widgets() {
     assert_widget(Tooltip::new("help"));
     assert_widget(Toast::new("saved"));
     assert_widget(StatusBanner::new("Saved").kind(StatusKind::Success));
-    assert_widget(
-        aimer_feedback::FeedbackSlot::new(StatusKind::Loading).child(aimer_container::ZeroSizedBox),
-    );
+    assert_widget(aimer_feedback::FeedbackSlot::new(StatusKind::Loading).child(aimer_container::ZeroSizedBox));
     assert_eq!(
         StatusBanner::new("failure")
             .kind(StatusKind::Error)
@@ -432,11 +379,7 @@ fn feedback_indicators_and_status_banners_are_composable_widgets() {
 fn status_banner_accepts_theme_visual_overrides() {
     let background = aimer_widget::base::Color::Rgba(18, 24, 32, 230);
     let foreground = aimer_widget::base::Color::Rgba(245, 247, 250, 255);
-    let padding = aimer_style::LayoutSpacing::new()
-        .top(10)
-        .bottom(8)
-        .left(14)
-        .right(14);
+    let padding = aimer_style::LayoutSpacing::new().top(10).bottom(8).left(14).right(14);
     let banner = StatusBanner::success("Saved")
         .background_color(background)
         .foreground_color(foreground)

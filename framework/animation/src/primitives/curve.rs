@@ -70,8 +70,8 @@ pub trait Curve: Send + Sync + 'static {
 
 #[cfg(test)]
 mod tests {
-    use std::hint::black_box;
     use aimer_time::Instant;
+    use std::hint::black_box;
 
     use super::golden::{GOLDEN, INPUTS};
     use super::*;
@@ -100,7 +100,11 @@ mod tests {
     fn assert_matches_golden(name: &str, expected: &[f32; 25], curve: &impl Curve) {
         for (input, expected) in INPUTS.iter().zip(expected) {
             let got = curve.transform(*input);
-            assert_eq!(got.to_bits(), expected.to_bits(), "{name} at t = {input}: got {got}, was {expected}");
+            assert_eq!(
+                got.to_bits(),
+                expected.to_bits(),
+                "{name} at t = {input}: got {got}, was {expected}"
+            );
         }
     }
 
@@ -120,7 +124,11 @@ mod tests {
         assert_matches_golden("EASE_IN", &golden("EASE_IN"), &curves::EASE_IN);
         assert_matches_golden("EASE_OUT", &golden("EASE_OUT"), &curves::EASE_OUT);
         assert_matches_golden("EASE_IN_OUT", &golden("EASE_IN_OUT"), &curves::EASE_IN_OUT);
-        assert_matches_golden("CUBIC_BEZIER", &golden("CUBIC_BEZIER"), &curves::cubic_bezier(0.17, 0.74, 0.30, 1.0));
+        assert_matches_golden(
+            "CUBIC_BEZIER",
+            &golden("CUBIC_BEZIER"),
+            &curves::cubic_bezier(0.17, 0.74, 0.30, 1.0),
+        );
         assert_matches_golden("DECELERATE", &golden("DECELERATE"), &curves::DECELERATE);
         assert_matches_golden("BOUNCE_OUT", &golden("BOUNCE_OUT"), &curves::BOUNCE_OUT);
         assert_matches_golden("BOUNCE_IN", &golden("BOUNCE_IN"), &curves::BOUNCE_IN);
@@ -128,9 +136,21 @@ mod tests {
         assert_matches_golden("ELASTIC_IN", &golden("ELASTIC_IN"), &curves::ELASTIC_IN);
         assert_matches_golden("ELASTIC_OUT", &golden("ELASTIC_OUT"), &curves::ELASTIC_OUT);
         assert_matches_golden("ELASTIC_IN_OUT", &golden("ELASTIC_IN_OUT"), &curves::ELASTIC_IN_OUT);
-        assert_matches_golden("FAST_OUT_SLOW_IN", &golden("FAST_OUT_SLOW_IN"), &curves::FAST_OUT_SLOW_IN);
-        assert_matches_golden("LINEAR_OUT_SLOW_IN", &golden("LINEAR_OUT_SLOW_IN"), &curves::LINEAR_OUT_SLOW_IN);
-        assert_matches_golden("FAST_OUT_LINEAR_IN", &golden("FAST_OUT_LINEAR_IN"), &curves::FAST_OUT_LINEAR_IN);
+        assert_matches_golden(
+            "FAST_OUT_SLOW_IN",
+            &golden("FAST_OUT_SLOW_IN"),
+            &curves::FAST_OUT_SLOW_IN,
+        );
+        assert_matches_golden(
+            "LINEAR_OUT_SLOW_IN",
+            &golden("LINEAR_OUT_SLOW_IN"),
+            &curves::LINEAR_OUT_SLOW_IN,
+        );
+        assert_matches_golden(
+            "FAST_OUT_LINEAR_IN",
+            &golden("FAST_OUT_LINEAR_IN"),
+            &curves::FAST_OUT_LINEAR_IN,
+        );
     }
 
     #[test]
@@ -192,8 +212,14 @@ mod tests {
     fn handles_compare_by_curve_and_custom_curves_by_identity() {
         assert_eq!(curves::EASE_IN.into_any(), curves::EASE_IN.into_any());
         assert_ne!(curves::EASE_IN.into_any(), curves::EASE_OUT.into_any());
-        assert_eq!(curves::cubic_bezier(0.1, 0.2, 0.3, 0.4).into_any(), curves::cubic_bezier(0.1, 0.2, 0.3, 0.4).into_any());
-        assert_ne!(curves::cubic_bezier(0.1, 0.2, 0.3, 0.4).into_any(), curves::cubic_bezier(0.1, 0.2, 0.3, 0.5).into_any());
+        assert_eq!(
+            curves::cubic_bezier(0.1, 0.2, 0.3, 0.4).into_any(),
+            curves::cubic_bezier(0.1, 0.2, 0.3, 0.4).into_any()
+        );
+        assert_ne!(
+            curves::cubic_bezier(0.1, 0.2, 0.3, 0.4).into_any(),
+            curves::cubic_bezier(0.1, 0.2, 0.3, 0.5).into_any()
+        );
 
         let custom = Stepped.into_any();
         assert_eq!(custom, custom.clone(), "a clone is the same curve");
@@ -225,7 +251,10 @@ mod tests {
     #[test]
     fn handles_describe_themselves() {
         assert_eq!(format!("{:?}", curves::EASE_IN_OUT.into_any()), "EaseInOut");
-        assert_eq!(format!("{:?}", curves::cubic_bezier(0.1, 0.2, 0.3, 0.4).into_any()), "CubicBezier(0.1, 0.2, 0.3, 0.4)");
+        assert_eq!(
+            format!("{:?}", curves::cubic_bezier(0.1, 0.2, 0.3, 0.4).into_any()),
+            "CubicBezier(0.1, 0.2, 0.3, 0.4)"
+        );
         assert_eq!(format!("{:?}", Stepped.into_any()), "Custom");
     }
 

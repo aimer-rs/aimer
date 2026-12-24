@@ -24,7 +24,11 @@ pub struct TrayMenuItem {
 pub enum TrayMenuEntry {
     Item(TrayMenuItem),
     Separator,
-    Submenu { title: String, enabled: bool, menu: TrayMenu },
+    Submenu {
+        title: String,
+        enabled: bool,
+        menu: TrayMenu,
+    },
 }
 
 /// A list of items, separators and submenus.
@@ -102,7 +106,11 @@ impl TrayMenu {
     /// Adds a submenu.
     #[inline]
     pub fn submenu(mut self, title: impl Into<String>, menu: TrayMenu) -> Self {
-        self.entries.push(TrayMenuEntry::Submenu { title: title.into(), enabled: true, menu });
+        self.entries.push(TrayMenuEntry::Submenu {
+            title: title.into(),
+            enabled: true,
+            menu,
+        });
         self
     }
 
@@ -163,7 +171,11 @@ mod tests {
     #[test]
     fn for_each_visits_in_display_order() {
         let inner = TrayMenu::new().item(TrayItemId(2), "b");
-        let menu = TrayMenu::new().item(TrayItemId(1), "a").separator().submenu("s", inner).item(TrayItemId(3), "c");
+        let menu = TrayMenu::new()
+            .item(TrayItemId(1), "a")
+            .separator()
+            .submenu("s", inner)
+            .item(TrayItemId(3), "c");
         let mut seen = Vec::new();
         menu.for_each_item(&mut |item| seen.push(item.id.0));
         assert_eq!(seen, [1, 2, 3]);

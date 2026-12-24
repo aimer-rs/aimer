@@ -84,14 +84,17 @@ impl SdfMorphExampleState {
     /// A morph that is already at its end, so the page opens on `shape`.
     fn resting(shape: ShapePreset) -> SdfAnimation {
         let animation = SdfAnimation::new(shape, shape, DURATION, curves::EASE_IN_OUT);
-        animation.controller().set_value(1.0);
+        animation
+            .controller()
+            .set_value(1.0);
         animation
     }
 
     /// Starts morphing from wherever the picture is to `shape`.
     fn morph_to(&mut self, shape: ShapePreset) {
         self.animation = SdfAnimation::new(self.shape, shape, DURATION, curves::EASE_IN_OUT);
-        self.animation.forward_from_first_tick();
+        self.animation
+            .forward_from_first_tick();
         self.shape = shape;
     }
 
@@ -125,34 +128,53 @@ impl State<SdfMorphExample> for SdfMorphExampleState {
         let look = this.look.get();
 
         let pictures = {
-            let animation = this.animation.clone();
+            let animation = this
+                .animation
+                .clone();
             let shared = Rc::clone(&this.look);
             let fill = app_theme.primary_color;
-            AnimatedBuilder::new(this.animation.controller().clone(), move |progress| {
-                let mut frame = animation.frame_at(progress);
-                frame.look = shared.get().clamped();
-                Row::new().gaps(LayoutSpacing::all(48)).children([
-                    // The morph as a filled shape.
-                    Container::new()
-                        .padding(LayoutSpacing::all(24))
-                        .child(
-                            DecorationBox::new()
-                                .decoration(
-                                    SdfShapeDecoration::new(frame.clone())
-                                        .color(fill)
-                                        .outline_color(Color::WHITE)
-                                        .glow_color(fill.with_alpha(0.6)),
+            AnimatedBuilder::new(
+                this.animation
+                    .controller()
+                    .clone(),
+                move |progress| {
+                    let mut frame = animation.frame_at(progress);
+                    frame.look = shared
+                        .get()
+                        .clamped();
+                    Row::new()
+                        .gaps(LayoutSpacing::all(48))
+                        .children([
+                            // The morph as a filled shape.
+                            Container::new()
+                                .padding(LayoutSpacing::all(24))
+                                .child(
+                                    DecorationBox::new()
+                                        .decoration(
+                                            SdfShapeDecoration::new(frame.clone())
+                                                .color(fill)
+                                                .outline_color(Color::WHITE)
+                                                .glow_color(fill.with_alpha(0.6)),
+                                        )
+                                        .child(
+                                            SizedBox::new()
+                                                .width(SIDE)
+                                                .height(SIDE),
+                                        ),
                                 )
-                                .child(SizedBox::new().width(SIDE).height(SIDE)),
-                        )
-                        .boxed(),
-                    // The same morph as a clip over a picture.
-                    Container::new()
-                        .padding(LayoutSpacing::all(24))
-                        .child(ClipShape::new().morph(frame).child(artwork()))
-                        .boxed(),
-                ])
-            })
+                                .boxed(),
+                            // The same morph as a clip over a picture.
+                            Container::new()
+                                .padding(LayoutSpacing::all(24))
+                                .child(
+                                    ClipShape::new()
+                                        .morph(frame)
+                                        .child(artwork()),
+                                )
+                                .boxed(),
+                        ])
+                },
+            )
         };
 
         let slider = |label: &'static str, value: f32, set: fn(&mut SdfLook, f32)| {
@@ -248,7 +270,11 @@ fn text_button(
 ) -> AnyWidget {
     let style = TextStyle::new()
         .font_size(16)
-        .font_weight(if selected { FontWeight::Bolder } else { FontWeight::Normal })
+        .font_weight(if selected {
+            FontWeight::Bolder
+        } else {
+            FontWeight::Normal
+        })
         .color(if selected {
             app_theme.primary_color
         } else {
@@ -261,7 +287,13 @@ fn text_button(
         });
     TextButton::new(label)
         .style(style.clone())
-        .hover_style(style.color(app_theme.primary_color.lighten(0.22)))
+        .hover_style(
+            style.color(
+                app_theme
+                    .primary_color
+                    .lighten(0.22),
+            ),
+        )
         .on_press(on_press)
         .boxed()
 }
@@ -291,16 +323,29 @@ fn note(text: &'static str, app_theme: &ThemeData) -> AnyWidget {
 /// A diagonal gradient, so the clip shows both where it cuts and what it keeps.
 fn artwork() -> impl Widget {
     DecorationBox::new()
-        .decoration(Gradient::linear().angle(135.0).colors([
-            Color::Rgb(255, 94, 98),
-            Color::Rgb(255, 195, 113),
-            Color::Rgb(60, 120, 255),
-        ]))
-        .child(SizedBox::new().width(SIDE).height(SIDE))
+        .decoration(
+            Gradient::linear()
+                .angle(135.0)
+                .colors([
+                    Color::Rgb(255, 94, 98),
+                    Color::Rgb(255, 195, 113),
+                    Color::Rgb(60, 120, 255),
+                ]),
+        )
+        .child(
+            SizedBox::new()
+                .width(SIDE)
+                .height(SIDE),
+        )
 }
 
 /// A row: the label and its value above a control.
-fn labelled(label: &'static str, value: String, control: AnyWidget, app_theme: ThemeData) -> AnyWidget {
+fn labelled(
+    label: &'static str,
+    value: String,
+    control: AnyWidget,
+    app_theme: ThemeData,
+) -> AnyWidget {
     Container::new()
         .padding(LayoutSpacing::all(12))
         .box_decoration(
@@ -308,16 +353,20 @@ fn labelled(label: &'static str, value: String, control: AnyWidget, app_theme: T
                 .background_color(app_theme.surface_color)
                 .border_radius(12),
         )
-        .child(Column::new().gaps(LayoutSpacing::all(8)).children([
-            Text::new(format!("{label}: {value}"))
-                .text_style(
-                    TextStyle::new()
-                        .font_size(14)
-                        .font_weight(FontWeight::Bold)
-                        .color(app_theme.on_surface_color),
-                )
-                .boxed(),
-            control,
-        ]))
+        .child(
+            Column::new()
+                .gaps(LayoutSpacing::all(8))
+                .children([
+                    Text::new(format!("{label}: {value}"))
+                        .text_style(
+                            TextStyle::new()
+                                .font_size(14)
+                                .font_weight(FontWeight::Bold)
+                                .color(app_theme.on_surface_color),
+                        )
+                        .boxed(),
+                    control,
+                ]),
+        )
         .boxed()
 }

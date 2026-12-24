@@ -83,10 +83,7 @@ impl Backoff {
 
     /// The wait after the `failures`-th failure (the first failure is `1`).
     pub fn delay_after(&self, failures: u32) -> Duration {
-        let growth = self
-            .factor
-            .checked_pow(failures.saturating_sub(1))
-            .unwrap_or(u32::MAX);
+        let growth = self.factor.checked_pow(failures.saturating_sub(1)).unwrap_or(u32::MAX);
         self.initial.saturating_mul(growth).min(self.max_delay)
     }
 
@@ -168,10 +165,7 @@ impl Venus {
 ///
 /// With no runtime there is no timer, so the operation gets a single attempt.
 #[inline]
-pub fn retry<T, E, F, Fut>(
-    backoff: Backoff,
-    operation: F,
-) -> impl Future<Output = Result<T, E>> + use<T, E, F, Fut>
+pub fn retry<T, E, F, Fut>(backoff: Backoff, operation: F) -> impl Future<Output = Result<T, E>> + use<T, E, F, Fut>
 where
     F: FnMut() -> Fut,
     Fut: Future<Output = Result<T, E>>,
@@ -262,10 +256,7 @@ mod tests {
 
         let delays: Vec<_> = (1..=5).map(|n| backoff.delay_after(n)).collect();
 
-        assert_eq!(
-            delays,
-            [100, 200, 400, 500, 500].map(Duration::from_millis)
-        );
+        assert_eq!(delays, [100, 200, 400, 500, 500].map(Duration::from_millis));
     }
 
     #[test]

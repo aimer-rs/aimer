@@ -8,10 +8,10 @@ mod delay;
 mod drive;
 mod ext;
 // The browser has no threads to run a lane on.
-#[cfg(not(target_arch = "wasm32"))]
-mod lane;
 mod handle;
 mod join;
+#[cfg(not(target_arch = "wasm32"))]
+mod lane;
 mod latest;
 mod lifecycle;
 pub mod mpsc;
@@ -36,8 +36,8 @@ mod task;
 mod test_host;
 mod timeout;
 mod venus;
-pub mod watch;
 mod waiters;
+pub mod watch;
 // Only the offload pool hands wakers across threads.
 #[cfg(not(target_arch = "wasm32"))]
 mod waker_slot;
@@ -46,35 +46,33 @@ mod yielding;
 pub use crate::budget::{
     FrameBudget, FrameGovernor, IDLE_SLICE_FLOOR, MICROTASK_BUDGET_WARNING, time_remaining_in_frame,
 };
-#[cfg(not(target_arch = "wasm32"))]
-pub use crate::offload::{OffloadPool, Offloaded};
 pub use crate::completion::{Completer, Completion, Interrupted, completion};
 pub use crate::delay::{Interval, Sleep, delayed, interval, sleep, sleep_until, spawn_delayed, timeout};
-#[cfg(not(target_arch = "wasm32"))]
-pub use crate::lane::{Lane, LaneState};
 pub use crate::ext::FutureExt;
 pub use crate::handle::{JoinError, JoinHandle};
-pub use crate::join::{
-    IntoJoin, IntoTryJoin, JoinAll, TryJoinAll, join, join_all, try_join, try_join_all,
-};
-pub use crate::notify::{Notified, Notify};
+pub use crate::join::{IntoJoin, IntoTryJoin, JoinAll, TryJoinAll, join, join_all, try_join, try_join_all};
+#[cfg(not(target_arch = "wasm32"))]
+pub use crate::lane::{Lane, LaneState};
 pub use crate::latest::{Latest, latest};
 pub use crate::lifecycle::{Lifecycle, LifecycleSubscription, notify_lifecycle, on_lifecycle};
+pub use crate::notify::{Notified, Notify};
+#[cfg(not(target_arch = "wasm32"))]
+pub use crate::offload::{OffloadPool, Offloaded};
 pub use crate::panic_hook::install_panic_hook;
 pub use crate::phase::{Hop, next_frame, on_idle, run_in_phase};
 pub use crate::poll_context::PollContext;
 pub use crate::race::{Either, Race, RaceAll, race, race_all};
 pub use crate::rate_limit::{Debouncer, Throttler, debouncer, throttler};
 pub use crate::retry::{Backoff, retry, retry_when};
-pub use crate::semaphore::{Acquire, Permit, Semaphore};
 pub use crate::scheduler::{LocalScheduler, is_polling_task};
+pub use crate::semaphore::{Acquire, Permit, Semaphore};
 pub use crate::shared::{OnceCell, Shared, shared};
 pub use crate::stream::{Stream, StreamExt};
 pub use crate::task::{Notifier, Phase, ScopeId, TaskId, TaskScope};
 pub use crate::timeout::TimeoutError;
-pub use crate::venus::{Venus, spawn_local, spawn_with_handle};
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::venus::spawn_blocking;
+pub use crate::venus::{Venus, spawn_local, spawn_with_handle};
 pub use crate::yielding::{YieldNow, yield_if_over_budget, yield_now};
 
 #[cfg(test)]
@@ -147,10 +145,7 @@ mod frame_overhead {
 
         for _ in 0..8 {
             drive_one_empty_frame(&venus);
-            assert!(
-                !venus.has_ready_work(),
-                "an idle frame claimed to have work"
-            );
+            assert!(!venus.has_ready_work(), "an idle frame claimed to have work");
         }
     }
 }
@@ -178,25 +173,15 @@ mod runtime_spec {
         let venus = Venus::new();
         let seen = Rc::new(Cell::new(None));
 
-        assert!(
-            !crate::is_polling_task(),
-            "nothing is polling before a task runs"
-        );
+        assert!(!crate::is_polling_task(), "nothing is polling before a task runs");
         let observed = seen.clone();
         venus.spawn(async move {
             observed.set(Some(crate::is_polling_task()));
         });
         venus.run_microtasks();
 
-        assert_eq!(
-            seen.get(),
-            Some(true),
-            "the task saw that it was being polled"
-        );
-        assert!(
-            !crate::is_polling_task(),
-            "and it is over once the poll returns"
-        );
+        assert_eq!(seen.get(), Some(true), "the task saw that it was being polled");
+        assert!(!crate::is_polling_task(), "and it is over once the poll returns");
     }
 
     /// The bound the whole design exists to delete: a task captures an `Rc` — a
@@ -319,9 +304,7 @@ mod runtime_spec {
         let venus_for_task = venus.clone();
         let mutated = state.clone();
         venus.spawn(async move {
-            let sum = venus_for_task
-                .spawn_blocking(|| (1..=10).sum::<u32>())
-                .await;
+            let sum = venus_for_task.spawn_blocking(|| (1..=10).sum::<u32>()).await;
             mutated.set(sum);
         });
 
@@ -345,9 +328,7 @@ mod runtime_spec {
         let venus_for_task = venus.clone();
         let observed = ran_off_thread.clone();
         venus.spawn(async move {
-            let worker_thread = venus_for_task
-                .spawn_blocking(|| thread::current().id())
-                .await;
+            let worker_thread = venus_for_task.spawn_blocking(|| thread::current().id()).await;
             observed.set(worker_thread != ui_thread);
         });
 
@@ -362,9 +343,9 @@ mod runtime_spec {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_wake_from_a_worker_notifies_the_event_loop() {
+        use aimer_time::{Duration, Instant};
         use std::sync::atomic::{AtomicUsize, Ordering};
         use std::sync::{Arc, mpsc};
-        use aimer_time::{Duration, Instant};
 
         let venus = Venus::new();
         let pings = Arc::new(AtomicUsize::new(0));
@@ -396,9 +377,7 @@ mod runtime_spec {
         // The task can resolve a moment before the worker's notifier call
         // returns, so wait for the ping rather than reading it once.
         let deadline = Instant::now() + Duration::from_secs(5);
-        while (venus.task_count() > 0 || pings.load(Ordering::SeqCst) == 0)
-            && Instant::now() < deadline
-        {
+        while (venus.task_count() > 0 || pings.load(Ordering::SeqCst) == 0) && Instant::now() < deadline {
             venus.run_microtasks();
             std::thread::yield_now();
         }

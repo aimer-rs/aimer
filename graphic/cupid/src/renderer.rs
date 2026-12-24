@@ -196,8 +196,7 @@ fn resolve_material_request(
     if request.kind == crate::pipeline::material::MaterialKind::Gradient {
         // Ramp geometry is authored in logical pixels from the bounds origin.
         // A conic ramp keeps its start angle; every other slot is a length.
-        let lengths = if request.gradient.shape == crate::pipeline::material::GradientShape::Conic
-        {
+        let lengths = if request.gradient.shape == crate::pipeline::material::GradientShape::Conic {
             2
         } else {
             4
@@ -235,11 +234,7 @@ fn transform_scales(transform: &Mat3) -> (f32, f32) {
     )
 }
 
-fn transform_text_shadow(
-    shadow: TextShadowRequest,
-    transform: &Mat3,
-    alpha: f32,
-) -> TextShadowRequest {
+fn transform_text_shadow(shadow: TextShadowRequest, transform: &Mat3, alpha: f32) -> TextShadowRequest {
     let offset_x = transform.cols[0][0] * shadow.offset_x + transform.cols[1][0] * shadow.offset_y;
     let offset_y = transform.cols[0][1] * shadow.offset_x + transform.cols[1][1] * shadow.offset_y;
     TextShadowRequest {
@@ -272,8 +267,7 @@ impl PlacedRect {
                 turn: [0.0; 4],
             };
         }
-        let (x, y) =
-            transform.transform_point(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
+        let (x, y) = transform.transform_point(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
         let size = [rect.width * scale_x, rect.height * scale_y];
         let (cos, sin) = if scale_x > 0.0 {
             (cols[0][0] / scale_x, cols[0][1] / scale_x)
@@ -338,8 +332,7 @@ fn build_fill_rect_instances(
 
     let outline_instance = has_outline.then(|| {
         // The quad is expanded by the outline width, so the ring is visible.
-        let expanded =
-            Rect::new(rect.x - ol, rect.y - ot, rect.width + ol + or, rect.height + ot + ob);
+        let expanded = Rect::new(rect.x - ol, rect.y - ot, rect.width + ol + or, rect.height + ot + ob);
         let placed = PlacedRect::new(expanded, current_transform, scale_x, scale_y);
 
         let mut scaled_ow = outline_width;

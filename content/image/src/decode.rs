@@ -68,8 +68,7 @@ pub(crate) fn upload_size(width: u32, height: u32, target: Target, limit: u32) -
     let (width_scaled, height_scaled) = if target == Target::UNBOUNDED || width == 0 || height == 0 {
         (width, height)
     } else {
-        let scale = (f64::from(target.width) / f64::from(width))
-            .max(f64::from(target.height) / f64::from(height));
+        let scale = (f64::from(target.width) / f64::from(width)).max(f64::from(target.height) / f64::from(height));
         if scale >= 1.0 {
             (width, height)
         } else {
@@ -150,11 +149,7 @@ pub(crate) fn resource_from_rgba(
 }
 
 /// Wraps pixels the caller already holds, without copying them.
-pub(crate) fn resource_from_shared(
-    pixels: Arc<[u8]>,
-    width: u32,
-    height: u32,
-) -> Option<Arc<ImageResource>> {
+pub(crate) fn resource_from_shared(pixels: Arc<[u8]>, width: u32, height: u32) -> Option<Arc<ImageResource>> {
     let texture_id = ImageResource::texture_id_for(&pixels, width, height);
     let revision = ImageResource::content_revision_for(&pixels, width, height);
     ImageResource::rgba8(texture_id, revision, width, height, pixels).map(Arc::new)
@@ -162,11 +157,7 @@ pub(crate) fn resource_from_shared(
 
 /// Scales a decoded image to cover `target` within `limit`, then wraps it.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn prepare(
-    image: image::RgbaImage,
-    target: Target,
-    limit: u32,
-) -> Option<Arc<ImageResource>> {
+pub(crate) fn prepare(image: image::RgbaImage, target: Target, limit: u32) -> Option<Arc<ImageResource>> {
     let (width, height) = image.dimensions();
     let (upload_width, upload_height) = upload_size(width, height, target, limit);
     let rgba = if (upload_width, upload_height) == (width, height) {
@@ -194,10 +185,10 @@ pub(crate) fn decode(
     target: Target,
     limit: u32,
 ) -> Result<Decoded, Arc<str>> {
-    let image = image::load_from_memory(bytes)
-        .map_err(|error| Arc::<str>::from(format!("Failed to decode image: {error}")))?;
-    let resource = prepare(image.into_rgba8(), target, limit)
-        .ok_or_else(|| Arc::<str>::from("Decoded image has no pixels"))?;
+    let image =
+        image::load_from_memory(bytes).map_err(|error| Arc::<str>::from(format!("Failed to decode image: {error}")))?;
+    let resource =
+        prepare(image.into_rgba8(), target, limit).ok_or_else(|| Arc::<str>::from("Decoded image has no pixels"))?;
     Ok(Decoded {
         resource,
         animation: animation_bytes(bytes, shared),
@@ -293,20 +284,9 @@ mod tests {
     #[test]
     fn a_photo_scaled_for_its_box_keeps_its_own_intrinsic_size() {
         let photo = image::RgbaImage::from_pixel(400, 300, image::Rgba([10, 20, 30, 255]));
-        let resource = prepare(
-            photo,
-            Target {
-                width: 96,
-                height: 64,
-            },
-            u32::MAX,
-        )
-        .expect("a photo has pixels");
+        let resource = prepare(photo, Target { width: 96, height: 64 }, u32::MAX).expect("a photo has pixels");
         assert_eq!((resource.width(), resource.height()), (96, 72));
-        assert_eq!(
-            (resource.intrinsic_width(), resource.intrinsic_height()),
-            (400, 300)
-        );
+        assert_eq!((resource.intrinsic_width(), resource.intrinsic_height()), (400, 300));
         assert_eq!(&resource.rgba()[..4], &[10, 20, 30, 255]);
     }
 

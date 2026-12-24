@@ -124,7 +124,11 @@ impl FrameClock {
     }
 
     fn start_at(now: AnimInstant) -> Self {
-        Self { started: now, lap: now, frame: Frame::default() }
+        Self {
+            started: now,
+            lap: now,
+            frame: Frame::default(),
+        }
     }
 
     /// Gives the time since the last step to `step`, which has just ended.
@@ -173,9 +177,7 @@ struct Kept {
 
 impl Kept {
     fn is_settled(&self, now: AnimInstant) -> bool {
-        !self.awaited
-            || (self.screened && self.frame.gpu.is_some())
-            || now.duration_since(self.finished) >= PATIENCE
+        !self.awaited || (self.screened && self.frame.gpu.is_some()) || now.duration_since(self.finished) >= PATIENCE
     }
 }
 
@@ -189,7 +191,11 @@ struct Log {
 
 impl Log {
     const fn new() -> Self {
-        Self { epoch: None, last: 0, frames: VecDeque::new() }
+        Self {
+            epoch: None,
+            last: 0,
+            frames: VecDeque::new(),
+        }
     }
 
     fn finish_at(&mut self, mut clock: FrameClock, builds: u32, now: AnimInstant, awaited: bool) -> u64 {
@@ -214,7 +220,10 @@ impl Log {
     /// Changes the frame numbered `index`, if it is still kept.
     fn tell(&mut self, index: u64, change: impl FnOnce(&mut Kept)) {
         // The numbers of the kept frames have no gaps.
-        let place = self.frames.front().and_then(|first| index.checked_sub(first.frame.index));
+        let place = self
+            .frames
+            .front()
+            .and_then(|first| index.checked_sub(first.frame.index));
         if let Some(kept) = place.and_then(|place| self.frames.get_mut(usize::try_from(place).ok()?)) {
             change(kept);
         }
@@ -231,7 +240,9 @@ impl Log {
         let after = index.filter(|&index| index <= self.last).unwrap_or(0);
         let from = self.frames.partition_point(|kept| kept.frame.index <= after);
         let settled = self.frames.range(from..).take_while(|kept| kept.is_settled(now));
-        Frames { frames: settled.map(|kept| kept.frame).collect() }
+        Frames {
+            frames: settled.map(|kept| kept.frame).collect(),
+        }
     }
 }
 
@@ -256,7 +267,10 @@ mod tests {
         log.finish_at(clock, 9, began + 10 * MS, false);
 
         let frame = log.since(None, began).frames[0];
-        assert_eq!((frame.rebuild, frame.sync, frame.draw, frame.record), (4 * MS, MS, 2 * MS, 3 * MS));
+        assert_eq!(
+            (frame.rebuild, frame.sync, frame.draw, frame.record),
+            (4 * MS, MS, 2 * MS, 3 * MS)
+        );
         assert_eq!((frame.index, frame.start, frame.builds), (1, Duration::ZERO, 9));
     }
 
@@ -267,7 +281,13 @@ mod tests {
         for n in 0..4 {
             record(&mut log, began + n * 8 * MS);
         }
-        let indexes = |since| log.since(since, began).frames.iter().map(|frame| frame.index).collect::<Vec<_>>();
+        let indexes = |since| {
+            log.since(since, began)
+                .frames
+                .iter()
+                .map(|frame| frame.index)
+                .collect::<Vec<_>>()
+        };
         assert_eq!(indexes(None), [1, 2, 3, 4]);
         assert_eq!(indexes(Some(2)), [3, 4]);
         assert_eq!(indexes(Some(4)), [0u64; 0]);
@@ -307,22 +327,35 @@ mod tests {
         }
         // Heard of out of order: the second is known first.
         log.shown_at(2, Some(5 * MS), now);
-        assert!(log.since(None, now).frames.is_empty(), "the first would never be asked for again");
+        assert!(
+            log.since(None, now).frames.is_empty(),
+            "the first would never be asked for again"
+        );
         log.shown_at(1, None, now);
 
         let given = log.since(None, now).frames;
-        assert_eq!(given.iter().map(|frame| (frame.index, frame.gpu, frame.shown)).collect::<Vec<_>>(), [
-            (1, Some(3 * MS), None),
-            // It began at 8 ms and was on the screen at 35 ms.
-            (2, Some(3 * MS), Some(27 * MS)),
-        ]);
+        assert_eq!(
+            given
+                .iter()
+                .map(|frame| (frame.index, frame.gpu, frame.shown))
+                .collect::<Vec<_>>(),
+            [
+                (1, Some(3 * MS), None),
+                // It began at 8 ms and was on the screen at 35 ms.
+                (2, Some(3 * MS), Some(27 * MS)),
+            ]
+        );
     }
 
     #[test]
     fn a_frame_nobody_tells_of_is_not_waited_for_forever() {
         let (mut log, began) = rendering();
         log.tell(1, |kept| kept.awaited = false);
-        assert_eq!(log.since(None, began + 40 * MS).frames.len(), 1, "dropped frames are known at once");
+        assert_eq!(
+            log.since(None, began + 40 * MS).frames.len(),
+            1,
+            "dropped frames are known at once"
+        );
         assert_eq!(log.since(None, began + 9 * MS + PATIENCE).frames.len(), 2);
     }
 

@@ -9,30 +9,184 @@ mod control;
 
 use std::collections::HashMap;
 
+use super::common::{self, Dest, float_text, has_arithmetic, int_text};
 use crate::ast::*;
 use crate::error::{Result, bail};
-use super::common::{self, Dest, float_text, has_arithmetic, int_text};
 use crate::resolve::{Program, bind_args};
 use crate::sema::{Env, Globals, Scalar, Ty, Var, is_constructor, is_intrinsic};
 
 const RESERVED: &[&str] = &[
-    "alias", "break", "case", "const", "const_assert", "continue", "continuing", "default", "diagnostic", "discard",
-    "else", "enable", "false", "fn", "for", "if", "let", "loop", "override", "requires", "return", "struct", "switch",
-    "true", "var", "while", "NULL", "Self", "abstract", "active", "alignas", "alignof", "as", "asm", "asm_fragment",
-    "async", "attribute", "auto", "await", "become", "binding_array", "cast", "catch", "class", "co_await",
-    "co_return", "co_yield", "coherent", "column_major", "common", "compile", "compile_fragment", "concept",
-    "const_cast", "consteval", "constexpr", "constinit", "crate", "debugger", "decltype", "delete", "demote",
-    "demote_to_helper", "do", "dynamic_cast", "enum", "explicit", "export", "extends", "extern", "external",
-    "fallthrough", "filter", "final", "finally", "friend", "from", "fxgroup", "get", "goto", "groupshared", "highp",
-    "impl", "implements", "import", "inline", "instanceof", "interface", "layout", "lowp", "macro", "macro_rules",
-    "match", "mediump", "meta", "mod", "module", "move", "mut", "mutable", "namespace", "new", "nil", "noexcept",
-    "noinline", "nointerpolation", "noperspective", "null", "nullptr", "of", "operator", "package", "packoffset",
-    "partition", "pass", "patch", "pixelfragment", "precise", "precision", "premerge", "priv", "protected", "pub",
-    "public", "readonly", "ref", "regardless", "register", "reinterpret_cast", "require", "resource", "restrict",
-    "self", "set", "shared", "sizeof", "smooth", "snorm", "static", "static_assert", "static_cast", "std",
-    "subroutine", "super", "target", "template", "this", "thread_local", "throw", "trait", "try", "type", "typedef",
-    "typeid", "typename", "typeof", "union", "unless", "unorm", "unsafe", "unsized", "use", "using", "varying",
-    "virtual", "volatile", "wgsl", "where", "with", "writeonly", "yield",
+    "alias",
+    "break",
+    "case",
+    "const",
+    "const_assert",
+    "continue",
+    "continuing",
+    "default",
+    "diagnostic",
+    "discard",
+    "else",
+    "enable",
+    "false",
+    "fn",
+    "for",
+    "if",
+    "let",
+    "loop",
+    "override",
+    "requires",
+    "return",
+    "struct",
+    "switch",
+    "true",
+    "var",
+    "while",
+    "NULL",
+    "Self",
+    "abstract",
+    "active",
+    "alignas",
+    "alignof",
+    "as",
+    "asm",
+    "asm_fragment",
+    "async",
+    "attribute",
+    "auto",
+    "await",
+    "become",
+    "binding_array",
+    "cast",
+    "catch",
+    "class",
+    "co_await",
+    "co_return",
+    "co_yield",
+    "coherent",
+    "column_major",
+    "common",
+    "compile",
+    "compile_fragment",
+    "concept",
+    "const_cast",
+    "consteval",
+    "constexpr",
+    "constinit",
+    "crate",
+    "debugger",
+    "decltype",
+    "delete",
+    "demote",
+    "demote_to_helper",
+    "do",
+    "dynamic_cast",
+    "enum",
+    "explicit",
+    "export",
+    "extends",
+    "extern",
+    "external",
+    "fallthrough",
+    "filter",
+    "final",
+    "finally",
+    "friend",
+    "from",
+    "fxgroup",
+    "get",
+    "goto",
+    "groupshared",
+    "highp",
+    "impl",
+    "implements",
+    "import",
+    "inline",
+    "instanceof",
+    "interface",
+    "layout",
+    "lowp",
+    "macro",
+    "macro_rules",
+    "match",
+    "mediump",
+    "meta",
+    "mod",
+    "module",
+    "move",
+    "mut",
+    "mutable",
+    "namespace",
+    "new",
+    "nil",
+    "noexcept",
+    "noinline",
+    "nointerpolation",
+    "noperspective",
+    "null",
+    "nullptr",
+    "of",
+    "operator",
+    "package",
+    "packoffset",
+    "partition",
+    "pass",
+    "patch",
+    "pixelfragment",
+    "precise",
+    "precision",
+    "premerge",
+    "priv",
+    "protected",
+    "pub",
+    "public",
+    "readonly",
+    "ref",
+    "regardless",
+    "register",
+    "reinterpret_cast",
+    "require",
+    "resource",
+    "restrict",
+    "self",
+    "set",
+    "shared",
+    "sizeof",
+    "smooth",
+    "snorm",
+    "static",
+    "static_assert",
+    "static_cast",
+    "std",
+    "subroutine",
+    "super",
+    "target",
+    "template",
+    "this",
+    "thread_local",
+    "throw",
+    "trait",
+    "try",
+    "type",
+    "typedef",
+    "typeid",
+    "typename",
+    "typeof",
+    "union",
+    "unless",
+    "unorm",
+    "unsafe",
+    "unsized",
+    "use",
+    "using",
+    "varying",
+    "virtual",
+    "volatile",
+    "wgsl",
+    "where",
+    "with",
+    "writeonly",
+    "yield",
 ];
 
 /// Source name to WGSL name: reserved words and `__x` names are not legal identifiers.
@@ -45,7 +199,6 @@ fn ident(s: &str) -> String {
         s.to_string()
     }
 }
-
 
 pub fn emit(p: &Program) -> Result<String> {
     let mut em = Emitter {
@@ -89,7 +242,10 @@ impl<'a> Emitter<'a> {
     fn run(&mut self) -> Result<String> {
         self.locations = common::assign_locations(self.p, self.g)?;
         let mut chunks: Vec<String> = Vec::new();
-        chunks.push(format!("// Generated by aimer_transpiler from `{}.aimer`. Do not edit.", self.p.name));
+        chunks.push(format!(
+            "// Generated by aimer_transpiler from `{}.aimer`. Do not edit.",
+            self.p.name
+        ));
 
         let mut resources = Vec::new();
         for it in &self.p.items {
@@ -103,7 +259,10 @@ impl<'a> Emitter<'a> {
                     ResourceKind::Uniform => "var<uniform>",
                     _ => "var",
                 };
-                resources.push(format!("@group({group}) @binding({binding})\n{var} {}: {ty};", ident(name)));
+                resources.push(format!(
+                    "@group({group}) @binding({binding})\n{var} {}: {ty};",
+                    ident(name)
+                ));
             }
         }
         if !resources.is_empty() {
@@ -112,7 +271,9 @@ impl<'a> Emitter<'a> {
 
         for it in &self.p.items {
             if let ItemKind::Struct { name, fields, .. } = &it.kind {
-                let text = self.emit_struct(it, name, fields).map_err(|e| e.context(format!("struct `{name}`")))?;
+                let text = self
+                    .emit_struct(it, name, fields)
+                    .map_err(|e| e.context(format!("struct `{name}`")))?;
                 if !self.p.external.contains(name) {
                     chunks.push(text);
                 }
@@ -156,7 +317,11 @@ impl<'a> Emitter<'a> {
                 }
             }
             let ty = self.ty_text(&self.g.resolve_type(&f.ty)?)?;
-            let prefix = if attrs.is_empty() { String::new() } else { format!("{} ", attrs.join(" ")) };
+            let prefix = if attrs.is_empty() {
+                String::new()
+            } else {
+                format!("{} ", attrs.join(" "))
+            };
             out.push_str(&format!("    {prefix}{}: {ty},\n", ident(&f.name)));
         }
         out.push('}');
@@ -185,7 +350,15 @@ impl<'a> Emitter<'a> {
     // ---- functions ----
 
     fn emit_fn(&mut self, it: &Item) -> Result<String> {
-        let ItemKind::Fn { name, params, ret, body } = &it.kind else { unreachable!() };
+        let ItemKind::Fn {
+            name,
+            params,
+            ret,
+            body,
+        } = &it.kind
+        else {
+            unreachable!()
+        };
         self.env = Env::new();
         self.lines.clear();
         self.indent = 1;
@@ -257,7 +430,11 @@ impl<'a> Emitter<'a> {
             } else {
                 ""
             };
-            bail!("the body has type {}, but the function returns {}{hint}", body_ty.describe(), ret_ty.describe());
+            bail!(
+                "the body has type {}, but the function returns {}{hint}",
+                body_ty.describe(),
+                ret_ty.describe()
+            );
         }
 
         // Tables for runtime-indexed const arrays get a local name that cannot clash with locals.
@@ -283,7 +460,11 @@ impl<'a> Emitter<'a> {
         if let Some(s) = stage {
             out.push_str(&format!("@{s}\n"));
         }
-        out.push_str(&format!("fn {}({}){ret_text} {{\n", ident(name), param_texts.join(", ")));
+        out.push_str(&format!(
+            "fn {}({}){ret_text} {{\n",
+            ident(name),
+            param_texts.join(", ")
+        ));
         for n in self.tables_used.clone() {
             out.push_str(&self.table_decl(&n)?);
         }
@@ -350,7 +531,14 @@ impl<'a> Emitter<'a> {
 
     fn declare_local(&mut self, source: &str, ty: Ty, mutable: bool) -> String {
         let emitted = self.alloc_name(source);
-        self.env.declare(source, Var { ty, mutable, emitted: emitted.clone() });
+        self.env.declare(
+            source,
+            Var {
+                ty,
+                mutable,
+                emitted: emitted.clone(),
+            },
+        );
         emitted
     }
 
@@ -427,19 +615,29 @@ impl<'a> Emitter<'a> {
     }
 
     fn needs_statements(e: &Expr) -> bool {
-        matches!(e, Expr::If { select: false, .. } | Expr::Match { .. } | Expr::Block(_) | Expr::Loop(_))
+        matches!(
+            e,
+            Expr::If { select: false, .. } | Expr::Match { .. } | Expr::Block(_) | Expr::Loop(_)
+        )
     }
 
     fn emit_stmt(&mut self, s: &Stmt) -> Result<()> {
         match s {
             Stmt::Expr(e) => self.emit_into(e, &Dest::Discard),
-            Stmt::Let { mutable, name, ty, init } => {
+            Stmt::Let {
+                mutable,
+                name,
+                ty,
+                init,
+            } => {
                 let declared = ty.as_ref().map(|t| self.g.resolve_type(t)).transpose()?;
                 let Some(init) = init else {
                     if !*mutable {
                         bail!("`let {name};` without a value must be `let mut {name}: T;`");
                     }
-                    let Some(t) = declared else { bail!("`let mut {name};` needs a type") };
+                    let Some(t) = declared else {
+                        bail!("`let mut {name};` needs a type")
+                    };
                     let emitted = self.declare_local(name, t.clone(), true);
                     let tt = self.ty_text(&t)?;
                     self.push(format!("var {emitted}: {tt};"));
@@ -463,7 +661,14 @@ impl<'a> Emitter<'a> {
                     let emitted = self.alloc_name(name);
                     self.push(format!("var {emitted}: {tt};"));
                     self.emit_into(init, &Dest::Assign(emitted.clone()))?;
-                    self.env.declare(name, Var { ty: var_ty, mutable: *mutable, emitted });
+                    self.env.declare(
+                        name,
+                        Var {
+                            ty: var_ty,
+                            mutable: *mutable,
+                            emitted,
+                        },
+                    );
                 } else {
                     let text = self.emit_expr(init)?;
                     if text.is_empty() {
@@ -492,7 +697,12 @@ impl<'a> Emitter<'a> {
                 self.push("}");
                 Ok(())
             }
-            Expr::If { select: false, cond, then, els } => {
+            Expr::If {
+                select: false,
+                cond,
+                then,
+                els,
+            } => {
                 let c = self.emit_expr(cond)?;
                 self.emit_if_rest(&c, then, els, dest)
             }
@@ -545,7 +755,13 @@ impl<'a> Emitter<'a> {
                 self.push("}");
                 Ok(())
             }
-            Expr::For { var, lo, hi, inclusive, body } => {
+            Expr::For {
+                var,
+                lo,
+                hi,
+                inclusive,
+                body,
+            } => {
                 let ty = self.type_of(lo)?;
                 let texts = self.emit_operands(&[lo, hi])?;
                 let hi_text = if self.is_stable(hi) {
@@ -573,7 +789,11 @@ impl<'a> Emitter<'a> {
                     Some(x) => {
                         let vt = self.type_of(x)?;
                         if vt != self.ret && vt != Ty::Never {
-                            bail!("`return` of {}, but the function returns {}", vt.describe(), self.ret.describe());
+                            bail!(
+                                "`return` of {}, but the function returns {}",
+                                vt.describe(),
+                                self.ret.describe()
+                            );
                         }
                         if self.ret == Ty::Unit {
                             bail!("`return` with a value in a function that returns ()");
@@ -583,7 +803,10 @@ impl<'a> Emitter<'a> {
                     }
                     None => {
                         if self.ret != Ty::Unit {
-                            bail!("`return` without a value in a function that returns {}", self.ret.describe());
+                            bail!(
+                                "`return` without a value in a function that returns {}",
+                                self.ret.describe()
+                            );
                         }
                         self.push("return;");
                     }
@@ -591,7 +814,9 @@ impl<'a> Emitter<'a> {
                 Ok(())
             }
             Expr::Break(v) => {
-                let Some(ctx) = self.loops.last().cloned() else { bail!("`break` outside of a loop") };
+                let Some(ctx) = self.loops.last().cloned() else {
+                    bail!("`break` outside of a loop")
+                };
                 match (v, ctx) {
                     (Some(x), Some(d)) => {
                         self.emit_into(x, &d)?;
@@ -652,7 +877,15 @@ impl<'a> Emitter<'a> {
     fn inline_text(&mut self, e: &Expr) -> Result<String> {
         let t = self.emit_expr(e)?;
         Ok(match e {
-            Expr::Int(_) | Expr::Float(_) | Expr::Bool(_) | Expr::Path(_) | Expr::Call { .. } | Expr::Field(..) | Expr::Index(..) | Expr::Cast(..) | Expr::ArrayLit(_) => t,
+            Expr::Int(_)
+            | Expr::Float(_)
+            | Expr::Bool(_)
+            | Expr::Path(_)
+            | Expr::Call { .. }
+            | Expr::Field(..)
+            | Expr::Index(..)
+            | Expr::Cast(..)
+            | Expr::ArrayLit(_) => t,
             _ => format!("({t})"),
         })
     }
@@ -702,7 +935,11 @@ impl<'a> Emitter<'a> {
     }
 
     fn postfix_base(base: &Expr, text: String) -> String {
-        if matches!(base, Expr::Binary(..) | Expr::Unary(..)) { format!("({text})") } else { text }
+        if matches!(base, Expr::Binary(..) | Expr::Unary(..)) {
+            format!("({text})")
+        } else {
+            text
+        }
     }
 
     fn emit_expr(&mut self, e: &Expr) -> Result<String> {
@@ -724,7 +961,11 @@ impl<'a> Emitter<'a> {
             }
             Expr::Unary(op, x) => {
                 let t = self.emit_expr(x)?;
-                let t = if matches!(**x, Expr::Binary(..) | Expr::Unary(..)) { format!("({t})") } else { t };
+                let t = if matches!(**x, Expr::Binary(..) | Expr::Unary(..)) {
+                    format!("({t})")
+                } else {
+                    t
+                };
                 Ok(format!("{}{t}", op.text()))
             }
             Expr::Binary(op @ (BinOp::And | BinOp::Or), l, r) => self.emit_logical(*op, l, r),
@@ -763,7 +1004,9 @@ impl<'a> Emitter<'a> {
             }
             Expr::Index(base, idx) => {
                 if let Expr::Path(n) = &**base {
-                    if self.env.lookup(n).is_none() && self.g.consts.get(n).is_some_and(|c| matches!(c.ty, Ty::Array(..))) {
+                    if self.env.lookup(n).is_none()
+                        && self.g.consts.get(n).is_some_and(|c| matches!(c.ty, Ty::Array(..)))
+                    {
                         let c = self.g.consts[n].clone();
                         if let (Some(i), Expr::ArrayLit(items)) = (self.g.const_int(idx), &c.value) {
                             let Some(item) = usize::try_from(i).ok().and_then(|i| items.get(i)) else {
@@ -797,7 +1040,12 @@ impl<'a> Emitter<'a> {
                 let t = self.emit_operands(&refs)?;
                 Ok(format!("{}({})", self.ty_text(&ty)?, t.join(", ")))
             }
-            Expr::If { select: true, cond, then, els } => self.emit_select(cond, then, els),
+            Expr::If {
+                select: true,
+                cond,
+                then,
+                els,
+            } => self.emit_select(cond, then, els),
             Expr::Block(_) | Expr::If { .. } | Expr::Match { .. } | Expr::Loop(_) => {
                 let ty = self.type_of(e)?;
                 if matches!(ty, Ty::Unit | Ty::Never) {
@@ -810,7 +1058,12 @@ impl<'a> Emitter<'a> {
                 self.emit_into(e, &Dest::Assign(t.clone()))?;
                 Ok(t)
             }
-            Expr::While { .. } | Expr::For { .. } | Expr::Return(_) | Expr::Break(_) | Expr::Continue | Expr::Discard => {
+            Expr::While { .. }
+            | Expr::For { .. }
+            | Expr::Return(_)
+            | Expr::Break(_)
+            | Expr::Continue
+            | Expr::Discard => {
                 self.emit_into(e, &Dest::Discard)?;
                 Ok(String::new())
             }
@@ -830,7 +1083,11 @@ impl<'a> Emitter<'a> {
         // The right side needs statements, so it may only run when the left side allows it.
         let tmp = self.fresh();
         self.push(format!("var {tmp} = {lt};"));
-        self.push(if op == BinOp::And { format!("if {tmp} {{") } else { format!("if !{tmp} {{") });
+        self.push(if op == BinOp::And {
+            format!("if {tmp} {{")
+        } else {
+            format!("if !{tmp} {{")
+        });
         self.lines.extend(rlines);
         self.indent += 1;
         self.push(format!("{tmp} = {rt};"));
@@ -858,14 +1115,22 @@ impl<'a> Emitter<'a> {
 
     fn emit_select(&mut self, cond: &Expr, then: &Block, els: &Option<Box<Expr>>) -> Result<String> {
         let arm = |b: &Block| -> Option<Expr> {
-            if b.stmts.is_empty() { b.tail.as_deref().cloned() } else { None }
+            if b.stmts.is_empty() {
+                b.tail.as_deref().cloned()
+            } else {
+                None
+            }
         };
         let (Some(t), Some(Expr::Block(eb))) = (arm(then), els.as_deref()) else {
             bail!("`#[select]` needs `if c {{ a }} else {{ b }}` with plain value arms");
         };
-        let Some(f) = arm(eb) else { bail!("`#[select]` needs `if c {{ a }} else {{ b }}` with plain value arms") };
+        let Some(f) = arm(eb) else {
+            bail!("`#[select]` needs `if c {{ a }} else {{ b }}` with plain value arms")
+        };
         if !self.is_trivial(&t) || !self.is_trivial(&f) {
-            bail!("`#[select]` arms must be trivial expressions (no blocks or control flow, and only calls to pure functions); `select` evaluates both arms");
+            bail!(
+                "`#[select]` arms must be trivial expressions (no blocks or control flow, and only calls to pure functions); `select` evaluates both arms"
+            );
         }
         let texts = self.emit_operands(&[&f, &t, cond])?;
         Ok(format!("select({}, {}, {})", texts[0], texts[1], texts[2]))
@@ -886,7 +1151,9 @@ impl<'a> Emitter<'a> {
                 full
             }
             "bitcast" => {
-                let Some(g) = generics.first() else { bail!("`bitcast` needs a target type") };
+                let Some(g) = generics.first() else {
+                    bail!("`bitcast` needs a target type")
+                };
                 format!("bitcast<{}>", self.ty_text(&self.g.resolve_type(g)?)?)
             }
             n if is_intrinsic(n) => n.to_string(),

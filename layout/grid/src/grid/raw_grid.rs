@@ -5,8 +5,8 @@ use std::rc::Rc;
 use aimer_attribute::{BoxConstraint, ResolvedSize, Vec2d};
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, Drawable, Element, ErrorElement, EventElement, LayoutElement, Rebuildable,
-    VisitorElement, detect_overflow,
+    AnyElement, Drawable, Element, ErrorElement, EventElement, LayoutElement, Rebuildable, VisitorElement,
+    detect_overflow,
 };
 
 use super::implementation::{GridAlignment, GridOverflow};
@@ -125,16 +125,10 @@ impl Display for GridError {
                 write!(formatter, "Grid items {first} and {second} overlap")
             }
             Self::InvalidPixels { axis, index, value } => {
-                write!(
-                    formatter,
-                    "Grid {axis} track {index} has invalid pixel size {value}"
-                )
+                write!(formatter, "Grid {axis} track {index} has invalid pixel size {value}")
             }
             Self::InvalidFraction { axis, index, value } => {
-                write!(
-                    formatter,
-                    "Grid {axis} track {index} has invalid fraction {value}"
-                )
+                write!(formatter, "Grid {axis} track {index} has invalid fraction {value}")
             }
             Self::UnboundedFractionalTrack { axis } => {
                 write!(
@@ -166,20 +160,13 @@ fn fits(
 ) -> bool {
     column + column_span <= columns
         && (row..row + row_span).all(|r| {
-            occupied.get(r).is_none_or(|cells| {
-                cells[column..column + column_span]
-                    .iter()
-                    .all(Option::is_none)
-            })
+            occupied
+                .get(r)
+                .is_none_or(|cells| cells[column..column + column_span].iter().all(Option::is_none))
         })
 }
 
-fn occupy(
-    occupied: &mut Vec<Vec<Option<usize>>>,
-    placement: GridPlacement,
-    item: usize,
-    columns: usize,
-) {
+fn occupy(occupied: &mut Vec<Vec<Option<usize>>>, placement: GridPlacement, item: usize, columns: usize) {
     let row = placement.row.unwrap();
     let column = placement.column.unwrap();
     ensure_rows(occupied, row + placement.row_span, columns);
@@ -240,10 +227,7 @@ pub(crate) fn resolve_placements(
                         .flat_map(|cells| cells.iter().skip(column).take(placement.column_span))
                         .find_map(|slot| *slot)
                         .unwrap();
-                    return Err(GridError::OverlappingItems {
-                        first,
-                        second: index,
-                    });
+                    return Err(GridError::OverlappingItems { first, second: index });
                 }
                 (row, column)
             }
@@ -285,8 +269,7 @@ pub(crate) fn resolve_placements(
             }
             (None, None) => unreachable!(),
         };
-        let placement =
-            GridPlacement::resolved(row, column, placement.row_span, placement.column_span);
+        let placement = GridPlacement::resolved(row, column, placement.row_span, placement.column_span);
         occupy(&mut occupied, placement, index, columns);
         resolved[index] = placement;
     }
@@ -309,8 +292,7 @@ pub(crate) fn resolve_placements(
                 )
             })
             .unwrap();
-        let placement =
-            GridPlacement::resolved(row, column, placement.row_span, placement.column_span);
+        let placement = GridPlacement::resolved(row, column, placement.row_span, placement.column_span);
         occupy(&mut occupied, placement, index, columns);
         resolved[index] = placement;
         cursor = row * columns + column + 1;
@@ -374,19 +356,9 @@ pub(crate) fn resolve_tracks(
 
 /// Raises the minimum of the auto tracks in a span so that they hold `desired`; the pixel tracks
 /// of the span take their size out of it.
-fn apply_auto_minimum(
-    tracks: &[GridTrack],
-    minima: &mut [f32],
-    start: usize,
-    span: usize,
-    desired: f32,
-    gap: f32,
-) {
+fn apply_auto_minimum(tracks: &[GridTrack], minima: &mut [f32], start: usize, span: usize, desired: f32, gap: f32) {
     let covered = &tracks[start..start + span];
-    if covered
-        .iter()
-        .any(|track| matches!(track, GridTrack::Fr(_)))
-    {
+    if covered.iter().any(|track| matches!(track, GridTrack::Fr(_))) {
         return;
     }
     let fixed = covered
@@ -396,15 +368,11 @@ fn apply_auto_minimum(
             GridTrack::Fr(_) | GridTrack::Auto => None,
         })
         .sum::<f32>();
-    let auto_count = covered
-        .iter()
-        .filter(|track| **track == GridTrack::Auto)
-        .count();
+    let auto_count = covered.iter().filter(|track| **track == GridTrack::Auto).count();
     if auto_count == 0 {
         return;
     }
-    let contribution =
-        (desired - fixed - gap * span.saturating_sub(1) as f32).max(0.0) / auto_count as f32;
+    let contribution = (desired - fixed - gap * span.saturating_sub(1) as f32).max(0.0) / auto_count as f32;
     for index in start..start + span {
         if tracks[index] == GridTrack::Auto {
             minima[index] = minima[index].max(contribution);
@@ -464,13 +432,8 @@ impl RawGrid {
             return Ok(Rc::clone(layout));
         }
         let (column_gap, row_gap) = (self.column_gap, self.row_gap);
-        let placements = self
-            .children
-            .iter()
-            .map(|item| item.placement)
-            .collect::<Vec<_>>();
-        let resolved_placements =
-            resolve_placements(&placements, self.columns.len(), self.rows.len())?;
+        let placements = self.children.iter().map(|item| item.placement).collect::<Vec<_>>();
+        let resolved_placements = resolve_placements(&placements, self.columns.len(), self.rows.len())?;
         let mut rows = self.rows.clone();
         rows.resize(resolved_placements.row_count, GridTrack::Auto);
 
@@ -507,12 +470,7 @@ impl RawGrid {
 
         let mut row_minima = vec![0.0_f32; rows.len()];
         for (item, placement) in self.children.iter().zip(&resolved_placements.items) {
-            let cell_width = span_size(
-                &columns,
-                placement.column.unwrap(),
-                placement.column_span,
-                column_gap,
-            );
+            let cell_width = span_size(&columns, placement.column.unwrap(), placement.column_span, column_gap);
             let mut child_ctx = ctx.clone();
             child_ctx.parent_size = ResolvedSize {
                 width: cell_width,
@@ -526,22 +484,9 @@ impl RawGrid {
             };
             let size = item.child.computed_size(&child_ctx);
             let start = placement.row.unwrap();
-            apply_auto_minimum(
-                &rows,
-                &mut row_minima,
-                start,
-                placement.row_span,
-                size.height,
-                row_gap,
-            );
+            apply_auto_minimum(&rows, &mut row_minima, start, placement.row_span, size.height, row_gap);
         }
-        let rows = resolve_tracks(
-            &rows,
-            ctx.box_constraint.max_height,
-            row_gap,
-            &row_minima,
-            "rows",
-        )?;
+        let rows = resolve_tracks(&rows, ctx.box_constraint.max_height, row_gap, &row_minima, "rows")?;
         let size = ResolvedSize {
             width: tracks_size(&columns, column_gap),
             height: tracks_size(&rows, row_gap),
@@ -562,22 +507,13 @@ impl RawGrid {
             ctx.device_scale.to_bits(),
             // A layout resolved while a layout-root pass rebuilds may describe
             // cells that are about to be replaced; it serves only that pass.
-            (
-                layout_generation.0,
-                aimer_widget::layout_tree_generation_to_store(),
-            ),
+            (layout_generation.0, aimer_widget::layout_tree_generation_to_store()),
             Rc::clone(&layout),
         ));
         Ok(layout)
     }
 
-    fn draw_item(
-        &self,
-        ctx: &BuildContext,
-        item: &RawGridItem,
-        placement: GridPlacement,
-        layout: &GridLayout,
-    ) {
+    fn draw_item(&self, ctx: &BuildContext, item: &RawGridItem, placement: GridPlacement, layout: &GridLayout) {
         let cell_pos = Vec2d {
             x: track_offset(&layout.columns, placement.column.unwrap(), layout.column_gap),
             y: track_offset(&layout.rows, placement.row.unwrap(), layout.row_gap),
@@ -589,16 +525,9 @@ impl RawGrid {
                 placement.column_span,
                 layout.column_gap,
             ),
-            height: span_size(
-                &layout.rows,
-                placement.row.unwrap(),
-                placement.row_span,
-                layout.row_gap,
-            ),
+            height: span_size(&layout.rows, placement.row.unwrap(), placement.row_span, layout.row_gap),
         };
-        let horizontal = item
-            .horizontal_alignment
-            .unwrap_or(self.horizontal_alignment);
+        let horizontal = item.horizontal_alignment.unwrap_or(self.horizontal_alignment);
         let vertical = item.vertical_alignment.unwrap_or(self.vertical_alignment);
         let mut child_ctx = ctx.clone();
         child_ctx.parent_size = cell_size;
@@ -616,24 +545,19 @@ impl RawGrid {
             max_width: cell_size.width,
             max_height: cell_size.height,
         };
-        let child_size =
-            if horizontal == GridAlignment::Stretch && vertical == GridAlignment::Stretch {
-                cell_size
-            } else {
-                item.child.computed_size(&child_ctx)
-            };
+        let child_size = if horizontal == GridAlignment::Stretch && vertical == GridAlignment::Stretch {
+            cell_size
+        } else {
+            item.child.computed_size(&child_ctx)
+        };
         let offset = Vec2d {
             x: alignment_offset(horizontal, cell_size.width, child_size.width),
             y: alignment_offset(vertical, cell_size.height, child_size.height),
         };
-        child_ctx.set_visible_rect(ctx.visible_rect().map(|(x, y, width, height)| {
-            (
-                x - cell_pos.x - offset.x,
-                y - cell_pos.y - offset.y,
-                width,
-                height,
-            )
-        }));
+        child_ctx.set_visible_rect(
+            ctx.visible_rect()
+                .map(|(x, y, width, height)| (x - cell_pos.x - offset.x, y - cell_pos.y - offset.y, width, height)),
+        );
         let overflow = detect_overflow(child_size, cell_size, offset);
 
         ctx.canvas.save();
@@ -676,16 +600,9 @@ impl RawGrid {
                 placement.column_span,
                 layout.column_gap,
             ),
-            height: span_size(
-                &layout.rows,
-                placement.row?,
-                placement.row_span,
-                layout.row_gap,
-            ),
+            height: span_size(&layout.rows, placement.row?, placement.row_span, layout.row_gap),
         };
-        let horizontal = item
-            .horizontal_alignment
-            .unwrap_or(self.horizontal_alignment);
+        let horizontal = item.horizontal_alignment.unwrap_or(self.horizontal_alignment);
         let vertical = item.vertical_alignment.unwrap_or(self.vertical_alignment);
         let mut child_ctx = ctx.clone();
         child_ctx.parent_size = cell_size;
@@ -703,24 +620,19 @@ impl RawGrid {
             max_width: cell_size.width,
             max_height: cell_size.height,
         };
-        let child_size =
-            if horizontal == GridAlignment::Stretch && vertical == GridAlignment::Stretch {
-                cell_size
-            } else {
-                child.computed_size(&child_ctx)
-            };
+        let child_size = if horizontal == GridAlignment::Stretch && vertical == GridAlignment::Stretch {
+            cell_size
+        } else {
+            child.computed_size(&child_ctx)
+        };
         let offset = Vec2d {
             x: alignment_offset(horizontal, cell_size.width, child_size.width),
             y: alignment_offset(vertical, cell_size.height, child_size.height),
         };
-        child_ctx.set_visible_rect(ctx.visible_rect().map(|(x, y, width, height)| {
-            (
-                x - cell_pos.x - offset.x,
-                y - cell_pos.y - offset.y,
-                width,
-                height,
-            )
-        }));
+        child_ctx.set_visible_rect(
+            ctx.visible_rect()
+                .map(|(x, y, width, height)| (x - cell_pos.x - offset.x, y - cell_pos.y - offset.y, width, height)),
+        );
         let overflow = detect_overflow(child_size, cell_size, offset);
         let render_size = child
             .paint_bounds(&child_ctx)
@@ -822,10 +734,7 @@ impl Drawable for RawGrid {
         ctx: &BuildContext,
         child: &dyn Element,
         child_index: usize,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         let (cell_pos, offset, child_ctx, cell_size, _, render_size, _) =
             self.retained_child_layout(ctx, child, child_index)?;
         let position = child.pos().unwrap_or_default();
@@ -835,11 +744,7 @@ impl Drawable for RawGrid {
             render_size.width,
             render_size.height,
         );
-        if !bounds.x.is_finite()
-            || !bounds.y.is_finite()
-            || !bounds.width.is_finite()
-            || !bounds.height.is_finite()
-        {
+        if !bounds.x.is_finite() || !bounds.y.is_finite() || !bounds.width.is_finite() || !bounds.height.is_finite() {
             return None;
         }
 
@@ -865,11 +770,7 @@ impl Drawable for RawGrid {
             Ok(layout) => {
                 for (item, placement) in self.children.iter().zip(&layout.placements) {
                     let cell_pos = Vec2d {
-                        x: track_offset(
-                            &layout.columns,
-                            placement.column.unwrap(),
-                            layout.column_gap,
-                        ),
+                        x: track_offset(&layout.columns, placement.column.unwrap(), layout.column_gap),
                         y: track_offset(&layout.rows, placement.row.unwrap(), layout.row_gap),
                     };
                     let cell_size = ResolvedSize {
@@ -879,12 +780,7 @@ impl Drawable for RawGrid {
                             placement.column_span,
                             layout.column_gap,
                         ),
-                        height: span_size(
-                            &layout.rows,
-                            placement.row.unwrap(),
-                            placement.row_span,
-                            layout.row_gap,
-                        ),
+                        height: span_size(&layout.rows, placement.row.unwrap(), placement.row_span, layout.row_gap),
                     };
                     if self.overflow == GridOverflow::Clip
                         && !rect_intersects_visible_rect(cell_pos, cell_size, ctx.visible_rect())
@@ -905,7 +801,6 @@ impl EventElement for RawGrid {
     fn event_tree_role(&self) -> aimer_widget::EventTreeRole {
         aimer_widget::EventTreeRole::IndexedHitTestBoundary
     }
-
 }
 
 impl Rebuildable for RawGrid {}
@@ -916,7 +811,6 @@ impl VisitorElement for RawGrid {
             visitor(item.child.as_ref());
         }
     }
-
 
     /// The event and visual child views expose the same grid-item children.
     #[inline]
@@ -957,11 +851,7 @@ impl VisitorElement for RawGrid {
     /// Offers bounded grid children in the topmost-first order used by routed
     /// pointer dispatch.
     #[inline]
-    fn hit_test_children_at_reversed<'a>(
-        &'a self,
-        pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at_reversed<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         for item in self.children.iter().rev() {
             if hit_test_contains(item.child.as_ref(), pos) {
                 visitor(item.child.as_ref());
@@ -1020,9 +910,9 @@ fn rect_intersects_visible_rect(
 
 #[inline]
 fn hit_test_contains(element: &dyn Element, pos: Vec2d) -> bool {
-    element.pos_start_end().is_none_or(|(start, end)| {
-        pos.x >= start.x && pos.x <= end.x && pos.y >= start.y && pos.y <= end.y
-    })
+    element
+        .pos_start_end()
+        .is_none_or(|(start, end)| pos.x >= start.x && pos.x <= end.x && pos.y >= start.y && pos.y <= end.y)
 }
 
 fn tracks_size(tracks: &[f32], gap: f32) -> f32 {
@@ -1082,13 +972,11 @@ mod tests {
     use aimer_container::ZeroSizedBox;
     use aimer_cupid::render_list::DrawCommand;
     use aimer_widget::base::{BuildContext, WindowHandle};
-    use aimer_widget::{
-        AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement,
-    };
+    use aimer_widget::{AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
 
     use super::{
-        GridAlignment, GridError, GridOverflow, GridPlacement, GridTrack, RawGrid, RawGridItem,
-        apply_auto_minimum, resolve_placements, resolve_tracks,
+        GridAlignment, GridError, GridOverflow, GridPlacement, GridTrack, RawGrid, RawGridItem, apply_auto_minimum,
+        resolve_placements, resolve_tracks,
     };
 
     mod layout_scope;
@@ -1257,9 +1145,7 @@ mod tests {
             .commands
             .iter()
             .find_map(|command| match command {
-                aimer_cupid::draw_cmd::DrawCommand::DrawText { text, .. } => {
-                    Some(text.to_string())
-                }
+                aimer_cupid::draw_cmd::DrawCommand::DrawText { text, .. } => Some(text.to_string()),
                 _ => None,
             });
         // Release builds replace the detail with a generic line.
@@ -1444,10 +1330,7 @@ mod tests {
             horizontal_alignment: GridAlignment::Stretch,
             vertical_alignment: GridAlignment::Stretch,
             overflow: GridOverflow::Clip,
-            children: vec![
-                child(visible_draws.clone(), 0),
-                child(hidden_draws.clone(), 1),
-            ],
+            children: vec![child(visible_draws.clone(), 0), child(hidden_draws.clone(), 1)],
             layout_cache: RefCell::new(Vec::new()),
         };
 
@@ -1461,11 +1344,7 @@ mod tests {
     fn position_aware_hit_testing_prunes_offscreen_grid_children() {
         let grid = RawGrid {
             columns: vec![GridTrack::Px(100.0)],
-            rows: vec![
-                GridTrack::Px(20.0),
-                GridTrack::Px(20.0),
-                GridTrack::Px(20.0),
-            ],
+            rows: vec![GridTrack::Px(20.0), GridTrack::Px(20.0), GridTrack::Px(20.0)],
             column_gap: 0.0,
             row_gap: 0.0,
             horizontal_alignment: GridAlignment::Stretch,
@@ -1473,28 +1352,19 @@ mod tests {
             overflow: GridOverflow::Clip,
             children: vec![
                 RawGridItem {
-                    child: HitTestChild::boxed((
-                        Vec2d { x: 0.0, y: 0.0 },
-                        Vec2d { x: 100.0, y: 20.0 },
-                    )),
+                    child: HitTestChild::boxed((Vec2d { x: 0.0, y: 0.0 }, Vec2d { x: 100.0, y: 20.0 })),
                     placement: GridPlacement::default().at(0, 0),
                     horizontal_alignment: None,
                     vertical_alignment: None,
                 },
                 RawGridItem {
-                    child: HitTestChild::boxed((
-                        Vec2d { x: 0.0, y: 20.0 },
-                        Vec2d { x: 100.0, y: 40.0 },
-                    )),
+                    child: HitTestChild::boxed((Vec2d { x: 0.0, y: 20.0 }, Vec2d { x: 100.0, y: 40.0 })),
                     placement: GridPlacement::default().at(1, 0),
                     horizontal_alignment: None,
                     vertical_alignment: None,
                 },
                 RawGridItem {
-                    child: HitTestChild::boxed((
-                        Vec2d { x: 0.0, y: 40.0 },
-                        Vec2d { x: 100.0, y: 60.0 },
-                    )),
+                    child: HitTestChild::boxed((Vec2d { x: 0.0, y: 40.0 }, Vec2d { x: 100.0, y: 60.0 })),
                     placement: GridPlacement::default().at(2, 0),
                     horizontal_alignment: None,
                     vertical_alignment: None,
@@ -1588,20 +1458,11 @@ mod tests {
         assert_eq!(zero_span, Err(GridError::ZeroSpan { item: 0 }));
 
         let overlap = resolve_placements(
-            &[
-                GridPlacement::default().at(0, 0),
-                GridPlacement::default().at(0, 0),
-            ],
+            &[GridPlacement::default().at(0, 0), GridPlacement::default().at(0, 0)],
             2,
             1,
         );
-        assert_eq!(
-            overlap,
-            Err(GridError::OverlappingItems {
-                first: 0,
-                second: 1
-            })
-        );
+        assert_eq!(overlap, Err(GridError::OverlappingItems { first: 0, second: 1 }));
 
         let outside = resolve_placements(&[GridPlacement::default().at(0, 1).column_span(2)], 2, 1);
         assert_eq!(
@@ -1624,8 +1485,7 @@ mod tests {
             GridTrack::Fr(2.0),
         ];
 
-        let resolved =
-            resolve_tracks(&tracks, 140.0, 5.0, &[0.0, 30.0, 0.0, 0.0], "columns").unwrap();
+        let resolved = resolve_tracks(&tracks, 140.0, 5.0, &[0.0, 30.0, 0.0, 0.0], "columns").unwrap();
 
         assert_eq!(resolved, vec![20.0, 30.0, 25.0, 50.0]);
     }
@@ -1634,10 +1494,7 @@ mod tests {
     fn fractional_tracks_require_a_bounded_axis() {
         let result = resolve_tracks(&[GridTrack::Fr(1.0)], f32::MAX, 0.0, &[0.0], "columns");
 
-        assert_eq!(
-            result,
-            Err(GridError::UnboundedFractionalTrack { axis: "columns" })
-        );
+        assert_eq!(result, Err(GridError::UnboundedFractionalTrack { axis: "columns" }));
     }
 
     #[test]
@@ -1671,12 +1528,7 @@ mod tests {
     }
 
     /// A grid of empty cells, so that the sizes in it are the ones of its tracks.
-    fn grid_of(
-        columns: Vec<GridTrack>,
-        rows: Vec<GridTrack>,
-        column_gap: f32,
-        row_gap: f32,
-    ) -> RawGrid {
+    fn grid_of(columns: Vec<GridTrack>, rows: Vec<GridTrack>, column_gap: f32, row_gap: f32) -> RawGrid {
         let cells = columns.len() * rows.len();
         RawGrid {
             columns,
@@ -1773,7 +1625,12 @@ mod tests {
 
     #[test]
     fn the_same_grid_is_the_same_when_only_the_scale_changes() {
-        let grid = grid_of(vec![GridTrack::Px(50.0), GridTrack::Fr(1.0)], vec![GridTrack::Px(20.0)], 3.0, 0.0);
+        let grid = grid_of(
+            vec![GridTrack::Px(50.0), GridTrack::Fr(1.0)],
+            vec![GridTrack::Px(20.0)],
+            3.0,
+            0.0,
+        );
         let at_one = laid_out(&grid, 1.0);
         for scale in [1.25, 1.5, 2.0, 3.0, 1.0] {
             assert_eq!(laid_out(&grid, scale), at_one, "at {scale}");

@@ -19,9 +19,7 @@ const STROKE: &str = r#"{"ty":"st","c":{"a":0,"k":[0,0,1,1]},"o":{"a":0,"k":100}
 
 /// A shape layer with `ks` whose single group holds `items`.
 fn layer(ks: &str, group_tr: &str, items: &str) -> String {
-    format!(
-        r#"{{"ty":4,"nm":"L","ks":{ks},"shapes":[{{"ty":"gr","it":[{items},{{"ty":"tr"{group_tr}}}]}}]}}"#
-    )
+    format!(r#"{{"ty":4,"nm":"L","ks":{ks},"shapes":[{{"ty":"gr","it":[{items},{{"ty":"tr"{group_tr}}}]}}]}}"#)
 }
 
 fn pos(x: f32, y: f32) -> String {
@@ -43,7 +41,15 @@ fn rect_fill_becomes_one_path_node() {
     assert_eq!(node.geometry, Some(0));
     assert!(node.stroke.is_none());
     let fill = node.fill.as_ref().expect("a fill");
-    assert_eq!(fill.color, SvgColor { r: 1.0, g: 0.0, b: 0.0, a: 1.0 });
+    assert_eq!(
+        fill.color,
+        SvgColor {
+            r: 1.0,
+            g: 0.0,
+            b: 0.0,
+            a: 1.0
+        }
+    );
     assert_eq!(fill.rule, SvgFillRule::NonZero);
     assert_eq!(
         &*f.scene.geometries[0].commands,
@@ -55,7 +61,11 @@ fn rect_fill_becomes_one_path_node() {
             SvgPathCommand::Close,
         ]
     );
-    assert!(f.overrides.is_empty(), "nothing differs from the base node: {:?}", f.overrides);
+    assert!(
+        f.overrides.is_empty(),
+        "nothing differs from the base node: {:?}",
+        f.overrides
+    );
 }
 
 #[test]
@@ -66,7 +76,15 @@ fn stroke_node_carries_width_cap_and_color() {
     let stroke = node.stroke.as_ref().expect("a stroke");
     assert_eq!(stroke.width, 2.0);
     assert_eq!(stroke.line_cap, SvgLineCap::Round);
-    assert_eq!(stroke.color, SvgColor { r: 0.0, g: 0.0, b: 1.0, a: 1.0 });
+    assert_eq!(
+        stroke.color,
+        SvgColor {
+            r: 0.0,
+            g: 0.0,
+            b: 1.0,
+            a: 1.0
+        }
+    );
 }
 
 #[test]
@@ -117,7 +135,11 @@ fn layers_are_drawn_bottom_first() {
 
 #[test]
 fn layer_and_group_transforms_compose_into_each_leaf() {
-    let s = scene(&layer(&pos(10.0, 0.0), r#","p":{"a":0,"k":[5,0]}"#, &format!("{RECT},{RED}")));
+    let s = scene(&layer(
+        &pos(10.0, 0.0),
+        r#","p":{"a":0,"k":[5,0]}"#,
+        &format!("{RECT},{RED}"),
+    ));
     let f = s.frame(0.0);
     let o = find(&f.overrides, 0).expect("the leaf moved");
     let t = o.transform.expect("transform override");
@@ -126,11 +148,7 @@ fn layer_and_group_transforms_compose_into_each_leaf() {
 
 #[test]
 fn sibling_groups_keep_their_own_transforms() {
-    let g = |x: f32| {
-        format!(
-            r#"{{"ty":"gr","it":[{RECT},{RED},{{"ty":"tr","p":{{"a":0,"k":[{x},0]}}}}]}}"#
-        )
-    };
+    let g = |x: f32| format!(r#"{{"ty":"gr","it":[{RECT},{RED},{{"ty":"tr","p":{{"a":0,"k":[{x},0]}}}}]}}"#);
     let layer = format!(r#"{{"ty":4,"nm":"L","ks":{{}},"shapes":[{},{}]}}"#, g(1.0), g(2.0));
     let f = scene(&layer).frame(0.0);
     // The later group is drawn first.
@@ -170,7 +188,10 @@ fn animated_transform_changes_overrides_but_reuses_the_scene() {
     let ks = r#"{"p":{"a":1,"k":[{"t":0,"s":[0,0]},{"t":10,"s":[100,0]}]}}"#;
     let s = scene(&layer(ks, "", &format!("{RECT},{RED}")));
     let (a, b) = (s.frame(0.0), s.frame(5.0));
-    assert!(Arc::ptr_eq(&a.scene, &b.scene), "static geometry must not rebuild the scene");
+    assert!(
+        Arc::ptr_eq(&a.scene, &b.scene),
+        "static geometry must not rebuild the scene"
+    );
     assert!(a.overrides.is_empty(), "frame 0 matches the base node");
     assert_eq!(b.overrides[0].transform.map(|t| t.tx), Some(50.0));
 }
@@ -202,7 +223,10 @@ fn animated_geometry_rebuilds_only_what_changed() {
     let s = scene(&layer("{}", "", &format!("{rect},{RED}")));
     let (a, b) = (s.frame(0.0), s.frame(10.0));
     assert!(!Arc::ptr_eq(&a.scene, &b.scene));
-    assert!(Arc::ptr_eq(&a.scene.nodes, &b.scene.nodes), "nodes are shared when only geometry moves");
+    assert!(
+        Arc::ptr_eq(&a.scene.nodes, &b.scene.nodes),
+        "nodes are shared when only geometry moves"
+    );
     let right = |f: &crate::LottieFrame| match f.scene.geometries[0].commands[1] {
         SvgPathCommand::LineTo { x, .. } => x,
         other => panic!("{other:?}"),
@@ -278,9 +302,16 @@ fn only_the_shapes_above_a_trim_are_trimmed() {
     let f = scene(&layer("{}", "", &items)).frame(0.0);
     let commands = &f.scene.geometries[0].commands;
     assert_eq!(f.scene.nodes.len(), 1);
-    let moves = commands.iter().filter(|c| matches!(c, SvgPathCommand::MoveTo { .. })).count();
+    let moves = commands
+        .iter()
+        .filter(|c| matches!(c, SvgPathCommand::MoveTo { .. }))
+        .count();
     assert_eq!(moves, 2, "the cut rectangle and the whole ellipse");
-    assert_eq!(commands.last(), Some(&SvgPathCommand::Close), "the ellipse is whole and closed");
+    assert_eq!(
+        commands.last(),
+        Some(&SvgPathCommand::Close),
+        "the ellipse is whole and closed"
+    );
     // The cut rectangle is three commands (move, two lines), then the ellipse's
     // five (move, four arcs ... close) begin; an uncut rectangle would be five.
     assert!(matches!(commands[3], SvgPathCommand::MoveTo { .. }), "{commands:?}");
@@ -305,7 +336,10 @@ fn the_trim_offset_moves_the_window_around_the_path() {
     let tm = r#"{"ty":"tm","s":{"a":0,"k":0},"e":{"a":0,"k":25},"o":{"a":0,"k":90},"m":1}"#;
     let f = scene(&layer("{}", "", &format!("{RECT},{tm},{STROKE}"))).frame(0.0);
     // 15..30 of the perimeter: the last 5 units of the top edge, then the right edge.
-    assert_eq!(points(&f, 0), [Some((5.0, -5.0)), Some((10.0, -5.0)), Some((10.0, 5.0))]);
+    assert_eq!(
+        points(&f, 0),
+        [Some((5.0, -5.0)), Some((10.0, -5.0)), Some((10.0, 5.0))]
+    );
 }
 
 #[test]
@@ -328,9 +362,7 @@ fn node_ids_match_their_position() {
 /// `"tt":1,"tp":3,`), holding one rect with a fill at x = `x`.
 fn numbered(ind: i32, extra: &str, x: f32) -> String {
     let rect = RECT;
-    format!(
-        r#"{{"ty":4,"nm":"L{ind}","ind":{ind},{extra}"ks":{{"p":{{"a":0,"k":[{x},0]}}}},"shapes":[{rect},{RED}]}}"#
-    )
+    format!(r#"{{"ty":4,"nm":"L{ind}","ind":{ind},{extra}"ks":{{"p":{{"a":0,"k":[{x},0]}}}},"shapes":[{rect},{RED}]}}"#)
 }
 
 fn plane_x(s: &LottieScene, plane: usize) -> Vec<f32> {
@@ -355,7 +387,11 @@ fn a_scene_without_mattes_is_one_plain_plane() {
 
 #[test]
 fn a_matte_layer_is_never_drawn_by_itself() {
-    let s = scene(&format!("{},{}", numbered(1, "", 10.0), numbered(2, r#""td":1,"#, 99.0)));
+    let s = scene(&format!(
+        "{},{}",
+        numbered(1, "", 10.0),
+        numbered(2, r#""td":1,"#, 99.0)
+    ));
     assert_eq!(s.blocks(), [Block::Plain(0)]);
     assert_eq!(plane_x(&s, 0), [10.0], "only the plain layer is left");
 }
@@ -373,7 +409,12 @@ fn a_matted_layer_pairs_with_its_matte_between_its_neighbours() {
     let s = scene(&layers);
     // Drawn bottom first: 4, then 2 cut by 3, then 1.
     let blocks = s.blocks().to_vec();
-    let [Block::Plain(below), Block::Matted { content, matte }, Block::Plain(above)] = blocks[..] else {
+    let [
+        Block::Plain(below),
+        Block::Matted { content, matte },
+        Block::Plain(above),
+    ] = blocks[..]
+    else {
         panic!("unexpected blocks {blocks:?}");
     };
     assert_eq!(plane_x(&s, below), [4.0]);
@@ -408,10 +449,14 @@ fn the_matte_follows_its_own_animation() {
         r#"{{"ty":4,"nm":"M","ind":2,"td":1,"ks":{{"p":{{"a":1,"k":[{{"t":0,"s":[0,0]}},{{"t":60,"s":[60,0]}}]}}}},"shapes":[{RECT},{RED}]}}"#
     );
     let s = scene(&format!("{},{moving}", numbered(1, r#""tt":1,"tp":2,"#, 5.0)));
-    let [Block::Matted { content, matte }] = s.blocks()[..] else { panic!("{:?}", s.blocks()) };
+    let [Block::Matted { content, matte }] = s.blocks()[..] else {
+        panic!("{:?}", s.blocks())
+    };
     let at = |plane, frame| {
         let f = s.plane_frame(plane, frame);
-        find(&f.overrides, 0).and_then(|o| o.transform).map_or(f.scene.nodes[0].transform.tx, |t| t.tx)
+        find(&f.overrides, 0)
+            .and_then(|o| o.transform)
+            .map_or(f.scene.nodes[0].transform.tx, |t| t.tx)
     };
     assert_eq!(at(matte, 30.0), 30.0);
     assert_eq!(at(content, 30.0), 5.0, "the content does not move with the matte");
@@ -420,7 +465,11 @@ fn the_matte_follows_its_own_animation() {
 #[test]
 fn a_matte_mode_the_renderer_cannot_apply_hides_the_layer() {
     for mode in [2, 3, 4] {
-        let layers = [numbered(1, &format!(r#""tt":{mode},"tp":2,"#), 1.0), numbered(2, r#""td":1,"#, 2.0)].join(",");
+        let layers = [
+            numbered(1, &format!(r#""tt":{mode},"tp":2,"#), 1.0),
+            numbered(2, r#""td":1,"#, 2.0),
+        ]
+        .join(",");
         let s = scene(&layers);
         assert_eq!(s.blocks(), [Block::Plain(0)], "tt {mode}");
         assert!(s.frame(0.0).scene.nodes.is_empty(), "tt {mode}");

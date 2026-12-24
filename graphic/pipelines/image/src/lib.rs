@@ -5,13 +5,13 @@ pub(crate) use aimer_cupid_gpu as backend;
 pub(crate) use aimer_pipeline_core::AntiAlias;
 pub(crate) use aimer_primitives as utilities;
 
-use std::borrow::Cow;
 use aimer_alloc::HashMap;
+use std::borrow::Cow;
 
 use bytemuck::{Pod, Zeroable};
 
-use aimer_pipeline_core::{FrameUpload, InstanceBufferPolicy};
 use crate::utilities::TextureId;
+use aimer_pipeline_core::{FrameUpload, InstanceBufferPolicy};
 
 fn constrained_texture_size(width: u32, height: u32, max_dimension: u32) -> (u32, u32) {
     if width <= max_dimension && height <= max_dimension {
@@ -43,10 +43,7 @@ fn resize_rgba8_nearest(
     let source_offsets = (0..target_width as usize)
         .map(|target_x| target_x * source_width as usize / target_width as usize * 4)
         .collect::<Vec<_>>();
-    for (target_y, row) in resized
-        .chunks_exact_mut(target_width as usize * 4)
-        .enumerate()
-    {
+    for (target_y, row) in resized.chunks_exact_mut(target_width as usize * 4).enumerate() {
         let source_y = target_y * source_height as usize / target_height as usize;
         let source_row_offset = source_y * source_width as usize * 4;
         for (pixel, source_x_offset) in row.chunks_exact_mut(4).zip(&source_offsets) {
@@ -57,12 +54,7 @@ fn resize_rgba8_nearest(
     resized
 }
 
-fn constrain_rgba8(
-    width: u32,
-    height: u32,
-    data: &[u8],
-    max_dimension: u32,
-) -> (u32, u32, Cow<'_, [u8]>) {
+fn constrain_rgba8(width: u32, height: u32, data: &[u8], max_dimension: u32) -> (u32, u32, Cow<'_, [u8]>) {
     let expected_len = (width as u64)
         .checked_mul(height as u64)
         .and_then(|pixels| pixels.checked_mul(4))
@@ -315,10 +307,7 @@ impl<B: crate::backend::GpuBackend> ImagePipeline<B> {
     pub fn new(backend: &B, format: B::TextureFormat, antialiasing: AntiAlias) -> Self {
         use crate::backend::*;
 
-        let shader = backend.create_shader_module(
-            backend.builtin_shader_source(BuiltinShader::Image),
-            "image shader",
-        );
+        let shader = backend.create_shader_module(backend.builtin_shader_source(BuiltinShader::Image), "image shader");
 
         let viewport_buffer = backend.create_buffer(&BufferDescriptor {
             label: Some("image viewport uniform".to_string()),
@@ -364,8 +353,7 @@ impl<B: crate::backend::GpuBackend> ImagePipeline<B> {
             },
         ]);
 
-        let pipeline_layout =
-            backend.create_pipeline_layout(&[&viewport_layout, &texture_bind_group_layout]);
+        let pipeline_layout = backend.create_pipeline_layout(&[&viewport_layout, &texture_bind_group_layout]);
 
         let pipeline = Self::create_blended_pipeline(
             backend,
@@ -463,14 +451,7 @@ impl<B: crate::backend::GpuBackend> ImagePipeline<B> {
     ///
     /// Equivalent to [`ImagePipeline::begin_frame`] but routes all GPU
     /// operations through the backend trait.
-    pub fn begin_frame(
-        &mut self,
-        backend: &B,
-        total_instances: usize,
-        width: u32,
-        height: u32,
-        is_srgb: bool,
-    ) {
+    pub fn begin_frame(&mut self, backend: &B, total_instances: usize, width: u32, height: u32, is_srgb: bool) {
         self.frame_index = self.frame_index.saturating_add(1);
         self.frame_instance_offset = 0;
         self.frame_instances.clear();
@@ -518,24 +499,13 @@ impl<B: crate::backend::GpuBackend> ImagePipeline<B> {
     ///
     /// Equivalent to [`ImagePipeline::upload_if_absent`] but routes all GPU
     /// operations through the backend trait.
-    pub fn upload_if_absent(
-        &mut self,
-        backend: &B,
-        id: TextureId,
-        width: u32,
-        height: u32,
-        data: &[u8],
-    ) -> bool {
+    pub fn upload_if_absent(&mut self, backend: &B, id: TextureId, width: u32, height: u32, data: &[u8]) -> bool {
         use aimer_alloc::collections::Entry;
         match self.textures.entry(id) {
             Entry::Occupied(_) => false,
             Entry::Vacant(vacant) => {
-                let (width, height, data) = constrain_rgba8(
-                    width,
-                    height,
-                    data,
-                    backend.limits().max_texture_dimension_2d,
-                );
+                let (width, height, data) =
+                    constrain_rgba8(width, height, data, backend.limits().max_texture_dimension_2d);
                 let texture = backend.create_texture(&crate::backend::TextureDescriptor {
                     label: Some("uploaded image".to_string()),
                     size: (width, height, 1),
@@ -584,14 +554,7 @@ impl<B: crate::backend::GpuBackend> ImagePipeline<B> {
     ///
     /// Equivalent to [`ImagePipeline::upload_image_with_id`] but routes all
     /// GPU operations through the backend trait.
-    pub fn upload_image_with_id(
-        &mut self,
-        backend: &B,
-        id: TextureId,
-        width: u32,
-        height: u32,
-        data: &[u8],
-    ) {
+    pub fn upload_image_with_id(&mut self, backend: &B, id: TextureId, width: u32, height: u32, data: &[u8]) {
         self.upload_image_with_id_internal_generic(backend, id, width, height, data, false, None);
     }
 
@@ -613,15 +576,7 @@ impl<B: crate::backend::GpuBackend> ImagePipeline<B> {
             entry.evictable = false;
             return;
         }
-        self.upload_image_with_id_internal_generic(
-            backend,
-            id,
-            width,
-            height,
-            data,
-            false,
-            Some(revision),
-        );
+        self.upload_image_with_id_internal_generic(backend, id, width, height, data, false, Some(revision));
     }
 
     /// Internal upload helper using the selected backend.
@@ -635,12 +590,7 @@ impl<B: crate::backend::GpuBackend> ImagePipeline<B> {
         evictable: bool,
         retained_revision: Option<u64>,
     ) {
-        let (width, height, data) = constrain_rgba8(
-            width,
-            height,
-            data,
-            backend.limits().max_texture_dimension_2d,
-        );
+        let (width, height, data) = constrain_rgba8(width, height, data, backend.limits().max_texture_dimension_2d);
         // In-place update if the texture exists and dimensions match.
         if let Some(entry) = self.textures.get_mut(&id) {
             if entry.width == width && entry.height == height {
@@ -796,11 +746,7 @@ impl<B: crate::backend::GpuBackend> ImagePipeline<B> {
         let end = self.frame_instance_offset + instances.len();
         if end > self.instance_policy.capacity() {
             if !self.immediate_uploads && !self.frame_instances.is_empty() {
-                backend.write_buffer(
-                    &self.instance_buffer,
-                    0,
-                    bytemuck::cast_slice(&self.frame_instances),
-                );
+                backend.write_buffer(&self.instance_buffer, 0, bytemuck::cast_slice(&self.frame_instances));
             }
             self.instance_policy.grow_to_fit(end);
             self.instance_buffer = backend.create_buffer(&BufferDescriptor {
@@ -813,11 +759,8 @@ impl<B: crate::backend::GpuBackend> ImagePipeline<B> {
 
         let byte_offset = (self.frame_instance_offset * size_of::<ImageInstance>()) as u64;
         self.frame_instances.extend_from_slice(instances);
-        self.immediate_uploads |= pass.write_buffer_before_draw(
-            &self.instance_buffer,
-            byte_offset,
-            bytemuck::cast_slice(instances),
-        );
+        self.immediate_uploads |=
+            pass.write_buffer_before_draw(&self.instance_buffer, byte_offset, bytemuck::cast_slice(instances));
         if mask && self.mask_pipeline.is_none() {
             self.mask_pipeline = Some(Self::create_blended_pipeline(
                 backend,
@@ -872,8 +815,8 @@ fn upload_rgba8<B: crate::backend::GpuBackend>(
 /// for formats used by ImageInstance.
 #[cfg(all(test, feature = "wgpu"))]
 mod tests {
-    use std::hint::black_box;
     use aimer_time::Instant;
+    use std::hint::black_box;
 
     use super::*;
 
@@ -1073,18 +1016,12 @@ mod tests {
             let mut samples = Vec::with_capacity(ROUNDS);
             for _ in 0..ROUNDS {
                 for _ in 0..warmup {
-                    consume_image_result(
-                        constrain_rgba8(width, height, &data, max_dimension),
-                        &mut checksum,
-                    );
+                    consume_image_result(constrain_rgba8(width, height, &data, max_dimension), &mut checksum);
                 }
 
                 let start = Instant::now();
                 for _ in 0..measured {
-                    consume_image_result(
-                        constrain_rgba8(width, height, &data, max_dimension),
-                        &mut checksum,
-                    );
+                    consume_image_result(constrain_rgba8(width, height, &data, max_dimension), &mut checksum);
                 }
                 samples.push(start.elapsed().as_secs_f64() * 1e6 / measured as f64);
             }
@@ -1100,11 +1037,7 @@ mod tests {
         for _ in 0..ROUNDS {
             for _ in 0..32 {
                 consume_image_result(
-                    (
-                        129,
-                        65,
-                        Cow::Owned(resize_rgba8_nearest(513, 257, &source, 129, 65)),
-                    ),
+                    (129, 65, Cow::Owned(resize_rgba8_nearest(513, 257, &source, 129, 65))),
                     &mut checksum,
                 );
             }
@@ -1112,11 +1045,7 @@ mod tests {
             let start = Instant::now();
             for _ in 0..256 {
                 consume_image_result(
-                    (
-                        129,
-                        65,
-                        Cow::Owned(resize_rgba8_nearest(513, 257, &source, 129, 65)),
-                    ),
+                    (129, 65, Cow::Owned(resize_rgba8_nearest(513, 257, &source, 129, 65))),
                     &mut checksum,
                 );
             }

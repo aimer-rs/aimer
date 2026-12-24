@@ -254,7 +254,11 @@ fn state_below_a_keyed_element_built_during_the_carry_survives_a_rebuild() {
 
     rebuild(&root, &shared, "outer", &ctx);
 
-    assert_eq!(shared.last_build("inner"), Some(7), "the state below the keyed element was lost");
+    assert_eq!(
+        shared.last_build("inner"),
+        Some(7),
+        "the state below the keyed element was lost"
+    );
 }
 
 /// The same, one level further up: the rebuilt element is not the root.
@@ -270,7 +274,11 @@ fn state_below_a_keyed_element_survives_a_rebuild_of_the_middle() {
     rebuild(&root, &shared, "middle", &ctx);
 
     assert_eq!(shared.last_build("inner"), Some(7));
-    assert_eq!(shared.last_build("keyed"), Some(3), "the keyed element lost its own state");
+    assert_eq!(
+        shared.last_build("keyed"),
+        Some(3),
+        "the keyed element lost its own state"
+    );
 }
 
 /// A rebuild whose new tree holds nothing keyed still carries the unkeyed state, and does not
@@ -313,7 +321,11 @@ fn a_retained_keyed_element_keeps_its_state_when_its_owner_rebuilds() {
 
     rebuild(&root, &shared, "owner", &ctx);
 
-    assert_eq!(shared.builds_of("keyed"), keyed_builds, "the retained part was built again");
+    assert_eq!(
+        shared.builds_of("keyed"),
+        keyed_builds,
+        "the retained part was built again"
+    );
     assert_eq!(shared.last_build("inner"), Some(5));
     assert_eq!(shared.last_build("keyed"), Some(2));
 }

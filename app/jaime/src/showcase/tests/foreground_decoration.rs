@@ -1,10 +1,10 @@
 use super::*;
 
 use aimer::quiver::AimerApp;
+use aimer::quiver::HeadlessOptions;
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
 use aimer::{Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
-use aimer::quiver::HeadlessOptions;
 use aimer_cupid::draw_cmd::{DrawCommand, Rect};
 use aimer_cupid::material::{MaterialKind, MaterialRequest};
 use aimer_widget::testing::RecordedPaint;
@@ -53,15 +53,18 @@ impl Element for CapturedElement {
 impl EventElement for CapturedElement {}
 impl Rebuildable for CapturedElement {
     fn rebuild_if_dirty(&self, ctx: &BuildContext) {
-        self.child.rebuild_if_dirty(ctx);
+        self.child
+            .rebuild_if_dirty(ctx);
     }
 }
 impl LayoutElement for CapturedElement {
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        self.child.computed_size(ctx)
+        self.child
+            .computed_size(ctx)
     }
     fn content_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        self.child.content_size(ctx)
+        self.child
+            .content_size(ctx)
     }
 }
 impl Drawable for CapturedElement {
@@ -72,16 +75,18 @@ impl Drawable for CapturedElement {
         aimer::canvas::Canvas::of(ctx).finish();
     }
     fn update(&self, ctx: &BuildContext) {
-        self.child.update(ctx);
+        self.child
+            .update(ctx);
         let paints = aimer_widget::testing::record_retained_paint(self.child.as_ref(), ctx);
         let mut buttons = Vec::new();
         let mut sliders = Vec::new();
         collect_controls(self.child.as_ref(), &mut buttons, &mut sliders);
-        self.snapshot.replace(Snapshot {
-            paints,
-            buttons,
-            sliders,
-        });
+        self.snapshot
+            .replace(Snapshot {
+                paints,
+                buttons,
+                sliders,
+            });
     }
 }
 
@@ -111,7 +116,11 @@ fn foreground_requests(snapshot: &Snapshot) -> Vec<MaterialRequest> {
         .paints
         .iter()
         .filter(|paint| paint.element == "ForegroundDecorationLayer")
-        .flat_map(|paint| paint.commands.iter())
+        .flat_map(|paint| {
+            paint
+                .commands
+                .iter()
+        })
         .filter_map(|command| match command {
             DrawCommand::DrawCustom { data, .. } => MaterialRequest::decode(data).ok(),
             _ => None,
@@ -170,21 +179,44 @@ fn the_button_shows_and_hides_the_decoration_painted_over_the_card() {
         {
             let snapshot = snapshot.borrow();
             let position = |element: &str| {
-                snapshot.paints.iter().position(|paint| paint.element == element)
+                snapshot
+                    .paints
+                    .iter()
+                    .position(|paint| paint.element == element)
             };
             assert!(
                 position("ForegroundDecorationLayer") > position("DecorationBox"),
                 "the decoration paints after the card it covers"
             );
-            assert_eq!((snapshot.buttons.len(), snapshot.sliders.len()), (1, 2));
+            assert_eq!(
+                (
+                    snapshot
+                        .buttons
+                        .len(),
+                    snapshot
+                        .sliders
+                        .len()
+                ),
+                (1, 2)
+            );
         }
 
-        let button = snapshot.borrow().buttons[0];
+        let button = snapshot
+            .borrow()
+            .buttons[0];
         click(&mut app, button, 0.25, scale);
-        assert_eq!(foreground_kinds(&snapshot.borrow()), [], "hidden after one press, scale {scale}");
+        assert_eq!(
+            foreground_kinds(&snapshot.borrow()),
+            [],
+            "hidden after one press, scale {scale}"
+        );
         // A different spot keeps this a second tap, not a double tap.
         click(&mut app, button, 0.75, scale);
-        assert_eq!(foreground_kinds(&snapshot.borrow()), shown, "shown again after a second press");
+        assert_eq!(
+            foreground_kinds(&snapshot.borrow()),
+            shown,
+            "shown again after a second press"
+        );
     }
 }
 
@@ -201,7 +233,10 @@ fn the_sliders_add_remove_and_resize_the_blur_and_the_lens() {
             },
         );
         app.pump_frames(3);
-        let [blur, zoom] = snapshot.borrow().sliders[..] else {
+        let [blur, zoom] = snapshot
+            .borrow()
+            .sliders[..]
+        else {
             panic!("a blur slider and a magnification slider");
         };
         let kinds = |snapshot: &Rc<RefCell<Snapshot>>| foreground_kinds(&snapshot.borrow());
@@ -212,22 +247,39 @@ fn the_sliders_add_remove_and_resize_the_blur_and_the_lens() {
         assert!(initial[1].blur_radius > 0.0 && initial[1].blur_radius <= 4.0);
 
         click(&mut app, blur, 0.0, scale);
-        assert_eq!(kinds(&snapshot), [Magnification, Gradient, LightEdge], "no blur at its minimum");
+        assert_eq!(
+            kinds(&snapshot),
+            [Magnification, Gradient, LightEdge],
+            "no blur at its minimum"
+        );
         click(&mut app, zoom, 0.0, scale);
-        assert_eq!(kinds(&snapshot), [Gradient, LightEdge], "no lens at one times");
+        assert_eq!(
+            kinds(&snapshot),
+            [Gradient, LightEdge],
+            "no lens at one times"
+        );
 
         click(&mut app, blur, 1.0, scale);
         let requests = foreground_requests(&snapshot.borrow());
         assert_eq!(
-            requests.iter().map(|request| request.kind).collect::<Vec<_>>(),
+            requests
+                .iter()
+                .map(|request| request.kind)
+                .collect::<Vec<_>>(),
             [BackdropFilter, Gradient, LightEdge]
         );
-        assert_eq!(requests[0].blur_radius, 24.0, "the slider's maximum, in logical pixels");
+        assert_eq!(
+            requests[0].blur_radius, 24.0,
+            "the slider's maximum, in logical pixels"
+        );
 
         click(&mut app, zoom, 1.0, scale);
         let requests = foreground_requests(&snapshot.borrow());
         assert_eq!(
-            requests.iter().map(|request| request.kind).collect::<Vec<_>>(),
+            requests
+                .iter()
+                .map(|request| request.kind)
+                .collect::<Vec<_>>(),
             [Magnification, BackdropFilter, Gradient, LightEdge],
             "the lens paints before the blur, so the blur softens its enlargement"
         );

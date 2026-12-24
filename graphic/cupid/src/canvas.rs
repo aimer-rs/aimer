@@ -2,11 +2,11 @@ use std::cell::{Cell, Ref, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use crate::render_list::{DrawList, TextureRegistry};
 use crate::font::{FontFamily, FontStyle, FontWeight, TextLanguage};
 use crate::frame::RetainedRenderPlan;
 use crate::large_shaping::{LARGE_TEXT_BYTES, LargeShapings, ShapeStyle};
 use crate::lru_map::LruMap;
+use crate::render_list::{DrawList, TextureRegistry};
 use crate::text_pipeline::glyph_rasterizer::{GlyphRasterizer, RunAdvances};
 use crate::text_pipeline::text_layout::{for_each_char, line_break_opportunities_into};
 use crate::utilities::{Mat3, TextureId};
@@ -96,12 +96,7 @@ struct RecentMetrics {
 /// answer a repeated measurement without hashing it. Texts that land in the same
 /// slot take turns in it, and the full key is compared before an answer is used.
 #[inline]
-fn recent_metrics_slot(
-    text: &str,
-    font_size_tenths: u32,
-    max_width_tenths: u32,
-    font_weight: u16,
-) -> usize {
+fn recent_metrics_slot(text: &str, font_size_tenths: u32, max_width_tenths: u32, font_weight: u16) -> usize {
     const MIX: u32 = 0x9E37_79B1;
     let bytes = text.as_bytes();
     let len = bytes.len();
@@ -196,8 +191,7 @@ pub struct CupidCanvas {
     /// paragraphs reuses one allocation instead of building a table for each.
     break_scratch: Rc<RefCell<Vec<bool>>>,
     shaping_cache: Rc<RefCell<LruMap<TextShapeKey, Rc<crate::text_layout::ShapedText>>>>,
-    unwrapped_layout_cache:
-        Rc<RefCell<LruMap<TextShapeKey, Rc<crate::text_layout::TextInteractionLayout>>>>,
+    unwrapped_layout_cache: Rc<RefCell<LruMap<TextShapeKey, Rc<crate::text_layout::TextInteractionLayout>>>>,
     /// The shaping of the few long texts seen last, which an edit starts from.
     large_shapings: Rc<RefCell<LargeShapings>>,
     /// The language subsequent text is written in — see
@@ -220,9 +214,7 @@ impl CupidCanvas {
     pub fn new() -> Self {
         let texture_registry = Arc::new(TextureRegistry::default());
         Self {
-            draw_list: Rc::new(RefCell::new(DrawList::with_texture_registry(
-                texture_registry.clone(),
-            ))),
+            draw_list: Rc::new(RefCell::new(DrawList::with_texture_registry(texture_registry.clone()))),
             retained_render_plan: Rc::new(RefCell::new(None)),
             texture_registry,
             rasterizer: Rc::new(RefCell::new(GlyphRasterizer::new())),
@@ -232,9 +224,7 @@ impl CupidCanvas {
             )),
             break_scratch: Rc::new(RefCell::new(Vec::new())),
             shaping_cache: Rc::new(RefCell::new(LruMap::new(SHAPING_CACHE_CAPACITY))),
-            unwrapped_layout_cache: Rc::new(RefCell::new(LruMap::new(
-                UNWRAPPED_LAYOUT_CACHE_CAPACITY,
-            ))),
+            unwrapped_layout_cache: Rc::new(RefCell::new(LruMap::new(UNWRAPPED_LAYOUT_CACHE_CAPACITY))),
             large_shapings: Rc::new(RefCell::new(LargeShapings::default())),
             text_language: Rc::new(Cell::new(None)),
             #[cfg(debug_assertions)]
@@ -326,7 +316,10 @@ impl CupidCanvas {
     pub fn register_font_bytes(&self, bytes: Vec<u8>) -> Option<crate::text_layout::FontId> {
         let font_id = self.rasterizer.borrow_mut().register_font_bytes(bytes)?;
         self.metrics_cache.borrow_mut().clear();
-        self.recent_metrics.borrow_mut().iter_mut().for_each(|slot| *slot = None);
+        self.recent_metrics
+            .borrow_mut()
+            .iter_mut()
+            .for_each(|slot| *slot = None);
         self.shaping_cache.borrow_mut().clear();
         self.unwrapped_layout_cache.borrow_mut().clear();
         self.large_shapings.borrow_mut().clear();
@@ -380,14 +373,7 @@ impl CupidCanvas {
         // whereas cached metrics report the widest line.
         if !text.contains('\n') {
             return self
-                .measure_text_metrics_styled(
-                    text,
-                    font_size,
-                    0.0,
-                    font_family,
-                    font_style,
-                    font_weight,
-                )
+                .measure_text_metrics_styled(text, font_size, 0.0, font_family, font_style, font_weight)
                 .width;
         }
 
@@ -417,15 +403,7 @@ impl CupidCanvas {
         font_style: FontStyle,
         font_weight: u16,
     ) -> crate::text_layout::TextInteractionLayout {
-        (*self.layout_text_styled_shared(
-            text,
-            font_size,
-            max_width,
-            font_family,
-            font_style,
-            font_weight,
-        ))
-        .clone()
+        (*self.layout_text_styled_shared(text, font_size, max_width, font_family, font_style, font_weight)).clone()
     }
 
     /// Returns shared source-aware geometry for a styled text run.
@@ -466,14 +444,7 @@ impl CupidCanvas {
             return Rc::clone(cached);
         }
 
-        let shaped = self.shape_text_styled_cached(
-            text,
-            font_size,
-            font_family,
-            font_style,
-            font_weight,
-            language,
-        );
+        let shaped = self.shape_text_styled_cached(text, font_size, font_family, font_style, font_weight, language);
         let layout = Rc::new(crate::text_layout::layout_shaped_text_with_interaction(
             &shaped,
             0.0,
@@ -490,9 +461,7 @@ impl CupidCanvas {
                 language: lookup.language,
                 font_revision: lookup.font_revision,
             };
-            self.unwrapped_layout_cache
-                .borrow_mut()
-                .insert(key, Rc::clone(&layout));
+            self.unwrapped_layout_cache.borrow_mut().insert(key, Rc::clone(&layout));
         }
         layout
     }
@@ -509,7 +478,12 @@ impl CupidCanvas {
     ) -> Rc<crate::text_layout::ShapedText> {
         if text.len() >= LARGE_TEXT_BYTES {
             return self.shape_large_text_styled_cached(
-                text, font_size, font_family, font_style, font_weight, language,
+                text,
+                font_size,
+                font_family,
+                font_style,
+                font_weight,
+                language,
             );
         }
         let lookup = TextShapeKeyRef {
@@ -521,11 +495,7 @@ impl CupidCanvas {
             language,
             font_revision: crate::font::FontRegistry::revision(),
         };
-        if let Some(cached) = self
-            .shaping_cache
-            .borrow_mut()
-            .get_by(&lookup, TextShapeKey::matches)
-        {
+        if let Some(cached) = self.shaping_cache.borrow_mut().get_by(&lookup, TextShapeKey::matches) {
             return Rc::clone(cached);
         }
 
@@ -551,9 +521,7 @@ impl CupidCanvas {
             language: lookup.language,
             font_revision: lookup.font_revision,
         };
-        self.shaping_cache
-            .borrow_mut()
-            .insert(key, Rc::clone(&shaped));
+        self.shaping_cache.borrow_mut().insert(key, Rc::clone(&shaped));
         shaped
     }
 
@@ -611,9 +579,7 @@ impl CupidCanvas {
             }
         };
         let shaped = Rc::new(shaped);
-        self.large_shapings
-            .borrow_mut()
-            .insert(style, Rc::clone(&shaped));
+        self.large_shapings.borrow_mut().insert(style, Rc::clone(&shaped));
         shaped
     }
 
@@ -662,11 +628,7 @@ impl CupidCanvas {
         }
         #[cfg(test)]
         METRICS_PROBES.with(|probes| probes.set(probes.get() + 1));
-        if let Some(cached) = self
-            .metrics_cache
-            .borrow_mut()
-            .get_by(&lookup, TextMetricsKey::matches)
-        {
+        if let Some(cached) = self.metrics_cache.borrow_mut().get_by(&lookup, TextMetricsKey::matches) {
             #[cfg(debug_assertions)]
             self.metrics_cache_hits
                 .set(self.metrics_cache_hits.get().saturating_add(1));
@@ -703,45 +665,48 @@ impl CupidCanvas {
         // and the next run of this style starts from what this one learned.
         let mut advances = RunAdvances::begin(&mut rasterizer, font_size, font_family, weight, font_style);
 
-        for_each_char(text, #[inline(always)] |offset, c| {
-            if c == '\n' {
-                width = width.max(current_width);
-                line_widths.push(current_width);
-                current_width = 0.0;
-                line_count += 1;
-                last_break_end = None;
-                return;
-            }
-
-            let glyph_width =
-                advances.advance(&mut rasterizer, c, font_size, font_family, weight, font_style);
-
-            // Track where this line may be broken, measured before the
-            // character is added so a trailing space stays on its own line.
-            if can_break_before[offset] {
-                last_break_end = Some(current_width);
-            }
-
-            if max_width > 0.0 && current_width > 0.0 && current_width + glyph_width > max_width {
-                if let Some(break_end) = last_break_end {
-                    // Word-wrap: the text after the break opportunity moves to
-                    // the next line, so the current line ends at the break.
-                    let moved_width = (current_width - break_end).max(0.0);
-                    width = width.max(break_end);
-                    line_widths.push(break_end);
-                    current_width = moved_width;
-                    line_count += 1;
-                    last_break_end = None;
-                } else {
-                    // No break opportunity — fall back to character wrapping.
+        for_each_char(
+            text,
+            #[inline(always)]
+            |offset, c| {
+                if c == '\n' {
                     width = width.max(current_width);
                     line_widths.push(current_width);
                     current_width = 0.0;
                     line_count += 1;
+                    last_break_end = None;
+                    return;
                 }
-            }
-            current_width += glyph_width;
-        });
+
+                let glyph_width = advances.advance(&mut rasterizer, c, font_size, font_family, weight, font_style);
+
+                // Track where this line may be broken, measured before the
+                // character is added so a trailing space stays on its own line.
+                if can_break_before[offset] {
+                    last_break_end = Some(current_width);
+                }
+
+                if max_width > 0.0 && current_width > 0.0 && current_width + glyph_width > max_width {
+                    if let Some(break_end) = last_break_end {
+                        // Word-wrap: the text after the break opportunity moves to
+                        // the next line, so the current line ends at the break.
+                        let moved_width = (current_width - break_end).max(0.0);
+                        width = width.max(break_end);
+                        line_widths.push(break_end);
+                        current_width = moved_width;
+                        line_count += 1;
+                        last_break_end = None;
+                    } else {
+                        // No break opportunity — fall back to character wrapping.
+                        width = width.max(current_width);
+                        line_widths.push(current_width);
+                        current_width = 0.0;
+                        line_count += 1;
+                    }
+                }
+                current_width += glyph_width;
+            },
+        );
 
         width = width.max(current_width);
         line_widths.push(current_width);
@@ -770,13 +735,9 @@ impl CupidCanvas {
             language,
             font_revision,
         };
-        self.metrics_cache.borrow_mut().insert(
-            key,
-            CachedTextMetrics {
-                metrics,
-                line_widths,
-            },
-        );
+        self.metrics_cache
+            .borrow_mut()
+            .insert(key, CachedTextMetrics { metrics, line_widths });
         self.remember_metrics(slot, &lookup, metrics);
         metrics
     }
@@ -839,14 +800,7 @@ impl CupidCanvas {
             language: self.text_language(),
             font_revision: crate::font::FontRegistry::revision(),
         };
-        self.measure_text_metrics_styled(
-            text,
-            font_size,
-            max_width,
-            font_family,
-            font_style,
-            font_weight,
-        );
+        self.measure_text_metrics_styled(text, font_size, max_width, font_family, font_style, font_weight);
         self.metrics_cache
             .borrow_mut()
             .get_by(&lookup, TextMetricsKey::matches)
@@ -916,9 +870,7 @@ impl CupidCanvas {
     }
 
     pub fn set_texture_size(&self, texture_id: TextureId, width: u32, height: u32) {
-        self.draw_list
-            .borrow_mut()
-            .set_texture_size(texture_id, width, height);
+        self.draw_list.borrow_mut().set_texture_size(texture_id, width, height);
     }
 
     #[doc(hidden)]
@@ -935,10 +887,7 @@ impl CupidCanvas {
     pub fn text_cache_stats(&self) -> (u64, u64) {
         #[cfg(debug_assertions)]
         {
-            return (
-                self.metrics_cache_hits.get(),
-                self.metrics_cache_misses.get(),
-            );
+            return (self.metrics_cache_hits.get(), self.metrics_cache_misses.get());
         }
         #[cfg(not(debug_assertions))]
         (0, 0)
@@ -1060,7 +1009,7 @@ mod large_text_shaping_tests {
 mod family_metrics_tests {
     use std::rc::Rc;
 
-    use super::{metrics_probes, reset_metrics_probes, CupidCanvas};
+    use super::{CupidCanvas, metrics_probes, reset_metrics_probes};
     use crate::font::{FontFamily, FontStyle, FontWeight};
 
     /// Layout measures a text again for every pass that asks, so a text measured a
@@ -1070,14 +1019,7 @@ mod family_metrics_tests {
     fn measuring_the_same_text_again_does_not_probe_the_metrics_cache() {
         let canvas = CupidCanvas::new();
         let measure = |text: &str| {
-            canvas.measure_text_metrics_styled(
-                text,
-                16.0,
-                200.0,
-                FontFamily::SANS_SERIF,
-                FontStyle::Normal,
-                400,
-            )
+            canvas.measure_text_metrics_styled(text, 16.0, 200.0, FontFamily::SANS_SERIF, FontStyle::Normal, 400)
         };
         reset_metrics_probes();
         let first = measure("Sidebar row label");
@@ -1093,21 +1035,17 @@ mod family_metrics_tests {
     fn the_table_in_front_of_the_cache_tells_parameters_apart() {
         let canvas = CupidCanvas::new();
         let at = |text: &str, size: f32, max_width: f32, weight: u16| {
-            canvas.measure_text_metrics_styled(
-                text,
-                size,
-                max_width,
-                FontFamily::SANS_SERIF,
-                FontStyle::Normal,
-                weight,
-            )
+            canvas.measure_text_metrics_styled(text, size, max_width, FontFamily::SANS_SERIF, FontStyle::Normal, weight)
         };
         let text = "The same words, measured four different ways in a row.";
         let base = at(text, 16.0, 0.0, 400);
         for _ in 0..2 {
             assert_eq!(at(text, 16.0, 0.0, 400), base);
             assert!(at(text, 32.0, 0.0, 400).width > base.width, "a larger size is wider");
-            assert!(at(text, 16.0, 80.0, 400).line_count > base.line_count, "a narrow width wraps");
+            assert!(
+                at(text, 16.0, 80.0, 400).line_count > base.line_count,
+                "a narrow width wraps"
+            );
         }
         let other = at("Different text", 16.0, 0.0, 400);
         assert_ne!(other.width, base.width);
@@ -1141,10 +1079,8 @@ mod family_metrics_tests {
                 for text in texts {
                     for max_width in [0.0, 120.0, 300.0] {
                         let fresh = CupidCanvas::new();
-                        let expected =
-                            fresh.measure_text_metrics_styled(text, size, max_width, family, style, weight);
-                        let got =
-                            warm.measure_text_metrics_styled(text, size, max_width, family, style, weight);
+                        let expected = fresh.measure_text_metrics_styled(text, size, max_width, family, style, weight);
+                        let got = warm.measure_text_metrics_styled(text, size, max_width, family, style, weight);
                         assert_eq!(
                             (got.width, got.height, got.line_count),
                             (expected.width, expected.height, expected.line_count),
@@ -1173,8 +1109,7 @@ mod family_metrics_tests {
         let mut rasterizer = canvas.rasterizer.borrow_mut();
         rasterizer.begin_script_run(text, canvas.text_language());
         let weight = FontWeight::Value(u32::from(weight));
-        let (ascent, descent, line_gap) =
-            rasterizer.line_metrics_for_family(font_size, family, weight, style);
+        let (ascent, descent, line_gap) = rasterizer.line_metrics_for_family(font_size, family, weight, style);
         let line_height = ascent - descent + line_gap;
         let (mut width, mut current, mut lines) = (0.0_f32, 0.0_f32, 1_usize);
         let mut line_widths = Vec::new();
@@ -1241,7 +1176,8 @@ mod family_metrics_tests {
                 for text in texts {
                     for max_width in [0.0, 60.0, 150.0, 400.0] {
                         let got = canvas.measure_text_metrics_styled(text, size, max_width, family, style, weight);
-                        let lines = canvas.measure_text_line_widths_styled(text, size, max_width, family, style, weight);
+                        let lines =
+                            canvas.measure_text_line_widths_styled(text, size, max_width, family, style, weight);
                         let (width, height, count, widths) =
                             reference_metrics(&canvas, text, size, max_width, family, style, weight);
                         let what = format!("{text:?} {size} {style:?} {weight} wrapped to {max_width}");
@@ -1343,10 +1279,7 @@ mod family_metrics_tests {
         );
 
         assert_eq!(first_shape_calls, 1);
-        assert_eq!(
-            canvas.rasterizer.borrow().shape_call_count(),
-            first_shape_calls
-        );
+        assert_eq!(canvas.rasterizer.borrow().shape_call_count(), first_shape_calls);
         assert_ne!(first.metrics.line_count, second.metrics.line_count);
     }
 

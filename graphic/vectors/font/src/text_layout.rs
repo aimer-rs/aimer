@@ -348,11 +348,7 @@ impl ParagraphLayout {
             return None;
         }
 
-        if let Some(cluster) = self
-            .clusters
-            .iter()
-            .find(|cluster| cluster.text_range.start == offset)
-        {
+        if let Some(cluster) = self.clusters.iter().find(|cluster| cluster.text_range.start == offset) {
             let (x, y, width, height) = self.caret_coordinates(cluster, true);
             return Some(CaretGeometry {
                 offset,
@@ -364,11 +360,7 @@ impl ParagraphLayout {
             });
         }
 
-        if let Some(cluster) = self
-            .clusters
-            .iter()
-            .find(|cluster| cluster.text_range.end == offset)
-        {
+        if let Some(cluster) = self.clusters.iter().find(|cluster| cluster.text_range.end == offset) {
             let (x, y, width, height) = self.caret_coordinates(cluster, false);
             return Some(CaretGeometry {
                 offset,
@@ -534,12 +526,7 @@ impl ParagraphLayout {
             } else {
                 (cluster.end_y, cluster.start_y)
             };
-            (
-                cluster.start_x,
-                top.min(bottom),
-                cluster.height.max(0.0),
-                0.0,
-            )
+            (cluster.start_x, top.min(bottom), cluster.height.max(0.0), 0.0)
         } else if start {
             (cluster.start_x, cluster.y, 0.0, cluster.height)
         } else {
@@ -586,9 +573,7 @@ impl ParagraphLayout {
     fn vertical_selection_rects(&self, selection: std::ops::Range<usize>) -> Vec<SelectionRect> {
         let mut result = Vec::new();
         for cluster in &self.clusters {
-            if cluster.text_range.start >= selection.end
-                || cluster.text_range.end <= selection.start
-            {
+            if cluster.text_range.start >= selection.end || cluster.text_range.end <= selection.start {
                 continue;
             }
             let top = cluster.start_y.min(cluster.end_y);
@@ -742,10 +727,7 @@ impl ShapedText {
             + self
                 .clusters
                 .iter()
-                .map(|cluster| {
-                    cluster.text.capacity()
-                        + cluster.glyphs.capacity() * std::mem::size_of::<ShapedGlyph>()
-                })
+                .map(|cluster| cluster.text.capacity() + cluster.glyphs.capacity() * std::mem::size_of::<ShapedGlyph>())
                 .sum::<usize>()
     }
 }
@@ -781,12 +763,7 @@ impl TextInteractionLayout {
     /// For a caller that has found the cluster by some quicker way than
     /// [`caret_geometry`](Self::caret_geometry)'s search over all of them, which on
     /// a long text is the cost of every caret lookup.
-    pub fn caret_geometry_at_cluster(
-        &self,
-        cluster: &TextCluster,
-        offset: usize,
-        at_start: bool,
-    ) -> CaretGeometry {
+    pub fn caret_geometry_at_cluster(&self, cluster: &TextCluster, offset: usize, at_start: bool) -> CaretGeometry {
         let (x, y, width, height) = self.caret_coordinates(cluster, at_start);
         CaretGeometry {
             offset,
@@ -808,18 +785,10 @@ impl TextInteractionLayout {
             return None;
         }
 
-        if let Some(cluster) = self
-            .clusters
-            .iter()
-            .find(|cluster| cluster.text_range.start == offset)
-        {
+        if let Some(cluster) = self.clusters.iter().find(|cluster| cluster.text_range.start == offset) {
             return Some(self.caret_geometry_at_cluster(cluster, offset, true));
         }
-        if let Some(cluster) = self
-            .clusters
-            .iter()
-            .find(|cluster| cluster.text_range.end == offset)
-        {
+        if let Some(cluster) = self.clusters.iter().find(|cluster| cluster.text_range.end == offset) {
             return Some(self.caret_geometry_at_cluster(cluster, offset, false));
         }
 
@@ -916,11 +885,7 @@ impl TextInteractionLayout {
             }
             let left = cluster.start_x.min(cluster.end_x);
             let right = cluster.start_x.max(cluster.end_x);
-            let width = if self.is_hard_break(cluster) {
-                1.0
-            } else {
-                right - left
-            };
+            let width = if self.is_hard_break(cluster) { 1.0 } else { right - left };
             let rect = SelectionRect {
                 line_index: cluster.line_index,
                 x: left,
@@ -988,12 +953,7 @@ impl TextInteractionLayout {
             } else {
                 (cluster.end_y, cluster.start_y)
             };
-            (
-                cluster.start_x,
-                top.min(bottom),
-                cluster.height.max(0.0),
-                0.0,
-            )
+            (cluster.start_x, top.min(bottom), cluster.height.max(0.0), 0.0)
         } else if start {
             (cluster.start_x, cluster.y, 0.0, cluster.height)
         } else {
@@ -1040,9 +1000,7 @@ impl TextInteractionLayout {
     fn vertical_selection_rects(&self, selection: std::ops::Range<usize>) -> Vec<SelectionRect> {
         let mut result = Vec::new();
         for cluster in &self.clusters {
-            if cluster.text_range.start >= selection.end
-                || cluster.text_range.end <= selection.start
-            {
+            if cluster.text_range.start >= selection.end || cluster.text_range.end <= selection.start {
                 continue;
             }
             let top = cluster.start_y.min(cluster.end_y);
@@ -1069,8 +1027,7 @@ impl TextInteractionLayout {
                 && (previous.width - rect.width).abs() < 0.001
                 && (previous.y + previous.height - rect.y).abs() < 0.01
             {
-                previous.height =
-                    (previous.y + previous.height).max(rect.y + rect.height) - previous.y;
+                previous.height = (previous.y + previous.height).max(rect.y + rect.height) - previous.y;
             } else {
                 merged.push(rect);
             }
@@ -1153,11 +1110,7 @@ pub enum TextHorizontalAlign {
 ///
 /// The offset is never negative: a line at least as wide as the box, and every
 /// left-aligned line, gets `0.0`.
-pub fn line_alignment_offsets(
-    line_widths: &[f32],
-    bounds_width: f32,
-    alignment: TextHorizontalAlign,
-) -> Vec<f32> {
+pub fn line_alignment_offsets(line_widths: &[f32], bounds_width: f32, alignment: TextHorizontalAlign) -> Vec<f32> {
     line_widths
         .iter()
         .map(|line_width| {
@@ -1360,12 +1313,7 @@ fn is_shaping_control_cluster(cluster: &str) -> bool {
 fn starts_with_line_attached_ascii_punctuation(text: &str) -> bool {
     text.chars()
         .find(|codepoint| !codepoint.is_ascii_whitespace())
-        .is_some_and(|codepoint| {
-            matches!(
-                codepoint,
-                ',' | '.' | ':' | ';' | '!' | '?' | ')' | ']' | '}'
-            )
-        })
+        .is_some_and(|codepoint| matches!(codepoint, ',' | '.' | ':' | ';' | '!' | '?' | ')' | ']' | '}'))
 }
 
 /// A contiguous run of text that shares the same BiDi level and script, and can
@@ -1507,13 +1455,7 @@ fn layout_paragraph_inner<F>(
     mut shape: F,
 ) -> ParagraphLayout
 where
-    F: FnMut(
-        &str,
-        usize,
-        unicode_bidi::Level,
-        Option<Script>,
-        TextWritingMode,
-    ) -> Vec<PositionedShapedGlyph>,
+    F: FnMut(&str, usize, unicode_bidi::Level, Option<Script>, TextWritingMode) -> Vec<PositionedShapedGlyph>,
 {
     if options.writing_mode.is_vertical() {
         return layout_paragraph_vertical_inner(text, font_id, metrics, options, &mut shape);
@@ -1605,8 +1547,7 @@ where
 
         // Check whether a line break is allowed at the run boundary.
         let break_allowed = break_offsets.binary_search(&run_end).is_ok();
-        let keep_punctuation_with_previous =
-            script.is_none() && starts_with_line_attached_ascii_punctuation(run_text);
+        let keep_punctuation_with_previous = script.is_none() && starts_with_line_attached_ascii_punctuation(run_text);
 
         if max_width > 0.0
             && line_width + run_width > max_width
@@ -1646,9 +1587,7 @@ where
                     last_word_break = Some(cluster_byte_start);
                 }
 
-                if sub_x + cluster_advance > options.origin_x + max_width
-                    && sub_x > options.origin_x
-                {
+                if sub_x + cluster_advance > options.origin_x + max_width && sub_x > options.origin_x {
                     // Prefer breaking at the last break opportunity rather
                     // than mid-word.  If the line holds none, fall back to the
                     // cluster-level break.
@@ -1674,11 +1613,7 @@ where
                 // next line starts at break_point, so everything from there on
                 // is left for the remainder.
                 let glyph_start = glyphs.len();
-                let line_glyphs: Vec<_> = shaped
-                    .iter()
-                    .filter(|g| g.cluster < break_point)
-                    .cloned()
-                    .collect();
+                let line_glyphs: Vec<_> = shaped.iter().filter(|g| g.cluster < break_point).cloned().collect();
                 // Track accumulated width for per-glyph positioning so the
                 // space lands after the preceding characters, not at the
                 // line's start x.
@@ -1719,12 +1654,7 @@ where
                 line_start_glyph = glyphs.len();
                 line_width = 0.0;
                 baseline += metrics.line_height;
-                if should_stop_for_height(
-                    options.origin_y,
-                    baseline,
-                    metrics.line_height,
-                    max_height,
-                ) {
+                if should_stop_for_height(options.origin_y, baseline, metrics.line_height, max_height) {
                     break;
                 }
 
@@ -1760,12 +1690,7 @@ where
                 line_start_glyph = glyphs.len();
                 line_width = 0.0;
                 baseline += metrics.line_height;
-                if should_stop_for_height(
-                    options.origin_y,
-                    baseline,
-                    metrics.line_height,
-                    max_height,
-                ) {
+                if should_stop_for_height(options.origin_y, baseline, metrics.line_height, max_height) {
                     break;
                 }
             }
@@ -1841,13 +1766,7 @@ fn layout_paragraph_vertical_inner<F>(
     shape: &mut F,
 ) -> ParagraphLayout
 where
-    F: FnMut(
-        &str,
-        usize,
-        unicode_bidi::Level,
-        Option<Script>,
-        TextWritingMode,
-    ) -> Vec<PositionedShapedGlyph>,
+    F: FnMut(&str, usize, unicode_bidi::Level, Option<Script>, TextWritingMode) -> Vec<PositionedShapedGlyph>,
 {
     let bidi = BidiInfo::new(text, None);
     let visual_run_ranges: Vec<(std::ops::Range<usize>, unicode_bidi::Level)> = bidi
@@ -1874,12 +1793,7 @@ where
     let mut line_index = 0usize;
     let mut pen_y = options.origin_y;
     let column_width = metrics.line_height.max(options.font_size).max(1.0);
-    let mut column_x = vertical_column_x(
-        options.origin_x,
-        options.max_width.max(0.0),
-        column_width,
-        line_index,
-    );
+    let mut column_x = vertical_column_x(options.origin_x, options.max_width.max(0.0), column_width, line_index);
     let max_height = options.max_height.max(0.0);
 
     while let Some(shaping_run) = queue.pop_front() {
@@ -1904,12 +1818,7 @@ where
             line_extent = 0.0;
             line_index += 1;
             pen_y = options.origin_y;
-            column_x = vertical_column_x(
-                options.origin_x,
-                options.max_width.max(0.0),
-                column_width,
-                line_index,
-            );
+            column_x = vertical_column_x(options.origin_x, options.max_width.max(0.0), column_width, line_index);
             continue;
         }
 
@@ -1921,16 +1830,8 @@ where
         for glyph in shaped {
             let advance = (-glyph.y_advance).max(0.0);
             let is_new_cluster = previous_cluster != Some(glyph.cluster);
-            let can_break_before = is_new_cluster
-                && break_opportunities
-                    .get(glyph.cluster)
-                    .copied()
-                    .unwrap_or(false);
-            if can_break_before
-                && max_height > 0.0
-                && line_extent + advance > max_height
-                && line_extent > 0.0
-            {
+            let can_break_before = is_new_cluster && break_opportunities.get(glyph.cluster).copied().unwrap_or(false);
+            if can_break_before && max_height > 0.0 && line_extent + advance > max_height && line_extent > 0.0 {
                 if run_glyph_start < glyphs.len() {
                     runs.push(TextRun {
                         text_range: run_text_start..glyph.cluster,
@@ -1955,12 +1856,7 @@ where
                 line_extent = 0.0;
                 line_index += 1;
                 pen_y = options.origin_y;
-                column_x = vertical_column_x(
-                    options.origin_x,
-                    options.max_width.max(0.0),
-                    column_width,
-                    line_index,
-                );
+                column_x = vertical_column_x(options.origin_x, options.max_width.max(0.0), column_width, line_index);
             }
 
             previous_cluster = Some(glyph.cluster);
@@ -2063,16 +1959,9 @@ fn build_vertical_text_clusters(
                 if top.is_finite() && bottom.is_finite() {
                     let level = runs
                         .iter()
-                        .find(|run| {
-                            run.glyph_range.start <= glyph_index
-                                && glyph_index < run.glyph_range.end
-                        })
+                        .find(|run| run.glyph_range.start <= glyph_index && glyph_index < run.glyph_range.end)
                         .map_or_else(unicode_bidi::Level::ltr, |run| run.level);
-                    let (start_y, end_y) = if level.is_rtl() {
-                        (bottom, top)
-                    } else {
-                        (top, bottom)
-                    };
+                    let (start_y, end_y) = if level.is_rtl() { (bottom, top) } else { (top, bottom) };
                     clusters.push(TextCluster {
                         text_range: source_range,
                         line_index,
@@ -2103,11 +1992,7 @@ fn line_top(line: &TextLine) -> f32 {
     line.baseline - line.ascent - line.line_gap * 0.5
 }
 
-fn build_text_clusters(
-    glyphs: &[PositionedShapedGlyph],
-    lines: &[TextLine],
-    runs: &[TextRun],
-) -> Vec<TextCluster> {
+fn build_text_clusters(glyphs: &[PositionedShapedGlyph], lines: &[TextLine], runs: &[TextRun]) -> Vec<TextCluster> {
     let mut clusters = Vec::new();
 
     for (line_index, line) in lines.iter().enumerate() {
@@ -2133,16 +2018,9 @@ fn build_text_clusters(
                 if left.is_finite() && right.is_finite() {
                     let level = runs
                         .iter()
-                        .find(|run| {
-                            run.glyph_range.start <= glyph_index
-                                && glyph_index < run.glyph_range.end
-                        })
+                        .find(|run| run.glyph_range.start <= glyph_index && glyph_index < run.glyph_range.end)
                         .map_or_else(unicode_bidi::Level::ltr, |run| run.level);
-                    let (start_x, end_x) = if level.is_rtl() {
-                        (right, left)
-                    } else {
-                        (left, right)
-                    };
+                    let (start_x, end_x) = if level.is_rtl() { (right, left) } else { (left, right) };
                     clusters.push(TextCluster {
                         text_range: source_range,
                         line_index,
@@ -2175,23 +2053,10 @@ fn shape_segment_with_aimer(
     writing_mode: TextWritingMode,
 ) -> Vec<PositionedShapedGlyph> {
     let Some(state) = state else {
-        return fallback_shape_segment_with_writing_mode(
-            segment,
-            text_offset,
-            font_id,
-            font_size,
-            writing_mode,
-        );
+        return fallback_shape_segment_with_writing_mode(segment, text_offset, font_id, font_size, writing_mode);
     };
-    let Ok(Some(shaped)) = state.shape_run_with_options(segment, None, writing_mode.is_vertical())
-    else {
-        return fallback_shape_segment_with_writing_mode(
-            segment,
-            text_offset,
-            font_id,
-            font_size,
-            writing_mode,
-        );
+    let Ok(Some(shaped)) = state.shape_run_with_options(segment, None, writing_mode.is_vertical()) else {
+        return fallback_shape_segment_with_writing_mode(segment, text_offset, font_id, font_size, writing_mode);
     };
 
     let upem = f32::from(shaped.units_per_em);
@@ -2264,11 +2129,7 @@ fn fallback_shape_segment_with_writing_mode(
                 } else {
                     font_size * 0.5
                 },
-                y_advance: if writing_mode.is_vertical() {
-                    -font_size
-                } else {
-                    0.0
-                },
+                y_advance: if writing_mode.is_vertical() { -font_size } else { 0.0 },
                 font_size,
                 source: cluster_str.to_string(),
             }
@@ -2297,12 +2158,7 @@ fn finish_line(
     });
 }
 
-fn should_stop_for_height(
-    origin_y: f32,
-    next_baseline: f32,
-    line_height: f32,
-    max_height: f32,
-) -> bool {
+fn should_stop_for_height(origin_y: f32, next_baseline: f32, line_height: f32, max_height: f32) -> bool {
     max_height > 0.0 && next_baseline - origin_y + line_height > max_height
 }
 
@@ -2315,9 +2171,7 @@ fn apply_ellipsis(
 ) {
     if let Some(line) = lines.last_mut() {
         let ellipsis_width = options.font_size * 0.5;
-        while line.width + ellipsis_width > options.max_width
-            && line.glyph_range.end > line.glyph_range.start
-        {
+        while line.width + ellipsis_width > options.max_width && line.glyph_range.end > line.glyph_range.start {
             if let Some(glyph) = glyphs.pop() {
                 line.glyph_range.end -= 1;
                 line.width -= glyph.advance;
@@ -2413,12 +2267,8 @@ fn append_simple_ltr_line<I>(
         return;
     }
 
-    let shaped_glyphs = rasterizer.shape_run_with_font_id_reusing(
-        &text[line_start..line_end],
-        font_size,
-        font_id,
-        font_weight,
-    );
+    let shaped_glyphs =
+        rasterizer.shape_run_with_font_id_reusing(&text[line_start..line_end], font_size, font_id, font_weight);
     if shaped_glyphs.is_empty() {
         rasterizer.recycle_shaped_run(shaped_glyphs);
         return;
@@ -2443,9 +2293,7 @@ fn append_simple_ltr_line<I>(
             let relative_cluster = glyph.cluster.min(line_len - 1);
             group_cluster_index = cluster_output_start + relative_cluster;
             group_end = glyph_index + 1;
-            while group_end < shaped_glyphs.len()
-                && shaped_glyphs[group_end].cluster <= glyph.cluster
-            {
+            while group_end < shaped_glyphs.len() && shaped_glyphs[group_end].cluster <= glyph.cluster {
                 group_end += 1;
             }
             let next_cluster = shaped_glyphs
@@ -2565,15 +2413,9 @@ pub(crate) fn is_simple_ltr_text(text: &str) -> bool {
 
 /// The face the simple left-to-right path shapes `text` with, when it applies:
 /// horizontal text in the generic family, of characters the primary face covers.
-pub(crate) fn simple_ltr_font(
-    rasterizer: &mut GlyphRasterizer,
-    text: &str,
-    font_family: FontFamily,
-) -> Option<FontId> {
-    (font_family == FontFamily::SANS_SERIF
-        && is_simple_ltr_text(text)
-        && rasterizer.primary_covers_printable_ascii())
-    .then(|| rasterizer.primary_font_id())
+pub(crate) fn simple_ltr_font(rasterizer: &mut GlyphRasterizer, text: &str, font_family: FontFamily) -> Option<FontId> {
+    (font_family == FontFamily::SANS_SERIF && is_simple_ltr_text(text) && rasterizer.primary_covers_printable_ascii())
+        .then(|| rasterizer.primary_font_id())
 }
 
 /// Shapes `text`, choosing faces for the run as a whole.
@@ -2754,26 +2596,23 @@ pub fn shape_text_styled_with_writing_mode(
                 font_id,
                 script: run_script,
             };
-            let cached_run = scratch.shaped_run_cache.iter().position(|entry| {
-                entry.key == cache_key && &text[entry.start..entry.end] == run_text
-            });
+            let cached_run = scratch
+                .shaped_run_cache
+                .iter()
+                .position(|entry| entry.key == cache_key && &text[entry.start..entry.end] == run_text);
             let shaped_glyphs = if let Some(cache_index) = cached_run {
-                rasterizer
-                    .reuse_shaped_run_from_slice(&scratch.shaped_run_cache[cache_index].glyphs)
+                rasterizer.reuse_shaped_run_from_slice(&scratch.shaped_run_cache[cache_index].glyphs)
             } else {
-                let shaped_glyphs = rasterizer
-                    .shape_run_with_font_id_reusing_with_options_and_script(
-                        run_text,
-                        font_size,
-                        font_id,
-                        font_weight,
-                        language,
-                        writing_mode.is_vertical(),
-                        run_script,
-                    );
-                if !shaped_glyphs.is_empty()
-                    && scratch.shaped_run_cache.len() < SHAPED_RUN_CACHE_CAPACITY
-                {
+                let shaped_glyphs = rasterizer.shape_run_with_font_id_reusing_with_options_and_script(
+                    run_text,
+                    font_size,
+                    font_id,
+                    font_weight,
+                    language,
+                    writing_mode.is_vertical(),
+                    run_script,
+                );
+                if !shaped_glyphs.is_empty() && scratch.shaped_run_cache.len() < SHAPED_RUN_CACHE_CAPACITY {
                     scratch.shaped_run_cache.push(ShapedRunCacheEntry {
                         key: cache_key,
                         start: cluster_start,
@@ -2827,63 +2666,58 @@ pub fn shape_text_styled_with_writing_mode(
             let mut previous_descending_cluster = None;
             let mut group_cluster_index = cluster_output_start;
             let mut group_text_end = run_end;
-            let mut append_glyph =
-                |glyph_index: usize, glyph: &ShapedRunGlyph, metrics: GlyphMetrics| {
-                    if glyph_index == group_end {
-                        if descending {
-                            while source_cluster_cursor > 0
-                                && run_plans[source_cluster_cursor].start - cluster_start
-                                    > glyph.cluster
-                            {
-                                source_cluster_cursor -= 1;
-                            }
-                        } else {
-                            while source_cluster_cursor + 1 < run_cluster_count
-                                && run_plans[source_cluster_cursor + 1].start - cluster_start
-                                    <= glyph.cluster
-                            {
-                                source_cluster_cursor += 1;
-                            }
-                        }
-                        group_cluster_index = cluster_output_start + source_cluster_cursor;
-                        group_end = glyph_index + 1;
-                        while group_end < shaped_glyphs.len()
-                            && shaped_glyphs[group_end].cluster == glyph.cluster
+            let mut append_glyph = |glyph_index: usize, glyph: &ShapedRunGlyph, metrics: GlyphMetrics| {
+                if glyph_index == group_end {
+                    if descending {
+                        while source_cluster_cursor > 0
+                            && run_plans[source_cluster_cursor].start - cluster_start > glyph.cluster
                         {
-                            group_end += 1;
+                            source_cluster_cursor -= 1;
                         }
-                        let relative_end = if descending {
-                            previous_descending_cluster.unwrap_or(run_end - cluster_start)
-                        } else {
-                            shaped_glyphs
-                                .get(group_end)
-                                .map_or(run_end - cluster_start, |next| next.cluster)
-                        };
-                        group_text_end = (cluster_start + relative_end).min(run_end);
-                        if descending {
-                            previous_descending_cluster = Some(glyph.cluster);
+                    } else {
+                        while source_cluster_cursor + 1 < run_cluster_count
+                            && run_plans[source_cluster_cursor + 1].start - cluster_start <= glyph.cluster
+                        {
+                            source_cluster_cursor += 1;
                         }
                     }
-
-                    let cluster = &mut clusters[group_cluster_index];
-                    cluster.text_range.end = cluster.text_range.end.max(group_text_end);
-                    cluster.width += if writing_mode.is_vertical() {
-                        (-glyph.y_advance).max(0.0)
+                    group_cluster_index = cluster_output_start + source_cluster_cursor;
+                    group_end = glyph_index + 1;
+                    while group_end < shaped_glyphs.len() && shaped_glyphs[group_end].cluster == glyph.cluster {
+                        group_end += 1;
+                    }
+                    let relative_end = if descending {
+                        previous_descending_cluster.unwrap_or(run_end - cluster_start)
                     } else {
-                        glyph.advance
+                        shaped_glyphs
+                            .get(group_end)
+                            .map_or(run_end - cluster_start, |next| next.cluster)
                     };
-                    cluster.glyphs.push(ShapedGlyph {
-                        key: glyph.glyph_key,
-                        advance: glyph.advance,
-                        y_advance: glyph.y_advance,
-                        x_offset: glyph.x_offset,
-                        y_offset: glyph.y_offset,
-                        width: metrics.width,
-                        height: metrics.height,
-                        offset_x: metrics.offset_x,
-                        offset_y: metrics.offset_y,
-                    });
+                    group_text_end = (cluster_start + relative_end).min(run_end);
+                    if descending {
+                        previous_descending_cluster = Some(glyph.cluster);
+                    }
+                }
+
+                let cluster = &mut clusters[group_cluster_index];
+                cluster.text_range.end = cluster.text_range.end.max(group_text_end);
+                cluster.width += if writing_mode.is_vertical() {
+                    (-glyph.y_advance).max(0.0)
+                } else {
+                    glyph.advance
                 };
+                cluster.glyphs.push(ShapedGlyph {
+                    key: glyph.glyph_key,
+                    advance: glyph.advance,
+                    y_advance: glyph.y_advance,
+                    x_offset: glyph.x_offset,
+                    y_offset: glyph.y_offset,
+                    width: metrics.width,
+                    height: metrics.height,
+                    offset_x: metrics.offset_x,
+                    offset_y: metrics.offset_y,
+                });
+            };
             if shaped_glyphs.len() == 1 {
                 let glyph = &shaped_glyphs[0];
                 let metrics = rasterizer.metrics_for_key(glyph.glyph_key, font_size);
@@ -3166,13 +3000,7 @@ pub fn layout_shaped_text_with_interaction(
     } else {
         0.0
     };
-    layout_shaped_text_with_interaction_with_bounds(
-        shaped_text,
-        origin_x,
-        origin_y,
-        max_width,
-        max_height,
-    )
+    layout_shaped_text_with_interaction_with_bounds(shaped_text, origin_x, origin_y, max_width, max_height)
 }
 
 /// Builds interaction geometry with independent horizontal and vertical
@@ -3185,16 +3013,8 @@ pub fn layout_shaped_text_with_interaction_with_bounds(
     max_width: f32,
     max_height: f32,
 ) -> TextInteractionLayout {
-    let glyphs =
-        layout_shaped_text_with_bounds(shaped_text, origin_x, origin_y, max_width, max_height);
-    build_shaped_text_interaction(
-        shaped_text,
-        &glyphs,
-        origin_x,
-        origin_y,
-        max_width,
-        max_height,
-    )
+    let glyphs = layout_shaped_text_with_bounds(shaped_text, origin_x, origin_y, max_width, max_height);
+    build_shaped_text_interaction(shaped_text, &glyphs, origin_x, origin_y, max_width, max_height)
 }
 
 /// Produces the cache value consumed by the renderer and, on the Aimer path,
@@ -3218,8 +3038,7 @@ pub fn layout_shaped_text_result_with_bounds(
     max_width: f32,
     max_height: f32,
 ) -> PositionedTextLayout {
-    let glyphs =
-        layout_shaped_text_with_bounds(shaped_text, origin_x, origin_y, max_width, max_height);
+    let glyphs = layout_shaped_text_with_bounds(shaped_text, origin_x, origin_y, max_width, max_height);
     PositionedTextLayout {
         interaction: Some(build_shaped_text_interaction(
             shaped_text,
@@ -3239,10 +3058,7 @@ pub fn layout_shaped_text_result_with_bounds(
 /// a line with none. One walk over the glyphs answers every line: asking each line
 /// for its own glyphs by searching the whole list costs lines times glyphs, which
 /// for a long note is billions of comparisons.
-fn line_glyph_ranges(
-    glyph_lines: impl Iterator<Item = usize>,
-    line_count: usize,
-) -> Vec<std::ops::Range<usize>> {
+fn line_glyph_ranges(glyph_lines: impl Iterator<Item = usize>, line_count: usize) -> Vec<std::ops::Range<usize>> {
     let mut ranges: Vec<Option<std::ops::Range<usize>>> = vec![None; line_count];
     for (glyph, line) in glyph_lines.enumerate() {
         if let Some(range) = ranges.get_mut(line) {
@@ -3264,14 +3080,7 @@ fn build_shaped_text_interaction(
     max_height: f32,
 ) -> TextInteractionLayout {
     if shaped_text.writing_mode.is_vertical() {
-        return build_vertical_shaped_text_interaction(
-            shaped_text,
-            glyphs,
-            origin_x,
-            origin_y,
-            max_width,
-            max_height,
-        );
+        return build_vertical_shaped_text_interaction(shaped_text, glyphs, origin_x, origin_y, max_width, max_height);
     }
 
     let ascent = shaped_text.ascent.max(0.0);
@@ -3318,16 +3127,11 @@ fn build_shaped_text_interaction(
             last_break_pen_x = pen_x;
         }
 
-        if max_width > 0.0
-            && pen_x + source_cluster.width > origin_x + max_width
-            && pen_x > origin_x
-        {
+        if max_width > 0.0 && pen_x + source_cluster.width > origin_x + max_width && pen_x > origin_x {
             if last_break_cluster != usize::MAX {
                 let boundary = clusters
                     .get(last_break_cluster)
-                    .map_or(source_cluster.text_range.start, |cluster| {
-                        cluster.text_range.start
-                    });
+                    .map_or(source_cluster.text_range.start, |cluster| cluster.text_range.start);
                 let wrap_offset = last_break_pen_x - origin_x;
                 for cluster in &mut clusters[last_break_cluster..] {
                     cluster.start_x -= wrap_offset;
@@ -3626,10 +3430,21 @@ mod tests {
 
     #[test]
     fn text_with_a_right_to_left_character_anywhere_is_found() {
-        for text in ["abc \u{5e9}\u{5dc}\u{5d5}\u{5dd}", "\u{627}\u{644}", "x\u{200f}y", "\u{10800}", "\u{fb1d}", "aaaaaaaa\u{202e}"] {
+        for text in [
+            "abc \u{5e9}\u{5dc}\u{5d5}\u{5dd}",
+            "\u{627}\u{644}",
+            "x\u{200f}y",
+            "\u{10800}",
+            "\u{fb1d}",
+            "aaaaaaaa\u{202e}",
+        ] {
             assert!(text_may_run_right_to_left(text), "{text:?}");
         }
-        for text in ["", "plain", "caf\u{e9} \u{44f}\u{437}\u{44b}\u{43a} \u{4f60}\u{597d} \u{1f680}"] {
+        for text in [
+            "",
+            "plain",
+            "caf\u{e9} \u{44f}\u{437}\u{44b}\u{43a} \u{4f60}\u{597d} \u{1f680}",
+        ] {
             assert!(!text_may_run_right_to_left(text), "{text:?}");
         }
     }
@@ -3656,14 +3471,24 @@ mod tests {
             text
         }
         let corpora = [
-            ("ASCII", corpus("The quick brown fox jumps over the lazy dog and keeps running through the long grass.")),
+            (
+                "ASCII",
+                corpus("The quick brown fox jumps over the lazy dog and keeps running through the long grass."),
+            ),
             ("ASCII + one é", {
-                let mut text = corpus("The quick brown fox jumps over the lazy dog and keeps running through the long grass.");
+                let mut text =
+                    corpus("The quick brown fox jumps over the lazy dog and keeps running through the long grass.");
                 text.insert(3000, 'é');
                 text
             }),
-            ("Cyrillic", corpus("Съешь же ещё этих мягких французских булок, да выпей чаю, пока не наступила ночь.")),
-            ("CJK", corpus("国家的发展需要每一个人的努力，我们要在学习和工作中不断进步，创造更加美好的生活。")),
+            (
+                "Cyrillic",
+                corpus("Съешь же ещё этих мягких французских булок, да выпей чаю, пока не наступила ночь."),
+            ),
+            (
+                "CJK",
+                corpus("国家的发展需要每一个人的努力，我们要在学习和工作中不断进步，创造更加美好的生活。"),
+            ),
         ];
         let best = |mut run: Box<dyn FnMut()>| {
             let mut best = Duration::MAX;
@@ -3724,21 +3549,9 @@ mod tests {
     fn test_layout(text: &str, max_width: f32) -> ParagraphLayout {
         let metrics = FontMetrics::new(8.0, -2.0, 2.0);
         let options = TextLayoutOptions::new(10.0, 0.0, 0.0, max_width);
-        layout_paragraph(
-            text,
-            0,
-            &metrics,
-            &options,
-            |segment, text_offset, writing_mode| {
-                fallback_shape_segment_with_writing_mode(
-                    segment,
-                    text_offset,
-                    0,
-                    options.font_size,
-                    writing_mode,
-                )
-            },
-        )
+        layout_paragraph(text, 0, &metrics, &options, |segment, text_offset, writing_mode| {
+            fallback_shape_segment_with_writing_mode(segment, text_offset, 0, options.font_size, writing_mode)
+        })
     }
 
     #[test]
@@ -3776,9 +3589,7 @@ mod tests {
             .collect();
         assert_eq!(ranges, vec![0..1, 1..2, 2..5]);
 
-        let caret = layout
-            .caret_geometry(2)
-            .expect("cluster boundary has a caret");
+        let caret = layout.caret_geometry(2).expect("cluster boundary has a caret");
         assert_eq!(caret.offset, 2);
         assert_eq!(caret.line_index, 0);
         assert_eq!(caret.x, 10.0);
@@ -3825,12 +3636,7 @@ mod tests {
         );
 
         assert!(layout.glyphs.iter().any(|glyph| glyph.text_range == (1..4)));
-        assert!(
-            layout
-                .clusters
-                .iter()
-                .any(|cluster| cluster.text_range == (1..4))
-        );
+        assert!(layout.clusters.iter().any(|cluster| cluster.text_range == (1..4)));
         assert!(layout.caret_geometry(2).is_none());
         assert!(layout.caret_geometry(4).is_some());
         assert!(layout.caret_geometry(5).is_some());
@@ -3883,20 +3689,11 @@ mod tests {
             &metrics,
             &options,
             |segment, text_offset, writing_mode| {
-                fallback_shape_segment_with_writing_mode(
-                    segment,
-                    text_offset,
-                    0,
-                    options.font_size,
-                    writing_mode,
-                )
+                fallback_shape_segment_with_writing_mode(segment, text_offset, 0, options.font_size, writing_mode)
             },
         );
 
-        assert_eq!(
-            layout.glyphs.last().map(|glyph| glyph.source.as_str()),
-            Some("…")
-        );
+        assert_eq!(layout.glyphs.last().map(|glyph| glyph.source.as_str()), Some("…"));
         assert!(!layout.lines.iter().any(|line| line.text_range.end == 4));
         assert!(layout.metrics.width <= options.max_width);
     }
@@ -3943,8 +3740,8 @@ mod tests {
                 .map(|cluster| cluster.text.as_str())
                 .collect::<Vec<_>>(),
             vec![
-                "o", "f", "f", "i", "c", "e", " ", "A", "i", "m", "e", "r", "\n", "f", "a", "s",
-                "t", " ", "p", "a", "t", "h",
+                "o", "f", "f", "i", "c", "e", " ", "A", "i", "m", "e", "r", "\n", "f", "a", "s", "t", " ", "p", "a",
+                "t", "h",
             ]
         );
         assert!(
@@ -3976,16 +3773,9 @@ mod tests {
         rasterizer.reset_shape_call_count();
 
         let shaped = shape_text(&mut rasterizer, "Cafe\u{301}\nnext", 16.0);
-        let cluster_text: Vec<&str> = shaped
-            .clusters
-            .iter()
-            .map(|cluster| cluster.text.as_str())
-            .collect();
+        let cluster_text: Vec<&str> = shaped.clusters.iter().map(|cluster| cluster.text.as_str()).collect();
 
-        assert_eq!(
-            cluster_text,
-            vec!["C", "a", "f", "e\u{301}", "\n", "n", "e", "x", "t"]
-        );
+        assert_eq!(cluster_text, vec!["C", "a", "f", "e\u{301}", "\n", "n", "e", "x", "t"]);
         assert_eq!(rasterizer.shape_call_count(), 2);
     }
 
@@ -4005,7 +3795,10 @@ mod tests {
                 None,
             );
             let layout = layout_shaped_text_with_interaction(&shaped, 0.0, 12.0, 0.0);
-            (layout.lines.len(), layout.lines.iter().filter(|line| line.hard_break).count())
+            (
+                layout.lines.len(),
+                layout.lines.iter().filter(|line| line.hard_break).count(),
+            )
         };
 
         let unix = lines("one\ntwo\nthree", &mut rasterizer);
@@ -4024,11 +3817,7 @@ mod tests {
         let mut rasterizer = GlyphRasterizer::new();
 
         let shaped = shape_text(&mut rasterizer, "office", 16.0);
-        let glyph_count: usize = shaped
-            .clusters
-            .iter()
-            .map(|cluster| cluster.glyphs.len())
-            .sum();
+        let glyph_count: usize = shaped.clusters.iter().map(|cluster| cluster.glyphs.len()).sum();
 
         assert_eq!(shaped.clusters.len(), 6);
         assert!(glyph_count < shaped.clusters.len());
@@ -4102,11 +3891,7 @@ mod tests {
             TextLayoutOptions::new(16.0, 0.0, 0.0, 200.0),
         );
 
-        let ranges: Vec<_> = layout
-            .runs
-            .iter()
-            .map(|run| run.text_range.clone())
-            .collect();
+        let ranges: Vec<_> = layout.runs.iter().map(|run| run.text_range.clone()).collect();
 
         assert_eq!(ranges, vec![9..12, 0..9]);
         assert!(layout.runs[0].level.is_ltr());
@@ -4196,10 +3981,7 @@ mod tests {
             .collect::<Vec<_>>();
 
         assert_eq!(
-            glyphs
-                .iter()
-                .map(|glyph| glyph.key.glyph_id)
-                .collect::<Vec<_>>(),
+            glyphs.iter().map(|glyph| glyph.key.glyph_id).collect::<Vec<_>>(),
             vec![
                 3620, 3906, 3620, 3847, 3895, 1866, 3611, 3894, 3612, 3611, 3665, 3701, 3589,
             ]
@@ -4226,10 +4008,7 @@ mod tests {
             }
         }
 
-        assert!(
-            visible_pixels > 1_000,
-            "Khmer showcase must contain visible ink"
-        );
+        assert!(visible_pixels > 1_000, "Khmer showcase must contain visible ink");
         assert_eq!(
             checksum, 11_027_706_440_622_539_205,
             "update the Khmer raster golden after an intentional change"
@@ -4276,9 +4055,7 @@ mod tests {
         drop(rasterizer);
 
         let unwrapped = layout_shaped_text(&shaped, 0.0, 0.0, 0.0);
-        let full_width = unwrapped
-            .last()
-            .map_or(0.0, |glyph| glyph.line_x + glyph.advance);
+        let full_width = unwrapped.last().map_or(0.0, |glyph| glyph.line_x + glyph.advance);
         let wrapped = layout_shaped_text(&shaped, 0.0, 0.0, full_width / 2.0);
 
         assert!(!wrapped.is_empty());
@@ -4369,10 +4146,7 @@ mod tests {
 
         assert_eq!(positioned.len(), 4);
         assert_eq!(
-            positioned
-                .iter()
-                .map(|glyph| glyph.line_index)
-                .collect::<Vec<_>>(),
+            positioned.iter().map(|glyph| glyph.line_index).collect::<Vec<_>>(),
             vec![0, 0, 1, 1]
         );
         assert_eq!(positioned[0].x, 16.0);
@@ -4394,13 +4168,7 @@ mod tests {
             &metrics,
             &options,
             |segment, text_offset, writing_mode| {
-                fallback_shape_segment_with_writing_mode(
-                    segment,
-                    text_offset,
-                    0,
-                    options.font_size,
-                    writing_mode,
-                )
+                fallback_shape_segment_with_writing_mode(segment, text_offset, 0, options.font_size, writing_mode)
             },
         );
 
@@ -4454,9 +4222,7 @@ mod tests {
 
         assert_eq!(layout.writing_mode, TextWritingMode::VerticalRl);
         assert_eq!(layout.lines.len(), 2);
-        let caret = layout
-            .caret_geometry(2)
-            .expect("column boundary has a caret");
+        let caret = layout.caret_geometry(2).expect("column boundary has a caret");
         assert_eq!(caret.x, 0.0);
         assert_eq!(caret.y, 0.0);
         assert_eq!(caret.width, 16.0);
@@ -4524,9 +4290,7 @@ mod tests {
         let mut rasterizer = GlyphRasterizer::new();
         assert!(
             rasterizer
-                .register_font_bytes(
-                    include_bytes!("../fonts/NotoSansJP-VariableFont_wght.ttf").to_vec()
-                )
+                .register_font_bytes(include_bytes!("../fonts/NotoSansJP-VariableFont_wght.ttf").to_vec())
                 .is_some(),
             "the deterministic CJK fixture must be readable"
         );
@@ -4561,10 +4325,7 @@ mod tests {
             .take("alpha".len())
             .map(|cluster| cluster.width)
             .sum();
-        let max_width = single_line
-            .last()
-            .map_or(0.0, |glyph| glyph.line_x + glyph.advance)
-            / 2.0;
+        let max_width = single_line.last().map_or(0.0, |glyph| glyph.line_x + glyph.advance) / 2.0;
 
         let glyphs = layout_shaped_text(&shaped, 0.0, 0.0, max_width);
         let line_count = glyphs
@@ -4590,9 +4351,7 @@ mod tests {
     fn shape_text_styled_splits_runs_at_fallback_font_boundaries() {
         let mut rasterizer = GlyphRasterizer::primary_only();
         rasterizer
-            .register_font_bytes(
-                include_bytes!("../fonts/NotoSansJP-VariableFont_wght.ttf").to_vec(),
-            )
+            .register_font_bytes(include_bytes!("../fonts/NotoSansJP-VariableFont_wght.ttf").to_vec())
             .expect("the bundled CJK fallback should register");
         rasterizer.reset_shape_call_count();
 
@@ -4613,10 +4372,7 @@ mod tests {
     /// `❤` and `♥` default to text presentation, and `U+FE0F` is how text asks
     /// for the emoji form. Resolving the face from the base character alone
     /// gave `❤️` the monochrome glyph of a symbols font on macOS.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn emoji_presentation_selector_draws_text_default_symbols_as_color_emoji() {
         let mut rasterizer = GlyphRasterizer::new();
@@ -4646,10 +4402,7 @@ mod tests {
     /// Keycaps are `U+FE0F` sequences too, but their bases are ASCII digits the
     /// text face already draws; the selector must not move them to the emoji
     /// face as a standalone digit.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn emoji_presentation_selector_leaves_ascii_keycap_bases_alone() {
         let mut rasterizer = GlyphRasterizer::new();
@@ -4667,16 +4420,10 @@ mod tests {
             resolve(&mut rasterizer, "1\u{FE0F}\u{20E3}"),
             resolve(&mut rasterizer, "1"),
         );
-        assert_eq!(
-            resolve(&mut rasterizer, "#\u{FE0F}"),
-            resolve(&mut rasterizer, "#"),
-        );
+        assert_eq!(resolve(&mut rasterizer, "#\u{FE0F}"), resolve(&mut rasterizer, "#"),);
     }
 
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn mixed_latin_cjk_emoji_and_combining_text_stays_renderable() {
         let mut rasterizer = GlyphRasterizer::new();
@@ -4691,11 +4438,7 @@ mod tests {
             Some(TextLanguage::Chinese),
         );
 
-        let clusters: Vec<&str> = shaped
-            .clusters
-            .iter()
-            .map(|cluster| cluster.text.as_str())
-            .collect();
+        let clusters: Vec<&str> = shaped.clusters.iter().map(|cluster| cluster.text.as_str()).collect();
         assert_eq!(clusters, vec!["A", "你", "😀", "e\u{301}"]);
 
         let primary = rasterizer.primary_font_id();
@@ -4719,17 +4462,9 @@ mod tests {
 
         for cluster in &shaped.clusters {
             for glyph in &cluster.glyphs {
-                assert_ne!(
-                    glyph.key.glyph_id, 0,
-                    "{} resolved to .notdef",
-                    cluster.text
-                );
+                assert_ne!(glyph.key.glyph_id, 0, "{} resolved to .notdef", cluster.text);
                 let rendered = rasterizer.rasterize_key(glyph.key, 20.0);
-                assert!(
-                    !rendered.bitmap.is_empty(),
-                    "{} produced an empty bitmap",
-                    cluster.text
-                );
+                assert!(!rendered.bitmap.is_empty(), "{} produced an empty bitmap", cluster.text);
             }
         }
     }
@@ -4790,9 +4525,7 @@ mod tests {
         let shaped = shape_text(&mut rasterizer, "abcdefghij", 16.0);
         let layout = layout_shaped_text_result(&shaped, 0.0, 16.0, 0.0);
 
-        assert!(
-            layout.heap_bytes() >= layout.glyphs.len() * std::mem::size_of::<PositionedGlyph>()
-        );
+        assert!(layout.heap_bytes() >= layout.glyphs.len() * std::mem::size_of::<PositionedGlyph>());
         assert!(PositionedTextLayout::from(Vec::new()).heap_bytes() == 0);
     }
 
@@ -4830,7 +4563,15 @@ mod tests {
             let plain = cluster_widths(&mut rasterizer, &format!("{start}a"));
             // The last cluster may be kerned with what follows it, and only that one.
             let kept = start.chars().count() - 1;
-            for end in ["28.1 ms", "\u{2013}", "10 \u{d7} 20", "\u{e9}", "\u{201c}x\u{201d}", "\u{2026}", "\u{b7} \u{20ac}5"] {
+            for end in [
+                "28.1 ms",
+                "\u{2013}",
+                "10 \u{d7} 20",
+                "\u{e9}",
+                "\u{201c}x\u{201d}",
+                "\u{2026}",
+                "\u{b7} \u{20ac}5",
+            ] {
                 let other = cluster_widths(&mut rasterizer, &format!("{start}{end}"));
                 if plain[..kept] != other[..kept] {
                     let moved = other[..kept].iter().sum::<f32>() - plain[..kept].iter().sum::<f32>();

@@ -7,8 +7,8 @@ use aimer_attribute::position::Vec2d;
 use aimer_utils::AnimInstant;
 
 use super::controller::*;
-use crate::scrollable::constants::*;
 use crate::scrollable::ScrollAxis;
+use crate::scrollable::constants::*;
 
 #[inline]
 fn bezier_axis(s: f32, p1: f32, p2: f32) -> f32 {
@@ -280,5 +280,4 @@ impl ScrollState {
         self.fling.duration.set(duration);
         self.fling.start_time.set(Some(now));
     }
-
 }

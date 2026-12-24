@@ -20,7 +20,12 @@ impl Bounds {
     /// Creates bounds from their four edges.
     #[inline]
     pub const fn new(left: f32, top: f32, right: f32, bottom: f32) -> Self {
-        Self { left, top, right, bottom }
+        Self {
+            left,
+            top,
+            right,
+            bottom,
+        }
     }
 
     /// Distance between the left and right edges.
@@ -171,9 +176,9 @@ pub struct Panes {
 /// assert_eq!(panes.second.left, 1434.0);
 /// ```
 pub fn split_panes(width: f32, height: f32, features: &[DisplayFeature]) -> Option<Panes> {
-    let feature = features.iter().find(|feature| {
-        feature.separating && (feature.bounds.width() > 0.0 || feature.bounds.height() > 0.0)
-    })?;
+    let feature = features
+        .iter()
+        .find(|feature| feature.separating && (feature.bounds.width() > 0.0 || feature.bounds.height() > 0.0))?;
     let bounds = feature.bounds;
     Some(if feature.is_horizontal() {
         Panes {
@@ -193,17 +198,32 @@ mod tests {
     use super::*;
 
     fn feature(bounds: Bounds, occludes: bool, state: FoldState, separating: bool) -> DisplayFeature {
-        DisplayFeature { bounds, occludes, state, separating }
+        DisplayFeature {
+            bounds,
+            occludes,
+            state,
+            separating,
+        }
     }
 
     /// A Surface Duo spanned across both screens: a vertical hinge mid-window.
     fn duo_hinge() -> DisplayFeature {
-        feature(Bounds::new(1350.0, 0.0, 1434.0, 1800.0), true, FoldState::HalfOpened, true)
+        feature(
+            Bounds::new(1350.0, 0.0, 1434.0, 1800.0),
+            true,
+            FoldState::HalfOpened,
+            true,
+        )
     }
 
     /// A foldable with its fold laid horizontally, half open.
     fn tabletop_fold() -> DisplayFeature {
-        feature(Bounds::new(0.0, 1100.0, 2200.0, 1100.0), false, FoldState::HalfOpened, true)
+        feature(
+            Bounds::new(0.0, 1100.0, 2200.0, 1100.0),
+            false,
+            FoldState::HalfOpened,
+            true,
+        )
     }
 
     #[test]

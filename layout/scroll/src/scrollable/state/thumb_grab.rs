@@ -145,10 +145,7 @@ impl ScrollState {
     /// from the position it rested at.
     pub(crate) fn poll_thumb_hold(&self, now: AnimInstant) -> Option<Duration> {
         let ThumbGrab::Holding {
-            thumb,
-            since,
-            latest,
-            ..
+            thumb, since, latest, ..
         } = self.bar.grab.get()
         else {
             return None;
@@ -309,7 +306,9 @@ mod tests {
         assert!(!still_holding);
         assert!(!state.thumb_holding());
         assert!(
-            state.poll_thumb_hold(t0 + hold_for(SCROLLBAR_THUMB_HOLD_MS * 2)).is_none(),
+            state
+                .poll_thumb_hold(t0 + hold_for(SCROLLBAR_THUMB_HOLD_MS * 2))
+                .is_none(),
             "a cancelled hold never arms later"
         );
         assert_eq!(state.drag_mode.get(), DragMode::None);
@@ -333,7 +332,11 @@ mod tests {
         assert!(held.poll_thumb_hold(t0 + hold_for(SCROLLBAR_THUMB_HOLD_MS)).is_none());
 
         let grabbed = pressed(at(95.0, 40.0), t0);
-        assert!(grabbed.poll_thumb_hold(t0 + hold_for(SCROLLBAR_THUMB_HOLD_MS)).is_some());
+        assert!(
+            grabbed
+                .poll_thumb_hold(t0 + hold_for(SCROLLBAR_THUMB_HOLD_MS))
+                .is_some()
+        );
         grabbed.end_thumb_grab();
         assert!(!grabbed.thumb_armed());
     }
@@ -365,7 +368,10 @@ mod tests {
         assert_eq!(second.since_last_poll, Some(hold_for(54)), "a slow frame shows up here");
 
         state.end_thumb_grab();
-        assert!(state.note_thumb_poll(t0 + hold_for(90)).is_none(), "nothing to report once it ends");
+        assert!(
+            state.note_thumb_poll(t0 + hold_for(90)).is_none(),
+            "nothing to report once it ends"
+        );
     }
 
     /// A thumb that is not on screen cannot be taken: the hold may run its full

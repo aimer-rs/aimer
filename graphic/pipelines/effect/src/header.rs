@@ -88,8 +88,7 @@ mod tests {
         header.write_to(&mut out);
 
         let expected = [
-            640.0, 480.0, 1.0, 0.5, 10.0, 20.0, 30.0, 40.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0,
-            8.0,
+            640.0, 480.0, 1.0, 0.5, 10.0, 20.0, 30.0, 40.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0,
         ];
         for (index, value) in expected.into_iter().enumerate() {
             assert_eq!(word(&out, index), value, "word {index}");

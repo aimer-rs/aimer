@@ -73,7 +73,9 @@ pub(crate) fn parse_info(video: &str, audio: &str) -> Option<Info> {
     let mut rotation = 0.0_f64;
     let mut duration: Option<f64> = None;
     for line in video.lines() {
-        let Some((key, value)) = line.split_once('=') else { continue };
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
         let value = value.trim();
         match key.trim() {
             "width" => width = value.parse::<u32>().ok(),
@@ -158,7 +160,14 @@ pub(crate) fn probe(programs: &Programs, input: &str) -> Result<Info, String> {
         "-of",
         "default=nw=1",
     ])?;
-    let audio = run(&["-select_streams", "a", "-show_entries", "stream=codec_name", "-of", "csv=p=0"])?;
+    let audio = run(&[
+        "-select_streams",
+        "a",
+        "-show_entries",
+        "stream=codec_name",
+        "-of",
+        "csv=p=0",
+    ])?;
     parse_info(&video, &audio).ok_or_else(|| "the source has no video stream".to_string())
 }
 
@@ -168,7 +177,15 @@ pub(crate) fn decode_arguments(input: &str, fps: f64, start: f64, hardware: bool
     let mut arguments: Vec<String> = ["-nostdin", "-loglevel", "error"].map(String::from).into();
     if input.starts_with("http://") || input.starts_with("https://") {
         arguments.extend(
-            ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "4"].map(String::from),
+            [
+                "-reconnect",
+                "1",
+                "-reconnect_streamed",
+                "1",
+                "-reconnect_delay_max",
+                "4",
+            ]
+            .map(String::from),
         );
     }
     // Options before `-i` apply to the input: the decoder, and the seek.
@@ -270,7 +287,11 @@ impl Session {
     pub(crate) fn take_due(&self, position: f64, wanted: f64) -> Option<Arc<Picture>> {
         let mut queue = self.lock();
         let mut due = None;
-        while queue.pictures.front().is_some_and(|picture| picture.pts <= position + wanted) {
+        while queue
+            .pictures
+            .front()
+            .is_some_and(|picture| picture.pts <= position + wanted)
+        {
             due = queue.pictures.pop_front();
         }
         if due.is_some() {
@@ -400,7 +421,10 @@ mod tests {
     fn software_decoding_leaves_the_hardware_option_out() {
         let arguments = decode_arguments("clip.mp4", 25.0, 0.0, false);
         assert!(!arguments.iter().any(|argument| argument == "-hwaccel"));
-        assert!(!arguments.iter().any(|argument| argument == "-ss"), "no seek from the start");
+        assert!(
+            !arguments.iter().any(|argument| argument == "-ss"),
+            "no seek from the start"
+        );
         assert!(arguments.contains(&"fps=25".to_string()));
     }
 

@@ -185,12 +185,7 @@ impl Venus {
     /// [`spawn_with_handle`](Self::spawn_with_handle) into `phase`, owned by
     /// `scope`.
     #[inline]
-    pub fn spawn_with_handle_in_phase<F>(
-        &self,
-        phase: Phase,
-        scope: ScopeId,
-        future: F,
-    ) -> JoinHandle<F::Output>
+    pub fn spawn_with_handle_in_phase<F>(&self, phase: Phase, scope: ScopeId, future: F) -> JoinHandle<F::Output>
     where
         F: Future + 'static,
         F::Output: 'static,
@@ -201,25 +196,18 @@ impl Venus {
     /// Spawns `future` as a frame task: it runs once per frame.
     #[inline]
     pub fn spawn_frame(&self, future: impl Future<Output = ()> + 'static) -> TaskId {
-        self.scheduler
-            .spawn_in_phase(Phase::Frame, ScopeId::ROOT, future)
+        self.scheduler.spawn_in_phase(Phase::Frame, ScopeId::ROOT, future)
     }
 
     /// Spawns `future` as an idle task: it runs in the slack of a frame.
     #[inline]
     pub fn spawn_idle(&self, future: impl Future<Output = ()> + 'static) -> TaskId {
-        self.scheduler
-            .spawn_in_phase(Phase::Idle, ScopeId::ROOT, future)
+        self.scheduler.spawn_in_phase(Phase::Idle, ScopeId::ROOT, future)
     }
 
     /// Spawns `future` into `phase`, owned by `scope`.
     #[inline]
-    pub fn spawn_in_phase(
-        &self,
-        phase: Phase,
-        scope: ScopeId,
-        future: impl Future<Output = ()> + 'static,
-    ) -> TaskId {
+    pub fn spawn_in_phase(&self, phase: Phase, scope: ScopeId, future: impl Future<Output = ()> + 'static) -> TaskId {
         self.scheduler.spawn_in_phase(phase, scope, future)
     }
 
@@ -584,9 +572,7 @@ mod tests {
         let task = spawn_local(async move { flag.set(true) });
 
         assert!(task.is_some());
-        Venus::current()
-            .expect("an installed runtime")
-            .run_microtasks();
+        Venus::current().expect("an installed runtime").run_microtasks();
         assert!(ran.get());
 
         Venus::uninstall();
@@ -598,9 +584,7 @@ mod tests {
     // work, or one late frame becomes a run of them.
     #[test]
     fn idle_work_is_withheld_from_the_frame_after_an_overrun() {
-        let venus = Venus::with_governor(
-            FrameGovernor::new(Duration::from_millis(10)).safety_margin(Duration::ZERO),
-        );
+        let venus = Venus::with_governor(FrameGovernor::new(Duration::from_millis(10)).safety_margin(Duration::ZERO));
 
         let during_a_healthy_frame = Rc::new(Cell::new(false));
         let flag = during_a_healthy_frame.clone();

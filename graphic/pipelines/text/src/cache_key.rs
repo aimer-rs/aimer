@@ -216,9 +216,9 @@ pub(super) fn span_layout_keys_with_writing_mode(
     // the horizontal width-independent canonical entry.
     let fits_unwrapped = !writing_mode.is_vertical()
         && requested_extent > 0.0
-        && shaping_cache.get(&shaping_key).is_some_and(|shaped| {
-            shaped.max_line_width + WIDTH_INDEPENDENCE_SLACK <= requested_extent
-        });
+        && shaping_cache
+            .get(&shaping_key)
+            .is_some_and(|shaped| shaped.max_line_width + WIDTH_INDEPENDENCE_SLACK <= requested_extent);
     let (layout_width, layout_height, fallback) = if fits_unwrapped {
         let width_keyed = LayoutCacheKey::new_with_writing_mode(
             text.clone(),
@@ -266,9 +266,9 @@ impl SpanLayoutKeys {
         if self.fallback.is_some()
             || self.primary.writing_mode.is_vertical()
             || self.layout_width <= 0.0
-            || !shaping_cache.get(&self.shaping_key).is_some_and(|shaped| {
-                shaped.max_line_width + WIDTH_INDEPENDENCE_SLACK <= self.layout_width
-            })
+            || !shaping_cache
+                .get(&self.shaping_key)
+                .is_some_and(|shaped| shaped.max_line_width + WIDTH_INDEPENDENCE_SLACK <= self.layout_width)
         {
             return;
         }
@@ -321,9 +321,7 @@ mod tests {
 
     use crate::shaping_cache::ShapingCache;
 
-    use super::{
-        LayoutCacheKey, OwnedLayoutInput, ShapingCacheKey, span_layout_keys_with_writing_mode,
-    };
+    use super::{LayoutCacheKey, OwnedLayoutInput, ShapingCacheKey, span_layout_keys_with_writing_mode};
     use crate::font::{FontFamily, FontStyle, FontWeight};
     use crate::text_layout::{ShapedText, TextWritingMode};
 

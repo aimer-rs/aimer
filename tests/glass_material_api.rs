@@ -2,9 +2,7 @@ use aimer::{Glass, GlassMaterial, SizedBox, Widget};
 
 #[test]
 fn glass_exposes_bounded_shader_lighting_controls() {
-    let material = GlassMaterial::new()
-        .edge_lighting(2.0)
-        .specular_highlight(-1.0);
+    let material = GlassMaterial::new().edge_lighting(2.0).specular_highlight(-1.0);
 
     assert_eq!(material.edge_lighting_value(), 1.0);
     assert_eq!(material.specular_highlight_value(), 0.0);

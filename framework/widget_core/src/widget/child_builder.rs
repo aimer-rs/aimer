@@ -11,16 +11,16 @@ use aimer_events::window::request_animation_frame;
 use aimer_focus::FocusNode;
 
 use crate::base::BuildContext;
-use crate::{ContentHash, ContentHasher};
-use crate::diagnostics::ErrorWidget;
 use crate::components::drawable::Drawable;
 use crate::components::element::{Element, ElementId, EventDispatchContext, VisitorElement};
 use crate::components::event_element::{EventElement, EventResult, EventTreeRole};
 use crate::components::layout_element::LayoutElement;
 use crate::components::rebuildable::Rebuildable;
+use crate::diagnostics::ErrorWidget;
 use crate::key::Key;
 use crate::widget::Widget;
 use crate::{AnyElement, AnyWidget};
+use crate::{ContentHash, ContentHasher};
 
 /// A child subtree its parent may place into the tree, any number of times.
 ///
@@ -218,13 +218,12 @@ impl Child {
                         // since, handed this part over unchanged: nothing it could read has
                         // moved, so there is nothing to mark it for. The vouch is good for one
                         // placement.
-                        let unchanged = self.unchanged_since.take().is_some_and(|since| {
-                            since == aimer_element::components::context::inherited_publications()
-                        }) && SkippedMarks::record(self);
+                        let unchanged =
+                            self.unchanged_since.take().is_some_and(|since| {
+                                since == aimer_element::components::context::inherited_publications()
+                            }) && SkippedMarks::record(self);
                         if !unchanged && !crate::components::element::placement_marks_suspended() {
-                            crate::components::element::with_placement_mark(|| {
-                                element.mark_needs_rebuild()
-                            })
+                            crate::components::element::with_placement_mark(|| element.mark_needs_rebuild())
                         }
                     }
                 }
@@ -373,11 +372,9 @@ impl ChildBuilder {
     pub fn build(&self, ctx: &BuildContext) -> AnyElement {
         match &self.source {
             Some(child) => child.build(ctx),
-            None => ErrorWidget::new("a widget was built before its required child was attached")
-                .to_element(ctx),
+            None => ErrorWidget::new("a widget was built before its required child was attached").to_element(ctx),
         }
     }
-
 }
 
 /// Cloning shares the child instead of duplicating it, which is what lets a
@@ -455,7 +452,6 @@ impl VisitorElement for RetainedChildElement {
         }
     }
 
-
     fn element_type_id(&self) -> TypeId {
         self.child()
             .map(VisitorElement::element_type_id)
@@ -525,18 +521,9 @@ impl VisitorElement for RetainedChildElement {
         }
     }
 
-    fn hit_test_children_at<'a>(
-        &'a self,
-        _pos: Vec2d,
-        _visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
-    }
+    fn hit_test_children_at<'a>(&'a self, _pos: Vec2d, _visitor: &mut dyn FnMut(&'a dyn Element)) {}
 
-    fn hit_test_children_at_reversed<'a>(
-        &'a self,
-        pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at_reversed<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         if let Some(child) = self.child() {
             child.hit_test_children_at_reversed(pos, visitor);
         }
@@ -551,18 +538,14 @@ impl VisitorElement for RetainedChildElement {
 
 impl Element for RetainedChildElement {
     fn name(&self) -> &'static str {
-        self.child()
-            .map(Element::name)
-            .unwrap_or("RetainedChild")
+        self.child().map(Element::name).unwrap_or("RetainedChild")
     }
 }
 
 impl LayoutElement for RetainedChildElement {
     #[inline]
     fn is_layout_stable(&self) -> bool {
-        self.child()
-            .map(LayoutElement::is_layout_stable)
-            .unwrap_or(false)
+        self.child().map(LayoutElement::is_layout_stable).unwrap_or(false)
     }
 
     fn pos(&self) -> Option<Vec2d> {
@@ -574,21 +557,15 @@ impl LayoutElement for RetainedChildElement {
     }
 
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
-        self.child()
-            .map(|child| child.layout(ctx))
-            .unwrap_or_default()
+        self.child().map(|child| child.layout(ctx)).unwrap_or_default()
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        self.child()
-            .map(|child| child.computed_size(ctx))
-            .unwrap_or_default()
+        self.child().map(|child| child.computed_size(ctx)).unwrap_or_default()
     }
 
     fn content_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        self.child()
-            .map(|child| child.content_size(ctx))
-            .unwrap_or_default()
+        self.child().map(|child| child.content_size(ctx)).unwrap_or_default()
     }
 
     fn layer(&self) -> u32 {
@@ -659,9 +636,7 @@ impl EventElement for RetainedChildElement {
     }
 
     fn traps_focus(&self) -> bool {
-        self.child()
-            .map(EventElement::traps_focus)
-            .unwrap_or_default()
+        self.child().map(EventElement::traps_focus).unwrap_or_default()
     }
 
     fn shortcut_scope(&self) -> Option<&aimer_shortcut::ShortcutScope> {
@@ -669,16 +644,10 @@ impl EventElement for RetainedChildElement {
     }
 
     fn on_event(&self, event: &ElementEvent) -> EventResult {
-        self.child()
-            .map(|child| child.on_event(event))
-            .unwrap_or_default()
+        self.child().map(|child| child.on_event(event)).unwrap_or_default()
     }
 
-    fn on_event_with_context(
-        &self,
-        event: &ElementEvent,
-        context: &mut EventDispatchContext<'_, '_>,
-    ) -> EventResult {
+    fn on_event_with_context(&self, event: &ElementEvent, context: &mut EventDispatchContext<'_, '_>) -> EventResult {
         let Some(child) = self.child() else {
             return EventResult::ignored();
         };
@@ -698,13 +667,11 @@ impl EventElement for RetainedChildElement {
     }
 
     fn has_overlapping_hit_targets(&self) -> bool {
-        self.child()
-            .is_some_and(EventElement::has_overlapping_hit_targets)
+        self.child().is_some_and(EventElement::has_overlapping_hit_targets)
     }
 
     fn occludes_pointer_at(&self, pos: Vec2d) -> bool {
-        self.child()
-            .is_some_and(|child| child.occludes_pointer_at(pos))
+        self.child().is_some_and(|child| child.occludes_pointer_at(pos))
     }
 }
 
@@ -753,27 +720,18 @@ impl Drawable for RetainedChildElement {
 
     #[inline]
     fn paint_bounds(&self, ctx: &BuildContext) -> Option<ResolvedSize> {
-        self.child().map(|child| {
-            child
-                .paint_bounds(ctx)
-                .unwrap_or_else(|| child.content_size(ctx))
-        })
+        self.child()
+            .map(|child| child.paint_bounds(ctx).unwrap_or_else(|| child.content_size(ctx)))
     }
 
     #[inline]
     fn paint_outsets(&self, ctx: &BuildContext) -> Option<[f32; 4]> {
-        self.child()
-            .and_then(|child| child.paint_outsets(ctx))
+        self.child().and_then(|child| child.paint_outsets(ctx))
     }
 
     #[inline]
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
-        self.child()
-            .and_then(|retained| retained.child_context(ctx, child))
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, child: &dyn Element) -> Option<BuildContext<'a>> {
+        self.child().and_then(|retained| retained.child_context(ctx, child))
     }
 
     #[inline]
@@ -783,9 +741,8 @@ impl Drawable for RetainedChildElement {
         child: &dyn Element,
         child_index: usize,
     ) -> Option<BuildContext<'a>> {
-        self.child().and_then(|retained| {
-            retained.child_context_at(ctx, child, child_index)
-        })
+        self.child()
+            .and_then(|retained| retained.child_context_at(ctx, child, child_index))
     }
 
     #[inline]
@@ -793,12 +750,8 @@ impl Drawable for RetainedChildElement {
         &self,
         ctx: &BuildContext,
         child: &dyn Element,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
-        self.child()
-            .and_then(|retained| retained.child_geometry(ctx, child))
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
+        self.child().and_then(|retained| retained.child_geometry(ctx, child))
     }
 
     #[inline]
@@ -807,13 +760,9 @@ impl Drawable for RetainedChildElement {
         ctx: &BuildContext,
         child: &dyn Element,
         child_index: usize,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
-        self.child().and_then(|retained| {
-            retained.child_geometry_at(ctx, child, child_index)
-        })
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
+        self.child()
+            .and_then(|retained| retained.child_geometry_at(ctx, child, child_index))
     }
 
     #[inline]
@@ -822,7 +771,6 @@ impl Drawable for RetainedChildElement {
             child.forward_paint_geometry(ctx);
         }
     }
-
 }
 
 impl Rebuildable for RetainedChildElement {
@@ -860,10 +808,10 @@ mod tests {
 
     use super::*;
 
-    mod scroll_position;
-    mod forwarded_redraw;
     mod context_reads;
+    mod forwarded_redraw;
     mod retain_slots;
+    mod scroll_position;
     use crate::base::WindowHandle;
     use crate::components::element::broadcast_event;
 
@@ -910,10 +858,7 @@ mod tests {
 
     impl Widget for Counting {
         fn to_element(self, _ctx: &BuildContext) -> AnyElement {
-            Counter {
-                events: self.events,
-            }
-            .boxed()
+            Counter { events: self.events }.boxed()
         }
 
         fn name(&self) -> &'static str {
@@ -1135,7 +1080,10 @@ mod tests {
 
     impl Widget for LeafWidget {
         fn to_element(self, _ctx: &BuildContext) -> AnyElement {
-            Counter { events: Rc::new(Cell::new(0)) }.boxed()
+            Counter {
+                events: Rc::new(Cell::new(0)),
+            }
+            .boxed()
         }
     }
 
@@ -1201,9 +1149,16 @@ mod tests {
         fn to_element(self, ctx: &BuildContext) -> AnyElement {
             let child = match self.inner {
                 Some(inner) => inner.to_element(ctx),
-                None => Counter { events: Rc::new(Cell::new(0)) }.boxed(),
+                None => Counter {
+                    events: Rc::new(Cell::new(0)),
+                }
+                .boxed(),
             };
-            Wrapper { child, forwards: self.forwards }.boxed()
+            Wrapper {
+                child,
+                forwards: self.forwards,
+            }
+            .boxed()
         }
     }
 
@@ -1228,7 +1183,10 @@ mod tests {
         // there is no producer the index could have lost.
         let nested = WrapperWidget {
             forwards: true,
-            inner: Some(Box::new(WrapperWidget { forwards: true, inner: None })),
+            inner: Some(Box::new(WrapperWidget {
+                forwards: true,
+                inner: None,
+            })),
         };
 
         assert!(
@@ -1241,7 +1199,10 @@ mod tests {
     async fn placing_a_wrapper_that_may_hide_a_producer_again_discards_the_index() {
         // An element that does not say it only forwards could rebuild by means
         // the index does not know, so a mark on it has to stay conservative.
-        let widget = WrapperWidget { forwards: false, inner: None };
+        let widget = WrapperWidget {
+            forwards: false,
+            inner: None,
+        };
 
         assert!(
             !index_survives_a_second_placement(widget).await,
@@ -1255,7 +1216,10 @@ mod tests {
         // be a producer: the forwarder's promise covers only itself.
         let widget = WrapperWidget {
             forwards: true,
-            inner: Some(Box::new(WrapperWidget { forwards: false, inner: None })),
+            inner: Some(Box::new(WrapperWidget {
+                forwards: false,
+                inner: None,
+            })),
         };
 
         assert!(
@@ -1326,5 +1290,4 @@ mod tests {
             "a closure has no widget to take a name from until it runs"
         );
     }
-
 }

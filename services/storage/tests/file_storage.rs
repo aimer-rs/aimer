@@ -13,9 +13,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::{Context, Poll, Wake, Waker};
 
-use aimer_storage::{
-    FileStorage, QuotaKind, Storage, StorageCapability, StorageError, StorageLimits,
-};
+use aimer_storage::{FileStorage, QuotaKind, Storage, StorageCapability, StorageError, StorageLimits};
 use aimer_venus::Venus;
 
 fn block_on<F: Future>(future: F) -> F::Output {
@@ -155,13 +153,7 @@ fn a_replaced_value_is_the_value_a_later_run_reads() {
         block_on(second.read("settings", "theme")).unwrap(),
         Some(b"light, and longer".to_vec())
     );
-    assert_eq!(
-        block_on(second.list("settings", 8))
-            .unwrap()
-            .entries()
-            .len(),
-        1
-    );
+    assert_eq!(block_on(second.list("settings", 8)).unwrap().entries().len(), 1);
 }
 
 #[test]
@@ -176,10 +168,7 @@ fn an_operation_without_a_venus_runtime_says_so() {
             capability: StorageCapability::Runtime,
         })
     );
-    assert!(
-        !root.path().exists(),
-        "nothing may be written without a runtime"
-    );
+    assert!(!root.path().exists(), "nothing may be written without a runtime");
 }
 
 /// Operations take effect in the order they were issued, even though they are
@@ -244,10 +233,7 @@ fn a_venus_task_awaits_storage_and_keeps_its_non_send_state() {
 
     let deadline = aimer_time::Instant::now() + std::time::Duration::from_secs(60);
     while !finished.get() {
-        assert!(
-            aimer_time::Instant::now() < deadline,
-            "the task never finished"
-        );
+        assert!(aimer_time::Instant::now() < deadline, "the task never finished");
         installed.0.run_microtasks();
         std::thread::yield_now();
     }
@@ -266,10 +252,7 @@ fn the_longest_allowed_key_is_written_and_a_longer_one_is_refused() {
 
     let longest = "k".repeat(StorageLimits::MAX_COMPONENT_BYTES);
     block_on(storage.write(&longest, &longest, b"x")).expect("the longest key must fit on disk");
-    assert_eq!(
-        block_on(storage.read(&longest, &longest)).unwrap(),
-        Some(b"x".to_vec())
-    );
+    assert_eq!(block_on(storage.read(&longest, &longest)).unwrap(), Some(b"x".to_vec()));
 
     let too_long = "k".repeat(StorageLimits::MAX_COMPONENT_BYTES + 1);
     assert_eq!(
@@ -359,12 +342,7 @@ fn foreign_files_in_a_namespace_are_reported_as_corruption() {
     let storage = FileStorage::new(root.path());
 
     block_on(storage.write("ns", "key", b"1")).unwrap();
-    let namespace_dir = fs::read_dir(root.path())
-        .unwrap()
-        .next()
-        .unwrap()
-        .unwrap()
-        .path();
+    let namespace_dir = fs::read_dir(root.path()).unwrap().next().unwrap().unwrap().path();
     fs::write(namespace_dir.join(".DS_Store"), b"junk").unwrap();
 
     assert!(matches!(
@@ -380,12 +358,7 @@ fn an_interrupted_write_leaves_no_visible_entry() {
     let storage = FileStorage::new(root.path());
 
     block_on(storage.write("ns", "key", b"1")).unwrap();
-    let namespace_dir = fs::read_dir(root.path())
-        .unwrap()
-        .next()
-        .unwrap()
-        .unwrap()
-        .path();
+    let namespace_dir = fs::read_dir(root.path()).unwrap().next().unwrap().unwrap().path();
     fs::write(namespace_dir.join(".aimer-tmp-1-1"), b"half a write").unwrap();
 
     let fresh = FileStorage::new(root.path());
@@ -397,12 +370,6 @@ fn an_interrupted_write_leaves_no_visible_entry() {
 
 #[test]
 fn for_app_rejects_an_app_id_that_could_escape_its_directory() {
-    assert_eq!(
-        FileStorage::for_app("../escape").unwrap_err(),
-        StorageError::InvalidKey
-    );
-    assert_eq!(
-        FileStorage::for_app("").unwrap_err(),
-        StorageError::InvalidKey
-    );
+    assert_eq!(FileStorage::for_app("../escape").unwrap_err(), StorageError::InvalidKey);
+    assert_eq!(FileStorage::for_app("").unwrap_err(), StorageError::InvalidKey);
 }

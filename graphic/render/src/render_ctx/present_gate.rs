@@ -108,10 +108,7 @@ mod tests {
             assert_eq!(gate.transactional_frame_presented(), None);
             assert_eq!(gate.mode(), PresentMode::Transactional);
         }
-        assert_eq!(
-            gate.transactional_frame_presented(),
-            Some(PresentMode::Direct)
-        );
+        assert_eq!(gate.transactional_frame_presented(), Some(PresentMode::Direct));
         assert_eq!(gate.mode(), PresentMode::Direct);
     }
 

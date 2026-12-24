@@ -14,10 +14,7 @@ fn light_edge_only_draw_lists_do_not_need_an_offscreen_backdrop() {
         MATERIAL_PIPELINE_NAME,
         MaterialRequest::new(MaterialKind::Glass, edge.bounds).encode_for_test(),
     );
-    assert!(
-        draw_list_uses_material(&encoded),
-        "mixed frames still need capture"
-    );
+    assert!(draw_list_uses_material(&encoded), "mixed frames still need capture");
 }
 
 #[test]
@@ -29,17 +26,14 @@ fn retained_light_edges_do_not_need_an_offscreen_backdrop() {
     for kind in [MaterialKind::LightEdge, MaterialKind::Magnification] {
         let tree = RenderTree::new();
         let root = tree.add_root(Rect::new(0.0, 0.0, 64.0, 64.0)).unwrap();
-        tree.set_paint_source(root, RenderPaintSource::LocalV2)
-            .unwrap();
+        tree.set_paint_source(root, RenderPaintSource::LocalV2).unwrap();
         tree.context(root)
             .unwrap()
             .begin_recording()
             .unwrap()
             .commit(vec![DrawCommand::DrawCustom {
                 pipeline_name: Arc::from(MATERIAL_PIPELINE_NAME),
-                data: Arc::from(
-                    MaterialRequest::new(kind, [0.0, 0.0, 64.0, 64.0]).encode_for_test(),
-                ),
+                data: Arc::from(MaterialRequest::new(kind, [0.0, 0.0, 64.0, 64.0]).encode_for_test()),
             }])
             .unwrap();
         let packet = FramePacket::from_v2_direct(
@@ -52,9 +46,6 @@ fn retained_light_edges_do_not_need_an_offscreen_backdrop() {
         .unwrap();
         let plan = packet.render_plan().unwrap();
         assert!(render_plan_uses_custom_pipeline(plan, 64, 64));
-        assert_eq!(
-            render_plan_uses_material(plan, 64, 64),
-            kind != MaterialKind::LightEdge
-        );
+        assert_eq!(render_plan_uses_material(plan, 64, 64), kind != MaterialKind::LightEdge);
     }
 }

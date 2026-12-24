@@ -10,8 +10,7 @@ use std::rc::Rc;
 use aimer_attribute::size::ResolvedSize;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable,
-    VisitorElement, Widget,
+    AnyElement, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, VisitorElement, Widget,
 };
 
 /// Runs `check` each frame; asks for the next frame while it returns `true`.

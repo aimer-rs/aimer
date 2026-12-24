@@ -1,11 +1,9 @@
 //! Corner radii on a retained clip must survive lowering to the renderer's
 //! `PushClip`.
 
-use crate::render_list::DrawCommand as LegacyDrawCommand;
-use crate::draw_cmd::{
-    DrawCommand, Rect, RenderNodeId, RenderNodeSpec, RenderOp, RenderPaintSource, RenderTree,
-};
+use crate::draw_cmd::{DrawCommand, Rect, RenderNodeId, RenderNodeSpec, RenderOp, RenderPaintSource, RenderTree};
 use crate::frame::RetainedV2Item;
+use crate::render_list::DrawCommand as LegacyDrawCommand;
 use crate::utilities::Color;
 
 /// Top-left, top-right, bottom-right, bottom-left, in logical pixels.
@@ -16,11 +14,7 @@ fn clipped_root(source: RenderPaintSource, radius: [f32; 4]) -> (RenderTree, Ren
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 64.0, 64.0)).unwrap();
     tree.sync_structure_with_clip_radii(
-        &[RenderNodeSpec::new(
-            Some(root),
-            None,
-            Rect::new(0.0, 0.0, 64.0, 64.0),
-        )],
+        &[RenderNodeSpec::new(Some(root), None, Rect::new(0.0, 0.0, 64.0, 64.0))],
         &[Some(Rect::new(0.0, 0.0, 40.0, 40.0))],
         &[radius],
     )

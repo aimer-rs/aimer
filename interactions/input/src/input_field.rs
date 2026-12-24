@@ -1,16 +1,16 @@
 pub mod caret;
-pub mod caret_marks;
-pub mod hover;
 pub(crate) mod caret_glide;
+pub mod caret_marks;
 pub(crate) mod chrome;
 pub mod context_menu;
 pub mod embed;
 pub mod gutter;
-pub mod line_labels;
 pub mod highlight;
+pub mod hover;
 pub mod inlay;
-pub mod underline;
 mod line_highlight;
+pub mod line_labels;
+pub mod underline;
 #[cfg(test)]
 mod controller {
     use crate::TextEditingController;
@@ -371,20 +371,11 @@ mod controller {
 
         #[test]
         fn test_grapheme_count_counts_clusters_not_chars() {
-            assert_eq!(
-                TextFieldController::with_initial(FAMILY).grapheme_count(),
-                1
-            );
-            assert_eq!(
-                TextFieldController::with_initial(COMBINING_E).grapheme_count(),
-                1
-            );
+            assert_eq!(TextFieldController::with_initial(FAMILY).grapheme_count(), 1);
+            assert_eq!(TextFieldController::with_initial(COMBINING_E).grapheme_count(), 1);
             // Six code points, three extended clusters: the virama binds "स्ते"
             // together.
-            assert_eq!(
-                TextFieldController::with_initial("नमस्ते").grapheme_count(),
-                3
-            );
+            assert_eq!(TextFieldController::with_initial("नमस्ते").grapheme_count(), 3);
             assert_eq!(
                 TextFieldController::with_initial(format!("{FAMILY}a")).grapheme_count(),
                 2
@@ -494,22 +485,21 @@ use aimer_style::{BoxDecoration, LayoutSpacing, TextAlign, TextStyle};
 use aimer_venus::{ScopeId, TaskScope, Venus};
 use aimer_widget::base::{BuildContext, Color, Colors};
 use aimer_widget::{
-    AnyElement, AnyWidget, ChildBuilder, FocusBehavior, FocusNode, Focusable, Key, State, StateView,
-    StateUpdater, StatefulElement, Widget,
+    AnyElement, AnyWidget, ChildBuilder, FocusBehavior, FocusNode, Focusable, Key, State, StateUpdater, StateView,
+    StatefulElement, Widget,
 };
 
 use crate::TextEditingController;
-use aimer_events::element::{Modifiers, NamedKey};
 use crate::input_field::caret::{CaretBlink, CaretBuilder, CaretContext};
 use crate::input_field::caret_marks::CaretMarks;
-use crate::input_field::hover::TextHover;
+use crate::input_field::chrome::{Chrome, TextFieldVisualState, VisualBuilder, VisualFlags};
 use crate::input_field::embed::TextEmbedder;
 use crate::input_field::highlight::TextHighlighter;
-use crate::input_field::chrome::{Chrome, TextFieldVisualState, VisualBuilder, VisualFlags};
+use crate::input_field::hover::TextHover;
 use crate::input_field::raw_fields::{
-    CaretSlot, ExpandDirection, InputType, KeyFilter, RawFieldConfig, TextFilter, RawTextFieldWidget,
-    TextFieldCallback,
+    CaretSlot, ExpandDirection, InputType, KeyFilter, RawFieldConfig, RawTextFieldWidget, TextFieldCallback, TextFilter,
 };
+use aimer_events::element::{Modifiers, NamedKey};
 
 #[allow(dead_code)]
 ///
@@ -780,9 +770,7 @@ impl TextFieldState {
     /// inside whatever chrome the field was configured with.
     pub(crate) fn build_field(&self) -> AnyWidget {
         let Some(chrome) = &self.config.chrome else {
-            return selection_area(&self.config)
-                .child(self.focusable_field())
-                .boxed();
+            return selection_area(&self.config).child(self.focusable_field()).boxed();
         };
         chrome.mount(
             self.bare_input(),
@@ -817,12 +805,7 @@ impl TextFieldState {
                 scope,
             );
             selection_area(&config)
-                .child(
-                    Focusable::new()
-                        .node(focus_node.clone())
-                        .behavior(behavior)
-                        .child(raw),
-                )
+                .child(Focusable::new().node(focus_node.clone()).behavior(behavior).child(raw))
                 .boxed()
         })
     }
@@ -1000,9 +983,9 @@ impl TextField {
             self.disabled_decoration.as_ref(),
         ];
         Some(Chrome::from_decorations(std::array::from_fn(|slot| {
-            self.custom_decorations[slot].clone().or_else(|| {
-                boxed[slot].map(|decoration| Rc::new(decoration.clone()) as Rc<dyn Decoration>)
-            })
+            self.custom_decorations[slot]
+                .clone()
+                .or_else(|| boxed[slot].map(|decoration| Rc::new(decoration.clone()) as Rc<dyn Decoration>))
         })))
     }
 
@@ -1216,10 +1199,7 @@ impl TextField {
     /// });
     /// ```
     #[inline]
-    pub fn builder<W: Widget + 'static>(
-        mut self,
-        build: impl Fn(TextFieldVisualState) -> W + 'static,
-    ) -> Self {
+    pub fn builder<W: Widget + 'static>(mut self, build: impl Fn(TextFieldVisualState) -> W + 'static) -> Self {
         self.visual_builder = Some(Rc::new(move |state| build(state).boxed()));
         self
     }
@@ -1509,10 +1489,7 @@ mod tests {
     fn explicit_key_sets_reconciliation_identity() {
         let field = TextField::new().key("login-field");
 
-        assert_eq!(
-            Widget::key(&field),
-            Some(Key::Value("login-field".to_owned()))
-        );
+        assert_eq!(Widget::key(&field), Some(Key::Value("login-field".to_owned())));
     }
 
     #[test]
@@ -1666,8 +1643,8 @@ mod focus_tests {
     use aimer_events::pointer::{PointerButton, PointerInfo};
     use aimer_style::LayoutSpacing;
     use aimer_widget::{
-        AnyElement, Drawable, Element, EventDispatcher, FocusNode, Focusable, Rebuildable,
-        StatefulElement, VisitorElement,
+        AnyElement, Drawable, Element, EventDispatcher, FocusNode, Focusable, Rebuildable, StatefulElement,
+        VisitorElement,
     };
 
     use super::*;
@@ -1765,18 +1742,11 @@ mod focus_tests {
     fn a_press_focuses_the_field_and_typed_text_reaches_its_controller() {
         let controller = TextEditingController::new();
         let node = FocusNode::new();
-        let (element, _ctx) = drawn(
-            TextField::new()
-                .controller(controller.clone())
-                .focus_node(node.clone()),
-        );
+        let (element, _ctx) = drawn(TextField::new().controller(controller.clone()).focus_node(node.clone()));
         let mut dispatcher = EventDispatcher::new();
 
         press(&mut dispatcher, &element, INSIDE);
-        assert!(
-            node.has_focus(),
-            "a press must focus the field it landed on"
-        );
+        assert!(node.has_focus(), "a press must focus the field it landed on");
 
         commit(&mut dispatcher, &element, "你好");
 
@@ -1862,13 +1832,11 @@ mod focus_tests {
     fn custom_caret_subtrees_are_not_focus_targets() {
         let field_node = FocusNode::new();
         let caret_node = FocusNode::new();
-        let (element, _context) = drawn(TextField::new().focus_node(field_node).caret(
-            move |context| {
-                Focusable::new()
-                    .node(caret_node.clone())
-                    .child(DefaultCaret::new(context, Colors::default()))
-            },
-        ));
+        let (element, _context) = drawn(TextField::new().focus_node(field_node).caret(move |context| {
+            Focusable::new()
+                .node(caret_node.clone())
+                .child(DefaultCaret::new(context, Colors::default()))
+        }));
 
         assert_eq!(focus_targets(&element), ["Focusable"]);
     }
@@ -1903,11 +1871,7 @@ mod focus_tests {
         let mut dispatcher = EventDispatcher::new();
 
         press(&mut dispatcher, &element, INSIDE);
-        assert_eq!(
-            (focuses.get(), blurs.get()),
-            (1, 0),
-            "the first press focuses"
-        );
+        assert_eq!((focuses.get(), blurs.get()), (1, 0), "the first press focuses");
 
         press(&mut dispatcher, &element, INSIDE);
         press(&mut dispatcher, &element, INSIDE);
@@ -2039,10 +2003,7 @@ mod focus_tests {
         let length = TEXT.chars().count();
 
         // Everything: the whole text lies between the two ends of the drag.
-        assert_eq!(
-            drag_selection(TEXT, 1.0, FIELD_WIDTH - 10.0),
-            (0, length)
-        );
+        assert_eq!(drag_selection(TEXT, 1.0, FIELD_WIDTH - 10.0), (0, length));
 
         // Part of it: the drag stops inside the text, so the selection starts
         // at the beginning, is not empty, and does not reach the end.

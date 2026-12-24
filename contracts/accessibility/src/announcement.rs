@@ -31,10 +31,7 @@ pub struct Announcement {
 
 impl Announcement {
     /// Creates an announcement with a default priority based on its kind.
-    pub fn try_new(
-        kind: AnnouncementKind,
-        text: impl Into<String>,
-    ) -> Result<Self, AnnouncementError> {
+    pub fn try_new(kind: AnnouncementKind, text: impl Into<String>) -> Result<Self, AnnouncementError> {
         let priority = match kind {
             AnnouncementKind::ValidationError => AnnouncementPriority::Assertive,
             AnnouncementKind::Loading | AnnouncementKind::Status => AnnouncementPriority::Polite,
@@ -65,11 +62,7 @@ impl Announcement {
         {
             return Err(AnnouncementError::ContainsControlCharacter);
         }
-        Ok(Self {
-            kind,
-            priority,
-            text,
-        })
+        Ok(Self { kind, priority, text })
     }
 
     /// Returns the announcement category.

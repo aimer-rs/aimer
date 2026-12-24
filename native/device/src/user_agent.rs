@@ -18,11 +18,7 @@ pub(crate) struct UserAgentInfo {
 /// Reads the operating system, form factor and (on Android) model out of
 /// `user_agent`.
 pub(crate) fn parse(user_agent: &str) -> UserAgentInfo {
-    let after = |marker: &str| {
-        user_agent
-            .find(marker)
-            .map(|at| &user_agent[at + marker.len()..])
-    };
+    let after = |marker: &str| user_agent.find(marker).map(|at| &user_agent[at + marker.len()..]);
     let known = |os_name, os_version, kind| UserAgentInfo {
         os_name,
         os_version,
@@ -59,7 +55,9 @@ pub(crate) fn parse(user_agent: &str) -> UserAgentInfo {
     }
     if let Some(rest) = after("CrOS ") {
         // `CrOS x86_64 14541.0.0`: the architecture comes first.
-        let version = rest.split_once(' ').map_or_else(OsVersion::default, |(_, v)| version_at(v));
+        let version = rest
+            .split_once(' ')
+            .map_or_else(OsVersion::default, |(_, v)| version_at(v));
         return known("ChromeOS", version, DeviceKind::Desktop);
     }
     if user_agent.contains("Linux") || user_agent.contains("X11") {
@@ -119,10 +117,7 @@ mod tests {
             ("Linux", OsVersion::default(), DeviceKind::Desktop)
         );
         let chrome_os = parse(CHROME_OS);
-        assert_eq!(
-            (chrome_os.os_name, chrome_os.os_version.major),
-            ("ChromeOS", 14541)
-        );
+        assert_eq!((chrome_os.os_name, chrome_os.os_version.major), ("ChromeOS", 14541));
     }
 
     #[test]

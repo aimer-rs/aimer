@@ -11,8 +11,8 @@
 //! cargo run -p aimer_cupid --example text_decoration_benchmark --release
 //! ```
 
-use std::hint::black_box;
 use aimer_time::{Duration, Instant};
+use std::hint::black_box;
 
 use aimer_cupid::AntiAlias;
 use aimer_cupid::backend::wgpu::WgpuBackend;
@@ -79,10 +79,7 @@ fn average_profile(samples: &[TextPreparationProfile]) -> TextPreparationProfile
         average.instance_build += sample.instance_build;
         average.instance_upload += sample.instance_upload;
     }
-    if let Some(count) = u32::try_from(samples.len())
-        .ok()
-        .filter(|&count| count != 0)
-    {
+    if let Some(count) = u32::try_from(samples.len()).ok().filter(|&count| count != 0) {
         average.total /= count;
         average.instance_build /= count;
         average.instance_upload /= count;
@@ -90,15 +87,8 @@ fn average_profile(samples: &[TextPreparationProfile]) -> TextPreparationProfile
     average
 }
 
-fn run_case(
-    backend: &WgpuBackend,
-    lines_per_fragment: usize,
-) -> (Vec<Duration>, Vec<TextPreparationProfile>) {
-    let mut pipeline = TextPipelineV2::new(
-        backend,
-        wgpu::TextureFormat::Rgba8Unorm,
-        AntiAlias::Analytic,
-    );
+fn run_case(backend: &WgpuBackend, lines_per_fragment: usize) -> (Vec<Duration>, Vec<TextPreparationProfile>) {
+    let mut pipeline = TextPipelineV2::new(backend, wgpu::TextureFormat::Rgba8Unorm, AntiAlias::Analytic);
     let _ = pipeline.prepare_profiled(
         backend,
         SURFACE_WIDTH,

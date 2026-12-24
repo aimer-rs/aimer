@@ -18,9 +18,7 @@ use std::task::{Context, Poll, Waker};
 use wasm_bindgen::prelude::*;
 use web_sys::{DomException, IdbObjectStore, IdbRequest, IdbTransaction};
 
-use crate::error::{
-    StorageCapability, StorageError, StorageIoKind, StorageOperation, StorageResult,
-};
+use crate::error::{StorageCapability, StorageError, StorageIoKind, StorageOperation, StorageResult};
 
 struct Slot<T> {
     result: Option<StorageResult<T>>,
@@ -41,9 +39,7 @@ struct Receive<T> {
 }
 
 /// Creates a result slot and the future that observes it.
-pub(super) fn channel<T: 'static>(
-    operation: StorageOperation,
-) -> (Completer<T>, crate::StorageFuture<T>) {
+pub(super) fn channel<T: 'static>(operation: StorageOperation) -> (Completer<T>, crate::StorageFuture<T>) {
     let slot = Rc::new(RefCell::new(Slot {
         result: None,
         waker: None,
@@ -126,10 +122,7 @@ impl<T> Finish<T> {
 }
 
 /// Maps a browser exception onto the storage error vocabulary.
-pub(super) fn dom_error(
-    operation: StorageOperation,
-    exception: Option<DomException>,
-) -> StorageError {
+pub(super) fn dom_error(operation: StorageOperation, exception: Option<DomException>) -> StorageError {
     let name = exception.map(|exception| exception.name());
     match name.as_deref() {
         Some("QuotaExceededError") => StorageError::Io {
@@ -244,11 +237,7 @@ impl<T: 'static> Txn<T> {
     ///
     /// A request the browser refuses to create fails the operation instead, and
     /// a request that fails after being created aborts the transaction.
-    pub(super) fn then(
-        &self,
-        request: Result<IdbRequest, JsValue>,
-        handler: impl FnOnce(JsValue) + 'static,
-    ) {
+    pub(super) fn then(&self, request: Result<IdbRequest, JsValue>, handler: impl FnOnce(JsValue) + 'static) {
         match request {
             Ok(request) => {
                 let target = request.clone();

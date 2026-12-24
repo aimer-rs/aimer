@@ -57,13 +57,7 @@ impl PerformanceOverlay {
     ///
     /// Toggling discards every running measurement, and switches GPU frame
     /// timing on while the overlay is shown and off again when it is hidden.
-    pub fn handle_key(
-        &mut self,
-        key: &Key,
-        state: ElementState,
-        repeat: bool,
-        modified: bool,
-    ) -> bool {
+    pub fn handle_key(&mut self, key: &Key, state: ElementState, repeat: bool, modified: bool) -> bool {
         if modified || *key != Key::Named(NamedKey::F3) {
             return false;
         }
@@ -120,9 +114,7 @@ impl PerformanceOverlay {
     /// frame measures the idle window and shows zero. `Some(Duration::ZERO)`
     /// means a refresh is overdue.
     pub fn refresh_in(&self) -> Option<Duration> {
-        self.visible
-            .then(|| self.refresh_in_at(AnimInstant::now()))
-            .flatten()
+        self.visible.then(|| self.refresh_in_at(AnimInstant::now())).flatten()
     }
 
     fn refresh_in_at(&self, now: AnimInstant) -> Option<Duration> {
@@ -210,9 +202,7 @@ impl PerformanceOverlay {
             return Ok(());
         }
         let geometry = (width, height, scale.to_bits());
-        let node_exists = self
-            .node
-            .is_some_and(|node| tree.element_bounds(node).is_ok());
+        let node_exists = self.node.is_some_and(|node| tree.element_bounds(node).is_ok());
         let window_open = self
             .sampler
             .window_started()
@@ -232,9 +222,7 @@ impl PerformanceOverlay {
         } else {
             format!("{:.2} MiB", allocator.limit_bytes() as f64 / 1_048_576.0)
         };
-        let cursor = if Rect::new(0.0, 0.0, logical_width, logical_height)
-            .contains_point(cursor.x, cursor.y)
-        {
+        let cursor = if Rect::new(0.0, 0.0, logical_width, logical_height).contains_point(cursor.x, cursor.y) {
             format!("{:.1}, {:.1}", cursor.x, cursor.y)
         } else {
             "outside window".to_string()
@@ -270,10 +258,7 @@ impl PerformanceOverlay {
             node
         };
         tree.set_bounds(node, bounds)?;
-        tree.set_clip(
-            node,
-            Some(Rect::new(0.0, 0.0, logical_width, logical_height)),
-        )?;
+        tree.set_clip(node, Some(Rect::new(0.0, 0.0, logical_width, logical_height)))?;
 
         let mut commands = Vec::with_capacity(6);
         let [performance_rect, system_rect, help_rect] = layout.rects;
@@ -291,12 +276,7 @@ impl PerformanceOverlay {
 /// number that would be a guess: `sampling` before the first window closes,
 /// `idle` when the application drew nothing, `n/a` when the platform or backend
 /// has no source.
-fn performance_text(
-    metrics: Option<&Metrics>,
-    heap_committed: usize,
-    heap_limit: &str,
-    cursor: &str,
-) -> String {
+fn performance_text(metrics: Option<&Metrics>, heap_committed: usize, heap_limit: &str, cursor: &str) -> String {
     let sampling = || "sampling".to_string();
     let (draw, present, ui, gpu, cpu, rss) = match metrics {
         None => (sampling(), sampling(), sampling(), sampling(), sampling(), sampling()),
@@ -429,12 +409,7 @@ mod tests {
     #[test]
     fn other_keys_and_modified_f3_are_left_to_the_application() {
         let mut overlay = PerformanceOverlay::default();
-        assert!(!overlay.handle_key(
-            &Key::Named(NamedKey::F2),
-            ElementState::Pressed,
-            false,
-            false
-        ));
+        assert!(!overlay.handle_key(&Key::Named(NamedKey::F2), ElementState::Pressed, false, false));
         assert!(!overlay.handle_key(&f3(), ElementState::Pressed, false, true));
         assert!(!overlay.visible);
     }
@@ -451,13 +426,9 @@ mod tests {
         tree.take_damage();
         app_frame(&mut overlay, Duration::from_millis(3));
         app_frame(&mut overlay, Duration::from_millis(5));
-        prepare(
-            &mut overlay,
-            &tree,
-            &memory,
-            now + Duration::from_millis(200),
-            || panic!("an open window reads nothing"),
-        );
+        prepare(&mut overlay, &tree, &memory, now + Duration::from_millis(200), || {
+            panic!("an open window reads nothing")
+        });
         assert_eq!(tree.draw_list_revision(node).unwrap(), revision);
         assert!(tree.take_damage().is_empty());
         prepare(&mut overlay, &tree, &memory, now + REFRESH_INTERVAL, quiet);
@@ -476,15 +447,7 @@ mod tests {
         let key = f3();
         let run = |overlay: &mut PerformanceOverlay| {
             overlay
-                .prepare(
-                    &tree,
-                    1024,
-                    640,
-                    1.0,
-                    &memory.allocator(),
-                    Default::default(),
-                    "Metal",
-                )
+                .prepare(&tree, 1024, 640, 1.0, &memory.allocator(), Default::default(), "Metal")
                 .unwrap();
         };
         run(&mut overlay);

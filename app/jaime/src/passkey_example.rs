@@ -33,12 +33,12 @@ mod protocol;
 use std::future::Future;
 use std::pin::Pin;
 
-use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::input::TextEditingController;
 use aimer::input::button::Button;
 use aimer::input::input::{InputType, TextField};
+use aimer::quiver::AimerApp;
 use aimer::style::{FontWeight, LayoutSpacing, TextAlign, TextStyle, Theme, ThemeData};
+use aimer::text::Text;
 use aimer::*;
 
 use self::flow::Operation;
@@ -101,7 +101,10 @@ fn operation_callback(
 ) -> impl FnOnce() -> Pin<Box<dyn Future<Output = ()> + 'static>> {
     move || {
         Box::pin(async move {
-            if updater.read_state().busy {
+            if updater
+                .read_state()
+                .busy
+            {
                 return;
             }
             updater.set_state(|state| {
@@ -134,9 +137,19 @@ impl State<PasskeyExample> for PasskeyExampleState {
 
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
         let theme = ThemeData::copied(ctx);
-        let server = this.server.value().text().into_owned();
-        let username = this.username.value().text().into_owned();
-        let press = |operation| operation_callback(operation, server.clone(), username.clone(), this.updater());
+        let server = this
+            .server
+            .value()
+            .text()
+            .into_owned();
+        let username = this
+            .username
+            .value()
+            .text()
+            .into_owned();
+        let press = |operation| {
+            operation_callback(operation, server.clone(), username.clone(), this.updater())
+        };
 
         Scrollable::new()
             .vertical_scroll_bar(None)
@@ -227,12 +240,20 @@ fn field(
                         .font_size(16)
                         .color(crate::theme::muted_text(theme)),
                 )
-                .text_style(TextStyle::new().font_size(16).color(theme.on_surface_color))
+                .text_style(
+                    TextStyle::new()
+                        .font_size(16)
+                        .color(theme.on_surface_color),
+                )
                 .decoration(crate::theme::input_decoration(theme))
                 .hover_decoration(crate::theme::input_hover_decoration(theme))
                 .focus_decoration(crate::theme::input_focus_decoration(theme))
                 .cursor_color(crate::theme::input_cursor_color(theme))
-                .selection_color(theme.primary_color.with_alpha(0.28))
+                .selection_color(
+                    theme
+                        .primary_color
+                        .with_alpha(0.28),
+                )
                 .padding(LayoutSpacing::all(12))
                 .boxed(),
         ])
@@ -289,8 +310,20 @@ mod tests {
         }
 
         assert_eq!(state.log.len(), MAX_LOG_LINES);
-        assert_eq!(state.log.last().unwrap(), &format!("line {}", MAX_LOG_LINES + 4));
-        assert_eq!(state.log.first().unwrap(), "line 5");
+        assert_eq!(
+            state
+                .log
+                .last()
+                .unwrap(),
+            &format!("line {}", MAX_LOG_LINES + 4)
+        );
+        assert_eq!(
+            state
+                .log
+                .first()
+                .unwrap(),
+            "line 5"
+        );
     }
 
     #[test]

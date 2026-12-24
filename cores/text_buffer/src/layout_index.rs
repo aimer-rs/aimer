@@ -22,9 +22,9 @@ use aimer_sum_tree::{Bias, SumTree};
 use crate::buffer::EditDelta;
 use aimer_simd::kernels::find_byte;
 
+use crate::LINE_LIMIT;
 use crate::layout_cuts::{grapheme_count, grapheme_count_of, unit_end};
 use crate::layout_units::{ByteStart, GraphemeStart, HardLines, Top, Unit};
-use crate::LINE_LIMIT;
 use crate::rope::TextSnapshot;
 
 /// What the heights of units are estimated from.
@@ -51,7 +51,11 @@ impl LayoutMetrics {
 fn estimate_height(graphemes: u32, feed: bool, metrics: &LayoutMetrics) -> f32 {
     let visible = graphemes.saturating_sub(u32::from(feed));
     let width = visible as f32 * metrics.advance;
-    let visual = if metrics.content_width > 0.0 { (width / metrics.content_width).ceil().max(1.0) } else { 1.0 };
+    let visual = if metrics.content_width > 0.0 {
+        (width / metrics.content_width).ceil().max(1.0)
+    } else {
+        1.0
+    };
     visual * metrics.line_height
 }
 
@@ -80,7 +84,14 @@ pub struct LayoutIndex {
 impl LayoutIndex {
     /// An index of no text.
     pub fn new(metrics: LayoutMetrics) -> Self {
-        Self { units: SumTree::new(), metrics, observed_graphemes: 0.0, observed_width: 0.0, version: 0, line_gap: 0.0 }
+        Self {
+            units: SumTree::new(),
+            metrics,
+            observed_graphemes: 0.0,
+            observed_width: 0.0,
+            version: 0,
+            line_gap: 0.0,
+        }
     }
 
     /// The index of all of `text`, every height estimated. O(n): see
@@ -139,7 +150,11 @@ impl LayoutIndex {
     /// Whether every byte of `text` is indexed.
     pub fn is_complete(&self, text: &TextSnapshot) -> bool {
         // A text ends in a unit with no line feed (the last line), or in the empty unit after one.
-        self.indexed_bytes() == text.len() && self.units.get(self.units.len().wrapping_sub(1)).is_some_and(|unit| unit.ends_line)
+        self.indexed_bytes() == text.len()
+            && self
+                .units
+                .get(self.units.len().wrapping_sub(1))
+                .is_some_and(|unit| unit.ends_line)
     }
 
     /// How many bytes of the text are indexed.
@@ -214,7 +229,11 @@ impl LayoutIndex {
         let mut first = self.units.seek(&ByteStart(range.start), Bias::Right).index;
         if first == self.units.len() {
             let last = first.wrapping_sub(1);
-            first = if self.units.get(last).is_some_and(|unit| unit.ends_line && !unit.feed) { last } else { first };
+            first = if self.units.get(last).is_some_and(|unit| unit.ends_line && !unit.feed) {
+                last
+            } else {
+                first
+            };
         }
         // A segment is cut, or not, by whether a line feed is within `LINE_LIMIT` bytes after its
         // start, so the segments in that reach before the edit may be cut differently now.
@@ -233,7 +252,11 @@ impl LayoutIndex {
         let len = text.len();
         let was_complete = old_indexed == (len as isize - change) as usize;
         // Where the old indexed text ends, in the text after the edit.
-        let stop_at = if was_complete { usize::MAX } else { ((old_indexed as isize + change).max(edit_end as isize)) as usize };
+        let stop_at = if was_complete {
+            usize::MAX
+        } else {
+            ((old_indexed as isize + change).max(edit_end as isize)) as usize
+        };
         let mut pos = from;
         let mut added = Vec::new();
         let mut resync = self.units.len();
@@ -276,7 +299,11 @@ impl LayoutIndex {
     pub fn set_metrics(&mut self, metrics: LayoutMetrics) {
         let wrapping_changed = !self.metrics.same_wrapping(&metrics);
         self.metrics = LayoutMetrics {
-            advance: if self.observed_graphemes > 0.0 { (self.observed_width / self.observed_graphemes) as f32 } else { metrics.advance },
+            advance: if self.observed_graphemes > 0.0 {
+                (self.observed_width / self.observed_graphemes) as f32
+            } else {
+                metrics.advance
+            },
             ..metrics
         };
         if !wrapping_changed {
@@ -286,7 +313,11 @@ impl LayoutIndex {
         self.units = self
             .units
             .iter()
-            .map(|unit| Unit { height: estimate_height(unit.graphemes, unit.feed, &metrics), exact: false, ..unit.clone() })
+            .map(|unit| Unit {
+                height: estimate_height(unit.graphemes, unit.feed, &metrics),
+                exact: false,
+                ..unit.clone()
+            })
             .collect();
         self.version += 1;
     }
@@ -323,7 +354,10 @@ impl LayoutIndex {
 
     /// The unit that holds the byte at `byte`: the last unit for the end of the text.
     pub fn unit_of_byte(&self, byte: usize) -> usize {
-        self.units.seek(&ByteStart(byte), Bias::Right).index.min(self.units.len().saturating_sub(1))
+        self.units
+            .seek(&ByteStart(byte), Bias::Right)
+            .index
+            .min(self.units.len().saturating_sub(1))
     }
 
     /// How many hard lines come before unit `unit`: its line number, if it starts one.
@@ -358,7 +392,10 @@ impl LayoutIndex {
 
     /// The unit that holds the height `y`: the first for a negative one, the last for one past the end.
     pub fn unit_at_y(&self, y: f64) -> usize {
-        self.units.seek(&Top(y.max(0.0)), Bias::Right).index.min(self.units.len().saturating_sub(1))
+        self.units
+            .seek(&Top(y.max(0.0)), Bias::Right)
+            .index
+            .min(self.units.len().saturating_sub(1))
     }
 
     /// The units that overlap the heights from `top` to `bottom`.
@@ -419,7 +456,11 @@ impl LayoutIndex {
     pub fn unit_of_grapheme(&self, offset: usize) -> (usize, usize) {
         let position = self.units.seek(&GraphemeStart(offset), Bias::Right);
         let unit = position.index.min(self.units.len().saturating_sub(1));
-        let before = if position.index == unit { position.start.0 } else { self.graphemes_before(unit) };
+        let before = if position.index == unit {
+            position.start.0
+        } else {
+            self.graphemes_before(unit)
+        };
         (unit, offset.saturating_sub(before))
     }
 
@@ -436,7 +477,10 @@ impl LayoutIndex {
     /// The units as (bytes, graphemes, ends a hard line), for tests.
     #[doc(hidden)]
     pub fn shape(&self) -> Vec<(usize, u32, bool)> {
-        self.units.iter().map(|unit| (unit.bytes, unit.graphemes, unit.ends_line)).collect()
+        self.units
+            .iter()
+            .map(|unit| (unit.bytes, unit.graphemes, unit.ends_line))
+            .collect()
     }
 
     /// Panics unless the tree is sound. For tests.

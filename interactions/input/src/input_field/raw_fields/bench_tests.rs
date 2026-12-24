@@ -15,11 +15,11 @@ use std::time::{Duration, Instant};
 
 use aimer_cupid::draw_cmd::{Rect, RenderTree};
 use aimer_events::element::{ElementEvent, KeyAction, Modifiers, NamedKey};
-use aimer_widget::EventElement;
 use aimer_style::TextOverflow;
 use aimer_text::{SpanStyle, StyledRange};
-use aimer_widget::base::Color;
+use aimer_widget::EventElement;
 use aimer_widget::base::BuildContext;
+use aimer_widget::base::Color;
 use aimer_widget::{Drawable, LayoutElement};
 
 use super::RawTextField;
@@ -38,7 +38,11 @@ fn note(kilobytes: usize) -> String {
         enough text to wrap across the width of the editor pane a little.\n- item one\n- item two\n";
     let sections = kilobytes * 1000 / section.len() + 1;
     (0..sections)
-        .map(|index| section.replacen("heading", &format!("heading {index}"), 1).replacen("link", &format!("link {index}"), 1))
+        .map(|index| {
+            section
+                .replacen("heading", &format!("heading {index}"), 1)
+                .replacen("link", &format!("link {index}"), 1)
+        })
         .collect()
 }
 
@@ -46,12 +50,17 @@ fn note(kilobytes: usize) -> String {
 fn markdown_line(line: &str) -> Vec<StyledRange> {
     let mut ranges = Vec::new();
     if line.starts_with("## ") {
-        ranges.push(StyledRange::new(0..line.trim_end().len(), SpanStyle::new().font_size(24)));
+        ranges.push(StyledRange::new(
+            0..line.trim_end().len(),
+            SpanStyle::new().font_size(24),
+        ));
     }
     let mut from = 0;
     while let Some(open) = line[from..].find("**") {
         let open = from + open;
-        let Some(close) = line[open + 2..].find("**") else { break };
+        let Some(close) = line[open + 2..].find("**") else {
+            break;
+        };
         let close = open + 2 + close + 2;
         ranges.push(StyledRange::new(
             open..close,
@@ -69,7 +78,10 @@ fn markdown_like() -> TextHighlighter {
         let mut line_start = 0;
         for line in text.split_inclusive('\n') {
             ranges.extend(markdown_line(line).into_iter().map(|range| {
-                StyledRange::new(range.range.start + line_start..range.range.end + line_start, range.style)
+                StyledRange::new(
+                    range.range.start + line_start..range.range.end + line_start,
+                    range.style,
+                )
             }));
             line_start += line.len();
         }
@@ -141,7 +153,10 @@ fn bench_a_long_note() {
 #[ignore = "a timing, not a check"]
 fn bench_unchanged_frames() {
     let read = |name: &str, default: usize| {
-        std::env::var(name).ok().and_then(|value| value.parse().ok()).unwrap_or(default)
+        std::env::var(name)
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(default)
     };
     let text = note(read("BENCH_KB", 800));
     let (field, _controller) = field(&text, Some(markdown_like()));
@@ -162,7 +177,10 @@ fn bench_unchanged_frames() {
 #[ignore = "a timing, not a check"]
 fn bench_edits() {
     let read = |name: &str, default: usize| {
-        std::env::var(name).ok().and_then(|value| value.parse().ok()).unwrap_or(default)
+        std::env::var(name)
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(default)
     };
     let mut text = note(read("BENCH_KB", 800));
     let highlighter = (read("BENCH_PLAIN", 0) == 0).then(markdown_like);
@@ -218,9 +236,15 @@ fn code_line(line: &str) -> Vec<StyledRange> {
             }
             let word = &line[start..at];
             if KEYWORDS.contains(&word) {
-                ranges.push(StyledRange::new(start..at, SpanStyle::new().color(Color::Rgba(190, 80, 200, 255))));
+                ranges.push(StyledRange::new(
+                    start..at,
+                    SpanStyle::new().color(Color::Rgba(190, 80, 200, 255)),
+                ));
             } else if word.bytes().all(|byte| byte.is_ascii_digit()) {
-                ranges.push(StyledRange::new(start..at, SpanStyle::new().color(Color::Rgba(200, 140, 60, 255))));
+                ranges.push(StyledRange::new(
+                    start..at,
+                    SpanStyle::new().color(Color::Rgba(200, 140, 60, 255)),
+                ));
             }
         } else {
             at += 1;
@@ -251,7 +275,10 @@ fn bench_code_highlighting() {
             let mut line_start = 0;
             for line in text.split_inclusive('\n') {
                 ranges.extend(code_line(line).into_iter().map(|range| {
-                    StyledRange::new(range.range.start + line_start..range.range.end + line_start, range.style)
+                    StyledRange::new(
+                        range.range.start + line_start..range.range.end + line_start,
+                        range.style,
+                    )
                 }));
                 line_start += line.len();
             }
@@ -326,7 +353,10 @@ fn bench_interactions() {
                 let _ = field.on_event(&ElementEvent::KeyInput {
                     key: NamedKey::Other("a".to_owned()),
                     action: KeyAction::Pressed,
-                    modifiers: Modifiers { ctrl: true, ..Modifiers::default() },
+                    modifiers: Modifiers {
+                        ctrl: true,
+                        ..Modifiers::default()
+                    },
                 });
             });
             println!(
@@ -409,7 +439,11 @@ fn bench_huge_note() {
             .args(["-o", "rss=", "-p", &std::process::id().to_string()])
             .output()
             .expect("ps runs");
-        String::from_utf8_lossy(&output.stdout).trim().parse::<f64>().unwrap_or(0.0) / 1024.0
+        String::from_utf8_lossy(&output.stdout)
+            .trim()
+            .parse::<f64>()
+            .unwrap_or(0.0)
+            / 1024.0
     }
     let sizes = std::env::var("BENCH_MB").unwrap_or_else(|_| "5,20,50".to_owned());
     for megabytes in sizes.split(',').filter_map(|size| size.trim().parse::<usize>().ok()) {
@@ -423,7 +457,8 @@ fn bench_huge_note() {
         }
         // `BENCH_FILE=path` with `BENCH_KIND=file` opens that file, for text that is not ASCII.
         if kind == "file" {
-            text = std::fs::read_to_string(std::env::var("BENCH_FILE").expect("BENCH_FILE names a file")).expect("the file reads");
+            text = std::fs::read_to_string(std::env::var("BENCH_FILE").expect("BENCH_FILE names a file"))
+                .expect("the file reads");
         }
         let made = started.elapsed();
 
@@ -436,7 +471,10 @@ fn bench_huge_note() {
         let open = frame(&ctx, &field);
         let unchanged = average_frame(&ctx, &field, 5, |_| {});
         let held = resident_megabytes() - before;
-        println!("       memory: text made {:.0} MB (the string), + controller {after_controller:.0} MB, + first frames {held:.0} MB", 0.0);
+        println!(
+            "       memory: text made {:.0} MB (the string), + controller {after_controller:.0} MB, + first frames {held:.0} MB",
+            0.0
+        );
 
         field.cursor.set_offset(text.chars().count() / 2);
         field.cursor.set_selection_anchor(None);
@@ -459,8 +497,15 @@ fn bench_huge_note() {
 #[ignore = "memory probe"]
 fn probe_memory_layers() {
     fn rss() -> f64 {
-        let output = std::process::Command::new("ps").args(["-o", "rss=", "-p", &std::process::id().to_string()]).output().expect("ps runs");
-        String::from_utf8_lossy(&output.stdout).trim().parse::<f64>().unwrap_or(0.0) / 1024.0
+        let output = std::process::Command::new("ps")
+            .args(["-o", "rss=", "-p", &std::process::id().to_string()])
+            .output()
+            .expect("ps runs");
+        String::from_utf8_lossy(&output.stdout)
+            .trim()
+            .parse::<f64>()
+            .unwrap_or(0.0)
+            / 1024.0
     }
     let base = rss();
     let text = note(50_000);
@@ -488,10 +533,20 @@ fn probe_memory_layers() {
 #[ignore = "memory probe"]
 fn probe_paste_memory() {
     fn rss() -> f64 {
-        let output = std::process::Command::new("ps").args(["-o", "rss=", "-p", &std::process::id().to_string()]).output().expect("ps runs");
-        String::from_utf8_lossy(&output.stdout).trim().parse::<f64>().unwrap_or(0.0) / 1024.0
+        let output = std::process::Command::new("ps")
+            .args(["-o", "rss=", "-p", &std::process::id().to_string()])
+            .output()
+            .expect("ps runs");
+        String::from_utf8_lossy(&output.stdout)
+            .trim()
+            .parse::<f64>()
+            .unwrap_or(0.0)
+            / 1024.0
     }
-    let megabytes: usize = std::env::var("BENCH_MB").ok().and_then(|value| value.parse().ok()).unwrap_or(30);
+    let megabytes: usize = std::env::var("BENCH_MB")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(30);
     let text = note(megabytes * 1000);
     let (field, controller) = scrolling_field("", None);
     let kept = std::rc::Rc::new(std::cell::RefCell::new(String::new()));

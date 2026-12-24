@@ -42,7 +42,14 @@ fn describe(operation: &RenderOp, labels: &aimer_alloc::HashMap<RenderNodeId, us
             item.opacity,
             item.paint_source,
         ),
-        RenderOp::BeginOpacityGroup { element, bounds, opacity, clip, masked, .. } => {
+        RenderOp::BeginOpacityGroup {
+            element,
+            bounds,
+            opacity,
+            clip,
+            masked,
+            ..
+        } => {
             format!("begin #{} {bounds:?} {opacity} {clip:?} {masked}", label(element))
         }
         RenderOp::EndOpacityGroup { element } => format!("end #{}", label(element)),
@@ -80,7 +87,8 @@ fn scroll_scene(rows: usize, depth: usize) -> (RenderTree, RenderNodeId, Vec<Ren
         let row_node = tree
             .add_child(content, Rect::new(0.0, row as f32 * ROW_HEIGHT, 300.0, ROW_HEIGHT))
             .unwrap();
-        tree.set_clip(row_node, Some(Rect::new(0.0, 0.0, 300.0, ROW_HEIGHT))).unwrap();
+        tree.set_clip(row_node, Some(Rect::new(0.0, 0.0, 300.0, ROW_HEIGHT)))
+            .unwrap();
         all.push(row_node);
         let mut parent = row_node;
         for _ in 0..depth {
@@ -156,7 +164,11 @@ fn a_row_that_comes_back_into_view_is_derived_again_from_what_it_is_now() {
             .set_bounds(deep(tree_and_ids.1), Rect::new(7.0, 9.0, 60.0, 20.0))
             .unwrap();
     }
-    assert_eq!(plan(&tree, true).0, plan(&reference, false).0, "edited while clipped out");
+    assert_eq!(
+        plan(&tree, true).0,
+        plan(&reference, false).0,
+        "edited while clipped out"
+    );
 
     // Scrolling row 5 back into view derives it, and the edit shows.
     scroll_to(&tree, content, 30, 200.0);
@@ -165,7 +177,8 @@ fn a_row_that_comes_back_into_view_is_derived_again_from_what_it_is_now() {
     assert_eq!(back, plan(&reference, false).0, "back in view");
     assert!(
         // World coordinates: the chain's five offsets of 2, then the edit's (7, 9).
-        back.iter().any(|operation| operation.contains("Rect { x: 15.0, y: 17.0, width: 60.0, height: 20.0 }")),
+        back.iter()
+            .any(|operation| operation.contains("Rect { x: 15.0, y: 17.0, width: 60.0, height: 20.0 }")),
         "the edit made while the row was out of view is drawn once it is back"
     );
 }
@@ -182,7 +195,10 @@ fn an_edit_under_a_node_that_is_clipped_out_does_not_make_it_visible() {
         tree.set_opacity(node, 0.5).unwrap();
         let (after, derived) = plan(&tree, true);
         assert_eq!(after, before, "an edit nobody can see changes nothing drawn");
-        assert!(derived <= 1, "the edit is under a clipped-out row, so it derives nothing: {derived}");
+        assert!(
+            derived <= 1,
+            "the edit is under a clipped-out row, so it derives nothing: {derived}"
+        );
     }
 }
 
@@ -201,11 +217,16 @@ fn something_below_a_clipped_out_row_that_escapes_clipping_is_still_drawn() {
 
     assert_eq!(with_pruning, without);
     assert!(
-        with_pruning.iter().any(|operation| operation.starts_with(&format!("draw #{}", 2 + 5 * 6 + 5))),
+        with_pruning
+            .iter()
+            .any(|operation| operation.starts_with(&format!("draw #{}", 2 + 5 * 6 + 5))),
         "the escaping node is drawn although its row is out of view"
     );
     // Row 5 is not pruned, the other rows are.
-    assert!(derived > 1 + 30 && derived < derived_in_full, "{derived} of {derived_in_full}");
+    assert!(
+        derived > 1 + 30 && derived < derived_in_full,
+        "{derived} of {derived_in_full}"
+    );
 }
 
 /// One random edit, the same on every tree it is applied to.
@@ -214,12 +235,29 @@ fn apply_edit(tree: &RenderTree, ids: &[RenderNodeId], mut rng: super::world_tes
     let which = (rng.next() as usize) % ids.len();
     let id = ids[which];
     let kind = rng.next() % 11;
-    let name = ["set_bounds", "set_transform", "set_clip", "set_opacity", "invalidate_paint", "set_compositor_animation", "add_child", "set_clip_escape", "set_clip_escape", "set_geometry", "set_geometry"][kind as usize];
+    let name = [
+        "set_bounds",
+        "set_transform",
+        "set_clip",
+        "set_opacity",
+        "invalidate_paint",
+        "set_compositor_animation",
+        "add_child",
+        "set_clip_escape",
+        "set_clip_escape",
+        "set_geometry",
+        "set_geometry",
+    ][kind as usize];
     match kind {
         0 => {
             let _ = tree.set_bounds(
                 id,
-                Rect::new(rng.range(-30.0, 60.0), rng.range(-30.0, 60.0), rng.range(1.0, 150.0), rng.range(1.0, 150.0)),
+                Rect::new(
+                    rng.range(-30.0, 60.0),
+                    rng.range(-30.0, 60.0),
+                    rng.range(1.0, 150.0),
+                    rng.range(1.0, 150.0),
+                ),
             );
         }
         1 => {
@@ -277,7 +315,11 @@ fn a_pruned_plan_always_equals_a_plan_derived_in_full() {
         let (pruned, pruned_ids) = super::world_tests::untransformed_tree(seed, size);
         let (full, full_ids) = super::world_tests::untransformed_tree(seed, size);
         let mut rng = super::world_tests::Lcg(seed ^ 0xc11b);
-        assert_eq!(plan(&pruned, true).0, plan(&full, false).0, "seed {seed}: the first plan");
+        assert_eq!(
+            plan(&pruned, true).0,
+            plan(&full, false).0,
+            "seed {seed}: the first plan"
+        );
 
         for step in 0..120 {
             let step_seed = rng.next();
@@ -286,13 +328,23 @@ fn a_pruned_plan_always_equals_a_plan_derived_in_full() {
             let (with_pruning, derived) = plan(&pruned, true);
             let (without, derived_in_full) = plan(&full, false);
             if with_pruning != without {
-                let at = with_pruning.iter().zip(&without).position(|(a, b)| a != b).unwrap_or(with_pruning.len().min(without.len()));
+                let at = with_pruning
+                    .iter()
+                    .zip(&without)
+                    .position(|(a, b)| a != b)
+                    .unwrap_or(with_pruning.len().min(without.len()));
                 panic!(
                     "seed {seed} step {step} after {edit}: plans differ at operation {at} of {} / {}\n  pruned: {:?}\n  full:   {:?}",
-                    with_pruning.len(), without.len(), with_pruning.get(at), without.get(at)
+                    with_pruning.len(),
+                    without.len(),
+                    with_pruning.get(at),
+                    without.get(at)
                 );
             }
-            assert!(derived <= derived_in_full, "seed {seed} step {step}: pruning derived more");
+            assert!(
+                derived <= derived_in_full,
+                "seed {seed} step {step}: pruning derived more"
+            );
             pruned_total += derived;
             full_total += derived_in_full;
             steps_that_pruned += usize::from(derived < derived_in_full);

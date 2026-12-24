@@ -53,7 +53,10 @@ mod tests {
     use super::*;
 
     fn identifiers(filters: &[FileFilter]) -> Vec<String> {
-        content_types(filters).iter().map(|ty| ty.identifier().to_string()).collect()
+        content_types(filters)
+            .iter()
+            .map(|ty| ty.identifier().to_string())
+            .collect()
     }
 
     #[test]
@@ -63,7 +66,10 @@ mod tests {
 
     #[test]
     fn extensions_and_wildcards_resolve_without_duplicates() {
-        let ids = identifiers(&[FileFilter::new("a").extension("png").extension("pdf"), FileFilter::images()]);
+        let ids = identifiers(&[
+            FileFilter::new("a").extension("png").extension("pdf"),
+            FileFilter::images(),
+        ]);
         assert!(ids.contains(&"public.png".to_owned()));
         assert!(ids.contains(&"com.adobe.pdf".to_owned()));
         assert!(ids.contains(&"public.image".to_owned()));

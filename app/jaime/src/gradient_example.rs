@@ -6,11 +6,14 @@ use aimer::decoration::{
 };
 use std::rc::Rc;
 
+use aimer::quiver::AimerApp;
 use aimer::range::{RangeChangeCallback, Slider};
 use aimer::style::{BoxDecoration, Color, FontWeight, LayoutSpacing, TextStyle};
-use aimer::{AnyWidget, BuildContext, BuildContextRetain, Column, Container, Row, ScrollAxis, Scrollable, SizedBox, State, StateView, StateUpdater, StatefulWidget, Widget};
-use aimer::quiver::AimerApp;
 use aimer::text::Text;
+use aimer::{
+    AnyWidget, BuildContext, BuildContextRetain, Column, Container, Row, ScrollAxis, Scrollable,
+    SizedBox, State, StateUpdater, StateView, StatefulWidget, Widget,
+};
 
 use crate::theme;
 
@@ -174,7 +177,11 @@ impl GradientExampleState {
                     BorderRadius::from(self.corners as f32).notype(),
                     gradient.notype(),
                 ])
-                .child(SizedBox::new().width(CARD_WIDTH).height(CARD_HEIGHT)),
+                .child(
+                    SizedBox::new()
+                        .width(CARD_WIDTH)
+                        .height(CARD_HEIGHT),
+                ),
         )
         .boxed()
     }
@@ -188,7 +195,11 @@ fn artwork() -> Container<SizedBox> {
                 .background_color(Color::Rgb(24, 42, 76))
                 .border_radius(16),
         )
-        .child(SizedBox::new().width(CARD_WIDTH).height(CARD_HEIGHT))
+        .child(
+            SizedBox::new()
+                .width(CARD_WIDTH)
+                .height(CARD_HEIGHT),
+        )
 }
 
 fn caption(text: &'static str, size: u32) -> Text {
@@ -272,12 +283,17 @@ mod rebuild_profile {
         let _guard = runtime.enter();
         let mut context = aimer::BuildContext::new(
             aimer::canvas::FrameCanvas::new(inner),
-            aimer::ResolvedSize { width: 1280.0, height: 800.0 },
+            aimer::ResolvedSize {
+                width: 1280.0,
+                height: 800.0,
+            },
             1.0,
             aimer::Vec2d::default(),
             aimer::Vec2d::default(),
             aimer_widget::base::WindowHandle::headless(Default::default(), 1.0),
-            runtime.handle().clone(),
+            runtime
+                .handle()
+                .clone(),
         );
         context.box_constraint = aimer_attribute::BoxConstraint {
             min_width: 0.0,
@@ -292,12 +308,10 @@ mod rebuild_profile {
     #[ignore = "profile harness"]
     fn gradient_rebuild_profile() {
         let ctx = context();
-        let (element, updater) = StatefulElement::new_with_name::<GradientExample, GradientExampleState>(
-            GradientExample::new(),
-            &ctx,
-            "GradientExample",
-            None,
-        );
+        let (element, updater) = StatefulElement::new_with_name::<
+            GradientExample,
+            GradientExampleState,
+        >(GradientExample::new(), &ctx, "GradientExample", None);
         let mut samples = Vec::with_capacity(ROUNDS);
         for round in 0..WARMUP + ROUNDS {
             // A different angle every time, so the state really changes.

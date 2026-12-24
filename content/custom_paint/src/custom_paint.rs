@@ -7,8 +7,8 @@ use aimer_canvas::Canvas;
 use aimer_widget::CreatedAt;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement,
-    Rebuildable, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, VisitorElement,
+    Widget,
 };
 
 use crate::PaintController;
@@ -219,21 +219,14 @@ impl<P: CanvasPainter> RawCustomPaint<P> {
             return None;
         }
         let size = self.computed_size(ctx);
-        if !size.width.is_finite()
-            || !size.height.is_finite()
-            || size.width < 0.0
-            || size.height < 0.0
-        {
+        if !size.width.is_finite() || !size.height.is_finite() || size.width < 0.0 || size.height < 0.0 {
             return None;
         }
         let key = PaintKey {
             width: size.width.to_bits(),
             height: size.height.to_bits(),
             scale: ctx.device_scale.to_bits(),
-            revision: self
-                .controller
-                .as_ref()
-                .map_or(0, PaintController::revision),
+            revision: self.controller.as_ref().map_or(0, PaintController::revision),
         };
         // Layout sizes are device-scaled; recorded commands use logical pixels.
         let logical = ResolvedSize {
@@ -279,11 +272,7 @@ impl<P: CanvasPainter> Drawable for RawCustomPaint<P> {
             && !self.watching.get()
             && let Some(owner) = aimer_widget::draw_invalidation_owner()
         {
-            aimer_widget::watch_paint_revision(
-                owner,
-                controller.revision_source(),
-                Rc::clone(&self.recorded_revision),
-            );
+            aimer_widget::watch_paint_revision(owner, controller.revision_source(), Rc::clone(&self.recorded_revision));
             self.watching.set(true);
         }
     }
@@ -323,10 +312,7 @@ impl<P: CanvasPainter> LayoutElement for RawCustomPaint<P> {
     }
 
     fn is_layout_stable(&self) -> bool {
-        matches!(
-            (self.width, self.height),
-            (Dimension::Px(_), Dimension::Px(_))
-        )
+        matches!((self.width, self.height), (Dimension::Px(_), Dimension::Px(_)))
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
@@ -335,16 +321,8 @@ impl<P: CanvasPainter> LayoutElement for RawCustomPaint<P> {
             dimension => dimension.resolve(max),
         };
         ResolvedSize {
-            width: axis(
-                self.width,
-                ctx.box_constraint.max_width,
-                ctx.parent_size.width,
-            ),
-            height: axis(
-                self.height,
-                ctx.box_constraint.max_height,
-                ctx.parent_size.height,
-            ),
+            width: axis(self.width, ctx.box_constraint.max_width, ctx.parent_size.width),
+            height: axis(self.height, ctx.box_constraint.max_height, ctx.parent_size.height),
         }
     }
 }
@@ -355,9 +333,7 @@ mod tests {
     use std::rc::Rc;
 
     use aimer_attribute::position::Vec2d;
-    use aimer_cupid::draw_cmd::{
-        DrawCommand, Rect as RenderRect, RenderPaintSource, RenderTree,
-    };
+    use aimer_cupid::draw_cmd::{DrawCommand, Rect as RenderRect, RenderPaintSource, RenderTree};
     use aimer_widget::base::WindowHandle;
 
     use super::*;
@@ -379,12 +355,7 @@ mod tests {
 
     fn fill() -> (Fill, Rc<RefCell<Vec<ResolvedSize>>>) {
         let sizes = Rc::new(RefCell::new(Vec::new()));
-        (
-            Fill {
-                sizes: sizes.clone(),
-            },
-            sizes,
-        )
+        (Fill { sizes: sizes.clone() }, sizes)
     }
 
     fn context(parent: ResolvedSize, scale: f32) -> BuildContext<'static> {
@@ -410,12 +381,14 @@ mod tests {
         tree: &RenderTree,
         node: aimer_cupid::draw_cmd::RenderNodeId,
     ) {
-        let nodes = Rc::new([(element.id(), node)].into_iter().collect::<aimer_widget::ElementNodeMap>());
+        let nodes = Rc::new(
+            [(element.id(), node)]
+                .into_iter()
+                .collect::<aimer_widget::ElementNodeMap>(),
+        );
         ctx.canvas.begin_frame();
         aimer_widget::begin_paint_frame(100, 80);
-        aimer_widget::with_v2_render_tree_context(tree.clone(), nodes, Some(element.id()), || {
-            element.update(ctx)
-        });
+        aimer_widget::with_v2_render_tree_context(tree.clone(), nodes, Some(element.id()), || element.update(ctx));
     }
 
     #[tokio::test]

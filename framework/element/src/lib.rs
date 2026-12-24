@@ -34,9 +34,9 @@ pub mod pointer_occlusion;
 // #[doc(hidden)]
 pub mod rebuild_stats;
 // #[doc(hidden)]
-pub mod reconciliation_plan;
 pub mod caret_reveal;
 pub mod keyboard_inset;
+pub mod reconciliation_plan;
 pub mod relative_units;
 pub mod safe_area;
 pub mod scroll_anchor;
@@ -77,54 +77,46 @@ impl CalledCounter {
 pub static CALLED: CalledCounter = CalledCounter::new();
 
 // #[doc(hidden)]
+pub use crate::components::context::{InheritedScope, InheritedStates, RetainedNodeHandle};
 pub use crate::content_hash::{ContentHash, ContentHasher, HashContent};
 pub use crate::device_pixels::{ceil_to_device_pixel, snap_to_device_pixel};
-pub use crate::components::context::{InheritedScope, InheritedStates, RetainedNodeHandle};
 // #[doc(hidden)]
 pub use crate::components::drawable::{
-    ChildPlacement, CompositorAnimationDecision, CompositorAnimationFrame, CompositorTransform,
-    Drawable,
+    ChildPlacement, CompositorAnimationDecision, CompositorAnimationFrame, CompositorTransform, Drawable,
 };
 pub use crate::components::element::{
-    AnyElement, Element, ElementId, ElementNodeMap, ElementPath, EventDispatchContext,
-    EventDispatcher, begin_event_frame, begin_paint_frame, element_tree_generation,
-    focus_is_settling_between_events, frame_instant, has_active_v2_render_presentation,
-    has_active_v2_render_tree, keep_ticking_elements_reachable, layout_invalidation_generation,
-    LayoutMark, layout_reset_generation, layout_tree_generation, layout_tree_generation_to_store,
-    unplaced_layout_generation,
-    rebuild_layout_root,
-    live_children_generation, mark_paint_damage, mark_paint_damage_full,
-    notify_element_tree_changed, notify_extent_changed, notify_hosted_element_tree_changed,
-    notify_children_changed_in_place, notify_layout_changed, notify_live_children_changed,
-    notify_retained_render_structure_changed,
-    notify_subtree_changed_in_place,
-    rebuild_invalidation_generation, retained_render_structure_generation, set_rebuild_source_path,
-    take_declined_paint_elements, take_paint_frame_damage, take_unmapped_draws, text_layout_epoch,
-    update_v2_render_node_geometry, with_v2_render_tree_context,
+    AnyElement, Element, ElementId, ElementNodeMap, ElementPath, EventDispatchContext, EventDispatcher, LayoutMark,
+    begin_event_frame, begin_paint_frame, element_tree_generation, focus_is_settling_between_events, frame_instant,
+    has_active_v2_render_presentation, has_active_v2_render_tree, keep_ticking_elements_reachable,
+    layout_invalidation_generation, layout_reset_generation, layout_tree_generation, layout_tree_generation_to_store,
+    live_children_generation, mark_paint_damage, mark_paint_damage_full, notify_children_changed_in_place,
+    notify_element_tree_changed, notify_extent_changed, notify_hosted_element_tree_changed, notify_layout_changed,
+    notify_live_children_changed, notify_retained_render_structure_changed, notify_subtree_changed_in_place,
+    rebuild_invalidation_generation, rebuild_layout_root, retained_render_structure_generation,
+    set_rebuild_source_path, take_declined_paint_elements, take_paint_frame_damage, take_unmapped_draws,
+    text_layout_epoch, unplaced_layout_generation, update_v2_render_node_geometry, with_v2_render_tree_context,
 };
 // #[doc(hidden)]
 pub use crate::components::element::{
-    KeepReachable, ScopedCursor, VisibleWindow, animation_only_targets, await_wake, remember_rebuild_context, wake,
-    has_scoped_rebuilds_since, move_v2_render_node, take_moved_render_nodes,
-    is_animation_only_frame, keep_element_reachable, may_escape_ancestor_clips,
-    may_skip_settled_offscreen, note_state_update_marked, preserving_dirty_paths,
-    rebuild_descent_count, rebuild_dirty_children, rebuild_keepalive_count,
-    rebuild_replaced_subtree, rebuild_state_mark_count, rebuild_visit_count,
-    release_window_contexts, request_isolated_animation_frame,
-    request_isolated_subtree_animation_frame, retained_element_settled, retained_visible_window, retained_visible_window_of_current,
-    ChildUpdateFollows, run_animation_only_pass, scoped_rebuild_cursor, scoped_rebuilds_since,
-    set_animation_only_frame, set_frame_rebuilt_roots, set_scroll_only_frame,
-    set_geometry_forward_skip, set_settled_offscreen_skip, stable_generation_cursor, stable_generations_since,
-    draw_invalidation_owner, note_paint_revision_changed, PaintRevisionSource, watch_paint_revision, structural_search_count, traversal_counts, unscoped_element_tree_generation,
+    ChildUpdateFollows, KeepReachable, PaintRevisionSource, ScopedCursor, VisibleWindow, animation_only_targets,
+    await_wake, draw_invalidation_owner, has_scoped_rebuilds_since, is_animation_only_frame, keep_element_reachable,
+    may_escape_ancestor_clips, may_skip_settled_offscreen, move_v2_render_node, note_paint_revision_changed,
+    note_state_update_marked, preserving_dirty_paths, rebuild_descent_count, rebuild_dirty_children,
+    rebuild_keepalive_count, rebuild_replaced_subtree, rebuild_state_mark_count, rebuild_visit_count,
+    release_window_contexts, remember_rebuild_context, request_isolated_animation_frame,
+    request_isolated_subtree_animation_frame, retained_element_settled, retained_visible_window,
+    retained_visible_window_of_current, run_animation_only_pass, scoped_rebuild_cursor, scoped_rebuilds_since,
+    set_animation_only_frame, set_frame_rebuilt_roots, set_geometry_forward_skip, set_scroll_only_frame,
+    set_settled_offscreen_skip, stable_generation_cursor, stable_generations_since, structural_search_count,
+    take_moved_render_nodes, traversal_counts, unscoped_element_tree_generation, wake, watch_paint_revision,
     with_v2_animation_only_context, without_placement_marks,
 };
 #[cfg(not(target_arch = "wasm32"))]
 #[doc(hidden)]
 pub use crate::components::element::{
-    CleanSkipStats, CleanSkipViolation, clean_skip_blockers, clean_skip_frame_requesters,
-    clean_skip_violations, clean_subtree_skip_stats, reset_clean_subtree_skip_stats,
-    set_clean_skip_blocker_probe, set_clean_skip_relative_window, set_clean_skip_verify,
-    set_clean_subtree_skip,
+    CleanSkipStats, CleanSkipViolation, clean_skip_blockers, clean_skip_frame_requesters, clean_skip_violations,
+    clean_subtree_skip_stats, reset_clean_subtree_skip_stats, set_clean_skip_blocker_probe,
+    set_clean_skip_relative_window, set_clean_skip_verify, set_clean_subtree_skip,
 };
 
 #[cfg(feature = "frame-stats")]
@@ -135,9 +127,7 @@ pub use crate::components::element::{
 pub use crate::components::event_element::{
     CaptureRequest, EventElement, EventResult, EventTreeRole, FollowUp, PointerKey,
 };
-pub use crate::components::interaction_bounds::{
-    InteractionBounds, InteractionDisagreement, InteractionSource,
-};
+pub use crate::components::interaction_bounds::{InteractionBounds, InteractionDisagreement, InteractionSource};
 pub use crate::components::layout_element::LayoutElement;
 pub use crate::components::rebuildable::Rebuildable;
 pub use crate::components::visitor_element::VisitorElement;
@@ -148,35 +138,32 @@ pub use crate::element_invalidation::{
 };
 pub use crate::frame_work_stats::FrameWorkStats;
 pub use crate::frame_work_stats::{
-    record_element_index_lookup, record_hit_test_visit, record_invalidation_coalesced,
-    record_invalidation_queued, record_layout_call, record_paint_call, record_paint_geometry_visit,
-    record_paint_state_sync, record_redraw_request,
-    record_root_draw_call, record_scroll_event, record_scroll_offset_update, record_scroll_step,
-    record_smoothing_step, record_stale_element_id, record_state_update, reset_frame_work_stats,
-    take_frame_work_stats,
+    record_element_index_lookup, record_hit_test_visit, record_invalidation_coalesced, record_invalidation_queued,
+    record_layout_call, record_paint_call, record_paint_geometry_visit, record_paint_state_sync, record_redraw_request,
+    record_root_draw_call, record_scroll_event, record_scroll_offset_update, record_scroll_step, record_smoothing_step,
+    record_stale_element_id, record_state_update, reset_frame_work_stats, take_frame_work_stats,
 };
 // #[doc(hidden)]
 pub use crate::hover_reconciliation::{
-    mouse_region_hover_reconciliation_deferred, pointer_capture_active,
-    request_mouse_region_hover_reconciliation, set_pointer_capture_active,
-    with_deferred_mouse_region_hover_reconciliation,
+    mouse_region_hover_reconciliation_deferred, pointer_capture_active, request_mouse_region_hover_reconciliation,
+    set_pointer_capture_active, with_deferred_mouse_region_hover_reconciliation,
 };
 // #[doc(hidden)]
 pub use crate::paint_damage::PaintDamageTracker;
+pub use crate::rebuild_stats::{RebuildStats, note_build, take_builds};
+#[cfg(feature = "frame-stats")]
+pub use crate::rebuild_stats::{reset as reset_rebuild_stats, take as take_rebuild_stats};
 #[doc(hidden)]
 pub use crate::scroll_anchor::{
     AnchorAxis, AnchorItem, AnchorReport, report_scroll_anchor_item, scroll_anchor_frame, scroll_anchor_line,
     shift_scroll_anchor, take_scroll_anchor_restore, with_scroll_anchor,
 };
-pub use crate::rebuild_stats::{RebuildStats, note_build, take_builds};
-#[cfg(feature = "frame-stats")]
-pub use crate::rebuild_stats::{reset as reset_rebuild_stats, take as take_rebuild_stats};
 /// Keyboard focus lives in its own crate; it is re-exported here so
 /// `aimer_widget::focus::*` keeps naming the focus system.
 pub use aimer_focus as focus;
 pub use aimer_focus::{
-    FocusBehavior, FocusCallback, FocusCandidate, FocusManager, FocusNode, FocusTransition,
-    FocusTrap, FocusTrapId, active_focus_trap,
+    FocusBehavior, FocusCallback, FocusCandidate, FocusManager, FocusNode, FocusTransition, FocusTrap, FocusTrapId,
+    active_focus_trap,
 };
 use std::cell::Cell;
 
@@ -199,13 +186,13 @@ pub use crate::pointer_claim::{
 };
 pub use crate::pointer_occlusion::{COVERED_CURSOR, pointer_occluded_at};
 // #[doc(hidden)]
+pub use crate::keyboard_inset::{KeyboardInsets, keyboard_insets, set_keyboard_insets};
 pub use crate::pointer_occlusion::request_pointer_view_frame;
 pub use crate::reconciliation_plan::{
     ReconciliationMatch, ReconciliationMatchKind, ReconciliationPlan, ReconciliationPlanError,
     plan_element_reconciliation,
 };
 pub use crate::relative_units::RelativeUnitExt;
-pub use crate::keyboard_inset::{KeyboardInsets, keyboard_insets, set_keyboard_insets};
 pub use crate::safe_area::{SafeAreaInsets, safe_area_insets, set_safe_area_insets};
 pub use crate::window_metrics::{WindowMetrics, notify_window_metrics_changed};
 pub use aimer_canvas::{TextHorizontalAlign, TextOverflowMode};
@@ -241,10 +228,9 @@ mod tests {
     use crate::base::{BuildContext, WindowHandle};
     use crate::components::element::test_generation_guard;
     use crate::{
-        AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable,
-        ReconciliationMatchKind, VisitorElement, element_tree_generation,
-        plan_element_reconciliation, scoped_rebuild_cursor, scoped_rebuilds_since,
-        unscoped_element_tree_generation,
+        AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, ReconciliationMatchKind,
+        VisitorElement, element_tree_generation, plan_element_reconciliation, scoped_rebuild_cursor,
+        scoped_rebuilds_since, unscoped_element_tree_generation,
     };
 
     #[test]
@@ -329,11 +315,7 @@ mod tests {
         );
         plan.apply_identities();
 
-        assert_eq!(
-            child_ids(new.as_ref()),
-            old_child,
-            "the child keeps its identity"
-        );
+        assert_eq!(child_ids(new.as_ref()), old_child, "the child keeps its identity");
     }
 
     #[test]
@@ -396,10 +378,7 @@ mod tests {
 
         plan.commit(&context()).unwrap();
 
-        assert_eq!(
-            child_ids(new.as_ref()),
-            [old_ids[1], old_ids[0], old_ids[2]]
-        );
+        assert_eq!(child_ids(new.as_ref()), [old_ids[1], old_ids[0], old_ids[2]]);
         assert_eq!(leaf_states(new.as_ref()), [11, 22, 33]);
         assert!(element_tree_generation() > generation);
     }
@@ -448,10 +427,7 @@ mod tests {
         }
 
         fn adopt_runtime_state_from(&self, old: &dyn Element) {
-            let old = old
-                .option_any()
-                .and_then(|value| value.downcast_ref::<Self>())
-                .unwrap();
+            let old = old.option_any().and_then(|value| value.downcast_ref::<Self>()).unwrap();
             self.state.set(old.state.get());
         }
     }

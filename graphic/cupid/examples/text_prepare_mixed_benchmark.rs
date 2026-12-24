@@ -13,17 +13,15 @@
 //! cargo run -p aimer_cupid --example text_prepare_mixed_benchmark --release
 //! ```
 
+use aimer_time::{Duration, Instant};
 use std::hint::black_box;
 use std::sync::Arc;
-use aimer_time::{Duration, Instant};
 
 use aimer_cupid::AntiAlias;
 use aimer_cupid::backend::wgpu::WgpuBackend;
 use aimer_cupid::font::{FontFamily, FontStyle, TextLanguage};
 use aimer_cupid::text_layout::TextHorizontalAlign;
-use aimer_cupid::text_pipeline::{
-    TextDrawRequest, TextOverflowMode, TextPipelineV2, TextPreparationProfile,
-};
+use aimer_cupid::text_pipeline::{TextDrawRequest, TextOverflowMode, TextPipelineV2, TextPreparationProfile};
 use aimer_cupid::utilities::Rgba8;
 use aimer_utils::SyncFuture;
 
@@ -58,23 +56,11 @@ const MIXED_SAMPLES: &[(&str, Option<TextLanguage>)] = &[
     ("Myanmar — မြန်မာ: မင်္ဂလာပါ ကမ္ဘာ", None),
     ("Tibetan — བོད་ཡིག: བཀྲ་ཤིས", None),
     ("Chinese — 中文: 你好世界", Some(TextLanguage::Chinese)),
-    (
-        "Japanese — 日本語: こんにちは世界",
-        Some(TextLanguage::Japanese),
-    ),
-    (
-        "Korean — 한국어: 안녕하세요 세계",
-        Some(TextLanguage::Korean),
-    ),
-    (
-        "CJK punctuation — 「」『』【】（）〈〉《》、。！？：；…·—〜¥",
-        None,
-    ),
+    ("Japanese — 日本語: こんにちは世界", Some(TextLanguage::Japanese)),
+    ("Korean — 한국어: 안녕하세요 세계", Some(TextLanguage::Korean)),
+    ("CJK punctuation — 「」『』【】（）〈〉《》、。！？：；…·—〜¥", None),
     ("Combining — é å ö ñ Ž Ā ॐ + ़ + ि", None),
-    (
-        "Symbols — © ® ™ § ¶ † ‡ № °C °F → ← ↔ ⇧ ∞ ≈ ≠ ≤ ≥ √ Σ Δ",
-        None,
-    ),
+    ("Symbols — © ® ™ § ¶ † ‡ № °C °F → ← ↔ ⇧ ∞ ≈ ≠ ≤ ≥ √ Σ Δ", None),
 ];
 
 fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
@@ -135,11 +121,7 @@ fn requests() -> Vec<TextDrawRequest> {
 }
 
 fn pipeline(backend: &WgpuBackend) -> TextPipelineV2<WgpuBackend> {
-    TextPipelineV2::new(
-        backend,
-        wgpu::TextureFormat::Rgba8Unorm,
-        AntiAlias::Analytic,
-    )
+    TextPipelineV2::new(backend, wgpu::TextureFormat::Rgba8Unorm, AntiAlias::Analytic)
 }
 
 fn prepare(
@@ -147,14 +129,7 @@ fn prepare(
     backend: &WgpuBackend,
     requests: &[TextDrawRequest],
 ) -> TextPreparationProfile {
-    let profile = pipeline.prepare_profiled(
-        backend,
-        SURFACE_WIDTH,
-        SURFACE_HEIGHT,
-        false,
-        black_box(requests),
-        &[],
-    );
+    let profile = pipeline.prepare_profiled(backend, SURFACE_WIDTH, SURFACE_HEIGHT, false, black_box(requests), &[]);
     black_box(pipeline.frame_glyph_instances());
     profile
 }
@@ -307,10 +282,7 @@ fn main() {
     );
     print_stats("cold first-use prepare", cold_samples);
     print_stats("warm cache-hit prepare", warm_samples);
-    print_profile(
-        "cold repeated profile (excluding first)",
-        &cold_profiles[1..],
-    );
+    print_profile("cold repeated profile (excluding first)", &cold_profiles[1..]);
     print_profile("warm profile", &warm_profiles);
 
     let edit_a = shifted_requests(&requests, 1.0);

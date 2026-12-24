@@ -7,13 +7,13 @@ use aimer_events::element::ElementEvent;
 use aimer_utils::callback::{CallbackExecutor, VoidCallback};
 
 use crate::base::BuildContext;
-use std::hash::Hash;
-use crate::{ContentHash, ContentHasher};
 use crate::components::event_element::{EventElement, EventResult, EventTreeRole};
 use crate::components::layout_element::LayoutElement;
 use crate::components::rebuildable::Rebuildable;
 use crate::components::visitor_element::VisitorElement;
 use crate::{AnyElement, AnyWidget, Drawable, Element, RequiredChild, Widget};
+use crate::{ContentHash, ContentHasher};
+use std::hash::Hash;
 
 /// Describes its child to assistive technology without changing how it lays
 /// out, paints or handles input.
@@ -139,7 +139,11 @@ impl Semantics {
     /// Attaches the required child and completes this builder.
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> Semantics<W> {
-        Semantics { created_at: self.created_at, child, spec: self.spec }
+        Semantics {
+            created_at: self.created_at,
+            child,
+            spec: self.spec,
+        }
     }
 
     /// Attaches `child` and erases the resulting widget's concrete type.
@@ -172,7 +176,11 @@ impl<W: Widget + 'static> Widget for Semantics<W> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        RawSemantics { spec: self.spec, child: self.child.to_element(ctx) }.boxed()
+        RawSemantics {
+            spec: self.spec,
+            child: self.child.to_element(ctx),
+        }
+        .boxed()
         .created_at(self.created_at)
     }
 
@@ -286,7 +294,6 @@ impl VisitorElement for RawSemantics {
         visitor(self.child.as_ref());
     }
 
-
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
@@ -326,14 +333,19 @@ mod tests {
     }
 
     fn raw(semantics: Semantics) -> RawSemantics {
-        RawSemantics { spec: semantics.spec, child: Leaf.boxed() }
+        RawSemantics {
+            spec: semantics.spec,
+            child: Leaf.boxed(),
+        }
     }
 
     #[test]
     fn publishes_the_described_node_and_merges_its_child_by_default() {
         let element = raw(Semantics::new().role(Role::Button).label("Save").value("on"));
 
-        let node = element.semantics(NodeId::new(3)).expect("a semantics wrapper describes itself");
+        let node = element
+            .semantics(NodeId::new(3))
+            .expect("a semantics wrapper describes itself");
 
         assert_eq!(node.id(), NodeId::new(3));
         assert_eq!(node.role(), Role::Button);
@@ -356,9 +368,7 @@ mod tests {
     fn activation_is_offered_and_runs_only_while_enabled() {
         let count = Rc::new(Cell::new(0));
         let counter = count.clone();
-        let enabled = raw(
-            Semantics::new().on_activate(move || counter.set(counter.get() + 1)),
-        );
+        let enabled = raw(Semantics::new().on_activate(move || counter.set(counter.get() + 1)));
 
         assert_eq!(
             enabled.semantics(NodeId::new(1)).unwrap().actions(),
@@ -369,11 +379,9 @@ mod tests {
         assert_eq!(count.get(), 1);
 
         let counter = count.clone();
-        let disabled = raw(
-            Semantics::new()
-                .enabled(false)
-                .on_activate(move || counter.set(counter.get() + 1)),
-        );
+        let disabled = raw(Semantics::new()
+            .enabled(false)
+            .on_activate(move || counter.set(counter.get() + 1)));
 
         let node = disabled.semantics(NodeId::new(1)).unwrap();
         assert!(node.actions().is_empty());

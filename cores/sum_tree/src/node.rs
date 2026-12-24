@@ -30,7 +30,10 @@ pub(crate) struct Entry<T: Item> {
 
 impl<T: Item> Clone for Entry<T> {
     fn clone(&self) -> Self {
-        Self { item: self.item.clone(), summary: self.summary.clone() }
+        Self {
+            item: self.item.clone(),
+            summary: self.summary.clone(),
+        }
     }
 }
 
@@ -71,14 +74,24 @@ impl<T: Item> Node<T> {
 
     /// A leaf of entries whose summaries are already worked out.
     pub(crate) fn leaf_of(entries: Vec<Entry<T>>) -> Self {
-        let mut node = Self { height: 0, count: 0, summary: T::Summary::default(), kind: Kind::Leaf(entries) };
+        let mut node = Self {
+            height: 0,
+            count: 0,
+            summary: T::Summary::default(),
+            kind: Kind::Leaf(entries),
+        };
         node.recompute();
         node
     }
 
     pub(crate) fn internal(children: Vec<Arc<Node<T>>>) -> Self {
         let height = children.first().map_or(1, |child| child.height + 1);
-        let mut node = Self { height, count: 0, summary: T::Summary::default(), kind: Kind::Internal(children) };
+        let mut node = Self {
+            height,
+            count: 0,
+            summary: T::Summary::default(),
+            kind: Kind::Internal(children),
+        };
         node.recompute();
         node
     }
@@ -113,7 +126,10 @@ fn internal_nodes<T: Item>(mut children: Vec<Arc<Node<T>>>) -> Joined<T> {
         return (Arc::new(Node::internal(children)), None);
     }
     let second = children.split_off(children.len() / 2);
-    (Arc::new(Node::internal(children)), Some(Arc::new(Node::internal(second))))
+    (
+        Arc::new(Node::internal(children)),
+        Some(Arc::new(Node::internal(second))),
+    )
 }
 
 fn leaf_nodes<T: Item>(mut entries: Vec<Entry<T>>) -> Joined<T> {
@@ -140,7 +156,9 @@ pub(crate) fn concat<T: Item>(left: Arc<Node<T>>, right: Arc<Node<T>>) -> Joined
             _ => unreachable!("nodes of one height are of one kind"),
         },
         std::cmp::Ordering::Greater => {
-            let Kind::Internal(children) = &left.kind else { unreachable!("a taller node is internal") };
+            let Kind::Internal(children) = &left.kind else {
+                unreachable!("a taller node is internal")
+            };
             let (last, before) = children.split_last().expect("an internal node has children");
             let (joined, overflow) = concat(Arc::clone(last), right);
             let mut children: Vec<_> = before.to_vec();
@@ -149,7 +167,9 @@ pub(crate) fn concat<T: Item>(left: Arc<Node<T>>, right: Arc<Node<T>>) -> Joined
             internal_nodes(children)
         }
         std::cmp::Ordering::Less => {
-            let Kind::Internal(children) = &right.kind else { unreachable!("a taller node is internal") };
+            let Kind::Internal(children) = &right.kind else {
+                unreachable!("a taller node is internal")
+            };
             let (first, after) = children.split_first().expect("an internal node has children");
             let (joined, overflow) = concat(left, Arc::clone(first));
             let mut children = vec![joined];

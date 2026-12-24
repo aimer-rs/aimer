@@ -21,9 +21,7 @@ pub use self::app_dir::{app_data_dir, app_dir};
 use aimer_venus::Lane;
 
 use self::commit::{commit_batch, current_usage};
-use self::layout::{
-    namespace_entries, namespace_path, native_error, stat_value, value_path, write_atomically,
-};
+use self::layout::{namespace_entries, namespace_path, native_error, stat_value, value_path, write_atomically};
 use self::worker::{Inner, lock, submit};
 use crate::batch::StorageBatch;
 use crate::entry::{StorageList, StorageMetadata};
@@ -195,17 +193,10 @@ fn clear_directory(directory: &Path) -> StorageResult<Cleared> {
     let mut cleared = Cleared { count: 0, bytes: 0 };
     for value_entry in values {
         let value_entry = value_entry.map_err(|error| native_error(operation, error))?;
-        let name = value_entry
-            .file_name()
-            .into_string()
-            .map_err(|_| corrupt())?;
+        let name = value_entry.file_name().into_string().map_err(|_| corrupt())?;
         let is_temporary = name.starts_with(layout::TEMP_PREFIX);
-        let metadata = value_entry
-            .metadata()
-            .map_err(|error| native_error(operation, error))?;
-        if !metadata.is_file()
-            || (!is_temporary && layout::decode_component(&name, operation).is_err())
-        {
+        let metadata = value_entry.metadata().map_err(|error| native_error(operation, error))?;
+        if !metadata.is_file() || (!is_temporary && layout::decode_component(&name, operation).is_err()) {
             return Err(corrupt());
         }
         fs::remove_file(value_entry.path()).map_err(|error| native_error(operation, error))?;
@@ -242,9 +233,7 @@ impl Storage for FileStorage {
     }
 
     fn write(&self, namespace: &str, key: &str, value: &[u8]) -> StorageFuture<()> {
-        if let Err(error) =
-            validate(namespace, key).and_then(|()| self.inner.limits.check_value(value.len()))
-        {
+        if let Err(error) = validate(namespace, key).and_then(|()| self.inner.limits.check_value(value.len())) {
             return ready(Err(error));
         }
         let path = value_path(&self.inner.root, namespace, key);
@@ -317,9 +306,7 @@ impl Storage for FileStorage {
     }
 
     fn list(&self, namespace: &str, limit: usize) -> StorageFuture<StorageList> {
-        if let Err(error) =
-            validate_namespace(namespace).and_then(|()| self.inner.limits.check_list(limit))
-        {
+        if let Err(error) = validate_namespace(namespace).and_then(|()| self.inner.limits.check_list(limit)) {
             return ready(Err(error));
         }
         let namespace = namespace.to_owned();

@@ -3,8 +3,8 @@ use aimer_attribute::position::Vec2d;
 use aimer_container::ZeroSizedBox;
 use aimer_widget::base::{BuildContext, ResolvedSize};
 use aimer_widget::{
-    AnyElement, AnyWidget, ContentHash, ContentHasher, CreatedAt, Drawable, Element, EventElement,
-    InteractionBounds, LayoutElement, Rebuildable, VisitorElement, Widget,
+    AnyElement, AnyWidget, ContentHash, ContentHasher, CreatedAt, Drawable, Element, EventElement, InteractionBounds,
+    LayoutElement, Rebuildable, VisitorElement, Widget,
 };
 use std::hash::Hash;
 
@@ -235,9 +235,9 @@ impl<E: Element> RawStickyElement<E> {
         let Some((vx, vy, vw, vh)) = ctx.scroll_viewport() else {
             return Vec2d::ZERO;
         };
-        let (cx, cy, cw, ch) = ctx
-            .container_rect()
-            .unwrap_or((-UNBOUNDED, -UNBOUNDED, 2.0 * UNBOUNDED, 2.0 * UNBOUNDED));
+        let (cx, cy, cw, ch) =
+            ctx.container_rect()
+                .unwrap_or((-UNBOUNDED, -UNBOUNDED, 2.0 * UNBOUNDED, 2.0 * UNBOUNDED));
         Vec2d {
             x: shift(
                 size.width,
@@ -326,22 +326,14 @@ impl<E: Element> Drawable for RawStickyElement<E> {
         ctx: &BuildContext,
         child: &dyn Element,
         _child_index: usize,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         // The node is already where the child shows, so the child starts at it.
         let (_, child_ctx) = self.placement(ctx)?;
         let position = child.pos().unwrap_or_default();
         let size = child
             .paint_bounds(&child_ctx)
             .unwrap_or_else(|| child.content_size(&child_ctx));
-        let bounds = aimer_cupid::draw_cmd::Rect::new(
-            position.x,
-            position.y,
-            size.width,
-            size.height,
-        );
+        let bounds = aimer_cupid::draw_cmd::Rect::new(position.x, position.y, size.width, size.height);
         if !bounds.x.is_finite()
             || !bounds.y.is_finite()
             || !bounds.width.is_finite()
@@ -361,12 +353,8 @@ impl<E: Element> Drawable for RawStickyElement<E> {
         };
         let size = self.child.computed_size(&child_ctx);
         let (start_x, start_y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(
-            start_x + offset.x,
-            start_y + offset.y,
-            size.width,
-            size.height,
-        );
+        self.bounds
+            .save(start_x + offset.x, start_y + offset.y, size.width, size.height);
         ctx.canvas.save();
         ctx.canvas.translate(offset);
         self.child.sync_paint_geometry(&child_ctx);
@@ -382,8 +370,7 @@ impl<E: Element> Drawable for RawStickyElement<E> {
         ctx.canvas.translate(offset);
         let size = self.child.computed_size(&child_ctx);
         let (start_x, start_y) = ctx.canvas.get_transform_translation();
-        self.bounds
-            .save(start_x, start_y, size.width, size.height);
+        self.bounds.save(start_x, start_y, size.width, size.height);
         self.child.update(&child_ctx);
         ctx.canvas.restore();
     }

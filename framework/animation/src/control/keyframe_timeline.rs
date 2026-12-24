@@ -157,9 +157,7 @@ mod tests {
     fn samples_every_track_from_one_clock() {
         let fade = track(200, 0.0, 1.0);
         let grow = track(400, 10.0, 20.0);
-        let timeline = KeyframeTimeline::new(Duration::ZERO)
-            .including(&fade)
-            .including(&grow);
+        let timeline = KeyframeTimeline::new(Duration::ZERO).including(&fade).including(&grow);
         timeline.forward_from_first_tick();
         let start = AnimInstant::now();
         timeline.tick(start);
@@ -175,9 +173,7 @@ mod tests {
     fn a_finished_track_holds_its_last_value_while_others_play() {
         let fade = track(100, 0.0, 1.0);
         let grow = track(400, 0.0, 4.0);
-        let timeline = KeyframeTimeline::new(Duration::ZERO)
-            .including(&fade)
-            .including(&grow);
+        let timeline = KeyframeTimeline::new(Duration::ZERO).including(&fade).including(&grow);
         timeline.forward_from_first_tick();
         let start = AnimInstant::now();
         timeline.tick(start);

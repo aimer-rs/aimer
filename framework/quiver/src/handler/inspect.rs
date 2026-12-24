@@ -27,7 +27,12 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
         let tree = collect_inspect_tree(&**root, &mut |id, drawn_at| {
             let node = render_tree.node_for_element(id)?;
             let rect = render_tree.tree().moved_bounds(node, drawn_at, false)?;
-            Some(inspect::Bounds { x: rect.x, y: rect.y, width: rect.width, height: rect.height })
+            Some(inspect::Bounds {
+                x: rect.x,
+                y: rect.y,
+                width: rect.width,
+                height: rect.height,
+            })
         });
         pending.complete(tree);
     }

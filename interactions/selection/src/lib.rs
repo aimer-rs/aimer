@@ -33,15 +33,13 @@ mod theme;
 mod visual;
 
 pub use autocomplete::Autocomplete;
-pub use checkbox::{Checkbox, CheckboxValue};
 #[doc(hidden)]
 pub use checkbox::CheckboxState;
+pub use checkbox::{Checkbox, CheckboxValue};
 pub use option::{ChoiceOption, OptionError};
 pub use radio::Radio;
 pub use radio_group::RadioGroup;
 pub use select::Select;
 pub use semantics::{SelectionSemantics, SemanticRole};
 pub use switch::Switch;
-pub use visual::{
-    CheckboxVisualState, OptionState, ToggleVisualState, TriggerState, VisualState,
-};
+pub use visual::{CheckboxVisualState, OptionState, ToggleVisualState, TriggerState, VisualState};

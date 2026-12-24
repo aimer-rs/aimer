@@ -118,10 +118,7 @@ mod tests {
     #[test]
     fn the_usage_record_is_outside_every_namespace_range() {
         for namespace in ["a", "ab", "😀", "\u{20}"] {
-            assert!(
-                !in_range(USAGE_KEY, &namespace_bounds(namespace)),
-                "{namespace:?}"
-            );
+            assert!(!in_range(USAGE_KEY, &namespace_bounds(namespace)), "{namespace:?}");
         }
     }
 

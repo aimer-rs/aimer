@@ -8,8 +8,14 @@ use aimer_cupid_font::text_layout::shape_text;
 
 fn resident_bytes() -> usize {
     let process = std::process::id().to_string();
-    let out = std::process::Command::new("ps").args(["-o", "rss=", "-p", &process]).output().expect("ps runs");
-    let kilobytes: usize = String::from_utf8_lossy(&out.stdout).trim().parse().expect("a number of kilobytes");
+    let out = std::process::Command::new("ps")
+        .args(["-o", "rss=", "-p", &process])
+        .output()
+        .expect("ps runs");
+    let kilobytes: usize = String::from_utf8_lossy(&out.stdout)
+        .trim()
+        .parse()
+        .expect("a number of kilobytes");
     kilobytes * 1024
 }
 
@@ -25,8 +31,16 @@ fn shaping_and_drawing_an_emoji_read_little_of_the_emoji_font() {
 
     // It is drawn, in color, and not left blank.
     let drawn = rasterizer.rasterize_key(shaped.clusters[0].glyphs[0].key, 64.0);
-    assert!(drawn.is_color && drawn.width > 0 && drawn.height > 0, "{} x {}", drawn.width, drawn.height);
-    assert!(drawn.bitmap.iter().any(|byte| *byte != 0), "the picture has something in it");
+    assert!(
+        drawn.is_color && drawn.width > 0 && drawn.height > 0,
+        "{} x {}",
+        drawn.width,
+        drawn.height
+    );
+    assert!(
+        drawn.bitmap.iter().any(|byte| *byte != 0),
+        "the picture has something in it"
+    );
 
     let grown = resident_bytes().saturating_sub(before);
     assert!(grown < 50 * MB, "one emoji cost {} MB of resident memory", grown / MB);

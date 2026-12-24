@@ -396,11 +396,7 @@ where
 {
     let mut normalized = Vec::new();
     for extension in extensions {
-        let extension = extension
-            .as_ref()
-            .trim()
-            .trim_start_matches('.')
-            .to_ascii_lowercase();
+        let extension = extension.as_ref().trim().trim_start_matches('.').to_ascii_lowercase();
         if !normalized.contains(&extension) {
             normalized.push(extension);
         }
@@ -448,10 +444,7 @@ fn validate_path(path: &Path, max_path_bytes: usize) -> Option<FileDropRejectRea
             Component::Normal(value) if value.to_str().is_none() => {
                 return Some(FileDropRejectReason::InvalidPath);
             }
-            Component::Normal(_)
-            | Component::CurDir
-            | Component::RootDir
-            | Component::Prefix(_) => {}
+            Component::Normal(_) | Component::CurDir | Component::RootDir | Component::Prefix(_) => {}
         }
     }
     None
@@ -491,8 +484,7 @@ mod tests {
 
     #[test]
     fn file_count_size_and_total_limits_fail_closed() {
-        let too_many =
-            policy().validate(&[entry("a.png", 1), entry("b.png", 1), entry("c.png", 1)]);
+        let too_many = policy().validate(&[entry("a.png", 1), entry("b.png", 1), entry("c.png", 1)]);
         assert!(matches!(
             too_many,
             FileDropOutcome::Rejected(rejection)

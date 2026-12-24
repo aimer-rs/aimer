@@ -10,13 +10,16 @@
 //! registers this page in the central showcase.
 
 use aimer::input::button::Button;
-use aimer::style::{
-    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing,
-    TextAlign, TextStyle, Theme, ThemeData,
-};
-use aimer::{AnyWidget, BuildContext, Column, Container, Dimension, Row, ScrollAxis, Scrollable, State, StateView, StateUpdater, StatefulWidget, Widget};
 use aimer::quiver::AimerApp;
+use aimer::style::{
+    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing, TextAlign,
+    TextStyle, Theme, ThemeData,
+};
 use aimer::text::Text;
+use aimer::{
+    AnyWidget, BuildContext, Column, Container, Dimension, Row, ScrollAxis, Scrollable, State,
+    StateUpdater, StateView, StatefulWidget, Widget,
+};
 
 pub use aimer::selection::CheckboxValue;
 use aimer::selection::{Autocomplete, Checkbox, ChoiceOption, RadioGroup, Select, Switch};

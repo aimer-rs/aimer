@@ -1,10 +1,10 @@
+use aimer::quiver::AimerApp;
 use aimer::style::{
     FontWeight, LayoutSpacing, LineHeight, TextAlign, TextDecoration, TextDecorationLine,
     TextOverflow, TextShadow, TextStyle, TextTransform,
 };
-use aimer::{AnyWidget, Column, Container, ScrollAxis, Scrollable, Widget};
-use aimer::quiver::AimerApp;
 use aimer::text::{RichText, SpanStyle, Text, TextSpan};
+use aimer::{AnyWidget, Column, Container, ScrollAxis, Scrollable, Widget};
 
 use crate::theme;
 

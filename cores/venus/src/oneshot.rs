@@ -3,8 +3,8 @@
 //! The values need not be [`Send`]. For a result that arrives on a thread of the
 //! platform's choosing, use [`completion`](crate::completion) instead.
 
-use std::fmt;
 use std::cell::{Cell, RefCell};
+use std::fmt;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::task::{Context, Poll};

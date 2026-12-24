@@ -1,7 +1,7 @@
 use std::cell::{Cell, RefCell};
 
 use aimer_widget::base::{ResolvedSize, WindowHandle};
-use aimer_widget::{Drawable, EventElement, LayoutElement, Rebuildable, Element, VisitorElement};
+use aimer_widget::{Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
 
 use crate::Router;
 
@@ -226,9 +226,7 @@ fn direct_route_replacement_retains_ancestor_provider_context() {
         "a direct route child lost an ancestor provider during replacement"
     );
     assert!(
-        rebuild_context
-            .get_state::<AncestorRouteProvider>()
-            .is_none(),
+        rebuild_context.get_state::<AncestorRouteProvider>().is_none(),
         "the captured provider must not leak outside the route boundary"
     );
 }
@@ -271,11 +269,7 @@ fn redirect_none_passes_through() {
 
 #[test]
 fn redirect_chain_follows_multiple_hops() {
-    let result = resolve_redirect_chain(
-        0,
-        |n| if *n < 3 { Some(n + 1) } else { None },
-        MAX_REDIRECT_HOPS,
-    );
+    let result = resolve_redirect_chain(0, |n| if *n < 3 { Some(n + 1) } else { None }, MAX_REDIRECT_HOPS);
     assert_eq!(result, 3);
 }
 

@@ -24,7 +24,13 @@ const SIZE: (u32, u32) = (420, 400);
 /// 120 lines, each eighth of which (`@3`) is shown as a widget.
 fn text() -> String {
     (0..120)
-        .map(|line| if line % 8 == 3 { format!("@{line}\n") } else { format!("line {line} of the text\n") })
+        .map(|line| {
+            if line % 8 == 3 {
+                format!("@{line}\n")
+            } else {
+                format!("line {line} of the text\n")
+            }
+        })
         .collect()
 }
 
@@ -36,19 +42,26 @@ fn panels() -> TextEmbedder {
         for line in text.split_inclusive('\n') {
             let range = start..start + line.trim_end_matches('\n').len();
             start += line.len();
-            let Some(number) = line.trim_end().strip_prefix('@').and_then(|number| number.parse::<u64>().ok()) else {
+            let Some(number) = line
+                .trim_end()
+                .strip_prefix('@')
+                .and_then(|number| number.parse::<u64>().ok())
+            else {
                 continue;
             };
             if context.is_active(&range) {
                 continue;
             }
-            embeds.push(TextEmbed::new(range, number + 1, move || {
-                Column::new().children([
-                    Text::new(format!("panel {number}")).boxed(),
-                    TextButton::new(format!("press {number}")).boxed(),
-                    SizedBox::new().height(20.0).box_child(Text::new("below")).boxed(),
-                ])
-            }).fixed_height(70.0));
+            embeds.push(
+                TextEmbed::new(range, number + 1, move || {
+                    Column::new().children([
+                        Text::new(format!("panel {number}")).boxed(),
+                        TextButton::new(format!("press {number}")).boxed(),
+                        SizedBox::new().height(20.0).box_child(Text::new("below")).boxed(),
+                    ])
+                })
+                .fixed_height(70.0),
+            );
         }
         embeds
     })
@@ -68,7 +81,10 @@ fn editor(scale: f64, always_collect: bool) -> Editor<impl Widget + 'static> {
     let controller = TextEditingController::with_text(&text());
     let mut app = AimerApp::start_headless_with(
         SizedBox::new().width(400.0).height(360.0).box_child(
-            TextArea::new().controller(controller.clone()).expand(true).embedder(panels()),
+            TextArea::new()
+                .controller(controller.clone())
+                .expand(true)
+                .embedder(panels()),
         ),
         HeadlessOptions {
             size: PhysicalSize::new((SIZE.0 as f64 * scale) as u32, (SIZE.1 as f64 * scale) as u32),
@@ -125,14 +141,11 @@ impl<W: Widget + 'static> Editor<W> {
         self.clock.advance(FRAME);
         self.app.render_frame();
     }
-
 }
 
 #[test]
 fn a_field_that_scrolls_its_embeds_and_caret_does_not_synchronize_the_render_tree() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut editor = editor(2.0, false);
     editor.click();
     for _ in 0..20 {
@@ -195,12 +208,20 @@ impl Shown {
             .filter_map(|operation| match operation {
                 RenderOp::Draw(item) => Some((
                     item.element,
-                    [item.bounds, Rect::new(item.origin.0, item.origin.1, 0.0, 0.0), item.clip.unwrap_or(nowhere)],
+                    [
+                        item.bounds,
+                        Rect::new(item.origin.0, item.origin.1, 0.0, 0.0),
+                        item.clip.unwrap_or(nowhere),
+                    ],
                 )),
                 _ => None,
             })
             .collect();
-        Self { at, nodes, hit_areas: app.interaction_rects() }
+        Self {
+            at,
+            nodes,
+            hit_areas: app.interaction_rects(),
+        }
     }
 }
 
@@ -236,7 +257,9 @@ fn run(seed: u64, steps: u32, always_collect: bool) -> (Vec<Shown>, (u64, u64)) 
                 let at = random.below(editor.controller.value().text().len() as u64) as usize;
                 editor.controller.select_bytes(at, at);
             }
-            5 => editor.app.send_window_event(WindowEvent::Ime(Ime::Commit("x\n".into()))),
+            5 => editor
+                .app
+                .send_window_event(WindowEvent::Ime(Ime::Commit("x\n".into()))),
             6 => {
                 let width = SIZE.0 - random.below(120) as u32;
                 editor.app.send_window_event(WindowEvent::Resized(PhysicalSize::new(
@@ -259,12 +282,13 @@ fn run(seed: u64, steps: u32, always_collect: bool) -> (Vec<Shown>, (u64, u64)) 
 }
 
 fn simulate(seed: u64, steps: u32) {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (shown, counts) = run(seed, steps, false);
     let (reference, collected) = run(seed, steps, true);
-    assert!(collected.0 > counts.0, "seed {seed}: premise: the reference collects the whole tree more often");
+    assert!(
+        collected.0 > counts.0,
+        "seed {seed}: premise: the reference collects the whole tree more often"
+    );
     assert_eq!(shown.len(), reference.len(), "seed {seed}: the same frames");
     for (shown, reference) in shown.iter().zip(&reference) {
         let in_both = |nodes: &[(RenderNodeId, [Rect; 3])], others: &[(RenderNodeId, [Rect; 3])]| {
@@ -272,7 +296,11 @@ fn simulate(seed: u64, steps: u32) {
                 .iter()
                 .filter(|(node, boxes)| {
                     let shared = others.iter().any(|(other, _)| other == node);
-                    assert!(shared || is_sliver(boxes), "{}: only one of the two draws {node:?} at {boxes:?}", shown.at);
+                    assert!(
+                        shared || is_sliver(boxes),
+                        "{}: only one of the two draws {node:?} at {boxes:?}",
+                        shown.at
+                    );
                     shared
                 })
                 .copied()
@@ -283,11 +311,19 @@ fn simulate(seed: u64, steps: u32) {
         for ((node, is), (expected, should)) in drawn.iter().zip(&expected) {
             assert_eq!(node, expected, "{}: the order", shown.at);
             let same = is.iter().zip(should).all(|(is, should)| {
-                same_box([is.x, is.y, is.width, is.height], [should.x, should.y, should.width, should.height])
+                same_box(
+                    [is.x, is.y, is.width, is.height],
+                    [should.x, should.y, should.width, should.height],
+                )
             });
             assert!(same, "{}: {node:?} is at {is:?} and should be at {should:?}", shown.at);
         }
-        assert_eq!(shown.hit_areas.len(), reference.hit_areas.len(), "{}: the number of elements", shown.at);
+        assert_eq!(
+            shown.hit_areas.len(),
+            reference.hit_areas.len(),
+            "{}: the number of elements",
+            shown.at
+        );
         for (is, should) in shown.hit_areas.iter().zip(&reference.hit_areas) {
             // A text that was built this frame learns its hit area when it is next updated or
             // collected, whichever is first, so one of the two may not have it yet.
@@ -298,8 +334,14 @@ fn simulate(seed: u64, steps: u32) {
             assert!(same, "{}: takes a press at {is:?} and should at {should:?}", shown.at);
         }
     }
-    let moved = reference.windows(2).filter(|pair| pair[0].nodes != pair[1].nodes).count();
-    assert!(moved > steps as usize / 4, "seed {seed}: premise: the text scrolls, {moved} frames did");
+    let moved = reference
+        .windows(2)
+        .filter(|pair| pair[0].nodes != pair[1].nodes)
+        .count();
+    assert!(
+        moved > steps as usize / 4,
+        "seed {seed}: premise: the text scrolls, {moved} frames did"
+    );
 }
 
 #[test]
@@ -313,7 +355,12 @@ fn a_scrolled_field_is_where_a_whole_synchronization_puts_it() {
 #[test]
 #[ignore = "a longer sweep"]
 fn a_scrolled_field_is_where_a_whole_synchronization_puts_it_sweep() {
-    let read = |name: &str, or: u64| std::env::var(name).ok().and_then(|value| value.parse().ok()).unwrap_or(or);
+    let read = |name: &str, or: u64| {
+        std::env::var(name)
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(or)
+    };
     let first = read("SEED", 100);
     for seed in first..first + 20 {
         simulate(seed, read("STEPS", 60) as u32);

@@ -50,7 +50,6 @@ impl InstanceBufferPolicy {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;

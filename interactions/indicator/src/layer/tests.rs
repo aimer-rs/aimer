@@ -20,11 +20,7 @@ impl IndicatorStyle for Fixed {
     }
 }
 
-fn layer(
-    controller: &IndicatorController,
-    style: impl IndicatorStyle,
-    layer: IndicatorLayer,
-) -> AnyElement {
+fn layer(controller: &IndicatorController, style: impl IndicatorStyle, layer: IndicatorLayer) -> AnyElement {
     IndicatorLayerWidget {
         controller: controller.clone(),
         track: tracks::row(3, SLOT, SLOT).gap(90.0).into_any(),
@@ -81,7 +77,10 @@ fn a_lifted_lens_grows_about_its_own_center() {
     let item = retained.drawn_child().expect("the lens is visible when lifted");
     assert_eq!(item.opacity, 1.0);
     // The center of the slot does not move...
-    assert_close(item.transform.transform_point(SLOT / 2.0, SLOT / 2.0), (100.0 + SLOT / 2.0, SLOT / 2.0));
+    assert_close(
+        item.transform.transform_point(SLOT / 2.0, SLOT / 2.0),
+        (100.0 + SLOT / 2.0, SLOT / 2.0),
+    );
     // ...while the corners move outward by the extra size.
     let grown = SLOT * 0.18 / 2.0;
     assert_close(item.transform.transform_point(0.0, 0.0), (100.0 - grown, -grown));
@@ -134,9 +133,18 @@ fn a_non_finite_presentation_hides_the_layer_instead_of_breaking_the_frame() {
     let context = context();
     let controller = IndicatorController::new(0.0);
     for presentation in [
-        LayerPresentation { scale: f32::NAN, opacity: 1.0 },
-        LayerPresentation { scale: 0.0, opacity: 1.0 },
-        LayerPresentation { scale: 1.0, opacity: f32::NAN },
+        LayerPresentation {
+            scale: f32::NAN,
+            opacity: 1.0,
+        },
+        LayerPresentation {
+            scale: 0.0,
+            opacity: 1.0,
+        },
+        LayerPresentation {
+            scale: 1.0,
+            opacity: f32::NAN,
+        },
     ] {
         let element = layer(&controller, Fixed(presentation), IndicatorLayer::Rest);
         let retained = Retained::new();
@@ -185,7 +193,10 @@ impl EventElement for ShadowedElement {}
 
 impl LayoutElement for ShadowedElement {
     fn computed_size(&self, _context: &BuildContext) -> ResolvedSize {
-        ResolvedSize { width: SLOT, height: SLOT }
+        ResolvedSize {
+            width: SLOT,
+            height: SLOT,
+        }
     }
 }
 
@@ -263,7 +274,10 @@ fn a_hidden_indicator_draws_neither_layer() {
         let element = layer(&controller, indicator_styles::LIQUID_GLASS, layer_kind);
         let retained = Retained::new();
         assert!(retained.sync(element.as_ref(), &context));
-        assert!(retained.drawn_child().is_none(), "{layer_kind:?} was drawn while hidden");
+        assert!(
+            retained.drawn_child().is_none(),
+            "{layer_kind:?} was drawn while hidden"
+        );
     }
 }
 
@@ -308,7 +322,10 @@ impl EventElement for ProbeElement {}
 
 impl LayoutElement for ProbeElement {
     fn computed_size(&self, _context: &BuildContext) -> ResolvedSize {
-        ResolvedSize { width: SLOT, height: SLOT }
+        ResolvedSize {
+            width: SLOT,
+            height: SLOT,
+        }
     }
 }
 

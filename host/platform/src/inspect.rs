@@ -164,7 +164,10 @@ pub fn request() -> Receiver<Reply> {
 pub fn request_and_wake() -> Receiver<Reply> {
     let reply = request();
     match crate::EVENT_PROXY.get() {
-        Some(proxy) if proxy.send_event(crate::AimerNativePlatformEvent::InspectRequested).is_ok() => {}
+        Some(proxy)
+            if proxy
+                .send_event(crate::AimerNativePlatformEvent::InspectRequested)
+                .is_ok() => {}
         _ => {
             if let Some(pending) = take_pending() {
                 pending.fail(Error::NoWindow);
@@ -205,7 +208,9 @@ pub fn take_pending() -> Option<Pending> {
         return None;
     }
     PENDING.store(false, Ordering::Release);
-    Some(Pending { senders: std::mem::take(&mut *waiting) })
+    Some(Pending {
+        senders: std::mem::take(&mut *waiting),
+    })
 }
 
 impl Pending {

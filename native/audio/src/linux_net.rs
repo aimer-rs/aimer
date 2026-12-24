@@ -200,8 +200,7 @@ impl Seek for DownloadReader {
             SeekFrom::End(delta) => end.checked_add_signed(delta),
         };
         // A target past what has arrived is fine: reading it waits.
-        self.position = target
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "seek before the start"))?;
+        self.position = target.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "seek before the start"))?;
         Ok(self.position)
     }
 }

@@ -36,12 +36,7 @@ pub(crate) fn repeats(document: &Document, quote: &str) -> bool {
 /// Marks, on `color`, the words of each paragraph that `quote` repeats. A
 /// paragraph is marked only if it shares enough words with the quote. `tag`
 /// goes on the first of them.
-pub(crate) fn highlight(
-    document: &mut Document,
-    quote: &str,
-    emphasis: &Emphasis,
-    mut tag: Option<Key>,
-) {
+pub(crate) fn highlight(document: &mut Document, quote: &str, emphasis: &Emphasis, mut tag: Option<Key>) {
     for_each_paragraph_mut(&mut document.blocks, &mut |inlines| {
         let mut plain = String::new();
         plain_text(inlines, &mut plain);
@@ -236,7 +231,10 @@ fn split_leaf(
     if inside_from > 0 {
         parts.push(wrap_leaf(text[..inside_from].to_owned().into()));
     }
-    parts.push(wrap(vec![wrap_leaf(text[inside_from..inside_to].to_owned().into())], mark));
+    parts.push(wrap(
+        vec![wrap_leaf(text[inside_from..inside_to].to_owned().into())],
+        mark,
+    ));
     if inside_to < text.len() {
         parts.push(wrap_leaf(text[inside_to..].to_owned().into()));
     }
@@ -307,7 +305,13 @@ mod tests {
     #[test]
     fn a_quote_that_shares_only_a_small_part_of_the_paragraph_is_not_marked() {
         let paragraph = "one two three four five six seven eight nine ten eleven twelve thirteen";
-        assert!(best_run(paragraph, "one two three and many other words that are not there at all").is_none());
+        assert!(
+            best_run(
+                paragraph,
+                "one two three and many other words that are not there at all"
+            )
+            .is_none()
+        );
     }
 
     #[test]
@@ -316,7 +320,12 @@ mod tests {
         let mut document = Document::parse(markdown).unwrap();
         let before = paragraph_text(&document);
         let pulse = AnimationController::new(Emphasis::DURATION, aimer_animation::curves::LINEAR);
-        highlight(&mut document, "that depends on usize and more words", &Emphasis::new(Color::Hex(0xFF0000), pulse), None);
+        highlight(
+            &mut document,
+            "that depends on usize and more words",
+            &Emphasis::new(Color::Hex(0xFF0000), pulse),
+            None,
+        );
         assert_eq!(paragraph_text(&document), before);
         let mut marked = false;
         for_each_paragraph(&document.blocks, &mut |inlines| {
@@ -346,7 +355,8 @@ mod tests {
 
     #[test]
     fn repeats_finds_the_quote_in_a_paragraph_and_not_in_other_text() {
-        let document = Document::parse("Nothing like it here.\n\nIn fact, I'd rather have a native-word crate.").unwrap();
+        let document =
+            Document::parse("Nothing like it here.\n\nIn fact, I'd rather have a native-word crate.").unwrap();
         assert!(repeats(&document, "In fact, I'd rather have a native-word crate"));
         assert!(!repeats(&document, "Something entirely unrelated to this post"));
     }

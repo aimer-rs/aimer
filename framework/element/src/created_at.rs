@@ -1,7 +1,7 @@
 //! Where in the source a widget was created, for an inspector to show.
 
-use crate::inspect::InspectProperties;
 use crate::AnyElement;
+use crate::inspect::InspectProperties;
 
 /// The line of source a widget was created on.
 ///
@@ -125,7 +125,10 @@ mod tests {
     fn an_element_says_where_it_was_created_before_anything_else() {
         let (at, line) = (CreatedAt::here(), line!());
         let element = Leaf.boxed().created_at(at);
-        assert_eq!(said(&element), [pair("source", format_args!("{}:{line}", file!())), pair("own", 1)]);
+        assert_eq!(
+            said(&element),
+            [pair("source", format_args!("{}:{line}", file!())), pair("own", 1)]
+        );
     }
 
     #[test]

@@ -31,7 +31,9 @@ pub(super) struct VisualState(Visual);
 
 impl Widget for Visual {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        StatefulElement::new_with_name::<Self, VisualState>(self, ctx, "ButtonVisual", None).0.boxed()
+        StatefulElement::new_with_name::<Self, VisualState>(self, ctx, "ButtonVisual", None)
+            .0
+            .boxed()
     }
 }
 
@@ -39,7 +41,6 @@ impl State<Visual> for VisualState {
     fn create(widget: Visual) -> Self {
         VisualState(widget)
     }
-
 
     fn adopt_config_from(&mut self, new: Self) {
         new.0.updater.set(self.0.updater.get());
@@ -71,9 +72,7 @@ pub(super) enum Feedback {
 }
 
 impl Feedback {
-    pub(super) fn visual<W: Widget + 'static>(
-        state: &ButtonState<W>, builder: VisualBuilder,
-    ) -> (AnyWidget, Self) {
+    pub(super) fn visual<W: Widget + 'static>(state: &ButtonState<W>, builder: VisualBuilder) -> (AnyWidget, Self) {
         let updater = Rc::new(Cell::new(None));
         let child = Visual {
             builder,
@@ -81,7 +80,8 @@ impl Feedback {
             pressed: state.is_pressed.clone(),
             disabled: state.is_disabled,
             updater: updater.clone(),
-        }.boxed();
+        }
+        .boxed();
         let feedback = Self::Builder {
             hover: state.is_hover.clone(),
             pressed: state.is_pressed.clone(),

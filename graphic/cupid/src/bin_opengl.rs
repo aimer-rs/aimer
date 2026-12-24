@@ -36,11 +36,9 @@ impl OpenGlDemo {
     }
 
     fn draw(&mut self) {
-        let (Some(backend), Some(surface), Some(renderer)) = (
-            self.backend.as_ref(),
-            self.surface.as_mut(),
-            self.renderer.as_mut(),
-        ) else {
+        let (Some(backend), Some(surface), Some(renderer)) =
+            (self.backend.as_ref(), self.surface.as_mut(), self.renderer.as_mut())
+        else {
             return;
         };
         let is_srgb = surface.is_srgb();
@@ -55,14 +53,7 @@ impl OpenGlDemo {
         }
 
         record_demo_frame(&self.canvas, width as f32, height as f32);
-        renderer.render(
-            backend,
-            frame.view(),
-            width,
-            height,
-            is_srgb,
-            &self.canvas.draw_list(),
-        );
+        renderer.render(backend, frame.view(), width, height, is_srgb, &self.canvas.draw_list());
         frame.present().expect("present the OpenGL frame");
     }
 }
@@ -83,9 +74,8 @@ impl ApplicationHandler for OpenGlDemo {
                 .expect("create OpenGL demo window"),
         );
         let size = window.inner_size();
-        let (backend, surface) =
-            OpenGlBackend::new_windowed(window.clone(), (size.width, size.height))
-                .expect("create OpenGL backend and surface");
+        let (backend, surface) = OpenGlBackend::new_windowed(window.clone(), (size.width, size.height))
+            .expect("create OpenGL backend and surface");
         let renderer = RendererImpl::new(&backend, surface.format());
 
         self.renderer = Some(renderer);
@@ -99,12 +89,7 @@ impl ApplicationHandler for OpenGlDemo {
         }
     }
 
-    fn window_event(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-        _window_id: WindowId,
-        event: WindowEvent,
-    ) {
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _window_id: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {

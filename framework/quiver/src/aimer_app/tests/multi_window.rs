@@ -15,8 +15,8 @@
 use super::*;
 
 use aimer_venus::Venus;
-use aimer_widget::safe_area::{SafeAreaInsets, set_safe_area_insets_for};
 use aimer_widget::StateUpdater;
+use aimer_widget::safe_area::{SafeAreaInsets, set_safe_area_insets_for};
 
 /// What a probe records about its builds, shared with the test.
 struct Probe {
@@ -78,7 +78,6 @@ impl State<ProbeWidget> for ProbeState {
         }
     }
 
-
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
         *this.probe.updater.borrow_mut() = Some(this.updater());
         this.probe.builds.set(this.probe.builds.get() + 1);
@@ -89,9 +88,7 @@ impl State<ProbeWidget> for ProbeState {
         if this.probe.watches_safe_area {
             this.probe.insets_during_build.set(ctx.watch_safe_area_insets());
         }
-        SizedBox::new()
-            .width(Dimension::Px(40.0))
-            .height(Dimension::Px(40.0))
+        SizedBox::new().width(Dimension::Px(40.0)).height(Dimension::Px(40.0))
     }
 }
 
@@ -103,10 +100,7 @@ impl Widget for ProbeWidget {
     }
 }
 
-fn open(
-    probe: &Rc<Probe>,
-    size: PhysicalSize<u32>,
-) -> HeadlessAimerApp<impl Widget + 'static + use<>> {
+fn open(probe: &Rc<Probe>, size: PhysicalSize<u32>) -> HeadlessAimerApp<impl Widget + 'static + use<>> {
     let mut app = AimerApp::start_headless_with(
         ProbeWidget(probe.clone()),
         HeadlessOptions {
@@ -134,9 +128,7 @@ fn two_windows() -> (
 
 #[test]
 fn a_state_update_requests_a_frame_for_the_window_it_lives_in() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let ((probe_a, a), (_probe_b, _b)) = two_windows();
 
     probe_a.touch();
@@ -149,9 +141,7 @@ fn a_state_update_requests_a_frame_for_the_window_it_lives_in() {
 
 #[test]
 fn a_state_update_does_not_wake_another_window() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let ((probe_a, _a), (_probe_b, b)) = two_windows();
 
     probe_a.touch();
@@ -164,9 +154,7 @@ fn a_state_update_does_not_wake_another_window() {
 
 #[test]
 fn a_state_update_is_built_by_its_own_window_alone() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let ((probe_a, mut a), (probe_b, mut b)) = two_windows();
     let (builds_a, builds_b) = (probe_a.builds.get(), probe_b.builds.get());
 
@@ -188,9 +176,7 @@ fn a_state_update_is_built_by_its_own_window_alone() {
 
 #[test]
 fn a_frame_is_built_with_the_runtime_of_its_own_window() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let ((probe_a, mut a), (_probe_b, _b)) = two_windows();
 
     // The first build happened while A was the only window, so what it saw
@@ -214,9 +200,7 @@ fn a_frame_is_built_with_the_runtime_of_its_own_window() {
 
 #[test]
 fn resizing_one_window_leaves_the_widgets_of_another_alone() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let probe_a = Probe::new(true);
     let mut a = open(&probe_a, PhysicalSize::new(400, 300));
     let probe_b = Probe::new(true);
@@ -244,9 +228,7 @@ fn resizing_one_window_leaves_the_widgets_of_another_alone() {
 
 #[test]
 fn each_window_follows_the_safe_area_reported_for_it() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let probe_a = Probe::following_the_safe_area();
     let mut a = open(&probe_a, PhysicalSize::new(400, 300));
     let probe_b = Probe::following_the_safe_area();
@@ -295,9 +277,7 @@ impl Widget for NestedProbes {
                             .width(Dimension::Px(10.0))
                             .height(Dimension::Px(10.0))
                             .boxed(),
-                        Row::new()
-                            .children(vec![ProbeWidget(self.deep).boxed()])
-                            .boxed(),
+                        Row::new().children(vec![ProbeWidget(self.deep).boxed()]).boxed(),
                     ])
                     .boxed(),
             ])
@@ -305,13 +285,7 @@ impl Widget for NestedProbes {
     }
 }
 
-fn open_nested(
-    size: PhysicalSize<u32>,
-) -> (
-    Rc<Probe>,
-    Rc<Probe>,
-    HeadlessAimerApp<impl Widget + 'static + use<>>,
-) {
+fn open_nested(size: PhysicalSize<u32>) -> (Rc<Probe>, Rc<Probe>, HeadlessAimerApp<impl Widget + 'static + use<>>) {
     let (shallow, deep) = (Probe::new(false), Probe::new(false));
     let mut app = AimerApp::start_headless_with(
         NestedProbes {
@@ -333,9 +307,7 @@ fn builds(probes: &[&Rc<Probe>]) -> Vec<usize> {
 
 #[test]
 fn updates_pending_in_two_windows_are_each_applied_by_their_own_frames() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (a_shallow, a_deep, mut a) = open_nested(PhysicalSize::new(400, 300));
     let (b_shallow, b_deep, mut b) = open_nested(PhysicalSize::new(800, 600));
     let all = [&a_shallow, &a_deep, &b_shallow, &b_deep];
@@ -373,9 +345,7 @@ fn updates_pending_in_two_windows_are_each_applied_by_their_own_frames() {
 
 #[test]
 fn windows_drawing_in_turn_each_settle() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (a_shallow, a_deep, mut a) = open_nested(PhysicalSize::new(400, 300));
     let (b_shallow, b_deep, mut b) = open_nested(PhysicalSize::new(800, 600));
     let all = [&a_shallow, &a_deep, &b_shallow, &b_deep];

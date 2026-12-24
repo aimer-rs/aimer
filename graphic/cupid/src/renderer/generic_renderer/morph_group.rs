@@ -9,9 +9,7 @@
 //! [`MORPH_PIPELINE_NAME`]: crate::draw_cmd::MORPH_PIPELINE_NAME
 
 use super::{ActiveOpacityGroup, Renderer};
-use crate::backend::{
-    GpuBackend, LoadOp, Operations, RenderPassColorAttachment, RenderPassDescriptor, StoreOp,
-};
+use crate::backend::{GpuBackend, LoadOp, Operations, RenderPassColorAttachment, RenderPassDescriptor, StoreOp};
 use crate::damage_region::DamageRect;
 use crate::draw_cmd::{MorphGroup, MorphParams};
 use crate::pipeline::morph_pipeline::{MorphInstance, MorphPipeline};
@@ -79,14 +77,8 @@ pub(super) fn ends_host<B: GpuBackend>(open: usize, frames: &[MorphFrame<B>]) ->
 
 impl<B: GpuBackend> Renderer<B> {
     /// Keeps a finished source for its host.
-    pub(super) fn keep_morph_source(
-        frames: &mut [MorphFrame<B>],
-        role: MorphSource,
-        group: &ActiveOpacityGroup<B>,
-    ) {
-        let frame = frames
-            .last_mut()
-            .expect("a morph source sits inside its host");
+    pub(super) fn keep_morph_source(frames: &mut [MorphFrame<B>], role: MorphSource, group: &ActiveOpacityGroup<B>) {
+        let frame = frames.last_mut().expect("a morph source sits inside its host");
         let kept = Some(KeptSource {
             depth: group.depth,
             bounds: group.bounds,

@@ -174,9 +174,7 @@ where
     Fut: Future<Output = ()> + Send + 'static,
 {
     fn from(ac: AsyncTextFieldCallback<F>) -> Self {
-        Self(Some(Rc::new(TextFieldCb::Async(Box::new(move |s| {
-            Box::pin(ac.0(s))
-        })))))
+        Self(Some(Rc::new(TextFieldCb::Async(Box::new(move |s| Box::pin(ac.0(s)))))))
     }
 }
 
@@ -187,9 +185,7 @@ where
     Fut: Future<Output = ()> + 'static,
 {
     fn from(ac: AsyncTextFieldCallback<F>) -> Self {
-        Self(Some(Rc::new(TextFieldCb::Async(Box::new(move |s| {
-            Box::pin(ac.0(s))
-        })))))
+        Self(Some(Rc::new(TextFieldCb::Async(Box::new(move |s| Box::pin(ac.0(s)))))))
     }
 }
 
@@ -202,4 +198,3 @@ impl std::fmt::Debug for TextFieldCallback {
         }
     }
 }
-

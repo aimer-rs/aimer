@@ -30,7 +30,6 @@ use crate::cache::MarkdownCache;
 /// The least text, in bytes, worth reading in pieces: below this the whole parse is quick.
 pub(crate) const MIN_TEXT_BYTES: usize = 4096;
 
-
 /// The length, in bytes, from which a note is read a window at a time and not whole: see
 /// [`crate::live_cuts`] for what that gives up.
 pub(crate) const WINDOWED_BYTES: usize = 256 * 1024;
@@ -84,7 +83,13 @@ pub(crate) enum Step {
 
 impl Scan {
     /// The state before the first line.
-    pub(crate) const START: Self = Self { at: 0, last_cut: 0, fence: None, html: None, previous_blank: false };
+    pub(crate) const START: Self = Self {
+        at: 0,
+        last_cut: 0,
+        fence: None,
+        html: None,
+        previous_blank: false,
+    };
 
     /// Reads `line`, which starts at `self.at`, and moves to the start of the next.
     pub(crate) fn step(&mut self, line: &str) -> Step {
@@ -243,7 +248,11 @@ pub(crate) struct Piece {
 
 impl Piece {
     pub(crate) fn new(text: &str, root: Node) -> Rc<Self> {
-        Rc::new(Self { text: text.into(), root: Rc::new(root), painted: RefCell::new(Vec::new()) })
+        Rc::new(Self {
+            text: text.into(),
+            root: Rc::new(root),
+            painted: RefCell::new(Vec::new()),
+        })
     }
 
     /// The styled ranges of the piece in the look `look`, for the active part `active` of it (a pair
@@ -313,7 +322,11 @@ impl ShownPieces {
         parse: impl FnOnce(&str) -> Option<Node>,
     ) -> Option<Rc<Piece>> {
         let hash = cache.text_hash(text);
-        let held = self.now.get(&hash).or_else(|| self.before.get(&hash)).filter(|piece| *piece.text == *text);
+        let held = self
+            .now
+            .get(&hash)
+            .or_else(|| self.before.get(&hash))
+            .filter(|piece| *piece.text == *text);
         let held = held.map(Rc::clone);
         let piece = cache.piece(round, hash, text, |text| {
             held.or_else(|| {
@@ -333,7 +346,9 @@ mod tests {
 
     /// A document of `blocks` paragraphs, each long enough to be a piece of its own.
     fn paragraphs(blocks: usize) -> String {
-        (0..blocks).map(|index| format!("{}\n\n", format!("paragraph {index} ").repeat(60))).collect()
+        (0..blocks)
+            .map(|index| format!("{}\n\n", format!("paragraph {index} ").repeat(60)))
+            .collect()
     }
 
     fn cut_lines(text: &str) -> Vec<usize> {
@@ -358,7 +373,11 @@ mod tests {
 
     #[test]
     fn short_notes_and_notes_without_a_place_to_cut_are_read_whole() {
-        assert_eq!(segment_cuts("# title\n\nbody\n\nmore"), None, "too short to be worth it");
+        assert_eq!(
+            segment_cuts("# title\n\nbody\n\nmore"),
+            None,
+            "too short to be worth it"
+        );
         assert_eq!(segment_cuts(&"one long line without a break ".repeat(300)), None);
     }
 
@@ -379,12 +398,19 @@ mod tests {
 
     #[test]
     fn a_fenced_block_is_never_cut() {
-        let code = format!("```rust\n{}\n\n{}\n```\n\n", "let a = 1;".repeat(120), "let b = 2;".repeat(120));
+        let code = format!(
+            "```rust\n{}\n\n{}\n```\n\n",
+            "let a = 1;".repeat(120),
+            "let b = 2;".repeat(120)
+        );
         let text = format!("{}{code}{}", paragraphs(4), paragraphs(4));
         let start = text.find("```rust").unwrap();
         let end = start + code.len();
         for cut in segment_cuts(&text).unwrap() {
-            assert!(!(start < cut && cut < end), "a cut at {cut} is inside the fence {start}..{end}");
+            assert!(
+                !(start < cut && cut < end),
+                "a cut at {cut} is inside the fence {start}..{end}"
+            );
         }
         // Also a fence in a list item and in a quote, which a blank line inside does not end.
         for lead in ["- ", "> ", "1. "] {
@@ -393,20 +419,31 @@ mod tests {
             let start = text.find("```").unwrap();
             let end = text.rfind("```").unwrap();
             for cut in segment_cuts(&text).unwrap() {
-                assert!(!(start < cut && cut < end), "lead {lead:?}: a cut at {cut} is inside the fence");
+                assert!(
+                    !(start < cut && cut < end),
+                    "lead {lead:?}: a cut at {cut} is inside the fence"
+                );
             }
         }
     }
 
     #[test]
     fn an_html_block_that_a_closing_tag_ends_is_never_cut() {
-        for (open, close) in [("<!--", "-->"), ("<script>", "</script>"), ("<pre>", "</pre>"), ("<style>", "</style>")] {
+        for (open, close) in [
+            ("<!--", "-->"),
+            ("<script>", "</script>"),
+            ("<pre>", "</pre>"),
+            ("<style>", "</style>"),
+        ] {
             let block = format!("{open}\n{}\n\n{}\n{close}\n\n", "a".repeat(600), "b".repeat(600));
             let text = format!("{}{block}{}", paragraphs(3), paragraphs(3));
             let start = text.find(open).unwrap();
             let end = text.find(close).unwrap();
             for cut in segment_cuts(&text).unwrap() {
-                assert!(!(start < cut && cut < end), "{open}: a cut at {cut} is inside the block");
+                assert!(
+                    !(start < cut && cut < end),
+                    "{open}: a cut at {cut} is inside the block"
+                );
             }
         }
     }
@@ -414,22 +451,38 @@ mod tests {
     #[test]
     fn a_list_that_goes_on_across_blank_lines_is_one_piece() {
         // A loose list: its items are apart by blank lines, and its item is indented text.
-        let item = |index: usize| format!("- item {index} {}\n\n  continued {}\n\n", "word ".repeat(120), "more ".repeat(60));
+        let item = |index: usize| {
+            format!(
+                "- item {index} {}\n\n  continued {}\n\n",
+                "word ".repeat(120),
+                "more ".repeat(60)
+            )
+        };
         let numbered = |index: usize| format!("{index}. item {}\n\n", "word ".repeat(200));
         for (what, make) in [("bullets", &item as &dyn Fn(usize) -> String), ("numbers", &numbered)] {
             let list: String = (1..=8).map(make).collect();
             let text = format!("{}{list}{}", paragraphs(2), paragraphs(3));
-            let start = text.find(if what == "bullets" { "- item 1" } else { "1. item" }).unwrap();
+            let start = text
+                .find(if what == "bullets" { "- item 1" } else { "1. item" })
+                .unwrap();
             let end = start + list.len();
             for cut in segment_cuts(&text).unwrap() {
-                assert!(!(start < cut && cut < end), "{what}: a cut at {cut} is inside the list {start}..{end}");
+                assert!(
+                    !(start < cut && cut < end),
+                    "{what}: a cut at {cut} is inside the list {start}..{end}"
+                );
             }
         }
     }
 
     #[test]
     fn an_indented_line_after_a_blank_line_stays_with_what_it_follows() {
-        let text = format!("{}    indented code {}\n\n{}", paragraphs(3), "x".repeat(900), paragraphs(3));
+        let text = format!(
+            "{}    indented code {}\n\n{}",
+            paragraphs(3),
+            "x".repeat(900),
+            paragraphs(3)
+        );
         let at = text.find("    indented").unwrap();
         assert!(!segment_cuts(&text).unwrap().contains(&at));
         let _ = cut_lines(&text);

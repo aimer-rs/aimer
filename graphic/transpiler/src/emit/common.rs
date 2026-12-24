@@ -41,7 +41,11 @@ pub fn int_text(s: &str) -> String {
 /// Float literal that always has a `.` or an exponent.
 pub fn float_text(s: &str) -> String {
     let t = s.strip_suffix("f32").unwrap_or(s);
-    let mut out = if t.starts_with('.') { format!("0{t}") } else { t.to_string() };
+    let mut out = if t.starts_with('.') {
+        format!("0{t}")
+    } else {
+        t.to_string()
+    };
     if !out.contains(['.', 'e', 'E']) {
         out.push_str(".0");
     }
@@ -55,8 +59,13 @@ pub fn is_pure_fn(p: &Program, name: &str) -> bool {
         if !seen.insert(name.to_string()) {
             return true;
         }
-        let Some(Item { kind: ItemKind::Fn { body, .. }, .. }) =
-            p.items.iter().find(|i| matches!(&i.kind, ItemKind::Fn { name: n, .. } if n == name))
+        let Some(Item {
+            kind: ItemKind::Fn { body, .. },
+            ..
+        }) = p
+            .items
+            .iter()
+            .find(|i| matches!(&i.kind, ItemKind::Fn { name: n, .. } if n == name))
         else {
             return false;
         };
@@ -94,7 +103,11 @@ pub fn explicit_location(f: &Field) -> Result<Option<u32>> {
 pub fn assign_locations(p: &Program, g: &Globals) -> Result<HashMap<String, Vec<Option<u32>>>> {
     let mut out = HashMap::new();
     let mut order: Vec<String> = Vec::new();
-    if let Some(Item { kind: ItemKind::Fn { params, .. }, .. }) = p.entry(Stage::Vertex) {
+    if let Some(Item {
+        kind: ItemKind::Fn { params, .. },
+        ..
+    }) = p.entry(Stage::Vertex)
+    {
         for prm in params {
             if let Ok(Ty::Struct(s)) = g.resolve_type(&prm.ty) {
                 order.push(s);
@@ -111,8 +124,14 @@ pub fn assign_locations(p: &Program, g: &Globals) -> Result<HashMap<String, Vec<
     let mut next_input = 0u32;
     let mut used_input: HashSet<u32> = HashSet::new();
     for sname in order {
-        let it = p.items.iter().find(|i| matches!(&i.kind, ItemKind::Struct { name, .. } if *name == sname)).unwrap();
-        let ItemKind::Struct { fields, .. } = &it.kind else { unreachable!() };
+        let it = p
+            .items
+            .iter()
+            .find(|i| matches!(&i.kind, ItemKind::Struct { name, .. } if *name == sname))
+            .unwrap();
+        let ItemKind::Struct { fields, .. } = &it.kind else {
+            unreachable!()
+        };
         let is_input = it.attr("input").is_some();
         let is_varying = it.attr("varying").is_some();
         if is_input && is_varying {
@@ -154,7 +173,10 @@ pub fn assign_locations(p: &Program, g: &Globals) -> Result<HashMap<String, Vec<
             if let Some(l) = loc {
                 if is_input {
                     if !used_input.insert(l) {
-                        bail!("input location {l} is used twice (struct `{sname}`, field `{}`)", f.name);
+                        bail!(
+                            "input location {l} is used twice (struct `{sname}`, field `{}`)",
+                            f.name
+                        );
                     }
                 } else if !used_local.insert(l) {
                     bail!("location {l} is used twice in struct `{sname}` (field `{}`)", f.name);

@@ -110,8 +110,10 @@ fn an_ideograph_resolved_beside_kana_is_resolved_again_without_them() {
     let (beside_kana, alone) = ("한峠働あ", "한峠働");
     let resolve = |rasterizer: &mut GlyphRasterizer, text: &str| {
         rasterizer.begin_script_run(text, None);
-        let faces: Vec<_> =
-            text.chars().map(|codepoint| rasterizer.glyph_key_for_codepoint(codepoint, 16.0).font_id).collect();
+        let faces: Vec<_> = text
+            .chars()
+            .map(|codepoint| rasterizer.glyph_key_for_codepoint(codepoint, 16.0).font_id)
+            .collect();
         rasterizer.end_script_run();
         faces.get(1).copied()
     };
@@ -125,6 +127,13 @@ fn an_ideograph_resolved_beside_kana_is_resolved_again_without_them() {
     rasterizer.resolved_codepoint_cache.clear();
     let japanese = resolve(&mut rasterizer, beside_kana);
 
-    assert_ne!(japanese, expected, "the two runs are drawn by different faces, or this test shows nothing");
-    assert_eq!(resolve(&mut rasterizer, alone), expected, "the answer for the run with kana was reused");
+    assert_ne!(
+        japanese, expected,
+        "the two runs are drawn by different faces, or this test shows nothing"
+    );
+    assert_eq!(
+        resolve(&mut rasterizer, alone),
+        expected,
+        "the answer for the run with kana was reused"
+    );
 }

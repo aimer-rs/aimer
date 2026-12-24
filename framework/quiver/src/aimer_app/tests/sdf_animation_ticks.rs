@@ -41,7 +41,12 @@ impl State<Morph> for MorphState {
             curves::EASE_IN_OUT,
         );
         animation.controller().set_value(1.0);
-        MorphState { look: widget.look, animation, seen: widget.seen, handle: widget.handle }
+        MorphState {
+            look: widget.look,
+            animation,
+            seen: widget.seen,
+            handle: widget.handle,
+        }
     }
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
@@ -61,7 +66,9 @@ impl State<Morph> for MorphState {
 
 impl Widget for Morph {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        StatefulElement::new_with_name::<Self, MorphState>(self, ctx, "Morph", None).0.boxed()
+        StatefulElement::new_with_name::<Self, MorphState>(self, ctx, "Morph", None)
+            .0
+            .boxed()
     }
 }
 
@@ -69,8 +76,15 @@ fn start(look: Rc<Cell<f32>>) -> (HeadlessAimerApp<impl Widget + 'static>, Seen,
     let seen: Seen = Rc::default();
     let handle: Handle = Rc::default();
     let mut app = AimerApp::start_headless_with(
-        Morph { look, seen: seen.clone(), handle: handle.clone() },
-        HeadlessOptions { size: PhysicalSize::new(200, 200), scale_factor: 1.0 },
+        Morph {
+            look,
+            seen: seen.clone(),
+            handle: handle.clone(),
+        },
+        HeadlessOptions {
+            size: PhysicalSize::new(200, 200),
+            scale_factor: 1.0,
+        },
     );
     app.pump_frames(4);
     (app, seen, handle)
@@ -78,11 +92,7 @@ fn start(look: Rc<Cell<f32>>) -> (HeadlessAimerApp<impl Widget + 'static>, Seen,
 
 /// Replaces the animation the way the page's buttons do, then lets frames run
 /// with no input. Returns how many of `frames` were asked for by the tree.
-fn morph_and_wait(
-    app: &mut HeadlessAimerApp<impl Widget + 'static>,
-    handle: &Handle,
-    frames: usize,
-) -> usize {
+fn morph_and_wait(app: &mut HeadlessAimerApp<impl Widget + 'static>, handle: &Handle, frames: usize) -> usize {
     let state = handle.borrow().clone().expect("the morph has a state");
     state.set_state(|state| {
         state.animation = SdfAnimation::new(
@@ -142,7 +152,11 @@ fn a_look_changed_while_the_morph_rests_reaches_the_picture() {
 
     // What a slider does: write the shared value, then refresh the page.
     look.set(0.5);
-    handle.borrow().clone().expect("the morph has a state").set_state(|_| {});
+    handle
+        .borrow()
+        .clone()
+        .expect("the morph has a state")
+        .set_state(|_| {});
     for _ in 0..5 {
         std::thread::sleep(Duration::from_millis(16));
         app.pump_frames(1);

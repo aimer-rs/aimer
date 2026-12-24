@@ -1,7 +1,7 @@
-use aimer::text::Text;
-use aimer::style::*;
-use aimer::*;
 use aimer::quiver::AimerApp;
+use aimer::style::*;
+use aimer::text::Text;
+use aimer::*;
 
 /// The size the panel starts at, in logical pixels.
 const START_WIDTH: f32 = 360.0;

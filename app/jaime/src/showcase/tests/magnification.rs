@@ -1,11 +1,11 @@
 use super::*;
 
 use aimer::quiver::AimerApp;
-use aimer_cupid::draw_cmd::{DrawCommand, Rect};
-use aimer_cupid::material::{MagnificationStyle as Style, MaterialKind, MaterialRequest};
+use aimer::quiver::HeadlessOptions;
 use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer::{Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
-use aimer::quiver::HeadlessOptions;
+use aimer_cupid::draw_cmd::{DrawCommand, Rect};
+use aimer_cupid::material::{MagnificationStyle as Style, MaterialKind, MaterialRequest};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -154,12 +154,7 @@ fn collect_bounds(
         x: ctx.parent_pos().x + position.x,
         y: ctx.parent_pos().y + position.y,
     };
-    let rect = Rect::new(
-        origin.x,
-        origin.y,
-        size.width,
-        size.height,
-    );
+    let rect = Rect::new(origin.x, origin.y, size.width, size.height);
     if element.name() == "RawSlider" {
         let (start, end) = element
             .pos_start_end()

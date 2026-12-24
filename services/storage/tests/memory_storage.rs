@@ -3,9 +3,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll, Wake, Waker};
 
-use aimer_storage::{
-    MemoryStorage, QuotaKind, Storage, StorageError, StorageLimits, StorageMigration, migrate_bytes,
-};
+use aimer_storage::{MemoryStorage, QuotaKind, Storage, StorageError, StorageLimits, StorageMigration, migrate_bytes};
 
 fn block_on<F: Future>(future: F) -> F::Output {
     struct Parker(std::thread::Thread);
@@ -35,8 +33,7 @@ fn block_on<F: Future>(future: F) -> F::Output {
 fn namespaces_do_not_leak_values_into_each_other() {
     let storage = MemoryStorage::new();
 
-    block_on(storage.write("profile", "name", b"Ada"))
-        .expect("writing a valid value should succeed");
+    block_on(storage.write("profile", "name", b"Ada")).expect("writing a valid value should succeed");
 
     assert_eq!(
         block_on(storage.read("profile", "name")).expect("reading a valid value should succeed"),
@@ -75,10 +72,7 @@ fn values_can_be_removed_cleared_and_listed_with_metadata() {
 
     assert!(block_on(storage.remove("profile", "name")).expect("removing should succeed"));
     assert!(!block_on(storage.remove("profile", "name")).expect("removing should be idempotent"));
-    assert_eq!(
-        block_on(storage.clear("profile")).expect("clearing should succeed"),
-        1
-    );
+    assert_eq!(block_on(storage.clear("profile")).expect("clearing should succeed"), 1);
     assert!(
         block_on(storage.list("profile", 10))
             .expect("listing an empty namespace should succeed")
@@ -126,10 +120,7 @@ fn memory_storage_rejects_invalid_keys_and_preserves_quota_invariants() {
     );
     assert_eq!(
         block_on(storage.list("profile", 3)),
-        Err(StorageError::LimitExceeded {
-            requested: 3,
-            limit: 1,
-        })
+        Err(StorageError::LimitExceeded { requested: 3, limit: 1 })
     );
     assert!(
         block_on(storage.list("profile", 1))
@@ -137,9 +128,8 @@ fn memory_storage_rejects_invalid_keys_and_preserves_quota_invariants() {
             .is_truncated()
     );
 
-    let entry_limited = MemoryStorage::with_limits(
-        StorageLimits::new(4, 64, 2, 1).expect("entry test limits should be valid"),
-    );
+    let entry_limited =
+        MemoryStorage::with_limits(StorageLimits::new(4, 64, 2, 1).expect("entry test limits should be valid"));
     block_on(entry_limited.write("profile", "one", b"1")).expect("first entry should fit");
     block_on(entry_limited.write("profile", "two", b"1")).expect("second entry should fit");
     assert_eq!(

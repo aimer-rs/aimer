@@ -1,12 +1,12 @@
 //! Resize cost with rich text paragraphs.
 
-use std::hint::black_box;
 use aimer_time::Instant;
+use std::hint::black_box;
 
 use aimer::quiver::winit::{dpi::PhysicalSize, event::WindowEvent};
-use aimer::{AnyWidget, Widget};
 use aimer::quiver::{AimerApp, HeadlessOptions};
 use aimer::text::{RichText, TextSpan};
+use aimer::{AnyWidget, Widget};
 
 const FRAME_WIDTH: u32 = 800;
 const FRAME_HEIGHT: u32 = 700;
@@ -23,9 +23,7 @@ fn paragraph(index: usize) -> AnyWidget {
 }
 
 fn page() -> AnyWidget {
-    aimer::Column::new()
-        .children((0..PARAGRAPHS).map(paragraph))
-        .boxed()
+    aimer::Column::new().children((0..PARAGRAPHS).map(paragraph)).boxed()
 }
 
 fn main() {
@@ -46,11 +44,7 @@ fn main() {
 
     let mut times = Vec::with_capacity(MEASURED);
     for step in 0..MEASURED {
-        let width = if step % 2 == 0 {
-            FRAME_WIDTH - 1
-        } else {
-            FRAME_WIDTH
-        };
+        let width = if step % 2 == 0 { FRAME_WIDTH - 1 } else { FRAME_WIDTH };
         let start = Instant::now();
         black_box(&mut app);
         app.send_window_event(WindowEvent::Resized(PhysicalSize::new(width, FRAME_HEIGHT)));

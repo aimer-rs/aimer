@@ -31,10 +31,7 @@ mod tests {
 
     #[test]
     fn widget_adapters_keep_the_navigation_models_as_their_small_interface() {
-        let tab_bar = TabBarWidget::from_tabs(vec![
-            Tab::new("home", "Home"),
-            Tab::new("settings", "Settings"),
-        ]);
+        let tab_bar = TabBarWidget::from_tabs(vec![Tab::new("home", "Home"), Tab::new("settings", "Settings")]);
         assert_eq!(tab_bar.tabs().len(), 2);
 
         let menu = NavigationMenuWidget::from_items(
@@ -44,10 +41,7 @@ mod tests {
         assert_eq!(menu.surface(), NavigationSurface::Rail);
 
         let view = TabViewWidget::from_pages(vec![
-            (
-                Tab::new("home", "Home"),
-                aimer_widget::ErrorWidget::new("home").boxed(),
-            ),
+            (Tab::new("home", "Home"), aimer_widget::ErrorWidget::new("home").boxed()),
             (
                 Tab::new("settings", "Settings"),
                 aimer_widget::ErrorWidget::new("settings").boxed(),
@@ -68,10 +62,7 @@ mod tests {
             runtime.handle_key(NavigationKey::Right),
             NavigationAction::FocusChanged(1)
         );
-        assert_eq!(
-            runtime.handle_key(NavigationKey::Tab),
-            NavigationAction::TabbedAway
-        );
+        assert_eq!(runtime.handle_key(NavigationKey::Tab), NavigationAction::TabbedAway);
     }
 
     #[test]
@@ -95,10 +86,7 @@ mod tests {
             crate::widgets::event_navigation_key(&shift_tab),
             Some(NavigationKey::ShiftTab)
         );
-        assert_eq!(
-            crate::widgets::event_navigation_key(&space),
-            Some(NavigationKey::Space)
-        );
+        assert_eq!(crate::widgets::event_navigation_key(&space), Some(NavigationKey::Space));
         assert_eq!(
             crate::widgets::event_navigation_key(&ElementEvent::KeyInput {
                 key: NamedKey::Tab,
@@ -113,10 +101,7 @@ mod tests {
     fn tab_view_retains_each_page_while_selection_changes() {
         let mut view = TabView::new(vec![
             (Tab::new("home", "Home"), String::from("home state")),
-            (
-                Tab::new("settings", "Settings"),
-                String::from("settings state"),
-            ),
+            (Tab::new("settings", "Settings"), String::from("settings state")),
         ])
         .expect("valid tabs");
 
@@ -124,14 +109,9 @@ mod tests {
         assert!(view.select_key(&"settings"));
         assert_eq!(view.selected_page(), Some(&"settings state".to_string()));
 
-        view.page_mut(&"home")
-            .expect("home exists")
-            .push_str(" updated");
+        view.page_mut(&"home").expect("home exists").push_str(" updated");
         assert!(view.select_key(&"home"));
-        assert_eq!(
-            view.selected_page(),
-            Some(&"home state updated".to_string())
-        );
+        assert_eq!(view.selected_page(), Some(&"home state updated".to_string()));
     }
 
     #[test]
@@ -143,26 +123,11 @@ mod tests {
         ])
         .expect("valid tabs");
 
-        assert_eq!(
-            tabs.handle_key(NavigationKey::Right),
-            NavigationAction::FocusChanged(2)
-        );
-        assert_eq!(
-            tabs.handle_key(NavigationKey::Home),
-            NavigationAction::FocusChanged(0)
-        );
-        assert_eq!(
-            tabs.handle_key(NavigationKey::End),
-            NavigationAction::FocusChanged(2)
-        );
-        assert_eq!(
-            tabs.handle_key(NavigationKey::Tab),
-            NavigationAction::TabbedAway
-        );
-        assert_eq!(
-            tabs.handle_key(NavigationKey::ShiftTab),
-            NavigationAction::TabbedAway
-        );
+        assert_eq!(tabs.handle_key(NavigationKey::Right), NavigationAction::FocusChanged(2));
+        assert_eq!(tabs.handle_key(NavigationKey::Home), NavigationAction::FocusChanged(0));
+        assert_eq!(tabs.handle_key(NavigationKey::End), NavigationAction::FocusChanged(2));
+        assert_eq!(tabs.handle_key(NavigationKey::Tab), NavigationAction::TabbedAway);
+        assert_eq!(tabs.handle_key(NavigationKey::ShiftTab), NavigationAction::TabbedAway);
     }
 
     #[test]
@@ -173,10 +138,7 @@ mod tests {
         ])
         .expect("valid route tabs");
 
-        assert_eq!(
-            tabs.sync_from_route(&TestRoute::Settings),
-            RouteSync::Selected(1)
-        );
+        assert_eq!(tabs.sync_from_route(&TestRoute::Settings), RouteSync::Selected(1));
         assert_eq!(tabs.selected_index(), 1);
 
         let mut pushed = Vec::new();
@@ -186,10 +148,7 @@ mod tests {
         );
         assert_eq!(pushed, vec![TestRoute::Home]);
         assert_eq!(tabs.sync_from_route(&TestRoute::Home), RouteSync::Unchanged);
-        assert_eq!(
-            tabs.sync_from_route(&TestRoute::Missing),
-            RouteSync::NoMatch
-        );
+        assert_eq!(tabs.sync_from_route(&TestRoute::Missing), RouteSync::NoMatch);
     }
 
     #[test]
@@ -257,10 +216,7 @@ mod tests {
         ])
         .expect("valid route tabs");
 
-        assert_eq!(
-            tabs.sync_from_route(&TestRoute::Settings),
-            RouteSync::Disabled(1)
-        );
+        assert_eq!(tabs.sync_from_route(&TestRoute::Settings), RouteSync::Disabled(1));
         assert_eq!(tabs.selected_index(), 0);
     }
 
@@ -271,10 +227,7 @@ mod tests {
             vec![Tab::new("one", "One"), Tab::new("two", "Two")],
         )
         .expect("valid menu");
-        assert_eq!(
-            menu.selection().navigation_orientation(),
-            Orientation::Vertical
-        );
+        assert_eq!(menu.selection().navigation_orientation(), Orientation::Vertical);
 
         let mut stepper = Stepper::new(vec![
             Step::new("one", "One"),

@@ -8,21 +8,31 @@ use aimer_space::{Align, Alignment, Positioned, Stack};
 use aimer_style::LayoutSpacing;
 
 fn pill() -> impl Widget {
-    Container::new().width(260).height(80)
+    Container::new()
+        .width(260)
+        .height(80)
         .padding(LayoutSpacing::new().bottom(12))
         .child(SizedBox::new().width(260).height(68).color(Color::Rgb(255, 107, 82)))
 }
 
 fn pill_bounds<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Rect {
     let tree = app.app.render_tree();
-    tree.render_all().into_iter().find_map(|op| {
-        let RenderOp::Draw(item) = op else { return None };
-        let paint = tree.draw_list_snapshot(item.element).unwrap();
-        paint.commands.iter().any(|command| matches!(command,
+    tree.render_all()
+        .into_iter()
+        .find_map(|op| {
+            let RenderOp::Draw(item) = op else { return None };
+            let paint = tree.draw_list_snapshot(item.element).unwrap();
+            paint
+                .commands
+                .iter()
+                .any(|command| {
+                    matches!(command,
             V2DrawCommand::FillRect { color, .. }
-                if color.r == 255 && color.g == 107 && color.b == 82))
-            .then(|| tree.element_bounds(item.element).unwrap())
-    }).expect("the floating pill must paint")
+                if color.r == 255 && color.g == 107 && color.b == 82)
+                })
+                .then(|| tree.element_bounds(item.element).unwrap())
+        })
+        .expect("the floating pill must paint")
 }
 
 #[test]
@@ -30,8 +40,10 @@ fn top_level_stack_positions_full_padded_box() {
     for scale in [1.0, 2.0] {
         let mut app = AimerApp::start_headless_with(
             Stack::new().children([
-                SizedBox::new().width(Dimension::Percent(100.0))
-                    .height(Dimension::Percent(100.0)).boxed(),
+                SizedBox::new()
+                    .width(Dimension::Percent(100.0))
+                    .height(Dimension::Percent(100.0))
+                    .boxed(),
                 Positioned::new().left(20).bottom(20).child(pill()).boxed(),
             ]),
             HeadlessOptions {
@@ -50,8 +62,10 @@ fn top_level_stack_aligns_full_padded_box() {
     for scale in [1.0, 2.0] {
         let mut app = AimerApp::start_headless_with(
             Stack::new().children([
-                SizedBox::new().width(Dimension::Percent(100.0))
-                    .height(Dimension::Percent(100.0)).boxed(),
+                SizedBox::new()
+                    .width(Dimension::Percent(100.0))
+                    .height(Dimension::Percent(100.0))
+                    .boxed(),
                 Align::new().alignment(Alignment::BotCenter).child(pill()).boxed(),
             ]),
             HeadlessOptions {
@@ -77,10 +91,14 @@ fn top_level_stack_aligns_unsized_wrapper_to_the_bottom_center() {
     for scale in [1.0, 2.0] {
         let mut app = AimerApp::start_headless_with(
             Stack::new().children([
-                SizedBox::new().width(Dimension::Percent(100.0))
-                    .height(Dimension::Percent(100.0)).boxed(),
-                Align::new().alignment(Alignment::BotCenter)
-                    .child(unsized_wrapper_pill()).boxed(),
+                SizedBox::new()
+                    .width(Dimension::Percent(100.0))
+                    .height(Dimension::Percent(100.0))
+                    .boxed(),
+                Align::new()
+                    .alignment(Alignment::BotCenter)
+                    .child(unsized_wrapper_pill())
+                    .boxed(),
             ]),
             HeadlessOptions {
                 size: PhysicalSize::new((400.0 * scale) as u32, (800.0 * scale) as u32),
@@ -97,10 +115,15 @@ fn top_level_stack_positions_unsized_wrapper_from_the_bottom_left() {
     for scale in [1.0, 2.0] {
         let mut app = AimerApp::start_headless_with(
             Stack::new().children([
-                SizedBox::new().width(Dimension::Percent(100.0))
-                    .height(Dimension::Percent(100.0)).boxed(),
-                Positioned::new().left(20).bottom(20)
-                    .child(unsized_wrapper_pill()).boxed(),
+                SizedBox::new()
+                    .width(Dimension::Percent(100.0))
+                    .height(Dimension::Percent(100.0))
+                    .boxed(),
+                Positioned::new()
+                    .left(20)
+                    .bottom(20)
+                    .child(unsized_wrapper_pill())
+                    .boxed(),
             ]),
             HeadlessOptions {
                 size: PhysicalSize::new((400.0 * scale) as u32, (800.0 * scale) as u32),
@@ -118,14 +141,13 @@ fn floating_bar() -> impl Widget {
     aimer_widget::NamedWidget::new(unsized_wrapper_pill().boxed(), "FloatingBar")
 }
 
-fn start_over_a_full_stack<W: Widget + 'static>(
-    placed: W,
-    scale: f64,
-) -> HeadlessAimerApp<impl Widget> {
+fn start_over_a_full_stack<W: Widget + 'static>(placed: W, scale: f64) -> HeadlessAimerApp<impl Widget> {
     let mut app = AimerApp::start_headless_with(
         Stack::new().children([
-            SizedBox::new().width(Dimension::Percent(100.0))
-                .height(Dimension::Percent(100.0)).boxed(),
+            SizedBox::new()
+                .width(Dimension::Percent(100.0))
+                .height(Dimension::Percent(100.0))
+                .boxed(),
             placed.boxed(),
         ]),
         HeadlessOptions {
@@ -151,10 +173,7 @@ fn a_stateless_bar_with_an_unsized_wrapper_floats_at_the_bottom_center() {
 #[test]
 fn a_stateless_bar_with_an_unsized_wrapper_is_positioned_from_its_edges() {
     for scale in [1.0, 2.0] {
-        let app = start_over_a_full_stack(
-            Positioned::new().right(10).top(30).child(floating_bar()),
-            scale,
-        );
+        let app = start_over_a_full_stack(Positioned::new().right(10).top(30).child(floating_bar()), scale);
         // 400 - 10 - 260 from the left, 30 from the top.
         assert_eq!(pill_bounds(&app), Rect::new(130.0, 30.0, 260.0, 68.0));
     }
@@ -183,8 +202,16 @@ fn a_row_under_align_still_fills_instead_of_shrinking_to_its_widest_child() {
             Align::new().alignment(Alignment::BotCenter).child(
                 Container::new().child(
                     aimer_flex::Row::new().children([
-                        SizedBox::new().width(50).height(30).color(Color::Rgb(10, 20, 30)).boxed(),
-                        SizedBox::new().width(50).height(30).color(Color::Rgb(255, 107, 82)).boxed(),
+                        SizedBox::new()
+                            .width(50)
+                            .height(30)
+                            .color(Color::Rgb(10, 20, 30))
+                            .boxed(),
+                        SizedBox::new()
+                            .width(50)
+                            .height(30)
+                            .color(Color::Rgb(255, 107, 82))
+                            .boxed(),
                     ]),
                 ),
             ),

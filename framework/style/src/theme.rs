@@ -389,9 +389,7 @@ mod tests {
             let _ = ThemeData::of(&context);
         }))
         .expect_err("a theme lookup without a provider should panic");
-        let site = watch
-            .take_site()
-            .expect("the panic site should be recorded");
+        let site = watch.take_site().expect("the panic site should be recorded");
         let message = payload
             .downcast_ref::<String>()
             .expect("the diagnostic should be an owned message");

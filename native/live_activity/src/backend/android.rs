@@ -260,14 +260,23 @@ impl Android {
         }
 
         let built = env
-            .call_method(&builder, jni_str!("build"), jni_sig!("()Landroid/app/Notification;"), &[])?
+            .call_method(
+                &builder,
+                jni_str!("build"),
+                jni_sig!("()Landroid/app/Notification;"),
+                &[],
+            )?
             .l()?;
         let tag = env.new_string(TAG)?;
         env.call_method(
             &self.manager,
             jni_str!("notify"),
             jni_sig!("(Ljava/lang/String;ILandroid/app/Notification;)V"),
-            &[JValue::Object(&tag), JValue::Int(stable_id(activity.id)), JValue::Object(&built)],
+            &[
+                JValue::Object(&tag),
+                JValue::Int(stable_id(activity.id)),
+                JValue::Object(&built),
+            ],
         )?;
         Ok(())
     }
@@ -275,12 +284,7 @@ impl Android {
     /// A chronometer that counts down to `end_ms`. The system draws it, in the
     /// notification and in the status bar chip of a promoted one, and keeps it
     /// moving while the application is not running.
-    fn apply_chronometer(
-        &self,
-        env: &mut jni::Env,
-        builder: &JObject,
-        end_ms: u64,
-    ) -> Result<(), jni::errors::Error> {
+    fn apply_chronometer(&self, env: &mut jni::Env, builder: &JObject, end_ms: u64) -> Result<(), jni::errors::Error> {
         env.call_method(
             builder,
             jni_str!("setWhen"),
@@ -336,11 +340,7 @@ impl Android {
             return Ok(());
         }
 
-        let style = env.new_object(
-            jni_str!("android/app/Notification$ProgressStyle"),
-            jni_sig!("()V"),
-            &[],
-        )?;
+        let style = env.new_object(jni_str!("android/app/Notification$ProgressStyle"), jni_sig!("()V"), &[])?;
         match activity.progress.percent() {
             None => {
                 env.call_method(
@@ -433,7 +433,11 @@ impl Android {
             builder,
             jni_str!("setProgress"),
             jni_sig!("(IIZ)Landroid/app/Notification$Builder;"),
-            &[JValue::Int(PROGRESS_MAX), JValue::Int(percent), JValue::Bool(indeterminate)],
+            &[
+                JValue::Int(PROGRESS_MAX),
+                JValue::Int(percent),
+                JValue::Bool(indeterminate),
+            ],
         )?;
         Ok(())
     }
@@ -489,10 +493,7 @@ impl Android {
 
     /// A `PendingIntent` that opens the launcher activity of this package, or
     /// `None` when the package has none.
-    fn launch_intent<'local>(
-        &self,
-        env: &mut jni::Env<'local>,
-    ) -> Result<Option<JObject<'local>>, jni::errors::Error> {
+    fn launch_intent<'local>(&self, env: &mut jni::Env<'local>) -> Result<Option<JObject<'local>>, jni::errors::Error> {
         let package_manager = env
             .call_method(
                 &self.context,
@@ -502,7 +503,12 @@ impl Android {
             )?
             .l()?;
         let package = env
-            .call_method(&self.context, jni_str!("getPackageName"), jni_sig!("()Ljava/lang/String;"), &[])?
+            .call_method(
+                &self.context,
+                jni_str!("getPackageName"),
+                jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?
             .l()?;
         let intent = env
             .call_method(

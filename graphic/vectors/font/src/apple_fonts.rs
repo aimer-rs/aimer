@@ -45,8 +45,8 @@ use objc2_core_foundation::{
 };
 use objc2_core_graphics::CGFont;
 use objc2_core_text::{
-    CTFont, CTFontDescriptor, CTFontUIFontType, kCTFontCharacterSetAttribute,
-    kCTFontTraitsAttribute, kCTFontURLAttribute, kCTFontWeightTrait,
+    CTFont, CTFontDescriptor, CTFontUIFontType, kCTFontCharacterSetAttribute, kCTFontTraitsAttribute,
+    kCTFontURLAttribute, kCTFontWeightTrait,
 };
 
 use crate::font::TextLanguage;
@@ -152,8 +152,7 @@ fn font_at_weight(font: CFRetained<CTFont>, weight: u16) -> CFRetained<CTFont> {
     let traits = CFDictionary::from_slices(&[unsafe { kCTFontWeightTrait }], &[&*value]);
     // SAFETY: `kCTFontTraitsAttribute` is a Core Text constant string, and the
     // attribute it names takes the traits dictionary paired with it here.
-    let attributes =
-        CFDictionary::from_slices(&[unsafe { kCTFontTraitsAttribute }], &[traits.as_opaque()]);
+    let attributes = CFDictionary::from_slices(&[unsafe { kCTFontTraitsAttribute }], &[traits.as_opaque()]);
     // SAFETY: the dictionary holds documented attribute keys paired with the
     // value types those keys expect.
     let descriptor = unsafe { CTFontDescriptor::with_attributes(attributes.as_opaque()) };
@@ -230,15 +229,7 @@ pub(crate) fn fallback_font_path_for_probes(probes: &[char], weight: u16) -> Opt
     let base_font = unsafe { CTFont::with_name(&base_name, LOOKUP_FONT_SIZE, std::ptr::null()) };
     let base_font = font_at_weight(base_font, weight);
     // SAFETY: the range spans exactly the UTF-16 content of `sample`.
-    let fallback = unsafe {
-        base_font.for_string(
-            &sample,
-            CFRange {
-                location: 0,
-                length,
-            },
-        )
-    };
+    let fallback = unsafe { base_font.for_string(&sample, CFRange { location: 0, length }) };
 
     font_file_path(&fallback)
 }
@@ -289,9 +280,7 @@ pub(crate) fn font_paths_for_codepoint(codepoint: char, weight: u16) -> Vec<Path
 fn matching_font_paths_for_codepoint(codepoint: char) -> Vec<PathBuf> {
     let sample = CFString::from_str(&codepoint.to_string());
     // SAFETY: both arguments are valid; `None` requests the default allocator.
-    let Some(character_set) =
-        (unsafe { CFCharacterSet::with_characters_in_string(None, Some(&sample)) })
-    else {
+    let Some(character_set) = (unsafe { CFCharacterSet::with_characters_in_string(None, Some(&sample)) }) else {
         return Vec::new();
     };
 
@@ -331,10 +320,7 @@ pub(crate) enum SystemFaceSource {
     /// A face backed by an on-disk font file.
     File(PathBuf),
     /// A face reassembled from the tables Core Graphics exposes for it.
-    Data {
-        postscript_name: String,
-        bytes: Vec<u8>,
-    },
+    Data { postscript_name: String, bytes: Vec<u8> },
 }
 
 /// Returns the faces each UI language's cascade uses to draw `required`.
@@ -382,13 +368,9 @@ pub(crate) fn language_fallback_sources(
         let language = CFString::from_str(&language);
         // SAFETY: the constant designates the system UI font and the language
         // is a valid BCP-47 tag string.
-        let Some(base) = (unsafe {
-            CTFont::new_ui_font_for_language(
-                CTFontUIFontType::System,
-                LOOKUP_FONT_SIZE,
-                Some(&language),
-            )
-        }) else {
+        let Some(base) =
+            (unsafe { CTFont::new_ui_font_for_language(CTFontUIFontType::System, LOOKUP_FONT_SIZE, Some(&language)) })
+        else {
             continue;
         };
         let base = font_at_weight(base, weight);
@@ -401,16 +383,8 @@ pub(crate) fn language_fallback_sources(
             // contribute two units each.
             let length = sample.encode_utf16().count() as isize;
             // SAFETY: the range spans exactly the UTF-16 content of `string`.
-            let resolved = unsafe {
-                base.for_string_with_language(
-                    &string,
-                    CFRange {
-                        location: 0,
-                        length,
-                    },
-                    Some(&language),
-                )
-            };
+            let resolved =
+                unsafe { base.for_string_with_language(&string, CFRange { location: 0, length }, Some(&language)) };
             push_source(&mut sources, &resolved);
         }
     }
@@ -479,10 +453,7 @@ fn push_source(sources: &mut Vec<SystemFaceSource>, font: &CTFont) {
         return;
     }
     if let Some(bytes) = font_table_data(font) {
-        sources.push(SystemFaceSource::Data {
-            postscript_name,
-            bytes,
-        });
+        sources.push(SystemFaceSource::Data { postscript_name, bytes });
     }
 }
 
@@ -598,8 +569,8 @@ mod tests {
 
     #[test]
     fn font_paths_for_codepoint_lists_the_preferred_face_first() {
-        let preferred = fallback_font_path_for_probes(&['你'], REGULAR_WEIGHT)
-            .expect("the system always proposes a face");
+        let preferred =
+            fallback_font_path_for_probes(&['你'], REGULAR_WEIGHT).expect("the system always proposes a face");
         let paths = font_paths_for_codepoint('你', REGULAR_WEIGHT);
         assert_eq!(paths.first(), Some(&preferred));
     }
@@ -634,10 +605,7 @@ mod tests {
             .and_then(|name| name.to_str())
             .unwrap_or_default()
             .to_ascii_lowercase();
-        assert!(
-            name.contains("emoji"),
-            "expected an emoji face, got {first:?}"
-        );
+        assert!(name.contains("emoji"), "expected an emoji face, got {first:?}");
     }
 
     // The weight a style asks for is an OpenType `wght` value, while Core Text
@@ -685,9 +653,7 @@ mod tests {
                 .iter()
                 .map(|source| match source {
                     SystemFaceSource::File(path) => path.display().to_string(),
-                    SystemFaceSource::Data {
-                        postscript_name, ..
-                    } => postscript_name.clone(),
+                    SystemFaceSource::Data { postscript_name, .. } => postscript_name.clone(),
                 })
                 .collect()
         };
@@ -701,12 +667,8 @@ mod tests {
 
     #[test]
     fn system_font_path_resolves_an_existing_file() {
-        let path =
-            system_font_path("Helvetica").expect("Helvetica must resolve on Apple platforms");
-        assert!(
-            path.is_absolute(),
-            "expected an absolute path, got {path:?}"
-        );
+        let path = system_font_path("Helvetica").expect("Helvetica must resolve on Apple platforms");
+        assert!(path.is_absolute(), "expected an absolute path, got {path:?}");
         assert!(path.exists(), "resolved font file does not exist: {path:?}");
     }
 
@@ -719,12 +681,8 @@ mod tests {
     fn system_font_path_falls_back_for_an_unknown_family() {
         // Core Text substitutes a best match instead of failing, so an unknown
         // family still yields a usable file rather than a dangling path.
-        let path = system_font_path("aimer-does-not-exist-font-family")
-            .expect("Core Text substitutes a default face");
-        assert!(
-            path.exists(),
-            "substituted font file does not exist: {path:?}"
-        );
+        let path = system_font_path("aimer-does-not-exist-font-family").expect("Core Text substitutes a default face");
+        assert!(path.exists(), "substituted font file does not exist: {path:?}");
     }
 
     #[test]
@@ -759,8 +717,7 @@ mod tests {
     /// `required` — the acceptance rule the fallback resolver applies.
     fn any_face_decodes_all(data: &[u8], required: &[char]) -> bool {
         (0..64).any(|index| {
-            let Ok(face) = crate::aimer_font::SfntFace::from_bytes(data, index)
-            else {
+            let Ok(face) = crate::aimer_font::SfntFace::from_bytes(data, index) else {
                 return false;
             };
             required.iter().all(|codepoint| {
@@ -830,15 +787,13 @@ mod tests {
         // SAFETY: a null matrix requests the identity transform.
         let font = unsafe { CTFont::with_name(&name, LOOKUP_FONT_SIZE, std::ptr::null()) };
         let data = font_table_data(&font).expect("system fonts expose their tables");
-        let face = crate::aimer_font::SfntFace::from_bytes(&data, 0)
-            .expect("the reassembled sfnt must parse");
+        let face = crate::aimer_font::SfntFace::from_bytes(&data, 0).expect("the reassembled sfnt must parse");
         let glyph_id = face
             .glyph_index('A' as u32)
             .expect("helvetica cmap must parse")
             .expect("helvetica maps basic latin");
         assert!(
-            face.outline(glyph_id).ok().flatten().is_some()
-                || face.cff_outline(glyph_id).ok().flatten().is_some(),
+            face.outline(glyph_id).ok().flatten().is_some() || face.cff_outline(glyph_id).ok().flatten().is_some(),
             "the reassembled glyph data must decode"
         );
     }

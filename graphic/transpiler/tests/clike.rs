@@ -39,7 +39,10 @@ fn lacks(out: &str, needles: &[&str]) {
     }
 }
 
-fn compile_file(name: &str, f: fn(&str, &str, &dyn aimer_transpiler::resolve::ModuleLoader) -> aimer_transpiler::error::Result<String>) -> String {
+fn compile_file(
+    name: &str,
+    f: fn(&str, &str, &dyn aimer_transpiler::resolve::ModuleLoader) -> aimer_transpiler::error::Result<String>,
+) -> String {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../pipelines/effect/shaders-src");
     let src = std::fs::read_to_string(dir.join(format!("{name}.aimer"))).unwrap();
     f(&src, name, &FsLoader { root: dir.join("lib") }).unwrap_or_else(|e| panic!("{name}: {e}"))
@@ -105,8 +108,20 @@ fn svg_keeps_the_original_interface() {
             "float2 vertex_position [[attribute(0)]];",
         ],
     );
-    has(&m, &["float vertex_coverage [[attribute(7)]];", "float4 instance_viewport [[attribute(6)]];"]);
-    has(&m, &["vertex VertexOutput vs_main(vs_main_inputs inputs [[stage_in]])", "fragment float4 fs_main(VertexOutput input [[stage_in]])"]);
+    has(
+        &m,
+        &[
+            "float vertex_coverage [[attribute(7)]];",
+            "float4 instance_viewport [[attribute(6)]];",
+        ],
+    );
+    has(
+        &m,
+        &[
+            "vertex VertexOutput vs_main(vs_main_inputs inputs [[stage_in]])",
+            "fragment float4 fs_main(VertexOutput input [[stage_in]])",
+        ],
+    );
     let h = compile_file("svg", aimer_transpiler::compile_hlsl);
     has(
         &h,
@@ -205,7 +220,9 @@ fn texture_methods_per_target() {
         ],
     );
     // The helper only exists when `size()` is used.
-    let h2 = hlsl(&format!("{RESOURCES} #[fragment] fn fs_main(v: V) -> @frag_color {{ t.sample(s, v.uv) }}"));
+    let h2 = hlsl(&format!(
+        "{RESOURCES} #[fragment] fn fs_main(v: V) -> @frag_color {{ t.sample(s, v.uv) }}"
+    ));
     lacks(&h2, &["_aimer_texture_size"]);
 }
 
@@ -229,7 +246,10 @@ fn single_input_struct_is_the_stage_in_struct() {
     );
     lacks(&m, &["vs_main_inputs"]);
     let h = hlsl(src);
-    has(&h, &["float2 pos : TEXCOORD0;", "float4 color : TEXCOORD3;", "V vs_main(I i)"]);
+    has(
+        &h,
+        &["float2 pos : TEXCOORD0;", "float4 color : TEXCOORD3;", "V vs_main(I i)"],
+    );
 }
 
 #[test]
@@ -260,7 +280,14 @@ fn several_input_structs_are_merged_in_msl_only() {
     let a = m.split("struct A {").nth(1).unwrap().split("};").next().unwrap();
     assert!(!a.contains("attribute"), "{a}");
     let h = hlsl(src);
-    has(&h, &["float2 pos : TEXCOORD0;", "float2 offset : TEXCOORD1;", "V vs_main(A a, B b)"]);
+    has(
+        &h,
+        &[
+            "float2 pos : TEXCOORD0;",
+            "float2 offset : TEXCOORD1;",
+            "V vs_main(A a, B b)",
+        ],
+    );
 }
 
 #[test]
@@ -270,8 +297,17 @@ fn flat_varyings() {
         struct V { @position position: vec4, @flat kind: u32, @flat @location(4) other: i32 }
         #[vertex]
         fn vs_main() -> V { V { position: vec4(0.0), kind: 1u, other: 2 } }";
-    has(&msl(src), &["uint kind [[user(loc0), flat]];", "int other [[user(loc4), flat]];"]);
-    has(&hlsl(src), &["nointerpolation uint kind : TEXCOORD0;", "nointerpolation int other : TEXCOORD4;"]);
+    has(
+        &msl(src),
+        &["uint kind [[user(loc0), flat]];", "int other [[user(loc4), flat]];"],
+    );
+    has(
+        &hlsl(src),
+        &[
+            "nointerpolation uint kind : TEXCOORD0;",
+            "nointerpolation int other : TEXCOORD4;",
+        ],
+    );
 }
 
 #[test]
@@ -280,9 +316,39 @@ fn intrinsics_are_renamed_per_target() {
         sign(a) + round(a) + mix(a, b, 0.5) + fract(a) + inverseSqrt(a) + fma(a, b, a) + dpdx(a) + dpdy(b) + degrees(a) + radians(b) + dot(v, v)
     }";
     let m = msl(src);
-    has(&m, &["sign(a)", "rint(a)", "mix(a, b, 0.5)", "fract(a)", "rsqrt(a)", "fma(a, b, a)", "dfdx(a)", "dfdy(b)", "(a * 57.29578)", "(b * 0.017453292)", "dot(v, v)"]);
+    has(
+        &m,
+        &[
+            "sign(a)",
+            "rint(a)",
+            "mix(a, b, 0.5)",
+            "fract(a)",
+            "rsqrt(a)",
+            "fma(a, b, a)",
+            "dfdx(a)",
+            "dfdy(b)",
+            "(a * 57.29578)",
+            "(b * 0.017453292)",
+            "dot(v, v)",
+        ],
+    );
     let h = hlsl(src);
-    has(&h, &["((float)sign(a))", "round(a)", "lerp(a, b, 0.5)", "frac(a)", "rsqrt(a)", "mad(a, b, a)", "ddx(a)", "ddy(b)", "degrees(a)", "radians(b)", "dot(v, v)"]);
+    has(
+        &h,
+        &[
+            "((float)sign(a))",
+            "round(a)",
+            "lerp(a, b, 0.5)",
+            "frac(a)",
+            "rsqrt(a)",
+            "mad(a, b, a)",
+            "ddx(a)",
+            "ddy(b)",
+            "degrees(a)",
+            "radians(b)",
+            "dot(v, v)",
+        ],
+    );
 }
 
 #[test]
@@ -294,11 +360,19 @@ fn remainder_of_floats() {
 
 #[test]
 fn constructors_and_casts() {
-    let src = "fn f(a: f32, v: vec2, u: u32) -> vec4 { vec4(vec3(a), f32(u)) + vec4(v, v) + vec4(f32(vec2<i32>(v).x)) }";
+    let src =
+        "fn f(a: f32, v: vec2, u: u32) -> vec4 { vec4(vec3(a), f32(u)) + vec4(v, v) + vec4(f32(vec2<i32>(v).x)) }";
     let m = msl(src);
     has(&m, &["float4(float3(a), float(u))", "float4(v, v)", "float(int2(v).x)"]);
     let h = hlsl(src);
-    has(&h, &["float4(((float3)(a)), ((float)(u)))", "float4(v, v)", "((float)(((int2)(v)).x))"]);
+    has(
+        &h,
+        &[
+            "float4(((float3)(a)), ((float)(u)))",
+            "float4(v, v)",
+            "((float)(((int2)(v)).x))",
+        ],
+    );
 }
 
 #[test]
@@ -312,7 +386,16 @@ fn bitcast() {
 fn match_becomes_switch_unless_an_arm_breaks() {
     let plain = "fn f(k: u32) -> f32 { match k { 0u => 1.0, 1u | 2u => 2.0, _ => 3.0 } }";
     for out in [msl(plain), hlsl(plain)] {
-        has(&out, &["switch (k) {", "case 0u: {", "case 1u: case 2u: {", "default: {", "break;"]);
+        has(
+            &out,
+            &[
+                "switch (k) {",
+                "case 0u: {",
+                "case 1u: case 2u: {",
+                "default: {",
+                "break;",
+            ],
+        );
     }
     // A `break` inside a `switch` would leave the switch, so this one is an `if` chain.
     let with_break = "
@@ -338,7 +421,14 @@ fn match_becomes_switch_unless_an_arm_breaks() {
 fn match_with_ranges_is_an_if_chain() {
     let src = "fn f(k: i32) -> f32 { match k { 0..=3 => 1.0, 4 | 7 => 2.0, 8..10 => 4.0, _ => 3.0 } }";
     for out in [msl(src), hlsl(src)] {
-        has(&out, &["if (k >= 0 && k <= 3) {", "} else if (k == 4 || k == 7) {", "} else if (k >= 8 && k < 10) {"]);
+        has(
+            &out,
+            &[
+                "if (k >= 0 && k <= 3) {",
+                "} else if (k == 4 || k == 7) {",
+                "} else if (k >= 8 && k < 10) {",
+            ],
+        );
     }
 }
 
@@ -354,7 +444,17 @@ fn loops_and_values() {
             r
         }";
     for out in [msl(src), hlsl(src)] {
-        has(&out, &["for (uint i = 0u; i < n; i++) {", "while (j < n) {", "float r;", "while (true) {", "r = acc * 2.0;", "break;"]);
+        has(
+            &out,
+            &[
+                "for (uint i = 0u; i < n; i++) {",
+                "while (j < n) {",
+                "float r;",
+                "while (true) {",
+                "r = acc * 2.0;",
+                "break;",
+            ],
+        );
     }
 }
 
@@ -375,17 +475,25 @@ fn if_and_select() {
         x + y
     }";
     for out in [msl(src), hlsl(src)] {
-        has(&out, &["float x;", "if (c) {", "x = a * 2.0;", "float y = (c ? a : b);"]);
+        has(
+            &out,
+            &["float x;", "if (c) {", "x = a * 2.0;", "float y = (c ? a : b);"],
+        );
     }
     // `#[select]` evaluates both arms, like the WGSL `select` it stands for: a call is fine when the
     // function is pure, and an error when it could discard or take derivatives.
-    has(&msl("fn g(x: f32) -> f32 { x } fn f(c: bool, a: f32) -> f32 { #[select] if c { g(a) } else { a } }"), &["(c ? g(a) : a)"]);
+    has(
+        &msl("fn g(x: f32) -> f32 { x } fn f(c: bool, a: f32) -> f32 { #[select] if c { g(a) } else { a } }"),
+        &["(c ? g(a) : a)"],
+    );
     for impure in [
         "fn g(x: f32) -> f32 { if x < 0.0 { discard; } x }",
         "fn g(x: f32) -> f32 { fwidth(x) }",
         "fn g(x: f32) -> f32 { h(x) } fn h(x: f32) -> f32 { dpdx(x) }",
     ] {
-        let e = msl_err(&format!("{impure} fn f(c: bool, a: f32) -> f32 {{ #[select] if c {{ g(a) }} else {{ a }} }}"));
+        let e = msl_err(&format!(
+            "{impure} fn f(c: bool, a: f32) -> f32 {{ #[select] if c {{ g(a) }} else {{ a }} }}"
+        ));
         assert!(e.contains("pure functions"), "{e}");
     }
 }
@@ -435,7 +543,14 @@ fn struct_literals_arrays_and_swizzles() {
         ],
     );
     let h = hlsl(src);
-    has(&h, &["float arr[3] = { 1.0, 2.0, 3.0 };", "v.zw += ((float2)(1.0));", "S z = (S)0;"]);
+    has(
+        &h,
+        &[
+            "float arr[3] = { 1.0, 2.0, 3.0 };",
+            "v.zw += ((float2)(1.0));",
+            "S z = (S)0;",
+        ],
+    );
 }
 
 #[test]
@@ -462,9 +577,17 @@ fn const_inlining_and_runtime_tables() {
 
 #[test]
 fn reserved_names_are_renamed() {
-    let src = "fn f(in: f32, out: f32, half: f32) -> f32 { let distance = in + out; let float2 = half; distance + float2 }";
+    let src =
+        "fn f(in: f32, out: f32, half: f32) -> f32 { let distance = in + out; let float2 = half; distance + float2 }";
     for out in [msl(src), hlsl(src)] {
-        has(&out, &["float in_, float out_, float half_", "float distance_ = in_ + out_;", "float float2_ = half_;"]);
+        has(
+            &out,
+            &[
+                "float in_, float out_, float half_",
+                "float distance_ = in_ + out_;",
+                "float float2_ = half_;",
+            ],
+        );
     }
 }
 
@@ -472,7 +595,11 @@ fn reserved_names_are_renamed() {
 fn callees_are_written_before_their_callers() {
     let src = "fn a() -> f32 { b() + 1.0 } fn b() -> f32 { c() } fn c() -> f32 { 2.0 }";
     for out in [msl(src), hlsl(src)] {
-        let (a, b, c) = (out.find("float a()").unwrap(), out.find("float b()").unwrap(), out.find("float c()").unwrap());
+        let (a, b, c) = (
+            out.find("float a()").unwrap(),
+            out.find("float b()").unwrap(),
+            out.find("float c()").unwrap(),
+        );
         assert!(c < b && b < a, "{out}");
     }
 }
@@ -481,7 +608,10 @@ fn callees_are_written_before_their_callers() {
 fn structs_are_written_before_the_structs_that_contain_them() {
     let src = "struct Outer { inner: Inner } struct Inner { x: f32 } fn f(o: Outer) -> f32 { o.inner.x }";
     for out in [msl(src), hlsl(src)] {
-        assert!(out.find("struct Inner").unwrap() < out.find("struct Outer").unwrap(), "{out}");
+        assert!(
+            out.find("struct Inner").unwrap() < out.find("struct Outer").unwrap(),
+            "{out}"
+        );
     }
 }
 
@@ -502,11 +632,19 @@ fn matrices_work_in_msl_only() {
 #[test]
 fn errors_name_the_function() {
     let e = msl_err("fn f() -> f32 { 1.0; }");
-    assert!(e.contains("in fn `f`") && e.contains("remove it to return the value"), "{e}");
+    assert!(
+        e.contains("in fn `f`") && e.contains("remove it to return the value"),
+        "{e}"
+    );
 }
 
 #[test]
 fn hlsl_resources_are_declared_after_the_structs_they_use() {
-    let h = hlsl(&format!("{RESOURCES} #[fragment] fn fs_main(v: V) -> @frag_color {{ t.sample(s, v.uv) * viewport.srgb }}"));
-    assert!(h.find("struct Viewport").unwrap() < h.find("ConstantBuffer<Viewport>").unwrap(), "{h}");
+    let h = hlsl(&format!(
+        "{RESOURCES} #[fragment] fn fs_main(v: V) -> @frag_color {{ t.sample(s, v.uv) * viewport.srgb }}"
+    ));
+    assert!(
+        h.find("struct Viewport").unwrap() < h.find("ConstantBuffer<Viewport>").unwrap(),
+        "{h}"
+    );
 }

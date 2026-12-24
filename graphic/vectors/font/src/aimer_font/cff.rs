@@ -176,10 +176,7 @@ impl CffIndex {
             previous = next;
         }
 
-        Ok(Self {
-            ranges,
-            end: data_end,
-        })
+        Ok(Self { ranges, end: data_end })
     }
 
     fn len(&self) -> usize {
@@ -193,12 +190,7 @@ impl CffIndex {
 }
 
 impl CffFont {
-    pub(super) fn parse(
-        bytes: &[u8],
-        tag: Tag,
-        cff2: bool,
-        metrics: FontMetrics,
-    ) -> Result<Self, SfntError> {
+    pub(super) fn parse(bytes: &[u8], tag: Tag, cff2: bool, metrics: FontMetrics) -> Result<Self, SfntError> {
         #[cfg(test)]
         CFF_PARSES.with(|count| count.set(count.get() + 1));
         let reader = Reader::new(bytes);
@@ -260,12 +252,10 @@ impl CffFont {
         if fd_select.is_none() && font_dicts.len() > 1 {
             return Err(malformed(tag));
         }
-        if fd_select.as_ref().is_some_and(|select| {
-            select
-                .glyph_fds
-                .iter()
-                .any(|fd| usize::from(*fd) >= font_dicts.len())
-        }) {
+        if fd_select
+            .as_ref()
+            .is_some_and(|select| select.glyph_fds.iter().any(|fd| usize::from(*fd) >= font_dicts.len()))
+        {
             return Err(malformed(tag));
         }
 
@@ -279,11 +269,7 @@ impl CffFont {
         })
     }
 
-    pub(super) fn outline(
-        &self,
-        bytes: &[u8],
-        glyph_id: u16,
-    ) -> Result<Option<CffGlyphOutline>, SfntError> {
+    pub(super) fn outline(&self, bytes: &[u8], glyph_id: u16) -> Result<Option<CffGlyphOutline>, SfntError> {
         let Some(program) = self.charstrings.item(bytes, usize::from(glyph_id)) else {
             return Ok(None);
         };
@@ -478,8 +464,7 @@ impl CffFont {
         let Some(program) = (if global {
             self.global_subrs.item(bytes, index)
         } else {
-            self.local_subrs(glyph_id)
-                .and_then(|subrs| subrs.item(bytes, index))
+            self.local_subrs(glyph_id).and_then(|subrs| subrs.item(bytes, index))
         }) else {
             return Err(malformed(self.tag));
         };
@@ -608,32 +593,20 @@ impl CffPathBuilder {
         }
     }
 
-    fn include_cubic(
-        &mut self,
-        start: (f32, f32),
-        control_1: (f32, f32),
-        control_2: (f32, f32),
-        end: (f32, f32),
-    ) {
+    fn include_cubic(&mut self, start: (f32, f32), control_1: (f32, f32), control_2: (f32, f32), end: (f32, f32)) {
         self.include(start.0, start.1);
         self.include(end.0, end.1);
         for t in cubic_extrema(start.0, control_1.0, control_2.0, end.0)
             .into_iter()
             .flatten()
         {
-            self.include(
-                cubic_value(start.0, control_1.0, control_2.0, end.0, t),
-                start.1,
-            );
+            self.include(cubic_value(start.0, control_1.0, control_2.0, end.0, t), start.1);
         }
         for t in cubic_extrema(start.1, control_1.1, control_2.1, end.1)
             .into_iter()
             .flatten()
         {
-            self.include(
-                start.0,
-                cubic_value(start.1, control_1.1, control_2.1, end.1, t),
-            );
+            self.include(start.0, cubic_value(start.1, control_1.1, control_2.1, end.1, t));
         }
     }
 
@@ -651,11 +624,7 @@ fn cubic_extrema(p0: f32, p1: f32, p2: f32, p3: f32) -> [Option<f32>; 2] {
     let b = 2.0 * (p0 - 2.0 * p1 + p2);
     let c = p1 - p0;
     if a.abs() < f32::EPSILON {
-        let root = if b.abs() < f32::EPSILON {
-            None
-        } else {
-            Some(-c / b)
-        };
+        let root = if b.abs() < f32::EPSILON { None } else { Some(-c / b) };
         return [root, None];
     }
     let discriminant = b * b - 4.0 * a * c;
@@ -679,19 +648,11 @@ fn cubic_value(p0: f32, p1: f32, p2: f32, p3: f32, t: f32) -> f32 {
 }
 
 fn require_move(state: &CharStringState, tag: Tag) -> Result<(), SfntError> {
-    if state.has_move_to {
-        Ok(())
-    } else {
-        Err(malformed(tag))
-    }
+    if state.has_move_to { Ok(()) } else { Err(malformed(tag)) }
 }
 
 fn validate_point(x: f32, y: f32, tag: Tag) -> Result<(), SfntError> {
-    if x.is_finite()
-        && y.is_finite()
-        && x.abs() <= MAX_CFF_COORDINATE
-        && y.abs() <= MAX_CFF_COORDINATE
-    {
+    if x.is_finite() && y.is_finite() && x.abs() <= MAX_CFF_COORDINATE && y.abs() <= MAX_CFF_COORDINATE {
         Ok(())
     } else {
         Err(malformed(tag))
@@ -724,10 +685,7 @@ fn consume_stems(state: &mut CharStringState, tag: Tag) -> Result<(), SfntError>
         return Err(malformed(tag));
     }
     let count = state.stack.len() / 2;
-    state.stem_count = state
-        .stem_count
-        .checked_add(count)
-        .ok_or_else(|| malformed(tag))?;
+    state.stem_count = state.stem_count.checked_add(count).ok_or_else(|| malformed(tag))?;
     if state.stem_count > MAX_CFF_STEMS {
         return Err(malformed(tag));
     }
@@ -758,11 +716,7 @@ fn roll(state: &mut CharStringState, tag: Tag) -> Result<(), SfntError> {
 }
 
 fn integer_operand(value: f32, tag: Tag) -> Result<i32, SfntError> {
-    if !value.is_finite()
-        || value.fract() != 0.0
-        || value < i32::MIN as f32
-        || value > i32::MAX as f32
-    {
+    if !value.is_finite() || value.fract() != 0.0 || value < i32::MIN as f32 || value > i32::MAX as f32 {
         return Err(malformed(tag));
     }
     Ok(value as i32)
@@ -870,11 +824,7 @@ fn line_curve(state: &mut CharStringState, tag: Tag) -> Result<(), SfntError> {
     curve_arguments(state, &arguments[split..], tag)
 }
 
-fn curve_arguments(
-    state: &mut CharStringState,
-    arguments: &[f32],
-    tag: Tag,
-) -> Result<(), SfntError> {
+fn curve_arguments(state: &mut CharStringState, arguments: &[f32], tag: Tag) -> Result<(), SfntError> {
     if arguments.is_empty() || !arguments.len().is_multiple_of(6) {
         return Err(malformed(tag));
     }
@@ -977,11 +927,7 @@ fn vh_curve_to(state: &mut CharStringState, tag: Tag) -> Result<(), SfntError> {
     alternating_curve_to(state, tag, false)
 }
 
-fn alternating_curve_to(
-    state: &mut CharStringState,
-    tag: Tag,
-    starts_horizontal: bool,
-) -> Result<(), SfntError> {
+fn alternating_curve_to(state: &mut CharStringState, tag: Tag, starts_horizontal: bool) -> Result<(), SfntError> {
     require_move(state, tag)?;
     if state.stack.len() < 4 || state.stack.len() % 4 > 1 {
         return Err(malformed(tag));
@@ -1005,14 +951,7 @@ fn alternating_curve_to(
                 index += 1;
             }
             let end_y = control_2_y + values[3];
-            (
-                control_1_x,
-                control_1_y,
-                control_2_x,
-                control_2_y,
-                end_x,
-                end_y,
-            )
+            (control_1_x, control_1_y, control_2_x, control_2_y, end_x, end_y)
         } else {
             let control_1_x = state.x;
             let control_1_y = state.y + values[0];
@@ -1024,26 +963,13 @@ fn alternating_curve_to(
                 end_y += arguments[index];
                 index += 1;
             }
-            (
-                control_1_x,
-                control_1_y,
-                control_2_x,
-                control_2_y,
-                end_x,
-                end_y,
-            )
+            (control_1_x, control_1_y, control_2_x, control_2_y, end_x, end_y)
         };
         state.x = end_x;
         state.y = end_y;
-        state.builder.curve_to(
-            control_1_x,
-            control_1_y,
-            control_2_x,
-            control_2_y,
-            end_x,
-            end_y,
-            tag,
-        )?;
+        state
+            .builder
+            .curve_to(control_1_x, control_1_y, control_2_x, control_2_y, end_x, end_y, tag)?;
     }
     Ok(())
 }
@@ -1064,23 +990,9 @@ fn hflex(state: &mut CharStringState, tag: Tag) -> Result<(), SfntError> {
     if arguments.len() != 7 {
         return Err(malformed(tag));
     }
-    let first = [
-        arguments[0],
-        0.0,
-        arguments[1],
-        arguments[2],
-        arguments[3],
-        0.0,
-    ];
+    let first = [arguments[0], 0.0, arguments[1], arguments[2], arguments[3], 0.0];
     curve_arguments(state, &first, tag)?;
-    let second = [
-        arguments[4],
-        0.0,
-        arguments[5],
-        -arguments[2],
-        arguments[6],
-        0.0,
-    ];
+    let second = [arguments[4], 0.0, arguments[5], -arguments[2], arguments[6], 0.0];
     curve_arguments(state, &second, tag)?;
     Ok(())
 }
@@ -1146,27 +1058,16 @@ fn flex1(state: &mut CharStringState, tag: Tag) -> Result<(), SfntError> {
     };
     state.x = end_x;
     state.y = end_y;
-    state.builder.curve_to(
-        control_1_x,
-        control_1_y,
-        control_2_x,
-        control_2_y,
-        end_x,
-        end_y,
-        tag,
-    )
+    state
+        .builder
+        .curve_to(control_1_x, control_1_y, control_2_x, control_2_y, end_x, end_y, tag)
 }
 
 fn is_charstring_number(value: u8) -> bool {
     value == 28 || value == 255 || (32..=254).contains(&value)
 }
 
-fn decode_charstring_number(
-    bytes: &[u8],
-    cursor: &mut usize,
-    first: u8,
-    tag: Tag,
-) -> Result<f32, SfntError> {
+fn decode_charstring_number(bytes: &[u8], cursor: &mut usize, first: u8, tag: Tag) -> Result<f32, SfntError> {
     let value = match first {
         28 => {
             let end = checked_add(*cursor, 2)?;
@@ -1200,12 +1101,7 @@ fn decode_charstring_number(
     }
 }
 
-fn decode_dict_number(
-    bytes: &[u8],
-    cursor: &mut usize,
-    first: u8,
-    tag: Tag,
-) -> Result<f32, SfntError> {
+fn decode_dict_number(bytes: &[u8], cursor: &mut usize, first: u8, tag: Tag) -> Result<f32, SfntError> {
     match first {
         28 => {
             let end = checked_add(*cursor, 2)?;
@@ -1230,16 +1126,12 @@ fn decode_dict_number(
         247..=250 => {
             let next = *bytes.get(*cursor).ok_or_else(|| malformed(tag))?;
             *cursor = checked_add(*cursor, 1)?;
-            Ok(f32::from(
-                u16::from(first - 247) * 256 + u16::from(next) + 108,
-            ))
+            Ok(f32::from(u16::from(first - 247) * 256 + u16::from(next) + 108))
         }
         251..=254 => {
             let next = *bytes.get(*cursor).ok_or_else(|| malformed(tag))?;
             *cursor = checked_add(*cursor, 1)?;
-            Ok(-f32::from(
-                u16::from(first - 251) * 256 + u16::from(next) + 108,
-            ))
+            Ok(-f32::from(u16::from(first - 251) * 256 + u16::from(next) + 108))
         }
         _ => Err(malformed(tag)),
     }
@@ -1322,8 +1214,7 @@ fn parse_top_dict(bytes: &[u8], tag: Tag) -> Result<TopDict, SfntError> {
                     if values.len() != 2 {
                         return Err(malformed(tag));
                     }
-                    result.private =
-                        Some((dict_offset(values[0], tag)?, dict_offset(values[1], tag)?));
+                    result.private = Some((dict_offset(values[0], tag)?, dict_offset(values[1], tag)?));
                 }
                 0x0c24 => {
                     if values.len() != 1 {
@@ -1406,12 +1297,7 @@ fn parse_private_subrs(
     Ok(Some(CffIndex::parse(bytes, subrs_offset, cff2, tag)?))
 }
 
-fn parse_dict<F>(
-    bytes: &[u8],
-    tag: Tag,
-    mut on_operator: F,
-    operands: &mut Vec<f32>,
-) -> Result<(), SfntError>
+fn parse_dict<F>(bytes: &[u8], tag: Tag, mut on_operator: F, operands: &mut Vec<f32>) -> Result<(), SfntError>
 where
     F: FnMut(u16, &[f32]) -> Result<(), SfntError>,
 {
@@ -1543,10 +1429,7 @@ mod tests {
             ..CharStringState::default()
         };
 
-        assert_eq!(
-            roll(&mut state, CFF_TAG),
-            Err(SfntError::MalformedTable(CFF_TAG))
-        );
+        assert_eq!(roll(&mut state, CFF_TAG), Err(SfntError::MalformedTable(CFF_TAG)));
     }
 
     #[test]

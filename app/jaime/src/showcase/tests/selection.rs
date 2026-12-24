@@ -6,9 +6,9 @@ use super::*;
 
 use std::rc::Rc;
 
+use aimer::modal::ModalHost;
 use aimer::quiver::AimerApp;
 use aimer::quiver::HeadlessOptions;
-use aimer::modal::ModalHost;
 use aimer::quiver::winit::dpi::PhysicalSize;
 
 /// Logical width of the sidebar; labels to its right belong to the page.
@@ -39,10 +39,18 @@ fn scene() -> Scene<impl Widget + 'static> {
 impl<W: Widget + 'static> Scene<W> {
     /// Every text node currently laid out, as `(text, x, y)` in logical pixels.
     fn texts(&mut self) -> Vec<(String, f32, f32)> {
-        self.labels.capture.set(true);
-        self.app.render_frame();
-        self.labels.capture.set(false);
-        self.labels.found.borrow().clone()
+        self.labels
+            .capture
+            .set(true);
+        self.app
+            .render_frame();
+        self.labels
+            .capture
+            .set(false);
+        self.labels
+            .found
+            .borrow()
+            .clone()
     }
 
     fn sidebar_labels(&mut self) -> Vec<String> {
@@ -74,7 +82,8 @@ impl<W: Widget + 'static> Scene<W> {
             .find(|(text, x, _)| text == example.label() && *x < SIDEBAR_LOGICAL_WIDTH)
             .unwrap_or_else(|| panic!("no sidebar row for {:?}", example.label()));
         click_at(&mut self.app, x, y, 1.0);
-        self.app.pump_frames(4);
+        self.app
+            .pump_frames(4);
     }
 }
 
@@ -97,18 +106,31 @@ fn clicking_a_row_shows_that_example() {
 fn stack_positioned_and_align_pages_are_selectable() {
     let mut scene = scene();
     for (label, samples) in [
-        ("Stack + Positioned", ["Top / left", "Bottom / right", "Layer 2"]),
+        (
+            "Stack + Positioned",
+            ["Top / left", "Bottom / right", "Layer 2"],
+        ),
         ("Align", ["TopLeft", "MidCenter", "BotRight"]),
     ] {
-        let example = EXAMPLES.iter().copied().find(|example| example.label() == label)
+        let example = EXAMPLES
+            .iter()
+            .copied()
+            .find(|example| example.label() == label)
             .unwrap_or_else(|| panic!("{label} must be selectable in Jaime"));
         scene.click_row(example);
         assert_eq!(scene.page_titles(), [label]);
         scene.texts();
-        let texts = scene.labels.painted_texts.borrow();
+        let texts = scene
+            .labels
+            .painted_texts
+            .borrow();
         for sample in samples {
-            assert!(texts.iter().any(|text| text == sample),
-                "{label} must show the {sample} sample in the content pane: {texts:?}");
+            assert!(
+                texts
+                    .iter()
+                    .any(|text| text == sample),
+                "{label} must show the {sample} sample in the content pane: {texts:?}"
+            );
         }
     }
 }
@@ -117,7 +139,10 @@ fn stack_positioned_and_align_pages_are_selectable() {
 fn choosing_an_example_keeps_the_whole_sidebar() {
     let mut scene = scene();
     let before = scene.sidebar_labels();
-    assert!(before.len() > EXAMPLES.len(), "every row and header is laid out");
+    assert!(
+        before.len() > EXAMPLES.len(),
+        "every row and header is laid out"
+    );
 
     scene.click_row(EXAMPLES[5]);
 

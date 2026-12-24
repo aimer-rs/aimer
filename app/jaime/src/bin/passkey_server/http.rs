@@ -39,7 +39,10 @@ fn handle_connection(mut stream: TcpStream, server: &Server) -> io::Result<()> {
             response
         }
         Err(ReadError::Io(error))
-            if matches!(error.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut) =>
+            if matches!(
+                error.kind(),
+                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+            ) =>
         {
             Response {
                 status: 408,
@@ -86,16 +89,25 @@ fn read_request(stream: &mut impl Read) -> Result<Request, ReadError> {
     let head = std::str::from_utf8(&buffer[..head_end])
         .map_err(|_| ReadError::Bad(400, "headers are not UTF-8"))?;
     let mut lines = head.split("\r\n");
-    let mut request_line = lines.next().unwrap_or_default().split(' ');
-    let (Some(method), Some(target), Some(version)) =
-        (request_line.next(), request_line.next(), request_line.next())
-    else {
+    let mut request_line = lines
+        .next()
+        .unwrap_or_default()
+        .split(' ');
+    let (Some(method), Some(target), Some(version)) = (
+        request_line.next(),
+        request_line.next(),
+        request_line.next(),
+    ) else {
         return Err(ReadError::Bad(400, "malformed request line"));
     };
     // Drop any query string; no endpoint takes one.
     let (method, path) = (
         method.to_owned(),
-        target.split('?').next().unwrap_or(target).to_owned(),
+        target
+            .split('?')
+            .next()
+            .unwrap_or(target)
+            .to_owned(),
     );
     if !version.starts_with("HTTP/1.") {
         return Err(ReadError::Bad(505, "only HTTP/1.x is supported"));

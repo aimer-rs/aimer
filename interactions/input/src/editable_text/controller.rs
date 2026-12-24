@@ -1,5 +1,5 @@
-use std::ops::Range;
 use std::cell::{Cell, RefCell};
+use std::ops::Range;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
@@ -337,7 +337,10 @@ impl TextEditingController {
             value.byte_of_grapheme(focus),
         ));
         let range = selected.selection().range();
-        self.apply_value(selected.splice_snapshot(range, with, TextSelection::collapsed), Some(value))
+        self.apply_value(
+            selected.splice_snapshot(range, with, TextSelection::collapsed),
+            Some(value),
+        )
     }
 
     pub(crate) fn delete_backward_graphemes(&self, anchor: usize, focus: usize) -> bool {
@@ -349,29 +352,14 @@ impl TextEditingController {
     }
 
     pub(crate) fn move_left_graphemes(&self, anchor: usize, focus: usize, extend: bool) -> bool {
-        self.edit_from_graphemes(
-            anchor,
-            focus,
-            |value| editing::move_left(value, extend),
-            false,
-        )
+        self.edit_from_graphemes(anchor, focus, |value| editing::move_left(value, extend), false)
     }
 
     pub(crate) fn move_right_graphemes(&self, anchor: usize, focus: usize, extend: bool) -> bool {
-        self.edit_from_graphemes(
-            anchor,
-            focus,
-            |value| editing::move_right(value, extend),
-            false,
-        )
+        self.edit_from_graphemes(anchor, focus, |value| editing::move_right(value, extend), false)
     }
 
-    pub(crate) fn update_composing_graphemes(
-        &self,
-        anchor: usize,
-        focus: usize,
-        preedit: &str,
-    ) -> bool {
+    pub(crate) fn update_composing_graphemes(&self, anchor: usize, focus: usize, preedit: &str) -> bool {
         if preedit.is_empty() {
             return self.cancel_composing();
         }
@@ -513,8 +501,13 @@ impl TextEditingController {
         let focus = caret_after.min(list.len() - 1);
         // Where the caret is once the ranges before it are replaced: each moves it by how much longer or
         // shorter its replacement is.
-        let moved: isize = list[..focus].iter().map(|&(start, end, text)| text.len() as isize - (end - start) as isize).sum();
-        let caret = (list[focus].0 + list[focus].2.len()).checked_add_signed(moved).expect("a caret is not before the start of the text");
+        let moved: isize = list[..focus]
+            .iter()
+            .map(|&(start, end, text)| text.len() as isize - (end - start) as isize)
+            .sum();
+        let caret = (list[focus].0 + list[focus].2.len())
+            .checked_add_signed(moved)
+            .expect("a caret is not before the start of the text");
         let mut edited = value.clone();
         // From the end, so that a range is not moved by the ones after it.
         for &(start, end, text) in list.iter().rev() {
@@ -553,11 +546,7 @@ impl TextEditingController {
                 .revision
                 .checked_add(1)
                 .expect("exhausted all text editing revisions");
-            (
-                state.value.clone(),
-                state.revision,
-                state.attachments.clone(),
-            )
+            (state.value.clone(), state.revision, state.attachments.clone())
         };
         notify_attachments(&attachments, &value, revision);
     }
@@ -724,7 +713,13 @@ impl TextEditingController {
     /// Says how far the text is scrolled; see [`scroll_offset`](Self::scroll_offset). What is not a place to scroll to, a negative
     /// offset or one that is not a number, is the start.
     pub fn set_scroll_offset(&self, (x, y): (f32, f32)) {
-        let place = |offset: f32| if offset.is_finite() && offset >= 0.0 { offset } else { 0.0 };
+        let place = |offset: f32| {
+            if offset.is_finite() && offset >= 0.0 {
+                offset
+            } else {
+                0.0
+            }
+        };
         self.core.scroll.set((place(x), place(y)));
     }
 
@@ -736,10 +731,7 @@ impl TextEditingController {
 
     pub(crate) fn set_selection_graphemes(&self, anchor: usize, focus: usize) -> bool {
         let value = self.value();
-        let selection = TextSelection::new(
-            value.byte_of_grapheme(anchor),
-            value.byte_of_grapheme(focus),
-        );
+        let selection = TextSelection::new(value.byte_of_grapheme(anchor), value.byte_of_grapheme(focus));
         self.apply_value(value.with_selection(selection), None)
     }
 
@@ -791,10 +783,7 @@ impl TextEditingController {
         let value = self.value();
         let byte_offset = value.byte_of_grapheme(offset);
         let selected = value.with_selection(TextSelection::collapsed(byte_offset));
-        self.apply_value(
-            editing::replace_selection(&selected, text, None),
-            Some(value),
-        );
+        self.apply_value(editing::replace_selection(&selected, text, None), Some(value));
     }
 
     /// Calls `callback` with the new value after every change to the controller: an edit, a move of the
@@ -822,13 +811,12 @@ impl TextEditingController {
     /// assert_eq!(changes.get(), 1);
     /// ```
     pub fn listen(&self, callback: impl Fn(&TextEditingValue) + 'static) -> ControllerListener {
-        ControllerListener { _attachment: self.attach(move |value, _revision| callback(value)) }
+        ControllerListener {
+            _attachment: self.attach(move |value, _revision| callback(value)),
+        }
     }
 
-    pub(crate) fn attach(
-        &self,
-        callback: impl Fn(&TextEditingValue, u64) + 'static,
-    ) -> ControllerAttachment {
+    pub(crate) fn attach(&self, callback: impl Fn(&TextEditingValue, u64) + 'static) -> ControllerAttachment {
         let id = self
             .core
             .next_attachment
@@ -848,16 +836,9 @@ impl TextEditingController {
         }
     }
 
-    fn restore_history(
-        &self,
-        undo: bool,
-    ) -> Option<(TextEditingValue, u64, Rc<[AttachmentEntry]>)> {
+    fn restore_history(&self, undo: bool) -> Option<(TextEditingValue, u64, Rc<[AttachmentEntry]>)> {
         let mut state = self.core.state.borrow_mut();
-        let restored = if undo {
-            state.undo.pop()
-        } else {
-            state.redo.pop()
-        }?;
+        let restored = if undo { state.undo.pop() } else { state.redo.pop() }?;
         let current = std::mem::replace(&mut state.value, restored);
         state.last_edit = None;
         if undo {
@@ -869,19 +850,11 @@ impl TextEditingController {
             .revision
             .checked_add(1)
             .expect("exhausted all text editing revisions");
-        Some((
-            state.value.clone(),
-            state.revision,
-            state.attachments.clone(),
-        ))
+        Some((state.value.clone(), state.revision, state.attachments.clone()))
     }
 }
 
-fn notify_attachments(
-    attachments: &[(u64, AttachmentCallback)],
-    value: &TextEditingValue,
-    revision: u64,
-) {
+fn notify_attachments(attachments: &[(u64, AttachmentCallback)], value: &TextEditingValue, revision: u64) {
     for (_, attachment) in attachments {
         attachment(value, revision);
     }
@@ -906,24 +879,39 @@ mod tests {
             "the later range was replaced first, so the earlier one was not moved"
         );
         let end = controller.value().text().find("HashMap\n}").unwrap() + "HashMap".len();
-        assert_eq!(controller.value().selection().focus(), end, "the caret is after the word, wherever the other edit put it");
+        assert_eq!(
+            controller.value().selection().focus(),
+            end,
+            "the caret is after the word, wherever the other edit put it"
+        );
         assert_eq!(controller.value().selection().anchor(), end);
         assert!(controller.undo());
-        assert_eq!(controller.value().text(), "fn main() {\n    HashM\n}\n", "both edits are taken back by one undo");
+        assert_eq!(
+            controller.value().text(),
+            "fn main() {\n    HashM\n}\n",
+            "both edits are taken back by one undo"
+        );
         assert!(!controller.undo());
     }
 
     #[test]
     fn ranges_that_overlap_or_none_at_all_change_nothing() {
         let controller = TextEditingController::with_text("abcdef");
-        assert!(!controller.replace_ranges(&[(1..4, "x"), (3..5, "y")], 0), "they overlap");
+        assert!(
+            !controller.replace_ranges(&[(1..4, "x"), (3..5, "y")], 0),
+            "they overlap"
+        );
         assert!(!controller.replace_ranges(&[], 0), "no edit is no change");
         assert_eq!(controller.value().text(), "abcdef");
         assert!(!controller.undo(), "and nothing was recorded");
         // Ranges that only touch are not overlapping, and are given in any order.
         assert!(controller.replace_ranges(&[(3..6, "Z"), (0..3, "Y")], 1));
         assert_eq!(controller.value().text(), "YZ");
-        assert_eq!(controller.value().selection().focus(), 2, "after the replacement of the range that is second in the text");
+        assert_eq!(
+            controller.value().selection().focus(),
+            2,
+            "after the replacement of the range that is second in the text"
+        );
     }
 
     #[test]
@@ -931,7 +919,11 @@ mod tests {
         let controller = TextEditingController::with_text("\u{e9}b");
         // Byte 1 is inside the accent, which is two bytes.
         assert!(controller.replace_ranges(&[(1..3, "X"), (50..60, "!")], 0));
-        assert_eq!(controller.value().text(), "X!", "the accent whole, and the end where past it was said");
+        assert_eq!(
+            controller.value().text(),
+            "X!",
+            "the accent whole, and the end where past it was said"
+        );
     }
 
     #[test]
@@ -942,12 +934,20 @@ mod tests {
         let at = |needle: &str| text.find(needle).expect("in the text");
 
         assert!(controller.select_bytes(at("z"), at("z")));
-        assert_eq!(controller.cursor_position(), (1, 5), "after four characters on the first line");
+        assert_eq!(
+            controller.cursor_position(),
+            (1, 5),
+            "after four characters on the first line"
+        );
         assert_eq!(controller.value().selection().anchor(), at("z"));
         assert_eq!(controller.value().selection().focus(), at("z"));
 
         assert!(controller.select_bytes(at("line"), at("two")));
-        assert_eq!(controller.cursor_position(), (2, 6), "the end of the selection is the caret");
+        assert_eq!(
+            controller.cursor_position(),
+            (2, 6),
+            "the end of the selection is the caret"
+        );
         let selection = controller.value().selection();
         assert_eq!((selection.anchor(), selection.focus()), (at("line"), at("two")));
 
@@ -961,12 +961,24 @@ mod tests {
         let text = "e\u{301}x\u{1f600}y";
         let controller = TextEditingController::with_text(text);
         controller.select_bytes(1, 1);
-        assert_eq!(controller.value().selection().focus(), 0, "between a letter and its mark is before the letter");
+        assert_eq!(
+            controller.value().selection().focus(),
+            0,
+            "between a letter and its mark is before the letter"
+        );
         controller.select_bytes(5, 5);
-        assert_eq!(controller.value().selection().focus(), 4, "inside the emoji is before it");
+        assert_eq!(
+            controller.value().selection().focus(),
+            4,
+            "inside the emoji is before it"
+        );
         controller.select_bytes(4, 8);
         let selection = controller.value().selection();
-        assert_eq!((selection.anchor(), selection.focus()), (4, 8), "whole characters are as they are");
+        assert_eq!(
+            (selection.anchor(), selection.focus()),
+            (4, 8),
+            "whole characters are as they are"
+        );
     }
 
     #[test]
@@ -974,7 +986,11 @@ mod tests {
         let controller = TextEditingController::with_text("caf\u{e9} one\ntwo");
         assert_eq!(controller.take_locate(), None, "nothing was asked");
         controller.locate(6..9);
-        assert_eq!(controller.value().selection().range(), 6..6, "a caret at the start of the range, and not a selection");
+        assert_eq!(
+            controller.value().selection().range(),
+            6..6,
+            "a caret at the start of the range, and not a selection"
+        );
         assert_eq!(controller.take_locate(), Some(6..9));
         assert_eq!(controller.take_locate(), None, "the text area takes it once");
         assert_eq!(controller.value().text(), "caf\u{e9} one\ntwo", "it is not an edit");
@@ -984,9 +1000,17 @@ mod tests {
     fn a_located_range_is_cut_to_the_text_and_to_whole_characters() {
         let controller = TextEditingController::with_text("a\u{e9}b");
         controller.locate(2..99);
-        assert_eq!(controller.take_locate(), Some(1..4), "inside the accent is its start, and past the end is the end");
+        assert_eq!(
+            controller.take_locate(),
+            Some(1..4),
+            "inside the accent is its start, and past the end is the end"
+        );
         controller.locate(9..3);
-        assert_eq!(controller.take_locate(), Some(4..4), "a range that ends before it starts is empty, at the end");
+        assert_eq!(
+            controller.take_locate(),
+            Some(4..4),
+            "a range that ends before it starts is empty, at the end"
+        );
         let empty = TextEditingController::new();
         empty.locate(0..5);
         assert_eq!(empty.take_locate(), Some(0..0));
@@ -997,9 +1021,18 @@ mod tests {
         let controller = TextEditingController::with_text("abc");
         controller.select_bytes(0, 0);
         assert!(controller.select_bytes(99, 1000));
-        assert_eq!((controller.value().selection().anchor(), controller.value().selection().focus()), (3, 3));
+        assert_eq!(
+            (
+                controller.value().selection().anchor(),
+                controller.value().selection().focus()
+            ),
+            (3, 3)
+        );
         let empty = TextEditingController::new();
-        assert!(!empty.select_bytes(5, 9), "the caret of empty text is already where there is to go");
+        assert!(
+            !empty.select_bytes(5, 9),
+            "the caret of empty text is already where there is to go"
+        );
         assert_eq!(empty.value().selection().focus(), 0);
     }
 
@@ -1022,8 +1055,15 @@ mod tests {
         let controller = TextEditingController::with_text("let x = pu;\n");
         assert!(controller.replace_range(8..10, "pub"));
         assert_eq!(controller.value().text(), "let x = pub;\n");
-        assert_eq!(controller.value().selection().range(), 11..11, "the caret is after the replacement");
-        assert!(!controller.replace_range(11..11, ""), "the same text with the caret where it is is not an edit");
+        assert_eq!(
+            controller.value().selection().range(),
+            11..11,
+            "the caret is after the replacement"
+        );
+        assert!(
+            !controller.replace_range(11..11, ""),
+            "the same text with the caret where it is is not an edit"
+        );
         assert!(controller.undo(), "one undo takes it back");
         assert_eq!(controller.value().text(), "let x = pu;\n");
     }
@@ -1156,7 +1196,18 @@ mod oracle_tests {
     #[test]
     fn edits_agree_with_a_plain_string_walked_from_its_start() {
         const PIECES: [&str; 12] = [
-            "a", "b", " ", "\n", "\r\n", "e", "\u{301}", "\u{e9}", "\u{4f60}", "\u{1f468}\u{200d}\u{1f469}", "\u{1f1e6}", "\u{1f1e7}",
+            "a",
+            "b",
+            " ",
+            "\n",
+            "\r\n",
+            "e",
+            "\u{301}",
+            "\u{e9}",
+            "\u{4f60}",
+            "\u{1f468}\u{200d}\u{1f469}",
+            "\u{1f1e6}",
+            "\u{1f1e7}",
         ];
         let mut state = 0x2545_F491_4F6C_DD1Du64;
         let mut next = |below: usize| {
@@ -1173,7 +1224,10 @@ mod oracle_tests {
                 let count = oracle.graphemes(true).count();
                 assert_eq!(controller.grapheme_count(), count, "round {round} step {step}: count");
                 let at = next(count + 1);
-                let byte = oracle.grapheme_indices(true).nth(at).map_or(oracle.len(), |(byte, _)| byte);
+                let byte = oracle
+                    .grapheme_indices(true)
+                    .nth(at)
+                    .map_or(oracle.len(), |(byte, _)| byte);
                 match next(3) {
                     0 => {
                         let piece = PIECES[next(PIECES.len())];
@@ -1187,7 +1241,10 @@ mod oracle_tests {
                     }
                     _ if at < count => {
                         controller.delete_forward_graphemes(at, at);
-                        let after = oracle.grapheme_indices(true).nth(at + 1).map_or(oracle.len(), |(b, _)| b);
+                        let after = oracle
+                            .grapheme_indices(true)
+                            .nth(at + 1)
+                            .map_or(oracle.len(), |(b, _)| b);
                         oracle.replace_range(byte..after, "");
                     }
                     _ => {}
@@ -1196,7 +1253,11 @@ mod oracle_tests {
                 let (anchor, focus) = controller.selection_graphemes();
                 assert_eq!(anchor, focus);
                 let caret = controller.value().selection().focus();
-                assert_eq!(oracle[..caret].graphemes(true).count(), focus, "round {round} step {step}: caret");
+                assert_eq!(
+                    oracle[..caret].graphemes(true).count(),
+                    focus,
+                    "round {round} step {step}: caret"
+                );
             }
         }
     }
@@ -1234,25 +1295,43 @@ mod bench_tests {
             let kilobytes = text.len() / 1000;
             let line = |what: &str, time: Duration| println!("{kilobytes:>4} KB {name:<6} {what:<28} {time:>10.2?}");
 
-            line("type a character", timed(20, || {
-                controller.replace_selection_graphemes(middle, middle, "x", None);
-            }));
-            line("backspace", timed(20, || {
-                controller.delete_backward_graphemes(middle + 1, middle + 1);
-            }));
-            line("move the caret", timed(20, || {
-                controller.set_selection_graphemes(middle, middle);
-                controller.set_selection_graphemes(middle + 1, middle + 1);
-            }) / 2);
-            line("selection_graphemes", timed(20, || {
-                let _ = controller.selection_graphemes();
-            }));
-            line("grapheme_count", timed(20, || {
-                let _ = controller.grapheme_count();
-            }));
-            line("text() copy", timed(20, || {
-                let _ = controller.text();
-            }));
+            line(
+                "type a character",
+                timed(20, || {
+                    controller.replace_selection_graphemes(middle, middle, "x", None);
+                }),
+            );
+            line(
+                "backspace",
+                timed(20, || {
+                    controller.delete_backward_graphemes(middle + 1, middle + 1);
+                }),
+            );
+            line(
+                "move the caret",
+                timed(20, || {
+                    controller.set_selection_graphemes(middle, middle);
+                    controller.set_selection_graphemes(middle + 1, middle + 1);
+                }) / 2,
+            );
+            line(
+                "selection_graphemes",
+                timed(20, || {
+                    let _ = controller.selection_graphemes();
+                }),
+            );
+            line(
+                "grapheme_count",
+                timed(20, || {
+                    let _ = controller.grapheme_count();
+                }),
+            );
+            line(
+                "text() copy",
+                timed(20, || {
+                    let _ = controller.text();
+                }),
+            );
         }
     }
 }

@@ -111,8 +111,7 @@ struct Reply {
 }
 
 /// Ceremonies the bridge has not answered yet, by token.
-static PENDING: LazyLock<Mutex<HashMap<i64, Completer<Reply>>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+static PENDING: LazyLock<Mutex<HashMap<i64, Completer<Reply>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 static NEXT_TOKEN: AtomicI64 = AtomicI64::new(1);
 
 fn pending() -> MutexGuard<'static, HashMap<i64, Completer<Reply>>> {
@@ -161,13 +160,8 @@ impl<T> Drop for Ceremony<T> {
         let token = self.token;
         let _ = run(|env| {
             let class = bridge(env)?;
-            env.call_static_method(
-                class,
-                jni_str!("cancel"),
-                jni_sig!("(J)V"),
-                &[JValue::Long(token)],
-            )
-            .map(|_| ())
+            env.call_static_method(class, jni_str!("cancel"), jni_sig!("(J)V"), &[JValue::Long(token)])
+                .map(|_| ())
         });
     }
 }
@@ -297,8 +291,7 @@ impl Run {
                 capability: PasskeyCapability::Runtime,
             },
             Self::Java(Error::CaughtJavaException { name, .. })
-                if name.ends_with("ClassNotFoundException")
-                    || name.ends_with("NoClassDefFoundError") =>
+                if name.ends_with("ClassNotFoundException") || name.ends_with("NoClassDefFoundError") =>
             {
                 PasskeyError::Unavailable {
                     capability: PasskeyCapability::Bridge,

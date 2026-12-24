@@ -101,9 +101,7 @@ impl OpacityGradient {
     /// Each opacity is clamped to `0.0..=1.0`. Nonfinite opacities and any beyond
     /// the eighth are ignored; a single opacity is a uniform fade.
     pub fn opacities(mut self, opacities: impl IntoIterator<Item = f32>) -> Self {
-        self.ramp = self
-            .ramp
-            .colors(opacities.into_iter().filter_map(shade));
+        self.ramp = self.ramp.colors(opacities.into_iter().filter_map(shade));
         self
     }
 

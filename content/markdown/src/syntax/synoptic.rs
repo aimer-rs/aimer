@@ -178,10 +178,7 @@ mod tests {
     fn highlights_rust_keywords_at_their_byte_offsets() {
         let spans = highlight("fn main() {}", Some("rust"));
 
-        assert!(
-            spans.contains(&CaptureSpan::Keyword { start: 0, end: 2 }),
-            "{spans:?}"
-        );
+        assert!(spans.contains(&CaptureSpan::Keyword { start: 0, end: 2 }), "{spans:?}");
     }
 
     #[test]
@@ -202,11 +199,7 @@ mod tests {
         for span in highlight(code, Some("markdown")) {
             let (start, end) = span.range();
             assert!(start <= end, "{span:?}");
-            assert!(
-                end as usize <= code.len(),
-                "{span:?} in {} bytes",
-                code.len()
-            );
+            assert!(end as usize <= code.len(), "{span:?} in {} bytes", code.len());
         }
     }
 

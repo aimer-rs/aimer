@@ -138,7 +138,6 @@ pub struct BuildContext<'a> {
     inherited_states: Rc<RefCell<InheritedStates>>,
 }
 
-
 // impl Clone for BuildContext<'_>  {
 //     fn clone(&self) -> Self {
 
@@ -155,7 +154,9 @@ pub struct BuildContext<'a> {
 
 impl<'a> CanvasContext for BuildContext<'a> {
     #[inline]
-    fn paint_background(&self) -> Color { self.paint_background }
+    fn paint_background(&self) -> Color {
+        self.paint_background
+    }
 
     fn current_canvas_context(&self) -> CurrentBuildContext {
         self.local_paint()
@@ -273,9 +274,7 @@ struct LocalPaintGuard<'a> {
 
 impl Drop for LocalPaintGuard<'_> {
     fn drop(&mut self) {
-        self.states
-            .borrow_mut()
-            .replace_local_paint(self.previous.take());
+        self.states.borrow_mut().replace_local_paint(self.previous.take());
     }
 }
 
@@ -533,10 +532,7 @@ impl<'a> BuildContext<'a> {
     /// is not a publication to anyone else.
     fn with_state_unannounced<T: Any, R>(&self, state: T, callback: impl FnOnce(&Self) -> R) -> R {
         let type_id = TypeId::of::<T>();
-        let previous = self
-            .inherited_states
-            .borrow_mut()
-            .insert(type_id, Rc::new(state));
+        let previous = self.inherited_states.borrow_mut().insert(type_id, Rc::new(state));
         let _guard = StateScopeGuard {
             states: self.inherited_states.clone(),
             type_id,
@@ -610,15 +606,8 @@ impl<'a> BuildContext<'a> {
     /// Provides the retained element context to `Canvas::of` for one local
     /// paint callback.
     #[doc(hidden)]
-    pub fn with_local_v2_paint_context<R>(
-        &self,
-        context: CurrentBuildContext,
-        callback: impl FnOnce(&Self) -> R,
-    ) -> R {
-        let previous = self
-            .inherited_states
-            .borrow_mut()
-            .replace_local_paint(Some(context));
+    pub fn with_local_v2_paint_context<R>(&self, context: CurrentBuildContext, callback: impl FnOnce(&Self) -> R) -> R {
+        let previous = self.inherited_states.borrow_mut().replace_local_paint(Some(context));
         let _guard = LocalPaintGuard {
             states: &self.inherited_states,
             previous,
@@ -697,11 +686,7 @@ impl<'a> BuildContext<'a> {
     }
 
     #[doc(hidden)]
-    pub fn with_build_consumer<R>(
-        &self,
-        consumer: Rc<BuildConsumer>,
-        callback: impl FnOnce(&Self) -> R,
-    ) -> R {
+    pub fn with_build_consumer<R>(&self, consumer: Rc<BuildConsumer>, callback: impl FnOnce(&Self) -> R) -> R {
         consumer.begin_build();
         let _scope = current::BuildScope::enter(self);
         let result = self.with_state_unannounced(CurrentBuildConsumer(consumer.clone()), callback);
@@ -851,9 +836,7 @@ impl<'a> BuildContext<'a> {
         selector: impl Fn(&crate::WindowMetrics) -> T + 'static,
     ) -> T {
         match self.current_build_consumer() {
-            Some(consumer) => {
-                crate::window_metrics::subscribe_selected(&consumer, &self.window, selector)
-            }
+            Some(consumer) => crate::window_metrics::subscribe_selected(&consumer, &self.window, selector),
             None => selector(&crate::WindowMetrics::of(&self.window)),
         }
     }
@@ -874,21 +857,12 @@ mod tests {
         window.request_redraw();
         window.request_redraw();
 
-        assert_eq!(
-            window.headless_redraw_request_counts(),
-            Some((1, 2, 0))
-        );
+        assert_eq!(window.headless_redraw_request_counts(), Some((1, 2, 0)));
         assert!(window.take_redraw_request());
-        assert_eq!(
-            window.headless_redraw_request_counts(),
-            Some((1, 2, 1))
-        );
+        assert_eq!(window.headless_redraw_request_counts(), Some((1, 2, 1)));
 
         window.request_redraw();
-        assert_eq!(
-            window.headless_redraw_request_counts(),
-            Some((2, 2, 1))
-        );
+        assert_eq!(window.headless_redraw_request_counts(), Some((2, 2, 1)));
     }
 
     #[test]
@@ -897,10 +871,7 @@ mod tests {
 
         window.request_animation_frame();
 
-        assert_eq!(
-            window.headless_redraw_request_counts(),
-            Some((1, 0, 0))
-        );
+        assert_eq!(window.headless_redraw_request_counts(), Some((1, 0, 0)));
         assert!(window.take_redraw_request());
     }
 

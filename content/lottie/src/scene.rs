@@ -11,9 +11,9 @@
 use std::sync::Arc;
 
 use aimer_cupid::svg::{
-    SvgColor, SvgElementKind, SvgFill, SvgFillRule, SvgGeometry, SvgLineCap, SvgLineJoin, SvgNode,
-    SvgNodeId, SvgNodeStyleOverride, SvgPaintOrder, SvgPathCommand, SvgResourceGraph, SvgScene,
-    SvgStroke, SvgTransform, SvgViewport,
+    SvgColor, SvgElementKind, SvgFill, SvgFillRule, SvgGeometry, SvgLineCap, SvgLineJoin, SvgNode, SvgNodeId,
+    SvgNodeStyleOverride, SvgPaintOrder, SvgPathCommand, SvgResourceGraph, SvgScene, SvgStroke, SvgTransform,
+    SvgViewport,
 };
 
 use crate::affine::Affine;
@@ -123,7 +123,10 @@ impl LottieScene {
                     if content.leaves.is_empty() || matte.leaves.is_empty() {
                         continue;
                     }
-                    blocks.push(Block::Matted { content: planes.len(), matte: planes.len() + 1 });
+                    blocks.push(Block::Matted {
+                        content: planes.len(),
+                        matte: planes.len() + 1,
+                    });
                     planes.push(content);
                     planes.push(matte);
                 }
@@ -135,7 +138,11 @@ impl LottieScene {
             blocks.push(Block::Plain(0));
             planes.push(Plane::build(&composition, &[]));
         }
-        Self { composition, planes, blocks }
+        Self {
+            composition,
+            planes,
+            blocks,
+        }
     }
 
     /// The composition this scene draws.
@@ -169,12 +176,7 @@ impl LottieScene {
 
 /// Moves the waiting plain layers into a plane of their own, if they draw
 /// anything.
-fn flush_plain(
-    composition: &Composition,
-    run: &mut Vec<usize>,
-    planes: &mut Vec<Plane>,
-    blocks: &mut Vec<Block>,
-) {
+fn flush_plain(composition: &Composition, run: &mut Vec<usize>, planes: &mut Vec<Plane>, blocks: &mut Vec<Block>) {
     if run.is_empty() {
         return;
     }
@@ -203,11 +205,16 @@ impl Plane {
             let items = leaf.items(composition);
             let mut commands = Vec::new();
             leaf.commands(items, base, &mut commands);
-            geometries.push(SvgGeometry { commands: Arc::from(commands) });
+            geometries.push(SvgGeometry {
+                commands: Arc::from(commands),
+            });
             nodes.push(base_node(i, &items[leaf.painter], base));
         }
         let scene = Arc::new(SvgScene {
-            viewport: SvgViewport { width: composition.width, height: composition.height },
+            viewport: SvgViewport {
+                width: composition.width,
+                height: composition.height,
+            },
             nodes: Arc::from(nodes),
             geometries: Arc::from(geometries),
             resources: Arc::new(SvgResourceGraph::empty()),
@@ -289,8 +296,7 @@ impl Plane {
                     }
                 }
                 Shape::Stroke(stroke) => {
-                    let color =
-                        paint_color(stroke.color.value_at(frame), stroke.opacity.value_at(frame));
+                    let color = paint_color(stroke.color.value_at(frame), stroke.opacity.value_at(frame));
                     if node.stroke.as_ref().is_none_or(|base| base.color != color) {
                         change.stroke = Some(Some(color));
                     }
@@ -303,7 +309,12 @@ impl Plane {
             if leaf.animated_geometry {
                 let mut commands = Vec::new();
                 leaf.commands(items, frame, &mut commands);
-                geometry_patch.push((i, SvgGeometry { commands: Arc::from(commands) }));
+                geometry_patch.push((
+                    i,
+                    SvgGeometry {
+                        commands: Arc::from(commands),
+                    },
+                ));
             }
             if change.transform.is_some()
                 || change.opacity.is_some()
@@ -344,7 +355,10 @@ impl Plane {
                 resources: self.scene.resources.clone(),
             })
         };
-        LottieFrame { scene, overrides: Arc::from(overrides) }
+        LottieFrame {
+            scene,
+            overrides: Arc::from(overrides),
+        }
     }
 }
 
@@ -422,8 +436,7 @@ fn collect(items: &[Shape], layer: usize, path: &mut Vec<usize>, leaves: &mut Ve
             Shape::Fill(_) | Shape::Stroke(_) => {
                 let mut groups: Vec<ShapeGroup> = Vec::new();
                 for s in (0..k).filter(|&j| matches!(items[j], Shape::Rect(_) | Shape::Ellipse(_) | Shape::Path(_))) {
-                    let trims: Vec<usize> =
-                        (s + 1..k).filter(|&j| matches!(items[j], Shape::Trim(_))).collect();
+                    let trims: Vec<usize> = (s + 1..k).filter(|&j| matches!(items[j], Shape::Trim(_))).collect();
                     match groups.last_mut() {
                         Some(group) if group.trims == trims => group.shapes.push(s),
                         _ => groups.push(ShapeGroup { shapes: vec![s], trims }),
@@ -468,9 +481,7 @@ fn geometry_is_animated(shape: &Shape) -> bool {
                 || matches!(r.size, Property::Animated(_))
                 || matches!(r.roundness, Property::Animated(_))
         }
-        Shape::Ellipse(e) => {
-            matches!(e.position, Property::Animated(_)) || matches!(e.size, Property::Animated(_))
-        }
+        Shape::Ellipse(e) => matches!(e.position, Property::Animated(_)) || matches!(e.size, Property::Animated(_)),
         Shape::Path(p) => matches!(p.path, Property::Animated(_)),
         _ => false,
     }
@@ -549,5 +560,12 @@ fn paint_color(color: Rgba, opacity_percent: f32) -> SvgColor {
 }
 
 fn svg_transform(m: Affine) -> SvgTransform {
-    SvgTransform { sx: m.a, ky: m.b, kx: m.c, sy: m.d, tx: m.e, ty: m.f }
+    SvgTransform {
+        sx: m.a,
+        ky: m.b,
+        kx: m.c,
+        sy: m.d,
+        tx: m.e,
+        ty: m.f,
+    }
 }

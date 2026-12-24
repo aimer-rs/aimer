@@ -260,9 +260,7 @@ pub struct CacheBounds {
 impl CacheBounds {
     #[allow(clippy::new_without_default)]
     pub fn new() -> Self {
-        Self {
-            bound: Cell::new(None),
-        }
+        Self { bound: Cell::new(None) }
     }
 
     pub const fn with_vec2d(vec2d: Vec2d) -> Self {
@@ -420,20 +418,11 @@ mod cache_bounds_tests {
     #[test]
     fn save_is_visible_to_is_inside_through_shared_ref() {
         let bounds = CacheBounds::new();
-        assert!(
-            !bounds.is_inside(50.0, 50.0),
-            "empty bounds contain nothing"
-        );
+        assert!(!bounds.is_inside(50.0, 50.0), "empty bounds contain nothing");
 
         bounds.save(10.0, 20.0, 100.0, 50.0);
-        assert!(
-            bounds.is_inside(50.0, 40.0),
-            "point inside must be detected after save"
-        );
-        assert!(
-            !bounds.is_inside(200.0, 40.0),
-            "point outside must be rejected"
-        );
+        assert!(bounds.is_inside(50.0, 40.0), "point inside must be detected after save");
+        assert!(!bounds.is_inside(200.0, 40.0), "point outside must be rejected");
     }
 }
 

@@ -21,9 +21,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use aimer_venus::{Lane, LaneState};
 
 use super::commit;
-use crate::error::{
-    StorageCapability, StorageError, StorageIoKind, StorageOperation, StorageResult,
-};
+use crate::error::{StorageCapability, StorageError, StorageIoKind, StorageOperation, StorageResult};
 use crate::limits::{StorageLimits, Usage};
 use crate::storage::{StorageFuture, ready};
 
@@ -85,25 +83,14 @@ pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// `mutates` operation also waits for the last batch to be synced and its
 /// journal retired, so a stale journal is never replayed over a newer write;
 /// reads do not wait, because they see applied data either way.
-pub(super) fn submit<T, F>(
-    lane: &Lane<Inner>,
-    operation: StorageOperation,
-    mutates: bool,
-    work: F,
-) -> StorageFuture<T>
+pub(super) fn submit<T, F>(lane: &Lane<Inner>, operation: StorageOperation, mutates: bool, work: F) -> StorageFuture<T>
 where
     T: Send + 'static,
     F: FnOnce(&Inner) -> StorageResult<T> + Send + 'static,
 {
     let job = move |inner: &Inner| {
         commit::recover(inner)
-            .and_then(|()| {
-                if mutates {
-                    commit::checkpoint(inner)
-                } else {
-                    Ok(())
-                }
-            })
+            .and_then(|()| if mutates { commit::checkpoint(inner) } else { Ok(()) })
             .and_then(|()| work(inner))
     };
     match lane.submit(job) {

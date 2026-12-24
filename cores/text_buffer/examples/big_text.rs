@@ -14,7 +14,11 @@ fn resident_megabytes() -> f64 {
         .args(["-o", "rss=", "-p", &std::process::id().to_string()])
         .output()
         .expect("ps runs");
-    String::from_utf8_lossy(&output.stdout).trim().parse::<f64>().unwrap_or(0.0) / 1024.0
+    String::from_utf8_lossy(&output.stdout)
+        .trim()
+        .parse::<f64>()
+        .unwrap_or(0.0)
+        / 1024.0
 }
 
 fn main() {
@@ -56,7 +60,9 @@ fn main() {
             state ^= state << 13;
             state ^= state >> 7;
             state ^= state << 17;
-            let at = scattered.text().floor_grapheme_boundary(state as usize % scattered.text().len());
+            let at = scattered
+                .text()
+                .floor_grapheme_boundary(state as usize % scattered.text().len());
             scattered.replace(at..at, "y");
         }
         let anywhere = started.elapsed() / edits as u32;

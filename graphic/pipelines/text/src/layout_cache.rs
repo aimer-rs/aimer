@@ -155,11 +155,7 @@ impl LayoutCache {
     ///
     /// The two-key read serves canonicalized layouts: a span whose wrapping width was canonicalized
     /// away may still be cached under the width its shaping-less first frame keyed it by.
-    pub(super) fn touch_with_fallback(
-        &mut self,
-        primary: &LayoutCacheKey,
-        fallback: Option<&LayoutCacheKey>,
-    ) -> bool {
+    pub(super) fn touch_with_fallback(&mut self, primary: &LayoutCacheKey, fallback: Option<&LayoutCacheKey>) -> bool {
         self.cache.with_first(primary, fallback, |_| ()).is_some()
     }
 
@@ -170,8 +166,7 @@ impl LayoutCache {
         primary: &LayoutCacheKey,
         fallback: Option<&LayoutCacheKey>,
     ) -> Option<&[PositionedGlyph]> {
-        self.peek(primary)
-            .or_else(|| fallback.and_then(|key| self.peek(key)))
+        self.peek(primary).or_else(|| fallback.and_then(|key| self.peek(key)))
     }
 
     /// Reads the first resident entry among `primary` and `fallback` through `read`, stamping it as
@@ -245,7 +240,15 @@ impl LayoutCache {
     pub(super) fn insert(&mut self, key: LayoutCacheKey, layout: impl Into<PositionedTextLayout>) {
         let layout = layout.into();
         let bytes = layout.heap_bytes();
-        self.cache.insert(key, CachedLayout { layout, distinct: OnceCell::new(), paint: RefCell::new(None) }, bytes);
+        self.cache.insert(
+            key,
+            CachedLayout {
+                layout,
+                distinct: OnceCell::new(),
+                paint: RefCell::new(None),
+            },
+            bytes,
+        );
     }
 
     /// Inserts every layout of `layouts`, each stamped as used by the current
@@ -263,9 +266,9 @@ impl LayoutCache {
 #[cfg(test)]
 mod tests {
     use super::{CachedLayout, LayoutCache};
-    use crate::glyph_rasterizer::GlyphKey;
-    use crate::font::{FontFamily, FontStyle, FontWeight};
     use crate::cache_key::LayoutCacheKey;
+    use crate::font::{FontFamily, FontStyle, FontWeight};
+    use crate::glyph_rasterizer::GlyphKey;
 
     /// A key standing in for one span laid out at `width`.
     fn key(text: &str, width: f32) -> LayoutCacheKey {
@@ -301,12 +304,23 @@ mod tests {
         cache.begin_frame();
         // "abracadabra" and a bigger "a": a repeated glyph, and a glyph of the same face at
         // another size, which is another key.
-        let glyphs: Vec<_> = [1, 2, 3, 1, 4, 1, 5, 1, 2, 3, 1].iter().map(|&id| glyph(id, 16.0)).chain([glyph(1, 24.0)]).collect();
+        let glyphs: Vec<_> = [1, 2, 3, 1, 4, 1, 5, 1, 2, 3, 1]
+            .iter()
+            .map(|&id| glyph(id, 16.0))
+            .chain([glyph(1, 24.0)])
+            .collect();
         cache.insert(key("abracadabra", 100.0), glyphs);
 
-        let distinct = cache.with_layout_with_fallback(&key("abracadabra", 100.0), None, |entry| entry.distinct_glyphs().to_vec()).unwrap();
+        let distinct = cache
+            .with_layout_with_fallback(&key("abracadabra", 100.0), None, |entry| {
+                entry.distinct_glyphs().to_vec()
+            })
+            .unwrap();
 
-        let ids: Vec<(u16, u32)> = distinct.iter().map(|(key, _)| (key.glyph_id, key.size_tenths)).collect();
+        let ids: Vec<(u16, u32)> = distinct
+            .iter()
+            .map(|(key, _)| (key.glyph_id, key.size_tenths))
+            .collect();
         assert_eq!(ids, [(1, 160), (2, 160), (3, 160), (4, 160), (5, 160), (1, 240)]);
         assert_eq!(distinct[5].1, 24.0, "with the font size it was drawn at");
     }
@@ -318,10 +332,27 @@ mod tests {
         cache.insert(key("a", 100.0), vec![glyph(7, 16.0), glyph(7, 16.0)]);
 
         let distinct = |entry: &CachedLayout| entry.distinct_glyphs().len();
-        assert_eq!(cache.with_layout_with_fallback(&key("a", 999.0), Some(&key("a", 100.0)), distinct), Some(1));
-        assert!(cache.with_layout_with_fallback(&key("a", 999.0), None, distinct).is_none());
-        assert!(cache.with_layout_with_fallback(&key("a", 999.0), Some(&key("b", 1.0)), distinct).is_none());
-        assert_eq!(cache.peek_distinct_glyphs_with_fallback(&key("a", 100.0), None).unwrap().len(), 1);
+        assert_eq!(
+            cache.with_layout_with_fallback(&key("a", 999.0), Some(&key("a", 100.0)), distinct),
+            Some(1)
+        );
+        assert!(
+            cache
+                .with_layout_with_fallback(&key("a", 999.0), None, distinct)
+                .is_none()
+        );
+        assert!(
+            cache
+                .with_layout_with_fallback(&key("a", 999.0), Some(&key("b", 1.0)), distinct)
+                .is_none()
+        );
+        assert_eq!(
+            cache
+                .peek_distinct_glyphs_with_fallback(&key("a", 100.0), None)
+                .unwrap()
+                .len(),
+            1
+        );
     }
 
     #[test]
@@ -331,7 +362,11 @@ mod tests {
         cache.insert(key("kept", 100.0), vec![glyph(1, 16.0)]);
         cache.insert(key("dropped", 100.0), vec![glyph(2, 16.0)]);
         cache.begin_frame();
-        assert!(cache.with_layout_with_fallback(&key("kept", 100.0), None, |entry| entry.distinct_glyphs().len()).is_some());
+        assert!(
+            cache
+                .with_layout_with_fallback(&key("kept", 100.0), None, |entry| entry.distinct_glyphs().len())
+                .is_some()
+        );
 
         cache.begin_frame();
 
@@ -393,20 +428,37 @@ mod tests {
         let (plain, slanted) = (variant(false), variant(true));
         let remembered = paint(3);
         let recall = |cache: &mut LayoutCache, variant: &crate::paint_cache::PaintVariant, epoch: u64| {
-            cache.with_layout_with_fallback(&key("a", 100.0), None, |entry| entry.remembered_paint(variant, epoch)).unwrap()
+            cache
+                .with_layout_with_fallback(&key("a", 100.0), None, |entry| entry.remembered_paint(variant, epoch))
+                .unwrap()
         };
 
         assert!(recall(&mut cache, &plain, 7).is_none(), "nothing yet");
         assert!(cache.remember_paint(&key("a", 100.0), None, plain.clone(), 7, remembered.clone()));
-        assert!(std::sync::Arc::ptr_eq(&recall(&mut cache, &plain, 7).expect("remembered"), &remembered));
-        assert!(recall(&mut cache, &slanted, 7).is_none(), "another variant is another template");
-        assert!(recall(&mut cache, &plain, 8).is_none(), "and so is another epoch: the atlas moved");
+        assert!(std::sync::Arc::ptr_eq(
+            &recall(&mut cache, &plain, 7).expect("remembered"),
+            &remembered
+        ));
+        assert!(
+            recall(&mut cache, &slanted, 7).is_none(),
+            "another variant is another template"
+        );
+        assert!(
+            recall(&mut cache, &plain, 8).is_none(),
+            "and so is another epoch: the atlas moved"
+        );
 
         // A newer one replaces it, and what is not resident cannot remember.
         let newer = paint(4);
         assert!(cache.remember_paint(&key("a", 100.0), None, slanted.clone(), 7, newer.clone()));
-        assert!(std::sync::Arc::ptr_eq(&recall(&mut cache, &slanted, 7).expect("the newer"), &newer));
-        assert!(recall(&mut cache, &plain, 7).is_none(), "one template is kept for a layout");
+        assert!(std::sync::Arc::ptr_eq(
+            &recall(&mut cache, &slanted, 7).expect("the newer"),
+            &newer
+        ));
+        assert!(
+            recall(&mut cache, &plain, 7).is_none(),
+            "one template is kept for a layout"
+        );
         assert!(!cache.remember_paint(&key("absent", 1.0), None, plain, 7, remembered));
     }
 
@@ -418,9 +470,17 @@ mod tests {
         let plain = variant(false);
         let remembered = paint(1);
 
-        assert!(cache.remember_paint(&key("a", 999.0), Some(&key("a", 100.0)), plain.clone(), 1, remembered.clone()));
+        assert!(cache.remember_paint(
+            &key("a", 999.0),
+            Some(&key("a", 100.0)),
+            plain.clone(),
+            1,
+            remembered.clone()
+        ));
 
-        let recalled = cache.with_layout_with_fallback(&key("a", 100.0), None, |entry| entry.remembered_paint(&plain, 1)).unwrap();
+        let recalled = cache
+            .with_layout_with_fallback(&key("a", 100.0), None, |entry| entry.remembered_paint(&plain, 1))
+            .unwrap();
         assert!(std::sync::Arc::ptr_eq(&recalled.expect("remembered"), &remembered));
     }
 

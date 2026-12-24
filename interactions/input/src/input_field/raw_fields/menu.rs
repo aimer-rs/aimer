@@ -11,7 +11,9 @@ use aimer_attribute::position::Vec2d;
 use aimer_ctxmenu::{ContextMenu, ContextMenuShape, ContextMenuStyle, ModalHandle};
 
 use super::{MenuOrigin, RawTextField, clipboard_read, clipboard_write};
-use crate::input_field::context_menu::{ContextMenuExtras, ContextMenuRequest, FieldAction, FieldMenuState, actions_for, in_groups, items};
+use crate::input_field::context_menu::{
+    ContextMenuExtras, ContextMenuRequest, FieldAction, FieldMenuState, actions_for, in_groups, items,
+};
 use crate::input_field::line_labels::FieldSpot;
 
 /// What the open menu and the field that raised it share: the menu's callbacks write here, and the field reads it on its next frame.
@@ -336,12 +338,7 @@ mod tests {
     }
 
     fn release(source: PointerSource, x: f32, y: f32) -> ElementEvent {
-        ElementEvent::PointerUp(PointerInfo::new(
-            Vec2d { x, y },
-            source,
-            0,
-            PointerButton::Primary,
-        ))
+        ElementEvent::PointerUp(PointerInfo::new(Vec2d { x, y }, source, 0, PointerButton::Primary))
     }
 
     fn verbs(field: &RawTextField) -> Vec<FieldAction> {
@@ -349,7 +346,11 @@ mod tests {
     }
 
     /// A field that is asked for what to add to its menu, and the requests it was asked with.
-    fn field_with_extras(text: &str, before: &'static [&'static str], after: &'static [&'static str]) -> (RawTextField, Rc<RefCell<Vec<ContextMenuRequest>>>) {
+    fn field_with_extras(
+        text: &str,
+        before: &'static [&'static str],
+        after: &'static [&'static str],
+    ) -> (RawTextField, Rc<RefCell<Vec<ContextMenuRequest>>>) {
         let mut field = field(text);
         let seen: Rc<RefCell<Vec<ContextMenuRequest>>> = Rc::default();
         let record = Rc::clone(&seen);
@@ -370,8 +371,15 @@ mod tests {
         field.raise_pending_menu();
 
         assert!(field.menu_is_open());
-        assert_eq!(field.menu_shared().extra_counts.get(), (1, 2), "one row before the verbs and two after");
-        assert!(verbs(&field).contains(&FieldAction::SelectAll), "the verbs are still the field's own");
+        assert_eq!(
+            field.menu_shared().extra_counts.get(),
+            (1, 2),
+            "one row before the verbs and two after"
+        );
+        assert!(
+            verbs(&field).contains(&FieldAction::SelectAll),
+            "the verbs are still the field's own"
+        );
     }
 
     #[test]
@@ -380,7 +388,10 @@ mod tests {
         let mut field = focused_field(controller);
         field.read_only = true;
         field.cached_bounds.save(0.0, 0.0, 200.0, 32.0);
-        field.context_menu_extras = Some(Rc::new(|_: &ContextMenuRequest| ContextMenuExtras { before: Vec::new(), after: vec![ContextMenuItem::new("Usages")] }));
+        field.context_menu_extras = Some(Rc::new(|_: &ContextMenuRequest| ContextMenuExtras {
+            before: Vec::new(),
+            after: vec![ContextMenuItem::new("Usages")],
+        }));
 
         field.request_menu(MenuOrigin::Hold);
         field.raise_pending_menu();
@@ -410,7 +421,11 @@ mod tests {
         let seen = seen.borrow();
         assert_eq!(seen.len(), 1, "asked once for each menu that is raised");
         assert_eq!(seen[0].selection, 0..3, "two characters, three bytes");
-        assert_eq!((seen[0].spot.x, seen[0].spot.y), (20.0, 16.0), "where it was clicked, in the field's own coordinates");
+        assert_eq!(
+            (seen[0].spot.x, seen[0].spot.y),
+            (20.0, 16.0),
+            "where it was clicked, in the field's own coordinates"
+        );
         assert!(seen[0].spot.extent.is_some());
     }
 
@@ -427,11 +442,23 @@ mod tests {
     fn a_row_the_app_added_closes_the_menu_and_a_clipboard_row_is_its_verb() {
         let verbs = [FieldAction::Copy, FieldAction::SelectAll];
         // One row before the verbs and one after them.
-        assert_eq!(super::chosen_for(0, 1, &verbs), FieldAction::Dismiss, "the app's row runs what it was given, and the menu closes");
+        assert_eq!(
+            super::chosen_for(0, 1, &verbs),
+            FieldAction::Dismiss,
+            "the app's row runs what it was given, and the menu closes"
+        );
         assert_eq!(super::chosen_for(1, 1, &verbs), FieldAction::Copy);
         assert_eq!(super::chosen_for(2, 1, &verbs), FieldAction::SelectAll);
-        assert_eq!(super::chosen_for(3, 1, &verbs), FieldAction::Dismiss, "the row after the verbs");
-        assert_eq!(super::chosen_for(9, 1, &verbs), FieldAction::Dismiss, "a row that is not there is nothing to run");
+        assert_eq!(
+            super::chosen_for(3, 1, &verbs),
+            FieldAction::Dismiss,
+            "the row after the verbs"
+        );
+        assert_eq!(
+            super::chosen_for(9, 1, &verbs),
+            FieldAction::Dismiss,
+            "a row that is not there is nothing to run"
+        );
     }
 
     #[test]
@@ -441,16 +468,26 @@ mod tests {
         field.raise_pending_menu();
 
         field.menu_shared().choose(0);
-        assert!(field.menu_is_open(), "a verb of the field's is run by its next frame, which closes the menu if it should");
+        assert!(
+            field.menu_is_open(),
+            "a verb of the field's is run by its next frame, which closes the menu if it should"
+        );
         field.menu_shared().choose(verbs(&field).len());
 
-        assert!(!field.menu_is_open(), "what the row does may take the field away: nothing else would close the menu");
+        assert!(
+            !field.menu_is_open(),
+            "what the row does may take the field away: nothing else would close the menu"
+        );
     }
 
     /// A field made again with the same controller, as a pane that is built again does, and given what the one before had.
     fn rebuilt(old: &RawTextField) -> RawTextField {
         let controller = old.controller.clone();
-        let new = RawTextField::new(super::super::test_support::field_config(controller), crate::input_field::caret::CaretBlink::new(), aimer_widget::FocusNode::new());
+        let new = RawTextField::new(
+            super::super::test_support::field_config(controller),
+            crate::input_field::caret::CaretBlink::new(),
+            aimer_widget::FocusNode::new(),
+        );
         new.adopt_runtime_state_from(old as &dyn aimer_widget::Element);
         new
     }
@@ -464,10 +501,19 @@ mod tests {
 
         let new = rebuilt(&old);
 
-        assert!(new.menu_is_open(), "it is the same menu, and the new field knows it is open");
+        assert!(
+            new.menu_is_open(),
+            "it is the same menu, and the new field knows it is open"
+        );
         new.dismiss_menu();
-        assert!(!new.menu_is_open(), "and closes it: it is not left over the text with no one to close it");
-        assert!(!old.menu_is_open(), "the same menu is closed for the one it was raised by too");
+        assert!(
+            !new.menu_is_open(),
+            "and closes it: it is not left over the text with no one to close it"
+        );
+        assert!(
+            !old.menu_is_open(),
+            "the same menu is closed for the one it was raised by too"
+        );
     }
 
     #[test]
@@ -481,7 +527,11 @@ mod tests {
         old.menu_shared().chosen.set(Some(FieldAction::SelectAll));
         new.apply_chosen_action();
 
-        assert_eq!(new.cursor.selection_range(), Some((0, new.controller.grapheme_count())), "applied to the text that is on screen");
+        assert_eq!(
+            new.cursor.selection_range(),
+            Some((0, new.controller.grapheme_count())),
+            "applied to the text that is on screen"
+        );
         assert_eq!(new.menu_shared().chosen.get(), None, "once");
     }
 
@@ -498,28 +548,27 @@ mod tests {
     #[test]
     fn the_apps_look_is_the_look_of_the_list_and_the_pill_keeps_its_own() {
         let mut field = field("hello world");
-        assert_eq!(field.menu_style(ContextMenuShape::List).row_height, aimer_ctxmenu::ContextMenuStyle::list().row_height, "none given: the default");
+        assert_eq!(
+            field.menu_style(ContextMenuShape::List).row_height,
+            aimer_ctxmenu::ContextMenuStyle::list().row_height,
+            "none given: the default"
+        );
         field.context_menu_style = Some(aimer_ctxmenu::ContextMenuStyle::list().row_height(40.0));
         assert_eq!(field.menu_style(ContextMenuShape::List).row_height, 40.0);
-        assert_eq!(field.menu_style(ContextMenuShape::Pill).row_height, aimer_ctxmenu::ContextMenuStyle::pill().row_height, "a finger's menu is not the desktop's");
+        assert_eq!(
+            field.menu_style(ContextMenuShape::Pill).row_height,
+            aimer_ctxmenu::ContextMenuStyle::pill().row_height,
+            "a finger's menu is not the desktop's"
+        );
     }
 
     #[test]
     fn a_finger_that_rests_raises_the_pill() {
         let field = field("hello world");
-        let _ = field.on_event(&press(
-            PointerSource::Touch,
-            PointerButton::Primary,
-            20.0,
-            16.0,
-        ));
+        let _ = field.on_event(&press(PointerSource::Touch, PointerButton::Primary, 20.0, 16.0));
         advance(&field, LONG_PRESS_DURATION);
 
-        assert!(
-            field
-                .on_event(&release(PointerSource::Touch, 20.0, 16.0))
-                .is_consumed()
-        );
+        assert!(field.on_event(&release(PointerSource::Touch, 20.0, 16.0)).is_consumed());
         field.raise_pending_menu();
 
         assert!(field.menu_is_open());
@@ -529,12 +578,7 @@ mod tests {
     #[test]
     fn a_finger_that_taps_raises_nothing() {
         let field = field("hello world");
-        let _ = field.on_event(&press(
-            PointerSource::Touch,
-            PointerButton::Primary,
-            20.0,
-            16.0,
-        ));
+        let _ = field.on_event(&press(PointerSource::Touch, PointerButton::Primary, 20.0, 16.0));
         advance(&field, Duration::from_millis(60));
 
         let _ = field.on_event(&release(PointerSource::Touch, 20.0, 16.0));
@@ -546,12 +590,7 @@ mod tests {
     #[test]
     fn a_finger_that_drags_raises_nothing() {
         let field = field("hello world");
-        let _ = field.on_event(&press(
-            PointerSource::Touch,
-            PointerButton::Primary,
-            20.0,
-            16.0,
-        ));
+        let _ = field.on_event(&press(PointerSource::Touch, PointerButton::Primary, 20.0, 16.0));
         let _ = field.on_event(&ElementEvent::PointerMove(PointerInfo::new(
             Vec2d { x: 180.0, y: 16.0 },
             PointerSource::Touch,
@@ -572,12 +611,7 @@ mod tests {
 
         assert!(
             field
-                .on_event(&press(
-                    PointerSource::Mouse,
-                    PointerButton::Secondary,
-                    20.0,
-                    16.0
-                ))
+                .on_event(&press(PointerSource::Mouse, PointerButton::Secondary, 20.0, 16.0))
                 .is_consumed()
         );
         field.raise_pending_menu();
@@ -597,12 +631,7 @@ mod tests {
     #[test]
     fn a_right_click_does_not_start_a_drag_selection() {
         let field = field("hello world");
-        let _ = field.on_event(&press(
-            PointerSource::Mouse,
-            PointerButton::Secondary,
-            20.0,
-            16.0,
-        ));
+        let _ = field.on_event(&press(PointerSource::Mouse, PointerButton::Secondary, 20.0, 16.0));
 
         assert!(field.mouse_held.get().is_none());
     }
@@ -688,12 +717,7 @@ mod tests {
         field.request_menu(MenuOrigin::Hold);
         field.raise_pending_menu();
 
-        let _ = field.on_event(&press(
-            PointerSource::Mouse,
-            PointerButton::Primary,
-            400.0,
-            400.0,
-        ));
+        let _ = field.on_event(&press(PointerSource::Mouse, PointerButton::Primary, 400.0, 400.0));
 
         assert!(!field.menu_is_open());
     }
@@ -701,12 +725,7 @@ mod tests {
     #[test]
     fn a_cancelled_gesture_forgets_the_press_that_would_raise_a_menu() {
         let field = field("hello world");
-        let _ = field.on_event(&press(
-            PointerSource::Touch,
-            PointerButton::Primary,
-            20.0,
-            16.0,
-        ));
+        let _ = field.on_event(&press(PointerSource::Touch, PointerButton::Primary, 20.0, 16.0));
 
         let _ = field.on_event(&ElementEvent::Cancel);
         advance(&field, LONG_PRESS_DURATION);
@@ -723,12 +742,7 @@ mod tests {
     #[test]
     fn the_cancel_the_menu_itself_causes_leaves_it_open() {
         let field = field("hello world");
-        let _ = field.on_event(&press(
-            PointerSource::Mouse,
-            PointerButton::Secondary,
-            20.0,
-            16.0,
-        ));
+        let _ = field.on_event(&press(PointerSource::Mouse, PointerButton::Secondary, 20.0, 16.0));
         field.raise_pending_menu();
         assert!(field.menu_is_open());
 
@@ -738,10 +752,7 @@ mod tests {
         let _ = field.on_event(&ElementEvent::Cancel);
 
         assert!(field.menu_is_open(), "a menu may not cancel itself");
-        assert!(
-            field.is_focused(),
-            "the selection the menu acts on has to survive it"
-        );
+        assert!(field.is_focused(), "the selection the menu acts on has to survive it");
     }
 
     #[test]

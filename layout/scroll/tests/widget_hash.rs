@@ -2,12 +2,12 @@
 //! shared handle, so it is compared by identity.
 
 use aimer_attribute::Dimension;
-use aimer_widget::base::Colors;
 use aimer_container::SizedBox;
 use aimer_scroll::{
     OverscrollSources, ScrollAxis, ScrollBar, ScrollBarPlacement, ScrollBehavior, ScrollController, Scrollable,
 };
 use aimer_widget::base::BuildContext;
+use aimer_widget::base::Colors;
 use aimer_widget::testing::assert_hashes_distinct;
 use aimer_widget::{AnyElement, ContentHash, Widget};
 
@@ -82,7 +82,10 @@ fn scrollable_hashes_its_controller_by_identity() {
     let controller = ScrollController::default();
     let with = |controller: &ScrollController| scrollable(|s| s.controller(controller.clone()), leaf(1.0));
     assert_eq!(with(&controller), with(&controller));
-    assert_hashes_distinct(with(&controller), &[with(&ScrollController::default()), scrollable(|s| s, leaf(1.0))]);
+    assert_hashes_distinct(
+        with(&controller),
+        &[with(&ScrollController::default()), scrollable(|s| s, leaf(1.0))],
+    );
 }
 
 /// A bar is a widget too, and hashes what it looks like.

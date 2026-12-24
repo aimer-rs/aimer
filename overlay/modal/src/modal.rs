@@ -10,8 +10,8 @@ use aimer_macro::Rebuildable;
 use aimer_space::Alignment;
 use aimer_widget::base::{BuildContext, Color};
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, LayoutElement,
-    RequiredChild, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, LayoutElement, RequiredChild, VisitorElement,
+    Widget,
 };
 
 use crate::ModalAnimation;
@@ -175,12 +175,7 @@ impl<W: Widget + 'static> Modal<W> {
             Some(scope) => scope.wrap(scope.with(ctx, |ctx| self.child.to_element(ctx))),
             None => self.child.to_element(ctx),
         };
-        let child = wrap_animated_content(
-            content,
-            self.animation.clone(),
-            timeline.clone(),
-            true,
-        );
+        let child = wrap_animated_content(content, self.animation.clone(), timeline.clone(), true);
         RawModal {
             barrier,
             child,
@@ -212,12 +207,8 @@ impl<W: Widget + 'static> Modal<W> {
 impl<W: Widget + 'static> Widget for Modal<W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let created_at = self.created_at;
-        self.to_raw_element(
-            ctx,
-            None,
-            Rc::new(RefCell::new(ModalTimeline::new_static())),
-        )
-        .created_at(created_at)
+        self.to_raw_element(ctx, None, Rc::new(RefCell::new(ModalTimeline::new_static())))
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -286,21 +277,13 @@ impl Drawable for RawModal {
         ctx: &BuildContext,
         child: &dyn Element,
         child_index: usize,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         if child_index != 1 || !std::ptr::eq(child, self.child.as_ref()) {
             return None;
         }
         let (size, offset, _) = self.retained_child_layout(ctx)?;
         Some((
-            aimer_cupid::draw_cmd::Rect::new(
-                offset.x,
-                offset.y,
-                size.width,
-                size.height,
-            ),
+            aimer_cupid::draw_cmd::Rect::new(offset.x, offset.y, size.width, size.height),
             None,
         ))
     }
@@ -313,11 +296,7 @@ impl EventElement for RawModal {
 
     fn on_event(&self, event: &ElementEvent) -> EventResult {
         let dismiss = match event {
-            ElementEvent::PointerDown(pointer)
-                if self.barrier_dismissible && !self.contains_child(pointer.pos) =>
-            {
-                true
-            }
+            ElementEvent::PointerDown(pointer) if self.barrier_dismissible && !self.contains_child(pointer.pos) => true,
             ElementEvent::KeyInput {
                 key: NamedKey::Escape,
                 action: KeyAction::Pressed,
@@ -337,10 +316,7 @@ impl RawModal {
         contains(&self.child_bounds, position)
     }
 
-    fn retained_child_layout<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-    ) -> Option<(ResolvedSize, Vec2d, BuildContext<'a>)> {
+    fn retained_child_layout<'a>(&self, ctx: &BuildContext<'a>) -> Option<(ResolvedSize, Vec2d, BuildContext<'a>)> {
         if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
@@ -371,9 +347,10 @@ impl RawModal {
             y: ctx.parent_pos().y + offset.y,
         });
         child_context.box_constraint = viewport_constraint(ctx);
-        child_context.set_visible_rect(ctx
-            .visible_rect()
-            .map(|(x, y, width, height)| (x - offset.x, y - offset.y, width, height)));
+        child_context.set_visible_rect(
+            ctx.visible_rect()
+                .map(|(x, y, width, height)| (x - offset.x, y - offset.y, width, height)),
+        );
         Some((child_size, offset, child_context))
     }
 }
@@ -402,7 +379,6 @@ impl VisitorElement for RawModal {
         visitor(0, self.barrier.as_ref());
         visitor(1, self.child.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.barrier.as_ref());

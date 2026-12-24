@@ -10,8 +10,8 @@ use super::*;
 use aimer_container::Container;
 use aimer_flex::Expanded;
 use aimer_input::button::Button;
-use aimer_style::LayoutSpacing;
 use aimer_space::{Positioned, Stack};
+use aimer_style::LayoutSpacing;
 use winit::event::Touch;
 
 const BAR_TOP: f32 = 60.0;
@@ -33,15 +33,13 @@ fn start_order(scrollable: bool, bar_first: bool) -> (HeadlessAimerApp<impl Widg
     let bar = Container::new()
         .height(60)
         .padding(LayoutSpacing::all(12))
-        .child(
-            Row::new().children(vec![
+        .child(Row::new().children(vec![
                 Button::new()
                     .on_press(move || press.set(press.get() + 1))
                     .child(SizedBox::new().width(100).height(36))
                     .boxed(),
                 Expanded::new().box_child(SizedBox::new()),
-            ]),
-        );
+            ]));
     let rows = (0..40)
         .map(|_| SizedBox::new().height(60).color(Color::Rgb(40, 40, 60)).boxed())
         .collect::<Vec<_>>();
@@ -93,7 +91,10 @@ fn a_mouse_click_presses_the_bars_button() {
         position: PhysicalPosition::new(BUTTON.0, BUTTON.1),
     });
     app.pump_frames(2);
-    for state in [winit::event::ElementState::Pressed, winit::event::ElementState::Released] {
+    for state in [
+        winit::event::ElementState::Pressed,
+        winit::event::ElementState::Released,
+    ] {
         app.send_window_event(WindowEvent::MouseInput {
             device_id: DeviceId::dummy(),
             state,
@@ -164,7 +165,10 @@ fn a_mouse_press_before_any_hover_frame_presses_the_bars_button() {
         device_id: DeviceId::dummy(),
         position: PhysicalPosition::new(BUTTON.0, BUTTON.1),
     });
-    for state in [winit::event::ElementState::Pressed, winit::event::ElementState::Released] {
+    for state in [
+        winit::event::ElementState::Pressed,
+        winit::event::ElementState::Released,
+    ] {
         app.send_window_event(WindowEvent::MouseInput {
             device_id: DeviceId::dummy(),
             state,

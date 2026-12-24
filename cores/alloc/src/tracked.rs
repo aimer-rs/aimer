@@ -28,13 +28,21 @@ pub struct Counters {
 impl Counters {
     /// Totals of nothing.
     pub const fn new() -> Self {
-        Self { bytes: AtomicUsize::new(0), blocks: AtomicUsize::new(0), peak: AtomicUsize::new(0) }
+        Self {
+            bytes: AtomicUsize::new(0),
+            blocks: AtomicUsize::new(0),
+            peak: AtomicUsize::new(0),
+        }
     }
 
     /// The totals as they are now. Each is read on its own, so while other threads allocate they may
     /// be of slightly different moments.
     pub fn usage(&self) -> Usage {
-        Usage { bytes: self.bytes.load(Relaxed), blocks: self.blocks.load(Relaxed), peak_bytes: self.peak.load(Relaxed) }
+        Usage {
+            bytes: self.bytes.load(Relaxed),
+            blocks: self.blocks.load(Relaxed),
+            peak_bytes: self.peak.load(Relaxed),
+        }
     }
 
     /// Notes that a block of `old` bytes is now one of `new` bytes. A size of 0 is no block, so this
@@ -121,14 +129,20 @@ pub struct Tracked<T: MemoryTag, A: Allocator = Global> {
 impl<T: MemoryTag> Tracked<T> {
     /// Counts what comes from the global allocator.
     pub const fn new() -> Self {
-        Self { inner: Global, tag: PhantomData }
+        Self {
+            inner: Global,
+            tag: PhantomData,
+        }
     }
 }
 
 impl<T: MemoryTag, A: Allocator> Tracked<T, A> {
     /// Counts what comes from `inner`.
     pub const fn over(inner: A) -> Self {
-        Self { inner, tag: PhantomData }
+        Self {
+            inner,
+            tag: PhantomData,
+        }
     }
 }
 
@@ -140,7 +154,10 @@ impl<T: MemoryTag, A: Allocator + Default> Default for Tracked<T, A> {
 
 impl<T: MemoryTag, A: Allocator + Clone> Clone for Tracked<T, A> {
     fn clone(&self) -> Self {
-        Self { inner: self.inner.clone(), tag: PhantomData }
+        Self {
+            inner: self.inner.clone(),
+            tag: PhantomData,
+        }
     }
 }
 

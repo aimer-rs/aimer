@@ -47,10 +47,7 @@ pub fn migrate_bytes(
         if version == to_version {
             return Ok(migrated);
         }
-        let Some(migration) = migrations
-            .iter()
-            .find(|migration| migration.from_version() == version)
-        else {
+        let Some(migration) = migrations.iter().find(|migration| migration.from_version() == version) else {
             return Err(StorageError::MigrationUnavailable {
                 from_version: version,
                 to_version,

@@ -417,10 +417,7 @@ impl<T: ?Sized + 'static, const WORDS: usize> Rubick<T, WORDS> {
     #[inline]
     fn from_parts<U: 'static>(value: U, operations: &'static Operations<T>) -> Self {
         const {
-            assert!(
-                WORDS >= 1,
-                "a Rubick needs at least one word to hold its heap pointer"
-            );
+            assert!(WORDS >= 1, "a Rubick needs at least one word to hold its heap pointer");
         }
 
         let mut owner = Self {
@@ -483,9 +480,7 @@ impl<T: ?Sized + 'static, const WORDS: usize> Rubick<T, WORDS> {
             // Both layouts share a pooled class (whose payload offset is 16)
             // or are identical unpooled layouts, so the block can be reused.
             pool::heap_data_pointer(
-                previous_base
-                    .expect("heap reuse requires the previous block")
-                    .as_ptr(),
+                previous_base.expect("heap reuse requires the previous block").as_ptr(),
                 operations.heap_data_offset,
             )
         } else {

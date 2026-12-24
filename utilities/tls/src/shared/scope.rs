@@ -109,11 +109,7 @@ impl Scope<'_> {
 
     /// Updates a `Cell` thread-local in place with `f`.
     #[inline(always)]
-    pub fn update<T: Copy + 'static>(
-        &self,
-        key: &'static LocalKey<Cell<T>>,
-        f: impl FnOnce(T) -> T,
-    ) {
+    pub fn update<T: Copy + 'static>(&self, key: &'static LocalKey<Cell<T>>, f: impl FnOnce(T) -> T) {
         self.local(key).update(f);
     }
 
@@ -135,11 +131,7 @@ impl Scope<'_> {
     ///
     /// Panics if the value is currently mutably borrowed.
     #[inline(always)]
-    pub fn with_borrow<T: 'static, R>(
-        &self,
-        key: &'static LocalKey<RefCell<T>>,
-        f: impl FnOnce(&T) -> R,
-    ) -> R {
+    pub fn with_borrow<T: 'static, R>(&self, key: &'static LocalKey<RefCell<T>>, f: impl FnOnce(&T) -> R) -> R {
         f(&self.local(key).borrow())
     }
 
@@ -149,11 +141,7 @@ impl Scope<'_> {
     ///
     /// Panics if the value is currently borrowed.
     #[inline(always)]
-    pub fn with_borrow_mut<T: 'static, R>(
-        &self,
-        key: &'static LocalKey<RefCell<T>>,
-        f: impl FnOnce(&mut T) -> R,
-    ) -> R {
+    pub fn with_borrow_mut<T: 'static, R>(&self, key: &'static LocalKey<RefCell<T>>, f: impl FnOnce(&mut T) -> R) -> R {
         f(&mut self.local(key).borrow_mut())
     }
 }

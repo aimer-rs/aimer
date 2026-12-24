@@ -381,10 +381,7 @@ pub fn register_window_scope(
 
 /// Like [`register_window_scope`], for a window that also has a platform window
 /// or state of its own to bring onto the thread.
-pub fn register_window_scope_with(
-    key: WindowKey,
-    config: WindowScopeConfig,
-) -> WindowScopeRegistration {
+pub fn register_window_scope_with(key: WindowKey, config: WindowScopeConfig) -> WindowScopeRegistration {
     let scope = WindowScope { key, config };
     WINDOW_SCOPES.with(|scopes| {
         let mut scopes = scopes.borrow_mut();
@@ -461,18 +458,14 @@ pub fn enter_window_scope(key: WindowKey) -> WindowScopeGuard {
 
 fn enter_registered_scope(key: WindowKey) -> WindowScopeGuard {
     let found = WINDOW_SCOPES.with(|scopes| {
-        scopes
-            .borrow()
-            .iter()
-            .find(|scope| scope.key == key)
-            .map(|scope| {
-                (
-                    scope.config.requester.clone(),
-                    scope.config.observer.clone(),
-                    scope.config.native.clone(),
-                    scope.config.locals.clone(),
-                )
-            })
+        scopes.borrow().iter().find(|scope| scope.key == key).map(|scope| {
+            (
+                scope.config.requester.clone(),
+                scope.config.observer.clone(),
+                scope.config.native.clone(),
+                scope.config.locals.clone(),
+            )
+        })
     });
     let Some((requester, observer, native, locals)) = found else {
         return WindowScopeGuard { previous: None };
@@ -689,7 +682,14 @@ mod window_scope_tests {
                 move || observed.set(observed.get() + 1)
             },
         );
-        (key, Counted { requests, observed, _registration: registration })
+        (
+            key,
+            Counted {
+                requests,
+                observed,
+                _registration: registration,
+            },
+        )
     }
 
     #[test]
@@ -788,10 +788,7 @@ mod window_scope_tests {
         let key = WindowKey::from_address(address);
         let registration = register_window_scope_with(
             key,
-            WindowScopeConfig::new(|| {}, || {}).locals(Rc::new(Recorded {
-                log: log.clone(),
-                name,
-            })),
+            WindowScopeConfig::new(|| {}, || {}).locals(Rc::new(Recorded { log: log.clone(), name })),
         );
         (key, registration)
     }
@@ -816,10 +813,7 @@ mod window_scope_tests {
         with_window_scope(a, || {});
         with_window_scope(b, || {});
 
-        assert_eq!(
-            *log.borrow(),
-            ["a", "install", "a", "uninstall", "b", "install"]
-        );
+        assert_eq!(*log.borrow(), ["a", "install", "a", "uninstall", "b", "install"]);
     }
 
     #[test]
@@ -833,7 +827,15 @@ mod window_scope_tests {
         assert_eq!(
             *log.borrow(),
             [
-                "a", "install", "a", "uninstall", "b", "install", "b", "uninstall", "a",
+                "a",
+                "install",
+                "a",
+                "uninstall",
+                "b",
+                "install",
+                "b",
+                "uninstall",
+                "a",
                 "install"
             ]
         );
@@ -912,7 +914,10 @@ mod window_scope_tests {
         with_window_scope(a, request_scoped_frame);
 
         assert_eq!(first.requests.get(), 1);
-        assert!(!preparing_frame(a, || {}).1, "a new preparation starts with nothing held");
+        assert!(
+            !preparing_frame(a, || {}).1,
+            "a new preparation starts with nothing held"
+        );
     }
 
     /// Cost of entering a window scope, for `cargo nextest run --release
@@ -921,8 +926,8 @@ mod window_scope_tests {
     #[test]
     #[ignore = "measurement, not a check"]
     fn window_scope_cost() {
-        use std::hint::black_box;
         use aimer_time::Instant;
+        use std::hint::black_box;
 
         const ROUNDS: u32 = 20_000_000;
         let time = |label: &str, mut body: Box<dyn FnMut()>| {

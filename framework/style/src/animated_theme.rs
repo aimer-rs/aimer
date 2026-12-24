@@ -1,7 +1,7 @@
 use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
-use std::hash::{Hash, Hasher};
 use std::cell::RefCell;
+use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
 use std::rc::Rc;
 use std::time::Duration;
@@ -10,9 +10,9 @@ use aimer_animation::{AnimInstant, AnimationController, AnyCurve, Curve};
 use aimer_provider::{Provider, ProviderStore};
 use aimer_widget::base::{BuildContext, ResolvedSize, Size, Vec2d};
 use aimer_widget::{
-    AnyElement, AnyWidget, Brightness, ChildBuilder, Drawable, Element, EventElement,
-    EventTreeRole, Key, LayoutElement, Rebuildable, RequiredChild, State, StateView, StateUpdater,
-    StatefulElement, StatelessElement, VisitorElement, Widget, platform_brightness,
+    AnyElement, AnyWidget, Brightness, ChildBuilder, Drawable, Element, EventElement, EventTreeRole, Key,
+    LayoutElement, Rebuildable, RequiredChild, State, StateUpdater, StateView, StatefulElement, StatelessElement,
+    VisitorElement, Widget, platform_brightness,
 };
 
 use crate::{Theme, ThemeController, ThemeData, ThemeMode, ThemeSelection};
@@ -501,8 +501,7 @@ impl<T: Theme> State<ThemeHost<T>> for ThemeHostState<T> {
     fn on_mount(&mut self, updater: StateUpdater<Self>) {
         // A mode change is only a request to build again: `build` reads the
         // mode from the controller, which already holds it.
-        self.controller
-            .bind(move || updater.set_state(|_: &mut Self| {}));
+        self.controller.bind(move || updater.set_state(|_: &mut Self| {}));
     }
 
     fn adopt_config_from(&mut self, new: Self) {
@@ -519,15 +518,13 @@ impl<T: Theme> State<ThemeHost<T>> for ThemeHostState<T> {
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         let mut selection = this.selection.clone();
         selection.mode = this.controller.mode();
-        Provider::new()
-            .store(this.provided.clone())
-            .child(AdaptiveTheme {
-                selection,
-                duration: this.duration,
-                curve: this.curve.clone(),
-                child: this.child.clone(),
-                controller: this.controller.clone(),
-            })
+        Provider::new().store(this.provided.clone()).child(AdaptiveTheme {
+            selection,
+            duration: this.duration,
+            curve: this.curve.clone(),
+            child: this.child.clone(),
+            controller: this.controller.clone(),
+        })
     }
 }
 
@@ -611,9 +608,7 @@ impl<T: Theme> Widget for AdaptiveTheme<T> {
                 let system = theme.system_appearance(ctx);
                 // Recorded before the subtree builds, so a descendant reading
                 // the controller sees the appearance this pass resolved.
-                theme
-                    .controller
-                    .set_brightness(theme.selection.mode.resolve(system));
+                theme.controller.set_brightness(theme.selection.mode.resolve(system));
                 theme.resolved(system).to_element(ctx)
             },
             None,
@@ -891,14 +886,8 @@ mod tests {
     fn a_fresh_theme_follows_the_system_appearance() {
         let widget = AnimatedTheme::new().child(TestWidget);
 
-        assert_eq!(
-            widget.resolved(Brightness::Light, None).data,
-            ThemeData::light()
-        );
-        assert_eq!(
-            widget.resolved(Brightness::Dark, None).data,
-            ThemeData::dark()
-        );
+        assert_eq!(widget.resolved(Brightness::Light, None).data, ThemeData::light());
+        assert_eq!(widget.resolved(Brightness::Dark, None).data, ThemeData::dark());
     }
 
     #[test]
@@ -907,10 +896,7 @@ mod tests {
             .adaptive(CustomTheme { value: 1.0 }, CustomTheme { value: 2.0 })
             .child(TestWidget);
 
-        assert_eq!(
-            widget.resolved(Brightness::Dark, None).data,
-            CustomTheme { value: 2.0 }
-        );
+        assert_eq!(widget.resolved(Brightness::Dark, None).data, CustomTheme { value: 2.0 });
         assert_eq!(
             widget.resolved(Brightness::Light, None).data,
             CustomTheme { value: 1.0 }
@@ -926,19 +912,11 @@ mod tests {
 
     #[test]
     fn an_explicit_mode_ignores_the_system_appearance() {
-        let light_only = AnimatedTheme::new()
-            .mode(ThemeMode::Light)
-            .child(TestWidget);
+        let light_only = AnimatedTheme::new().mode(ThemeMode::Light).child(TestWidget);
         let dark_only = AnimatedTheme::new().mode(ThemeMode::Dark).child(TestWidget);
 
-        assert_eq!(
-            light_only.resolved(Brightness::Dark, None).data,
-            ThemeData::light()
-        );
-        assert_eq!(
-            dark_only.resolved(Brightness::Light, None).data,
-            ThemeData::dark()
-        );
+        assert_eq!(light_only.resolved(Brightness::Dark, None).data, ThemeData::light());
+        assert_eq!(dark_only.resolved(Brightness::Light, None).data, ThemeData::dark());
     }
 
     #[test]
@@ -954,10 +932,7 @@ mod tests {
 
     #[test]
     fn a_dark_counterpart_restores_following_after_a_single_theme() {
-        let widget = AnimatedTheme::new()
-            .data(theme(7))
-            .dark(theme(9))
-            .child(TestWidget);
+        let widget = AnimatedTheme::new().data(theme(7)).dark(theme(9)).child(TestWidget);
 
         assert!(widget.selection.follows_system());
         assert_eq!(widget.resolved(Brightness::Dark, None).data, theme(9));
@@ -980,14 +955,8 @@ mod tests {
 
         assert!(transition.retarget(theme(200), 0.5));
 
-        assert_eq!(
-            transition.sample(0.0).primary_color,
-            Color::Rgba(50, 50, 50, 255)
-        );
-        assert_eq!(
-            transition.sample(1.0).primary_color,
-            Color::Rgba(200, 200, 200, 255)
-        );
+        assert_eq!(transition.sample(0.0).primary_color, Color::Rgba(50, 50, 50, 255));
+        assert_eq!(transition.sample(1.0).primary_color, Color::Rgba(200, 200, 200, 255));
     }
 
     #[test]
@@ -1006,9 +975,7 @@ mod tests {
         let mut state = widget(theme(0), Duration::from_millis(200)).create_state();
         let new_state = widget(theme(101), Duration::ZERO).create_state();
 
-        <AnimatedThemeState<ThemeData> as State<ResolvedTheme<ThemeData>>>::adopt_config_from(
-            &mut state, new_state,
-        );
+        <AnimatedThemeState<ThemeData> as State<ResolvedTheme<ThemeData>>>::adopt_config_from(&mut state, new_state);
 
         assert_eq!(*state.store.read(), theme(101));
         assert_eq!(*state.current.borrow(), theme(101));
@@ -1017,8 +984,7 @@ mod tests {
 
     #[test]
     fn custom_non_copy_theme_zero_duration_publishes_exact_target() {
-        let mut state =
-            custom_widget(CustomTheme { value: 0.0 }, Duration::from_millis(200)).create_state();
+        let mut state = custom_widget(CustomTheme { value: 0.0 }, Duration::from_millis(200)).create_state();
         let new_state = custom_widget(CustomTheme { value: 101.0 }, Duration::ZERO).create_state();
 
         <AnimatedThemeState<CustomTheme> as State<ResolvedTheme<CustomTheme>>>::adopt_config_from(
@@ -1035,9 +1001,7 @@ mod tests {
         let mut state = widget(theme(0), Duration::from_millis(200)).create_state();
         let new_state = widget(theme(101), Duration::from_millis(400)).create_state();
 
-        <AnimatedThemeState<ThemeData> as State<ResolvedTheme<ThemeData>>>::adopt_config_from(
-            &mut state, new_state,
-        );
+        <AnimatedThemeState<ThemeData> as State<ResolvedTheme<ThemeData>>>::adopt_config_from(&mut state, new_state);
 
         assert_eq!(state.controller.duration(), Duration::from_millis(400));
         assert!(state.controller.is_animating());
@@ -1112,10 +1076,7 @@ mod tests {
             store: ProviderStore::new(value),
         };
 
-        assert_eq!(
-            element.event_tree_role(),
-            aimer_widget::EventTreeRole::Transparent
-        );
+        assert_eq!(element.event_tree_role(), aimer_widget::EventTreeRole::Transparent);
     }
 
     fn frame_of(state: &AnimatedThemeState<ThemeData>, ctx: &BuildContext) {
@@ -1143,9 +1104,7 @@ mod tests {
         assert_eq!(builds.get(), 1, "the first build reaches the child subtree");
 
         let flipped = themed.resolved(Brightness::Dark, None).create_state();
-        <AnimatedThemeState<ThemeData> as State<ResolvedTheme<ThemeData>>>::adopt_config_from(
-            &mut state, flipped,
-        );
+        <AnimatedThemeState<ThemeData> as State<ResolvedTheme<ThemeData>>>::adopt_config_from(&mut state, flipped);
 
         assert!(
             state.controller.is_animating(),

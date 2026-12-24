@@ -69,7 +69,9 @@ pub(crate) fn sync_paint_revision_watchers() {
     WATCHERS.with(|watchers| {
         for (element, watch) in watchers.borrow().iter() {
             // An element shares what it recorded with its watcher: alone, the watcher outlived it.
-            let source = (Rc::strong_count(&watch.recorded) > 1).then(|| watch.source.upgrade()).flatten();
+            let source = (Rc::strong_count(&watch.recorded) > 1)
+                .then(|| watch.source.upgrade())
+                .flatten();
             match source {
                 None => stale.push(*element),
                 Some(source) => {

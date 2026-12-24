@@ -9,9 +9,8 @@ use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_events::element::ElementEvent;
 use aimer_widget::base::*;
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventResult, Key, LayoutElement, Rebuildable,
-    State, StateView, StateUpdater, StatefulElement, VisitorElement, Widget,
-    carry_element_state,
+    AnyElement, Drawable, Element, EventElement, EventResult, Key, LayoutElement, Rebuildable, State, StateUpdater,
+    StateView, StatefulElement, VisitorElement, Widget, carry_element_state,
 };
 
 use crate::control::controller::AnimationController;
@@ -255,11 +254,7 @@ impl<T: Animatable + Clone + PartialEq + 'static> ImplicitAnimatedElement<T> {
             let deferred = aimer_widget::widget::stateful::DeferredBuilds::enter();
             let new_child = (self.builder)(&value, ctx);
             aimer_widget::preserving_dirty_paths(|| {
-                carry_element_state(
-                    unsafe { &*self.child.get() }.as_ref(),
-                    new_child.as_ref(),
-                    ctx,
-                )
+                carry_element_state(unsafe { &*self.child.get() }.as_ref(), new_child.as_ref(), ctx)
             });
             unsafe { *self.child.get() = new_child };
             deferred.finish(unsafe { &*self.child.get() }.as_ref(), ctx);
@@ -270,8 +265,7 @@ impl<T: Animatable + Clone + PartialEq + 'static> ImplicitAnimatedElement<T> {
             request_next_frame();
         } else {
             self.reachable.release();
-            self.current
-                .with_mut(|current| *current = self.target.clone());
+            self.current.with_mut(|current| *current = self.target.clone());
         }
         changed
     }
@@ -439,10 +433,7 @@ mod tests {
         }
 
         fn adopt_runtime_state_from(&self, old: &dyn Element) {
-            if let Some(old) = old
-                .option_any()
-                .and_then(|value| value.downcast_ref::<Self>())
-            {
+            if let Some(old) = old.option_any().and_then(|value| value.downcast_ref::<Self>()) {
                 self.log.borrow_mut().push(old.id);
             }
         }
@@ -463,8 +454,7 @@ mod tests {
 
     fn dummy_build_context() -> BuildContext<'static> {
         let canvas = {
-            let leaked: &'static aimer_canvas::InnerCanvas =
-                Box::leak(Box::new(aimer_canvas::InnerCanvas::new()));
+            let leaked: &'static aimer_canvas::InnerCanvas = Box::leak(Box::new(aimer_canvas::InnerCanvas::new()));
             aimer_canvas::FrameCanvas::new(leaked)
         };
 
@@ -481,9 +471,7 @@ mod tests {
     }
 
     fn widget(value: f32) -> ImplicitAnimatedBuilder<f32> {
-        ImplicitAnimatedBuilder::new(value, Duration::from_millis(100), curves::LINEAR, |_| {
-            TestWidget
-        })
+        ImplicitAnimatedBuilder::new(value, Duration::from_millis(100), curves::LINEAR, |_| TestWidget)
     }
 
     #[test]
@@ -535,16 +523,15 @@ mod tests {
 
         let builder_log = log.clone();
         let builder_id = next_id.clone();
-        let builder: Rc<ImplicitElementBuilder<f32>> =
-            Rc::new(move |_value: &f32, ctx: &BuildContext| {
-                let id = builder_id.get();
-                builder_id.set(id + 1);
-                RecordingWidget {
-                    id,
-                    log: builder_log.clone(),
-                }
-                .to_element(ctx)
-            });
+        let builder: Rc<ImplicitElementBuilder<f32>> = Rc::new(move |_value: &f32, ctx: &BuildContext| {
+            let id = builder_id.get();
+            builder_id.set(id + 1);
+            RecordingWidget {
+                id,
+                log: builder_log.clone(),
+            }
+            .to_element(ctx)
+        });
 
         let first_child = (builder)(&0.0, &ctx);
         let controller = AnimationController::with_millis(100, curves::LINEAR);

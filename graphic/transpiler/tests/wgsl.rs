@@ -3,7 +3,8 @@ use std::path::PathBuf;
 use aimer_transpiler::resolve::{FsLoader, NoLoader};
 
 fn validate(wgsl: &str) {
-    let module = naga::front::wgsl::parse_str(wgsl).unwrap_or_else(|e| panic!("naga parse failed:\n{}\n---\n{wgsl}", e.emit_to_string(wgsl)));
+    let module = naga::front::wgsl::parse_str(wgsl)
+        .unwrap_or_else(|e| panic!("naga parse failed:\n{}\n---\n{wgsl}", e.emit_to_string(wgsl)));
     naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
         .validate(&module)
         .unwrap_or_else(|e| panic!("naga validation failed: {e:?}\n---\n{wgsl}"));
@@ -30,7 +31,8 @@ fn shaders_src() -> PathBuf {
 fn compile_file(name: &str) -> String {
     let dir = shaders_src();
     let src = std::fs::read_to_string(dir.join(format!("{name}.aimer"))).unwrap();
-    aimer_transpiler::compile_wgsl(&src, name, &FsLoader { root: dir.join("lib") }).unwrap_or_else(|e| panic!("{name}: {e}"))
+    aimer_transpiler::compile_wgsl(&src, name, &FsLoader { root: dir.join("lib") })
+        .unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 
 #[test]
@@ -96,9 +98,12 @@ fn select_attribute_emits_select() {
 fn select_allows_pure_calls_only() {
     let out = ok("fn g(x: f32) -> f32 { x }\nfn f(c: f32) -> f32 { #[select] if c < 0.5 { g(c) } else { 1.0 } }");
     assert!(out.contains("select(1.0, g(c), c < 0.5)"), "{out}");
-    let e = err("fn g(x: f32) -> f32 { fwidth(x) }\nfn f(c: f32) -> f32 { #[select] if c < 0.5 { g(c) } else { 1.0 } }");
+    let e =
+        err("fn g(x: f32) -> f32 { fwidth(x) }\nfn f(c: f32) -> f32 { #[select] if c < 0.5 { g(c) } else { 1.0 } }");
     assert!(e.contains("pure functions"), "{e}");
-    let e = err("fn g(x: f32) -> f32 { if x < 0.0 { discard; } x }\nfn f(c: f32) -> f32 { #[select] if c < 0.5 { g(c) } else { 1.0 } }");
+    let e = err(
+        "fn g(x: f32) -> f32 { if x < 0.0 { discard; } x }\nfn f(c: f32) -> f32 { #[select] if c < 0.5 { g(c) } else { 1.0 } }",
+    );
     assert!(e.contains("pure functions"), "{e}");
 }
 
@@ -405,7 +410,10 @@ fn uniform_struct_and_builtin_params() {
         fn vs(vi: @vertex_index) -> V {
             V { p: vec4(viewport.size / 2.0, 0.0, f32(vi)), kind: vi, c: vec4(viewport.srgb) }
         }");
-    assert!(out.contains("@group(0) @binding(0)\nvar<uniform> viewport: Viewport;"), "{out}");
+    assert!(
+        out.contains("@group(0) @binding(0)\nvar<uniform> viewport: Viewport;"),
+        "{out}"
+    );
     assert!(out.contains("@location(0) @interpolate(flat) kind: u32"), "{out}");
     assert!(out.contains("@location(1) c: vec4<f32>"), "{out}");
 }

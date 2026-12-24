@@ -46,7 +46,8 @@ pub(crate) fn handle_user_event<W: Widget + 'static>(
         // An injected pointer is about to act: show where it is.
         #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
         AimerNativePlatformEvent::SyntheticPointer(pointer) => {
-            app.attach_overlay.note_pointer(pointer, aimer_utils::AnimInstant::now());
+            app.attach_overlay
+                .note_pointer(pointer, aimer_utils::AnimInstant::now());
             app.request_overlay_frame();
         }
         // A release build has no overlay to tell.
@@ -85,12 +86,7 @@ pub(crate) fn handle_user_event<W: Widget + 'static>(
             // keyboard had open; otherwise the next keystroke would still be
             // suppressed as belonging to a composition that is already gone.
             app.ime_composing = false;
-            WindowEventHandler::dispatch_text(
-                &text,
-                &KeyAction::Pressed,
-                &Modifiers::default(),
-                app,
-            );
+            WindowEventHandler::dispatch_text(&text, &KeyAction::Pressed, &Modifiers::default(), app);
         }
         AimerNativePlatformEvent::SetPreedit { text, cursor } => {
             // The mobile equivalent of `Ime::Preedit`: while the composition is
@@ -101,8 +97,7 @@ pub(crate) fn handle_user_event<W: Widget + 'static>(
         }
         AimerNativePlatformEvent::TextEditingDelta(delta) => {
             if app.active_root().is_some() {
-                let result = app
-                    .dispatch_element_event(app.cursor_pos, &ElementEvent::TextEditingDelta(delta));
+                let result = app.dispatch_element_event(app.cursor_pos, &ElementEvent::TextEditingDelta(delta));
                 if result.is_consumed() || result.needs_redraw() {
                     app.request_full_redraw();
                 }

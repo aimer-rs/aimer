@@ -9,12 +9,12 @@
 
 use std::time::Duration;
 
-use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::animation::{Animatable, ImplicitAnimatedBuilder, curves};
 use aimer::input::TextEditingController;
 use aimer::input::input::{InputType, TextField, TextFieldVisualState};
+use aimer::quiver::AimerApp;
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 use crate::theme;
@@ -56,7 +56,9 @@ impl Widget for AnimatedTextFieldExample {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let theme = ThemeData::copied(ctx);
         let palette = theme_for(&theme);
-        let text_style = TextStyle::new().font_size(16).color(theme.on_surface_color);
+        let text_style = TextStyle::new()
+            .font_size(16)
+            .color(theme.on_surface_color);
 
         Container::new()
             .color(theme.background_color)
@@ -89,7 +91,11 @@ impl Widget for AnimatedTextFieldExample {
                             .input_type(InputType::Text)
                             .text_style(text_style)
                             .cursor_color(theme::input_cursor_color(&theme))
-                            .selection_color(theme.primary_color.with_alpha(0.28))
+                            .selection_color(
+                                theme
+                                    .primary_color
+                                    .with_alpha(0.28),
+                            )
                             .padding(
                                 LayoutSpacing::new()
                                     .left(14)
@@ -104,8 +110,16 @@ impl Widget for AnimatedTextFieldExample {
                             .input_type(InputType::Email)
                             .text_style(text_style)
                             .cursor_color(theme::input_cursor_color(&theme))
-                            .selection_color(theme.primary_color.with_alpha(0.28))
-                            .padding(LayoutSpacing::new().top(6).bottom(6))
+                            .selection_color(
+                                theme
+                                    .primary_color
+                                    .with_alpha(0.28),
+                            )
+                            .padding(
+                                LayoutSpacing::new()
+                                    .top(6)
+                                    .bottom(6),
+                            )
                             .builder(move |state| underline(&palette, "Email address", state))
                             .boxed(),
                     ]),
@@ -141,7 +155,11 @@ fn theme_for(theme: &ThemeData) -> Palette {
 /// How far the field has moved toward "active": focused, hovered, or holding text.
 #[inline]
 fn target(state: &TextFieldVisualState) -> (f32, f32) {
-    let lifted = if state.is_focused || !state.is_empty { 1.0 } else { 0.0 };
+    let lifted = if state.is_focused || !state.is_empty {
+        1.0
+    } else {
+        0.0
+    };
     let engaged = if state.is_focused {
         1.0
     } else if state.is_hovered {
@@ -154,7 +172,11 @@ fn target(state: &TextFieldVisualState) -> (f32, f32) {
 
 /// An outlined field whose label rises into the border once there is something
 /// to label, and whose border and fill warm up with hover and focus.
-fn floating_label(palette: &Palette, label: &'static str, state: TextFieldVisualState) -> AnyWidget {
+fn floating_label(
+    palette: &Palette,
+    label: &'static str,
+    state: TextFieldVisualState,
+) -> AnyWidget {
     let palette = *palette;
     let (lifted, engaged) = target(&state);
     let input = state.input();
@@ -163,40 +185,48 @@ fn floating_label(palette: &Palette, label: &'static str, state: TextFieldVisual
         FADE,
         curves::EASE_IN_OUT,
         move |&(lifted, engaged): &(f32, f32)| {
-            let border = palette.divider.lerp(palette.accent, engaged);
-            let fill = palette.resting.lerp(palette.raised, engaged);
-            let label_color = palette.muted.lerp(palette.accent, engaged);
+            let border = palette
+                .divider
+                .lerp(palette.accent, engaged);
+            let fill = palette
+                .resting
+                .lerp(palette.raised, engaged);
+            let label_color = palette
+                .muted
+                .lerp(palette.accent, engaged);
             let label_size = 16.0_f32.lerp(&12.0, lifted);
             let label_top = 18.0_f32.lerp(&7.0, lifted);
             Container::new()
                 .height(FIELD_HEIGHT)
-                .child(Stack::new().children([
-                    Container::new()
-                        .box_decoration(
-                            BoxDecoration::new()
-                                .background_color(fill)
-                                .border(BoxBorder::all(
-                                    BorderSlice::new()
-                                        .style(BorderStyle::Solid)
-                                        .stroke(Stroke::Px(1.5))
-                                        .color(border),
-                                ))
-                                .border_radius(10),
-                        )
-                        .box_child(input.clone()),
-                    Positioned::new()
-                        .left(15)
-                        .top(Dimension::Px(label_top))
-                        .layer(1)
-                        .child(
-                            Text::new(label).text_style(
-                                TextStyle::new()
-                                    .font_size(label_size.round() as u32)
-                                    .color(label_color),
-                            ),
-                        )
-                        .boxed(),
-                ]))
+                .child(
+                    Stack::new().children([
+                        Container::new()
+                            .box_decoration(
+                                BoxDecoration::new()
+                                    .background_color(fill)
+                                    .border(BoxBorder::all(
+                                        BorderSlice::new()
+                                            .style(BorderStyle::Solid)
+                                            .stroke(Stroke::Px(1.5))
+                                            .color(border),
+                                    ))
+                                    .border_radius(10),
+                            )
+                            .box_child(input.clone()),
+                        Positioned::new()
+                            .left(15)
+                            .top(Dimension::Px(label_top))
+                            .layer(1)
+                            .child(
+                                Text::new(label).text_style(
+                                    TextStyle::new()
+                                        .font_size(label_size.round() as u32)
+                                        .color(label_color),
+                                ),
+                            )
+                            .boxed(),
+                    ]),
+                )
         },
     )
     .boxed()
@@ -208,36 +238,51 @@ fn underline(palette: &Palette, label: &'static str, state: TextFieldVisualState
     let palette = *palette;
     let (_, engaged) = target(&state);
     let input = state.input();
-    ImplicitAnimatedBuilder::new(
-        engaged,
-        FADE,
-        curves::EASE_IN_OUT,
-        move |&engaged: &f32| {
-            let caption = palette.muted.lerp(palette.accent, engaged);
-            let inset = Dimension::Percent((50.0 * (1.0 - engaged)).round().max(0.0));
-            Column::new().children([
-                Text::new(label)
-                    .text_style(TextStyle::new().font_size(13).color(caption))
-                    .boxed(),
-                input.clone().boxed(),
-                // A resting rule with an accent bar over it. Padding closes in
-                // from both edges, so the bar grows outward from the middle.
-                Stack::new()
-                    .children([
-                        SizedBox::new()
-                            .width(Dimension::Percent(100.0))
-                            .height(2)
-                            .color(palette.divider)
-                            .boxed(),
-                        Container::new()
-                            .height(2)
-                            .padding(LayoutSpacing::new().left(inset).right(inset))
-                            .child(Container::new().color(palette.accent).child(ZeroSizedBox))
-                            .boxed(),
-                    ])
-                    .boxed(),
-            ])
-        },
-    )
+    ImplicitAnimatedBuilder::new(engaged, FADE, curves::EASE_IN_OUT, move |&engaged: &f32| {
+        let caption = palette
+            .muted
+            .lerp(palette.accent, engaged);
+        let inset = Dimension::Percent(
+            (50.0 * (1.0 - engaged))
+                .round()
+                .max(0.0),
+        );
+        Column::new().children([
+            Text::new(label)
+                .text_style(
+                    TextStyle::new()
+                        .font_size(13)
+                        .color(caption),
+                )
+                .boxed(),
+            input
+                .clone()
+                .boxed(),
+            // A resting rule with an accent bar over it. Padding closes in
+            // from both edges, so the bar grows outward from the middle.
+            Stack::new()
+                .children([
+                    SizedBox::new()
+                        .width(Dimension::Percent(100.0))
+                        .height(2)
+                        .color(palette.divider)
+                        .boxed(),
+                    Container::new()
+                        .height(2)
+                        .padding(
+                            LayoutSpacing::new()
+                                .left(inset)
+                                .right(inset),
+                        )
+                        .child(
+                            Container::new()
+                                .color(palette.accent)
+                                .child(ZeroSizedBox),
+                        )
+                        .boxed(),
+                ])
+                .boxed(),
+        ])
+    })
     .boxed()
 }

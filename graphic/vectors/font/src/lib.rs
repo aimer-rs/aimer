@@ -11,19 +11,12 @@ pub(crate) use aimer_cupid_svg as svg;
 
 #[doc(hidden)]
 pub mod aimer_font;
-mod ascii_line_breaks;
-mod char_offsets;
-mod grapheme_clusters;
-#[cfg(all(
-    any(target_os = "ios", target_os = "macos"),
-    feature = "apple-core-text"
-))]
+#[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
 #[doc(hidden)]
 pub mod apple_fonts;
-#[cfg(all(
-    any(target_os = "ios", target_os = "macos"),
-    feature = "apple-core-text"
-))]
+mod ascii_line_breaks;
+mod char_offsets;
+#[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
 #[doc(hidden)]
 pub mod core_text_raster;
 pub mod font;
@@ -32,10 +25,11 @@ pub mod font_resolver;
 #[doc(hidden)]
 pub mod glyph_metrics;
 pub mod glyph_rasterizer;
+mod grapheme_clusters;
+mod incremental_shaping;
 #[doc(hidden)]
 pub mod system_fallback;
 pub mod text_layout;
-mod incremental_shaping;
 pub use incremental_shaping::{shape_text_styled_after_edit, shared_edge_bytes};
 #[doc(hidden)]
 pub mod unicode_script;

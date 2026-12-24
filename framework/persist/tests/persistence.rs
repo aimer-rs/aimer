@@ -3,19 +3,19 @@
 
 #![cfg(not(target_arch = "wasm32"))]
 
+use aimer_time::{Duration, Instant};
 use std::cell::Cell;
 use std::future::Future;
 use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
-use aimer_time::{Duration, Instant};
 
 use aimer_persist::{
-    AppStorage, DecodeError, Document, PersistError, Persisted, Preferences, StorageLocation,
-    from_bytes, impl_storage_value, to_bytes,
+    AppStorage, DecodeError, Document, PersistError, Persisted, Preferences, StorageLocation, from_bytes,
+    impl_storage_value, to_bytes,
 };
 use aimer_storage::{
-    MemoryStorage, QuotaKind, Storage, StorageBatch, StorageError, StorageFuture, StorageLimits,
-    StorageList, StorageMetadata,
+    MemoryStorage, QuotaKind, Storage, StorageBatch, StorageError, StorageFuture, StorageLimits, StorageList,
+    StorageMetadata,
 };
 use aimer_venus::{FrameBudget, Venus};
 
@@ -225,10 +225,7 @@ fn old_documents_are_migrated_through_every_step() {
     // Saving writes the current version, which then loads with no migration.
     run(None, current.save(&notes(&["a", "b"]))).unwrap();
     let no_migrations = Document::<Notes>::new(store, "notes").version(3);
-    assert_eq!(
-        run(None, no_migrations.load()),
-        Ok(Some(notes(&["a", "b"])))
-    );
+    assert_eq!(run(None, no_migrations.load()), Ok(Some(notes(&["a", "b"]))));
 }
 
 #[test]
@@ -255,10 +252,7 @@ fn a_document_from_a_newer_app_is_refused_and_left_alone() {
     let older = Document::<u32>::new(Rc::clone(&store), "n").version(2);
     assert_eq!(
         run(None, older.load()),
-        Err(PersistError::NewerVersion {
-            found: 9,
-            supported: 2
-        })
+        Err(PersistError::NewerVersion { found: 9, supported: 2 })
     );
     // Still there for the newer app.
     assert_eq!(run(None, newer.load()), Ok(Some(42)));
@@ -283,11 +277,7 @@ fn damaged_bytes_are_a_decode_error() {
     );
 
     // Trailing bytes after a valid value.
-    run(
-        None,
-        store.write("documents", "n", &[1, 0, 0, 0, 7, 0, 0, 0, 9]),
-    )
-    .unwrap();
+    run(None, store.write("documents", "n", &[1, 0, 0, 0, 7, 0, 0, 0, 9])).unwrap();
     assert_eq!(
         run(None, document.load()),
         Err(PersistError::Decode(DecodeError::TrailingBytes))
@@ -344,10 +334,7 @@ fn preferences_hold_typed_values_synchronously() {
     assert_eq!(prefs.get::<bool>("dark"), Ok(Some(true)));
     assert_eq!(prefs.get::<f32>("volume"), Ok(Some(0.5)));
     assert_eq!(prefs.get::<String>("name"), Ok(Some("Ada".to_owned())));
-    assert_eq!(
-        prefs.get::<Vec<String>>("recent").unwrap().unwrap().len(),
-        2
-    );
+    assert_eq!(prefs.get::<Vec<String>>("recent").unwrap().unwrap().len(), 2);
     assert_eq!(prefs.keys(), ["dark", "name", "recent", "volume"]);
     assert_eq!(prefs.len(), 4);
     assert!(prefs.contains("dark") && !prefs.contains("other"));
@@ -358,10 +345,7 @@ fn reading_a_preference_as_the_wrong_type_is_an_error_or_the_default() {
     let prefs = Preferences::empty(Rc::new(MemoryStorage::new()));
     prefs.set("flag", &true);
 
-    assert!(matches!(
-        prefs.get::<u32>("flag"),
-        Err(PersistError::Decode(_))
-    ));
+    assert!(matches!(prefs.get::<u32>("flag"), Err(PersistError::Decode(_))));
     assert_eq!(prefs.get_or("flag", 5u32), 5);
     assert_eq!(prefs.get_or("missing", 9u32), 9);
     assert!(prefs.get_or("flag", false));
@@ -396,10 +380,7 @@ fn removing_reports_whether_it_existed() {
 #[test]
 fn watchers_hear_changes_until_dropped() {
     let prefs = Preferences::empty(Rc::new(MemoryStorage::new()));
-    let (theme_calls, all_calls) = (
-        Rc::new(Cell::new(0)),
-        Rc::new(std::cell::RefCell::new(Vec::new())),
-    );
+    let (theme_calls, all_calls) = (Rc::new(Cell::new(0)), Rc::new(std::cell::RefCell::new(Vec::new())));
 
     let counted = theme_calls.clone();
     let theme = prefs.watch("theme", move || counted.set(counted.get() + 1));
@@ -415,11 +396,7 @@ fn watchers_hear_changes_until_dropped() {
 
     drop(theme);
     prefs.set("theme", &"light".to_owned());
-    assert_eq!(
-        theme_calls.get(),
-        2,
-        "a dropped subscription must stay silent"
-    );
+    assert_eq!(theme_calls.get(), 2, "a dropped subscription must stay silent");
 }
 
 #[test]
@@ -468,10 +445,7 @@ fn preferences_persist_across_a_restart() {
     let after_restart = load_preferences(storage, Some(&runtime.0));
     assert_eq!(after_restart.get::<bool>("dark"), Ok(Some(true)));
     assert_eq!(after_restart.get::<f32>("volume"), Ok(None));
-    assert_eq!(
-        after_restart.get::<String>("name"),
-        Ok(Some("Ada".to_owned()))
-    );
+    assert_eq!(after_restart.get::<String>("name"), Ok(Some("Ada".to_owned())));
 }
 
 #[test]
@@ -482,15 +456,9 @@ fn changes_are_saved_in_the_background_without_a_flush() {
 
     prefs.set("a", &1u32);
     assert!(prefs.has_unsaved_changes());
-    assert_eq!(
-        storage.writes(),
-        0,
-        "nothing is written on the caller's stack"
-    );
+    assert_eq!(storage.writes(), 0, "nothing is written on the caller's stack");
 
-    pump_until(&runtime.0, "the background save", || {
-        !prefs.has_unsaved_changes()
-    });
+    pump_until(&runtime.0, "the background save", || !prefs.has_unsaved_changes());
     assert_eq!(storage.writes(), 1);
     assert_eq!(prefs.last_save_error(), None);
 }
@@ -507,17 +475,9 @@ fn a_burst_of_changes_collapses_into_few_saves() {
     }
     run(Some(&runtime.0), prefs.flush()).unwrap();
 
-    assert_eq!(
-        storage.writes(),
-        1,
-        "1000 changes in one frame are one save"
-    );
+    assert_eq!(storage.writes(), 1, "1000 changes in one frame are one save");
     let reloaded = load_preferences(Rc::new(storage.inner.clone()), Some(&runtime.0));
-    assert_eq!(
-        reloaded.get::<u32>("volume"),
-        Ok(Some(999)),
-        "the last value won"
-    );
+    assert_eq!(reloaded.get::<u32>("volume"), Ok(Some(999)), "the last value won");
 }
 
 #[test]
@@ -577,11 +537,7 @@ fn a_failed_save_is_reported_by_flush_and_recovers() {
 #[test]
 fn damaged_preferences_are_reported_and_can_be_started_over() {
     let storage: Rc<dyn Storage> = Rc::new(MemoryStorage::new());
-    run(
-        None,
-        storage.write("preferences", "all", &[1, 0, 0, 0, 0xff]),
-    )
-    .unwrap();
+    run(None, storage.write("preferences", "all", &[1, 0, 0, 0, 0xff])).unwrap();
 
     assert!(matches!(
         run(None, Preferences::load(Rc::clone(&storage))),
@@ -602,11 +558,7 @@ fn persisted_state_starts_from_the_default_and_saves_nothing_until_changed() {
     let storage = Counting::new();
     let document = Document::<Notes>::new(Rc::new(storage.clone()), "notes");
 
-    let persisted = run(
-        Some(&runtime.0),
-        Persisted::load(document, || notes(&["default"])),
-    )
-    .unwrap();
+    let persisted = run(Some(&runtime.0), Persisted::load(document, || notes(&["default"]))).unwrap();
     assert_eq!(*persisted.handle().read(), notes(&["default"]));
     pump(Some(&runtime.0));
     assert_eq!(storage.writes(), 0, "loading must not write");
@@ -628,11 +580,7 @@ fn updates_from_any_handle_clone_are_saved_and_restored() {
     run(Some(&runtime.0), persisted.flush()).unwrap();
     drop(persisted);
 
-    let restarted = run(
-        Some(&runtime.0),
-        Persisted::load(document(), || notes(&["unused"])),
-    )
-    .unwrap();
+    let restarted = run(Some(&runtime.0), Persisted::load(document(), || notes(&["unused"]))).unwrap();
     assert_eq!(
         *restarted.handle().read(),
         Notes {
@@ -699,21 +647,12 @@ fn a_damaged_document_fails_load_but_load_or_default_starts_over() {
 fn load_or_default_never_replaces_data_from_a_newer_app() {
     let runtime = Runtime::new();
     let store: Rc<dyn Storage> = Rc::new(MemoryStorage::new());
-    run(
-        None,
-        Document::<u32>::new(Rc::clone(&store), "n")
-            .version(5)
-            .save(&1),
-    )
-    .unwrap();
+    run(None, Document::<u32>::new(Rc::clone(&store), "n").version(5).save(&1)).unwrap();
 
     let document = Document::<u32>::new(store, "n").version(2);
     assert!(matches!(
         run(Some(&runtime.0), Persisted::load_or_default(document, || 0)),
-        Err(PersistError::NewerVersion {
-            found: 5,
-            supported: 2
-        })
+        Err(PersistError::NewerVersion { found: 5, supported: 2 })
     ));
 }
 
@@ -727,28 +666,16 @@ fn locations_are_separate_stores_and_stable() {
     run(None, app.data().write("ns", "key", b"data")).unwrap();
     run(None, app.cache().unwrap().write("ns", "key", b"cache")).unwrap();
 
-    assert_eq!(
-        run(None, app.data().read("ns", "key")).unwrap(),
-        Some(b"data".to_vec())
-    );
+    assert_eq!(run(None, app.data().read("ns", "key")).unwrap(), Some(b"data".to_vec()));
     assert_eq!(
         run(None, app.cache().unwrap().read("ns", "key")).unwrap(),
         Some(b"cache".to_vec())
     );
-    assert_eq!(
-        run(None, app.temp().unwrap().read("ns", "key")).unwrap(),
-        None
-    );
+    assert_eq!(run(None, app.temp().unwrap().read("ns", "key")).unwrap(), None);
 
     // The same location is the same store, every time and from every clone.
-    assert!(Rc::ptr_eq(
-        &app.cache().unwrap(),
-        &app.clone().cache().unwrap()
-    ));
-    assert!(Rc::ptr_eq(
-        &app.data(),
-        &app.at(StorageLocation::Data).unwrap()
-    ));
+    assert!(Rc::ptr_eq(&app.cache().unwrap(), &app.clone().cache().unwrap()));
+    assert!(Rc::ptr_eq(&app.data(), &app.at(StorageLocation::Data).unwrap()));
 }
 
 #[test]
@@ -760,9 +687,7 @@ fn app_storage_hands_out_working_preferences_and_documents() {
     prefs.set("dark", &true);
     run(Some(&runtime.0), prefs.flush()).unwrap();
     assert_eq!(
-        run(Some(&runtime.0), app.preferences())
-            .unwrap()
-            .get::<bool>("dark"),
+        run(Some(&runtime.0), app.preferences()).unwrap().get::<bool>("dark"),
         Ok(Some(true))
     );
 
@@ -777,10 +702,7 @@ fn app_storage_hands_out_working_preferences_and_documents() {
         .document_at::<u32>(StorageLocation::Cache, "thumbnail-count")
         .unwrap();
     run(None, cached.save(&3)).unwrap();
-    assert_eq!(
-        run(None, app.document::<u32>("thumbnail-count").load()),
-        Ok(None)
-    );
+    assert_eq!(run(None, app.document::<u32>("thumbnail-count").load()), Ok(None));
 }
 
 #[test]
@@ -794,10 +716,7 @@ fn preferences_do_not_collide_with_a_document_of_the_same_name() {
     prefs.set("a", &1u8);
     run(Some(&runtime.0), prefs.flush()).unwrap();
 
-    assert_eq!(
-        run(None, app.document::<u32>("preferences").load()),
-        Ok(Some(7))
-    );
+    assert_eq!(run(None, app.document::<u32>("preferences").load()), Ok(Some(7)));
 }
 
 // ─────────────────────── the whole stack, on real files ───────────────────────
@@ -828,9 +747,7 @@ fn everything_survives_a_restart_on_real_files() {
 
         let model = Document::<Notes>::new(Rc::clone(&storage), "notes");
         let persisted = run(Some(&runtime.0), Persisted::load(model, || notes(&[]))).unwrap();
-        persisted
-            .handle()
-            .update(|value| value.titles.push("first".into()));
+        persisted.handle().update(|value| value.titles.push("first".into()));
 
         run(Some(&runtime.0), prefs.flush()).unwrap();
         run(Some(&runtime.0), persisted.flush()).unwrap();
@@ -843,10 +760,6 @@ fn everything_survives_a_restart_on_real_files() {
     assert_eq!(prefs.get::<String>("name"), Ok(Some("Ada".to_owned())));
 
     let model = Document::<Notes>::new(storage, "notes");
-    let persisted = run(
-        Some(&runtime.0),
-        Persisted::load(model, || notes(&["unused"])),
-    )
-    .unwrap();
+    let persisted = run(Some(&runtime.0), Persisted::load(model, || notes(&["unused"]))).unwrap();
     assert_eq!(*persisted.handle().read(), notes(&["first"]));
 }

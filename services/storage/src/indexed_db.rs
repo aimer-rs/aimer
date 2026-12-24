@@ -14,9 +14,7 @@ use crate::batch::{StorageBatch, new_lens, plan};
 use crate::entry::{StorageList, StorageMetadata};
 use crate::error::{StorageError, StorageOperation, StorageResult};
 use crate::key::{is_valid_component, validate, validate_namespace};
-use crate::keyspace::{
-    USAGE_KEY, decode_usage, encode_usage, key_of, namespace_bounds, record_key,
-};
+use crate::keyspace::{USAGE_KEY, decode_usage, encode_usage, key_of, namespace_bounds, record_key};
 use crate::limits::{StorageLimits, Usage};
 use crate::location::StorageLocation;
 use crate::storage::{Storage, StorageFuture, ready};
@@ -130,9 +128,7 @@ fn open_request(name: &str) -> StorageResult<IdbOpenDbRequest> {
         .ok()
         .and_then(|factory| factory.dyn_into::<IdbFactory>().ok())
         .ok_or_else(unavailable)?;
-    factory
-        .open_with_u32(name, SCHEMA_VERSION)
-        .map_err(|_| unavailable())
+    factory.open_with_u32(name, SCHEMA_VERSION).map_err(|_| unavailable())
 }
 
 /// A browser storage adapter backed by IndexedDB.
@@ -237,12 +233,7 @@ impl IndexedDbStorage {
 
     /// Runs `body` inside a transaction created now, and resolves to the answer
     /// it records once that transaction has committed.
-    fn transact<T, F>(
-        &self,
-        operation: StorageOperation,
-        mode: IdbTransactionMode,
-        body: F,
-    ) -> StorageFuture<T>
+    fn transact<T, F>(&self, operation: StorageOperation, mode: IdbTransactionMode, body: F) -> StorageFuture<T>
     where
         T: 'static,
         F: FnOnce(Txn<T>) + 'static,
@@ -300,10 +291,7 @@ fn namespace_range(namespace: &str) -> Result<IdbKeyRange, JsValue> {
 
 /// Persists `usage`, or records why it could not be.
 fn put_usage<T: 'static>(txn: &Txn<T>, usage: Usage) {
-    txn.fire(
-        txn.store
-            .put_with_key(&usage_value(usage), &js_key(USAGE_KEY)),
-    );
+    txn.fire(txn.store.put_with_key(&usage_value(usage), &js_key(USAGE_KEY)));
 }
 
 impl Storage for IndexedDbStorage {
@@ -313,68 +301,58 @@ impl Storage for IndexedDbStorage {
         }
         let name = js_key(&record_key(namespace, key));
         let limits = self.limits;
-        self.transact(
-            StorageOperation::Read,
-            IdbTransactionMode::Readonly,
-            move |txn| {
-                let found = txn.clone();
-                txn.then(txn.store.get(&name), move |value| {
-                    found.set(if value.is_undefined() {
-                        Ok(None)
-                    } else {
-                        bytes_of(&value, StorageOperation::Read).and_then(|bytes| {
-                            limits.check_value(bytes.length() as usize)?;
-                            Ok(Some(bytes.to_vec()))
-                        })
-                    });
+        self.transact(StorageOperation::Read, IdbTransactionMode::Readonly, move |txn| {
+            let found = txn.clone();
+            txn.then(txn.store.get(&name), move |value| {
+                found.set(if value.is_undefined() {
+                    Ok(None)
+                } else {
+                    bytes_of(&value, StorageOperation::Read).and_then(|bytes| {
+                        limits.check_value(bytes.length() as usize)?;
+                        Ok(Some(bytes.to_vec()))
+                    })
                 });
-            },
-        )
+            });
+        })
     }
 
     fn write(&self, namespace: &str, key: &str, value: &[u8]) -> StorageFuture<()> {
-        if let Err(error) =
-            validate(namespace, key).and_then(|()| self.limits.check_value(value.len()))
-        {
+        if let Err(error) = validate(namespace, key).and_then(|()| self.limits.check_value(value.len())) {
             return ready(Err(error));
         }
         let name = js_key(&record_key(namespace, key));
         // Copied now: the caller's slice is gone by the time callbacks run.
         let value = Uint8Array::from(value);
         let limits = self.limits;
-        self.transact(
-            StorageOperation::Write,
-            IdbTransactionMode::Readwrite,
-            move |txn| {
-                let operation = StorageOperation::Write;
-                let after_usage = txn.clone();
-                txn.then(txn.store.get(&js_key(USAGE_KEY)), move |usage| {
-                    let usage = match read_usage(&usage, operation) {
-                        Ok(usage) => usage,
-                        Err(error) => return after_usage.set(Err(error)),
-                    };
-                    let after_old = after_usage.clone();
-                    after_usage.then(after_usage.store.get(&name), move |old| {
-                        let old_len = if old.is_undefined() {
-                            None
-                        } else {
-                            match bytes_of(&old, operation) {
-                                Ok(bytes) => Some(bytes.length() as usize),
-                                Err(error) => return after_old.set(Err(error)),
-                            }
-                        };
-                        match limits.admit_write(usage, old_len, value.length() as usize) {
-                            Err(error) => after_old.set(Err(error)),
-                            Ok(after) => {
-                                after_old.fire(after_old.store.put_with_key(&value, &name));
-                                put_usage(&after_old, after);
-                                after_old.set(Ok(()));
-                            }
+        self.transact(StorageOperation::Write, IdbTransactionMode::Readwrite, move |txn| {
+            let operation = StorageOperation::Write;
+            let after_usage = txn.clone();
+            txn.then(txn.store.get(&js_key(USAGE_KEY)), move |usage| {
+                let usage = match read_usage(&usage, operation) {
+                    Ok(usage) => usage,
+                    Err(error) => return after_usage.set(Err(error)),
+                };
+                let after_old = after_usage.clone();
+                after_usage.then(after_usage.store.get(&name), move |old| {
+                    let old_len = if old.is_undefined() {
+                        None
+                    } else {
+                        match bytes_of(&old, operation) {
+                            Ok(bytes) => Some(bytes.length() as usize),
+                            Err(error) => return after_old.set(Err(error)),
                         }
-                    });
+                    };
+                    match limits.admit_write(usage, old_len, value.length() as usize) {
+                        Err(error) => after_old.set(Err(error)),
+                        Ok(after) => {
+                            after_old.fire(after_old.store.put_with_key(&value, &name));
+                            put_usage(&after_old, after);
+                            after_old.set(Ok(()));
+                        }
+                    }
                 });
-            },
-        )
+            });
+        })
     }
 
     fn remove(&self, namespace: &str, key: &str) -> StorageFuture<bool> {
@@ -382,39 +360,35 @@ impl Storage for IndexedDbStorage {
             return ready(Err(error));
         }
         let name = js_key(&record_key(namespace, key));
-        self.transact(
-            StorageOperation::Remove,
-            IdbTransactionMode::Readwrite,
-            move |txn| {
-                let operation = StorageOperation::Remove;
-                let after_usage = txn.clone();
-                txn.then(txn.store.get(&js_key(USAGE_KEY)), move |usage| {
-                    let usage = match read_usage(&usage, operation) {
-                        Ok(usage) => usage,
-                        Err(error) => return after_usage.set(Err(error)),
+        self.transact(StorageOperation::Remove, IdbTransactionMode::Readwrite, move |txn| {
+            let operation = StorageOperation::Remove;
+            let after_usage = txn.clone();
+            txn.then(txn.store.get(&js_key(USAGE_KEY)), move |usage| {
+                let usage = match read_usage(&usage, operation) {
+                    Ok(usage) => usage,
+                    Err(error) => return after_usage.set(Err(error)),
+                };
+                let after_old = after_usage.clone();
+                after_usage.then(after_usage.store.get(&name), move |old| {
+                    if old.is_undefined() {
+                        return after_old.set(Ok(false));
+                    }
+                    let len = match bytes_of(&old, operation) {
+                        Ok(bytes) => bytes.length() as usize,
+                        Err(error) => return after_old.set(Err(error)),
                     };
-                    let after_old = after_usage.clone();
-                    after_usage.then(after_usage.store.get(&name), move |old| {
-                        if old.is_undefined() {
-                            return after_old.set(Ok(false));
-                        }
-                        let len = match bytes_of(&old, operation) {
-                            Ok(bytes) => bytes.length() as usize,
-                            Err(error) => return after_old.set(Err(error)),
-                        };
-                        after_old.fire(after_old.store.delete(&name));
-                        put_usage(
-                            &after_old,
-                            Usage {
-                                entries: usage.entries.saturating_sub(1),
-                                total_bytes: usage.total_bytes.saturating_sub(len),
-                            },
-                        );
-                        after_old.set(Ok(true));
-                    });
+                    after_old.fire(after_old.store.delete(&name));
+                    put_usage(
+                        &after_old,
+                        Usage {
+                            entries: usage.entries.saturating_sub(1),
+                            total_bytes: usage.total_bytes.saturating_sub(len),
+                        },
+                    );
+                    after_old.set(Ok(true));
                 });
-            },
-        )
+            });
+        })
     }
 
     fn clear(&self, namespace: &str) -> StorageFuture<usize> {
@@ -422,77 +396,67 @@ impl Storage for IndexedDbStorage {
             return ready(Err(error));
         }
         let namespace = namespace.to_owned();
-        self.transact(
-            StorageOperation::Clear,
-            IdbTransactionMode::Readwrite,
-            move |txn| {
-                let operation = StorageOperation::Clear;
-                let range = match namespace_range(&namespace) {
-                    Ok(range) => range,
-                    Err(error) => return txn.set(Err(thrown(operation, &error))),
+        self.transact(StorageOperation::Clear, IdbTransactionMode::Readwrite, move |txn| {
+            let operation = StorageOperation::Clear;
+            let range = match namespace_range(&namespace) {
+                Ok(range) => range,
+                Err(error) => return txn.set(Err(thrown(operation, &error))),
+            };
+            let after_usage = txn.clone();
+            txn.then(txn.store.get(&js_key(USAGE_KEY)), move |usage| {
+                let usage = match read_usage(&usage, operation) {
+                    Ok(usage) => usage,
+                    Err(error) => return after_usage.set(Err(error)),
                 };
-                let after_usage = txn.clone();
-                txn.then(txn.store.get(&js_key(USAGE_KEY)), move |usage| {
-                    let usage = match read_usage(&usage, operation) {
-                        Ok(usage) => usage,
-                        Err(error) => return after_usage.set(Err(error)),
-                    };
-                    let after_values = after_usage.clone();
-                    after_usage.then(after_usage.store.get_all_with_key(&range), move |values| {
-                        let values = Array::from(&values);
-                        let mut bytes = 0usize;
-                        for value in values.iter() {
-                            match bytes_of(&value, operation) {
-                                Ok(value) => bytes += value.length() as usize,
-                                Err(error) => return after_values.set(Err(error)),
-                            }
+                let after_values = after_usage.clone();
+                after_usage.then(after_usage.store.get_all_with_key(&range), move |values| {
+                    let values = Array::from(&values);
+                    let mut bytes = 0usize;
+                    for value in values.iter() {
+                        match bytes_of(&value, operation) {
+                            Ok(value) => bytes += value.length() as usize,
+                            Err(error) => return after_values.set(Err(error)),
                         }
-                        let count = values.length() as usize;
-                        if count == 0 {
-                            return after_values.set(Ok(0));
-                        }
-                        after_values.fire(after_values.store.delete(&range));
-                        put_usage(
-                            &after_values,
-                            Usage {
-                                entries: usage.entries.saturating_sub(count),
-                                total_bytes: usage.total_bytes.saturating_sub(bytes),
-                            },
-                        );
-                        after_values.set(Ok(count));
-                    });
+                    }
+                    let count = values.length() as usize;
+                    if count == 0 {
+                        return after_values.set(Ok(0));
+                    }
+                    after_values.fire(after_values.store.delete(&range));
+                    put_usage(
+                        &after_values,
+                        Usage {
+                            entries: usage.entries.saturating_sub(count),
+                            total_bytes: usage.total_bytes.saturating_sub(bytes),
+                        },
+                    );
+                    after_values.set(Ok(count));
                 });
-            },
-        )
+            });
+        })
     }
 
     fn list(&self, namespace: &str, limit: usize) -> StorageFuture<StorageList> {
-        if let Err(error) =
-            validate_namespace(namespace).and_then(|()| self.limits.check_list(limit))
-        {
+        if let Err(error) = validate_namespace(namespace).and_then(|()| self.limits.check_list(limit)) {
             return ready(Err(error));
         }
         let namespace = namespace.to_owned();
-        self.transact(
-            StorageOperation::List,
-            IdbTransactionMode::Readonly,
-            move |txn| {
-                let operation = StorageOperation::List;
-                let range = match namespace_range(&namespace) {
-                    Ok(range) => range,
-                    Err(error) => return txn.set(Err(thrown(operation, &error))),
-                };
-                let after_keys = txn.clone();
-                txn.then(txn.store.get_all_keys_with_key(&range), move |keys| {
-                    let keys = Array::from(&keys);
-                    let after_values = after_keys.clone();
-                    after_keys.then(after_keys.store.get_all_with_key(&range), move |values| {
-                        let values = Array::from(&values);
-                        after_values.set(list_from(&namespace, &keys, &values, limit, operation));
-                    });
+        self.transact(StorageOperation::List, IdbTransactionMode::Readonly, move |txn| {
+            let operation = StorageOperation::List;
+            let range = match namespace_range(&namespace) {
+                Ok(range) => range,
+                Err(error) => return txn.set(Err(thrown(operation, &error))),
+            };
+            let after_keys = txn.clone();
+            txn.then(txn.store.get_all_keys_with_key(&range), move |keys| {
+                let keys = Array::from(&keys);
+                let after_values = after_keys.clone();
+                after_keys.then(after_keys.store.get_all_with_key(&range), move |values| {
+                    let values = Array::from(&values);
+                    after_values.set(list_from(&namespace, &keys, &values, limit, operation));
                 });
-            },
-        )
+            });
+        })
     }
 
     fn commit(&self, batch: StorageBatch) -> StorageFuture<()> {
@@ -505,63 +469,49 @@ impl Storage for IndexedDbStorage {
         let limits = self.limits;
         // One read-write transaction is the atomic unit: it commits as a whole or
         // not at all, and the usage record moves with it.
-        self.transact(
-            StorageOperation::Write,
-            IdbTransactionMode::Readwrite,
-            move |txn| {
-                let operation = StorageOperation::Write;
-                let ops = batch.coalesce();
-                let new_lens = new_lens(&ops);
-                // Copied now: the batch is gone by the time callbacks run.
-                let staged: Rc<Vec<Staged>> = Rc::new(
-                    ops.iter()
-                        .map(|op| Staged {
-                            name: js_key(&record_key(op.namespace, op.key)),
-                            value: op.value.map(Uint8Array::from),
-                        })
-                        .collect(),
-                );
-                let new_lens = Rc::new(new_lens);
+        self.transact(StorageOperation::Write, IdbTransactionMode::Readwrite, move |txn| {
+            let operation = StorageOperation::Write;
+            let ops = batch.coalesce();
+            let new_lens = new_lens(&ops);
+            // Copied now: the batch is gone by the time callbacks run.
+            let staged: Rc<Vec<Staged>> = Rc::new(
+                ops.iter()
+                    .map(|op| Staged {
+                        name: js_key(&record_key(op.namespace, op.key)),
+                        value: op.value.map(Uint8Array::from),
+                    })
+                    .collect(),
+            );
+            let new_lens = Rc::new(new_lens);
 
-                let after_usage = txn.clone();
-                txn.then(txn.store.get(&js_key(USAGE_KEY)), move |usage| {
-                    let usage = match read_usage(&usage, operation) {
-                        Ok(usage) => usage,
-                        Err(error) => return after_usage.set(Err(error)),
-                    };
-                    // Every key's current size is requested up front, in parallel;
-                    // the batch is planned when the last answer arrives.
-                    let old_lens = Rc::new(RefCell::new(vec![None; staged.len()]));
-                    let remaining = Rc::new(Cell::new(staged.len()));
-                    for index in 0..staged.len() {
-                        let (txn, staged, new_lens) =
-                            (after_usage.clone(), staged.clone(), new_lens.clone());
-                        let (old_lens, remaining) = (old_lens.clone(), remaining.clone());
-                        after_usage.then(after_usage.store.get(&staged[index].name), move |old| {
-                            if !old.is_undefined() {
-                                match bytes_of(&old, operation) {
-                                    Ok(bytes) => {
-                                        old_lens.borrow_mut()[index] = Some(bytes.length() as usize)
-                                    }
-                                    Err(error) => txn.set(Err(error)),
-                                }
+            let after_usage = txn.clone();
+            txn.then(txn.store.get(&js_key(USAGE_KEY)), move |usage| {
+                let usage = match read_usage(&usage, operation) {
+                    Ok(usage) => usage,
+                    Err(error) => return after_usage.set(Err(error)),
+                };
+                // Every key's current size is requested up front, in parallel;
+                // the batch is planned when the last answer arrives.
+                let old_lens = Rc::new(RefCell::new(vec![None; staged.len()]));
+                let remaining = Rc::new(Cell::new(staged.len()));
+                for index in 0..staged.len() {
+                    let (txn, staged, new_lens) = (after_usage.clone(), staged.clone(), new_lens.clone());
+                    let (old_lens, remaining) = (old_lens.clone(), remaining.clone());
+                    after_usage.then(after_usage.store.get(&staged[index].name), move |old| {
+                        if !old.is_undefined() {
+                            match bytes_of(&old, operation) {
+                                Ok(bytes) => old_lens.borrow_mut()[index] = Some(bytes.length() as usize),
+                                Err(error) => txn.set(Err(error)),
                             }
-                            remaining.set(remaining.get() - 1);
-                            if remaining.get() == 0 && !txn.has_outcome() {
-                                finish_batch(
-                                    &txn,
-                                    limits,
-                                    usage,
-                                    &staged,
-                                    &new_lens,
-                                    &old_lens.borrow(),
-                                );
-                            }
-                        });
-                    }
-                });
-            },
-        )
+                        }
+                        remaining.set(remaining.get() - 1);
+                        if remaining.get() == 0 && !txn.has_outcome() {
+                            finish_batch(&txn, limits, usage, &staged, &new_lens, &old_lens.borrow());
+                        }
+                    });
+                }
+            });
+        })
     }
 
     fn metadata(&self, namespace: &str, key: &str) -> StorageFuture<Option<StorageMetadata>> {
@@ -569,21 +519,17 @@ impl Storage for IndexedDbStorage {
             return ready(Err(error));
         }
         let name = js_key(&record_key(namespace, key));
-        self.transact(
-            StorageOperation::Metadata,
-            IdbTransactionMode::Readonly,
-            move |txn| {
-                let found = txn.clone();
-                txn.then(txn.store.get(&name), move |value| {
-                    found.set(if value.is_undefined() {
-                        Ok(None)
-                    } else {
-                        bytes_of(&value, StorageOperation::Metadata)
-                            .map(|bytes| Some(StorageMetadata::new(bytes.length() as usize)))
-                    });
+        self.transact(StorageOperation::Metadata, IdbTransactionMode::Readonly, move |txn| {
+            let found = txn.clone();
+            txn.then(txn.store.get(&name), move |value| {
+                found.set(if value.is_undefined() {
+                    Ok(None)
+                } else {
+                    bytes_of(&value, StorageOperation::Metadata)
+                        .map(|bytes| Some(StorageMetadata::new(bytes.length() as usize)))
                 });
-            },
-        )
+            });
+        })
     }
 }
 
@@ -637,10 +583,7 @@ fn list_from(
     for (record, value) in keys.iter().zip(values.iter()) {
         let record = record.as_string().ok_or_else(corrupt)?;
         let key = key_of(&record, namespace).ok_or_else(corrupt)?;
-        entries.push((
-            key.to_owned(),
-            bytes_of(&value, operation)?.length() as usize,
-        ));
+        entries.push((key.to_owned(), bytes_of(&value, operation)?.length() as usize));
     }
     entries.sort_unstable_by(|left, right| left.0.cmp(&right.0));
     Ok(StorageList::from_sorted(entries, limit))

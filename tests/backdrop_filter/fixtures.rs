@@ -1,11 +1,9 @@
 use aimer::canvas::{Canvas as RetainedCanvas, FrameCanvas, InnerCanvas};
+use aimer::widget::base::WindowHandle;
+use aimer::{BuildContext, Drawable, ResolvedSize, SizedBox, Vec2d, Widget};
 use aimer_cupid::damage_region::DamageSet;
 use aimer_cupid::draw_cmd::{Rect, RenderFrame, RenderNodeId, RenderPaintSource, RenderTree};
 use aimer_cupid::frame::{FramePacket, FrameRenderMetadata};
-use aimer::widget::base::WindowHandle;
-use aimer::{
-     BuildContext, Drawable, ResolvedSize, SizedBox, Vec2d, Widget,
-};
 use aimer_decoration::*;
 
 pub(super) const FRAME_WIDTH: u32 = 2_176;
@@ -13,11 +11,7 @@ pub(super) const FRAME_HEIGHT: u32 = 64;
 pub(super) const FILTER_X: u32 = 1_024;
 pub(super) const FILTER_SIZE: u32 = 64;
 
-pub(super) fn filter_packet(
-    tree: &RenderTree,
-    node: RenderNodeId,
-    filter: BackdropFilter,
-) -> FramePacket {
+pub(super) fn filter_packet(tree: &RenderTree, node: RenderNodeId, filter: BackdropFilter) -> FramePacket {
     filter_packet_scaled(tree, node, filter, 1.0)
 }
 
@@ -27,9 +21,7 @@ pub(super) fn filter_packet_scaled(
     filter: BackdropFilter,
     scale: f32,
 ) -> FramePacket {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .build()
-        .unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
     let inner = InnerCanvas::new();
     let ctx = BuildContext::new(
         FrameCanvas::new(&inner),
@@ -45,16 +37,10 @@ pub(super) fn filter_packet_scaled(
     );
     let element = DecorationBox::new()
         .decoration(filter)
-        .child(
-            SizedBox::new()
-                .width(FILTER_SIZE as f32)
-                .height(FILTER_SIZE as f32),
-        )
+        .child(SizedBox::new().width(FILTER_SIZE as f32).height(FILTER_SIZE as f32))
         .to_element(&ctx);
     element.layout(&ctx);
-    ctx.with_local_v2_paint_context(tree.context(node).unwrap(), |ctx| {
-        element.paint(ctx)
-    });
+    ctx.with_local_v2_paint_context(tree.context(node).unwrap(), |ctx| element.paint(ctx));
     packet_from_tree(tree, scale)
 }
 
@@ -90,16 +76,10 @@ pub(super) fn backdrop_tree() -> (RenderTree, RenderNodeId) {
     let root = tree
         .add_root(Rect::new(0.0, 0.0, FRAME_WIDTH as f32, FRAME_HEIGHT as f32))
         .unwrap();
-    tree.set_paint_source(root, RenderPaintSource::LocalV2)
-        .unwrap();
+    tree.set_paint_source(root, RenderPaintSource::LocalV2).unwrap();
     let background = RetainedCanvas::of(&tree.context(root).unwrap());
     background.fill_rect(
-        Rect::new(
-            FILTER_X as f32,
-            0.0,
-            FILTER_SIZE as f32 / 2.0,
-            FILTER_SIZE as f32,
-        ),
+        Rect::new(FILTER_X as f32, 0.0, FILTER_SIZE as f32 / 2.0, FILTER_SIZE as f32),
         [0, 0, 0, 255],
     );
     background.fill_rect(
@@ -119,8 +99,7 @@ pub(super) fn backdrop_tree() -> (RenderTree, RenderNodeId) {
             Rect::new(FILTER_X as f32, 0.0, FILTER_SIZE as f32, FILTER_SIZE as f32),
         )
         .unwrap();
-    tree.set_paint_source(filter, RenderPaintSource::LocalV2)
-        .unwrap();
+    tree.set_paint_source(filter, RenderPaintSource::LocalV2).unwrap();
     (tree, filter)
 }
 
@@ -132,21 +111,11 @@ pub(super) fn pixel(pixels: &[u8], x: u32, y: u32) -> [u8; 4] {
 pub(super) fn paint_thin_cross(tree: &RenderTree, scale: f32) {
     let canvas = RetainedCanvas::of(&tree.context(background_node(tree)).unwrap());
     canvas.fill_rect(
-        Rect::new(
-            0.0,
-            0.0,
-            FRAME_WIDTH as f32 / scale,
-            FRAME_HEIGHT as f32 / scale,
-        ),
+        Rect::new(0.0, 0.0, FRAME_WIDTH as f32 / scale, FRAME_HEIGHT as f32 / scale),
         [255; 4],
     );
     canvas.fill_rect(
-        Rect::new(
-            FILTER_X as f32 + 32.0,
-            0.0,
-            1.0 / scale,
-            FRAME_HEIGHT as f32 / scale,
-        ),
+        Rect::new(FILTER_X as f32 + 32.0, 0.0, 1.0 / scale, FRAME_HEIGHT as f32 / scale),
         [0, 0, 0, 255],
     );
     canvas.fill_rect(
@@ -182,9 +151,7 @@ pub(super) fn assert_gaussian_cross(pixels: &[u8], radius: f32, scale: f32) {
             let actual = pixel(pixels, x, y);
             assert_eq!(actual[3], 255);
             assert!(
-                actual[..3]
-                    .iter()
-                    .all(|channel| channel.abs_diff(expected) <= 2),
+                actual[..3].iter().all(|channel| channel.abs_diff(expected) <= 2),
                 "Gaussian response at radius {radius}, scale {scale}, offset {offset}: expected {expected}, got {actual:?}"
             );
         }

@@ -58,7 +58,9 @@ mod tests {
     use super::*;
 
     fn text() -> String {
-        (0..200).map(|line| format!("{}line {line}\n", "    ".repeat(line % 5))).collect()
+        (0..200)
+            .map(|line| format!("{}line {line}\n", "    ".repeat(line % 5)))
+            .collect()
     }
 
     fn field(controller: &TextEditingController, bars: LineBars) -> RawTextField {
@@ -94,7 +96,10 @@ mod tests {
             let held = context.is_active(&range);
             let indent = text.slice(range).bytes().take_while(|&byte| byte == b' ').count();
             for level in 0..indent / 4 {
-                bars.push(LineBar::new(Color::Rgba(level as u8, u8::from(held), 7, 255), level as u32 * 9));
+                bars.push(LineBar::new(
+                    Color::Rgba(level as u8, u8::from(held), 7, 255),
+                    level as u32 * 9,
+                ));
             }
         }
     }
@@ -141,7 +146,11 @@ mod tests {
         let field = field(&controller, bars);
         let ctx = dummy_build_context(300.0, 400.0);
         let kept = drawn(&field, &ctx);
-        assert_eq!(kept, drawn(&field, &ctx), "kept bars are drawn as those that were asked for");
+        assert_eq!(
+            kept,
+            drawn(&field, &ctx),
+            "kept bars are drawn as those that were asked for"
+        );
 
         let both = LineBars::many(2, move |_, _, bars| bars.extend([bar(100), bar(200)]));
         assert_eq!(kept, drawn(&self::field(&controller, both), &ctx));
@@ -152,7 +161,9 @@ mod tests {
         let mut kept = SteadyBars::default();
         for line in 0..SteadyBars::MOST_LINES * 2 + 10 {
             let mut list = Vec::new();
-            kept.extend_with(line, &mut list, |list| list.push(LineBar::new(Color::Rgba(1, 2, 3, 4), line as u32)));
+            kept.extend_with(line, &mut list, |list| {
+                list.push(LineBar::new(Color::Rgba(1, 2, 3, 4), line as u32))
+            });
             assert_eq!(list, [LineBar::new(Color::Rgba(1, 2, 3, 4), line as u32)]);
             assert!(kept.lines.len() <= SteadyBars::MOST_LINES && kept.bars.len() <= SteadyBars::MOST_LINES);
         }
@@ -177,7 +188,10 @@ mod tests {
         let ctx = dummy_build_context(300.0, 400.0);
         for seed in [1, 2, 3, 5, 8, 13] {
             let mut random = Random(seed);
-            let (one, other) = (TextEditingController::with_text(&text()), TextEditingController::with_text(&text()));
+            let (one, other) = (
+                TextEditingController::with_text(&text()),
+                TextEditingController::with_text(&text()),
+            );
             let fields = [
                 (field(&one, LineBars::many(2, |_, _, _| {}).steady(guides(&one))), one),
                 (field(&other, LineBars::many(2, guides(&other))), other),
@@ -203,7 +217,11 @@ mod tests {
                             controller.replace_range(line..line, "    ");
                         }
                         _ => {
-                            let event = if field.is_focused() { ElementEvent::FocusLost } else { ElementEvent::FocusGained };
+                            let event = if field.is_focused() {
+                                ElementEvent::FocusLost
+                            } else {
+                                ElementEvent::FocusGained
+                            };
                             let _ = field.on_event(&event);
                         }
                     }

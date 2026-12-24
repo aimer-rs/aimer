@@ -18,32 +18,31 @@ mod widgets;
 pub(crate) const PICKER_FIELD_HEIGHT: f32 = 42.0;
 
 pub use calendar::{
-    Calendar, CalendarCell, CalendarCellId, CalendarError, CalendarNavigation, DateRangePolicy,
-    DateSelection, DateSelectionMode, RangeOrderPolicy,
+    Calendar, CalendarCell, CalendarCellId, CalendarError, CalendarNavigation, DateRangePolicy, DateSelection,
+    DateSelectionMode, RangeOrderPolicy,
 };
 pub use color::{ColorChannel, ColorError, ColorKey, ColorPicker, Hsva, Swatch, SwatchId};
 pub use date::{Date, DateBounds, DateError, Month, Weekday};
 pub use datetime::{
-    DateTime, DateTimeBounds, DateTimeError, DateTimePicker, DateTimePickerError,
-    DateTimePickerPolicy, TimeError, TimeOfDay, TimePicker, TimePickerError, TimeZonePolicy,
+    DateTime, DateTimeBounds, DateTimeError, DateTimePicker, DateTimePickerError, DateTimePickerPolicy, TimeError,
+    TimeOfDay, TimePicker, TimePickerError, TimeZonePolicy,
 };
 pub use locale::{DatePreset, PickerLocale};
 pub use notation::{ColorNotation, hsl_of};
 pub use overlay::{
-    CancelReason, FocusRestorer, FocusTarget, OverlayAnchor, OverlayConsumer, OverlayRequest,
-    PickerOutcome, PickerOverlay, PickerSession, PickerSessionError,
+    CancelReason, FocusRestorer, FocusTarget, OverlayAnchor, OverlayConsumer, OverlayRequest, PickerOutcome,
+    PickerOverlay, PickerSession, PickerSessionError,
 };
 pub use picker::{DatePicker, DatePickerError};
 pub use semantics::{
-    CalendarCellSemantics, CalendarSemantics, ColorPickerSemantics, ColorSwatchSemantics,
-    DatePickerSemantics, DateTimePickerSemantics, TimePickerSemantics,
+    CalendarCellSemantics, CalendarSemantics, ColorPickerSemantics, ColorSwatchSemantics, DatePickerSemantics,
+    DateTimePickerSemantics, TimePickerSemantics,
 };
 pub use widgets::{
-    CalendarSelectionCallback, CalendarView, CalendarViewState, ColorChangeCallback, ColorPanel,
-    ColorPanelState, ColorPickerView, ColorPickerViewState, ColorSelectionCallback, DatePanel,
-    DatePickerView, DatePickerViewState, DateSelectionCallback, DateTimePanel, DateTimePickerView,
-    DateTimePickerViewState, DateTimeSelectionCallback, TimePanel, TimePickerView,
-    TimePickerViewState, TimeSelectionCallback,
+    CalendarSelectionCallback, CalendarView, CalendarViewState, ColorChangeCallback, ColorPanel, ColorPanelState,
+    ColorPickerView, ColorPickerViewState, ColorSelectionCallback, DatePanel, DatePickerView, DatePickerViewState,
+    DateSelectionCallback, DateTimePanel, DateTimePickerView, DateTimePickerViewState, DateTimeSelectionCallback,
+    TimePanel, TimePickerView, TimePickerViewState, TimeSelectionCallback, TimeWheel,
 };
 
 #[cfg(test)]
@@ -125,12 +124,7 @@ mod tests {
         let mut calendar = Calendar::try_new(focused, bounds, mode).unwrap();
 
         let key_before_navigation = CalendarCellId::from_date(focused);
-        assert!(
-            calendar
-                .cells()
-                .iter()
-                .any(|cell| cell.id() == key_before_navigation)
-        );
+        assert!(calendar.cells().iter().any(|cell| cell.id() == key_before_navigation));
         assert_eq!(calendar.navigate(CalendarNavigation::NextMonth), true);
         assert_eq!(calendar.focused_date(), Date::try_new(2024, 6, 15).unwrap());
         assert_eq!(CalendarCellId::from_date(focused).date(), focused);
@@ -142,18 +136,14 @@ mod tests {
         );
 
         assert_eq!(
-            calendar
-                .select(Date::try_new(2024, 5, 15).unwrap())
-                .unwrap(),
+            calendar.select(Date::try_new(2024, 5, 15).unwrap()).unwrap(),
             DateSelection::Range {
                 start: Some(Date::try_new(2024, 5, 15).unwrap()),
                 end: None,
             }
         );
         assert_eq!(
-            calendar
-                .select(Date::try_new(2024, 5, 10).unwrap())
-                .unwrap(),
+            calendar.select(Date::try_new(2024, 5, 10).unwrap()).unwrap(),
             DateSelection::Range {
                 start: Some(minimum),
                 end: Some(Date::try_new(2024, 5, 15).unwrap()),
@@ -176,25 +166,13 @@ mod tests {
         picker.set_steps(30, 10).unwrap();
         picker.handle_key(ColorChannel::Hue, ColorKey::End).unwrap();
         assert_eq!(picker.draft().hue(), 360.0);
-        picker
-            .handle_key(ColorChannel::Hue, ColorKey::Increase)
-            .unwrap();
+        picker.handle_key(ColorChannel::Hue, ColorKey::Increase).unwrap();
         assert_eq!(picker.draft().hue(), 360.0);
-        picker
-            .handle_key(ColorChannel::Hue, ColorKey::Decrease)
-            .unwrap();
+        picker.handle_key(ColorChannel::Hue, ColorKey::Decrease).unwrap();
         assert_eq!(picker.draft().hue(), 330.0);
 
-        let disabled = Swatch::new(
-            SwatchId::new(1),
-            Hsva::try_new(120, 100, 100, 100).unwrap(),
-            true,
-        );
-        let enabled = Swatch::new(
-            SwatchId::new(2),
-            Hsva::try_new(240, 100, 100, 100).unwrap(),
-            false,
-        );
+        let disabled = Swatch::new(SwatchId::new(1), Hsva::try_new(120, 100, 100, 100).unwrap(), true);
+        let enabled = Swatch::new(SwatchId::new(2), Hsva::try_new(240, 100, 100, 100).unwrap(), false);
         picker.add_swatch(disabled).unwrap();
         picker.add_swatch(enabled).unwrap();
         assert_eq!(
@@ -246,8 +224,7 @@ mod tests {
         assert!(TimeZonePolicy::fixed_offset(1_440).is_err());
 
         let minimum = DateTime::try_new(date, TimeOfDay::midnight(), zone).unwrap();
-        let maximum =
-            DateTime::try_new(date, TimeOfDay::try_new(23, 59, 59, 0).unwrap(), zone).unwrap();
+        let maximum = DateTime::try_new(date, TimeOfDay::try_new(23, 59, 59, 0).unwrap(), zone).unwrap();
         let policy = DateTimePickerPolicy::try_new(zone, Some(minimum), Some(maximum)).unwrap();
         assert!(DateTimePickerPolicy::try_new(other_zone, Some(minimum), None).is_err());
 

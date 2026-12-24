@@ -32,8 +32,14 @@ fn forwards_marks_only(inner: impl Widget + 'static) -> bool {
     let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let forwards = Rc::new(Cell::new(None));
     let mut app = AimerApp::start_headless_with(
-        Report { inner, forwards: forwards.clone() },
-        HeadlessOptions { size: PhysicalSize::new(100, 100), scale_factor: 1.0 },
+        Report {
+            inner,
+            forwards: forwards.clone(),
+        },
+        HeadlessOptions {
+            size: PhysicalSize::new(100, 100),
+            scale_factor: 1.0,
+        },
     );
     // The widget is built by the first frame.
     app.pump_frames(2);
@@ -50,9 +56,12 @@ fn an_animated_builder_only_forwards_marks() {
 
 #[test]
 fn a_column_only_forwards_marks() {
-    assert!(forwards_marks_only(Column::new().children([
-        SizedBox::new().width(Dimension::Px(4.0)).height(Dimension::Px(4.0)).boxed(),
-    ])));
+    assert!(forwards_marks_only(
+        Column::new().children([SizedBox::new()
+            .width(Dimension::Px(4.0))
+            .height(Dimension::Px(4.0))
+            .boxed(),])
+    ));
 }
 
 #[test]

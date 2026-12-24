@@ -157,11 +157,7 @@ pub struct SelectionSession {
 
 impl SelectionSession {
     /// Creates an empty session painting selections in `selection_color`.
-    pub fn new(
-        window: WindowHandle,
-        coordinator: Rc<SelectionCoordinator>,
-        selection_color: Color,
-    ) -> Rc<Self> {
+    pub fn new(window: WindowHandle, coordinator: Rc<SelectionCoordinator>, selection_color: Color) -> Rc<Self> {
         // Cyclic because the callout's overlay painter has to reach back into
         // the session while it paints, and must do so weakly.
         Rc::new_cyclic(|session| Self {
@@ -322,9 +318,7 @@ impl SelectionSession {
     /// paints above every widget, the callout included — would then sit on top
     /// of the pill's edge.
     pub fn menu_anchor(&self) -> Option<Bounds> {
-        let anchor = self
-            .selection_start_caret()
-            .or_else(|| self.selection_bounds())?;
+        let anchor = self.selection_start_caret().or_else(|| self.selection_bounds())?;
         Some(match self.handle_circles() {
             Some((start, _)) => union_of(anchor, start.circle_bounds()),
             None => anchor,
@@ -352,10 +346,7 @@ impl SelectionSession {
             if range.is_empty() {
                 continue;
             }
-            let Some(bounds) = slot
-                .geometry()
-                .and_then(|geometry| geometry.painted_bounds())
-            else {
+            let Some(bounds) = slot.geometry().and_then(|geometry| geometry.painted_bounds()) else {
                 continue;
             };
             union = Some(match union {
@@ -422,12 +413,7 @@ impl SelectionSession {
     /// and leaves the gesture open for the finger to extend. The gesture counts
     /// as dragged from the outset, which is what keeps a hold on a link from
     /// also following it.
-    pub fn begin_range(
-        self: &Rc<Self>,
-        anchor: SelectionPoint,
-        focus: SelectionPoint,
-        pointer: PointerKey,
-    ) {
+    pub fn begin_range(self: &Rc<Self>, anchor: SelectionPoint, focus: SelectionPoint, pointer: PointerKey) {
         self.ui.hide_menu();
         self.ui.set_touch(pointer.source == PointerSource::Touch);
         claim_pointer(pointer);
@@ -563,12 +549,7 @@ impl SelectionSession {
     }
 
     /// Replaces the selection with a range inside one participant.
-    pub fn set_local_range(
-        self: &Rc<Self>,
-        slot: &Rc<SelectionSlot>,
-        anchor: usize,
-        focus: usize,
-    ) {
+    pub fn set_local_range(self: &Rc<Self>, slot: &Rc<SelectionSlot>, anchor: usize, focus: usize) {
         self.claim();
         self.focus();
         let length = slot.text().len();
@@ -645,15 +626,20 @@ impl SelectionSession {
         } else {
             (range.start, range.end)
         };
-        let anchor = if here(&selection.anchor) { selection.anchor.offset.min(length) } else { anchor_side };
-        let focus = if here(&selection.focus) { selection.focus.offset.min(length) } else { focus_side };
+        let anchor = if here(&selection.anchor) {
+            selection.anchor.offset.min(length)
+        } else {
+            anchor_side
+        };
+        let focus = if here(&selection.focus) {
+            selection.focus.offset.min(length)
+        } else {
+            focus_side
+        };
         Some((anchor, focus))
     }
 
-    fn document_order<'a>(
-        &self,
-        selection: &'a PointSelection,
-    ) -> (&'a SelectionPoint, &'a SelectionPoint) {
+    fn document_order<'a>(&self, selection: &'a PointSelection) -> (&'a SelectionPoint, &'a SelectionPoint) {
         if is_before(&selection.focus, &selection.anchor) {
             (&selection.focus, &selection.anchor)
         } else {
@@ -669,12 +655,7 @@ impl SelectionSession {
 
     /// The live participants, ordered by the draw order of the last frame.
     fn ordered_slots(&self) -> Vec<Rc<SelectionSlot>> {
-        let mut slots = self
-            .slots
-            .borrow()
-            .iter()
-            .filter_map(Weak::upgrade)
-            .collect::<Vec<_>>();
+        let mut slots = self.slots.borrow().iter().filter_map(Weak::upgrade).collect::<Vec<_>>();
         slots.sort_by_key(|slot| slot.order());
         slots
     }
@@ -713,10 +694,7 @@ impl SelectionSession {
                 continue;
             };
             let distance = distance_to_bounds(bounds, x, y);
-            if best
-                .as_ref()
-                .is_none_or(|(_, _, closest)| distance < *closest)
-            {
+            if best.as_ref().is_none_or(|(_, _, closest)| distance < *closest) {
                 best = Some((slot, geometry, distance));
             }
         }
@@ -807,16 +785,9 @@ mod tests {
         y: f32,
     ) -> (Rc<TextGeometry>, Rc<SelectionSlot>) {
         let geometry = Rc::new(TextGeometry::new(window.clone()));
-        geometry
-            .bounds
-            .save(0.0, y, text.len() as f32 * 10.0, 10.0);
+        geometry.bounds.save(0.0, y, text.len() as f32 * 10.0, 10.0);
         *geometry.regions.borrow_mut() = (0..text.len())
-            .map(|index| {
-                TextHitRegion::new(
-                    index..index + 1,
-                    Bounds::new(index as f32 * 10.0, y, 10.0, 10.0),
-                )
-            })
+            .map(|index| TextHitRegion::new(index..index + 1, Bounds::new(index as f32 * 10.0, y, 10.0, 10.0)))
             .collect();
         let slot = session.register(Rc::from(text), Rc::downgrade(&geometry) as _);
         (geometry, slot)
@@ -828,10 +799,7 @@ mod tests {
         let session = session(&window);
         let source = ShareRef::from_static("shared selectable text");
         let geometry = Rc::new(TextGeometry::new(window));
-        let slot = session.register(
-            TextSource::from(source.clone()),
-            Rc::downgrade(&geometry) as _,
-        );
+        let slot = session.register(TextSource::from(source.clone()), Rc::downgrade(&geometry) as _);
         let TextSource::ShareRef(slot_source) = slot.text() else {
             panic!("selection registration should retain the ShareRef source")
         };
@@ -948,9 +916,21 @@ mod tests {
         assert!(session.extend_to_position(25.0, 5.0, mouse()));
 
         // The pointer is in the first, at offset 3; the press is in the third, at 3.
-        assert_eq!(first.selected_endpoints(), Some((5, 3)), "the pointer end is where the drag is");
-        assert_eq!(second.selected_endpoints(), Some((6, 0)), "a middle one is read against the drag");
-        assert_eq!(third.selected_endpoints(), Some((3, 0)), "the press end is where it went down");
+        assert_eq!(
+            first.selected_endpoints(),
+            Some((5, 3)),
+            "the pointer end is where the drag is"
+        );
+        assert_eq!(
+            second.selected_endpoints(),
+            Some((6, 0)),
+            "a middle one is read against the drag"
+        );
+        assert_eq!(
+            third.selected_endpoints(),
+            Some((3, 0)),
+            "the press end is where it went down"
+        );
         assert_eq!(first.selected_range(), Some(3..5));
     }
 
@@ -1179,8 +1159,7 @@ mod tests {
         let window = window();
         let coordinator = Rc::new(SelectionCoordinator::default());
         let region = SelectionSession::new(window.clone(), coordinator.clone(), SELECTION_COLOR);
-        let standalone =
-            SelectionSession::new(window.clone(), coordinator.clone(), SELECTION_COLOR);
+        let standalone = SelectionSession::new(window.clone(), coordinator.clone(), SELECTION_COLOR);
         let (_region_geometry, region_slot) = participant(&region, &window, "region", 0.0);
         let (_alone_geometry, alone_slot) = participant(&standalone, &window, "alone", 40.0);
         region_slot.stamp();
@@ -1196,9 +1175,7 @@ mod tests {
         assert!(!region.is_focused());
         assert_eq!(alone_slot.selected_range(), Some(0..5));
         assert!(Rc::ptr_eq(
-            &coordinator
-                .current()
-                .expect("a session holds the selection"),
+            &coordinator.current().expect("a session holds the selection"),
             &standalone
         ));
 

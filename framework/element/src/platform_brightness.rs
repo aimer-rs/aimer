@@ -153,9 +153,7 @@ pub(crate) fn subscribe(consumer: &Rc<BuildConsumer>) {
         id
     });
     SUBSCRIBERS.with(|subscribers| {
-        subscribers
-            .borrow_mut()
-            .insert(id, Rc::downgrade(consumer));
+        subscribers.borrow_mut().insert(id, Rc::downgrade(consumer));
     });
     consumer.add_cleanup(move || {
         SUBSCRIBERS.with(|subscribers| {
@@ -199,10 +197,7 @@ mod tests {
 
         set_platform_brightness(Brightness::Dark);
 
-        assert!(
-            !dirty.get(),
-            "an appearance change rebuilt a widget that never asked"
-        );
+        assert!(!dirty.get(), "an appearance change rebuilt a widget that never asked");
     }
 
     #[test]

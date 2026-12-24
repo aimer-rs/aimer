@@ -6,20 +6,19 @@ pub(crate) use aimer_cupid_svg as svg;
 pub(crate) use aimer_pipeline_core::AntiAlias;
 pub(crate) use aimer_primitives as utilities;
 
-
 use aimer_alloc::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
 
-use aimer_pipeline_core::{FrameUpload, InstanceBufferPolicy};
+use crate::svg::eviction::{Candidate, Limits, oldest_to_drop};
 use crate::svg::{
     SvgColor, SvgColorMatrix, SvgDashPattern, SvgFilterInput, SvgFilterPrimitive, SvgGeometryCache, SvgGradient,
     SvgMesh, SvgMeshStyle, SvgNode, SvgNodeStyleOverride, SvgPaint, SvgPaintOrder,
 };
-use crate::svg::eviction::{Candidate, Limits, oldest_to_drop};
 use crate::utilities::{Mat3, Rgba8};
+use aimer_pipeline_core::{FrameUpload, InstanceBufferPolicy};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -30,8 +29,7 @@ struct SvgVertex {
 
 impl SvgVertex {
     #[cfg(feature = "wgpu")]
-    const ATTRIBUTES: [wgpu::VertexAttribute; 2] =
-        wgpu::vertex_attr_array![0 => Float32x2, 7 => Float32];
+    const ATTRIBUTES: [wgpu::VertexAttribute; 2] = wgpu::vertex_attr_array![0 => Float32x2, 7 => Float32];
 
     #[cfg(feature = "wgpu")]
     fn layout() -> wgpu::VertexBufferLayout<'static> {
@@ -175,10 +173,7 @@ impl<B: crate::backend::GpuBackend> SvgPipeline<B> {
     pub fn new(backend: &B, format: B::TextureFormat, antialiasing: AntiAlias) -> Self {
         use crate::backend::*;
 
-        let shader = backend.create_shader_module(
-            backend.builtin_shader_source(BuiltinShader::Svg),
-            "svg shader",
-        );
+        let shader = backend.create_shader_module(backend.builtin_shader_source(BuiltinShader::Svg), "svg shader");
 
         let layout = backend.create_pipeline_layout(&[]);
 
@@ -247,14 +242,7 @@ impl<B: crate::backend::GpuBackend> SvgPipeline<B> {
 
     /// Prepares SVG meshes and uploads their GPU buffers through the selected
     /// backend.
-    pub fn prepare(
-        &mut self,
-        backend: &B,
-        items: &[SvgRenderItem],
-        width: u32,
-        height: u32,
-        is_srgb: bool,
-    ) {
+    pub fn prepare(&mut self, backend: &B, items: &[SvgRenderItem], width: u32, height: u32, is_srgb: bool) {
         self.usage_clock = self.usage_clock.wrapping_add(1);
         self.prepared_draws.clear();
         self.item_ranges.clear();
@@ -264,8 +252,7 @@ impl<B: crate::backend::GpuBackend> SvgPipeline<B> {
             if item.opacity > 0.0 && item.destination.width > 0.0 && item.destination.height > 0.0 {
                 self.prepare_item_generic(backend, item, width, height, is_srgb);
             }
-            self.item_ranges
-                .push(range_start..self.prepared_draws.len());
+            self.item_ranges.push(range_start..self.prepared_draws.len());
         }
 
         let old_capacity = self.instance_policy.capacity();
@@ -281,19 +268,11 @@ impl<B: crate::backend::GpuBackend> SvgPipeline<B> {
             });
             self.upload.invalidate();
         }
-        self.upload
-            .upload(backend, &self.instance_buffer, &self.instances);
+        self.upload.upload(backend, &self.instance_buffer, &self.instances);
         self.evict_gpu_meshes_generic();
     }
 
-    fn prepare_item_generic(
-        &mut self,
-        backend: &B,
-        item: &SvgRenderItem,
-        width: u32,
-        height: u32,
-        is_srgb: bool,
-    ) {
+    fn prepare_item_generic(&mut self, backend: &B, item: &SvgRenderItem, width: u32, height: u32, is_srgb: bool) {
         for node in item
             .scene
             .nodes
@@ -303,10 +282,7 @@ impl<B: crate::backend::GpuBackend> SvgPipeline<B> {
             let Some(geometry) = item.scene.geometry(node) else {
                 continue;
             };
-            let node_override = item
-                .overrides
-                .iter()
-                .find(|value| value.node_id == node.node_id);
+            let node_override = item.overrides.iter().find(|value| value.node_id == node.node_id);
             let mut transform = combined_transform(item, node, node_override);
             let effects = resolve_node_effects(item, node, node_override, geometry, transform);
             transform = transform.mul(&Mat3::translate(effects.offset[0], effects.offset[1]));
@@ -314,10 +290,7 @@ impl<B: crate::backend::GpuBackend> SvgPipeline<B> {
                 continue;
             }
             let physical_scale = transform_scale(transform);
-            let mut opacity = item.opacity
-                * node_override
-                    .and_then(|value| value.opacity)
-                    .unwrap_or(node.opacity);
+            let mut opacity = item.opacity * node_override.and_then(|value| value.opacity).unwrap_or(node.opacity);
             opacity *= effects.mask_opacity;
             if opacity <= 0.0 {
                 continue;
@@ -464,12 +437,9 @@ impl<B: crate::backend::GpuBackend> SvgPipeline<B> {
                 pattern.tile[2] * target_bounds[2],
                 pattern.tile[3] * target_bounds[3],
             ),
-            crate::svg::SvgResourceUnits::UserSpaceOnUse => (
-                pattern.tile[0],
-                pattern.tile[1],
-                pattern.tile[2],
-                pattern.tile[3],
-            ),
+            crate::svg::SvgResourceUnits::UserSpaceOnUse => {
+                (pattern.tile[0], pattern.tile[1], pattern.tile[2], pattern.tile[3])
+            }
         };
         if ![origin_x, origin_y, tile_width, tile_height]
             .into_iter()
@@ -494,10 +464,8 @@ impl<B: crate::backend::GpuBackend> SvgPipeline<B> {
         };
         let root_inverse = svg_transform_matrix(root_inverse);
         let content_transform = match pattern.content_units {
-            crate::svg::SvgResourceUnits::ObjectBoundingBox => {
-                Mat3::translate(target_bounds[0], target_bounds[1])
-                    .mul(&Mat3::scale(target_bounds[2], target_bounds[3]))
-            }
+            crate::svg::SvgResourceUnits::ObjectBoundingBox => Mat3::translate(target_bounds[0], target_bounds[1])
+                .mul(&Mat3::scale(target_bounds[2], target_bounds[3])),
             crate::svg::SvgResourceUnits::UserSpaceOnUse => Mat3::identity(),
         };
         let mut pattern_clip = NodeEffectState {
@@ -519,8 +487,7 @@ impl<B: crate::backend::GpuBackend> SvgPipeline<B> {
                 let x = origin_x + column as f32 * tile_width;
                 let y = origin_y + row as f32 * tile_height;
                 let tile_transform = Mat3::translate(x, y);
-                let Some(tile_screen_rect) =
-                    axis_aligned_rect(target_transform, [x, y, tile_width, tile_height])
+                let Some(tile_screen_rect) = axis_aligned_rect(target_transform, [x, y, tile_width, tile_height])
                 else {
                     return;
                 };
@@ -678,10 +645,7 @@ impl<B: crate::backend::GpuBackend> SvgPipeline<B> {
         let key = (geometry_key, gradient_key);
         if !self.gradient_meshes.contains_key(&key) {
             let expanded = build_gradient_meshes(&base, geometry, gradient);
-            let bytes = expanded
-                .iter()
-                .map(|(mesh, _)| mesh.memory_bytes())
-                .sum::<usize>();
+            let bytes = expanded.iter().map(|(mesh, _)| mesh.memory_bytes()).sum::<usize>();
             if bytes <= MAX_GRADIENT_MESH_BYTES {
                 if self.gradient_mesh_bytes.saturating_add(bytes) > MAX_GRADIENT_MESH_BYTES {
                     self.gradient_meshes.clear();
@@ -773,27 +737,12 @@ impl<B: crate::backend::GpuBackend> SvgPipeline<B> {
         self.ensure_gpu_mesh_generic(backend, mesh_key, &mesh);
         let instance_index = self.instances.len() as u32;
         self.instances.push(SvgInstance {
-            transform_x: [
-                transform.cols[0][0],
-                transform.cols[1][0],
-                transform.cols[2][0],
-                0.0,
-            ],
-            transform_y: [
-                transform.cols[0][1],
-                transform.cols[1][1],
-                transform.cols[2][1],
-                0.0,
-            ],
+            transform_x: [transform.cols[0][0], transform.cols[1][0], transform.cols[2][0], 0.0],
+            transform_y: [transform.cols[0][1], transform.cols[1][1], transform.cols[2][1], 0.0],
             color: Rgba8::from_unorm([color.r, color.g, color.b, color.a * opacity]),
             clip_rect,
             clip_border_radius,
-            viewport: [
-                width as f32,
-                height as f32,
-                surface_srgb_value(is_srgb),
-                0.0,
-            ],
+            viewport: [width as f32, height as f32, surface_srgb_value(is_srgb), 0.0],
         });
         self.prepared_draws.push(PreparedDraw {
             mesh_key,
@@ -869,12 +818,7 @@ impl<B: crate::backend::GpuBackend> SvgPipeline<B> {
                     bytes: mesh.bytes,
                 }),
         );
-        let dropped = oldest_to_drop(
-            &mut candidates,
-            self.gpu_meshes.len(),
-            self.gpu_mesh_bytes,
-            limits,
-        );
+        let dropped = oldest_to_drop(&mut candidates, self.gpu_meshes.len(), self.gpu_mesh_bytes, limits);
         for candidate in &candidates[..dropped] {
             if let Some(mesh) = self.gpu_meshes.remove(&candidate.key) {
                 self.gpu_mesh_bytes = self.gpu_mesh_bytes.saturating_sub(mesh.bytes);
@@ -899,11 +843,7 @@ impl<B: crate::backend::GpuBackend> SvgPipeline<B> {
             pass.set_vertex_buffer(0, &mesh.vertex_buffer, 0);
             pass.set_vertex_buffer(1, &self.instance_buffer, 0);
             pass.set_index_buffer(&mesh.index_buffer, IndexFormat::Uint32, 0);
-            pass.draw_indexed(
-                0..mesh.index_count,
-                0,
-                draw.instance_index..draw.instance_index + 1,
-            );
+            pass.draw_indexed(0..mesh.index_count, 0, draw.instance_index..draw.instance_index + 1);
         }
     }
 
@@ -940,11 +880,7 @@ fn create_instance_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffe
     })
 }
 
-fn combined_transform(
-    item: &SvgRenderItem,
-    node: &SvgNode,
-    node_override: Option<&SvgNodeStyleOverride>,
-) -> Mat3 {
+fn combined_transform(item: &SvgRenderItem, node: &SvgNode, node_override: Option<&SvgNodeStyleOverride>) -> Mat3 {
     let viewport = item.scene.viewport;
     let destination = Mat3::translate(item.destination.x, item.destination.y).mul(&Mat3::scale(
         item.destination.width / viewport.width.max(f32::EPSILON),
@@ -993,20 +929,20 @@ fn resolve_node_effects(
             if clip.nodes.len() == 1 {
                 let clip_node_id = crate::svg::SvgNodeId(clip.nodes[0]);
                 if let Some(clip_node) = item.scene.node(clip_node_id) {
-                    if let Some(rect) = item
-                        .scene
-                        .geometry(clip_node)
-                        .and_then(rect_geometry_bounds)
-                        .and_then(|bounds| {
-                            resource_rect_to_screen(
-                                item,
-                                transform,
-                                target_bounds,
-                                clip.units,
-                                Some(clip_node),
-                                bounds,
-                            )
-                        })
+                    if let Some(rect) =
+                        item.scene
+                            .geometry(clip_node)
+                            .and_then(rect_geometry_bounds)
+                            .and_then(|bounds| {
+                                resource_rect_to_screen(
+                                    item,
+                                    transform,
+                                    target_bounds,
+                                    clip.units,
+                                    Some(clip_node),
+                                    bounds,
+                                )
+                            })
                     {
                         apply_clip_rect(&mut state, rect);
                     }
@@ -1020,20 +956,20 @@ fn resolve_node_effects(
             if mask.nodes.len() == 1 {
                 let mask_node_id = crate::svg::SvgNodeId(mask.nodes[0]);
                 if let Some(mask_node) = item.scene.node(mask_node_id) {
-                    if let Some(rect) = item
-                        .scene
-                        .geometry(mask_node)
-                        .and_then(rect_geometry_bounds)
-                        .and_then(|bounds| {
-                            resource_rect_to_screen(
-                                item,
-                                transform,
-                                target_bounds,
-                                mask.content_units,
-                                Some(mask_node),
-                                bounds,
-                            )
-                        })
+                    if let Some(rect) =
+                        item.scene
+                            .geometry(mask_node)
+                            .and_then(rect_geometry_bounds)
+                            .and_then(|bounds| {
+                                resource_rect_to_screen(
+                                    item,
+                                    transform,
+                                    target_bounds,
+                                    mask.content_units,
+                                    Some(mask_node),
+                                    bounds,
+                                )
+                            })
                     {
                         apply_clip_rect(&mut state, rect);
                         state.mask_opacity *= simple_mask_opacity(mask_node, mask.mask_type);
@@ -1046,14 +982,8 @@ fn resolve_node_effects(
             } else {
                 state.mask_opacity = 0.0;
             }
-            if let Some(region) = resource_rect_to_screen(
-                item,
-                transform,
-                target_bounds,
-                mask.units,
-                None,
-                mask.region,
-            ) {
+            if let Some(region) = resource_rect_to_screen(item, transform, target_bounds, mask.units, None, mask.region)
+            {
                 apply_clip_rect(&mut state, region);
             }
         }
@@ -1061,31 +991,22 @@ fn resolve_node_effects(
 
     if let Some(id) = node.filter.as_deref() {
         if let Some(filter) = resources.filter(id) {
-            if let Some(region) = resource_rect_to_screen(
-                item,
-                transform,
-                target_bounds,
-                filter.units,
-                None,
-                filter.region,
-            ) {
+            if let Some(region) =
+                resource_rect_to_screen(item, transform, target_bounds, filter.units, None, filter.region)
+            {
                 apply_clip_rect(&mut state, region);
             }
             for primitive in filter.primitives.iter() {
                 match primitive {
                     SvgFilterPrimitive::Offset { input, dx, dy } if input_is_graphic(input) => {
                         let scale = match filter.primitive_units {
-                            crate::svg::SvgResourceUnits::ObjectBoundingBox => {
-                                [target_bounds[2], target_bounds[3]]
-                            }
+                            crate::svg::SvgResourceUnits::ObjectBoundingBox => [target_bounds[2], target_bounds[3]],
                             crate::svg::SvgResourceUnits::UserSpaceOnUse => [1.0, 1.0],
                         };
                         state.offset[0] += dx * scale[0];
                         state.offset[1] += dy * scale[1];
                     }
-                    SvgFilterPrimitive::ColorMatrix { input, matrix }
-                        if input_is_graphic(input) =>
-                    {
+                    SvgFilterPrimitive::ColorMatrix { input, matrix } if input_is_graphic(input) => {
                         state.color_matrices.push(matrix.clone());
                     }
                     _ => {}
@@ -1119,10 +1040,7 @@ fn simple_mask_opacity(node: &SvgNode, mask_type: crate::svg::SvgMaskType) -> f3
 }
 
 fn input_is_graphic(input: &SvgFilterInput) -> bool {
-    matches!(
-        input,
-        SvgFilterInput::SourceGraphic | SvgFilterInput::Previous
-    )
+    matches!(input, SvgFilterInput::SourceGraphic | SvgFilterInput::Previous)
 }
 
 fn apply_color_matrices(mut color: SvgColor, matrices: &[SvgColorMatrix]) -> SvgColor {
@@ -1138,15 +1056,12 @@ fn apply_color_matrices(mut color: SvgColor, matrices: &[SvgColorMatrix]) -> Svg
             }
             SvgColorMatrix::Saturate(amount) => {
                 let amount = *amount;
-                color.r = (0.213 + 0.787 * amount) * red
-                    + (0.715 - 0.715 * amount) * green
-                    + (0.072 - 0.072 * amount) * blue;
-                color.g = (0.213 - 0.213 * amount) * red
-                    + (0.715 + 0.285 * amount) * green
-                    + (0.072 - 0.072 * amount) * blue;
-                color.b = (0.213 - 0.213 * amount) * red
-                    + (0.715 - 0.715 * amount) * green
-                    + (0.072 + 0.928 * amount) * blue;
+                color.r =
+                    (0.213 + 0.787 * amount) * red + (0.715 - 0.715 * amount) * green + (0.072 - 0.072 * amount) * blue;
+                color.g =
+                    (0.213 - 0.213 * amount) * red + (0.715 + 0.285 * amount) * green + (0.072 - 0.072 * amount) * blue;
+                color.b =
+                    (0.213 - 0.213 * amount) * red + (0.715 - 0.715 * amount) * green + (0.072 + 0.928 * amount) * blue;
             }
             SvgColorMatrix::HueRotate(degrees) => {
                 let angle = degrees.to_radians();
@@ -1216,8 +1131,7 @@ fn resource_rect_to_screen(
     let root_inverse = svg_transform_matrix(item.scene.resources.root_transform.inverse()?);
     let bbox_transform = match units {
         crate::svg::SvgResourceUnits::ObjectBoundingBox => {
-            Mat3::translate(target_bounds[0], target_bounds[1])
-                .mul(&Mat3::scale(target_bounds[2], target_bounds[3]))
+            Mat3::translate(target_bounds[0], target_bounds[1]).mul(&Mat3::scale(target_bounds[2], target_bounds[3]))
         }
         crate::svg::SvgResourceUnits::UserSpaceOnUse => Mat3::identity(),
     };
@@ -1260,11 +1174,7 @@ fn rect_geometry_bounds(geometry: &crate::svg::SvgGeometry) -> Option<[f32; 4]> 
 }
 
 fn axis_aligned_rect(transform: Mat3, rect: [f32; 4]) -> Option<[f32; 4]> {
-    if !transform
-        .cols
-        .iter()
-        .flatten()
-        .all(|value| value.is_finite())
+    if !transform.cols.iter().flatten().all(|value| value.is_finite())
         || transform.cols[0][1].abs() > f32::EPSILON * 8.0
         || transform.cols[1][0].abs() > f32::EPSILON * 8.0
     {
@@ -1289,18 +1199,17 @@ enum ResolvedPaint<'a> {
     },
 }
 
-fn resolved_fill<'a>(
-    node: &'a SvgNode,
-    node_override: Option<&SvgNodeStyleOverride>,
-) -> Option<ResolvedPaint<'a>> {
-    let rule = node
-        .fill
-        .as_ref()
-        .map(|fill| fill.rule)
-        .unwrap_or(node.fill_rule);
+fn resolved_fill<'a>(node: &'a SvgNode, node_override: Option<&SvgNodeStyleOverride>) -> Option<ResolvedPaint<'a>> {
+    let rule = node.fill.as_ref().map(|fill| fill.rule).unwrap_or(node.fill_rule);
     let style = SvgMeshStyle::Fill(rule);
     match node_override.map(|value| value.fill) {
-        Some(Some(Some(color))) => return Some(ResolvedPaint::Solid { color, style, dash: None }),
+        Some(Some(Some(color))) => {
+            return Some(ResolvedPaint::Solid {
+                color,
+                style,
+                dash: None,
+            });
+        }
         Some(Some(None)) => return None,
         Some(None) | None => {}
     }
@@ -1310,9 +1219,11 @@ fn resolved_fill<'a>(
             style,
             dash: None,
         }),
-        Some(SvgPaint::Linear(gradient) | SvgPaint::Radial(gradient)) => {
-            Some(ResolvedPaint::Gradient { gradient, style, dash: None })
-        }
+        Some(SvgPaint::Linear(gradient) | SvgPaint::Radial(gradient)) => Some(ResolvedPaint::Gradient {
+            gradient,
+            style,
+            dash: None,
+        }),
         Some(SvgPaint::Pattern { .. }) => None,
         None => node.fill.as_ref().map(|fill| ResolvedPaint::Solid {
             color: fill.color,
@@ -1322,10 +1233,7 @@ fn resolved_fill<'a>(
     }
 }
 
-fn resolved_pattern_fill<'a>(
-    node: &'a SvgNode,
-    node_override: Option<&SvgNodeStyleOverride>,
-) -> Option<&'a str> {
+fn resolved_pattern_fill<'a>(node: &'a SvgNode, node_override: Option<&SvgNodeStyleOverride>) -> Option<&'a str> {
     match node_override.map(|value| value.fill) {
         Some(Some(Some(_))) | Some(Some(None)) => return None,
         Some(None) | None => {}
@@ -1346,10 +1254,7 @@ fn is_identity_transform(transform: crate::svg::SvgTransform) -> bool {
         && transform.ty.abs() <= epsilon
 }
 
-fn resolved_stroke<'a>(
-    node: &'a SvgNode,
-    node_override: Option<&SvgNodeStyleOverride>,
-) -> Option<ResolvedPaint<'a>> {
+fn resolved_stroke<'a>(node: &'a SvgNode, node_override: Option<&SvgNodeStyleOverride>) -> Option<ResolvedPaint<'a>> {
     let stroke = node.stroke.as_ref()?;
     let style = SvgMeshStyle::Stroke {
         width: node_override
@@ -1383,11 +1288,7 @@ fn resolved_stroke<'a>(
             dash,
         }),
         Some(SvgPaint::Linear(gradient) | SvgPaint::Radial(gradient)) => {
-            Some(ResolvedPaint::Gradient {
-                gradient,
-                style,
-                dash,
-            })
+            Some(ResolvedPaint::Gradient { gradient, style, dash })
         }
         Some(SvgPaint::Pattern { .. }) => None,
         None => Some(ResolvedPaint::Solid {
@@ -1504,10 +1405,8 @@ fn build_gradient_meshes(
         let Some(position) = gradient.position_at(center[0], center[1], bounds) else {
             return;
         };
-        let bucket_index = ((position * SEGMENTS as f32).floor() as isize)
-            .clamp(0, SEGMENTS as isize - 1) as usize;
-        let Some(color) = gradient.color_at_position((bucket_index as f32 + 0.5) / SEGMENTS as f32)
-        else {
+        let bucket_index = ((position * SEGMENTS as f32).floor() as isize).clamp(0, SEGMENTS as isize - 1) as usize;
+        let Some(color) = gradient.color_at_position((bucket_index as f32 + 0.5) / SEGMENTS as f32) else {
             return;
         };
         let bucket = &mut buckets[bucket_index];
@@ -1583,12 +1482,7 @@ fn build_gradient_meshes(
 }
 
 fn geometry_bounds(geometry: &crate::svg::SvgGeometry) -> [f32; 4] {
-    let mut bounds = [
-        f32::INFINITY,
-        f32::INFINITY,
-        f32::NEG_INFINITY,
-        f32::NEG_INFINITY,
-    ];
+    let mut bounds = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
     for command in geometry.commands.iter() {
         let mut include = |x: f32, y: f32| {
             bounds[0] = bounds[0].min(x);
@@ -1597,8 +1491,9 @@ fn geometry_bounds(geometry: &crate::svg::SvgGeometry) -> [f32; 4] {
             bounds[3] = bounds[3].max(y);
         };
         match command {
-            crate::svg::SvgPathCommand::MoveTo { x, y }
-            | crate::svg::SvgPathCommand::LineTo { x, y } => include(*x, *y),
+            crate::svg::SvgPathCommand::MoveTo { x, y } | crate::svg::SvgPathCommand::LineTo { x, y } => {
+                include(*x, *y)
+            }
             crate::svg::SvgPathCommand::QuadraticTo {
                 control_x,
                 control_y,
@@ -1623,12 +1518,7 @@ fn geometry_bounds(geometry: &crate::svg::SvgGeometry) -> [f32; 4] {
             crate::svg::SvgPathCommand::Close => {}
         }
     }
-    [
-        bounds[0],
-        bounds[1],
-        bounds[2] - bounds[0],
-        bounds[3] - bounds[1],
-    ]
+    [bounds[0], bounds[1], bounds[2] - bounds[0], bounds[3] - bounds[1]]
 }
 
 fn transform_scale(transform: Mat3) -> f32 {
@@ -1657,22 +1547,17 @@ mod tessellation_scale_tests {
     }
 }
 
-fn outside_viewport(
-    transform: Mat3,
-    geometry: &crate::svg::SvgGeometry,
-    width: u32,
-    height: u32,
-) -> bool {
+fn outside_viewport(transform: Mat3, geometry: &crate::svg::SvgGeometry, width: u32, height: u32) -> bool {
     let mut min_x = f32::INFINITY;
     let mut min_y = f32::INFINITY;
     let mut max_x = f32::NEG_INFINITY;
     let mut max_y = f32::NEG_INFINITY;
     for command in geometry.commands.iter() {
         let point = match *command {
-            crate::svg::SvgPathCommand::MoveTo { x, y }
-            | crate::svg::SvgPathCommand::LineTo { x, y } => Some((x, y)),
-            crate::svg::SvgPathCommand::QuadraticTo { x, y, .. }
-            | crate::svg::SvgPathCommand::CubicTo { x, y, .. } => Some((x, y)),
+            crate::svg::SvgPathCommand::MoveTo { x, y } | crate::svg::SvgPathCommand::LineTo { x, y } => Some((x, y)),
+            crate::svg::SvgPathCommand::QuadraticTo { x, y, .. } | crate::svg::SvgPathCommand::CubicTo { x, y, .. } => {
+                Some((x, y))
+            }
             crate::svg::SvgPathCommand::Close => None,
         };
         if let Some((x, y)) = point {
@@ -1714,10 +1599,7 @@ mod tests {
     #[test]
     fn svg_instance_uses_unorm_bytes_for_paint_color() {
         assert_eq!(std::mem::size_of::<super::SvgInstance>(), 84);
-        assert_eq!(
-            super::SvgInstance::ATTRIBUTES[2].format,
-            wgpu::VertexFormat::Unorm8x4
-        );
+        assert_eq!(super::SvgInstance::ATTRIBUTES[2].format, wgpu::VertexFormat::Unorm8x4);
         assert_eq!(
             super::SvgInstance::ATTRIBUTES[2].offset,
             std::mem::offset_of!(super::SvgInstance, color) as u64
@@ -1730,8 +1612,7 @@ mod resource_tests {
     use std::sync::Arc;
 
     use crate::svg::{
-        SvgColor, SvgGradient, SvgGradientStop, SvgGradientUnits, SvgSpreadMethod, SvgTransform,
-        parse_svg_document,
+        SvgColor, SvgGradient, SvgGradientStop, SvgGradientUnits, SvgSpreadMethod, SvgTransform, parse_svg_document,
     };
     use crate::utilities::{Mat3, Rect};
 
@@ -1764,7 +1645,9 @@ mod resource_tests {
         assert_eq!(dash.visible, None);
 
         let plain = super::resolved_stroke(node, None).unwrap();
-        assert!(matches!(plain, super::ResolvedPaint::Solid { style: crate::svg::SvgMeshStyle::Stroke { width, .. }, .. } if width == 1.0));
+        assert!(
+            matches!(plain, super::ResolvedPaint::Solid { style: crate::svg::SvgMeshStyle::Stroke { width, .. }, .. } if width == 1.0)
+        );
     }
 
     fn override_for(node: &crate::svg::SvgNode) -> crate::svg::SvgNodeStyleOverride {
@@ -1793,7 +1676,10 @@ mod resource_tests {
         )
         .unwrap();
         let node = parsed.scene.nodes.iter().find(|node| node.geometry.is_some()).unwrap();
-        let node_override = crate::svg::SvgNodeStyleOverride { stroke_dash_offset: Some(3.0), ..override_for(node) };
+        let node_override = crate::svg::SvgNodeStyleOverride {
+            stroke_dash_offset: Some(3.0),
+            ..override_for(node)
+        };
         let dash = dash_of(super::resolved_stroke(node, Some(&node_override))).unwrap();
         assert_eq!(dash.array, &[4.0, 2.0]);
         assert_eq!(dash.offset, 3.0);
@@ -1801,29 +1687,34 @@ mod resource_tests {
 
     #[test]
     fn dash_offset_alone_does_not_dash_a_solid_stroke() {
-        let parsed = parse_svg_document(
-            br##"<svg width="10" height="10"><path d="M0 0h10" stroke="#000"/></svg>"##,
-        )
-        .unwrap();
+        let parsed =
+            parse_svg_document(br##"<svg width="10" height="10"><path d="M0 0h10" stroke="#000"/></svg>"##).unwrap();
         let node = parsed.scene.nodes.iter().find(|node| node.geometry.is_some()).unwrap();
-        let node_override = crate::svg::SvgNodeStyleOverride { stroke_dash_offset: Some(3.0), ..override_for(node) };
+        let node_override = crate::svg::SvgNodeStyleOverride {
+            stroke_dash_offset: Some(3.0),
+            ..override_for(node)
+        };
         assert!(dash_of(super::resolved_stroke(node, Some(&node_override))).is_none());
     }
 
     #[test]
     fn visible_range_trims_a_solid_stroke_unless_it_covers_the_whole_path() {
-        let parsed = parse_svg_document(
-            br##"<svg width="10" height="10"><path d="M0 0h10" stroke="#000"/></svg>"##,
-        )
-        .unwrap();
+        let parsed =
+            parse_svg_document(br##"<svg width="10" height="10"><path d="M0 0h10" stroke="#000"/></svg>"##).unwrap();
         let node = parsed.scene.nodes.iter().find(|node| node.geometry.is_some()).unwrap();
-        let half = crate::svg::SvgNodeStyleOverride { stroke_dash_offset_percent: Some([0.0, 0.5]), ..override_for(node) };
+        let half = crate::svg::SvgNodeStyleOverride {
+            stroke_dash_offset_percent: Some([0.0, 0.5]),
+            ..override_for(node)
+        };
         let dash = dash_of(super::resolved_stroke(node, Some(&half))).expect("a trimmed stroke carries a pattern");
         assert!(dash.array.is_empty());
         assert_eq!(dash.visible, Some([0.0, 0.5]));
 
         // Showing all of it must keep the original, join-preserving mesh.
-        let full = crate::svg::SvgNodeStyleOverride { stroke_dash_offset_percent: Some([0.0, 1.0]), ..override_for(node) };
+        let full = crate::svg::SvgNodeStyleOverride {
+            stroke_dash_offset_percent: Some([0.0, 1.0]),
+            ..override_for(node)
+        };
         assert!(dash_of(super::resolved_stroke(node, Some(&full))).is_none());
     }
 
@@ -1834,7 +1725,8 @@ mod resource_tests {
                 <clipPath id="clip" clipPathUnits="objectBoundingBox"><rect width="0.5" height="1"/></clipPath>
                 <mask id="mask" mask-type="alpha"><rect width="10" height="10" fill="#ffffff"/></mask>
             </defs><path id="target" d="M0 0h10v10z" clip-path="url(#clip)" mask="url(#mask)"/></svg>"##,
-        ).unwrap();
+        )
+        .unwrap();
         let scene = Arc::new(parsed.scene);
         let target = scene
             .nodes
@@ -1937,12 +1829,7 @@ mod resource_tests {
         let parsed = parse_svg_document(
             br##"<svg width="10" height="10"><defs><linearGradient id="g"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient></defs><path d="M0 0h10v10z" fill="url(#g)"/></svg>"##,
         ).unwrap();
-        let node = parsed
-            .scene
-            .nodes
-            .iter()
-            .find(|node| !node.is_definition)
-            .unwrap();
+        let node = parsed.scene.nodes.iter().find(|node| !node.is_definition).unwrap();
         let geometry = parsed.scene.geometry(node).unwrap();
         let gradient = match node.fill_paint.as_ref().unwrap() {
             crate::svg::SvgPaint::Linear(gradient) => gradient,
@@ -1950,11 +1837,7 @@ mod resource_tests {
         };
         let mut cache = crate::svg::SvgGeometryCache::new(1024 * 1024, 4);
         let base = cache
-            .mesh_for(
-                geometry,
-                crate::svg::SvgMeshStyle::Fill(node.fill_rule),
-                1.0,
-            )
+            .mesh_for(geometry, crate::svg::SvgMeshStyle::Fill(node.fill_rule), 1.0)
             .unwrap();
         let bands = super::build_gradient_meshes(&base, geometry, gradient);
 
@@ -2020,9 +1903,7 @@ mod resource_tests {
             ]),
         };
 
-        let position = gradient
-            .position_at(0.75, 0.5, [0.0, 0.0, 1.0, 1.0])
-            .unwrap();
+        let position = gradient.position_at(0.75, 0.5, [0.0, 0.0, 1.0, 1.0]).unwrap();
         assert!((position - (8.0 / 13.0)).abs() < 0.0001);
     }
 
@@ -2053,8 +1934,7 @@ mod resource_tests {
             scene.geometry(target).unwrap(),
             super::combined_transform(&item, target, None),
         );
-        let blue =
-            super::apply_color_matrices(SvgColor::rgba8(255, 0, 0, 255), &effects.color_matrices);
+        let blue = super::apply_color_matrices(SvgColor::rgba8(255, 0, 0, 255), &effects.color_matrices);
 
         assert_eq!(effects.offset, [2.0, -1.0]);
         assert_eq!(effects.clip_rect, [-1.0, -1.0, 12.0, 12.0]);

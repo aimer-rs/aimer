@@ -38,11 +38,9 @@ impl Dx12Demo {
     }
 
     fn draw(&mut self) {
-        let (Some(backend), Some(surface), Some(renderer)) = (
-            self.backend.as_ref(),
-            self.surface.as_mut(),
-            self.renderer.as_mut(),
-        ) else {
+        let (Some(backend), Some(surface), Some(renderer)) =
+            (self.backend.as_ref(), self.surface.as_mut(), self.renderer.as_mut())
+        else {
             return;
         };
         let frame = match surface.try_acquire(backend) {
@@ -88,10 +86,7 @@ impl ApplicationHandler for Dx12Demo {
             )
             .expect("create DirectX 12 demo window");
         let backend = Dx12Backend::new().expect("create the system Direct3D 12 device and queue");
-        let raw_handle = window
-            .window_handle()
-            .expect("get the Windows window handle")
-            .as_raw();
+        let raw_handle = window.window_handle().expect("get the Windows window handle").as_raw();
         let RawWindowHandle::Win32(win32_handle) = raw_handle else {
             panic!("winit returned a non-Win32 window handle on Windows");
         };
@@ -113,12 +108,7 @@ impl ApplicationHandler for Dx12Demo {
         }
     }
 
-    fn window_event(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-        _window_id: WindowId,
-        event: WindowEvent,
-    ) {
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _window_id: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {

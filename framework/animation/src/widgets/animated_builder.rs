@@ -7,8 +7,8 @@ use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_events::element::ElementEvent;
 use aimer_widget::base::*;
 use aimer_widget::{
-    AnyElement, ChildBuilder, Drawable, Element, EventElement, EventResult, LayoutElement,
-    Rebuildable, VisitorElement, Widget, carry_element_state,
+    AnyElement, ChildBuilder, Drawable, Element, EventElement, EventResult, LayoutElement, Rebuildable, VisitorElement,
+    Widget, carry_element_state,
 };
 
 use crate::control::controller::AnimationController;
@@ -161,9 +161,7 @@ impl AnimatedBuilder {
         let controller = animation.controller().clone();
         // The builder is handed the controller's curved progress, which is what
         // `TweenAnimation::value` maps through its tween.
-        Self::new(controller, move |progress| {
-            builder(animation.tween().lerp(progress))
-        })
+        Self::new(controller, move |progress| builder(animation.tween().lerp(progress)))
     }
 
     /// Creates a builder that receives the value of a timed keyframe
@@ -336,7 +334,6 @@ impl VisitorElement for AnimatedBuilderElement {
         visitor(unsafe { &*self.child.get() }.as_ref());
     }
 
-
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(unsafe { &*self.child.get() }.as_ref());
     }
@@ -432,31 +429,21 @@ mod tests {
     use super::*;
 
     const WIDGET_CANONICAL_NAME: &str = "aimer.widget:aimer_animation::AnimatedBuilder";
-    const PROPERTY_DURATION_CANONICAL_NAME: &str =
-        "aimer.property:aimer_animation::AnimatedBuilder:duration_millis";
-    const PROPERTY_CURVE_CANONICAL_NAME: &str =
-        "aimer.property:aimer_animation::AnimatedBuilder:curve";
-    const PROPERTY_CURVE_X1_CANONICAL_NAME: &str =
-        "aimer.property:aimer_animation::AnimatedBuilder:curve_x1";
-    const PROPERTY_CURVE_Y1_CANONICAL_NAME: &str =
-        "aimer.property:aimer_animation::AnimatedBuilder:curve_y1";
-    const PROPERTY_CURVE_X2_CANONICAL_NAME: &str =
-        "aimer.property:aimer_animation::AnimatedBuilder:curve_x2";
-    const PROPERTY_CURVE_Y2_CANONICAL_NAME: &str =
-        "aimer.property:aimer_animation::AnimatedBuilder:curve_y2";
-    const PROPERTY_VALUE_CANONICAL_NAME: &str =
-        "aimer.property:aimer_animation::AnimatedBuilder:value";
-    const PROPERTY_STATUS_CANONICAL_NAME: &str =
-        "aimer.property:aimer_animation::AnimatedBuilder:status";
-    const PROPERTY_REPEAT_CANONICAL_NAME: &str =
-        "aimer.property:aimer_animation::AnimatedBuilder:repeat";
-    const PROPERTY_AUTO_REVERSE_CANONICAL_NAME: &str =
-        "aimer.property:aimer_animation::AnimatedBuilder:auto_reverse";
+    const PROPERTY_DURATION_CANONICAL_NAME: &str = "aimer.property:aimer_animation::AnimatedBuilder:duration_millis";
+    const PROPERTY_CURVE_CANONICAL_NAME: &str = "aimer.property:aimer_animation::AnimatedBuilder:curve";
+    const PROPERTY_CURVE_X1_CANONICAL_NAME: &str = "aimer.property:aimer_animation::AnimatedBuilder:curve_x1";
+    const PROPERTY_CURVE_Y1_CANONICAL_NAME: &str = "aimer.property:aimer_animation::AnimatedBuilder:curve_y1";
+    const PROPERTY_CURVE_X2_CANONICAL_NAME: &str = "aimer.property:aimer_animation::AnimatedBuilder:curve_x2";
+    const PROPERTY_CURVE_Y2_CANONICAL_NAME: &str = "aimer.property:aimer_animation::AnimatedBuilder:curve_y2";
+    const PROPERTY_VALUE_CANONICAL_NAME: &str = "aimer.property:aimer_animation::AnimatedBuilder:value";
+    const PROPERTY_STATUS_CANONICAL_NAME: &str = "aimer.property:aimer_animation::AnimatedBuilder:status";
+    const PROPERTY_REPEAT_CANONICAL_NAME: &str = "aimer.property:aimer_animation::AnimatedBuilder:repeat";
+    const PROPERTY_AUTO_REVERSE_CANONICAL_NAME: &str = "aimer.property:aimer_animation::AnimatedBuilder:auto_reverse";
 
     #[test]
     fn a_rebuilt_frame_mounts_no_state_it_discards() {
-        use crate::widgets::mount_probe::{Mounting, context};
         use crate::primitives::curve::curves;
+        use crate::widgets::mount_probe::{Mounting, context};
 
         let ctx = context();
         let mounts = std::rc::Rc::new(std::cell::Cell::new(0));

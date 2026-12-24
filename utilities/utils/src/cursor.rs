@@ -316,7 +316,6 @@ pub fn icon_from_id(id: usize) -> CursorIcon {
     }
 }
 
-
 /// Remembers that a platform window was just asked to show `cursor`.
 ///
 /// Called by whatever hands a cursor to the platform, so that
@@ -429,10 +428,7 @@ mod tests {
 
         assert_eq!(
             *seen.borrow(),
-            vec![
-                Cursor::Icon(CursorIcon::Text),
-                Cursor::Icon(CursorIcon::Grab)
-            ]
+            vec![Cursor::Icon(CursorIcon::Text), Cursor::Icon(CursorIcon::Grab)]
         );
     }
 
@@ -481,7 +477,11 @@ mod tests {
         ] {
             assert_eq!(icon_from_id(icon_id(icon)), icon);
         }
-        assert_eq!(icon_from_id(usize::MAX), CursorIcon::Default, "an unknown id is the default");
+        assert_eq!(
+            icon_from_id(usize::MAX),
+            CursorIcon::Default,
+            "an unknown id is the default"
+        );
     }
 
     #[test]

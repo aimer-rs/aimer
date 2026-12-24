@@ -112,14 +112,7 @@ impl TaskSlab {
 
     /// Stores `task` in the slot reserved for `id`, linking it into its
     /// scope's list.
-    pub(crate) fn occupy(
-        &mut self,
-        id: TaskId,
-        future: LocalFuture,
-        waker: Waker,
-        phase: Phase,
-        scope: ScopeId,
-    ) {
+    pub(crate) fn occupy(&mut self, id: TaskId, future: LocalFuture, waker: Waker, phase: Phase, scope: ScopeId) {
         let index = id.index();
         let next_in_scope = self.scopes.insert(scope, index).unwrap_or(NONE);
         if next_in_scope != NONE {
@@ -173,12 +166,7 @@ impl TaskSlab {
     /// Returns the future and waker back when the task was cancelled while it
     /// was running — a widget unmounting itself from its own handler — so the
     /// caller can drop them outside any borrow of the scheduler.
-    pub(crate) fn restore(
-        &mut self,
-        id: TaskId,
-        future: LocalFuture,
-        waker: Waker,
-    ) -> Option<(LocalFuture, Waker)> {
+    pub(crate) fn restore(&mut self, id: TaskId, future: LocalFuture, waker: Waker) -> Option<(LocalFuture, Waker)> {
         match self.get_mut(id) {
             Some(task) => {
                 task.lease = Some((future, waker));
@@ -235,10 +223,7 @@ impl TaskSlab {
                 .expect("a scope list names only live tasks")
                 .next_in_scope = next;
         } else if next != NONE {
-            *self
-                .scopes
-                .get_mut(&scope)
-                .expect("a live task's scope is indexed") = next;
+            *self.scopes.get_mut(&scope).expect("a live task's scope is indexed") = next;
         } else {
             debug_assert_eq!(self.scopes.get(&scope), Some(&index));
             self.scopes.remove(&scope);
@@ -262,10 +247,7 @@ impl TaskSlab {
         let mut removed = Vec::new();
         while index != NONE {
             let slot = &mut self.slots[index as usize];
-            let task = slot
-                .task
-                .take()
-                .expect("a scope list names only live tasks");
+            let task = slot.task.take().expect("a scope list names only live tasks");
             slot.generation = slot.generation.wrapping_add(1);
             self.vacant.push(index);
             index = task.next_in_scope;
@@ -288,13 +270,7 @@ mod tests {
 
     fn insert(slab: &mut TaskSlab, scope: ScopeId) -> TaskId {
         let id = slab.reserve();
-        slab.occupy(
-            id,
-            Box::pin(async {}),
-            Waker::noop().clone(),
-            Phase::Microtask,
-            scope,
-        );
+        slab.occupy(id, Box::pin(async {}), Waker::noop().clone(), Phase::Microtask, scope);
         id
     }
 
@@ -373,11 +349,7 @@ mod tests {
             ];
 
             assert!(slab.remove(tasks[removed_first]).is_some());
-            assert_eq!(
-                slab.remove_scope(scope).len(),
-                2,
-                "early finisher #{removed_first}"
-            );
+            assert_eq!(slab.remove_scope(scope).len(), 2, "early finisher #{removed_first}");
             assert_eq!(slab.len(), 0);
         }
     }

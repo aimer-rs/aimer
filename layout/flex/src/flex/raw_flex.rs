@@ -1,12 +1,12 @@
-use std::ops::Range;
 use crate::flex::slot::SlotMemo;
+use std::ops::Range;
 use std::rc::Rc;
 
 use crate::flex::children_source::{ChildrenSource, EagerChildren};
 use crate::flex::flex_layout::{FlexLayout, FlexLayoutCache, LayerOrder, takes_no_slot};
 use crate::flex::flex_list::FlexList;
-use crate::flex::list_items::ListItems;
 use crate::flex::layout_transition::{FlexGeometrySnapshot, FlexItemGeometry, FlexSnapshotError};
+use crate::flex::list_items::ListItems;
 use crate::flex::{BoxAlignment, FlexDirection, JustifyContent, OverflowBehavior};
 use aimer_animation::layout::LayoutGeometry;
 use aimer_attribute::position::Vec2d;
@@ -15,12 +15,12 @@ use aimer_attribute::{BoxConstraint, Dimension};
 use aimer_style::LayoutSpacing;
 use aimer_widget::CreatedAt;
 use aimer_widget::base::BuildContext;
+use aimer_widget::{
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutCache, LayoutElement, Rebuildable,
+    VisitorElement, Widget,
+};
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::Hash;
-use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutCache,
-    LayoutElement, Rebuildable, VisitorElement, Widget,
-};
 
 /// Arranges a homogeneous collection of children along a configurable main
 /// axis.
@@ -239,11 +239,7 @@ impl<W: Widget + 'static> Widget for Flex<W> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        let elements = self
-            .children
-            .into_iter()
-            .map(|c| c.to_element(ctx))
-            .collect();
+        let elements = self.children.into_iter().map(|c| c.to_element(ctx)).collect();
         RawFlex {
             direction: self.direction,
             vertical_alignment: self.vertical_alignment,
@@ -302,11 +298,7 @@ impl RawFlex {
     /// clipping.
     #[doc(hidden)]
     #[inline]
-    pub fn new(
-        direction: FlexDirection,
-        children: Vec<AnyElement>,
-        debug_name: &'static str,
-    ) -> Self {
+    pub fn new(direction: FlexDirection, children: Vec<AnyElement>, debug_name: &'static str) -> Self {
         Self {
             direction,
             vertical_alignment: Default::default(),
@@ -337,10 +329,7 @@ impl RawFlex {
     /// while a wrapped layout follows the existing eager wrapping contract.
     /// Every captured child must publish a stable reconciliation key; an
     /// unkeyed child is reported instead of being guessed by index.
-    pub fn layout_transition_snapshot(
-        &self,
-        ctx: &BuildContext,
-    ) -> Result<FlexGeometrySnapshot, FlexSnapshotError> {
+    pub fn layout_transition_snapshot(&self, ctx: &BuildContext) -> Result<FlexGeometrySnapshot, FlexSnapshotError> {
         let (gap_x, gap_y) = self.resole_gaps(ctx);
         let is_row = self.is_row();
 
@@ -364,17 +353,10 @@ impl RawFlex {
                 .enumerate()
                 .map(|(index, size)| {
                     let offset = layout.offset(index);
-                    let geometry = LayoutGeometry::try_new(
-                        offset.0 + base_x,
-                        offset.1 + base_y,
-                        size.width,
-                        size.height,
-                    )
-                    .map_err(|error| FlexSnapshotError::Keyed(error.into()))?;
-                    let child = self
-                        .children
-                        .get(index)
-                        .ok_or(FlexSnapshotError::MissingKey)?;
+                    let geometry =
+                        LayoutGeometry::try_new(offset.0 + base_x, offset.1 + base_y, size.width, size.height)
+                            .map_err(|error| FlexSnapshotError::Keyed(error.into()))?;
+                    let child = self.children.get(index).ok_or(FlexSnapshotError::MissingKey)?;
                     Ok(child
                         .reconciliation_key()
                         .cloned()
@@ -398,33 +380,28 @@ impl RawFlex {
         let max_w = ctx.box_constraint.max_width;
         let max_h = ctx.box_constraint.max_height;
         let children = range
-            .map(
-                |index| -> Result<Option<FlexItemGeometry>, FlexSnapshotError> {
-                    let child = self
-                        .children
-                        .get(index)
-                        .ok_or(FlexSnapshotError::MissingKey)?;
-                    let size = layout.size(index);
-                    let main = layout.position(index, distribution);
-                    let (x, y) = if is_row {
-                        (
-                            main,
-                            align_offset(self.vertical_alignment, (max_h - size.height).max(0.0)),
-                        )
-                    } else {
-                        (
-                            align_offset(self.horizontal_alignment, (max_w - size.width).max(0.0)),
-                            main,
-                        )
-                    };
-                    let geometry = LayoutGeometry::try_new(x, y, size.width, size.height)
-                        .map_err(|error| FlexSnapshotError::Keyed(error.into()))?;
-                    Ok(child
-                        .reconciliation_key()
-                        .cloned()
-                        .map(|key| FlexItemGeometry::new(key, geometry)))
-                },
-            )
+            .map(|index| -> Result<Option<FlexItemGeometry>, FlexSnapshotError> {
+                let child = self.children.get(index).ok_or(FlexSnapshotError::MissingKey)?;
+                let size = layout.size(index);
+                let main = layout.position(index, distribution);
+                let (x, y) = if is_row {
+                    (
+                        main,
+                        align_offset(self.vertical_alignment, (max_h - size.height).max(0.0)),
+                    )
+                } else {
+                    (
+                        align_offset(self.horizontal_alignment, (max_w - size.width).max(0.0)),
+                        main,
+                    )
+                };
+                let geometry = LayoutGeometry::try_new(x, y, size.width, size.height)
+                    .map_err(|error| FlexSnapshotError::Keyed(error.into()))?;
+                Ok(child
+                    .reconciliation_key()
+                    .cloned()
+                    .map(|key| FlexItemGeometry::new(key, geometry)))
+            })
             .collect::<Result<Vec<_>, FlexSnapshotError>>()?;
 
         FlexGeometrySnapshot::try_new_optional(
@@ -600,11 +577,7 @@ fn align_offset(alignment: BoxAlignment, extra: f32) -> f32 {
 /// non-positive or unbounded amount cannot be distributed, so children remain
 /// at their measured positions.
 #[inline]
-pub(crate) fn justify_distribution(
-    justify_content: JustifyContent,
-    free_space: f32,
-    child_count: usize,
-) -> (f32, f32) {
+pub(crate) fn justify_distribution(justify_content: JustifyContent, free_space: f32, child_count: usize) -> (f32, f32) {
     if child_count == 0 || !free_space.is_finite() || free_space <= 0.0 {
         return (0.0, 0.0);
     }
@@ -613,9 +586,7 @@ pub(crate) fn justify_distribution(
         JustifyContent::Start => (0.0, 0.0),
         JustifyContent::Center => (free_space / 2.0, 0.0),
         JustifyContent::End => (free_space, 0.0),
-        JustifyContent::SpaceBetween if child_count > 1 => {
-            (0.0, free_space / (child_count - 1) as f32)
-        }
+        JustifyContent::SpaceBetween if child_count > 1 => (0.0, free_space / (child_count - 1) as f32),
         JustifyContent::SpaceAround => {
             let between = free_space / child_count as f32;
             (between / 2.0, between)
@@ -633,10 +604,8 @@ impl RawFlex {
     pub(crate) fn resole_gaps(&self, ctx: &BuildContext) -> (f32, f32) {
         let max_width = ctx.box_constraint.max_width;
         let max_height = ctx.box_constraint.max_height;
-        let gap_x = self.gaps.left.resolve_inset(max_width)
-            + self.gaps.right.resolve_inset(max_width);
-        let gap_y = self.gaps.top.resolve_inset(max_height)
-            + self.gaps.bottom.resolve_inset(max_height);
+        let gap_x = self.gaps.left.resolve_inset(max_width) + self.gaps.right.resolve_inset(max_width);
+        let gap_y = self.gaps.top.resolve_inset(max_height) + self.gaps.bottom.resolve_inset(max_height);
 
         (gap_x, gap_y)
     }
@@ -662,9 +631,7 @@ impl RawFlex {
         if let Some(layout) = self.layout.get(ctx.box_constraint, scale_bits_of(ctx)) {
             return layout;
         }
-        if let Some(layout) = self
-            .layout
-            .get_stale_stable(ctx.box_constraint, scale_bits_of(ctx))
+        if let Some(layout) = self.layout.get_stale_stable(ctx.box_constraint, scale_bits_of(ctx))
             && layout.stable_children_match(self.children.as_ref())
         {
             self.layout
@@ -673,9 +640,7 @@ impl RawFlex {
         }
         // Most of a list is usually untouched by the rebuild that advanced the
         // generation, so ask only the children that cannot vouch for themselves.
-        if let Some(layout) = self
-            .layout
-            .get_stale_measured(ctx.box_constraint, scale_bits_of(ctx))
+        if let Some(layout) = self.layout.get_stale_measured(ctx.box_constraint, scale_bits_of(ctx))
             && layout.revalidate_measured(self.children.as_ref(), ctx)
         {
             self.layout
@@ -817,23 +782,21 @@ impl RawFlex {
         {
             Some(assumed) => assumed,
             None => {
-            // Prefer the representative row retained by a previous window. If a
-            // list is starting cold at a deep offset, row zero is not a useful
-            // representative either: it may carry one-off leading spacing. The
-            // first viewport row is therefore the fallback in that case.
-            let cold_probe = || {
-                let main_start = ctx
-                    .visible_rect()
-                    .map(|(x, y, _, _)| if is_row { x } else { y });
-                (main_start.is_some_and(|start| start > 0.0) && len > 1).then_some(1)
-            };
-            let first = self
-                .children
-                .probe_index()
-                .or_else(cold_probe)
-                .unwrap_or(0)
-                .min(len - 1);
-            self.probe_present_child(ctx, first, is_row, max_cross)?
+                // Prefer the representative row retained by a previous window. If a
+                // list is starting cold at a deep offset, row zero is not a useful
+                // representative either: it may carry one-off leading spacing. The
+                // first viewport row is therefore the fallback in that case.
+                let cold_probe = || {
+                    let main_start = ctx.visible_rect().map(|(x, y, _, _)| if is_row { x } else { y });
+                    (main_start.is_some_and(|start| start > 0.0) && len > 1).then_some(1)
+                };
+                let first = self
+                    .children
+                    .probe_index()
+                    .or_else(cold_probe)
+                    .unwrap_or(0)
+                    .min(len - 1);
+                self.probe_present_child(ctx, first, is_row, max_cross)?
             }
         };
 
@@ -1040,35 +1003,18 @@ impl RawFlex {
     /// Main-axis leading and inter-child space added by the container's
     /// justification.
     #[inline]
-    fn main_distribution(
-        &self,
-        ctx: &BuildContext,
-        total: ResolvedSize,
-        child_count: usize,
-    ) -> (f32, f32) {
+    fn main_distribution(&self, ctx: &BuildContext, total: ResolvedSize, child_count: usize) -> (f32, f32) {
         let (max_main, total_main, legacy_alignment) = if self.is_row() {
-            (
-                ctx.box_constraint.max_width,
-                total.width,
-                self.horizontal_alignment,
-            )
+            (ctx.box_constraint.max_width, total.width, self.horizontal_alignment)
         } else {
-            (
-                ctx.box_constraint.max_height,
-                total.height,
-                self.vertical_alignment,
-            )
+            (ctx.box_constraint.max_height, total.height, self.vertical_alignment)
         };
         let justify_content = self.justify_content.unwrap_or(match legacy_alignment {
             BoxAlignment::Start => JustifyContent::Start,
             BoxAlignment::Center => JustifyContent::Center,
             BoxAlignment::End => JustifyContent::End,
         });
-        justify_distribution(
-            justify_content,
-            (max_main - total_main).max(0.0),
-            child_count,
-        )
+        justify_distribution(justify_content, (max_main - total_main).max(0.0), child_count)
     }
 
     fn retained_child_layout<'a>(
@@ -1080,11 +1026,7 @@ impl RawFlex {
         if self.overflow_behavior == OverflowBehavior::Wrap {
             return self.retained_wrapped_child_layout(ctx, child, child_ordinal);
         }
-        let index = self
-            .children
-            .live_start()
-            .unwrap_or(0)
-            .checked_add(child_ordinal)?;
+        let index = self.children.live_start().unwrap_or(0).checked_add(child_ordinal)?;
         if self.children.get(index)?.id() != child.id() {
             return None;
         }
@@ -1123,10 +1065,7 @@ impl RawFlex {
                 .map(|(vx, vy, vw, vh)| (vx - offset.x, vy - offset.y, vw, vh)),
         );
         if child.is_sticky() {
-            child_ctx.set_container_rect(self.container_rect_from(
-                layout.total(),
-                (offset.x, offset.y),
-            ));
+            child_ctx.set_container_rect(self.container_rect_from(layout.total(), (offset.x, offset.y)));
         }
         Some((offset, child_ctx))
     }
@@ -1136,12 +1075,7 @@ impl RawFlex {
     /// `base_main` is the main-axis shift the container's own alignment applies.
     /// Without a visible rectangle every child is in range, which keeps an
     /// unclipped flex behaving exactly as before.
-    fn painted_range(
-        &self,
-        ctx: &BuildContext,
-        layout: &FlexLayout,
-        distribution: (f32, f32),
-    ) -> Range<usize> {
+    fn painted_range(&self, ctx: &BuildContext, layout: &FlexLayout, distribution: (f32, f32)) -> Range<usize> {
         let range = self.visible_range(ctx, layout, distribution);
         // A sticky child is painted away from its slot, so the range that
         // reaches it is the one that covers it as well as the screen. Without a
@@ -1168,21 +1102,12 @@ impl RawFlex {
     /// The size is the content's, since the constraint along the main axis may
     /// be unbounded under a scroll view.
     #[inline]
-    fn container_rect_from(
-        &self,
-        total: ResolvedSize,
-        offset: (f32, f32),
-    ) -> (f32, f32, f32, f32) {
+    fn container_rect_from(&self, total: ResolvedSize, offset: (f32, f32)) -> (f32, f32, f32, f32) {
         (-offset.0, -offset.1, total.width, total.height)
     }
 
     /// The children whose slots are on screen.
-    fn visible_range(
-        &self,
-        ctx: &BuildContext,
-        layout: &FlexLayout,
-        distribution: (f32, f32),
-    ) -> Range<usize> {
+    fn visible_range(&self, ctx: &BuildContext, layout: &FlexLayout, distribution: (f32, f32)) -> Range<usize> {
         let (start, extent) = match ctx.visible_rect() {
             Some((vx, vy, vw, vh)) => {
                 if self.is_row() {
@@ -1210,12 +1135,7 @@ impl RawFlex {
             let start = (start - leading) as f64;
             return layout.visible_range(start, start + extent as f64);
         }
-        layout.visible_range_with_extra_space(
-            start as f64,
-            (start + extent) as f64,
-            leading as f64,
-            between as f64,
-        )
+        layout.visible_range_with_extra_space(start as f64, (start + extent) as f64, leading as f64, between as f64)
     }
 }
 
@@ -1242,12 +1162,7 @@ fn retained_child_geometry(
         offset
     };
     (
-        aimer_cupid::draw_cmd::Rect::new(
-            offset.x + position.x,
-            offset.y + position.y,
-            size.width,
-            size.height,
-        ),
+        aimer_cupid::draw_cmd::Rect::new(offset.x + position.x, offset.y + position.y, size.width, size.height),
         child.retained_clip(child_ctx),
     )
 }
@@ -1303,10 +1218,7 @@ impl Drawable for RawFlex {
         ctx: &BuildContext,
         child: &dyn Element,
         child_index: usize,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         let (offset, child_ctx) = self.retained_child_layout(ctx, child, child_index)?;
         Some(retained_child_geometry(ctx, child, offset, &child_ctx))
     }
@@ -1414,12 +1326,9 @@ impl Drawable for RawFlex {
         // the one that was just corrected against what is painted, and a table
         // made anew would guess again from another probe and forget the rows
         // that agreed with this one.
-        let retired = self.layout.retire_outdated_predictions(
-            ctx.box_constraint,
-            scale_bits_of(ctx),
-            is_row,
-            layout.total(),
-        );
+        let retired =
+            self.layout
+                .retire_outdated_predictions(ctx.box_constraint, scale_bits_of(ctx), is_row, layout.total());
         if retired || layout.total() != reported {
             // Only the extent moved: no text anywhere wraps differently.
             aimer_widget::notify_extent_changed();
@@ -1465,15 +1374,9 @@ impl Drawable for RawFlex {
             let main = layout.position(index, distribution);
 
             let (offset_x, offset_y) = if is_row {
-                (
-                    main,
-                    align_offset(self.vertical_alignment, (max_h - c_h).max(0.0)),
-                )
+                (main, align_offset(self.vertical_alignment, (max_h - c_h).max(0.0)))
             } else {
-                (
-                    align_offset(self.horizontal_alignment, (max_w - c_w).max(0.0)),
-                    main,
-                )
+                (align_offset(self.horizontal_alignment, (max_w - c_w).max(0.0)), main)
             };
 
             // The index range only bounds the main axis, so a child can still
@@ -1499,10 +1402,7 @@ impl Drawable for RawFlex {
             );
             if sticky {
                 // The box a sticky child stays inside, in the child's own space.
-                draw_ctx.set_container_rect(self.container_rect_from(
-                    layout.total(),
-                    (offset_x, offset_y),
-                ));
+                draw_ctx.set_container_rect(self.container_rect_from(layout.total(), (offset_x, offset_y)));
             }
 
             let rx = aimer_widget::snap_to_device_pixel(offset_x, ctx.device_scale);
@@ -1512,8 +1412,7 @@ impl Drawable for RawFlex {
                 // A scroll-only frame does not synchronize geometry, and the
                 // shift follows the scroll offset: move the node to where the
                 // child shows now.
-                let (bounds, clip) =
-                    retained_child_geometry(ctx, child, Vec2d { x: rx, y: ry }, &draw_ctx);
+                let (bounds, clip) = retained_child_geometry(ctx, child, Vec2d { x: rx, y: ry }, &draw_ctx);
                 aimer_widget::update_v2_render_node_geometry(child.id(), bounds, clip);
             }
 
@@ -1539,7 +1438,6 @@ impl VisitorElement for RawFlex {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         self.children.visit(visitor);
     }
-
 
     /// Paint order for the retained tree, each child with its source index.
     ///
@@ -1649,11 +1547,7 @@ impl VisitorElement for RawFlex {
     /// Visits painted children whose retained bounds contain `pos` in routed
     /// topmost-first order.
     #[inline]
-    fn hit_test_children_at_reversed<'a>(
-        &'a self,
-        pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at_reversed<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         self.visit_painted_children_at(pos, true, visitor);
     }
 }
@@ -1691,10 +1585,9 @@ impl RawFlex {
     #[inline]
     fn rebuild_hit_test_index(&self, range: Range<usize>) {
         let children = self.children.as_ref();
-        self.layout
-            .rebuild_hit_test_index(range, self.is_row(), |index| {
-                children.get(index).and_then(|child| child.pos_start_end())
-            });
+        self.layout.rebuild_hit_test_index(range, self.is_row(), |index| {
+            children.get(index).and_then(|child| child.pos_start_end())
+        });
     }
 
     /// The painted children that contain `pos`, topmost first when `reversed`.
@@ -1702,12 +1595,7 @@ impl RawFlex {
     /// A sticky child is painted above its siblings, so it is offered first when
     /// the order is topmost-first and last otherwise, wherever its slot is.
     #[inline]
-    fn visit_painted_children_at<'a>(
-        &'a self,
-        pos: Vec2d,
-        reversed: bool,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn visit_painted_children_at<'a>(&'a self, pos: Vec2d, reversed: bool, visitor: &mut dyn FnMut(&'a dyn Element)) {
         let hull = if self.layout.painted().is_some() {
             self.children.sticky_hull()
         } else {
@@ -1739,12 +1627,7 @@ impl RawFlex {
 
     /// Offers the sticky children within `hull`, in index order or reversed.
     #[inline]
-    fn visit_sticky<'a>(
-        &'a self,
-        hull: Range<usize>,
-        reversed: bool,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn visit_sticky<'a>(&'a self, hull: Range<usize>, reversed: bool, visitor: &mut dyn FnMut(&'a dyn Element)) {
         let mut offer = |index: usize| {
             if let Some(child) = self.children.get(index)
                 && child.is_sticky()
@@ -1760,12 +1643,7 @@ impl RawFlex {
     }
 
     #[inline]
-    fn visit_painted_plain<'a>(
-        &'a self,
-        pos: Vec2d,
-        reversed: bool,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn visit_painted_plain<'a>(&'a self, pos: Vec2d, reversed: bool, visitor: &mut dyn FnMut(&'a dyn Element)) {
         let Some(range) = self.layout.painted() else {
             if reversed {
                 return self.children.visit_reversed(visitor);
@@ -1817,9 +1695,9 @@ impl RawFlex {
 
 #[inline]
 fn hit_test_contains(element: &dyn Element, pos: Vec2d) -> bool {
-    element.pos_start_end().is_none_or(|(start, end)| {
-        pos.x >= start.x && pos.x <= end.x && pos.y >= start.y && pos.y <= end.y
-    })
+    element
+        .pos_start_end()
+        .is_none_or(|(start, end)| pos.x >= start.x && pos.x <= end.x && pos.y >= start.y && pos.y <= end.y)
 }
 
 impl Rebuildable for RawFlex {
@@ -1839,11 +1717,7 @@ impl Rebuildable for RawFlex {
     /// A list of hundreds of rows with one animating row would otherwise enter
     /// every row on every frame just to prune it.
     fn rebuild_indexed_children(&self, ctx: &BuildContext) -> bool {
-        aimer_widget::rebuild_dirty_children(
-            self.children.len(),
-            |index| self.children.get(index),
-            ctx,
-        )
+        aimer_widget::rebuild_dirty_children(self.children.len(), |index| self.children.get(index), ctx)
     }
 
     /// Takes over the rows and the measured table of the container being
@@ -1864,10 +1738,7 @@ impl Rebuildable for RawFlex {
     /// part of the table that never described a particular child survives the
     /// handover — see [`FlexLayoutCache::adopt`].
     fn adopt_runtime_state_from(&self, old: &dyn Element) {
-        let Some(old) = old
-            .option_any()
-            .and_then(|any| any.downcast_ref::<RawFlex>())
-        else {
+        let Some(old) = old.option_any().and_then(|any| any.downcast_ref::<RawFlex>()) else {
             return;
         };
 
@@ -1877,9 +1748,7 @@ impl Rebuildable for RawFlex {
         // measurement before this hand-off can have given it; it then claims the
         // old rows by identity like any other rebuilt list.
         let rows = match (old.children.items_identity(), self.children.items_identity()) {
-            (Some(held), Some(wanted))
-                if held == wanted && self.children.live_start().is_none() =>
-            {
+            (Some(held), Some(wanted)) if held == wanted && self.children.live_start().is_none() => {
                 old.children.take_window()
             }
             _ => None,
@@ -1929,8 +1798,7 @@ impl LayoutElement for RawFlex {
 
         let layout = self.flex_layout(ctx);
         let result = layout.total();
-        self.cache
-            .set_computed(ctx.box_constraint, scale_bits, result);
+        self.cache.set_computed(ctx.box_constraint, scale_bits, result);
         result
     }
 

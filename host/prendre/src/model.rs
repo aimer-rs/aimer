@@ -149,7 +149,10 @@ impl WindowEdge {
     /// The short name the wire format writes: `n`, `s`, `e`, `w`, `ne`, `nw`,
     /// `se` or `sw`.
     pub fn name(self) -> &'static str {
-        Self::ALL.iter().find(|(_, _, edge)| *edge == self).map_or("", |(short, ..)| short)
+        Self::ALL
+            .iter()
+            .find(|(_, _, edge)| *edge == self)
+            .map_or("", |(short, ..)| short)
     }
 
     /// Whether the pointer's horizontal travel moves this edge.
@@ -190,6 +193,9 @@ impl WindowAction {
     /// The name the wire format writes: `maximize`, `unmaximize`, `minimize` or
     /// `unminimize`.
     pub fn name(self) -> &'static str {
-        Self::ALL.iter().find(|(_, action)| *action == self).map_or("", |(name, _)| name)
+        Self::ALL
+            .iter()
+            .find(|(_, action)| *action == self)
+            .map_or("", |(name, _)| name)
     }
 }

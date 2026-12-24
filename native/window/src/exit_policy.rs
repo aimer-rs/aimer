@@ -62,18 +62,12 @@ mod tests {
     fn the_default_policy_ends_the_application_with_its_last_window() {
         assert_eq!(ExitPolicy::default(), ExitPolicy::LastWindowClosed);
         assert_eq!(ExitPolicy::default().after_close(0, true), AfterClose::Exit);
-        assert_eq!(
-            ExitPolicy::default().after_close(1, false),
-            AfterClose::Nothing
-        );
+        assert_eq!(ExitPolicy::default().after_close(1, false), AfterClose::Nothing);
     }
 
     #[test]
     fn closing_the_main_window_alone_does_not_end_the_last_window_policy() {
-        assert_eq!(
-            ExitPolicy::LastWindowClosed.after_close(2, true),
-            AfterClose::Nothing
-        );
+        assert_eq!(ExitPolicy::LastWindowClosed.after_close(2, true), AfterClose::Nothing);
     }
 
     #[test]
@@ -82,10 +76,7 @@ mod tests {
             ExitPolicy::MainWindowClosed.after_close(2, true),
             AfterClose::CloseRemaining
         );
-        assert_eq!(
-            ExitPolicy::MainWindowClosed.after_close(0, true),
-            AfterClose::Exit
-        );
+        assert_eq!(ExitPolicy::MainWindowClosed.after_close(0, true), AfterClose::Exit);
         assert_eq!(
             ExitPolicy::MainWindowClosed.after_close(2, false),
             AfterClose::Nothing,

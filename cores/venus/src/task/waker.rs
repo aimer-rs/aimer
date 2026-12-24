@@ -162,10 +162,7 @@ impl WakeQueue {
         }
 
         while self.has_shared.swap(false, Ordering::AcqRel) {
-            let mut shared = self
-                .shared
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut shared = self.shared.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             if out.is_empty() {
                 // Hand over the batch and keep `out`'s spare capacity for the
                 // next wake.
@@ -412,8 +409,8 @@ mod tests {
     // failure. This is a stress test on real threads, not a proof.
     #[test]
     fn a_worker_wake_is_never_lost_between_the_drain_and_the_park() {
-        use std::sync::atomic::AtomicUsize;
         use aimer_time::{Duration, Instant};
+        use std::sync::atomic::AtomicUsize;
 
         const ROUNDS: usize = 20_000;
         const PARK_LIMIT: Duration = Duration::from_secs(30);

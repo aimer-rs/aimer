@@ -14,14 +14,14 @@ impl Composition {
     /// skipped or replaced by a default and listed in
     /// [`Composition::diagnostics`].
     pub fn parse(source: impl AsRef<[u8]>) -> Result<Composition, LottieError> {
-        let json = Json::parse(source.as_ref())
-            .map_err(|e| LottieError::Syntax { offset: e.offset, reason: e.kind.reason() })?;
+        let json = Json::parse(source.as_ref()).map_err(|e| LottieError::Syntax {
+            offset: e.offset,
+            reason: e.kind.reason(),
+        })?;
         if !matches!(json, Json::Object(_)) {
             return Err(LottieError::NotAnObject);
         }
-        let required = |key: &'static str| {
-            json.get(key).and_then(number).ok_or(LottieError::MissingField(key))
-        };
+        let required = |key: &'static str| json.get(key).and_then(number).ok_or(LottieError::MissingField(key));
         let (width, height) = (required("w")?, required("h")?);
         let (frame_rate, out_frame) = (required("fr")?, required("op")?);
         let in_frame = json.get("ip").and_then(number).unwrap_or(0.0);
@@ -175,9 +175,7 @@ fn resolve_mattes(layers: &mut [Layer], ctx: &mut Ctx) {
 /// A parent that does not exist, or that would make a cycle, is dropped with a
 /// diagnostic, which keeps the ancestor walk during evaluation finite.
 fn resolve_parents(layers: &mut [Layer], ctx: &mut Ctx) {
-    let slot_of = |layers: &[Layer], index: i32| {
-        layers.iter().position(|layer| layer.index == Some(index))
-    };
+    let slot_of = |layers: &[Layer], index: i32| layers.iter().position(|layer| layer.index == Some(index));
     for i in 0..layers.len() {
         let Some(parent) = layers[i].parent else { continue };
         layers[i].parent_slot = slot_of(layers, parent);

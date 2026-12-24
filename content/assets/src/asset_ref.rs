@@ -18,9 +18,7 @@ impl fmt::Display for AssetIdError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Empty => formatter.write_str("asset identity cannot be empty"),
-            Self::ControlCharacter => {
-                formatter.write_str("asset identity cannot contain control characters")
-            }
+            Self::ControlCharacter => formatter.write_str("asset identity cannot contain control characters"),
         }
     }
 }
@@ -160,4 +158,3 @@ impl AssetRef {
         &self.source
     }
 }
-

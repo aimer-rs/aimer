@@ -14,13 +14,13 @@ use std::hash::RandomState;
 use std::sync::Arc;
 
 use super::resources::{
-    SvgBlendMode, SvgClipPath, SvgColorMatrix, SvgCompositeOperator, SvgFilter, SvgFilterInput,
-    SvgFilterPrimitive, SvgMask, SvgMaskType, SvgPattern, SvgResourceGraph, SvgResourceUnits,
+    SvgBlendMode, SvgClipPath, SvgColorMatrix, SvgCompositeOperator, SvgFilter, SvgFilterInput, SvgFilterPrimitive,
+    SvgMask, SvgMaskType, SvgPattern, SvgResourceGraph, SvgResourceUnits,
 };
 use super::{
-    SvgColor, SvgElementKind, SvgFill, SvgFillRule, SvgGeometry, SvgGradient, SvgGradientStop,
-    SvgGradientUnits, SvgLineCap, SvgLineJoin, SvgNode, SvgNodeId, SvgPaint, SvgPaintOrder,
-    SvgPathCommand, SvgScene, SvgSpreadMethod, SvgStroke, SvgTransform, SvgViewport,
+    SvgColor, SvgElementKind, SvgFill, SvgFillRule, SvgGeometry, SvgGradient, SvgGradientStop, SvgGradientUnits,
+    SvgLineCap, SvgLineJoin, SvgNode, SvgNodeId, SvgPaint, SvgPaintOrder, SvgPathCommand, SvgScene, SvgSpreadMethod,
+    SvgStroke, SvgTransform, SvgViewport,
 };
 
 /// A map keyed by text of the document. A document can come from anywhere, so these keep `std`'s
@@ -61,13 +61,8 @@ impl std::fmt::Display for SvgParseError {
             Self::InvalidPath => formatter.write_str("SVG contains invalid path data"),
             Self::Unsupported(feature) => write!(formatter, "unsupported SVG feature: {feature}"),
             Self::InvalidViewBox => formatter.write_str("invalid SVG viewBox"),
-            Self::InvalidPreserveAspectRatio => {
-                formatter.write_str("invalid SVG preserveAspectRatio")
-            }
-            Self::ExternalResource(resource) => write!(
-                formatter,
-                "external SVG resource is not allowed: {resource}"
-            ),
+            Self::InvalidPreserveAspectRatio => formatter.write_str("invalid SVG preserveAspectRatio"),
+            Self::ExternalResource(resource) => write!(formatter, "external SVG resource is not allowed: {resource}"),
             Self::LimitExceeded(resource) => write!(formatter, "SVG {resource} limit exceeded"),
         }
     }
@@ -158,11 +153,17 @@ impl Default for Style {
 
 impl Style {
     fn fill_color(&self) -> Option<SvgColor> {
-        self.fill.map(|mut color| { color.a *= self.fill_opacity; color })
+        self.fill.map(|mut color| {
+            color.a *= self.fill_opacity;
+            color
+        })
     }
 
     fn stroke_color(&self) -> Option<SvgColor> {
-        self.stroke.map(|mut color| { color.a *= self.stroke_opacity; color })
+        self.stroke.map(|mut color| {
+            color.a *= self.stroke_opacity;
+            color
+        })
     }
 
     /// The stroke this style paints, or `None` when it has no stroke paint.
@@ -317,9 +318,7 @@ pub fn parse_svg_document(bytes: impl AsRef<[u8]>) -> Result<SvgParsedDocument, 
         }
         if let Some(close) = body.strip_prefix('/') {
             let name = close.trim();
-            let open = stack
-                .pop()
-                .ok_or(SvgParseError::InvalidXml("unexpected close tag"))?;
+            let open = stack.pop().ok_or(SvgParseError::InvalidXml("unexpected close tag"))?;
             if open.tag != name {
                 return Err(SvgParseError::InvalidXml("mismatched close tag"));
             }
@@ -372,19 +371,11 @@ pub fn parse_svg_document(bytes: impl AsRef<[u8]>) -> Result<SvgParsedDocument, 
             if !w.is_finite() || !h.is_finite() || w <= 0.0 || h <= 0.0 {
                 return Err(SvgParseError::InvalidRoot);
             }
-            viewport = Some(SvgViewport {
-                width: w,
-                height: h,
-            });
+            viewport = Some(SvgViewport { width: w, height: h });
             if let Some([x, y, width, height]) = view_box {
-                let box_ = SvgViewBox::try_new(x, y, width, height)
-                    .map_err(|_| SvgParseError::InvalidRoot)?;
+                let box_ = SvgViewBox::try_new(x, y, width, height).map_err(|_| SvgParseError::InvalidRoot)?;
                 root_transform = box_
-                    .fit_transform(
-                        w,
-                        h,
-                        SvgFitPolicy::PreserveAspectRatio(preserve_aspect_ratio),
-                    )
+                    .fit_transform(w, h, SvgFitPolicy::PreserveAspectRatio(preserve_aspect_ratio))
                     .map_err(|_| SvgParseError::InvalidViewBox)?;
                 declared_view_box = Some(box_);
             }
@@ -454,10 +445,7 @@ pub fn parse_svg_document(bytes: impl AsRef<[u8]>) -> Result<SvgParsedDocument, 
             if nodes.len() >= MAX_NODES {
                 return Err(SvgParseError::LimitExceeded("node"));
             }
-            let inherited = stack
-                .last()
-                .map(|node| node.style.clone())
-                .unwrap_or_default();
+            let inherited = stack.last().map(|node| node.style.clone()).unwrap_or_default();
             let style = parse_style(inherited, &attrs, tag, &stylesheet)?;
             let own_transform = attrs
                 .get("transform")
@@ -485,10 +473,7 @@ pub fn parse_svg_document(bytes: impl AsRef<[u8]>) -> Result<SvgParsedDocument, 
                     ..SvgTransform::default()
                 });
             let id = SvgNodeId(nodes.len() as u32);
-            let parent = stack
-                .last()
-                .map(|node| node.id)
-                .filter(|parent| parent.0 != u32::MAX);
+            let parent = stack.last().map(|node| node.id).filter(|parent| parent.0 != u32::MAX);
             let svg_id = attrs
                 .get("id")
                 .filter(|value| !value.is_empty())
@@ -503,20 +488,11 @@ pub fn parse_svg_document(bytes: impl AsRef<[u8]>) -> Result<SvgParsedDocument, 
                         .into()
                 })
                 .unwrap_or_else(|| Arc::from([]));
-            let definition_owner = stack
-                .iter()
-                .rev()
-                .find_map(|node| node.resource_owner.clone());
+            let definition_owner = stack.iter().rev().find_map(|node| node.resource_owner.clone());
             let is_definition = stack.iter().any(|node| {
                 matches!(
                     node.tag.as_str(),
-                    "defs"
-                        | "clipPath"
-                        | "mask"
-                        | "filter"
-                        | "pattern"
-                        | "linearGradient"
-                        | "radialGradient"
+                    "defs" | "clipPath" | "mask" | "filter" | "pattern" | "linearGradient" | "radialGradient"
                 )
             }) || definition_owner.is_some();
             nodes.push(SvgNode {
@@ -566,13 +542,7 @@ pub fn parse_svg_document(bytes: impl AsRef<[u8]>) -> Result<SvgParsedDocument, 
         }
         if matches!(
             tag,
-            "text"
-                | "script"
-                | "animate"
-                | "animateMotion"
-                | "animateTransform"
-                | "set"
-                | "foreignObject"
+            "text" | "script" | "animate" | "animateMotion" | "animateTransform" | "set" | "foreignObject"
         ) {
             unsupported_elements.push(Arc::from(tag));
             skip_element_subtree(source, &mut cursor, tag, self_closing)?;
@@ -581,24 +551,11 @@ pub fn parse_svg_document(bytes: impl AsRef<[u8]>) -> Result<SvgParsedDocument, 
         if stack.iter().any(|node| {
             matches!(
                 node.tag.as_str(),
-                "defs"
-                    | "clipPath"
-                    | "mask"
-                    | "filter"
-                    | "pattern"
-                    | "linearGradient"
-                    | "radialGradient"
+                "defs" | "clipPath" | "mask" | "filter" | "pattern" | "linearGradient" | "radialGradient"
             )
         }) && (matches!(
             tag,
-            "symbol"
-                | "linearGradient"
-                | "radialGradient"
-                | "clipPath"
-                | "mask"
-                | "filter"
-                | "pattern"
-                | "stop"
+            "symbol" | "linearGradient" | "radialGradient" | "clipPath" | "mask" | "filter" | "pattern" | "stop"
         ) || tag.starts_with("fe"))
         {
             if tag == "symbol" {
@@ -612,20 +569,14 @@ pub fn parse_svg_document(bytes: impl AsRef<[u8]>) -> Result<SvgParsedDocument, 
                         .as_str(),
                 ))
             } else {
-                stack
-                    .iter()
-                    .rev()
-                    .find_map(|node| node.resource_owner.clone())
+                stack.iter().rev().find_map(|node| node.resource_owner.clone())
             };
             let own_transform = attrs
                 .get("transform")
                 .map(|value| parse_transform(value))
                 .transpose()?
                 .unwrap_or_default();
-            let parent_transform = stack
-                .last()
-                .map(|node| node.transform)
-                .unwrap_or(root_transform);
+            let parent_transform = stack.last().map(|node| node.transform).unwrap_or(root_transform);
             if !self_closing {
                 stack.push(OpenNode {
                     id: SvgNodeId(u32::MAX),
@@ -656,10 +607,7 @@ pub fn parse_svg_document(bytes: impl AsRef<[u8]>) -> Result<SvgParsedDocument, 
                 .map(|value| parse_transform(value))
                 .transpose()?
                 .unwrap_or_default();
-            let parent_transform = stack
-                .last()
-                .map(|node| node.transform)
-                .unwrap_or(root_transform);
+            let parent_transform = stack.last().map(|node| node.transform).unwrap_or(root_transform);
             if !self_closing {
                 stack.push(OpenNode {
                     id: SvgNodeId(u32::MAX),
@@ -671,10 +619,7 @@ pub fn parse_svg_document(bytes: impl AsRef<[u8]>) -> Result<SvgParsedDocument, 
             }
             continue;
         }
-        if matches!(
-            tag,
-            "defs" | "symbol" | "clipPath" | "mask" | "filter" | "pattern"
-        ) {
+        if matches!(tag, "defs" | "symbol" | "clipPath" | "mask" | "filter" | "pattern") {
             return Err(SvgParseError::Unsupported(
                 "definitions, clip paths, masks, filters, and patterns",
             ));
@@ -735,20 +680,11 @@ pub fn parse_svg_document(bytes: impl AsRef<[u8]>) -> Result<SvgParsedDocument, 
             rule: style.fill_rule,
         });
         let stroke = style.svg_stroke();
-        let definition_owner = stack
-            .iter()
-            .rev()
-            .find_map(|node| node.resource_owner.clone());
+        let definition_owner = stack.iter().rev().find_map(|node| node.resource_owner.clone());
         let is_definition = stack.iter().any(|node| {
             matches!(
                 node.tag.as_str(),
-                "defs"
-                    | "clipPath"
-                    | "mask"
-                    | "filter"
-                    | "pattern"
-                    | "linearGradient"
-                    | "radialGradient"
+                "defs" | "clipPath" | "mask" | "filter" | "pattern" | "linearGradient" | "radialGradient"
             )
         }) || definition_owner.is_some();
         nodes.push(SvgNode {
@@ -804,8 +740,7 @@ pub fn parse_svg_document(bytes: impl AsRef<[u8]>) -> Result<SvgParsedDocument, 
     }
     let viewport = viewport.ok_or(SvgParseError::InvalidRoot)?;
     let view_box = declared_view_box.unwrap_or(
-        SvgViewBox::try_new(0.0, 0.0, viewport.width, viewport.height)
-            .map_err(|_| SvgParseError::InvalidViewBox)?,
+        SvgViewBox::try_new(0.0, 0.0, viewport.width, viewport.height).map_err(|_| SvgParseError::InvalidViewBox)?,
     );
     let use_targets = resolve_use_references(
         &use_references,
@@ -817,8 +752,7 @@ pub fn parse_svg_document(bytes: impl AsRef<[u8]>) -> Result<SvgParsedDocument, 
         &mut unsupported_elements,
     );
     let gradients = collect_gradients(source)?;
-    let mut node_paints =
-        collect_node_paints(source, &nodes, &gradients, &stylesheet, &use_targets)?;
+    let mut node_paints = collect_node_paints(source, &nodes, &gradients, &stylesheet, &use_targets)?;
     for reference in &use_references {
         let Some(target_node) = use_targets.get(&reference.node) else {
             continue;
@@ -828,8 +762,7 @@ pub fn parse_svg_document(bytes: impl AsRef<[u8]>) -> Result<SvgParsedDocument, 
             paints.fill = style_paint(&reference.attrs, "use", "fill", &gradients, &stylesheet)?;
         }
         if computed_style_value(&reference.attrs, "use", "stroke", &stylesheet).is_some() {
-            paints.stroke =
-                style_paint(&reference.attrs, "use", "stroke", &gradients, &stylesheet)?;
+            paints.stroke = style_paint(&reference.attrs, "use", "stroke", &gradients, &stylesheet)?;
         }
         node_paints.insert(reference.node, paints);
     }
@@ -887,9 +820,7 @@ fn skip_element_subtree(
         if let Some(close) = body.strip_prefix('/') {
             let name = close.trim();
             if open_tags.pop() != Some(name) {
-                return Err(SvgParseError::InvalidXml(
-                    "mismatched tag in unsupported element",
-                ));
+                return Err(SvgParseError::InvalidXml("mismatched tag in unsupported element"));
             }
             continue;
         }
@@ -931,9 +862,7 @@ fn find_tag_end(source: &str, mut cursor: usize) -> Result<usize, SvgParseError>
     Err(SvgParseError::InvalidXml("unterminated tag"))
 }
 
-fn parse_tag(
-    body: &str,
-) -> Result<(&str, DocumentMap<String>), SvgParseError> {
+fn parse_tag(body: &str) -> Result<(&str, DocumentMap<String>), SvgParseError> {
     let name_end = body.find(char::is_whitespace).unwrap_or(body.len());
     let name = &body[..name_end];
     if name.is_empty() {
@@ -950,9 +879,7 @@ fn parse_tag(
             break;
         }
         let start = i;
-        while i < bytes.len()
-            && (bytes[i].is_ascii_alphanumeric() || matches!(bytes[i], b':' | b'_' | b'-'))
-        {
+        while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || matches!(bytes[i], b':' | b'_' | b'-')) {
             i += 1;
         }
         if start == i {
@@ -1053,12 +980,7 @@ fn parse_style(
     let mut declarations = DocumentMap::<(String, CascadePriority)>::default();
     for (key, value) in attrs {
         if is_supported_style_property(key) {
-            insert_cascaded_declaration(
-                &mut declarations,
-                key,
-                value,
-                CascadePriority::presentation(),
-            );
+            insert_cascaded_declaration(&mut declarations, key, value, CascadePriority::presentation());
         }
     }
 
@@ -1189,10 +1111,7 @@ fn parse_local_reference(value: &str) -> Result<Option<Arc<str>>, SvgParseError>
     if value.eq_ignore_ascii_case("none") {
         return Ok(None);
     }
-    let Some(reference) = value
-        .strip_prefix("url(")
-        .and_then(|value| value.strip_suffix(')'))
-    else {
+    let Some(reference) = value.strip_prefix("url(").and_then(|value| value.strip_suffix(')')) else {
         return Err(SvgParseError::Unsupported("resource reference syntax"));
     };
     let reference = reference.trim().trim_matches(['\'', '"']);
@@ -1307,8 +1226,7 @@ fn parse_stylesheet(source: &str, stylesheet: &mut Stylesheet) {
     let bytes = source.as_bytes();
     let mut cursor = 0;
     while cursor < bytes.len() {
-        while cursor < bytes.len() && (bytes[cursor].is_ascii_whitespace() || bytes[cursor] == b'}')
-        {
+        while cursor < bytes.len() && (bytes[cursor].is_ascii_whitespace() || bytes[cursor] == b'}') {
             cursor += 1;
         }
         if cursor == bytes.len() {
@@ -1328,19 +1246,14 @@ fn parse_stylesheet(source: &str, stylesheet: &mut Stylesheet) {
         if !selector_text.starts_with('@')
             && let Some(selectors) = parse_selector_list(selector_text)
         {
-            let mut declarations =
-                parse_css_declarations(&source[cursor + 1..block_end], &mut stylesheet.next_order);
+            let mut declarations = parse_css_declarations(&source[cursor + 1..block_end], &mut stylesheet.next_order);
             if !declarations.is_empty() {
                 let rule_index = stylesheet.rules.len();
                 for selector in selectors {
                     let entry = match &selector {
                         CssSelector::Id(id) => stylesheet.by_id.entry(id.clone()).or_default(),
-                        CssSelector::Class(class) => {
-                            stylesheet.by_class.entry(class.clone()).or_default()
-                        }
-                        CssSelector::Element(element) => {
-                            stylesheet.by_element.entry(element.clone()).or_default()
-                        }
+                        CssSelector::Class(class) => stylesheet.by_class.entry(class.clone()).or_default(),
+                        CssSelector::Element(element) => stylesheet.by_element.entry(element.clone()).or_default(),
                     };
                     entry.push((rule_index, selector.specificity()));
                 }
@@ -1405,10 +1318,7 @@ fn is_css_identifier(value: &str) -> bool {
                 .clone()
                 .next()
                 .is_some_and(|next| next.is_ascii_alphabetic() || next == '_' || next == '-'));
-    first_is_valid
-        && chars.all(|character| {
-            character.is_ascii_alphanumeric() || character == '_' || character == '-'
-        })
+    first_is_valid && chars.all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-')
 }
 
 fn parse_css_declarations(source: &str, next_order: &mut usize) -> Vec<CssDeclaration> {
@@ -1439,9 +1349,7 @@ fn parse_css_declarations(source: &str, next_order: &mut usize) -> Vec<CssDeclar
 
 fn strip_important(value: &str) -> (&str, bool) {
     const IMPORTANT: &str = "!important";
-    if value.len() >= IMPORTANT.len()
-        && value[value.len() - IMPORTANT.len()..].eq_ignore_ascii_case(IMPORTANT)
-    {
+    if value.len() >= IMPORTANT.len() && value[value.len() - IMPORTANT.len()..].eq_ignore_ascii_case(IMPORTANT) {
         (value[..value.len() - IMPORTANT.len()].trim_end(), true)
     } else {
         (value, false)
@@ -1507,12 +1415,7 @@ fn parse_color(value: &str) -> Result<Option<SvgColor>, SvgParseError> {
             }
             Ok(v.round().clamp(0.0, 255.0) as u8)
         };
-        SvgColor::rgba8(
-            channel(values[0])?,
-            channel(values[1])?,
-            channel(values[2])?,
-            255,
-        )
+        SvgColor::rgba8(channel(values[0])?, channel(values[1])?, channel(values[2])?, 255)
     } else {
         match value {
             "black" => SvgColor::rgba8(0, 0, 0, 255),
@@ -1532,9 +1435,7 @@ fn byte(value: &str) -> Result<u8, SvgParseError> {
     u8::from_str_radix(value, 16).map_err(|_| SvgParseError::InvalidNumber)
 }
 fn expand(value: u8) -> Result<u8, SvgParseError> {
-    let digit = (value as char)
-        .to_digit(16)
-        .ok_or(SvgParseError::InvalidNumber)? as u8;
+    let digit = (value as char).to_digit(16).ok_or(SvgParseError::InvalidNumber)? as u8;
     Ok(digit * 17)
 }
 fn parse_unit(value: &str) -> Result<f32, SvgParseError> {
@@ -1590,10 +1491,7 @@ fn parse_dash_array(value: &str) -> Result<Arc<[f32]>, SvgParseError> {
 
 fn parse_viewbox(value: &str) -> Option<[f32; 4]> {
     let values = parse_numbers(value);
-    (values.len() == 4
-        && values.iter().all(|v| v.is_finite())
-        && values[2] > 0.0
-        && values[3] > 0.0)
+    (values.len() == 4 && values.iter().all(|v| v.is_finite()) && values[2] > 0.0 && values[3] > 0.0)
         .then(|| [values[0], values[1], values[2], values[3]])
 }
 
@@ -1642,10 +1540,7 @@ fn collect_gradients(source: &str) -> Result<Vec<SvgGradient>, SvgParseError> {
         cursor = end + 1;
         if body.starts_with('/') || body.starts_with('?') || body.starts_with('!') {
             if body.starts_with('/')
-                && matches!(
-                    body.trim_start_matches('/').trim(),
-                    "linearGradient" | "radialGradient"
-                )
+                && matches!(body.trim_start_matches('/').trim(), "linearGradient" | "radialGradient")
             {
                 if let Some(builder) = current.take() {
                     gradients.push(finish_gradient(builder)?);
@@ -1661,10 +1556,7 @@ fn collect_gradients(source: &str) -> Result<Vec<SvgGradient>, SvgParseError> {
                 .get("id")
                 .cloned()
                 .ok_or(SvgParseError::InvalidXml("gradient id is required"))?;
-            let units = if attrs
-                .get("gradientUnits")
-                .is_some_and(|v| v == "userSpaceOnUse")
-            {
+            let units = if attrs.get("gradientUnits").is_some_and(|v| v == "userSpaceOnUse") {
                 SvgGradientUnits::UserSpaceOnUse
             } else {
                 SvgGradientUnits::ObjectBoundingBox
@@ -1674,11 +1566,7 @@ fn collect_gradients(source: &str) -> Result<Vec<SvgGradient>, SvgParseError> {
                 .map(|v| parse_transform(v))
                 .transpose()?
                 .unwrap_or_default();
-            let spread = match attrs
-                .get("spreadMethod")
-                .map(String::as_str)
-                .unwrap_or("pad")
-            {
+            let spread = match attrs.get("spreadMethod").map(String::as_str).unwrap_or("pad") {
                 "pad" => SvgSpreadMethod::Pad,
                 "reflect" => SvgSpreadMethod::Reflect,
                 "repeat" => SvgSpreadMethod::Repeat,
@@ -1737,8 +1625,7 @@ fn collect_gradients(source: &str) -> Result<Vec<SvgGradient>, SvgParseError> {
                     color.a *= parse_unit(opacity)?;
                 }
                 let stops = match builder {
-                    GradientBuilder::Linear { stops, .. }
-                    | GradientBuilder::Radial { stops, .. } => stops,
+                    GradientBuilder::Linear { stops, .. } | GradientBuilder::Radial { stops, .. } => stops,
                 };
                 stops.push(SvgGradientStop {
                     offset: offset.clamp(0.0, 1.0),
@@ -1822,40 +1709,24 @@ fn normalize_gradient_stops(stops: Vec<SvgGradientStop>) -> Arc<[SvgGradientStop
         .into()
 }
 
-fn gradient_number(
-    attrs: &DocumentMap<String>,
-    name: &str,
-    default: f32,
-) -> Result<f32, SvgParseError> {
+fn gradient_number(attrs: &DocumentMap<String>, name: &str, default: f32) -> Result<f32, SvgParseError> {
     let Some(value) = attrs.get(name) else {
         return Ok(default);
     };
     let value = value.trim();
-    let (number, percent) = value
-        .strip_suffix('%')
-        .map_or((value, false), |v| (v, true));
-    let number = number
-        .parse::<f32>()
-        .map_err(|_| SvgParseError::InvalidNumber)?;
+    let (number, percent) = value.strip_suffix('%').map_or((value, false), |v| (v, true));
+    let number = number.parse::<f32>().map_err(|_| SvgParseError::InvalidNumber)?;
     let number = if percent { number / 100.0 } else { number };
-    number
-        .is_finite()
-        .then_some(number)
-        .ok_or(SvgParseError::InvalidNumber)
+    number.is_finite().then_some(number).ok_or(SvgParseError::InvalidNumber)
 }
 fn gradient_offset(value: &str) -> Result<f32, SvgParseError> {
     let (value, percent) = value
         .trim()
         .strip_suffix('%')
         .map_or((value.trim(), false), |v| (v, true));
-    let number = value
-        .parse::<f32>()
-        .map_err(|_| SvgParseError::InvalidNumber)?;
+    let number = value.parse::<f32>().map_err(|_| SvgParseError::InvalidNumber)?;
     let number = if percent { number / 100.0 } else { number };
-    number
-        .is_finite()
-        .then_some(number)
-        .ok_or(SvgParseError::InvalidNumber)
+    number.is_finite().then_some(number).ok_or(SvgParseError::InvalidNumber)
 }
 
 fn collect_node_paints(
@@ -1906,10 +1777,7 @@ fn collect_node_paints(
             .and_then(|id| authored.get(id).cloned())
             .or_else(|| unnamed.next());
         let fallback_fill = node.fill.as_ref().map(|fill| SvgPaint::Solid(fill.color));
-        let fallback_stroke = node
-            .stroke
-            .as_ref()
-            .map(|stroke| SvgPaint::Solid(stroke.color));
+        let fallback_stroke = node.stroke.as_ref().map(|stroke| SvgPaint::Solid(stroke.color));
         let (fill, stroke) = paints.unwrap_or((None, None));
         result.insert(
             node.node_id,
@@ -1976,9 +1844,7 @@ fn resolve_use_references(
         let local_transform = parent_inverse.mul(target.transform);
         let target_style = id_attributes.get(&reference.target_id);
         let target_has_property = |property| {
-            target_style.is_some_and(|(tag, attrs)| {
-                computed_style_value(attrs, tag, property, stylesheet).is_some()
-            })
+            target_style.is_some_and(|(tag, attrs)| computed_style_value(attrs, tag, property, stylesheet).is_some())
         };
         let use_node = &mut nodes[reference.node.0 as usize];
         use_node.element = target.element;
@@ -2010,10 +1876,7 @@ fn resolve_use_references(
         };
         use_node.opacity *= target.opacity;
         use_node.visible &= target.visible;
-        use_node.clip_path = target
-            .clip_path
-            .clone()
-            .or_else(|| use_node.clip_path.clone());
+        use_node.clip_path = target.clip_path.clone().or_else(|| use_node.clip_path.clone());
         use_node.mask = target.mask.clone().or_else(|| use_node.mask.clone());
         use_node.filter = target.filter.clone().or_else(|| use_node.filter.clone());
         use_node.paint_order = target.paint_order;
@@ -2049,10 +1912,7 @@ fn style_paint(
     if value.trim().eq_ignore_ascii_case("currentColor") {
         return Ok(None);
     }
-    if let Some(reference) = value
-        .strip_prefix("url(")
-        .and_then(|value| value.strip_suffix(')'))
-    {
+    if let Some(reference) = value.strip_prefix("url(").and_then(|value| value.strip_suffix(')')) {
         let reference = reference.trim().trim_matches(['\'', '"']);
         let Some(id) = reference.strip_prefix('#').filter(|id| !id.is_empty()) else {
             return Err(SvgParseError::ExternalResource(reference.to_owned()));
@@ -2079,12 +1939,7 @@ fn computed_style_value(
     let mut declarations = DocumentMap::<(String, CascadePriority)>::default();
     for (key, value) in attrs {
         if key == property {
-            insert_cascaded_declaration(
-                &mut declarations,
-                key,
-                value,
-                CascadePriority::presentation(),
-            );
+            insert_cascaded_declaration(&mut declarations, key, value, CascadePriority::presentation());
         }
     }
     let mut rules = Vec::new();
@@ -2110,11 +1965,7 @@ fn computed_style_value(
                     &mut declarations,
                     property,
                     &declaration.value,
-                    CascadePriority::stylesheet(
-                        declaration.important,
-                        specificity,
-                        declaration.order,
-                    ),
+                    CascadePriority::stylesheet(declaration.important, specificity, declaration.order),
                 );
             }
         }
@@ -2191,9 +2042,9 @@ fn collect_resources(
                 }
                 "feMerge" => {
                     if let (Some(builder), Some(inputs)) = (filter.as_mut(), merge_inputs.take()) {
-                        builder.primitives.push(SvgFilterPrimitive::Merge {
-                            inputs: inputs.into(),
-                        });
+                        builder
+                            .primitives
+                            .push(SvgFilterPrimitive::Merge { inputs: inputs.into() });
                     }
                 }
                 _ => {}
@@ -2213,11 +2064,7 @@ fn collect_resources(
                 let id = resource_id(&attrs)?;
                 clip_paths.push(SvgClipPath {
                     id: id.clone(),
-                    units: resource_units(
-                        &attrs,
-                        "clipPathUnits",
-                        SvgResourceUnits::UserSpaceOnUse,
-                    )?,
+                    units: resource_units(&attrs, "clipPathUnits", SvgResourceUnits::UserSpaceOnUse)?,
                     transform: attrs
                         .get("transform")
                         .map(|value| parse_transform(value))
@@ -2231,11 +2078,7 @@ fn collect_resources(
                 let mask_type = match attrs
                     .get("mask-type")
                     .map(String::as_str)
-                    .or_else(|| {
-                        attrs
-                            .get("style")
-                            .and_then(|value| style_property(value, "mask-type"))
-                    })
+                    .or_else(|| attrs.get("style").and_then(|value| style_property(value, "mask-type")))
                     .unwrap_or("luminance")
                 {
                     "alpha" => SvgMaskType::Alpha,
@@ -2244,16 +2087,8 @@ fn collect_resources(
                 };
                 masks.push(SvgMask {
                     id: id.clone(),
-                    units: resource_units(
-                        &attrs,
-                        "maskUnits",
-                        SvgResourceUnits::ObjectBoundingBox,
-                    )?,
-                    content_units: resource_units(
-                        &attrs,
-                        "maskContentUnits",
-                        SvgResourceUnits::UserSpaceOnUse,
-                    )?,
+                    units: resource_units(&attrs, "maskUnits", SvgResourceUnits::ObjectBoundingBox)?,
+                    content_units: resource_units(&attrs, "maskContentUnits", SvgResourceUnits::UserSpaceOnUse)?,
                     mask_type,
                     region: [
                         resource_number(&attrs, "x", -0.1)?,
@@ -2268,16 +2103,8 @@ fn collect_resources(
                 let id = resource_id(&attrs)?;
                 patterns.push(SvgPattern {
                     id: id.clone(),
-                    units: resource_units(
-                        &attrs,
-                        "patternUnits",
-                        SvgResourceUnits::ObjectBoundingBox,
-                    )?,
-                    content_units: resource_units(
-                        &attrs,
-                        "patternContentUnits",
-                        SvgResourceUnits::UserSpaceOnUse,
-                    )?,
+                    units: resource_units(&attrs, "patternUnits", SvgResourceUnits::ObjectBoundingBox)?,
+                    content_units: resource_units(&attrs, "patternContentUnits", SvgResourceUnits::UserSpaceOnUse)?,
                     tile: [
                         resource_number(&attrs, "x", 0.0)?,
                         resource_number(&attrs, "y", 0.0)?,
@@ -2296,16 +2123,8 @@ fn collect_resources(
                 let id = resource_id(&attrs)?;
                 let builder = FilterBuilder {
                     id,
-                    units: resource_units(
-                        &attrs,
-                        "filterUnits",
-                        SvgResourceUnits::ObjectBoundingBox,
-                    )?,
-                    primitive_units: resource_units(
-                        &attrs,
-                        "primitiveUnits",
-                        SvgResourceUnits::UserSpaceOnUse,
-                    )?,
+                    units: resource_units(&attrs, "filterUnits", SvgResourceUnits::ObjectBoundingBox)?,
+                    primitive_units: resource_units(&attrs, "primitiveUnits", SvgResourceUnits::UserSpaceOnUse)?,
                     region: [
                         resource_number(&attrs, "x", -0.1)?,
                         resource_number(&attrs, "y", -0.1)?,
@@ -2372,26 +2191,15 @@ fn resource_units(
         .ok_or(SvgParseError::Unsupported("resource coordinate units"))
 }
 
-fn resource_number(
-    attrs: &DocumentMap<String>,
-    name: &str,
-    default: f32,
-) -> Result<f32, SvgParseError> {
+fn resource_number(attrs: &DocumentMap<String>, name: &str, default: f32) -> Result<f32, SvgParseError> {
     let Some(value) = attrs.get(name) else {
         return Ok(default);
     };
     let value = value.trim();
-    let (number, percent) = value
-        .strip_suffix('%')
-        .map_or((value, false), |value| (value, true));
-    let number = number
-        .parse::<f32>()
-        .map_err(|_| SvgParseError::InvalidNumber)?;
+    let (number, percent) = value.strip_suffix('%').map_or((value, false), |value| (value, true));
+    let number = number.parse::<f32>().map_err(|_| SvgParseError::InvalidNumber)?;
     let number = if percent { number / 100.0 } else { number };
-    number
-        .is_finite()
-        .then_some(number)
-        .ok_or(SvgParseError::InvalidNumber)
+    number.is_finite().then_some(number).ok_or(SvgParseError::InvalidNumber)
 }
 
 fn definition_nodes(nodes: &[SvgNode], id: &str) -> Arc<[u32]> {
@@ -2406,10 +2214,7 @@ fn definition_nodes(nodes: &[SvgNode], id: &str) -> Arc<[u32]> {
 fn style_property<'a>(style: &'a str, wanted: &str) -> Option<&'a str> {
     style.split(';').find_map(|declaration| {
         let (property, value) = declaration.split_once(':')?;
-        property
-            .trim()
-            .eq_ignore_ascii_case(wanted)
-            .then_some(value.trim())
+        property.trim().eq_ignore_ascii_case(wanted).then_some(value.trim())
     })
 }
 
@@ -2433,22 +2238,14 @@ fn parse_filter_primitive(
     default_input: SvgFilterInput,
 ) -> Result<SvgFilterPrimitive, SvgParseError> {
     let input = || filter_input(attrs.get("in").map(String::as_str), default_input.clone());
-    let input2 = || {
-        filter_input(
-            attrs.get("in2").map(String::as_str),
-            SvgFilterInput::SourceGraphic,
-        )
-    };
+    let input2 = || filter_input(attrs.get("in2").map(String::as_str), SvgFilterInput::SourceGraphic);
     match name {
         "feGaussianBlur" => {
             let deviations = attrs
                 .get("stdDeviation")
                 .map(|value| parse_numbers(value))
                 .unwrap_or_else(|| vec![0.0]);
-            if !(1..=2).contains(&deviations.len())
-                || deviations
-                    .iter()
-                    .any(|value| !value.is_finite() || *value < 0.0)
+            if !(1..=2).contains(&deviations.len()) || deviations.iter().any(|value| !value.is_finite() || *value < 0.0)
             {
                 return Err(SvgParseError::InvalidNumber);
             }
@@ -2488,9 +2285,7 @@ fn parse_filter_primitive(
                 "lighter" => SvgCompositeOperator::Lighter,
                 "arithmetic" => SvgCompositeOperator::Arithmetic,
                 _ => {
-                    return Ok(SvgFilterPrimitive::Unsupported(Arc::from(
-                        "feComposite operator",
-                    )));
+                    return Ok(SvgFilterPrimitive::Unsupported(Arc::from("feComposite operator")));
                 }
             };
             let mut coefficients = [0.0; 4];
@@ -2534,10 +2329,7 @@ fn parse_filter_primitive(
                 "luminanceToAlpha" => SvgColorMatrix::LuminanceToAlpha,
                 _ => return Err(SvgParseError::InvalidNumber),
             };
-            Ok(SvgFilterPrimitive::ColorMatrix {
-                input: input(),
-                matrix,
-            })
+            Ok(SvgFilterPrimitive::ColorMatrix { input: input(), matrix })
         }
         // `feMerge` is assembled from its child `feMergeNode` tags in the scanner.
         "feMerge" | "feMergeNode" => Ok(SvgFilterPrimitive::Unsupported(Arc::from(name))),
@@ -2611,7 +2403,6 @@ fn parse_transform(value: &str) -> Result<SvgTransform, SvgParseError> {
     }
     Ok(result)
 }
-
 
 fn ellipse_path(cx: f32, cy: f32, rx: f32, ry: f32) -> Result<Vec<SvgPathCommand>, SvgParseError> {
     if rx == 0.0 || ry == 0.0 {
@@ -2713,12 +2504,7 @@ fn parse_path(data: &str) -> Result<Vec<SvgPathCommand>, SvgParseError> {
                 last_quad = None;
             }
             'S' => {
-                let (mut x2, mut y2, mut x, mut y) = (
-                    scan.number()?,
-                    scan.number()?,
-                    scan.number()?,
-                    scan.number()?,
-                );
+                let (mut x2, mut y2, mut x, mut y) = (scan.number()?, scan.number()?, scan.number()?, scan.number()?);
                 if relative {
                     x2 += current.0;
                     y2 += current.1;
@@ -2734,12 +2520,7 @@ fn parse_path(data: &str) -> Result<Vec<SvgPathCommand>, SvgParseError> {
                 last_quad = None;
             }
             'Q' => {
-                let (mut x1, mut y1, mut x, mut y) = (
-                    scan.number()?,
-                    scan.number()?,
-                    scan.number()?,
-                    scan.number()?,
-                );
+                let (mut x1, mut y1, mut x, mut y) = (scan.number()?, scan.number()?, scan.number()?, scan.number()?);
                 if relative {
                     x1 += current.0;
                     y1 += current.1;
@@ -2766,11 +2547,7 @@ fn parse_path(data: &str) -> Result<Vec<SvgPathCommand>, SvgParseError> {
                 last_cubic = None;
             }
             'A' => {
-                let (rx, ry, rotation) = (
-                    scan.number()?.abs(),
-                    scan.number()?.abs(),
-                    scan.number()?.to_radians(),
-                );
+                let (rx, ry, rotation) = (scan.number()?.abs(), scan.number()?.abs(), scan.number()?.to_radians());
                 let large = scan.flag()?;
                 let sweep = scan.flag()?;
                 let (mut x, mut y) = (scan.number()?, scan.number()?);
@@ -2781,15 +2558,7 @@ fn parse_path(data: &str) -> Result<Vec<SvgPathCommand>, SvgParseError> {
                 if rx == 0.0 || ry == 0.0 {
                     out.push(l(x, y));
                 } else {
-                    out.extend(arc_to_cubics(
-                        current,
-                        (x, y),
-                        rx,
-                        ry,
-                        rotation,
-                        large,
-                        sweep,
-                    )?);
+                    out.extend(arc_to_cubics(current, (x, y), rx, ry, rotation, large, sweep)?);
                 }
                 current = (x, y);
                 last_cubic = None;
@@ -2891,17 +2660,13 @@ fn arc_to_cubics(
 
 fn command_finite(command: &SvgPathCommand) -> bool {
     match command {
-        SvgPathCommand::MoveTo { x, y } | SvgPathCommand::LineTo { x, y } => {
-            x.is_finite() && y.is_finite()
-        }
+        SvgPathCommand::MoveTo { x, y } | SvgPathCommand::LineTo { x, y } => x.is_finite() && y.is_finite(),
         SvgPathCommand::QuadraticTo {
             control_x,
             control_y,
             x,
             y,
-        } => [control_x, control_y, x, y]
-            .into_iter()
-            .all(|v| v.is_finite()),
+        } => [control_x, control_y, x, y].into_iter().all(|v| v.is_finite()),
         SvgPathCommand::CubicTo {
             control1_x,
             control1_y,
@@ -3017,14 +2782,7 @@ fn q(control_x: f32, control_y: f32, x: f32, y: f32) -> SvgPathCommand {
         y,
     }
 }
-fn c(
-    control1_x: f32,
-    control1_y: f32,
-    control2_x: f32,
-    control2_y: f32,
-    x: f32,
-    y: f32,
-) -> SvgPathCommand {
+fn c(control1_x: f32, control1_y: f32, control2_x: f32, control2_y: f32, x: f32, y: f32) -> SvgPathCommand {
     SvgPathCommand::CubicTo {
         control1_x,
         control1_y,
@@ -3083,12 +2841,7 @@ mod tests {
         )
         .expect("local use references should resolve after the full document is parsed");
 
-        assert!(
-            parsed
-                .unsupported_elements
-                .iter()
-                .all(|tag| tag.as_ref() != "use")
-        );
+        assert!(parsed.unsupported_elements.iter().all(|tag| tag.as_ref() != "use"));
         assert_eq!(parsed.resources.clip_paths[0].nodes.len(), 1);
         let clip_node = parsed
             .scene
@@ -3103,15 +2856,9 @@ mod tests {
 
     #[test]
     fn unresolved_local_use_is_skipped_and_external_use_is_rejected() {
-        let parsed =
-            parse_svg_document(br##"<svg width="8" height="8"><use href="#missing"/></svg>"##)
-                .expect("unresolved local references should not discard the whole SVG");
-        assert!(
-            parsed
-                .unsupported_elements
-                .iter()
-                .any(|tag| tag.as_ref() == "use")
-        );
+        let parsed = parse_svg_document(br##"<svg width="8" height="8"><use href="#missing"/></svg>"##)
+            .expect("unresolved local references should not discard the whole SVG");
+        assert!(parsed.unsupported_elements.iter().any(|tag| tag.as_ref() == "use"));
 
         let error = parse_svg_document(
             br##"<svg width="8" height="8"><use href="https://example.com/icon.svg#shape"/></svg>"##,
@@ -3183,9 +2930,7 @@ mod tests {
         assert_eq!(target.clip_path.as_deref(), Some("clip"));
         assert_eq!(target.mask.as_deref(), Some("mask"));
         assert_eq!(target.filter.as_deref(), Some("fx"));
-        assert!(
-            matches!(target.fill_paint, Some(SvgPaint::Pattern { ref id }) if id.as_ref() == "dots")
-        );
+        assert!(matches!(target.fill_paint, Some(SvgPaint::Pattern { ref id }) if id.as_ref() == "dots"));
     }
 
     #[test]
@@ -3204,12 +2949,7 @@ mod tests {
             br#"<svg width="8" height="8"><text><tspan>label</tspan></text><path id="visible" d="M0 0h8v8z" fill="red"/></svg>"#,
         ).expect("unsupported text should not discard renderable siblings");
 
-        assert!(
-            parsed
-                .unsupported_elements
-                .iter()
-                .any(|tag| tag.as_ref() == "text")
-        );
+        assert!(parsed.unsupported_elements.iter().any(|tag| tag.as_ref() == "text"));
         assert!(
             parsed
                 .scene

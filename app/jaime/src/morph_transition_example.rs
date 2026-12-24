@@ -2,11 +2,12 @@ use std::time::Duration;
 
 use aimer::animation::{MorphStyle, MorphTransition, curves};
 use aimer::input::button::Button;
-use aimer::style::{
-    BoxDecoration, FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData,
-};
-use aimer::{AnyWidget, BuildContext, Color, Column, Container, Dimension, Liquid, Positioned, Row, SizedBox, Stack, State, StateView, StateUpdater, StatefulWidget, Widget};
+use aimer::style::{BoxDecoration, FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData};
 use aimer::text::Text;
+use aimer::{
+    AnyWidget, BuildContext, Color, Column, Container, Dimension, Liquid, Positioned, Row,
+    SizedBox, Stack, State, StateUpdater, StateView, StatefulWidget, Widget,
+};
 
 use crate::theme;
 
@@ -158,7 +159,10 @@ fn pill_width(header: &Header) -> f32 {
 /// beside it if there is one.
 fn controls_width(header: &Header) -> f32 {
     pill_width(header)
-        + if header.avatar.is_some() {
+        + if header
+            .avatar
+            .is_some()
+        {
             CONTROLS_GAP + PILL_HEIGHT
         } else {
             0.0
@@ -207,7 +211,13 @@ fn controls_content(header: &Header) -> AnyWidget {
                 .width(Dimension::Px(PILL_ICON))
                 .height(Dimension::Px(PILL_HEIGHT - 8.0))
                 .padding(LayoutSpacing::all(10))
-                .child(Text::new(*icon).text_style(TextStyle::new().font_size(20).color(white)))
+                .child(
+                    Text::new(*icon).text_style(
+                        TextStyle::new()
+                            .font_size(20)
+                            .color(white),
+                    ),
+                )
                 .boxed()
         })
         .collect::<Vec<_>>();
@@ -228,7 +238,11 @@ fn controls_content(header: &Header) -> AnyWidget {
             .boxed(),
     ];
     if let Some(initials) = header.avatar {
-        row.push(SizedBox::new().width(CONTROLS_GAP as u32).boxed());
+        row.push(
+            SizedBox::new()
+                .width(CONTROLS_GAP as u32)
+                .boxed(),
+        );
         row.push(
             Container::new()
                 .width(Dimension::Px(PILL_HEIGHT))
@@ -240,8 +254,12 @@ fn controls_content(header: &Header) -> AnyWidget {
                 )
                 .padding(LayoutSpacing::all(12))
                 .child(
-                    Text::new(initials)
-                        .text_style(TextStyle::new().font_size(17).font_weight(FontWeight::Bold).color(white)),
+                    Text::new(initials).text_style(
+                        TextStyle::new()
+                            .font_size(17)
+                            .font_weight(FontWeight::Bold)
+                            .color(white),
+                    ),
                 )
                 .boxed(),
         );
@@ -272,7 +290,13 @@ fn back_button() -> impl Widget {
                 .width(Dimension::Px(BACK_SIZE))
                 .height(Dimension::Px(BACK_SIZE))
                 .padding(LayoutSpacing::all(10))
-                .child(Text::new("\u{2039}").text_style(TextStyle::new().font_size(26).color(white))),
+                .child(
+                    Text::new("\u{2039}").text_style(
+                        TextStyle::new()
+                            .font_size(26)
+                            .color(white),
+                    ),
+                ),
         )
 }
 
@@ -305,11 +329,27 @@ fn navigation_bar(header: &'static Header) -> impl Widget {
         .width(Dimension::Px(HEADER_WIDTH))
         .height(Dimension::Px(HEADER_HEIGHT))
         .color(Color::Rgba(8, 8, 10, 255))
-        .child(Stack::new().children([
-            Positioned::new().left(0).top(0).child(title).boxed(),
-            Positioned::new().right(8).top(8).layer(1).child(controls).boxed(),
-            Positioned::new().left(8).top(8).layer(2).child(back_button()).boxed(),
-        ]))
+        .child(
+            Stack::new().children([
+                Positioned::new()
+                    .left(0)
+                    .top(0)
+                    .child(title)
+                    .boxed(),
+                Positioned::new()
+                    .right(8)
+                    .top(8)
+                    .layer(1)
+                    .child(controls)
+                    .boxed(),
+                Positioned::new()
+                    .left(8)
+                    .top(8)
+                    .layer(2)
+                    .child(back_button())
+                    .boxed(),
+            ]),
+        )
 }
 
 impl MorphTransitionState {
@@ -324,7 +364,11 @@ impl MorphTransitionState {
         let mut row = Vec::new();
         for (index, label) in labels.enumerate() {
             if index > 0 {
-                row.push(SizedBox::new().width(8).boxed());
+                row.push(
+                    SizedBox::new()
+                        .width(8)
+                        .boxed(),
+                );
             }
             let updater = self.updater;
             let (background, text) = if index == selected {
@@ -344,8 +388,11 @@ impl MorphTransitionState {
                         Container::new()
                             .padding(LayoutSpacing::all(10))
                             .child(
-                                Text::new(label)
-                                    .text_style(TextStyle::new().font_size(15).color(text)),
+                                Text::new(label).text_style(
+                                    TextStyle::new()
+                                        .font_size(15)
+                                        .color(text),
+                                ),
                             ),
                     )
                     .boxed(),
@@ -474,7 +521,10 @@ mod tests {
 
     #[test]
     fn cards_have_distinct_keys_so_every_switch_starts_a_morph() {
-        for (i, a) in CARDS.iter().enumerate() {
+        for (i, a) in CARDS
+            .iter()
+            .enumerate()
+        {
             for b in &CARDS[i + 1..] {
                 assert_ne!(a.key, b.key);
             }
@@ -483,7 +533,10 @@ mod tests {
 
     #[test]
     fn cards_differ_in_size_and_color_so_the_morph_is_visible() {
-        for (i, a) in CARDS.iter().enumerate() {
+        for (i, a) in CARDS
+            .iter()
+            .enumerate()
+        {
             for b in &CARDS[i + 1..] {
                 assert!(a.width != b.width || a.height != b.height);
                 assert_ne!(a.color, b.color);
@@ -493,13 +546,24 @@ mod tests {
 
     #[test]
     fn the_stage_fits_the_tallest_card() {
-        assert!(CARDS.iter().all(|card| card.height <= STAGE_HEIGHT));
+        assert!(
+            CARDS
+                .iter()
+                .all(|card| card.height <= STAGE_HEIGHT)
+        );
     }
 
     #[test]
     fn every_style_is_offered_once() {
-        for (i, (a, _)) in STYLES.iter().enumerate() {
-            assert!(STYLES[i + 1..].iter().all(|(b, _)| a != b));
+        for (i, (a, _)) in STYLES
+            .iter()
+            .enumerate()
+        {
+            assert!(
+                STYLES[i + 1..]
+                    .iter()
+                    .all(|(b, _)| a != b)
+            );
         }
         assert_eq!(STYLES.len(), 5);
     }

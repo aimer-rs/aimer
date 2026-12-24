@@ -26,8 +26,8 @@ use aimer_modal::ModalScope;
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, FollowUp, LayoutElement,
-    PointerKey, Rebuildable, RequiredChild, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, FollowUp, LayoutElement, PointerKey,
+    Rebuildable, RequiredChild, VisitorElement, Widget,
 };
 
 use crate::overlay::{DragAxis, DragOverlay, DragReturnAnimation};
@@ -298,9 +298,7 @@ impl RawDraggable {
             .unwrap_or_else(|| DragStartMode::for_source(press.pointer.source));
         match mode {
             DragStartMode::Immediate => true,
-            DragStartMode::LongPress => {
-                AnimInstant::now().duration_since(press.when) >= LONG_PRESS_DURATION
-            }
+            DragStartMode::LongPress => AnimInstant::now().duration_since(press.when) >= LONG_PRESS_DURATION,
         }
     }
 
@@ -320,10 +318,7 @@ impl RawDraggable {
         // [`aimer_widget::pointer_claim`]. Released with the pointer.
         aimer_widget::claim_pointer(press.pointer);
 
-        let corner = self
-            .bounds
-            .pos_start_end()
-            .map_or(press.at, |(start, _)| start);
+        let corner = self.bounds.pos_start_end().map_or(press.at, |(start, _)| start);
         let grab_offset = Vec2d {
             x: press.at.x - corner.x,
             y: press.at.y - corner.y,
@@ -374,7 +369,6 @@ impl VisitorElement for RawDraggable {
     fn visit_retained_children<'a>(&'a self, visitor: &mut dyn FnMut(usize, &'a dyn Element)) {
         visitor(0, self.visible_child());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.visible_child());
@@ -435,9 +429,7 @@ impl EventElement for RawDraggable {
                 }
 
                 DragSession::update(pointer, info.pos);
-                EventResult::consumed()
-                    .with_redraw()
-                    .with_follow_up(FollowUp::DragOver)
+                EventResult::consumed().with_redraw().with_follow_up(FollowUp::DragOver)
             }
 
             ElementEvent::PointerUp(info) => {
@@ -459,9 +451,7 @@ impl EventElement for RawDraggable {
                 // knowable afterwards, so the overlay settles it on the frame
                 // the drop requested.
                 DragOverlay::resolve_on_next_frame(self.on_drag_completed.clone());
-                EventResult::consumed()
-                    .with_redraw()
-                    .with_follow_up(FollowUp::DragDrop)
+                EventResult::consumed().with_redraw().with_follow_up(FollowUp::DragDrop)
             }
 
             ElementEvent::PointerExited(source, id) => {
@@ -499,8 +489,7 @@ impl LayoutElement for RawDraggable {
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
         let size = self.visible_child().layout(ctx);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
-        self.bounds
-            .save(abs_x, abs_y, size.width, size.height);
+        self.bounds.save(abs_x, abs_y, size.width, size.height);
         size
     }
 
@@ -527,9 +516,7 @@ impl Drawable for RawDraggable {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("Draggable")
     }
 
@@ -537,8 +524,7 @@ impl Drawable for RawDraggable {
         let child = self.visible_child();
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let size = child.computed_size(ctx);
-        self.bounds
-            .save(abs_x, abs_y, size.width, size.height);
+        self.bounds.save(abs_x, abs_y, size.width, size.height);
         child.update(ctx);
     }
 
@@ -554,17 +540,12 @@ impl Drawable for RawDraggable {
         let child = self.visible_child();
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let size = child.computed_size(ctx);
-        self.bounds
-            .save(abs_x, abs_y, size.width, size.height);
+        self.bounds.save(abs_x, abs_y, size.width, size.height);
         child.sync_paint_geometry(ctx);
         true
     }
 
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, child: &dyn Element) -> Option<BuildContext<'a>> {
         std::ptr::eq(child, self.visible_child()).then(|| ctx.clone())
     }
 }
@@ -587,10 +568,7 @@ impl Rebuildable for RawDraggable {
     /// So the gesture is *moved* out of `old`, which reconciliation drops
     /// immediately afterwards, leaving exactly one element carrying the drag.
     fn adopt_runtime_state_from(&self, old: &dyn Element) {
-        let Some(old) = old
-            .option_any()
-            .and_then(|value| value.downcast_ref::<Self>())
-        else {
+        let Some(old) = old.option_any().and_then(|value| value.downcast_ref::<Self>()) else {
             return;
         };
 
@@ -708,10 +686,7 @@ mod tests {
         let _ = card.on_event(&down(10.0, 10.0));
         let result = card.on_event(&moved(15.0, 10.0));
 
-        assert!(
-            DragSession::is_active(),
-            "5 px of deliberate mouse travel is a drag"
-        );
+        assert!(DragSession::is_active(), "5 px of deliberate mouse travel is a drag");
         assert_eq!(result.follow_up(), FollowUp::DragOver);
 
         fresh();
@@ -727,9 +702,7 @@ mod tests {
         let finger = PointerInfo::touch(Vec2d { x: 10.0, y: 10.0 }, 0);
 
         let _ = card.on_event(&ElementEvent::PointerDown(finger));
-        let _ = card.on_event(&ElementEvent::PointerMove(
-            finger.at(Vec2d { x: 15.0, y: 10.0 }),
-        ));
+        let _ = card.on_event(&ElementEvent::PointerMove(finger.at(Vec2d { x: 15.0, y: 10.0 })));
 
         assert!(!DragSession::is_active(), "5 px of finger wobble is a tap");
 
@@ -812,5 +785,4 @@ mod tests {
         assert!(!DragSession::is_active());
         fresh();
     }
-
 }

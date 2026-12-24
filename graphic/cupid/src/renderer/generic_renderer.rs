@@ -1,8 +1,6 @@
 #[path = "generic_renderer/material_detection.rs"]
 mod material_detection;
-use material_detection::{
-    draw_list_uses_material, groups_sampling_backdrop, render_plan_uses_material,
-};
+use material_detection::{draw_list_uses_material, groups_sampling_backdrop, render_plan_uses_material};
 
 use aimer_alloc::HashMap;
 use std::sync::Arc;
@@ -13,22 +11,12 @@ use aimer_time::Instant;
 #[cfg(all(target_os = "windows", feature = "native", not(feature = "wgpu")))]
 use aimer_utils::info;
 
-use crate::backend::{
-    GpuBackend, LoadOp, Operations, RenderPassColorAttachment, RenderPassDescriptor, StoreOp,
-};
+use crate::backend::{GpuBackend, LoadOp, Operations, RenderPassColorAttachment, RenderPassDescriptor, StoreOp};
 use crate::compositor::{CompositorScene, CompositorStats, RetainedSceneTree};
-use crate::custom_pipeline::{
-    CommandContext, CustomPipelineGeneric, CustomPipelineSlotGeneric, RenderContextGeneric,
-};
+use crate::custom_pipeline::{CommandContext, CustomPipelineGeneric, CustomPipelineSlotGeneric, RenderContextGeneric};
 use crate::damage_region::DamageRect;
-use crate::render_list::{DrawCommand, DrawList, RetainedLayerContent};
-use crate::frame::{
-    FramePacket, FrameRenderMetadata, RetainedRenderOperationKind, RetainedRenderPlan,
-    RetainedV2Item,
-};
-use crate::persistent_target::{
-    PersistentTargetGeneric, PersistentTargetKey, TargetEnsureResult, TargetValidity,
-};
+use crate::frame::{FramePacket, FrameRenderMetadata, RetainedRenderOperationKind, RetainedRenderPlan, RetainedV2Item};
+use crate::persistent_target::{PersistentTargetGeneric, PersistentTargetKey, TargetEnsureResult, TargetValidity};
 use crate::pipeline::frame_composite::FrameCompositePipeline;
 use crate::pipeline::image_pipeline::{ImageInstance, ImagePipeline};
 use crate::pipeline::material::{MATERIAL_PIPELINE_NAME, MaterialPipeline};
@@ -39,21 +27,22 @@ use crate::pipeline::text_pipeline::{
     RichTextSpan, TextDecorationDraw, TextDrawRequest, TextOverflowMode, TextPipelineV2,
     text_layout::{TextHorizontalAlign, TextWritingMode},
 };
+use crate::render_list::{DrawCommand, DrawList, RetainedLayerContent};
 use crate::utilities::{Mat3, Rect, Rgba8, TextureId};
 
 use super::{
-    AlphaState, ClipState, SvgRenderItem, apply_alpha, build_fill_rect_instances,
-    clip_border_radius, clip_to_array, packed_color, resolve_material_request, resolve_svg_item,
-    retained_layer_dimensions, transform_scales, transform_text_shadow,
+    AlphaState, ClipState, SvgRenderItem, apply_alpha, build_fill_rect_instances, clip_border_radius, clip_to_array,
+    packed_color, resolve_material_request, resolve_svg_item, retained_layer_dimensions, transform_scales,
+    transform_text_shadow,
 };
 
 mod damage_clear;
 #[path = "generic_renderer/external_frames.rs"]
 mod external_frames;
-mod pixel_uploads;
 mod frame_recovery;
 mod group_cache;
 mod morph_group;
+mod pixel_uploads;
 mod ramped_fades;
 mod text_culling;
 use ramped_fades::{RampedFades, SliceRole};
@@ -397,11 +386,7 @@ impl<B: GpuBackend> Renderer<B> {
     /// Creates the built-in pipelines using the selected backend and antialiasing mode.
     ///
     /// The material pipeline is created on the first material draw.
-    pub fn with_antialiasing(
-        backend: &B,
-        format: B::TextureFormat,
-        antialiasing: crate::AntiAlias,
-    ) -> Self {
+    pub fn with_antialiasing(backend: &B, format: B::TextureFormat, antialiasing: crate::AntiAlias) -> Self {
         Self::build(backend, format, antialiasing, true)
     }
 
@@ -414,21 +399,12 @@ impl<B: GpuBackend> Renderer<B> {
         Self::build(backend, format, crate::AntiAlias::default(), false)
     }
 
-    fn build(
-        backend: &B,
-        format: B::TextureFormat,
-        antialiasing: crate::AntiAlias,
-        initialize_all: bool,
-    ) -> Self {
+    fn build(backend: &B, format: B::TextureFormat, antialiasing: crate::AntiAlias, initialize_all: bool) -> Self {
         let rect_pipeline = RectPipeline::<B>::new(backend, format, antialiasing);
-        let image_pipeline =
-            initialize_all.then(|| ImagePipeline::<B>::new(backend, format, antialiasing));
-        let text_pipeline =
-            initialize_all.then(|| TextPipelineV2::<B>::new(backend, format, antialiasing));
-        let svg_pipeline =
-            initialize_all.then(|| SvgPipeline::<B>::new(backend, format, antialiasing));
-        let frame_composite_pipeline =
-            initialize_all.then(|| FrameCompositePipeline::<B>::new(backend, format));
+        let image_pipeline = initialize_all.then(|| ImagePipeline::<B>::new(backend, format, antialiasing));
+        let text_pipeline = initialize_all.then(|| TextPipelineV2::<B>::new(backend, format, antialiasing));
+        let svg_pipeline = initialize_all.then(|| SvgPipeline::<B>::new(backend, format, antialiasing));
+        let frame_composite_pipeline = initialize_all.then(|| FrameCompositePipeline::<B>::new(backend, format));
         Self {
             rect_pipeline,
             image_pipeline,
@@ -449,9 +425,9 @@ impl<B: GpuBackend> Renderer<B> {
             group_cache: group_cache::GroupCache::default(),
             // Morphing shapes are built in. It compiles and allocates nothing
             // until the first shape is drawn.
-            custom_pipelines: vec![CustomPipelineSlotGeneric::new(
-                crate::effects::SdfPipeline::<B>::new(antialiasing),
-            )],
+            custom_pipelines: vec![CustomPipelineSlotGeneric::new(crate::effects::SdfPipeline::<B>::new(
+                antialiasing,
+            ))],
             effects_generation: 0,
             antialiasing,
             material_pipeline_enabled: initialize_all,
@@ -533,10 +509,7 @@ impl<B: GpuBackend> Renderer<B> {
             svg_geometry_cpu_bytes: svg.map_or(0, SvgPipeline::cpu_geometry_bytes),
             svg_geometry_gpu_bytes: svg.map_or(0, SvgPipeline::gpu_geometry_bytes),
             svg_instance_buffer_bytes: svg.map_or(0, SvgPipeline::instance_buffer_bytes),
-            multisample_target_bytes: self
-                .multisample_target
-                .as_ref()
-                .map_or(0, |target| target.bytes),
+            multisample_target_bytes: self.multisample_target.as_ref().map_or(0, |target| target.bytes),
         }
     }
 
@@ -572,7 +545,8 @@ impl<B: GpuBackend> Renderer<B> {
 
     /// Prepares a common ASCII set at each requested font size.
     pub fn warm_glyph_set(&mut self, backend: &B, font_sizes: &[f32]) {
-        const COMMON_GLYPH_SET: &str = " 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+        const COMMON_GLYPH_SET: &str =
+            " 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
         for &font_size in font_sizes {
             self.warm_text(backend, COMMON_GLYPH_SET, font_size, 0.0);
         }
@@ -635,17 +609,13 @@ impl<B: GpuBackend> Renderer<B> {
             {
                 continue;
             }
-            self.register_custom_pipeline(crate::effects::EffectPipeline::<B>::new(
-                spec,
-                self.antialiasing,
-            ));
+            self.register_custom_pipeline(crate::effects::EffectPipeline::<B>::new(spec, self.antialiasing));
         }
     }
 
     /// Registers a backend-generic custom pipeline.
     pub fn register_custom_pipeline(&mut self, pipeline: impl CustomPipelineGeneric<B>) {
-        self.custom_pipelines
-            .push(CustomPipelineSlotGeneric::new(pipeline));
+        self.custom_pipelines.push(CustomPipelineSlotGeneric::new(pipeline));
     }
 
     /// Uploads RGBA8 image data and returns the texture id used by draw commands.
@@ -735,16 +705,12 @@ impl<B: GpuBackend> Renderer<B> {
         self.prepare_retained_layers(backend, draw_list, is_srgb);
         dx12_stage_finish!(retained_started, "retained layer preparation");
 
-        let retained_plan =
-            render_plan.is_some_and(|plan| render_plan_uses_material(plan, width, height));
+        let retained_plan = render_plan.is_some_and(|plan| render_plan_uses_material(plan, width, height));
         if source_texture.is_none() && (draw_list_uses_material(draw_list) || retained_plan) {
             let key = PersistentTargetKey::new(width, height, 1.0, 0, 0, 0, TargetValidity::Valid);
             let material_target_started = dx12_stage_start!(startup_timing);
             let result = self.material_target.ensure(backend, self.format, key);
-            if matches!(
-                result,
-                TargetEnsureResult::Created | TargetEnsureResult::Recreated
-            ) {
+            if matches!(result, TargetEnsureResult::Created | TargetEnsureResult::Recreated) {
                 let target_view = self
                     .material_target
                     .view()
@@ -815,25 +781,14 @@ impl<B: GpuBackend> Renderer<B> {
         }
 
         let (render_view, resolve_target) = if self.antialiasing.uses_multisampling() {
-            (
-                self.ensure_multisample_target(backend, width, height),
-                Some(view),
-            )
+            (self.ensure_multisample_target(backend, width, height), Some(view))
         } else {
             (view.clone(), None)
         };
         let contents_started = dx12_stage_start!(startup_timing);
         if let Some(plan) = render_plan {
             let opacity_target_key = opacity_target_key.unwrap_or_else(|| {
-                PersistentTargetKey::new(
-                    width,
-                    height,
-                    device_scale,
-                    0,
-                    0,
-                    0,
-                    TargetValidity::Valid,
-                )
+                PersistentTargetKey::new(width, height, device_scale, 0, 0, 0, TargetValidity::Valid)
             });
             self.render_retained_plan_contents(
                 backend,
@@ -872,12 +827,7 @@ impl<B: GpuBackend> Renderer<B> {
         dx12_stage_finish!(reclaim_started, "retained layer reclamation");
     }
 
-    fn ensure_multisample_target(
-        &mut self,
-        backend: &B,
-        width: u32,
-        height: u32,
-    ) -> B::TextureView {
+    fn ensure_multisample_target(&mut self, backend: &B, width: u32, height: u32) -> B::TextureView {
         let sample_count = self.antialiasing.sample_count();
         let recreate = self.multisample_target.as_ref().is_none_or(|target| {
             target.width != width
@@ -914,13 +864,7 @@ impl<B: GpuBackend> Renderer<B> {
     }
 
     /// Renders an owned frame packet with its damage and scene metadata.
-    pub fn render_packet(
-        &mut self,
-        backend: &B,
-        view: &B::TextureView,
-        packet: &FramePacket,
-        is_srgb: bool,
-    ) {
+    pub fn render_packet(&mut self, backend: &B, view: &B::TextureView, packet: &FramePacket, is_srgb: bool) {
         let frame = packet.frame();
         self.render_with_metadata(
             backend,
@@ -1052,8 +996,7 @@ impl<B: GpuBackend> Renderer<B> {
         }
         self.frames_started = self.frames_started.saturating_add(1);
         let scene_matches_target = scene.is_some_and(|scene| {
-            scene.target_size() == (width, height)
-                && scene.damage().target_size() == metadata.damage().target_size()
+            scene.target_size() == (width, height) && scene.damage().target_size() == metadata.damage().target_size()
         });
         let scene = scene.filter(|_| scene_matches_target);
         let history_key = (
@@ -1074,19 +1017,18 @@ impl<B: GpuBackend> Renderer<B> {
             metadata.resource_generation(),
             TargetValidity::Valid,
         );
-        let (scene_diff, reused_nodes) =
-            if let Some(scene) = scene.filter(|scene| scene.is_recorded()) {
-                if self.scene_history_key != Some(history_key) {
-                    self.scene_tree.clear();
-                }
-                let commit = self.scene_tree.commit(scene);
-                let reused_nodes = commit.reused_nodes();
-                (Some(commit.into_diff()), reused_nodes)
-            } else {
+        let (scene_diff, reused_nodes) = if let Some(scene) = scene.filter(|scene| scene.is_recorded()) {
+            if self.scene_history_key != Some(history_key) {
                 self.scene_tree.clear();
-                self.scene_history_key = None;
-                (None, 0)
-            };
+            }
+            let commit = self.scene_tree.commit(scene);
+            let reused_nodes = commit.reused_nodes();
+            (Some(commit.into_diff()), reused_nodes)
+        } else {
+            self.scene_tree.clear();
+            self.scene_history_key = None;
+            (None, 0)
+        };
 
         let mut damage = metadata.damage().clone();
         let mut scene_changes = 0;
@@ -1185,10 +1127,7 @@ impl<B: GpuBackend> Renderer<B> {
             );
             return;
         }
-        if matches!(
-            result,
-            TargetEnsureResult::Created | TargetEnsureResult::Recreated
-        ) {
+        if matches!(result, TargetEnsureResult::Created | TargetEnsureResult::Recreated) {
             let target_view = self
                 .scene_target
                 .view()
@@ -1202,9 +1141,7 @@ impl<B: GpuBackend> Renderer<B> {
         }
         if matches!(
             result,
-            TargetEnsureResult::Created
-                | TargetEnsureResult::Recreated
-                | TargetEnsureResult::ReusedInvalid
+            TargetEnsureResult::Created | TargetEnsureResult::Recreated | TargetEnsureResult::ReusedInvalid
         ) {
             damage.mark_full();
             self.compositor_stats.full_repaint = true;
@@ -1212,22 +1149,16 @@ impl<B: GpuBackend> Renderer<B> {
             self.compositor_stats.damaged_pixels = u64::from(width) * u64::from(height);
         }
 
-        if let (Some(target_view), Some(target_texture)) = (
-            self.scene_target.view().cloned(),
-            self.scene_target.texture().cloned(),
-        ) {
+        if let (Some(target_view), Some(target_texture)) =
+            (self.scene_target.view().cloned(), self.scene_target.texture().cloned())
+        {
             if damage.is_full() {
                 // Resizing invalidates the whole target. Clear it on the GPU
                 // instead of allocating and uploading a window-sized zero image.
                 self.clear_render_target(backend, &target_view, None, [0.0; 4]);
             } else if !damage.is_empty() {
                 let clear_texture = self.ensure_damage_clear_texture(backend, width, height);
-                self.clear_damage_regions(
-                    backend,
-                    &clear_texture,
-                    &target_texture,
-                    damage.regions(),
-                );
+                self.clear_damage_regions(backend, &clear_texture, &target_texture, damage.regions());
             }
             for region in damage.regions() {
                 if region.width == 0 || region.height == 0 {
@@ -1386,10 +1317,10 @@ impl<B: GpuBackend> Renderer<B> {
                 RetainedRenderOperationKind::LocalV2(item) => {
                     if let Some(index) = retained_indices.get(&item.element.get()) {
                         slices.push(retained_lists[*index].1.commands.as_slice());
-                        roles.push(self.ramped_fades.role_of(
-                            operation as *const crate::frame::RetainedRenderOperation
-                                as *const (),
-                        ));
+                        roles.push(
+                            self.ramped_fades
+                                .role_of(operation as *const crate::frame::RetainedRenderOperation as *const ()),
+                        );
                     }
                 }
                 RetainedRenderOperationKind::OpacityGroupBegin { .. }
@@ -1535,12 +1466,7 @@ impl<B: GpuBackend> Renderer<B> {
                     // by a host that may find nothing drawn in it, so it is cleared
                     // now.
                     if group.morph_source.is_some() {
-                        self.clear_render_target(
-                            backend,
-                            &group.render_view,
-                            group.resolve_target.as_ref(),
-                            [0.0; 4],
-                        );
+                        self.clear_render_target(backend, &group.render_view, group.resolve_target.as_ref(), [0.0; 4]);
                     } else {
                         group.clear_pending.set(true);
                     }
@@ -1586,28 +1512,20 @@ impl<B: GpuBackend> Renderer<B> {
                         region,
                     );
                     if ends_host(groups.len(), &morph_frames) {
-                        let frame = morph_frames
-                            .pop()
-                            .expect("a morph host is open when it ends");
-                        assert_eq!(
-                            frame.element, element,
-                            "morph group end matches its begin"
-                        );
-                        if let Some(composite_region) =
-                            opacity_group_region(region, &groups, frame.bounds)
-                        {
-                            let (parent_view, parent_resolve, parent_origin, parent_size) =
-                                groups.last().map_or_else(
-                                    || (view.clone(), resolve_target.cloned(), (0, 0), (width, height)),
-                                    |parent| {
-                                        (
-                                            parent.render_view.clone(),
-                                            parent.resolve_target.clone(),
-                                            (parent.bounds.x, parent.bounds.y),
-                                            (parent.bounds.width, parent.bounds.height),
-                                        )
-                                    },
-                                );
+                        let frame = morph_frames.pop().expect("a morph host is open when it ends");
+                        assert_eq!(frame.element, element, "morph group end matches its begin");
+                        if let Some(composite_region) = opacity_group_region(region, &groups, frame.bounds) {
+                            let (parent_view, parent_resolve, parent_origin, parent_size) = groups.last().map_or_else(
+                                || (view.clone(), resolve_target.cloned(), (0, 0), (width, height)),
+                                |parent| {
+                                    (
+                                        parent.render_view.clone(),
+                                        parent.resolve_target.clone(),
+                                        (parent.bounds.x, parent.bounds.y),
+                                        (parent.bounds.width, parent.bounds.height),
+                                    )
+                                },
+                            );
                             let local_region = DamageRect::new(
                                 composite_region.x - parent_origin.0,
                                 composite_region.y - parent_origin.1,
@@ -1632,18 +1550,11 @@ impl<B: GpuBackend> Renderer<B> {
                         self.release_morph_sources(&frame);
                         continue;
                     }
-                    if groups
-                        .last()
-                        .is_some_and(|top| top.mask == MaskRole::Coverage)
-                    {
+                    if groups.last().is_some_and(|top| top.mask == MaskRole::Coverage) {
                         // The coverage is complete: cut the content out with it.
                         let coverage = groups.pop().expect("a coverage group was just seen");
-                        if let Some(coverage_region) =
-                            opacity_group_region(region, &groups, coverage.bounds)
-                        {
-                            let content = groups
-                                .last()
-                                .expect("a coverage group sits above its content");
+                        if let Some(coverage_region) = opacity_group_region(region, &groups, coverage.bounds) {
+                            let content = groups.last().expect("a coverage group sits above its content");
                             let origin = (content.bounds.x, content.bounds.y);
                             let local_region = DamageRect::new(
                                 coverage_region.x - origin.0,
@@ -1653,8 +1564,7 @@ impl<B: GpuBackend> Renderer<B> {
                             );
                             let (content_view, content_resolve) =
                                 (content.render_view.clone(), content.resolve_target.clone());
-                            let (content_width, content_height) =
-                                (content.bounds.width, content.bounds.height);
+                            let (content_width, content_height) = (content.bounds.width, content.bounds.height);
                             self.materialize_clear(backend, content);
                             self.composite_opacity_group(
                                 backend,
@@ -1674,12 +1584,8 @@ impl<B: GpuBackend> Renderer<B> {
                     if groups.last().is_some_and(|top| top.mask == MaskRole::Content) {
                         // The content is complete: scale it by the alpha below.
                         let mut content = groups.pop().expect("a content group was just seen");
-                        if let Some(content_region) =
-                            opacity_group_region(region, &groups, content.bounds)
-                        {
-                            let alpha = groups
-                                .last()
-                                .expect("a content group sits above its alpha");
+                        if let Some(content_region) = opacity_group_region(region, &groups, content.bounds) {
+                            let alpha = groups.last().expect("a content group sits above its alpha");
                             let origin = (content.bounds.x, content.bounds.y);
                             let local_region = DamageRect::new(
                                 content_region.x - origin.0,
@@ -1712,14 +1618,8 @@ impl<B: GpuBackend> Renderer<B> {
                     let group = groups
                         .pop()
                         .expect("validated opacity groups have matching begin operations");
-                    assert_eq!(
-                        group.element, element,
-                        "opacity group end matches its begin"
-                    );
-                    if matches!(
-                        group.mask,
-                        MaskRole::AwaitingContent | MaskRole::AwaitingAlpha
-                    ) {
+                    assert_eq!(group.element, element, "opacity group end matches its begin");
+                    if matches!(group.mask, MaskRole::AwaitingContent | MaskRole::AwaitingAlpha) {
                         // Nothing was drawn inside it, so there is no coverage to
                         // show the content through.
                         continue;
@@ -1730,9 +1630,7 @@ impl<B: GpuBackend> Renderer<B> {
                         Self::keep_morph_source(&mut morph_frames, role, &group);
                         continue;
                     }
-                    let Some(composite_region) =
-                        opacity_group_region(region, &groups, group.bounds)
-                    else {
+                    let Some(composite_region) = opacity_group_region(region, &groups, group.bounds) else {
                         continue;
                     };
                     let (parent_view, parent_resolve, parent_origin, parent_width, parent_height) =
@@ -1772,10 +1670,7 @@ impl<B: GpuBackend> Renderer<B> {
                     self.opacity_group_targets[group.depth].target.mark_valid();
                 }
                 RetainedRenderOperationKind::LocalV2(ref item) => {
-                    if groups
-                        .last()
-                        .is_some_and(|top| top.mask == MaskRole::AwaitingAlpha)
-                    {
+                    if groups.last().is_some_and(|top| top.mask == MaskRole::AwaitingAlpha) {
                         // The group's first item is the node's own: its alpha.
                         // Draw it into the alpha target, then everything after
                         // it is content and goes into a target of its own.
@@ -1803,10 +1698,7 @@ impl<B: GpuBackend> Renderer<B> {
                             startup_timing,
                             region,
                         );
-                        groups
-                            .last_mut()
-                            .expect("a group awaited its alpha")
-                            .mask = MaskRole::HasContent;
+                        groups.last_mut().expect("a group awaited its alpha").mask = MaskRole::HasContent;
                         let mut content = self.ensure_opacity_group_target(
                             backend,
                             next_group_depth(groups.len(), &morph_frames),
@@ -1853,10 +1745,7 @@ impl<B: GpuBackend> Renderer<B> {
                         startup_timing,
                         region,
                     );
-                    groups
-                        .last_mut()
-                        .expect("a group was awaiting its content")
-                        .mask = MaskRole::HasCoverage;
+                    groups.last_mut().expect("a group was awaiting its content").mask = MaskRole::HasCoverage;
                     let mut coverage = self.ensure_opacity_group_target(
                         backend,
                         next_group_depth(groups.len(), &morph_frames),
@@ -1901,11 +1790,7 @@ impl<B: GpuBackend> Renderer<B> {
     /// is only a linear ramp, and what it fades is only text that cannot be an
     /// emoji (see [`ramped_fades`]). Every other fade is left to the offscreen
     /// path, which draws any of them.
-    fn plan_ramped_fades(
-        &mut self,
-        operations: &[&crate::frame::RetainedRenderOperation],
-        device_scale: f32,
-    ) {
+    fn plan_ramped_fades(&mut self, operations: &[&crate::frame::RetainedRenderOperation], device_scale: f32) {
         self.ramped_fades.clear();
         let supported = self
             .text_pipeline
@@ -1930,9 +1815,7 @@ impl<B: GpuBackend> Renderer<B> {
                 } => {
                     let isolated_above = open.iter().any(|isolating| *isolating);
                     if *fade && !*masked && morph.is_none() && !isolated_above {
-                        if let Some(end) =
-                            self.plan_ramped_fade(operations, index, *element, *opacity, device_scale)
-                        {
+                        if let Some(end) = self.plan_ramped_fade(operations, index, *element, *opacity, device_scale) {
                             // Nothing inside a ramped fade is a group, so the whole
                             // of it is planned: go on after it.
                             index = end + 1;
@@ -2064,14 +1947,13 @@ impl<B: GpuBackend> Renderer<B> {
             || (root_view.clone(), root_resolve_target.cloned()),
             |group| (group.render_view.clone(), group.resolve_target.clone()),
         );
-        let (target_width, target_height, target_offset) =
-            groups.last().map_or((width, height, (0, 0)), |group| {
-                (
-                    group.bounds.width,
-                    group.bounds.height,
-                    (group.bounds.x, group.bounds.y),
-                )
-            });
+        let (target_width, target_height, target_offset) = groups.last().map_or((width, height, (0, 0)), |group| {
+            (
+                group.bounds.width,
+                group.bounds.height,
+                (group.bounds.x, group.bounds.y),
+            )
+        });
         let local_scissor = DamageRect::new(
             scissor.x - target_offset.0,
             scissor.y - target_offset.1,
@@ -2081,9 +1963,7 @@ impl<B: GpuBackend> Renderer<B> {
         let operations = std::mem::take(chunk);
         // The chunk is drawn in a pass that always begins, so it is the pass that
         // clears a target that was left to be cleared by the first that draws.
-        let initial_load = groups
-            .last()
-            .map_or(LoadOp::Load, ActiveOpacityGroup::take_load_op);
+        let initial_load = groups.last().map_or(LoadOp::Load, ActiveOpacityGroup::take_load_op);
         // A seeded group is its own backdrop: what it drew so far is on top of the
         // frame it started from.
         self.group_backdrop = groups
@@ -2128,22 +2008,15 @@ impl<B: GpuBackend> Renderer<B> {
     ) -> ActiveOpacityGroup<B> {
         let width = bounds.width;
         let height = bounds.height;
-        assert!(
-            width != 0 && height != 0,
-            "opacity groups have nonempty bounds"
-        );
+        assert!(width != 0 && height != 0, "opacity groups have nonempty bounds");
         while self.opacity_group_targets.len() <= depth {
-            self.opacity_group_targets
-                .push(OpacityGroupTargetGeneric::default());
+            self.opacity_group_targets.push(OpacityGroupTargetGeneric::default());
         }
         let group_target = &mut self.opacity_group_targets[depth];
         let result = group_target
             .target
             .ensure(backend, self.format, key.with_size(width, height));
-        if matches!(
-            result,
-            TargetEnsureResult::Created | TargetEnsureResult::Recreated
-        ) {
+        if matches!(result, TargetEnsureResult::Created | TargetEnsureResult::Recreated) {
             group_target.multisample_target = None;
             let target_view = group_target
                 .target
@@ -2164,15 +2037,12 @@ impl<B: GpuBackend> Renderer<B> {
 
         let (render_view, resolve_target) = if self.antialiasing.uses_multisampling() {
             let sample_count = self.antialiasing.sample_count();
-            let recreate = group_target
-                .multisample_target
-                .as_ref()
-                .is_none_or(|target| {
-                    target.width != width
-                        || target.height != height
-                        || target.sample_count != sample_count
-                        || target.format != self.format
-                });
+            let recreate = group_target.multisample_target.as_ref().is_none_or(|target| {
+                target.width != width
+                    || target.height != height
+                    || target.sample_count != sample_count
+                    || target.format != self.format
+            });
             if recreate {
                 let texture = backend.create_texture(&crate::backend::TextureDescriptor {
                     label: Some("cupid opacity group multisample target".to_string()),
@@ -2183,8 +2053,7 @@ impl<B: GpuBackend> Renderer<B> {
                     format: self.format,
                     usage: vec![crate::backend::TextureUsage::RenderAttachment],
                 });
-                let view = backend
-                    .create_texture_view(&texture, "cupid opacity group multisample target view");
+                let view = backend.create_texture_view(&texture, "cupid opacity group multisample target view");
                 group_target.multisample_target = Some(MultisampleTargetGeneric {
                     _texture: texture,
                     view,
@@ -2231,12 +2100,7 @@ impl<B: GpuBackend> Renderer<B> {
     /// compositing into it.
     fn materialize_clear(&self, backend: &B, group: &ActiveOpacityGroup<B>) {
         if group.clear_pending.replace(false) {
-            self.clear_render_target(
-                backend,
-                &group.render_view,
-                group.resolve_target.as_ref(),
-                [0.0; 4],
-            );
+            self.clear_render_target(backend, &group.render_view, group.resolve_target.as_ref(), [0.0; 4]);
         }
     }
 
@@ -2277,13 +2141,7 @@ impl<B: GpuBackend> Renderer<B> {
                 let Some(frame) = frame_texture else {
                     return false;
                 };
-                (
-                    frame.clone(),
-                    group.bounds.x,
-                    group.bounds.y,
-                    frame_width,
-                    frame_height,
-                )
+                (frame.clone(), group.bounds.x, group.bounds.y, frame_width, frame_height)
             }
             Some(parent) => {
                 let Some(target) = self.opacity_group_targets[parent.depth].target.texture() else {
@@ -2348,14 +2206,8 @@ impl<B: GpuBackend> Renderer<B> {
             TargetValidity::Valid,
         );
         let result = self.group_seed_target.ensure(backend, self.format, key);
-        if matches!(
-            result,
-            TargetEnsureResult::Created | TargetEnsureResult::Recreated
-        ) {
-            let view = self
-                .group_seed_target
-                .view()
-                .expect("ensured seed target has a view");
+        if matches!(result, TargetEnsureResult::Created | TargetEnsureResult::Recreated) {
+            let view = self.group_seed_target.view().expect("ensured seed target has a view");
             self.group_seed_bind_group = Some(
                 self.image_pipeline
                     .as_ref()
@@ -2466,12 +2318,7 @@ impl<B: GpuBackend> Renderer<B> {
                     std::slice::from_ref(&image),
                 );
             } else {
-                image_pipeline.draw_external_batch(
-                    backend,
-                    &mut pass,
-                    &group.bind_group,
-                    std::slice::from_ref(&image),
-                );
+                image_pipeline.draw_external_batch(backend, &mut pass, &group.bind_group, std::slice::from_ref(&image));
             }
         }
         image_pipeline.end_frame(backend);
@@ -2678,10 +2525,7 @@ impl<B: GpuBackend> Renderer<B> {
                     &self.decoration_requests,
                 );
         }
-        dx12_stage_finish!(
-            text_started,
-            "text shaping, glyph rasterization, and upload"
-        );
+        dx12_stage_finish!(text_started, "text shaping, glyph rasterization, and upload");
 
         let svg_started = dx12_stage_start!(startup_timing);
         if let Some(svg_pipeline) = self.svg_pipeline.as_mut() {
@@ -2697,9 +2541,7 @@ impl<B: GpuBackend> Renderer<B> {
         for command in &self.resolved {
             match command {
                 ResolvedCommand::Rect { .. } => total_rects += 1,
-                ResolvedCommand::Image { .. } | ResolvedCommand::RetainedLayer { .. } => {
-                    total_images += 1
-                }
+                ResolvedCommand::Image { .. } | ResolvedCommand::RetainedLayer { .. } => total_images += 1,
                 _ => {}
             }
         }
@@ -2739,11 +2581,7 @@ impl<B: GpuBackend> Renderer<B> {
                 view,
                 resolve_target,
                 start..index,
-                if first_pass {
-                    initial_load
-                } else {
-                    LoadOp::Load
-                },
+                if first_pass { initial_load } else { LoadOp::Load },
                 scissor,
             );
             first_pass = false;
@@ -2784,11 +2622,7 @@ impl<B: GpuBackend> Renderer<B> {
                 view,
                 resolve_target,
                 start..self.resolved.len(),
-                if first_pass {
-                    initial_load
-                } else {
-                    LoadOp::Load
-                },
+                if first_pass { initial_load } else { LoadOp::Load },
                 scissor,
             );
         }
@@ -2889,10 +2723,7 @@ impl<B: GpuBackend> Renderer<B> {
                         rect_pipeline.push(*instance);
                     }
                 }
-                ResolvedCommand::Image {
-                    texture_id,
-                    instance,
-                } => {
+                ResolvedCommand::Image { texture_id, instance } => {
                     rect_pipeline.flush(pass);
                     if current_texture_id.is_some_and(|current| current != *texture_id) {
                         flush_image_batch(
@@ -2906,10 +2737,7 @@ impl<B: GpuBackend> Renderer<B> {
                     current_texture_id = Some(*texture_id);
                     image_batch.push(*instance);
                 }
-                ResolvedCommand::RetainedLayer {
-                    bind_group,
-                    instance,
-                } => {
+                ResolvedCommand::RetainedLayer { bind_group, instance } => {
                     rect_pipeline.flush(pass);
                     flush_image_batch(
                         backend,
@@ -2921,12 +2749,7 @@ impl<B: GpuBackend> Renderer<B> {
                     image_pipeline
                         .as_mut()
                         .expect("retained layers require the image pipeline")
-                        .draw_external_batch(
-                            backend,
-                            pass,
-                            bind_group,
-                            std::slice::from_ref(instance),
-                        );
+                        .draw_external_batch(backend, pass, bind_group, std::slice::from_ref(instance));
                 }
                 ResolvedCommand::Text(text_index) => {
                     rect_pipeline.flush(pass);
@@ -3038,10 +2861,7 @@ impl<B: GpuBackend> Renderer<B> {
         {
             let role = roles.get(slice_index).copied().unwrap_or(SliceRole::Normal);
             if let SliceRole::RampAlpha { opacity } = role
-                && let DrawCommand::Custom {
-                    pipeline_name,
-                    data,
-                } = command
+                && let DrawCommand::Custom { pipeline_name, data } = command
             {
                 // A fade's own item draws nothing: its gradient is the ramp the
                 // text after it is drawn through. It is what the material
@@ -3049,9 +2869,7 @@ impl<B: GpuBackend> Renderer<B> {
                 if pipeline_name == MATERIAL_PIPELINE_NAME {
                     ramp = data
                         .downcast_ref::<Vec<u8>>()
-                        .and_then(|bytes| {
-                            crate::pipeline::material::MaterialRequest::decode(bytes).ok()
-                        })
+                        .and_then(|bytes| crate::pipeline::material::MaterialRequest::decode(bytes).ok())
                         .map(|request| {
                             resolve_material_request(
                                 request,
@@ -3087,13 +2905,9 @@ impl<B: GpuBackend> Renderer<B> {
                     }
                     alpha_state.restore();
                 }
-                DrawCommand::PushClip {
-                    rect,
-                    border_radius,
-                } => {
+                DrawCommand::PushClip { rect, border_radius } => {
                     let (x1, y1) = current_transform.transform_point(rect.x, rect.y);
-                    let (x2, y2) = current_transform
-                        .transform_point(rect.x + rect.width, rect.y + rect.height);
+                    let (x2, y2) = current_transform.transform_point(rect.x + rect.width, rect.y + rect.height);
                     let (sx, _) = current_scales;
                     let next = Rect::new(x1.min(x2), y1.min(y2), (x2 - x1).abs(), (y2 - y1).abs());
                     let effective = self.clip_stack.last().map_or(next, |parent| {
@@ -3148,8 +2962,7 @@ impl<B: GpuBackend> Renderer<B> {
                 }
                 DrawCommand::ClearRect { rect } => {
                     let (x1, y1) = current_transform.transform_point(rect.x, rect.y);
-                    let (x2, y2) = current_transform
-                        .transform_point(rect.x + rect.width, rect.y + rect.height);
+                    let (x2, y2) = current_transform.transform_point(rect.x + rect.width, rect.y + rect.height);
                     self.resolved.push(ResolvedCommand::Rect {
                         instance: RectInstance {
                             position: [x1.min(x2), y1.min(y2)],
@@ -3190,12 +3003,10 @@ impl<B: GpuBackend> Renderer<B> {
                     let view = text_culling::TextView::new(frame_size, clip_rect);
                     #[cfg(test)]
                     let view = view.keeping_all(self.keeps_far_text);
-                    let bounds_width = bounds_width
-                        .unwrap_or(frame_size.0 as f32 - target_offset.0 as f32 - x);
+                    let bounds_width = bounds_width.unwrap_or(frame_size.0 as f32 - target_offset.0 as f32 - x);
                     let rest = frame_size.1 as f32 - target_offset.1 as f32 - y;
-                    let bounds_height = bounds_height.unwrap_or_else(|| {
-                        view.undeclared_height(y, text, *font_size, *overflow, rest)
-                    });
+                    let bounds_height =
+                        bounds_height.unwrap_or_else(|| view.undeclared_height(y, text, *font_size, *overflow, rest));
                     let bounds = [x, y, bounds_width, bounds_height];
                     if !view.is_near(bounds, *font_size, *shadow) {
                         continue;
@@ -3206,19 +3017,15 @@ impl<B: GpuBackend> Renderer<B> {
                         y,
                         text: text.clone(),
                         font_size: *font_size,
-                        color: Rgba8::from_unorm(apply_alpha(
-                            color.to_array(),
-                            alpha_state.current(),
-                        )),
+                        color: Rgba8::from_unorm(apply_alpha(color.to_array(), alpha_state.current())),
                         bounds_width,
                         bounds_height,
                         overflow: *overflow,
                         horizontal_align: *horizontal_align,
                         writing_mode: TextWritingMode::HorizontalTb,
                         line_height: None,
-                        shadow: shadow.map(|value| {
-                            transform_text_shadow(value, &current_transform, alpha_state.current())
-                        }),
+                        shadow: shadow
+                            .map(|value| transform_text_shadow(value, &current_transform, alpha_state.current())),
                         draw_glyphs: *draw_glyphs,
                         cell_width: *cell_width,
                         font_family: *font_family,
@@ -3247,8 +3054,7 @@ impl<B: GpuBackend> Renderer<B> {
                     let view = text_culling::TextView::new(frame_size, clip_rect);
                     #[cfg(test)]
                     let view = view.keeping_all(self.keeps_far_text);
-                    let bounds_width = bounds_width
-                        .unwrap_or(frame_size.0 as f32 - target_offset.0 as f32 - x);
+                    let bounds_width = bounds_width.unwrap_or(frame_size.0 as f32 - target_offset.0 as f32 - x);
                     let rest = frame_size.1 as f32 - target_offset.1 as f32 - y;
                     let bounds_height = bounds_height.unwrap_or(rest);
                     let largest = spans
@@ -3262,16 +3068,9 @@ impl<B: GpuBackend> Renderer<B> {
                     self.text_requests.push(TextDrawRequest {
                         x,
                         y,
-                        text: spans
-                            .iter()
-                            .map(|span| &*span.text)
-                            .collect::<String>()
-                            .into(),
+                        text: spans.iter().map(|span| &*span.text).collect::<String>().into(),
                         font_size: *font_size,
-                        color: Rgba8::from_unorm(apply_alpha(
-                            color.to_array(),
-                            alpha_state.current(),
-                        )),
+                        color: Rgba8::from_unorm(apply_alpha(color.to_array(), alpha_state.current())),
                         bounds_width,
                         bounds_height,
                         overflow: *overflow,
@@ -3294,10 +3093,7 @@ impl<B: GpuBackend> Renderer<B> {
                                 text: span.text.clone(),
                                 font_size: span.font_size,
                                 color: span.color.map(|color| {
-                                    Rgba8::from_unorm(apply_alpha(
-                                        color.to_array(),
-                                        alpha_state.current(),
-                                    ))
+                                    Rgba8::from_unorm(apply_alpha(color.to_array(), alpha_state.current()))
                                 }),
                                 font_weight: span.font_weight,
                                 italic: span.italic,
@@ -3316,8 +3112,7 @@ impl<B: GpuBackend> Renderer<B> {
                 } => {
                     let (sx, sy) = current_scales;
                     let (x1, y1) = current_transform.transform_point(rect.x, rect.y);
-                    let (x2, y2) = current_transform
-                        .transform_point(rect.x + rect.width, rect.y + rect.height);
+                    let (x2, y2) = current_transform.transform_point(rect.x + rect.width, rect.y + rect.height);
                     let index = self.decoration_requests.len();
                     self.decoration_requests.push(TextDecorationDraw {
                         x: x1.min(x2),
@@ -3327,10 +3122,7 @@ impl<B: GpuBackend> Renderer<B> {
                         thickness: (*thickness * sy).max(1.0),
                         period: (*period * sx).max(1.0),
                         style: *style,
-                        color: Rgba8::from_unorm(apply_alpha(
-                            color.to_array(),
-                            alpha_state.current(),
-                        )),
+                        color: Rgba8::from_unorm(apply_alpha(color.to_array(), alpha_state.current())),
                         clip_rect: clip_to_array(self.clip_stack.last()),
                         clip_border_radius: clip_border_radius(self.clip_stack.last()),
                     });
@@ -3365,8 +3157,7 @@ impl<B: GpuBackend> Renderer<B> {
                 DrawCommand::SetTextLanguage { language } => current_language = *language,
                 DrawCommand::DrawImage { rect, texture_id } => {
                     let (x1, y1) = current_transform.transform_point(rect.x, rect.y);
-                    let (x2, y2) = current_transform
-                        .transform_point(rect.x + rect.width, rect.y + rect.height);
+                    let (x2, y2) = current_transform.transform_point(rect.x + rect.width, rect.y + rect.height);
                     self.resolved.push(ResolvedCommand::Image {
                         texture_id: *texture_id,
                         instance: ImageInstance {
@@ -3394,8 +3185,7 @@ impl<B: GpuBackend> Renderer<B> {
                             resource.rgba(),
                         );
                     let (x1, y1) = current_transform.transform_point(rect.x, rect.y);
-                    let (x2, y2) = current_transform
-                        .transform_point(rect.x + rect.width, rect.y + rect.height);
+                    let (x2, y2) = current_transform.transform_point(rect.x + rect.width, rect.y + rect.height);
                     self.resolved.push(ResolvedCommand::Image {
                         texture_id: resource.texture_id(),
                         instance: ImageInstance {
@@ -3418,8 +3208,7 @@ impl<B: GpuBackend> Renderer<B> {
                     {
                         let bind_group = image_pipeline.create_external_bind_group(backend, &view);
                         let (x1, y1) = current_transform.transform_point(rect.x, rect.y);
-                        let (x2, y2) = current_transform
-                            .transform_point(rect.x + rect.width, rect.y + rect.height);
+                        let (x2, y2) = current_transform.transform_point(rect.x + rect.width, rect.y + rect.height);
                         self.resolved.push(ResolvedCommand::RetainedLayer {
                             bind_group,
                             instance: ImageInstance {
@@ -3440,8 +3229,7 @@ impl<B: GpuBackend> Renderer<B> {
                     if let Some(layer) = self.retained_layers.get(layer_id) {
                         if let Some(bind_group) = layer.bind_group.clone() {
                             let (x1, y1) = current_transform.transform_point(rect.x, rect.y);
-                            let (x2, y2) = current_transform
-                                .transform_point(rect.x + rect.width, rect.y + rect.height);
+                            let (x2, y2) = current_transform.transform_point(rect.x + rect.width, rect.y + rect.height);
                             self.resolved.push(ResolvedCommand::RetainedLayer {
                                 bind_group,
                                 instance: ImageInstance {
@@ -3491,16 +3279,11 @@ impl<B: GpuBackend> Renderer<B> {
                     side_params,
                 } => {
                     let (sx, sy) = current_scales;
-                    let expand_x =
-                        shadow_params[2] + shadow_params[3].abs() + shadow_params[0].abs();
-                    let expand_y =
-                        shadow_params[2] + shadow_params[3].abs() + shadow_params[1].abs();
-                    let (x1, y1) =
-                        current_transform.transform_point(rect.x - expand_x, rect.y - expand_y);
-                    let (x2, y2) = current_transform.transform_point(
-                        rect.x + rect.width + expand_x,
-                        rect.y + rect.height + expand_y,
-                    );
+                    let expand_x = shadow_params[2] + shadow_params[3].abs() + shadow_params[0].abs();
+                    let expand_y = shadow_params[2] + shadow_params[3].abs() + shadow_params[1].abs();
+                    let (x1, y1) = current_transform.transform_point(rect.x - expand_x, rect.y - expand_y);
+                    let (x2, y2) = current_transform
+                        .transform_point(rect.x + rect.width + expand_x, rect.y + rect.height + expand_y);
                     let mut radii = *border_radius;
                     for radius in &mut radii {
                         *radius *= sx;
@@ -3534,20 +3317,14 @@ impl<B: GpuBackend> Renderer<B> {
                         clear: false,
                     });
                 }
-                DrawCommand::Custom {
-                    pipeline_name,
-                    data,
-                } => {
+                DrawCommand::Custom { pipeline_name, data } => {
                     if pipeline_name == MATERIAL_PIPELINE_NAME
                         && self.material_pipeline_enabled
                         && !self.material_pipeline_initialized
                     {
                         let material_pipeline_started = dx12_stage_start!(startup_timing);
                         self.install_material_pipeline(backend);
-                        dx12_stage_finish!(
-                            material_pipeline_started,
-                            "lazy material pipeline initialization"
-                        );
+                        dx12_stage_finish!(material_pipeline_started, "lazy material pipeline initialization");
                     }
                     let Some(pipeline_index) = self
                         .custom_pipelines
@@ -3559,9 +3336,7 @@ impl<B: GpuBackend> Renderer<B> {
                     let command_index = if pipeline_name == MATERIAL_PIPELINE_NAME {
                         let request = data
                             .downcast_ref::<Vec<u8>>()
-                            .and_then(|bytes| {
-                                crate::pipeline::material::MaterialRequest::decode(bytes).ok()
-                            })
+                            .and_then(|bytes| crate::pipeline::material::MaterialRequest::decode(bytes).ok())
                             .map(|request| {
                                 resolve_material_request(
                                     request,
@@ -3572,9 +3347,7 @@ impl<B: GpuBackend> Renderer<B> {
                                 )
                             });
                         if let Some(request) = request {
-                            self.custom_pipelines[pipeline_index]
-                                .pipeline
-                                .prepare_command(&request)
+                            self.custom_pipelines[pipeline_index].pipeline.prepare_command(&request)
                         } else {
                             self.custom_pipelines[pipeline_index]
                                 .pipeline
@@ -3584,8 +3357,8 @@ impl<B: GpuBackend> Renderer<B> {
                         let cols = &current_transform.cols;
                         let context = CommandContext {
                             transform: [
-                                cols[0][0], cols[0][1], cols[0][2], cols[1][0], cols[1][1],
-                                cols[1][2], cols[2][0], cols[2][1], cols[2][2],
+                                cols[0][0], cols[0][1], cols[0][2], cols[1][0], cols[1][1], cols[1][2], cols[2][0],
+                                cols[2][1], cols[2][2],
                             ],
                             scale: current_scales,
                             clip: self.clip_stack.last().map(|clip| {
@@ -3608,10 +3381,7 @@ impl<B: GpuBackend> Renderer<B> {
             }
         }
         for instance in self.deferred_outlines.iter().copied() {
-            self.resolved.push(ResolvedCommand::Rect {
-                instance,
-                clear: false,
-            });
+            self.resolved.push(ResolvedCommand::Rect { instance, clear: false });
         }
     }
 
@@ -3649,10 +3419,7 @@ impl<B: GpuBackend> Renderer<B> {
             .compositor_stats
             .rasterized_surfaces
             .saturating_add(rasterized_surfaces);
-        self.compositor_stats.reused_surfaces = self
-            .compositor_stats
-            .reused_surfaces
-            .saturating_add(reused_surfaces);
+        self.compositor_stats.reused_surfaces = self.compositor_stats.reused_surfaces.saturating_add(reused_surfaces);
         self.compositor_stats.composed_surfaces = self
             .compositor_stats
             .composed_surfaces
@@ -3667,9 +3434,7 @@ impl<B: GpuBackend> Renderer<B> {
         content: &Arc<RetainedLayerContent>,
         is_srgb: bool,
     ) -> RetainedLayerPreparation {
-        let Some((width, height)) =
-            retained_layer_dimensions(rect, backend.limits().max_texture_dimension_2d)
-        else {
+        let Some((width, height)) = retained_layer_dimensions(rect, backend.limits().max_texture_dimension_2d) else {
             return RetainedLayerPreparation::Skipped;
         };
         let entry = self
@@ -3697,13 +3462,9 @@ impl<B: GpuBackend> Renderer<B> {
             entry.target.invalidate();
         }
         entry.last_used_frame = self.frame_index;
-        let key =
-            PersistentTargetKey::new(width, height, 1.0, layer_id, 0, 0, TargetValidity::Valid);
+        let key = PersistentTargetKey::new(width, height, 1.0, layer_id, 0, 0, TargetValidity::Valid);
         let result = entry.target.ensure(backend, self.format, key);
-        if matches!(
-            result,
-            TargetEnsureResult::Created | TargetEnsureResult::Recreated
-        ) {
+        if matches!(result, TargetEnsureResult::Created | TargetEnsureResult::Recreated) {
             if let Some(target_view) = entry.target.view() {
                 entry.bind_group = Some(
                     self.image_pipeline
@@ -3720,15 +3481,7 @@ impl<B: GpuBackend> Renderer<B> {
             return RetainedLayerPreparation::Skipped;
         };
         let layer_draw_list = content.to_draw_list();
-        self.render_with_source_texture(
-            backend,
-            &target_view,
-            None,
-            width,
-            height,
-            is_srgb,
-            &layer_draw_list,
-        );
+        self.render_with_source_texture(backend, &target_view, None, width, height, is_srgb, &layer_draw_list);
         if let Some(entry) = self.retained_layers.get_mut(&layer_id) {
             entry.target.mark_valid();
             if entry.bind_group.is_none() {
@@ -3747,14 +3500,9 @@ impl<B: GpuBackend> Renderer<B> {
 
     fn reclaim_retained_layers(&mut self) {
         let frame_index = self.frame_index;
-        self.v2_command_cache.retain(|_, cached| {
-            frame_index.saturating_sub(cached.last_used_frame) < RETAINED_LAYER_IDLE_FRAMES
-        });
-        let mut total_bytes = self
-            .retained_layers
-            .values()
-            .map(|layer| layer.bytes)
-            .sum::<u64>();
+        self.v2_command_cache
+            .retain(|_, cached| frame_index.saturating_sub(cached.last_used_frame) < RETAINED_LAYER_IDLE_FRAMES);
+        let mut total_bytes = self.retained_layers.values().map(|layer| layer.bytes).sum::<u64>();
         let mut candidates = self
             .retained_layers
             .iter()
@@ -3763,8 +3511,7 @@ impl<B: GpuBackend> Renderer<B> {
         candidates.sort_unstable_by_key(|(_, last_used, _)| *last_used);
         for (id, last_used, bytes) in candidates {
             let idle = self.frame_index.saturating_sub(last_used);
-            if idle < RETAINED_LAYER_IDLE_FRAMES && total_bytes <= RETAINED_LAYER_CACHE_BUDGET_BYTES
-            {
+            if idle < RETAINED_LAYER_IDLE_FRAMES && total_bytes <= RETAINED_LAYER_CACHE_BUDGET_BYTES {
                 break;
             }
             if self.retained_layers.remove(&id).is_some() {
@@ -3799,13 +3546,10 @@ fn opacity_group_region<B: GpuBackend>(
         })
 }
 
-fn opacity_group_scissor<B: GpuBackend>(
-    region: DamageRect,
-    groups: &[ActiveOpacityGroup<B>],
-) -> Option<DamageRect> {
-    groups.iter().try_fold(region, |region, group| {
-        intersect_damage_rects(region, group.bounds)
-    })
+fn opacity_group_scissor<B: GpuBackend>(region: DamageRect, groups: &[ActiveOpacityGroup<B>]) -> Option<DamageRect> {
+    groups
+        .iter()
+        .try_fold(region, |region, group| intersect_damage_rects(region, group.bounds))
 }
 
 fn intersect_damage_rects(left: DamageRect, right: DamageRect) -> Option<DamageRect> {
@@ -3858,11 +3602,10 @@ fn draw_list_uses_custom_pipeline(draw_list: &DrawList) -> bool {
 fn render_plan_uses_custom_pipeline(plan: &RetainedRenderPlan, width: u32, height: u32) -> bool {
     plan.operations_for_region(crate::damage_region::DamageRect::new(0, 0, width, height))
         .any(|operation| match &operation.kind {
-            crate::frame::RetainedRenderOperationKind::LocalV2(item) => {
-                item.commands.iter().any(|command| {
-                    matches!(command, crate::draw_cmd::DrawCommand::DrawCustom { .. })
-                })
-            }
+            crate::frame::RetainedRenderOperationKind::LocalV2(item) => item
+                .commands
+                .iter()
+                .any(|command| matches!(command, crate::draw_cmd::DrawCommand::DrawCustom { .. })),
             crate::frame::RetainedRenderOperationKind::OpacityGroupBegin { .. }
             | crate::frame::RetainedRenderOperationKind::OpacityGroupEnd { .. } => false,
         })
@@ -3885,8 +3628,7 @@ mod tests {
     use crate::utilities::Mat3;
 
     use super::{
-        MATERIAL_PIPELINE_NAME, render_plan_uses_custom_pipeline, render_plan_uses_material,
-        target_relative_transform,
+        MATERIAL_PIPELINE_NAME, render_plan_uses_custom_pipeline, render_plan_uses_material, target_relative_transform,
     };
 
     #[test]
@@ -3902,8 +3644,7 @@ mod tests {
     fn retained_material_commands_are_detected_before_target_selection() {
         let tree = RenderTree::new();
         let root = tree.add_root(Rect::new(0.0, 0.0, 64.0, 64.0)).unwrap();
-        tree.set_paint_source(root, RenderPaintSource::LocalV2)
-            .unwrap();
+        tree.set_paint_source(root, RenderPaintSource::LocalV2).unwrap();
         tree.context(root)
             .unwrap()
             .begin_recording()

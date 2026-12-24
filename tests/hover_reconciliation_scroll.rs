@@ -5,8 +5,12 @@ use aimer::events::element::ElementEvent;
 use aimer::input::mouse_region::MouseRegion;
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent};
-use aimer::{AnyElement, AnyWidget, BuildContext, Color, Column, Container, Dimension, Drawable, Element, EventElement, EventResult, EventTreeRole, LayoutElement, Rebuildable, ScrollAxis, ScrollController, Scrollable, SizedBox, State, StateView, StatefulWidget, Vec2d, VisitorElement, Widget};
 use aimer::quiver::{AimerApp, HeadlessOptions};
+use aimer::{
+    AnyElement, AnyWidget, BuildContext, Color, Column, Container, Dimension, Drawable, Element, EventElement,
+    EventResult, EventTreeRole, LayoutElement, Rebuildable, ScrollAxis, ScrollController, Scrollable, SizedBox, State,
+    StateView, StatefulWidget, Vec2d, VisitorElement, Widget,
+};
 
 struct PointerMoveProbe {
     moves: Rc<Cell<usize>>,
@@ -62,9 +66,7 @@ fn scrolling_reconciles_stationary_mouse_hover_through_the_child_dispatcher() {
                     SizedBox::new()
                         .width(200)
                         .height(40)
-                        .child(PointerMoveProbe {
-                            moves: moves.clone(),
-                        }),
+                        .child(PointerMoveProbe { moves: moves.clone() }),
                 )
                 .boxed()
         })
@@ -77,10 +79,7 @@ fn scrolling_reconciles_stationary_mouse_hover_through_the_child_dispatcher() {
     );
     let mut app = AimerApp::start_headless(page);
     app.render_frame();
-    assert!(
-        controller.max_extent().y > 0.0,
-        "the page must be scrollable"
-    );
+    assert!(controller.max_extent().y > 0.0, "the page must be scrollable");
 
     app.send_window_event(WindowEvent::CursorMoved {
         device_id: DeviceId::dummy(),
@@ -94,11 +93,7 @@ fn scrolling_reconciles_stationary_mouse_hover_through_the_child_dispatcher() {
     controller.jump_to(Vec2d { x: 0.0, y: 24.0 });
     app.render_frame();
 
-    assert_ne!(
-        controller.offset().y,
-        0.0,
-        "the wheel must move the content"
-    );
+    assert_ne!(controller.offset().y, 0.0, "the wheel must move the content");
     assert!(
         moves.get() > moves_before_scroll,
         "scroll movement should reconcile the child pointer hit path"
@@ -173,11 +168,9 @@ fn wheel_scrolling_stateful_hover_rows_exits_previous_rows() {
         .axis(ScrollAxis::Vertical)
         .controller(controller.clone())
         .vertical_scroll_bar(None)
-        .child(Column::new().list(rows).builder(move |&index| {
-            StatefulHoverRow {
-                index,
-                hovered_rows: Rc::clone(&hovered_in),
-            }
+        .child(Column::new().list(rows).builder(move |&index| StatefulHoverRow {
+            index,
+            hovered_rows: Rc::clone(&hovered_in),
         }));
 
     let mut app = AimerApp::start_headless_with(

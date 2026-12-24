@@ -160,7 +160,11 @@ impl Marker {
         }
         let rested = now.duration_since(self.active_at);
         // Once, for when idling is due to begin; then at the idle pace.
-        Some(if rested >= IDLE_AFTER { IDLE_FRAME } else { IDLE_AFTER - rested })
+        Some(if rested >= IDLE_AFTER {
+            IDLE_FRAME
+        } else {
+            IDLE_AFTER - rested
+        })
     }
 }
 
@@ -198,7 +202,8 @@ impl Presence {
 
     /// Whether it is still on its way to where it aims.
     fn settling(&self, now: AnimInstant) -> bool {
-        self.changed_at.is_some_and(|since| now.duration_since(since) < PRESENCE_FADE)
+        self.changed_at
+            .is_some_and(|since| now.duration_since(since) < PRESENCE_FADE)
     }
 }
 
@@ -212,7 +217,12 @@ pub(crate) struct Retained {
 
 impl Retained {
     /// The node, created or recreated when a tree synchronization removed it.
-    pub(crate) fn node(&mut self, tree: &RenderTree, bounds: Rect, window: Rect) -> Result<RenderNodeId, RenderTreeError> {
+    pub(crate) fn node(
+        &mut self,
+        tree: &RenderTree,
+        bounds: Rect,
+        window: Rect,
+    ) -> Result<RenderNodeId, RenderTreeError> {
         let exists = self.node.is_some_and(|node| tree.element_bounds(node).is_ok());
         let node = match self.node.filter(|_| exists) {
             Some(node) => node,
@@ -371,7 +381,11 @@ impl AttachOverlay {
             self.pointer_presence.set(!self.markers.is_empty(), now);
             return;
         }
-        let index = match self.markers.iter().position(|m| m.touch == pointer.touch && m.id == pointer.id) {
+        let index = match self
+            .markers
+            .iter()
+            .position(|m| m.touch == pointer.touch && m.id == pointer.id)
+        {
             Some(index) => index,
             None => {
                 self.markers.push(Marker {
@@ -445,13 +459,19 @@ impl AttachOverlay {
             return Ok(());
         }
         // A finger that has lifted and faded is forgotten.
-        self.markers.retain(|m| !(m.touch && !m.down && m.released_at.is_some() && m.fade(now).is_none()));
+        self.markers
+            .retain(|m| !(m.touch && !m.down && m.released_at.is_some() && m.fade(now).is_none()));
 
         let geometry = (
             width,
             height,
             scale.to_bits(),
-            [insets.left.to_bits(), insets.top.to_bits(), insets.right.to_bits(), insets.bottom.to_bits()],
+            [
+                insets.left.to_bits(),
+                insets.top.to_bits(),
+                insets.right.to_bits(),
+                insets.bottom.to_bits(),
+            ],
         );
         if self.geometry != Some(geometry) {
             self.geometry = Some(geometry);
@@ -475,7 +495,8 @@ impl AttachOverlay {
             let wanted = self.wants(badge);
             self.badge_presence[badge as usize].set(wanted, now);
         }
-        self.pointer_presence.set(!self.markers.is_empty() && !self.detaching, now);
+        self.pointer_presence
+            .set(!self.markers.is_empty() && !self.detaching, now);
         // Pointers whose driver has gone are forgotten once they have faded out.
         if self.detaching && !self.markers.is_empty() && self.pointer_presence.alpha(now) <= 0.0 {
             self.markers.clear();
@@ -484,13 +505,23 @@ impl AttachOverlay {
         self.prepare_pointers(tree, window, now)
     }
 
-    fn prepare_badge(&mut self, tree: &RenderTree, window: Rect, insets: SafeAreaInsets, now: AnimInstant) -> Result<(), RenderTreeError> {
+    fn prepare_badge(
+        &mut self,
+        tree: &RenderTree,
+        window: Rect,
+        insets: SafeAreaInsets,
+        now: AnimInstant,
+    ) -> Result<(), RenderTreeError> {
         let alphas = Badge::ALL.map(|badge| self.badge_presence[badge as usize].alpha(now));
         let wanted = Badge::ALL.map(|badge| self.wants(badge));
         let shown = |badge: Badge| wanted[badge as usize] || alphas[badge as usize] > 0.0;
         // Those on show close up toward the corner, the newest first, sliding
         // over as far as each one nearer the corner has come or gone.
-        let order = if self.inspector_newer { [Badge::Inspector, Badge::Agent] } else { Badge::ALL };
+        let order = if self.inspector_newer {
+            [Badge::Inspector, Badge::Agent]
+        } else {
+            Badge::ALL
+        };
         let mut places = [badge_rect(window.width, insets, 0); 2];
         let mut room = 0.0;
         for badge in order {
@@ -513,7 +544,11 @@ impl AttachOverlay {
         let mut commands = Vec::with_capacity(Badge::ALL.len() * 2);
         // The older badge is painted last: it passes over one still faint.
         for badge in order.into_iter().filter(|&badge| shown(badge)) {
-            let dim = if badge == Badge::Inspector && self.normal_mode { DIMMED } else { 1.0 };
+            let dim = if badge == Badge::Inspector && self.normal_mode {
+                DIMMED
+            } else {
+                1.0
+            };
             badge.record(&mut commands, places[badge as usize], alphas[badge as usize] * dim);
         }
         // Commands are local to their node's origin, and these are in window
@@ -543,7 +578,10 @@ impl AttachOverlay {
             return self.pointers.release(tree);
         };
         let alpha = self.pointer_presence.alpha(now);
-        let animating = self.markers.iter().any(|m| m.animating(now) || m.idle_phase(now).is_some())
+        let animating = self
+            .markers
+            .iter()
+            .any(|m| m.animating(now) || m.idle_phase(now).is_some())
             || self.pointers_alpha != Some(alpha.to_bits());
         let missing = !self.pointers.node.is_some_and(|node| tree.element_bounds(node).is_ok());
         if !self.pointers_dirty && !animating && !missing {
@@ -553,7 +591,10 @@ impl AttachOverlay {
         // Commands are local to the node, so everything is drawn relative to its
         // top-left corner; a marker that moves with the node records the same
         // commands, and only the node's bounds say it moved.
-        let origin = Vec2d { x: bounds.x, y: bounds.y };
+        let origin = Vec2d {
+            x: bounds.x,
+            y: bounds.y,
+        };
         let mut commands = Vec::with_capacity(self.markers.len() * 4);
         for marker in &self.markers {
             marker.record(&mut commands, now, origin, alpha, self.look);
@@ -592,14 +633,27 @@ impl Marker {
     fn record(&self, commands: &mut Vec<DrawCommand>, now: AnimInstant, origin: Vec2d, fade: f32, look: Look) {
         let (r, g, b) = ACCENT;
         let accent = |alpha: f32| Color::rgba8(r, g, b, (alpha.clamp(0.0, 1.0) * fade.clamp(0.0, 1.0) * 255.0) as u8);
-        let at = Vec2d { x: self.pos.x - origin.x, y: self.pos.y - origin.y };
+        let at = Vec2d {
+            x: self.pos.x - origin.x,
+            y: self.pos.y - origin.y,
+        };
         if let Some(t) = self.ripple(now) {
             let radius = RIPPLE_FROM + (RIPPLE_TO - RIPPLE_FROM) * t;
-            commands.push(disc(at, radius, Color::transparent(), Some((2.0, accent(0.7 * (1.0 - t))))));
+            commands.push(disc(
+                at,
+                radius,
+                Color::transparent(),
+                Some((2.0, accent(0.7 * (1.0 - t)))),
+            ));
         }
         if self.touch {
             let alpha = if self.down { 1.0 } else { self.fade(now).unwrap_or(0.0) };
-            commands.push(disc(at, FINGER_RADIUS, accent(0.3 * alpha), Some((2.0, accent(0.9 * alpha)))));
+            commands.push(disc(
+                at,
+                FINGER_RADIUS,
+                accent(0.3 * alpha),
+                Some((2.0, accent(0.9 * alpha))),
+            ));
             return;
         }
         if self.down {
@@ -609,11 +663,18 @@ impl Marker {
         // hotspot so that stays on the position. It starts and ends upright, so the
         // loop has no seam.
         let glyph = look.glyph();
-        let sway = self.idle_phase(now).map(|phase| SWAY_DEGREES.to_radians() * (2.0 * std::f32::consts::PI * phase).sin());
+        let sway = self
+            .idle_phase(now)
+            .map(|phase| SWAY_DEGREES.to_radians() * (2.0 * std::f32::consts::PI * phase).sin());
         let (hot_x, hot_y) = glyph.hotspot;
         commands.push(DrawCommand::Svg {
             scene: glyph.scene.clone(),
-            destination: Rect::new(at.x - hot_x * ICON_SCALE, at.y - hot_y * ICON_SCALE, ICON_SIZE, ICON_SIZE),
+            destination: Rect::new(
+                at.x - hot_x * ICON_SCALE,
+                at.y - hot_y * ICON_SCALE,
+                ICON_SIZE,
+                ICON_SIZE,
+            ),
             // Fully visible and upright, the common case, shares one list.
             overrides: glyph.overrides(sway, fade),
         });
@@ -624,7 +685,10 @@ impl Marker {
 /// it is in the window.
 fn footprint(pos: Vec2d, window: Rect) -> Option<Rect> {
     let (left, top) = ((pos.x - FOOTPRINT).max(0.0), (pos.y - FOOTPRINT).max(0.0));
-    let (right, bottom) = ((pos.x + FOOTPRINT).min(window.width), (pos.y + FOOTPRINT).min(window.height));
+    let (right, bottom) = (
+        (pos.x + FOOTPRINT).min(window.width),
+        (pos.y + FOOTPRINT).min(window.height),
+    );
     (right > left && bottom > top).then(|| Rect::new(left, top, right - left, bottom - top))
 }
 

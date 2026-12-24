@@ -1,16 +1,16 @@
-use aimer_widget::CreatedAt;
-use aimer_widget::{ContentHash, ContentHasher};
-use std::hash::{Hash, Hasher};
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_canvas::Mat3;
 use aimer_events::element::ElementEvent;
 use aimer_events::window::request_animation_frame;
+use aimer_widget::CreatedAt;
 use aimer_widget::base::*;
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventResult, LayoutElement, Rebuildable,
-    VisitorElement, Widget, request_isolated_animation_frame,
+    AnyElement, Drawable, Element, EventElement, EventResult, LayoutElement, Rebuildable, VisitorElement, Widget,
+    request_isolated_animation_frame,
 };
+use aimer_widget::{ContentHash, ContentHasher};
+use std::hash::{Hash, Hasher};
 
 use super::container_transform::ElementBounds;
 use crate::control::controller::AnimationController;
@@ -84,11 +84,7 @@ impl PaintPresentation {
         if !self.is_finite() {
             return false;
         }
-        if !ctx.set_local_v2_child_presentation_at(
-            child_index,
-            self.transform,
-            self.opacity.clamp(0.0, 1.0),
-        ) {
+        if !ctx.set_local_v2_child_presentation_at(child_index, self.transform, self.opacity.clamp(0.0, 1.0)) {
             return false;
         }
         // The clip is local to the child, so the renderer scales its radius by
@@ -281,7 +277,12 @@ unsafe impl Sync for AnimatedPaintElement {}
 impl AnimatedPaintElement {
     /// The presentation for one sampled controller value. `size` is the
     /// child's logical size and `origin` the wrapper's window position.
-    fn presentation(&self, progress: f32, size: ResolvedSize, origin: impl FnOnce() -> (f32, f32)) -> PaintPresentation {
+    fn presentation(
+        &self,
+        progress: f32,
+        size: ResolvedSize,
+        origin: impl FnOnce() -> (f32, f32),
+    ) -> PaintPresentation {
         match &self.effect {
             PaintEffect::Geometry(effect) => effect(progress, size, origin()),
             PaintEffect::Noop => PaintPresentation::IDENTITY_OPAQUE,
@@ -348,7 +349,6 @@ impl VisitorElement for AnimatedPaintElement {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         if !self.inert {
@@ -428,8 +428,7 @@ mod tests {
     use aimer_attribute::BoxConstraint;
     use aimer_widget::base::{BuildContext, ResolvedSize, Vec2d, WindowHandle};
     use aimer_widget::{
-        AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement,
-        Widget,
+        AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget,
     };
 
     use super::super::test_frame_requester;
@@ -482,11 +481,9 @@ mod tests {
 
         let tree = RenderTree::new();
         let root = tree.add_root(Rect::new(0.0, 0.0, 101.0, 101.0)).unwrap();
-        tree.add_child(root, Rect::new(0.0, 0.0, 10.0, 10.0))
-            .unwrap();
+        tree.add_child(root, Rect::new(0.0, 0.0, 10.0, 10.0)).unwrap();
         let retained = tree.context(root).unwrap();
-        context
-            .with_local_v2_paint_context(retained, |context| element.sync_paint_state(context))
+        context.with_local_v2_paint_context(retained, |context| element.sync_paint_state(context))
     }
 
     struct StableLeaf;
@@ -545,14 +542,9 @@ mod tests {
     fn retained_child_is_built_once() {
         let builds = Rc::new(Cell::new(0));
         let context = context();
-        let element = AnimatedPaint::new(
-            controller(),
-            CountingWidget {
-                builds: builds.clone(),
-            },
-        )
-        .opacity()
-        .to_element(&context);
+        let element = AnimatedPaint::new(controller(), CountingWidget { builds: builds.clone() })
+            .opacity()
+            .to_element(&context);
 
         assert_eq!(builds.get(), 1);
         assert!(sync_state(element.as_ref(), &context));
@@ -643,17 +635,13 @@ mod tests {
 
             let tree = RenderTree::new();
             let root = tree.add_root(bounds).unwrap();
-            let child = tree
-                .add_child(root, Rect::new(0.0, 0.0, 10.0, 10.0))
-                .unwrap();
+            let child = tree.add_child(root, Rect::new(0.0, 0.0, 10.0, 10.0)).unwrap();
             Self { tree, root, child }
         }
 
         fn sync(&self, element: &dyn Element, context: &BuildContext<'_>) -> bool {
             let retained = self.tree.context(self.root).unwrap();
-            context.with_local_v2_paint_context(retained, |context| {
-                element.sync_paint_state(context)
-            })
+            context.with_local_v2_paint_context(retained, |context| element.sync_paint_state(context))
         }
 
         fn drawn_child(&self) -> aimer_cupid::draw_cmd::RenderItem {
@@ -672,8 +660,7 @@ mod tests {
 
     fn rounded(radius: Rc<Cell<f32>>) -> impl Fn(f32) -> PaintPresentation {
         move |_| PaintPresentation {
-            transform: aimer_canvas::Mat3::translate(20.0, 30.0)
-                .mul(&aimer_canvas::Mat3::scale(0.5, 0.5)),
+            transform: aimer_canvas::Mat3::translate(20.0, 30.0).mul(&aimer_canvas::Mat3::scale(0.5, 0.5)),
             corner_radius: radius.get(),
             ..PaintPresentation::IDENTITY_OPAQUE
         }
@@ -714,10 +701,7 @@ mod tests {
 
         assert!(retained.sync(element.as_ref(), &context));
 
-        assert_eq!(
-            retained.drawn_child().clip,
-            Some(Rect::new(20.0, 30.0, 3.0, 3.0))
-        );
+        assert_eq!(retained.drawn_child().clip, Some(Rect::new(20.0, 30.0, 3.0, 3.0)));
     }
 
     #[test]
@@ -747,8 +731,7 @@ mod tests {
         let context = context();
         let element = AnimatedPaint::new(controller(), StableLeaf)
             .effect(move |_| PaintPresentation {
-                transform: aimer_canvas::Mat3::translate(20.0, 30.0)
-                    .mul(&aimer_canvas::Mat3::scale(0.5, 0.5)),
+                transform: aimer_canvas::Mat3::translate(20.0, 30.0).mul(&aimer_canvas::Mat3::scale(0.5, 0.5)),
                 corner_radius: 2.0,
                 reveal: shown.get(),
                 ..PaintPresentation::IDENTITY_OPAQUE
@@ -853,7 +836,9 @@ mod tests {
     fn an_inert_wrapper_takes_no_input_and_no_focus_but_still_paints() {
         let context = context();
         let live = AnimatedPaint::new(controller(), StableLeaf).to_element(&context);
-        let inert = AnimatedPaint::new(controller(), StableLeaf).inert().to_element(&context);
+        let inert = AnimatedPaint::new(controller(), StableLeaf)
+            .inert()
+            .to_element(&context);
 
         assert_eq!(count(|visit| live.event_children(visit)), 1);
         assert_eq!(count(|visit| live.focus_children(visit)), 1);

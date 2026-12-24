@@ -17,19 +17,16 @@ use aimer_container::{Container, SizedBox};
 use aimer_decoration::{BorderRadius, BorderSlice, BorderStyle, BoxBorder, BoxDecoration};
 use aimer_flex::{BoxAlignment, Column, Row};
 use aimer_input::TextEditingController;
-use aimer_input::mouse_region::MouseRegion;
 use aimer_input::gesture::gesture_detector::GestureDetector;
 use aimer_input::input::TextField;
-use aimer_modal::{
-    AnchorHandle, Floating, FloatingAlign, FloatingSide, ModalHandle, ModalScope, OverflowPolicy,
-};
+use aimer_input::mouse_region::MouseRegion;
+use aimer_modal::{AnchorHandle, Floating, FloatingAlign, FloatingSide, ModalHandle, ModalScope, OverflowPolicy};
 use aimer_scroll::{ScrollController, Scrollable};
 use aimer_style::{LayoutSpacing, TextStyle, ThemeTokens, apply_state_layer};
 use aimer_text::Text;
 use aimer_widget::base::{BuildContext, Vec2d};
 use aimer_widget::{
-    AnyElement, AnyWidget, FocusBehavior, FocusNode, Focusable, State, StateView, StateUpdater,
-    StatefulElement, Widget,
+    AnyElement, AnyWidget, FocusBehavior, FocusNode, Focusable, State, StateUpdater, StateView, StatefulElement, Widget,
 };
 
 use crate::binary::ChangeCallback;
@@ -91,12 +88,7 @@ pub(crate) struct Dismiss {
 
 impl Dismiss {
     fn is_open(&self) -> bool {
-        self.open.get()
-            && self
-                .handle
-                .borrow()
-                .as_ref()
-                .is_none_or(ModalHandle::is_showing)
+        self.open.get() && self.handle.borrow().as_ref().is_none_or(ModalHandle::is_showing)
     }
 
     fn close(&self) {
@@ -282,10 +274,7 @@ impl<T: 'static> PopupModel<T> {
     }
 
     fn clamp_highlight(&self) {
-        let valid = self
-            .highlighted
-            .get()
-            .filter(|&position| self.is_available(position));
+        let valid = self.highlighted.get().filter(|&position| self.is_available(position));
         self.highlighted.set(valid);
     }
 
@@ -363,9 +352,7 @@ impl<T: Clone + PartialEq + 'static> PopupModel<T> {
             .align(FloatingAlign::Start)
             .gap(4.0)
             .overflow(OverflowPolicy::Flip)
-            .child(PopupPanel {
-                model: Rc::clone(self),
-            })
+            .child(PopupPanel { model: Rc::clone(self) })
             .show();
         *self.dismiss.handle.borrow_mut() = Some(handle);
         self.refresh_owner();
@@ -402,11 +389,7 @@ impl<T: Clone + PartialEq + 'static> PopupModel<T> {
         }
     }
 
-    fn option_state<'a>(
-        &self,
-        options: &'a [ChoiceOption<T>],
-        position: usize,
-    ) -> Option<OptionState<'a, T>> {
+    fn option_state<'a>(&self, options: &'a [ChoiceOption<T>], position: usize) -> Option<OptionState<'a, T>> {
         let index = self.option_index(position)?;
         let option = options.get(index)?;
         let selected = self.selected.borrow().as_ref() == Some(option.value());
@@ -495,16 +478,16 @@ impl<T: Clone + PartialEq + 'static> State<PopupPanel<T>> for PanelState<T> {
                     .padding(LayoutSpacing::all(tokens.spacing.x_small))
                     .child(
                         SizedBox::new().height(field_height).child(
-                        TextField::new()
-                            .controller(search.controller.clone())
-                            .hint(std::sync::Arc::<str>::from(&*search.placeholder))
-                            .auto_focus(true)
-                            .on_changed(move |text: String| on_input(text))
-                            // A field consumes the arrows and Escape itself, so
-                            // the popup claims them through the field's filter.
-                            .on_key(move |key, _modifiers| {
-                                map_named_key(key).is_some_and(|key| on_key(&panel, key, true))
-                            }),
+                            TextField::new()
+                                .controller(search.controller.clone())
+                                .hint(std::sync::Arc::<str>::from(&*search.placeholder))
+                                .auto_focus(true)
+                                .on_changed(move |text: String| on_input(text))
+                                // A field consumes the arrows and Escape itself, so
+                                // the popup claims them through the field's filter.
+                                .on_key(move |key, _modifiers| {
+                                    map_named_key(key).is_some_and(|key| on_key(&panel, key, true))
+                                }),
                         ),
                     )
                     .boxed(),
@@ -539,11 +522,7 @@ impl<T: Clone + PartialEq + 'static> State<PopupPanel<T>> for PanelState<T> {
                             .style(BorderStyle::Solid),
                     )),
             )
-            .child(
-                Column::new()
-
-                    .children(children),
-            );
+            .child(Column::new().children(children));
         // The list's own handler is out of reach until the pointer has been over
         // the scroll view around it, which leaves a key alone until then. This
         // one hears what the list did not.
@@ -561,11 +540,7 @@ impl<T: Clone + PartialEq + 'static> State<PopupPanel<T>> for PanelState<T> {
 }
 
 /// Applies a key to an open popup. Returns whether the key was used.
-fn on_key<T: Clone + PartialEq + 'static>(
-    model: &Rc<PopupModel<T>>,
-    key: Key,
-    searchable: bool,
-) -> bool {
+fn on_key<T: Clone + PartialEq + 'static>(model: &Rc<PopupModel<T>>, key: Key, searchable: bool) -> bool {
     match key {
         key if key.is_next() && !matches!(key, Key::ArrowRight) => model.step_highlight(true),
         key if key.is_previous() && !matches!(key, Key::ArrowLeft) => model.step_highlight(false),
@@ -606,7 +581,6 @@ impl<T: Clone + PartialEq + 'static> PanelState<T> {
         let options = model.options();
         let positions: Vec<usize> = (0..model.len()).collect();
         let list = Column::new()
-
             .list(positions)
             .item_extent(row_height)
             .builder(move |&position| row(&model, &options, &tokens, row_height, position));
@@ -617,13 +591,11 @@ impl<T: Clone + PartialEq + 'static> PanelState<T> {
                 // focused region offers a key to its subtree innermost first,
                 // and a scroll view would otherwise scroll on Up and Down
                 // before the popup moved its highlight.
-                Scrollable::new()
-                    .controller(self.model.scroll.clone())
-                    .child(
-                        KeyRelay::new()
-                            .on_key(move |key| on_key(&keys, key, searchable))
-                            .child(list),
-                    ),
+                Scrollable::new().controller(self.model.scroll.clone()).child(
+                    KeyRelay::new()
+                        .on_key(move |key| on_key(&keys, key, searchable))
+                        .child(list),
+                ),
             )
             .boxed()
     }
@@ -653,11 +625,7 @@ fn row<T: Clone + PartialEq + 'static>(
         .on_hover_enter(move || {
             hover.highlight(Some(position));
         })
-        .child(
-            GestureDetector::new()
-                .on_tap(move || tap.pick(position))
-                .child(content),
-        )
+        .child(GestureDetector::new().on_tap(move || tap.pick(position)).child(content))
         .boxed()
 }
 
@@ -682,7 +650,9 @@ fn default_row<T>(tokens: &ThemeTokens, row_height: f32, state: OptionState<'_, 
         .height(row_height)
         .padding(LayoutSpacing::all(tokens.spacing.x_small))
         .box_decoration(
-            BoxDecoration::new().background_color(background).border_radius(BorderRadius::all(radius)),
+            BoxDecoration::new()
+                .background_color(background)
+                .border_radius(BorderRadius::all(radius)),
         )
         .child(
             Row::new()
@@ -855,7 +825,10 @@ mod tests {
         assert_eq!(model.highlighted(), Some(1));
         assert!(!on_key(&model, Key::ArrowRight, false), "a popup has no use for Right");
         assert!(!on_key(&model, Key::ArrowLeft, false), "a popup has no use for Left");
-        assert!(!on_key(&model, Key::Home, true), "a search field keeps Home for the caret");
+        assert!(
+            !on_key(&model, Key::Home, true),
+            "a search field keeps Home for the caret"
+        );
         assert!(on_key(&model, Key::Enter, true));
         assert_eq!(log.borrow().as_slice(), &[2]);
     }
@@ -912,8 +885,8 @@ mod tests {
         use aimer_provider::Provider;
         use aimer_style::ThemeData;
 
-        use crate::common::Common;
         use crate::combo::{Combo, ComboConfig};
+        use crate::common::Common;
 
         /// Renders the control where it is placed, and keeps its model within reach.
         struct Probe(Rc<Combo<i32>>);
@@ -952,8 +925,7 @@ mod tests {
         let ctx = context();
         let model = PopupModel::new(AnchorHandle::new());
         model.set_options(
-            Options::try_new((0..5000).map(|i| ChoiceOption::new(format!("k{i}"), format!("Option {i}"), i)))
-                .unwrap(),
+            Options::try_new((0..5000).map(|i| ChoiceOption::new(format!("k{i}"), format!("Option {i}"), i))).unwrap(),
         );
         let built = Rc::new(Cell::new(0_u32));
         let counted = Rc::clone(&built);
@@ -1013,12 +985,18 @@ mod tests {
 
         let element = Provider::new()
             .create(move || compact)
-            .child(PopupPanel { model: Rc::clone(&model) })
+            .child(PopupPanel {
+                model: Rc::clone(&model),
+            })
             .to_element(&ctx);
         let size = element.layout(&ctx);
 
         let expected = 2.0 * 24.0 + 2.0 * edge(&compact);
-        assert!((size.height - expected).abs() < 1.0, "expected {expected}, got {}", size.height);
+        assert!(
+            (size.height - expected).abs() < 1.0,
+            "expected {expected}, got {}",
+            size.height
+        );
     }
 
     #[tokio::test]
@@ -1031,7 +1009,10 @@ mod tests {
         let model = model(&[("a", "A", 1), ("b", "B", 2)]);
         let log = record(&model);
         model.open();
-        let state = PopupPanel { model: Rc::clone(&model) }.create_state::<PanelState<_>>();
+        let state = PopupPanel {
+            model: Rc::clone(&model),
+        }
+        .create_state::<PanelState<_>>();
         let element = state.build_element(&ctx);
         for _ in 0..2 {
             let _ = element.layout(&ctx);
@@ -1076,7 +1057,10 @@ mod tests {
         let expected = tokens.density.target_size(STATUS_HEIGHT) + 2.0 * edge(&tokens);
         assert!((status_only - expected).abs() < 1.0);
         assert!(with_search > status_only + tokens.density.target_size(SEARCH_HEIGHT) - 1.0);
-        assert!(with_search < 400.0, "an empty panel must not fill the window: {with_search}");
+        assert!(
+            with_search < 400.0,
+            "an empty panel must not fill the window: {with_search}"
+        );
     }
 
     #[tokio::test]
@@ -1198,7 +1182,10 @@ mod tests {
             let _ = dispatcher.dispatch(element.as_ref(), pointer.pos, &event);
             element.update(&ctx);
         }
-        assert!(log.borrow().is_empty(), "the click must land on the field, not on a row");
+        assert!(
+            log.borrow().is_empty(),
+            "the click must land on the field, not on a row"
+        );
 
         let mut press = |key| {
             let result = dispatcher.dispatch(
@@ -1216,7 +1203,11 @@ mod tests {
 
         assert_eq!(model.highlighted(), Some(0));
         assert!(press(NamedKey::ArrowDown).is_consumed());
-        assert_eq!(model.highlighted(), Some(1), "ArrowDown moves the popup highlight, not the caret");
+        assert_eq!(
+            model.highlighted(),
+            Some(1),
+            "ArrowDown moves the popup highlight, not the caret"
+        );
         assert!(press(NamedKey::ArrowDown).is_consumed());
         assert!(press(NamedKey::ArrowUp).is_consumed());
         assert_eq!(model.highlighted(), Some(1));

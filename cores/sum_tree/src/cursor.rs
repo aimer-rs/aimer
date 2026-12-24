@@ -58,7 +58,10 @@ pub struct Items<'a, T: Item> {
 
 impl<'a, T: Item> Items<'a, T> {
     pub(crate) fn new(root: &'a Arc<Node<T>>, index: usize) -> Self {
-        let mut items = Self { stack: Vec::new(), leaf: [].iter() };
+        let mut items = Self {
+            stack: Vec::new(),
+            leaf: [].iter(),
+        };
         if index >= root.count {
             return items;
         }

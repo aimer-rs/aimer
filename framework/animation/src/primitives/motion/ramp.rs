@@ -39,7 +39,6 @@ impl Ramp {
     pub const fn duration(&self) -> Duration {
         self.duration
     }
-
 }
 
 impl Motion for Ramp {
@@ -113,7 +112,10 @@ mod tests {
     #[test]
     fn a_shorter_move_takes_proportionally_less_time() {
         let fade = ramp_ms(100);
-        assert_eq!(fade.step(MotionState::at_rest(0.0), 0.3, 0.031), MotionState::at_rest(0.3));
+        assert_eq!(
+            fade.step(MotionState::at_rest(0.0), 0.3, 0.031),
+            MotionState::at_rest(0.3)
+        );
         let part = fade.step(MotionState::at_rest(0.0), 0.3, 0.02);
         assert!((part.value - 0.2).abs() < 1.0e-6, "{part:?}");
     }
@@ -121,7 +123,14 @@ mod tests {
     #[test]
     fn it_stops_on_the_target_without_overshooting() {
         let fade = ramp_ms(100);
-        let done = fade.step(MotionState { value: 0.99, velocity: 10.0 }, 1.0, 1.0);
+        let done = fade.step(
+            MotionState {
+                value: 0.99,
+                velocity: 10.0,
+            },
+            1.0,
+            1.0,
+        );
         assert_eq!(done, MotionState::at_rest(1.0));
         assert!(fade.is_settled(done, 1.0));
         assert!(!fade.is_settled(fade.step(MotionState::at_rest(0.0), 1.0, 0.01), 1.0));
@@ -142,22 +151,34 @@ mod tests {
     fn a_zero_duration_jumps_to_the_target() {
         let jump = ramp(Duration::ZERO);
         assert!(jump.is_valid());
-        assert_eq!(jump.step(MotionState::at_rest(0.0), 1.0, 0.001), MotionState::at_rest(1.0));
+        assert_eq!(
+            jump.step(MotionState::at_rest(0.0), 1.0, 0.001),
+            MotionState::at_rest(1.0)
+        );
     }
 
     #[test]
     fn bad_input_never_poisons_the_state() {
         let fade = ramp_ms(100);
-        let state = MotionState { value: 0.25, velocity: 1.0 };
+        let state = MotionState {
+            value: 0.25,
+            velocity: 1.0,
+        };
         assert_eq!(fade.step(state, 1.0, f32::NAN), state);
         assert_eq!(fade.step(state, 1.0, -1.0), state);
         assert_eq!(fade.step(state, 1.0, 0.0), state);
         assert_eq!(fade.step(state, f32::NAN, 0.01), state);
         assert_eq!(fade.step(state, 1.0, f32::INFINITY), MotionState::at_rest(1.0));
         assert_eq!(
-            fade.step(MotionState { value: f32::NAN, velocity: 0.0 }, 1.0, 0.01),
+            fade.step(
+                MotionState {
+                    value: f32::NAN,
+                    velocity: 0.0
+                },
+                1.0,
+                0.01
+            ),
             MotionState::at_rest(1.0)
         );
     }
-
 }

@@ -9,7 +9,14 @@ impl<'a> Emitter<'a> {
     fn inline_text(&mut self, e: &Expr) -> Result<String> {
         let t = self.emit_expr(e)?;
         Ok(match e {
-            Expr::Int(_) | Expr::Float(_) | Expr::Bool(_) | Expr::Path(_) | Expr::Call { .. } | Expr::Field(..) | Expr::Index(..) | Expr::Cast(..) => t,
+            Expr::Int(_)
+            | Expr::Float(_)
+            | Expr::Bool(_)
+            | Expr::Path(_)
+            | Expr::Call { .. }
+            | Expr::Field(..)
+            | Expr::Index(..)
+            | Expr::Cast(..) => t,
             _ => format!("({t})"),
         })
     }
@@ -45,7 +52,11 @@ impl<'a> Emitter<'a> {
     }
 
     fn postfix_base(base: &Expr, text: String) -> String {
-        if matches!(base, Expr::Binary(..) | Expr::Unary(..)) { format!("({text})") } else { text }
+        if matches!(base, Expr::Binary(..) | Expr::Unary(..)) {
+            format!("({text})")
+        } else {
+            text
+        }
     }
 
     /// `T(a, b)`. HLSL spells a one-argument conversion as a cast.
@@ -81,14 +92,21 @@ impl<'a> Emitter<'a> {
                 if self.d == Dialect::Glsl && *op == UnOp::Not && matches!(self.type_of(x)?, Ty::Vec(..)) {
                     return Ok(format!("not({t})"));
                 }
-                let t = if matches!(**x, Expr::Binary(..) | Expr::Unary(..)) { format!("({t})") } else { t };
+                let t = if matches!(**x, Expr::Binary(..) | Expr::Unary(..)) {
+                    format!("({t})")
+                } else {
+                    t
+                };
                 Ok(format!("{}{t}", op.text()))
             }
             Expr::Binary(op @ (BinOp::And | BinOp::Or), l, r) => self.emit_logical(*op, l, r),
             Expr::Binary(op, l, r) => {
                 let lty = self.type_of(l)?;
                 let rty = self.type_of(r)?;
-                if *op == BinOp::Mul && (matches!(lty, Ty::Mat(_)) || matches!(rty, Ty::Mat(_))) && self.d == Dialect::Hlsl {
+                if *op == BinOp::Mul
+                    && (matches!(lty, Ty::Mat(_)) || matches!(rty, Ty::Mat(_)))
+                    && self.d == Dialect::Hlsl
+                {
                     bail!("matrices are not supported by the HLSL emitter yet");
                 }
                 let t = self.emit_operands(&[l, r])?;
@@ -98,7 +116,11 @@ impl<'a> Emitter<'a> {
                 }
                 if self.d == Dialect::Glsl {
                     if *op == BinOp::Rem && lty.scalar_of() == Some(Scalar::F32) {
-                        let ty = if matches!(lty, Ty::Vec(..)) { lty.clone() } else { rty.clone() };
+                        let ty = if matches!(lty, Ty::Vec(..)) {
+                            lty.clone()
+                        } else {
+                            rty.clone()
+                        };
                         let tt = self.ty_text(&ty)?;
                         if !self.glsl_rem.contains(&tt) {
                             self.glsl_rem.push(tt);
@@ -115,10 +137,22 @@ impl<'a> Emitter<'a> {
                         _ => None,
                     };
                     if let (Some(func), true) = (func, matches!(lty, Ty::Vec(..)) || matches!(rty, Ty::Vec(..))) {
-                        let vt = if matches!(lty, Ty::Vec(..)) { lty.clone() } else { rty.clone() };
+                        let vt = if matches!(lty, Ty::Vec(..)) {
+                            lty.clone()
+                        } else {
+                            rty.clone()
+                        };
                         let tt = self.ty_text(&vt)?;
-                        let a = if matches!(lty, Ty::Vec(..)) { t[0].clone() } else { format!("{tt}({})", t[0]) };
-                        let b = if matches!(rty, Ty::Vec(..)) { t[1].clone() } else { format!("{tt}({})", t[1]) };
+                        let a = if matches!(lty, Ty::Vec(..)) {
+                            t[0].clone()
+                        } else {
+                            format!("{tt}({})", t[0])
+                        };
+                        let b = if matches!(rty, Ty::Vec(..)) {
+                            t[1].clone()
+                        } else {
+                            format!("{tt}({})", t[1])
+                        };
                         return Ok(format!("{func}({a}, {b})"));
                     }
                 }
@@ -143,7 +177,9 @@ impl<'a> Emitter<'a> {
             }
             Expr::Index(base, idx) => {
                 if let Expr::Path(n) = &**base {
-                    if self.env.lookup(n).is_none() && self.g.consts.get(n).is_some_and(|c| matches!(c.ty, Ty::Array(..))) {
+                    if self.env.lookup(n).is_none()
+                        && self.g.consts.get(n).is_some_and(|c| matches!(c.ty, Ty::Array(..)))
+                    {
                         let c = self.g.consts[n].clone();
                         if let (Some(i), Expr::ArrayLit(items)) = (self.g.const_int(idx), &c.value) {
                             let Some(item) = usize::try_from(i).ok().and_then(|i| items.get(i)) else {
@@ -173,7 +209,12 @@ impl<'a> Emitter<'a> {
             }
             Expr::StructLit { name, fields, base } => self.emit_struct_lit(name, fields, base),
             Expr::ArrayLit(_) => bail!("an array literal can only initialise a `let` or a const"),
-            Expr::If { select: true, cond, then, els } => self.emit_select(cond, then, els),
+            Expr::If {
+                select: true,
+                cond,
+                then,
+                els,
+            } => self.emit_select(cond, then, els),
             Expr::Block(_) | Expr::If { .. } | Expr::Match { .. } | Expr::Loop(_) => {
                 let ty = self.type_of(e)?;
                 if matches!(ty, Ty::Unit | Ty::Never) {
@@ -186,7 +227,12 @@ impl<'a> Emitter<'a> {
                 self.emit_into(e, &Dest::Assign(t.clone()))?;
                 Ok(t)
             }
-            Expr::While { .. } | Expr::For { .. } | Expr::Return(_) | Expr::Break(_) | Expr::Continue | Expr::Discard => {
+            Expr::While { .. }
+            | Expr::For { .. }
+            | Expr::Return(_)
+            | Expr::Break(_)
+            | Expr::Continue
+            | Expr::Discard => {
                 self.emit_into(e, &Dest::Discard)?;
                 Ok(String::new())
             }
@@ -218,7 +264,11 @@ impl<'a> Emitter<'a> {
         // The right side needs statements or must not run eagerly: it only runs when the left side allows it.
         let tmp = self.fresh();
         self.push(format!("bool {tmp} = {lt};"));
-        self.push(if op == BinOp::And { format!("if ({tmp}) {{") } else { format!("if (!{tmp}) {{") });
+        self.push(if op == BinOp::And {
+            format!("if ({tmp}) {{")
+        } else {
+            format!("if (!{tmp}) {{")
+        });
         self.lines.extend(rlines);
         self.indent += 1;
         self.push(format!("{tmp} = {rt};"));
@@ -246,18 +296,30 @@ impl<'a> Emitter<'a> {
 
     fn emit_select(&mut self, cond: &Expr, then: &Block, els: &Option<Box<Expr>>) -> Result<String> {
         let arm = |b: &Block| -> Option<Expr> {
-            if b.stmts.is_empty() { b.tail.as_deref().cloned() } else { None }
+            if b.stmts.is_empty() {
+                b.tail.as_deref().cloned()
+            } else {
+                None
+            }
         };
         let (Some(t), Some(Expr::Block(eb))) = (arm(then), els.as_deref()) else {
             bail!("`#[select]` needs `if c {{ a }} else {{ b }}` with plain value arms");
         };
-        let Some(f) = arm(eb) else { bail!("`#[select]` needs `if c {{ a }} else {{ b }}` with plain value arms") };
+        let Some(f) = arm(eb) else {
+            bail!("`#[select]` needs `if c {{ a }} else {{ b }}` with plain value arms")
+        };
         if !self.is_trivial(&t) || !self.is_trivial(&f) {
-            bail!("`#[select]` arms must be trivial expressions (no blocks or control flow, and only calls to pure functions); `select` evaluates both arms");
+            bail!(
+                "`#[select]` arms must be trivial expressions (no blocks or control flow, and only calls to pure functions); `select` evaluates both arms"
+            );
         }
         // The condition is a single bool, so a ternary does the job in both targets.
         let texts = self.emit_operands(&[cond, &t, &f])?;
-        let c = if matches!(cond, Expr::Path(_) | Expr::Call { .. } | Expr::Field(..)) { texts[0].clone() } else { format!("({})", texts[0]) };
+        let c = if matches!(cond, Expr::Path(_) | Expr::Call { .. } | Expr::Field(..)) {
+            texts[0].clone()
+        } else {
+            format!("({})", texts[0])
+        };
         Ok(format!("({c} ? {} : {})", texts[1], texts[2]))
     }
 
@@ -278,8 +340,16 @@ impl<'a> Emitter<'a> {
             ("sample_level", 4, Dialect::Hlsl) => format!("{tex}.SampleLevel({}, {}, {})", t[1], t[2], t[3]),
             ("load", 3, Dialect::Msl) => format!("{tex}.read(uint2({}), uint({}))", t[1], t[2]),
             ("load", 3, Dialect::Hlsl) => {
-                let coord = if arg_tys[0] == Ty::Vec(2, Scalar::I32) { t[1].clone() } else { format!("((int2)({}))", t[1]) };
-                let lod = if arg_tys[1] == Ty::Scalar(Scalar::I32) { t[2].clone() } else { format!("((int)({}))", t[2]) };
+                let coord = if arg_tys[0] == Ty::Vec(2, Scalar::I32) {
+                    t[1].clone()
+                } else {
+                    format!("((int2)({}))", t[1])
+                };
+                let lod = if arg_tys[1] == Ty::Scalar(Scalar::I32) {
+                    t[2].clone()
+                } else {
+                    format!("((int)({}))", t[2])
+                };
                 format!("{tex}.Load(int3({coord}, {lod}))")
             }
             ("size", 1, Dialect::Msl) => format!("uint2({tex}.get_width(), {tex}.get_height())"),
@@ -325,12 +395,16 @@ impl<'a> Emitter<'a> {
                 Ok(self.construct(&self.ty_text(&ty)?, &t))
             }
             "bitcast" => {
-                let Some(g) = generics.first() else { bail!("`bitcast` needs a target type") };
+                let Some(g) = generics.first() else {
+                    bail!("`bitcast` needs a target type")
+                };
                 let to = self.g.resolve_type(g)?;
                 Ok(match self.d {
                     Dialect::Glsl => {
                         let from = arg0.as_ref().and_then(|a| a.scalar_of());
-                        let Some(from) = from else { bail!("`bitcast` needs a numeric argument") };
+                        let Some(from) = from else {
+                            bail!("`bitcast` needs a numeric argument")
+                        };
                         let tt = self.ty_text(&to)?;
                         match (from, to.scalar_of()) {
                             (a, Some(b)) if a == b => t.join(", "),
@@ -338,7 +412,9 @@ impl<'a> Emitter<'a> {
                             (Scalar::F32, Some(Scalar::U32)) => format!("floatBitsToUint({})", t.join(", ")),
                             (Scalar::I32, Some(Scalar::F32)) => format!("intBitsToFloat({})", t.join(", ")),
                             (Scalar::U32, Some(Scalar::F32)) => format!("uintBitsToFloat({})", t.join(", ")),
-                            (Scalar::I32, Some(Scalar::U32)) | (Scalar::U32, Some(Scalar::I32)) => format!("{tt}({})", t.join(", ")),
+                            (Scalar::I32, Some(Scalar::U32)) | (Scalar::U32, Some(Scalar::I32)) => {
+                                format!("{tt}({})", t.join(", "))
+                            }
                             _ => bail!("`bitcast` to {} is not supported in GLSL", to.describe()),
                         }
                     }
@@ -354,7 +430,9 @@ impl<'a> Emitter<'a> {
                     }
                 })
             }
-            "fma" if self.d == Dialect::Glsl => bail!("`fma` needs GLSL 4.00 or GLSL ES 3.20; it is not available in GLSL 3.30 and GLSL ES 3.00"),
+            "fma" if self.d == Dialect::Glsl => {
+                bail!("`fma` needs GLSL 4.00 or GLSL ES 3.20; it is not available in GLSL 3.30 and GLSL ES 3.00")
+            }
             n if is_intrinsic(n) => Ok(dialect::intrinsic_call(self.d, n, &t, arg0.as_ref())),
             n => bail!("unknown function `{n}`"),
         }

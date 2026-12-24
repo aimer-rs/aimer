@@ -32,27 +32,35 @@ fn start() -> (HeadlessAimerApp<impl Widget + 'static>, Rc<Counters>) {
             .box_child(
                 Button::new()
                     .on_press(move || tap.card_taps.set(tap.card_taps.get() + 1))
-                    .child(SizedBox::new().width(Dimension::Percent(100.0))
-                        .height(Dimension::Percent(100.0))),
+                    .child(
+                        SizedBox::new()
+                            .width(Dimension::Percent(100.0))
+                            .height(Dimension::Percent(100.0)),
+                    ),
             )
     };
     let bar = {
         let tap = counters.clone();
         Align::new().alignment(Alignment::BotCenter).child(
-            Container::new().width(200).height(60).color(Color::Rgb(60, 40, 40)).child(
-                Row::new().children(vec![
+            Container::new()
+                .width(200)
+                .height(60)
+                .color(Color::Rgb(60, 40, 40))
+                .child(Row::new().children(vec![
                     SizedBox::new().width(10).boxed(),
                     Button::new()
                         .on_press(move || tap.bar_taps.set(tap.bar_taps.get() + 1))
                         .child(SizedBox::new().width(60).height(40))
                         .boxed(),
-                ]),
-            ),
+                ])),
         )
     };
     let mut app = AimerApp::start_headless_with(
         Stack::new().children(vec![card.boxed(), bar.boxed()]),
-        HeadlessOptions { size: PhysicalSize::new(400, 300), scale_factor: 1.0 },
+        HeadlessOptions {
+            size: PhysicalSize::new(400, 300),
+            scale_factor: 1.0,
+        },
     );
     app.send_window_event(WindowEvent::CursorMoved {
         device_id: DeviceId::dummy(),
@@ -128,5 +136,9 @@ fn a_press_the_bars_button_takes_does_not_also_reach_the_card_beneath() {
     assert_eq!(counters.card_enters.get(), 0, "the card was hovered through the button");
     click(&mut app);
     assert_eq!(counters.bar_taps.get(), 1);
-    assert_eq!(counters.card_taps.get(), 0, "the press leaked past the button that took it");
+    assert_eq!(
+        counters.card_taps.get(),
+        0,
+        "the press leaked past the button that took it"
+    );
 }

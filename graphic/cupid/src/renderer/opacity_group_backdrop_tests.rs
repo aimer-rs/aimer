@@ -64,7 +64,12 @@ fn a_backdrop_filter_in_a_faded_node_filters_the_backdrop() {
             over_red[1] > 15 && over_red[0] < 230,
             "{antialiasing:?}: half the desaturated backdrop shows over the red: {over_red:?}"
         );
-        near(pixel(&pixels, 4, 64), [255, 0, 0, 255], 2, "outside the node is untouched");
+        near(
+            pixel(&pixels, 4, 64),
+            [255, 0, 0, 255],
+            2,
+            "outside the node is untouched",
+        );
     }
 }
 
@@ -128,12 +133,27 @@ fn a_filter_in_a_faded_node_sees_what_the_node_drew_before_it() {
     for antialiasing in [AntiAlias::Analytic, AntiAlias::Msaa4x] {
         // Opaque: the tint over the red, passed through the filter as it is.
         let pixels = render(antialiasing, &tinted_then_filtered(1.0));
-        near(pixel(&pixels, 40, 64), [127, 128, 0, 255], 6, &format!("{antialiasing:?} opaque"));
+        near(
+            pixel(&pixels, 40, 64),
+            [127, 128, 0, 255],
+            6,
+            &format!("{antialiasing:?} opaque"),
+        );
 
         // Half faded: that, half way into the red behind it.
         let pixels = render(antialiasing, &tinted_then_filtered(0.5));
-        near(pixel(&pixels, 40, 64), [191, 64, 0, 255], 6, &format!("{antialiasing:?} half faded over red"));
-        near(pixel(&pixels, 90, 64), [0, 64, 191, 255], 6, &format!("{antialiasing:?} half faded over blue"));
+        near(
+            pixel(&pixels, 40, 64),
+            [191, 64, 0, 255],
+            6,
+            &format!("{antialiasing:?} half faded over red"),
+        );
+        near(
+            pixel(&pixels, 90, 64),
+            [0, 64, 191, 255],
+            6,
+            &format!("{antialiasing:?} half faded over blue"),
+        );
     }
 }
 
@@ -180,10 +200,25 @@ fn a_group_that_holds_a_filter_fades_the_rest_of_what_it_draws_as_any_group_does
     for antialiasing in [AntiAlias::Analytic, AntiAlias::Msaa4x] {
         let pixels = render(antialiasing, &block_filter_and_nothing());
         // The green block, half way into the red under it.
-        near(pixel(&pixels, 30, 30), [127, 128, 0, 255], 6, &format!("{antialiasing:?} block"));
+        near(
+            pixel(&pixels, 30, 30),
+            [127, 128, 0, 255],
+            6,
+            &format!("{antialiasing:?} block"),
+        );
         // Where the node draws nothing, the frame is as it was.
-        near(pixel(&pixels, 40, 88), [255, 0, 0, 255], 2, &format!("{antialiasing:?} nothing drawn"));
-        near(pixel(&pixels, 4, 64), [255, 0, 0, 255], 2, &format!("{antialiasing:?} outside the node"));
+        near(
+            pixel(&pixels, 40, 88),
+            [255, 0, 0, 255],
+            2,
+            &format!("{antialiasing:?} nothing drawn"),
+        );
+        near(
+            pixel(&pixels, 4, 64),
+            [255, 0, 0, 255],
+            2,
+            &format!("{antialiasing:?} outside the node"),
+        );
         // The filter's grey, half way into the blue under it.
         let filtered = pixel(&pixels, 90, 88);
         assert!(
@@ -239,7 +274,17 @@ fn a_filter_in_a_group_inside_a_group_sees_what_the_group_drew_before_it() {
         let pixels = render(antialiasing, &tinted_then_filtered_in_two_groups());
         // The tint over the red is half way (191, 64, 0) at the inner node's 0.5,
         // and four fifths of the way into the red at the outer node's 0.8.
-        near(pixel(&pixels, 40, 64), [204, 51, 0, 255], 8, &format!("{antialiasing:?} over red"));
-        near(pixel(&pixels, 90, 64), [0, 51, 204, 255], 8, &format!("{antialiasing:?} over blue"));
+        near(
+            pixel(&pixels, 40, 64),
+            [204, 51, 0, 255],
+            8,
+            &format!("{antialiasing:?} over red"),
+        );
+        near(
+            pixel(&pixels, 90, 64),
+            [0, 51, 204, 255],
+            8,
+            &format!("{antialiasing:?} over blue"),
+        );
     }
 }

@@ -73,7 +73,9 @@ pub(super) fn plan(text: &str) -> Option<Vec<Chunk>> {
     // What is left, down to the end of the text, which may end in a line feed of its own: that
     // makes an empty last line, as it does in the whole text.
     if start <= bytes.len() {
-        chunks.push(Chunk { text: start..bytes.len() });
+        chunks.push(Chunk {
+            text: start..bytes.len(),
+        });
     }
     (chunks.len() >= 2).then_some(chunks)
 }
@@ -83,17 +85,30 @@ mod tests {
     use super::*;
 
     fn note(lines: usize) -> String {
-        (0..lines).map(|index| format!("line number {index} of a note that is long enough to matter\n")).collect()
+        (0..lines)
+            .map(|index| format!("line number {index} of a note that is long enough to matter\n"))
+            .collect()
     }
 
     /// The chunks give back the text when put together with the line feeds between them.
     #[test]
     fn chunks_put_back_together_are_the_text() {
-        for text in [note(200), note(200) + "no line feed at the end", format!("\n\n{}\n\n", note(100))] {
+        for text in [
+            note(200),
+            note(200) + "no line feed at the end",
+            format!("\n\n{}\n\n", note(100)),
+        ] {
             let chunks = plan(&text).expect("a long text is cut");
-            let joined = chunks.iter().map(|chunk| &text[chunk.text.clone()]).collect::<Vec<_>>().join("\n");
+            let joined = chunks
+                .iter()
+                .map(|chunk| &text[chunk.text.clone()])
+                .collect::<Vec<_>>()
+                .join("\n");
             assert_eq!(joined, text);
-            assert!(chunks.windows(2).all(|pair| pair[0].text.end < pair[1].text.start), "in order, with a line feed between");
+            assert!(
+                chunks.windows(2).all(|pair| pair[0].text.end < pair[1].text.start),
+                "in order, with a line feed between"
+            );
         }
     }
 
@@ -115,7 +130,11 @@ mod tests {
             black_box(plan(black_box(&text)));
             best = best.min(started.elapsed());
         }
-        println!("plan {:>6} bytes, {:>4} lines   {best:>10.2?}", text.len(), text.matches('\n').count());
+        println!(
+            "plan {:>6} bytes, {:>4} lines   {best:>10.2?}",
+            text.len(),
+            text.matches('\n').count()
+        );
     }
 
     #[test]
@@ -130,7 +149,10 @@ mod tests {
     fn a_short_text_a_carriage_return_and_one_chunk_are_drawn_whole() {
         assert!(plan("short\ntext").is_none());
         assert!(plan(&note(200).replace('\n', "\r\n")).is_none());
-        assert!(plan(&"a".repeat(MIN_BYTES + 1)).is_none(), "a text with no line feed is one chunk");
+        assert!(
+            plan(&"a".repeat(MIN_BYTES + 1)).is_none(),
+            "a text with no line feed is one chunk"
+        );
     }
 
     /// A window that has moved by some lines cuts the lines it shares with the one before it
@@ -143,7 +165,15 @@ mod tests {
         let later = &text[skipped..];
         let moved = plan(later).unwrap();
         let from_whole: Vec<&str> = whole.iter().map(|chunk| &text[chunk.text.clone()]).collect();
-        let shared = moved.iter().skip(1).filter(|chunk| from_whole.contains(&&later[chunk.text.clone()])).count();
-        assert!(shared + 3 >= moved.len(), "{shared} of {} chunks are the same", moved.len());
+        let shared = moved
+            .iter()
+            .skip(1)
+            .filter(|chunk| from_whole.contains(&&later[chunk.text.clone()]))
+            .count();
+        assert!(
+            shared + 3 >= moved.len(),
+            "{shared} of {} chunks are the same",
+            moved.len()
+        );
     }
 }

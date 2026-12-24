@@ -51,9 +51,7 @@ fn field_with(text: String, highlighted: bool) -> RawTextField {
         // rich-text layout, which appends the line breaks after the other clusters.
         field.highlighter = Some(TextHighlighter::new(|text| {
             text.match_indices("quick")
-                .map(|(start, word)| {
-                    StyledRange::new(start..start + word.len(), SpanStyle::new().font_size(30))
-                })
+                .map(|(start, word)| StyledRange::new(start..start + word.len(), SpanStyle::new().font_size(30)))
                 .collect()
         }));
     }

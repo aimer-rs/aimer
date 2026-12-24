@@ -105,10 +105,14 @@ pub(crate) fn bridge_status(code: i32) -> Result<(), LiveActivityError> {
     match code {
         STATUS_OK => Ok(()),
         STATUS_DISABLED => Err(LiveActivityError::Disabled),
-        STATUS_BAD_PAYLOAD => Err(LiveActivityError::Platform("the bridge could not decode the activity".into())),
+        STATUS_BAD_PAYLOAD => Err(LiveActivityError::Platform(
+            "the bridge could not decode the activity".into(),
+        )),
         STATUS_REFUSED => Err(LiveActivityError::Platform("ActivityKit refused the request".into())),
         STATUS_OLD_SYSTEM => Err(LiveActivityError::Unsupported),
-        other => Err(LiveActivityError::Platform(format!("the bridge answered with status {other}"))),
+        other => Err(LiveActivityError::Platform(format!(
+            "the bridge answered with status {other}"
+        ))),
     }
 }
 
@@ -141,8 +145,14 @@ mod tests {
         assert_eq!(bridge_status(STATUS_OK), Ok(()));
         assert_eq!(bridge_status(STATUS_DISABLED), Err(LiveActivityError::Disabled));
         assert_eq!(bridge_status(STATUS_OLD_SYSTEM), Err(LiveActivityError::Unsupported));
-        assert!(matches!(bridge_status(STATUS_BAD_PAYLOAD), Err(LiveActivityError::Platform(_))));
-        assert!(matches!(bridge_status(STATUS_REFUSED), Err(LiveActivityError::Platform(_))));
+        assert!(matches!(
+            bridge_status(STATUS_BAD_PAYLOAD),
+            Err(LiveActivityError::Platform(_))
+        ));
+        assert!(matches!(
+            bridge_status(STATUS_REFUSED),
+            Err(LiveActivityError::Platform(_))
+        ));
         assert!(matches!(bridge_status(99), Err(LiveActivityError::Platform(text)) if text.contains("99")));
     }
 
@@ -187,9 +197,7 @@ mod tests {
                 .countdown(ends, Duration::from_secs(60)),
         );
         assert!(
-            json.contains(
-                "\"fraction\":0,\"timerStart\":1700000000000,\"timerEnd\":1700000060000,\"milestones\""
-            ),
+            json.contains("\"fraction\":0,\"timerStart\":1700000000000,\"timerEnd\":1700000060000,\"milestones\""),
             "{json}"
         );
     }

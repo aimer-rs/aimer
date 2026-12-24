@@ -10,12 +10,12 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use aimer_widget::base::BuildContext;
 use aimer_widget::LayoutElement;
+use aimer_widget::base::BuildContext;
 
+use crate::flex::FlexDirection;
 use crate::flex::raw_flex::RawFlex;
 use crate::flex::test_support::{CountingChild, dummy_build_context};
-use crate::flex::FlexDirection;
 
 const CHILDREN: usize = 5;
 

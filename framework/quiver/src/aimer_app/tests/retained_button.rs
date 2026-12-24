@@ -8,12 +8,8 @@ impl Widget for ButtonRows {
             .children((0..3).map(|_| {
                 aimer_input::button::Button::new()
                     .decoration(aimer_style::BoxDecoration::new().background_color(Color::WHITE))
-                    .hover_decoration(
-                        aimer_style::BoxDecoration::new().background_color(Color::BLUE),
-                    )
-                    .press_decoration(
-                        aimer_style::BoxDecoration::new().background_color(Color::RED),
-                    )
+                    .hover_decoration(aimer_style::BoxDecoration::new().background_color(Color::BLUE))
+                    .press_decoration(aimer_style::BoxDecoration::new().background_color(Color::RED))
                     .child(aimer_container::SizedBox::new().width(128.0).height(40.0))
             }))
             .to_element(ctx)
@@ -34,9 +30,7 @@ fn decoration_nodes<W: Widget + 'static>(
 
 #[test]
 fn button_hover_repaints_only_the_old_and_new_decoration_nodes() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = AimerApp::start_headless_with(
         ButtonRows,
         HeadlessOptions {
@@ -71,10 +65,7 @@ fn button_hover_repaints_only_the_old_and_new_decoration_nodes() {
             device_id: DeviceId::dummy(),
             position: PhysicalPosition::new(10.0, 20.0 + row as f64 * 40.0),
         });
-        assert!(
-            app.window.take_redraw_request(),
-            "row {row} must schedule hover paint"
-        );
+        assert!(app.window.take_redraw_request(), "row {row} must schedule hover paint");
         let (_, packet) = direct_headless_frame_packet(&mut app);
         assert!(
             !packet.metadata().damage().is_full(),

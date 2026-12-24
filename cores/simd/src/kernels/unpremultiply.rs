@@ -44,8 +44,7 @@ fn unpremultiply_scalar(bitmap: &mut [u8]) {
             continue;
         }
         for channel in &mut pixel[..3] {
-            *channel = ((u16::from(*channel) * 255 + u16::from(alpha) / 2) / u16::from(alpha))
-                .min(255) as u8;
+            *channel = ((u16::from(*channel) * 255 + u16::from(alpha) / 2) / u16::from(alpha)).min(255) as u8;
         }
     }
 }
@@ -55,15 +54,15 @@ mod tests {
     #[test]
     fn unpremultiply_preserves_alpha_rounding_saturation_and_inactive_pixels() {
         let mut bitmap = [
-            64, 32, 16, 128, 8, 9, 17, 17, 17, 99, 231, 0, 1, 128, 255, 255, 1, 1, 1, 1, 255, 13,
-            7, 1, 1, 0, 2, 2, 0, 0, 0, 127,
+            64, 32, 16, 128, 8, 9, 17, 17, 17, 99, 231, 0, 1, 128, 255, 255, 1, 1, 1, 1, 255, 13, 7, 1, 1, 0, 2, 2, 0,
+            0, 0, 127,
         ];
         super::unpremultiply_rgba8(&mut bitmap);
         assert_eq!(
             bitmap,
             [
-                128, 64, 32, 128, 120, 135, 255, 17, 17, 99, 231, 0, 1, 128, 255, 255, 255, 255,
-                255, 1, 255, 255, 255, 1, 128, 0, 255, 2, 0, 0, 0, 127
+                128, 64, 32, 128, 120, 135, 255, 17, 17, 99, 231, 0, 1, 128, 255, 255, 255, 255, 255, 1, 255, 255, 255,
+                1, 128, 0, 255, 2, 0, 0, 0, 127
             ]
         );
     }
@@ -76,8 +75,7 @@ mod tests {
                 continue;
             }
             for channel in &mut pixel[..3] {
-                *channel =
-                    ((*channel as u16 * 255 + alpha as u16 / 2) / alpha as u16).min(255) as u8;
+                *channel = ((*channel as u16 * 255 + alpha as u16 / 2) / alpha as u16).min(255) as u8;
             }
         }
     }
@@ -86,9 +84,7 @@ mod tests {
     fn unpremultiply_matches_every_channel_and_alpha_pair() {
         let original: Vec<u8> = (0..=255_u8)
             .flat_map(|alpha| {
-                (0..=255_u8).flat_map(move |channel| {
-                    [channel, channel.wrapping_mul(73), 255 - channel, alpha]
-                })
+                (0..=255_u8).flat_map(move |channel| [channel, channel.wrapping_mul(73), 255 - channel, alpha])
             })
             .collect();
         let mut expected = original.clone();

@@ -70,8 +70,8 @@ use web_device as platform;
 use windows_device as platform;
 
 pub use info::{
-    AndroidDetails, DeviceInfo, DeviceKind, IosDetails, LinuxDetails, MacOsDetails, Platform,
-    PlatformDetails, WebDetails, WindowsDetails,
+    AndroidDetails, DeviceInfo, DeviceKind, IosDetails, LinuxDetails, MacOsDetails, Platform, PlatformDetails,
+    WebDetails, WindowsDetails,
 };
 pub use os_version::OsVersion;
 
@@ -104,9 +104,7 @@ impl Display for DeviceInfoError {
             Self::Unavailable(message) => {
                 write!(formatter, "device information is unavailable: {message}")
             }
-            Self::Unsupported => {
-                formatter.write_str("device information is unsupported on this platform")
-            }
+            Self::Unsupported => formatter.write_str("device information is unsupported on this platform"),
         }
     }
 }

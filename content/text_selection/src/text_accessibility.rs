@@ -1,9 +1,7 @@
 use std::ops::Range;
 
 use aimer_attribute::Bounds;
-use aimer_cupid::text_layout::{
-    ParagraphMetrics, TextCluster, TextInteractionLayout, TextLine, TextWritingMode,
-};
+use aimer_cupid::text_layout::{ParagraphMetrics, TextCluster, TextInteractionLayout, TextLine, TextWritingMode};
 use aimer_cupid::utilities::Mat3;
 
 /// One visual line in a [`TextAccessibilitySnapshot`].
@@ -110,8 +108,7 @@ impl TextAccessibilitySnapshot {
                 .iter()
                 .any(|line| !source_range_is_valid(&layout.text, &line.text_range))
             || layout.clusters.iter().any(|cluster| {
-                cluster.line_index >= layout.lines.len()
-                    || !source_range_is_valid(&layout.text, &cluster.text_range)
+                cluster.line_index >= layout.lines.len() || !source_range_is_valid(&layout.text, &cluster.text_range)
             })
         {
             return None;
@@ -132,10 +129,7 @@ impl TextAccessibilitySnapshot {
                     index,
                     source_range: line.text_range.clone(),
                     bounds: map_rect(&transform, local_bounds),
-                    baseline_start: map_point(
-                        &transform,
-                        line_baseline_start(&layout, line),
-                    ),
+                    baseline_start: map_point(&transform, line_baseline_start(&layout, line)),
                     baseline_end: map_point(&transform, line_baseline_end(&layout, line)),
                     ascent: line.ascent,
                     descent: line.descent,
@@ -161,9 +155,7 @@ impl TextAccessibilitySnapshot {
                 || !point_is_finite(line.baseline_start)
                 || !point_is_finite(line.baseline_end)
         }) || clusters.iter().any(|cluster| {
-            !bounds_are_finite(cluster.bounds)
-                || !point_is_finite(cluster.start)
-                || !point_is_finite(cluster.end)
+            !bounds_are_finite(cluster.bounds) || !point_is_finite(cluster.start) || !point_is_finite(cluster.end)
         }) {
             return None;
         }
@@ -224,14 +216,10 @@ impl TextAccessibilitySnapshot {
     /// as synthetic accessibility children because those are interaction
     /// units, not independent semantic content.
     #[inline]
-    pub fn to_semantic_node(
-        &self,
-        id: aimer_accessibility::NodeId,
-    ) -> aimer_accessibility::SemanticNode {
+    pub fn to_semantic_node(&self, id: aimer_accessibility::NodeId) -> aimer_accessibility::SemanticNode {
         let bounds = self.bounds;
-        let bounds =
-            aimer_accessibility::Bounds::new(bounds.x, bounds.y, bounds.width, bounds.height)
-                .expect("validated text accessibility bounds must be finite");
+        let bounds = aimer_accessibility::Bounds::new(bounds.x, bounds.y, bounds.width, bounds.height)
+            .expect("validated text accessibility bounds must be finite");
         aimer_accessibility::SemanticNode::new(id, aimer_accessibility::Role::Text)
             .with_name(self.text())
             .with_bounds(bounds)
@@ -242,10 +230,7 @@ impl TextAccessibilitySnapshot {
     /// Use [`Self::to_semantic_node`] when the text node must be composed with
     /// a larger host-owned tree.
     #[inline]
-    pub fn to_semantic_tree(
-        &self,
-        id: aimer_accessibility::NodeId,
-    ) -> aimer_accessibility::SemanticTree {
+    pub fn to_semantic_tree(&self, id: aimer_accessibility::NodeId) -> aimer_accessibility::SemanticTree {
         aimer_accessibility::SemanticTree::new(self.to_semantic_node(id))
     }
 
@@ -295,14 +280,11 @@ impl TextAccessibilitySnapshot {
     /// valid range in the source string.
     #[inline]
     pub fn selected_text(&self) -> Option<&str> {
-        self.selection
-            .as_ref()
-            .and_then(|range| self.text().get(range.clone()))
+        self.selection.as_ref().and_then(|range| self.text().get(range.clone()))
     }
 
     fn local_point(&self, x: f32, y: f32) -> Option<(f32, f32)> {
-        self.transform
-            .inverse_transform_point(x, y)
+        self.transform.inverse_transform_point(x, y)
     }
 
     /// Reports whether an absolute logical point is inside the transformed
@@ -350,10 +332,7 @@ impl TextAccessibilitySnapshot {
             .into_iter()
             .map(|rect| TextAccessibilitySelectionRect {
                 line_index: rect.line_index,
-                bounds: map_rect(
-                    &self.transform,
-                        Bounds::new(rect.x, rect.y, rect.width, rect.height),
-                ),
+                bounds: map_rect(&self.transform, Bounds::new(rect.x, rect.y, rect.width, rect.height)),
             })
             .collect()
     }
@@ -479,10 +458,7 @@ fn map_rect(transform: &Mat3, rect: Bounds) -> Bounds {
         map_point(transform, (rect.x, rect.y)),
         map_point(transform, (rect.x + rect.width, rect.y)),
         map_point(transform, (rect.x, rect.y + rect.height)),
-        map_point(
-            transform,
-            (rect.x + rect.width, rect.y + rect.height),
-        ),
+        map_point(transform, (rect.x + rect.width, rect.y + rect.height)),
     ];
     let (min_x, max_x) = points
         .iter()
@@ -500,10 +476,7 @@ fn map_rect(transform: &Mat3, rect: Bounds) -> Bounds {
 }
 
 fn bounds_are_finite(bounds: Bounds) -> bool {
-    bounds.x.is_finite()
-        && bounds.y.is_finite()
-        && bounds.width.is_finite()
-        && bounds.height.is_finite()
+    bounds.x.is_finite() && bounds.y.is_finite() && bounds.width.is_finite() && bounds.height.is_finite()
 }
 
 fn point_is_finite(point: (f32, f32)) -> bool {
@@ -525,7 +498,6 @@ fn source_range_is_valid(text: &str, range: &Range<usize>) -> bool {
         && text.is_char_boundary(range.start)
         && text.is_char_boundary(range.end)
 }
-
 
 fn normalize_range(text: &str, selection: Range<usize>) -> Option<Range<usize>> {
     let start = clamp_to_char_boundary(text, selection.start.min(selection.end));
@@ -652,7 +624,8 @@ mod tests {
     }
 
     fn unicode_matrix_layout() -> TextInteractionLayout {
-        let text = "Latin Ελληνικά Русский עברית العربية हिंदी বাংলা தமிழ் ไทย ខ្មែរ မြန်မာ 中文 日本語 한국어 e\u{301} 😀 © «»";
+        let text =
+            "Latin Ελληνικά Русский עברית العربية हिंदी বাংলা தமிழ் ไทย ខ្មែរ မြန်မာ 中文 日本語 한국어 e\u{301} 😀 © «»";
         let mut clusters = Vec::new();
         let mut width = 0.0;
         for (start, cluster_text) in text.grapheme_indices(true) {
@@ -709,20 +682,15 @@ mod tests {
 
     #[test]
     fn snapshot_keeps_source_ranges_and_maps_geometry() {
-        let snapshot = TextAccessibilitySnapshot::from_layout(
-            layout(),
-            Mat3::translate(50.0, 70.0).mul(&Mat3::scale(2.0, 3.0)),
-        )
-        .expect("finite affine text layout");
+        let snapshot =
+            TextAccessibilitySnapshot::from_layout(layout(), Mat3::translate(50.0, 70.0).mul(&Mat3::scale(2.0, 3.0)))
+                .expect("finite affine text layout");
 
         assert_eq!(snapshot.text(), "aאב");
         assert_eq!(snapshot.clusters()[1].source_range, 1..5);
         assert!(snapshot.clusters()[1].level.is_rtl());
         assert_eq!(snapshot.bounds(), Bounds::new(50.0, 82.0, 60.0, 60.0));
-        assert_eq!(
-            snapshot.caret_rect(1),
-            Some(Bounds::new(110.0, 82.0, 0.0, 60.0))
-        );
+        assert_eq!(snapshot.caret_rect(1), Some(Bounds::new(110.0, 82.0, 0.0, 60.0)));
         assert_eq!(snapshot.hit_test(55.0, 80.0), Some(0));
     }
 
@@ -748,19 +716,13 @@ mod tests {
 
     #[test]
     fn snapshot_uses_vertical_caret_and_column_geometry() {
-        let snapshot = TextAccessibilitySnapshot::from_layout(
-            vertical_layout(),
-            Mat3::translate(5.0, 7.0),
-        )
-        .expect("finite affine text layout")
-        .with_selection(Some(0..2));
+        let snapshot = TextAccessibilitySnapshot::from_layout(vertical_layout(), Mat3::translate(5.0, 7.0))
+            .expect("finite affine text layout")
+            .with_selection(Some(0..2));
 
         assert_eq!(snapshot.writing_mode(), TextWritingMode::VerticalRl);
         assert_eq!(snapshot.bounds(), Bounds::new(25.0, 7.0, 10.0, 20.0));
-        assert_eq!(
-            snapshot.caret_rect(1),
-            Some(Bounds::new(25.0, 17.0, 10.0, 0.0))
-        );
+        assert_eq!(snapshot.caret_rect(1), Some(Bounds::new(25.0, 17.0, 10.0, 0.0)));
         assert_eq!(snapshot.hit_test(25.0, 8.0), Some(0));
         assert_eq!(
             snapshot.selected_rects(),
@@ -773,32 +735,24 @@ mod tests {
 
     #[test]
     fn snapshot_rejects_singular_transforms() {
-        assert!(
-            TextAccessibilitySnapshot::from_layout(layout(), Mat3::scale(0.0, 1.0)).is_none()
-        );
+        assert!(TextAccessibilitySnapshot::from_layout(layout(), Mat3::scale(0.0, 1.0)).is_none());
     }
 
     #[test]
     fn snapshot_rejects_malformed_source_ranges_and_line_indices() {
         let mut malformed_range = layout();
         malformed_range.lines[0].text_range = 0..6;
-        assert!(
-            TextAccessibilitySnapshot::from_layout(malformed_range, Mat3::identity())
-                .is_none()
-        );
+        assert!(TextAccessibilitySnapshot::from_layout(malformed_range, Mat3::identity()).is_none());
 
         let mut malformed_line = layout();
         malformed_line.clusters[0].line_index = 1;
-        assert!(
-            TextAccessibilitySnapshot::from_layout(malformed_line, Mat3::identity())
-                .is_none()
-        );
+        assert!(TextAccessibilitySnapshot::from_layout(malformed_line, Mat3::identity()).is_none());
     }
 
     #[test]
     fn snapshot_maps_to_a_generic_semantic_text_node() {
-        let snapshot = TextAccessibilitySnapshot::from_layout(layout(), Mat3::identity())
-            .expect("finite affine text layout");
+        let snapshot =
+            TextAccessibilitySnapshot::from_layout(layout(), Mat3::identity()).expect("finite affine text layout");
         let node = snapshot.to_semantic_node(aimer_accessibility::NodeId::new(42));
 
         assert_eq!(node.id(), aimer_accessibility::NodeId::new(42));
@@ -823,16 +777,8 @@ mod tests {
         )
         .expect("the full Unicode accessibility layout should be valid");
 
-        assert_eq!(
-            snapshot.clusters().len(),
-            snapshot.text().graphemes(true).count()
-        );
-        assert!(
-            snapshot
-                .clusters()
-                .iter()
-                .any(|cluster| cluster.level.is_rtl())
-        );
+        assert_eq!(snapshot.clusters().len(), snapshot.text().graphemes(true).count());
+        assert!(snapshot.clusters().iter().any(|cluster| cluster.level.is_rtl()));
         for cluster in snapshot.clusters() {
             assert!(snapshot.text().is_char_boundary(cluster.source_range.start));
             assert!(snapshot.text().is_char_boundary(cluster.source_range.end));

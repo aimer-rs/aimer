@@ -2,8 +2,8 @@
 
 use std::fmt::Write as _;
 
-use crate::{Node, Tree};
 use crate::wire::escape;
+use crate::{Node, Tree};
 
 /// What [`Tree::outline`] prints.
 ///
@@ -112,13 +112,24 @@ mod tests {
     fn tree() -> Tree {
         Tree {
             nodes: vec![
-                Node { depth: 0, id: Some(1), name: "App".into(), type_name: "StatelessElement".into(), ..Node::default() },
+                Node {
+                    depth: 0,
+                    id: Some(1),
+                    name: "App".into(),
+                    type_name: "StatelessElement".into(),
+                    ..Node::default()
+                },
                 Node {
                     depth: 1,
                     id: Some(2),
                     name: "Unknown".into(),
                     type_name: "RawFlex".into(),
-                    bounds: Some(Bounds { x: 0.4, y: 10.6, width: 300.0, height: 40.0 }),
+                    bounds: Some(Bounds {
+                        x: 0.4,
+                        y: 10.6,
+                        width: 300.0,
+                        height: 40.0,
+                    }),
                     ..Node::default()
                 },
                 Node {
@@ -143,50 +154,103 @@ mod tests {
 
     #[test]
     fn types_can_be_shown_for_every_element() {
-        let text = tree().outline(Outline { types: true, ..Outline::default() });
+        let text = tree().outline(Outline {
+            types: true,
+            ..Outline::default()
+        });
         assert!(text.starts_with("App <StatelessElement> #1\n"), "{text}");
     }
 
     #[test]
     fn what_a_depth_limit_hides_is_counted_on_its_parent() {
-        assert_eq!(tree().outline(Outline { max_depth: Some(0), ..Outline::default() }), "App #1 (+2)\n");
+        assert_eq!(
+            tree().outline(Outline {
+                max_depth: Some(0),
+                ..Outline::default()
+            }),
+            "App #1 (+2)\n"
+        );
     }
 
     #[test]
     fn compact_puts_a_chain_of_wrappers_on_one_line() {
-        let at = Some(Bounds { x: 0.0, y: 0.0, width: 80.0, height: 20.0 });
-        let node = |depth, id, name: &str| Node { depth, id: Some(id), name: name.into(), bounds: at, ..Node::default() };
+        let at = Some(Bounds {
+            x: 0.0,
+            y: 0.0,
+            width: 80.0,
+            height: 20.0,
+        });
+        let node = |depth, id, name: &str| Node {
+            depth,
+            id: Some(id),
+            name: name.into(),
+            bounds: at,
+            ..Node::default()
+        };
         let tree = Tree {
             nodes: vec![
                 node(0, 1, "App"),
                 node(1, 2, "Button"),
                 node(2, 3, "Button"),
                 node(3, 4, "GestureDetector"),
-                Node { label: Some("Save".into()), ..node(4, 5, "Text") },
+                Node {
+                    label: Some("Save".into()),
+                    ..node(4, 5, "Text")
+                },
             ],
         };
         assert_eq!(
-            tree.outline(Outline { compact: true, ..Outline::default() }),
+            tree.outline(Outline {
+                compact: true,
+                ..Outline::default()
+            }),
             "App › Button › GestureDetector › Text #1 [0,0 80x20] \"Save\"\n"
         );
     }
 
     #[test]
     fn compact_breaks_a_chain_where_the_tree_branches_or_the_rectangle_changes() {
-        let rect = |width| Some(Bounds { x: 0.0, y: 0.0, width, height: 1.0 });
-        let node = |depth, name: &str, width| Node { depth, name: name.into(), bounds: rect(width), ..Node::default() };
+        let rect = |width| {
+            Some(Bounds {
+                x: 0.0,
+                y: 0.0,
+                width,
+                height: 1.0,
+            })
+        };
+        let node = |depth, name: &str, width| Node {
+            depth,
+            name: name.into(),
+            bounds: rect(width),
+            ..Node::default()
+        };
         let tree = Tree {
-            nodes: vec![node(0, "App", 9.0), node(1, "Row", 5.0), node(2, "A", 2.0), node(2, "Pad", 3.0), node(3, "B", 3.0)],
+            nodes: vec![
+                node(0, "App", 9.0),
+                node(1, "Row", 5.0),
+                node(2, "A", 2.0),
+                node(2, "Pad", 3.0),
+                node(3, "B", 3.0),
+            ],
         };
         assert_eq!(
-            tree.outline(Outline { compact: true, ..Outline::default() }),
+            tree.outline(Outline {
+                compact: true,
+                ..Outline::default()
+            }),
             "App [0,0 9x1]\n  Row [0,0 5x1]\n    A [0,0 2x1]\n    Pad › B [0,0 3x1]\n"
         );
     }
 
     #[test]
     fn a_very_long_label_is_cut() {
-        let long = Tree { nodes: vec![Node { name: "Text".into(), label: Some("é".repeat(500)), ..Node::default() }] };
+        let long = Tree {
+            nodes: vec![Node {
+                name: "Text".into(),
+                label: Some("é".repeat(500)),
+                ..Node::default()
+            }],
+        };
         let text = long.outline(Outline::default());
         assert!(text.chars().count() < 120, "{text}");
         assert!(text.contains('…'), "{text}");

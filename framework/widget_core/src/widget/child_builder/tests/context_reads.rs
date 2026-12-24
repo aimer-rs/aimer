@@ -9,7 +9,7 @@
 use std::cell::RefCell;
 
 use super::*;
-use crate::{State, StateView, StateUpdater, StatefulElement, StatelessElement};
+use crate::{State, StateUpdater, StateView, StatefulElement, StatelessElement};
 
 /// An inherited value the host publishes and a subject may read.
 struct Published(u32);
@@ -135,7 +135,6 @@ impl Rebuildable for RowElement {
     }
 }
 
-
 struct Scene {
     ctx: BuildContext<'static>,
     element: StatefulElement,
@@ -153,8 +152,7 @@ fn scene(reads_context: bool) -> Scene {
         seen: seen.clone(),
         reads_context,
     });
-    let (element, host) =
-        StatefulElement::new_with_name::<Host, HostState>(Host { child }, &ctx, "Host", None);
+    let (element, host) = StatefulElement::new_with_name::<Host, HostState>(Host { child }, &ctx, "Host", None);
     Scene {
         ctx,
         element,
@@ -219,10 +217,7 @@ struct TouchedElement {
 
 impl Widget for Touched {
     fn to_element(self, _ctx: &BuildContext) -> AnyElement {
-        TouchedElement {
-            touches: self.touches,
-        }
-        .boxed()
+        TouchedElement { touches: self.touches }.boxed()
     }
 }
 
@@ -590,9 +585,17 @@ impl State<HashedHost> for HashedHostState {
             }),
         );
         if this.shape.publishes_before_placing {
-            PublishThenPlace { version: this.version, child: part }.boxed()
+            PublishThenPlace {
+                version: this.version,
+                child: part,
+            }
+            .boxed()
         } else if this.shape.publishes_after_placing {
-            PlaceThenPublish { version: this.version, child: part }.boxed()
+            PlaceThenPublish {
+                version: this.version,
+                child: part,
+            }
+            .boxed()
         } else {
             part.boxed()
         }
@@ -618,7 +621,10 @@ impl Widget for PublishThenPlace {
 
 impl State<PublishThenPlace> for PublishThenPlaceState {
     fn create(widget: PublishThenPlace) -> Self {
-        PublishThenPlaceState { version: widget.version, child: widget.child }
+        PublishThenPlaceState {
+            version: widget.version,
+            child: widget.child,
+        }
     }
 
     fn adopt_config_from(&mut self, new: Self) {
@@ -711,7 +717,10 @@ impl HashedScene {
 /// whole subtree is marked and walked on every rebuild of the owner.
 #[tokio::test]
 async fn an_unchanged_part_is_left_alone_when_its_owner_rebuilds_from_its_own_state() {
-    let scene = hashed_scene(OwnerShape { part_reads_context: true, ..OwnerShape::default() });
+    let scene = hashed_scene(OwnerShape {
+        part_reads_context: true,
+        ..OwnerShape::default()
+    });
     assert_eq!(scene.builds.get(), 1);
 
     for _ in 0..4 {
@@ -734,7 +743,11 @@ async fn an_unchanged_part_that_reads_what_its_owner_publishes_sees_the_new_valu
 
     scene.bump();
 
-    assert_eq!(scene.seen.get(), 1, "the unchanged part kept showing the value it first read");
+    assert_eq!(
+        scene.seen.get(),
+        1,
+        "the unchanged part kept showing the value it first read"
+    );
 }
 
 /// An owner that rebuilds because its parent placed it again, since it reads context, is not
@@ -756,15 +769,18 @@ async fn an_unchanged_part_sees_a_value_published_above_an_owner_that_a_placemen
         owner_seen: owner_seen.clone(),
         consumer: Rc::new(RefCell::new(None)),
     });
-    let (element, host) =
-        StatefulElement::new_with_name::<Host, HostState>(Host { child: owner }, &ctx, "Host", None);
+    let (element, host) = StatefulElement::new_with_name::<Host, HostState>(Host { child: owner }, &ctx, "Host", None);
     assert_eq!(seen.get(), 0);
 
     host.set_state(|state| state.version += 1);
     element.rebuild_if_dirty(&ctx);
 
     assert_eq!(owner_seen.get(), 1, "the owner was not rebuilt by the placement");
-    assert_eq!(seen.get(), 1, "the part kept the value it read before its owner was placed again");
+    assert_eq!(
+        seen.get(),
+        1,
+        "the part kept the value it read before its owner was placed again"
+    );
 }
 
 /// An owner whose own rebuild reads nothing new and publishes nothing still lets a part that
@@ -785,7 +801,10 @@ async fn an_unchanged_part_that_reads_no_context_is_not_built_again() {
 /// them, so the part must run again although its hash did not move.
 #[tokio::test]
 async fn an_unchanged_part_sees_what_changed_around_an_owner_marked_from_outside() {
-    let scene = hashed_scene(OwnerShape { part_reads_context: true, ..OwnerShape::default() });
+    let scene = hashed_scene(OwnerShape {
+        part_reads_context: true,
+        ..OwnerShape::default()
+    });
     assert_eq!(scene.seen.get(), 0);
 
     scene.ctx.insert_state(Published(7));
@@ -797,7 +816,11 @@ async fn an_unchanged_part_sees_what_changed_around_an_owner_marked_from_outside
         .mark_needs_rebuild();
     scene.element.rebuild_if_dirty(&scene.ctx);
 
-    assert_eq!(scene.seen.get(), 7, "the part was skipped for a rebuild its owner did not start itself");
+    assert_eq!(
+        scene.seen.get(),
+        7,
+        "the part was skipped for a rebuild its owner did not start itself"
+    );
 }
 
 /// A widget between the owner and the part publishes in its own build, which runs after the
@@ -812,7 +835,11 @@ async fn an_unchanged_part_sees_what_a_stateful_widget_around_it_publishes() {
 
     scene.bump();
 
-    assert_eq!(scene.seen.get(), 1, "the part kept the value it read before the widget around it published");
+    assert_eq!(
+        scene.seen.get(),
+        1,
+        "the part kept the value it read before the widget around it published"
+    );
 }
 
 /// The publication comes after the part was placed, so the placement could not see it. The

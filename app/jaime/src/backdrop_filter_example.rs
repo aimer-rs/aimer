@@ -1,13 +1,13 @@
 //! Text behind a filtered box stays readable outside its rectangular bounds.
 
 use aimer::decoration::{BackdropFilter, DecorationBox};
-use aimer::style::{
-    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, Color, FontWeight, LayoutSpacing,
-    Stroke, TextStyle,
-};
-use aimer::{Column, Container, Positioned, Stack, Widget};
 use aimer::quiver::AimerApp;
+use aimer::style::{
+    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, Color, FontWeight, LayoutSpacing, Stroke,
+    TextStyle,
+};
 use aimer::text::Text;
+use aimer::{Column, Container, Positioned, Stack, Widget};
 
 use crate::theme;
 

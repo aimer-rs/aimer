@@ -9,11 +9,11 @@ mod status;
 mod vitals;
 mod wire;
 
-pub use frames::{Frame, Frames, FramesError};
-pub use status::{Status, StatusError};
 pub use browser::{Browser, Crumb, Guide, RowItem};
+pub use frames::{Frame, Frames, FramesError};
 pub use outline::Outline;
 pub use rows::Row;
+pub use status::{Status, StatusError};
 pub use vitals::{Vitals, VitalsError};
 pub use wire::ParseError;
 
@@ -71,10 +71,16 @@ impl Tree {
     pub fn subtree(&self, id: u64) -> Option<Tree> {
         let start = self.nodes.iter().position(|node| node.id == Some(id))?;
         let base = self.nodes[start].depth;
-        let below = self.nodes[start + 1..].iter().take_while(|node| node.depth > base).count();
+        let below = self.nodes[start + 1..]
+            .iter()
+            .take_while(|node| node.depth > base)
+            .count();
         let nodes = self.nodes[start..=start + below]
             .iter()
-            .map(|node| Node { depth: node.depth - base, ..node.clone() })
+            .map(|node| Node {
+                depth: node.depth - base,
+                ..node.clone()
+            })
             .collect();
         Some(Tree { nodes })
     }
@@ -85,11 +91,23 @@ mod tests {
     use super::*;
 
     fn node(depth: u32, id: u64, name: &str) -> Node {
-        Node { depth, id: Some(id), name: name.into(), ..Node::default() }
+        Node {
+            depth,
+            id: Some(id),
+            name: name.into(),
+            ..Node::default()
+        }
     }
 
     fn sample() -> Tree {
-        Tree { nodes: vec![node(0, 1, "App"), node(1, 2, "Column"), node(2, 3, "Text"), node(1, 4, "Footer")] }
+        Tree {
+            nodes: vec![
+                node(0, 1, "App"),
+                node(1, 2, "Column"),
+                node(2, 3, "Text"),
+                node(1, 4, "Footer"),
+            ],
+        }
     }
 
     #[test]

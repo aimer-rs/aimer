@@ -76,8 +76,15 @@ where
     F: Fn(&str, &S) -> (Vec<StyledRange>, S),
 {
     pub(crate) fn new(initial: S, line: F) -> Self {
-        let previous = Previous { text: String::new(), lines: Vec::new() };
-        Self { initial, line, previous: RefCell::new(previous) }
+        let previous = Previous {
+            text: String::new(),
+            lines: Vec::new(),
+        };
+        Self {
+            initial,
+            line,
+            previous: RefCell::new(previous),
+        }
     }
 
     /// The ranges of `text`, taken from the last text's lines where they are the
@@ -129,7 +136,12 @@ where
         let run = |line: &str, state: &mut S| {
             let (ranges, end) = (self.line)(line, state);
             let start = std::mem::replace(state, end.clone());
-            Line { len: line.len(), start, end, ranges: ranges.into() }
+            Line {
+                len: line.len(),
+                start,
+                end,
+                ranges: ranges.into(),
+            }
         };
 
         let changed = text[prefix_bytes..new.len() - suffix_bytes]
@@ -155,14 +167,20 @@ where
         let mut offset = 0;
         for entry in &now {
             ranges.extend(entry.ranges.iter().map(|range| {
-                StyledRange::new(range.range.start + offset..range.range.end + offset, range.style.clone())
+                StyledRange::new(
+                    range.range.start + offset..range.range.end + offset,
+                    range.style.clone(),
+                )
             }));
             offset += entry.len;
         }
         debug_assert_eq!(offset, text.len());
         old_text.clear();
         old_text.push_str(text);
-        *previous = Previous { text: old_text, lines: now };
+        *previous = Previous {
+            text: old_text,
+            lines: now,
+        };
         ranges
     }
 }
@@ -201,7 +219,10 @@ mod tests {
         (ranges, open)
     }
 
-    fn counting() -> (LineHighlighter<bool, impl Fn(&str, &bool) -> (Vec<StyledRange>, bool)>, Rc<Cell<usize>>) {
+    fn counting() -> (
+        LineHighlighter<bool, impl Fn(&str, &bool) -> (Vec<StyledRange>, bool)>,
+        Rc<Cell<usize>>,
+    ) {
         let calls = Rc::new(Cell::new(0));
         let counted = Rc::clone(&calls);
         let highlighter = LineHighlighter::new(false, move |text: &str, state: &bool| {
@@ -257,8 +278,14 @@ mod tests {
             ("a fence removed", text.replacen("```\n", "", 1)),
             ("a line inserted", insert_at_line(&text, 30, "a new line\n")),
             ("a line deleted", text.replacen("line 21 of the note\n", "", 1)),
-            ("lines joined", text.replacen("line 21 of the note\nline 22", "line 21 of the noteline 22", 1)),
-            ("a line split", text.replacen("line 21 of the note", "line 21 of\n the note", 1)),
+            (
+                "lines joined",
+                text.replacen("line 21 of the note\nline 22", "line 21 of the noteline 22", 1),
+            ),
+            (
+                "a line split",
+                text.replacen("line 21 of the note", "line 21 of\n the note", 1),
+            ),
             ("the last line edited", format!("{text}!")),
             ("a trailing newline", format!("{text}\n")),
             ("the first line edited", format!("x{text}")),
@@ -299,10 +326,14 @@ mod tests {
 
         // A pair of fences is two toggles: the lines between them change and the state
         // after them is the one the old text had, so the lines after are not run.
-        let edited = insert_at_line(&text, 8, "```
+        let edited = insert_at_line(
+            &text,
+            8,
+            "```
 in the block
 ```
-");
+",
+        );
         assert_same(&highlighter.highlight(&edited), &fresh(&edited), "a block inserted");
         assert_eq!(calls.get() - before, 3, "the three lines that were inserted");
     }
@@ -316,8 +347,10 @@ in the block
 
         // One fence flips whether every later line is in a block, for good, so no
         // line after it can be taken from the old text.
-        let edited = insert_at_line(&text, 12, "```
-");
+        let edited = insert_at_line(
+            &text, 12, "```
+",
+        );
         assert_same(&highlighter.highlight(&edited), &fresh(&edited), "a fence inserted");
         let total = edited.split_inclusive('\n').count();
         assert_eq!(calls.get() - before, total - 12, "the new line and every line after it");
@@ -342,7 +375,11 @@ in the block
         for (before, after) in cases {
             let (highlighter, _) = counting();
             let _ = highlighter.highlight(before);
-            assert_same(&highlighter.highlight(after), &fresh(after), &format!("{before:?} -> {after:?}"));
+            assert_same(
+                &highlighter.highlight(after),
+                &fresh(after),
+                &format!("{before:?} -> {after:?}"),
+            );
         }
     }
 
@@ -359,12 +396,20 @@ in the block
         let (highlighter, _) = counting();
         let mut text = note();
         for step in 0..600 {
-            let boundaries = text.char_indices().map(|(at, _)| at).chain([text.len()]).collect::<Vec<_>>();
+            let boundaries = text
+                .char_indices()
+                .map(|(at, _)| at)
+                .chain([text.len()])
+                .collect::<Vec<_>>();
             let from = next(boundaries.len());
             let to = (from + next(4) * next(8)).min(boundaries.len() - 1);
             let with = if next(3) == 0 { "" } else { pieces[next(pieces.len())] };
             text.replace_range(boundaries[from]..boundaries[to], with);
-            assert_same(&highlighter.highlight(&text), &fresh(&text), &format!("step {step}: {text:?}"));
+            assert_same(
+                &highlighter.highlight(&text),
+                &fresh(&text),
+                &format!("step {step}: {text:?}"),
+            );
         }
     }
 }

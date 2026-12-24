@@ -18,10 +18,7 @@ pub struct FocusOwner<Id> {
 
 /// Returns the candidate `owner` is attached to, if it is still among them.
 #[inline]
-fn attached<Id: Copy + Eq>(
-    candidates: &[FocusCandidate<Id>],
-    owner: &FocusOwner<Id>,
-) -> Option<FocusCandidate<Id>> {
+fn attached<Id: Copy + Eq>(candidates: &[FocusCandidate<Id>], owner: &FocusOwner<Id>) -> Option<FocusCandidate<Id>> {
     candidates
         .iter()
         .find(|candidate| candidate.is_attached_to(owner.id, &owner.node))
@@ -214,9 +211,7 @@ impl<Id: Copy + Eq + Hash> FocusManager<Id> {
     /// Returns whether `id` + `node` is the current focus owner.
     #[inline]
     pub fn owns(&self, id: Id, node: &FocusNode) -> bool {
-        self.owner
-            .as_ref()
-            .is_some_and(|owner| owner.is_attached_to(id, node))
+        self.owner.as_ref().is_some_and(|owner| owner.is_attached_to(id, node))
     }
 
     /// Drops the autofocus history of identities `keep` rejects.
@@ -240,11 +235,7 @@ impl<Id: Copy + Eq + Hash> FocusManager<Id> {
     /// request made *while* the transition is delivered is not swallowed: it
     /// raises the counter past the recorded value and is resolved next frame.
     #[inline]
-    pub fn begin_synchronization(
-        &self,
-        tree_generation: u64,
-        tree_root: Option<Id>,
-    ) -> Option<FocusSync> {
+    pub fn begin_synchronization(&self, tree_generation: u64, tree_root: Option<Id>) -> Option<FocusSync> {
         let sync = FocusSync {
             request_generation: focus_request_generation(),
             trap_generation: focus_trap_generation(),
@@ -264,8 +255,7 @@ impl<Id: Copy + Eq + Hash> FocusManager<Id> {
     /// a request or a trap change is what makes focus look at the whole tree again.
     #[inline]
     pub fn only_tree_changed(&self, sync: &FocusSync) -> bool {
-        self.request_generation == sync.request_generation
-            && self.trap_generation == sync.trap_generation
+        self.request_generation == sync.request_generation && self.trap_generation == sync.trap_generation
     }
 
     /// Returns whether a focus request or a trap change has arrived since the
@@ -277,8 +267,7 @@ impl<Id: Copy + Eq + Hash> FocusManager<Id> {
     /// is yes.
     #[inline]
     pub fn has_unsettled_requests(&self) -> bool {
-        self.request_generation != focus_request_generation()
-            || self.trap_generation != focus_trap_generation()
+        self.request_generation != focus_request_generation() || self.trap_generation != focus_trap_generation()
     }
 
     /// Records that focus is resolved for `tree_generation` and `tree_root`.
@@ -286,12 +275,7 @@ impl<Id: Copy + Eq + Hash> FocusManager<Id> {
     /// `sync` must be the token returned by
     /// [`begin_synchronization`](Self::begin_synchronization) for this frame.
     #[inline]
-    pub fn mark_synchronized(
-        &mut self,
-        tree_generation: u64,
-        tree_root: Option<Id>,
-        sync: FocusSync,
-    ) {
+    pub fn mark_synchronized(&mut self, tree_generation: u64, tree_root: Option<Id>, sync: FocusSync) {
         self.tree_generation = tree_generation;
         self.tree_root = tree_root;
         self.request_generation = sync.request_generation;
@@ -376,18 +360,11 @@ impl<Id: Copy + Eq + Hash> FocusManager<Id> {
         let mut target = restore
             .as_ref()
             .and_then(|owner| attached(candidates, owner))
-            .or_else(|| {
-                self.owner
-                    .as_ref()
-                    .and_then(|owner| attached(candidates, owner))
-            });
+            .or_else(|| self.owner.as_ref().and_then(|owner| attached(candidates, owner)));
 
         if target.is_none() {
             for candidate in candidates {
-                if candidate.autofocus
-                    && self.autofocus_seen.insert(candidate.id)
-                    && target.is_none()
-                {
+                if candidate.autofocus && self.autofocus_seen.insert(candidate.id) && target.is_none() {
                     target = Some(candidate.clone());
                 }
             }
@@ -400,12 +377,7 @@ impl<Id: Copy + Eq + Hash> FocusManager<Id> {
         if requests.is_empty() {
             return target;
         }
-        requests.sort_unstable_by_key(|candidate| {
-            candidate
-                .node
-                .request()
-                .map_or(u64::MAX, |request| request.order())
-        });
+        requests.sort_unstable_by_key(|candidate| candidate.node.request().map_or(u64::MAX, |request| request.order()));
 
         for candidate in requests {
             let Some(request) = candidate.node.request() else {
@@ -469,11 +441,7 @@ impl<Id: Copy + Eq + Hash> FocusManager<Id> {
     /// is nothing focusable, and while another region
     /// [traps](Self::is_suspended) focus — so a host that finds no target can
     /// pass `Tab` on to whatever does own the keyboard.
-    pub fn traverse(
-        &self,
-        candidates: &[FocusCandidate<Id>],
-        reverse: bool,
-    ) -> Option<FocusCandidate<Id>> {
+    pub fn traverse(&self, candidates: &[FocusCandidate<Id>], reverse: bool) -> Option<FocusCandidate<Id>> {
         if self.is_suspended() {
             return None;
         }
@@ -501,10 +469,7 @@ mod tests {
         FocusCandidate::new(id, node.clone(), true)
     }
 
-    fn synchronize(
-        manager: &mut FocusManager<u32>,
-        candidates: &[FocusCandidate<u32>],
-    ) -> FocusTransition<u32> {
+    fn synchronize(manager: &mut FocusManager<u32>, candidates: &[FocusCandidate<u32>]) -> FocusTransition<u32> {
         let target = manager.resolve(candidates);
         manager.transition(target)
     }
@@ -521,11 +486,7 @@ mod tests {
         assert_eq!(manager.focused(), Some(1));
         assert!(node.has_focus());
         assert!(transition.lost.is_none());
-        assert!(
-            transition
-                .gained
-                .is_some_and(|gained| gained.is_attached_to(1, &node))
-        );
+        assert!(transition.gained.is_some_and(|gained| gained.is_attached_to(1, &node)));
         assert!(node.request().is_none());
     }
 
@@ -601,11 +562,7 @@ mod tests {
         second.request_focus();
         let transition = synchronize(&mut manager, &[candidate(1, &first), candidate(2, &second)]);
 
-        assert!(
-            transition
-                .lost
-                .is_some_and(|lost| lost.is_attached_to(1, &first))
-        );
+        assert!(transition.lost.is_some_and(|lost| lost.is_attached_to(1, &first)));
         assert!(
             transition
                 .gained
@@ -668,11 +625,7 @@ mod tests {
                 .traverse(&candidates, false)
                 .is_some_and(|target| target.id == 2)
         );
-        assert!(
-            manager
-                .traverse(&candidates, true)
-                .is_some_and(|target| target.id == 2)
-        );
+        assert!(manager.traverse(&candidates, true).is_some_and(|target| target.id == 2));
         assert!(manager.traverse(&[], false).is_none());
     }
 
@@ -732,11 +685,7 @@ mod tests {
         assert!(manager.is_suspended());
         assert_eq!(manager.focused(), None);
         assert!(!node.has_focus());
-        assert!(
-            transition
-                .lost
-                .is_some_and(|lost| lost.is_attached_to(1, &node))
-        );
+        assert!(transition.lost.is_some_and(|lost| lost.is_attached_to(1, &node)));
     }
 
     #[test]
@@ -773,11 +722,7 @@ mod tests {
         assert!(!manager.is_suspended());
         assert_eq!(manager.focused(), Some(1));
         assert!(node.has_focus());
-        assert!(
-            transition
-                .gained
-                .is_some_and(|gained| gained.is_attached_to(1, &node))
-        );
+        assert!(transition.gained.is_some_and(|gained| gained.is_attached_to(1, &node)));
     }
 
     #[test]
@@ -796,11 +741,7 @@ mod tests {
 
         drop(inner);
         synchronize(&mut manager, &candidates);
-        assert_eq!(
-            manager.focused(),
-            None,
-            "the outer trap still confines focus"
-        );
+        assert_eq!(manager.focused(), None, "the outer trap still confines focus");
 
         drop(outer);
         synchronize(&mut manager, &candidates);
@@ -874,11 +815,7 @@ mod tests {
         assert_eq!(manager.scope(), Some(7));
         assert_eq!(manager.focused(), None);
         assert!(!outside.has_focus());
-        assert!(
-            transition
-                .lost
-                .is_some_and(|lost| lost.is_attached_to(1, &outside))
-        );
+        assert!(transition.lost.is_some_and(|lost| lost.is_attached_to(1, &outside)));
     }
 
     #[test]
@@ -902,11 +839,7 @@ mod tests {
         assert_eq!(manager.focused(), Some(1));
         assert!(outside.has_focus());
         assert!(!inside.has_focus());
-        assert!(
-            transition
-                .lost
-                .is_some_and(|lost| lost.is_attached_to(2, &inside))
-        );
+        assert!(transition.lost.is_some_and(|lost| lost.is_attached_to(2, &inside)));
     }
 
     #[test]
@@ -915,11 +848,7 @@ mod tests {
         let outside = FocusNode::new();
         let outer = FocusNode::new();
         let inner = FocusNode::new();
-        let whole_tree = [
-            candidate(1, &outside),
-            candidate(2, &outer),
-            candidate(3, &inner),
-        ];
+        let whole_tree = [candidate(1, &outside), candidate(2, &outer), candidate(3, &inner)];
 
         outside.request_focus();
         synchronize(&mut manager, &whole_tree);

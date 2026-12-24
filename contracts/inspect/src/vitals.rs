@@ -105,7 +105,10 @@ mod tests {
 
     #[test]
     fn unknown_numbers_are_skipped_and_broken_ones_are_not() {
-        assert_eq!("gpu=high\nheap=3\n".parse::<Vitals>().map(|vitals| vitals.heap), Ok(Some(3)));
+        assert_eq!(
+            "gpu=high\nheap=3\n".parse::<Vitals>().map(|vitals| vitals.heap),
+            Ok(Some(3))
+        );
         for text in ["heap", "heap=much", "\n"] {
             assert_eq!(text.parse::<Vitals>(), Err(VitalsError), "{text:?}");
         }

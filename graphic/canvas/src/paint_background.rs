@@ -21,9 +21,8 @@ pub fn composite_background(foreground: Option<Color>, background: Color) -> Col
     let front = u32::from(alpha) * 255;
     let back = u32::from(ba) * (255 - u32::from(alpha));
     let total = front + back;
-    let channel = |value: u8, below: u8| {
-        ((u32::from(value) * front + u32::from(below) * back + total / 2) / total) as u8
-    };
+    let channel =
+        |value: u8, below: u8| ((u32::from(value) * front + u32::from(below) * back + total / 2) / total) as u8;
     Color::Rgba(
         channel(r, br),
         channel(g, bg),
@@ -43,19 +42,13 @@ mod tests {
             composite_background(Some(Color::Transparent), Color::WHITE),
             Color::WHITE
         );
-        assert_eq!(
-            composite_background(Some(Color::BLACK), Color::WHITE),
-            Color::BLACK
-        );
+        assert_eq!(composite_background(Some(Color::BLACK), Color::WHITE), Color::BLACK);
         assert_eq!(
             composite_background(Some(Color::Rgba(0, 0, 0, 192)), Color::WHITE),
             Color::Rgb(63, 63, 63)
         );
         assert_eq!(
-            composite_background(
-                Some(Color::Rgba(255, 0, 0, 128)),
-                Color::Rgba(0, 0, 255, 128)
-            ),
+            composite_background(Some(Color::Rgba(255, 0, 0, 128)), Color::Rgba(0, 0, 255, 128)),
             Color::Rgba(170, 0, 85, 192)
         );
     }

@@ -3,9 +3,8 @@
 use super::super::SfntError;
 use super::super::Tag;
 use super::{
-    ClassDef, GPOS_TAG, GSUB_TAG, Gdef, LayoutGlyph, MAX_EXTENSION_DEPTH, ValueAdjustment,
-    checked_add, checked_mul, ensure, malformed, read_i16, read_u16, read_u32, relative_offset,
-    slice_from,
+    ClassDef, GPOS_TAG, GSUB_TAG, Gdef, LayoutGlyph, MAX_EXTENSION_DEPTH, ValueAdjustment, checked_add, checked_mul,
+    ensure, malformed, read_i16, read_u16, read_u32, relative_offset, slice_from,
 };
 
 #[derive(Clone)]
@@ -124,8 +123,8 @@ fn compile_subtable_bytes(
                     return Ok(None);
                 }
                 let extension_type = read_u16(subtable, 2, GSUB_TAG)?;
-                let extension_offset = usize::try_from(read_u32(subtable, 4, GSUB_TAG)?)
-                    .map_err(|_| SfntError::ArithmeticOverflow)?;
+                let extension_offset =
+                    usize::try_from(read_u32(subtable, 4, GSUB_TAG)?).map_err(|_| SfntError::ArithmeticOverflow)?;
                 let extension = slice_from(subtable, extension_offset, GSUB_TAG)?;
                 compile_subtable_bytes(extension, GSUB_TAG, extension_type, extension_depth + 1)
             }
@@ -149,8 +148,8 @@ fn compile_subtable_bytes(
                     return Ok(None);
                 }
                 let extension_type = read_u16(subtable, 2, GPOS_TAG)?;
-                let extension_offset = usize::try_from(read_u32(subtable, 4, GPOS_TAG)?)
-                    .map_err(|_| SfntError::ArithmeticOverflow)?;
+                let extension_offset =
+                    usize::try_from(read_u32(subtable, 4, GPOS_TAG)?).map_err(|_| SfntError::ArithmeticOverflow)?;
                 let extension = slice_from(subtable, extension_offset, GPOS_TAG)?;
                 compile_subtable_bytes(extension, GPOS_TAG, extension_type, extension_depth + 1)
             }
@@ -227,11 +226,7 @@ impl CoveragePlan {
 
 fn parse_single(subtable: &[u8]) -> Result<SinglePlan, SfntError> {
     let format = read_u16(subtable, 0, GSUB_TAG)?;
-    let coverage = CoveragePlan::parse(
-        subtable,
-        usize::from(read_u16(subtable, 2, GSUB_TAG)?),
-        GSUB_TAG,
-    )?;
+    let coverage = CoveragePlan::parse(subtable, usize::from(read_u16(subtable, 2, GSUB_TAG)?), GSUB_TAG)?;
     let replacement = match format {
         1 => SingleReplacement::Delta(read_i16(subtable, 4, GSUB_TAG)?),
         2 => {
@@ -245,53 +240,28 @@ fn parse_single(subtable: &[u8]) -> Result<SinglePlan, SfntError> {
         }
         _ => return Err(malformed(GSUB_TAG)),
     };
-    Ok(SinglePlan {
-        coverage,
-        replacement,
-    })
+    Ok(SinglePlan { coverage, replacement })
 }
 
 fn parse_ligature(subtable: &[u8]) -> Result<LigaturePlan, SfntError> {
     if read_u16(subtable, 0, GSUB_TAG)? != 1 {
         return Err(malformed(GSUB_TAG));
     }
-    let coverage = CoveragePlan::parse(
-        subtable,
-        usize::from(read_u16(subtable, 2, GSUB_TAG)?),
-        GSUB_TAG,
-    )?;
+    let coverage = CoveragePlan::parse(subtable, usize::from(read_u16(subtable, 2, GSUB_TAG)?), GSUB_TAG)?;
     let set_count = usize::from(read_u16(subtable, 4, GSUB_TAG)?);
     ensure(subtable, 6, checked_mul(set_count, 2)?, GSUB_TAG)?;
     let mut sets = Vec::with_capacity(set_count);
     for set_index in 0..set_count {
-        let set_offset = relative_offset(
-            subtable,
-            0,
-            read_u16(subtable, 6 + set_index * 2, GSUB_TAG)?,
-            GSUB_TAG,
-        )?;
+        let set_offset = relative_offset(subtable, 0, read_u16(subtable, 6 + set_index * 2, GSUB_TAG)?, GSUB_TAG)?;
         let count = usize::from(read_u16(subtable, set_offset, GSUB_TAG)?);
-        ensure(
-            subtable,
-            checked_add(set_offset, 2)?,
-            checked_mul(count, 2)?,
-            GSUB_TAG,
-        )?;
+        ensure(subtable, checked_add(set_offset, 2)?, checked_mul(count, 2)?, GSUB_TAG)?;
         let mut rules = Vec::with_capacity(count);
         for rule_index in 0..count {
             let offset = checked_add(set_offset, 2 + rule_index * 2)?;
-            let ligature_offset = relative_offset(
-                subtable,
-                set_offset,
-                read_u16(subtable, offset, GSUB_TAG)?,
-                GSUB_TAG,
-            )?;
+            let ligature_offset =
+                relative_offset(subtable, set_offset, read_u16(subtable, offset, GSUB_TAG)?, GSUB_TAG)?;
             let glyph_id = read_u16(subtable, ligature_offset, GSUB_TAG)?;
-            let component_count = usize::from(read_u16(
-                subtable,
-                checked_add(ligature_offset, 2)?,
-                GSUB_TAG,
-            )?);
+            let component_count = usize::from(read_u16(subtable, checked_add(ligature_offset, 2)?, GSUB_TAG)?);
             // Some variable fonts contain one-component ligature records as
             // a compact single-glyph substitution. Treat those as valid
             // replacement rules; zero components is still malformed.
@@ -306,16 +276,9 @@ fn parse_ligature(subtable: &[u8]) -> Result<LigaturePlan, SfntError> {
             )?;
             let mut components = Vec::with_capacity(component_count - 1);
             for component_index in 1..component_count {
-                components.push(read_u16(
-                    subtable,
-                    ligature_offset + 2 + component_index * 2,
-                    GSUB_TAG,
-                )?);
+                components.push(read_u16(subtable, ligature_offset + 2 + component_index * 2, GSUB_TAG)?);
             }
-            rules.push(LigatureRule {
-                glyph_id,
-                components,
-            });
+            rules.push(LigatureRule { glyph_id, components });
         }
         sets.push(rules);
     }
@@ -324,11 +287,7 @@ fn parse_ligature(subtable: &[u8]) -> Result<LigaturePlan, SfntError> {
 
 fn parse_pair(subtable: &[u8]) -> Result<PairPlan, SfntError> {
     let format = read_u16(subtable, 0, GPOS_TAG)?;
-    let coverage = CoveragePlan::parse(
-        subtable,
-        usize::from(read_u16(subtable, 2, GPOS_TAG)?),
-        GPOS_TAG,
-    )?;
+    let coverage = CoveragePlan::parse(subtable, usize::from(read_u16(subtable, 2, GPOS_TAG)?), GPOS_TAG)?;
     let value_format_1 = read_u16(subtable, 4, GPOS_TAG)?;
     let value_format_2 = read_u16(subtable, 6, GPOS_TAG)?;
     let value_size_1 = super::value_record_size(value_format_1, GPOS_TAG)?;
@@ -340,12 +299,8 @@ fn parse_pair(subtable: &[u8]) -> Result<PairPlan, SfntError> {
             let record_size = checked_add(2, checked_add(value_size_1, value_size_2)?)?;
             let mut sets = Vec::with_capacity(set_count);
             for set_index in 0..set_count {
-                let set_offset = relative_offset(
-                    subtable,
-                    0,
-                    read_u16(subtable, 10 + set_index * 2, GPOS_TAG)?,
-                    GPOS_TAG,
-                )?;
+                let set_offset =
+                    relative_offset(subtable, 0, read_u16(subtable, 10 + set_index * 2, GPOS_TAG)?, GPOS_TAG)?;
                 let pair_count = usize::from(read_u16(subtable, set_offset, GPOS_TAG)?);
                 ensure(
                     subtable,
@@ -357,18 +312,10 @@ fn parse_pair(subtable: &[u8]) -> Result<PairPlan, SfntError> {
                 for index in 0..pair_count {
                     let record = set_offset + 2 + index * record_size;
                     let second_glyph = read_u16(subtable, record, GPOS_TAG)?;
-                    let (first, first_size) = super::read_value_adjustment(
-                        subtable,
-                        record + 2,
-                        value_format_1,
-                        GPOS_TAG,
-                    )?;
-                    let (second, _) = super::read_value_adjustment(
-                        subtable,
-                        record + 2 + first_size,
-                        value_format_2,
-                        GPOS_TAG,
-                    )?;
+                    let (first, first_size) =
+                        super::read_value_adjustment(subtable, record + 2, value_format_1, GPOS_TAG)?;
+                    let (second, _) =
+                        super::read_value_adjustment(subtable, record + 2 + first_size, value_format_2, GPOS_TAG)?;
                     records.push(PairRecord {
                         second_glyph,
                         first,
@@ -387,29 +334,17 @@ fn parse_pair(subtable: &[u8]) -> Result<PairPlan, SfntError> {
             if class_1_count == 0 || class_2_count == 0 {
                 return Err(malformed(GPOS_TAG));
             }
-            let class_1 = ClassDef::new(subtable, class_1_offset, GPOS_TAG)?
-                .ok_or_else(|| malformed(GPOS_TAG))?;
-            let class_2 = ClassDef::new(subtable, class_2_offset, GPOS_TAG)?
-                .ok_or_else(|| malformed(GPOS_TAG))?;
+            let class_1 = ClassDef::new(subtable, class_1_offset, GPOS_TAG)?.ok_or_else(|| malformed(GPOS_TAG))?;
+            let class_2 = ClassDef::new(subtable, class_2_offset, GPOS_TAG)?.ok_or_else(|| malformed(GPOS_TAG))?;
             let record_size = checked_add(value_size_1, value_size_2)?;
             let record_count = checked_mul(class_1_count, class_2_count)?;
-            ensure(
-                subtable,
-                16,
-                checked_mul(record_count, record_size)?,
-                GPOS_TAG,
-            )?;
+            ensure(subtable, 16, checked_mul(record_count, record_size)?, GPOS_TAG)?;
             let mut records = Vec::with_capacity(record_count);
             for index in 0..record_count {
                 let record = 16 + index * record_size;
-                let (first, first_size) =
-                    super::read_value_adjustment(subtable, record, value_format_1, GPOS_TAG)?;
-                let (second, _) = super::read_value_adjustment(
-                    subtable,
-                    record + first_size,
-                    value_format_2,
-                    GPOS_TAG,
-                )?;
+                let (first, first_size) = super::read_value_adjustment(subtable, record, value_format_1, GPOS_TAG)?;
+                let (second, _) =
+                    super::read_value_adjustment(subtable, record + first_size, value_format_2, GPOS_TAG)?;
                 records.push((first, second));
             }
             PairKind::Format2 {
@@ -428,11 +363,7 @@ fn parse_cursive(subtable: &[u8]) -> Result<CursivePlan, SfntError> {
     if read_u16(subtable, 0, GPOS_TAG)? != 1 {
         return Err(malformed(GPOS_TAG));
     }
-    let coverage = CoveragePlan::parse(
-        subtable,
-        usize::from(read_u16(subtable, 2, GPOS_TAG)?),
-        GPOS_TAG,
-    )?;
+    let coverage = CoveragePlan::parse(subtable, usize::from(read_u16(subtable, 2, GPOS_TAG)?), GPOS_TAG)?;
     let count = usize::from(read_u16(subtable, 4, GPOS_TAG)?);
     ensure(subtable, 6, checked_mul(count, 4)?, GPOS_TAG)?;
     let mut records = Vec::with_capacity(count);
@@ -452,16 +383,8 @@ fn parse_mark(subtable: &[u8]) -> Result<MarkPlan, SfntError> {
     if read_u16(subtable, 0, GPOS_TAG)? != 1 {
         return Err(malformed(GPOS_TAG));
     }
-    let mark_coverage = CoveragePlan::parse(
-        subtable,
-        usize::from(read_u16(subtable, 2, GPOS_TAG)?),
-        GPOS_TAG,
-    )?;
-    let base_coverage = CoveragePlan::parse(
-        subtable,
-        usize::from(read_u16(subtable, 4, GPOS_TAG)?),
-        GPOS_TAG,
-    )?;
+    let mark_coverage = CoveragePlan::parse(subtable, usize::from(read_u16(subtable, 2, GPOS_TAG)?), GPOS_TAG)?;
+    let base_coverage = CoveragePlan::parse(subtable, usize::from(read_u16(subtable, 4, GPOS_TAG)?), GPOS_TAG)?;
     let class_count = usize::from(read_u16(subtable, 6, GPOS_TAG)?);
     if class_count == 0 {
         return Err(malformed(GPOS_TAG));
@@ -503,11 +426,7 @@ fn parse_mark(subtable: &[u8]) -> Result<MarkPlan, SfntError> {
         let mut anchors = Vec::with_capacity(class_count);
         for class in 0..class_count {
             let anchor_offset = usize::from(read_u16(subtable, record + class * 2, GPOS_TAG)?);
-            anchors.push(super::anchor_position(
-                subtable,
-                base_array_offset,
-                anchor_offset,
-            )?);
+            anchors.push(super::anchor_position(subtable, base_array_offset, anchor_offset)?);
         }
         base_records.push(anchors);
     }
@@ -525,11 +444,7 @@ impl CompiledSubtable {
         matches!(self, Self::Ligature(_))
     }
 
-    pub(super) fn apply_single_at(
-        &self,
-        advances: &[u16],
-        glyph: &mut LayoutGlyph,
-    ) -> Result<Option<bool>, SfntError> {
+    pub(super) fn apply_single_at(&self, advances: &[u16], glyph: &mut LayoutGlyph) -> Result<Option<bool>, SfntError> {
         let Self::Single(plan) = self else {
             return Ok(None);
         };
@@ -538,9 +453,7 @@ impl CompiledSubtable {
         };
         let replacement = match &plan.replacement {
             SingleReplacement::Delta(delta) => glyph.glyph_id.wrapping_add(*delta as u16),
-            SingleReplacement::Values(values) => {
-                *values.get(index).ok_or_else(|| malformed(GSUB_TAG))?
-            }
+            SingleReplacement::Values(values) => *values.get(index).ok_or_else(|| malformed(GSUB_TAG))?,
         };
         if replacement == glyph.glyph_id {
             return Ok(Some(false));
@@ -576,10 +489,7 @@ impl CompiledSubtable {
                 index += 1;
                 continue;
             };
-            let rules = plan
-                .sets
-                .get(set_index)
-                .ok_or_else(|| malformed(GSUB_TAG))?;
+            let rules = plan.sets.get(set_index).ok_or_else(|| malformed(GSUB_TAG))?;
             let mut best = None;
             for rule in rules {
                 if rule.components.len() > glyphs.len() - index - 1 {
@@ -588,8 +498,7 @@ impl CompiledSubtable {
                 let mut matches = true;
                 for (offset, expected) in rule.components.iter().enumerate() {
                     let candidate = index + offset + 1;
-                    if (lookup_flags != 0
-                        && gdef.ignores(glyphs[candidate].glyph_id, lookup_flags)?)
+                    if (lookup_flags != 0 && gdef.ignores(glyphs[candidate].glyph_id, lookup_flags)?)
                         || glyphs[candidate].glyph_id != *expected
                     {
                         matches = false;
@@ -685,27 +594,15 @@ impl CompiledSubtable {
         let Some(previous_index) = plan.coverage.index(previous_glyph) else {
             return Ok(None);
         };
-        let (current_entry, _) = plan
-            .records
-            .get(current_index)
-            .ok_or_else(|| malformed(GPOS_TAG))?;
-        let (_, previous_exit) = plan
-            .records
-            .get(previous_index)
-            .ok_or_else(|| malformed(GPOS_TAG))?;
-        let (Some((current_x, current_y)), Some((previous_x, previous_y))) =
-            (current_entry, previous_exit)
-        else {
+        let (current_entry, _) = plan.records.get(current_index).ok_or_else(|| malformed(GPOS_TAG))?;
+        let (_, previous_exit) = plan.records.get(previous_index).ok_or_else(|| malformed(GPOS_TAG))?;
+        let (Some((current_x, current_y)), Some((previous_x, previous_y))) = (current_entry, previous_exit) else {
             return Ok(None);
         };
         Ok(Some((previous_x - current_x, previous_y - current_y)))
     }
 
-    pub(super) fn mark_adjustment(
-        &self,
-        mark_glyph: u16,
-        base_glyph: u16,
-    ) -> Result<Option<(i32, i32)>, SfntError> {
+    pub(super) fn mark_adjustment(&self, mark_glyph: u16, base_glyph: u16) -> Result<Option<(i32, i32)>, SfntError> {
         let plan = match self {
             Self::MarkToBase(plan) | Self::MarkToMark(plan) => plan,
             _ => return Ok(None),
@@ -716,10 +613,7 @@ impl CompiledSubtable {
         let Some(base_index) = plan.base_coverage.index(base_glyph) else {
             return Ok(None);
         };
-        let (mark_class, mark_anchor) = plan
-            .mark_records
-            .get(mark_index)
-            .ok_or_else(|| malformed(GPOS_TAG))?;
+        let (mark_class, mark_anchor) = plan.mark_records.get(mark_index).ok_or_else(|| malformed(GPOS_TAG))?;
         if *mark_class >= plan.class_count {
             return Err(malformed(GPOS_TAG));
         }

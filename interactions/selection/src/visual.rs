@@ -20,13 +20,7 @@ pub struct VisualState<'a, V> {
 
 impl<'a, V: Copy> VisualState<'a, V> {
     #[inline]
-    pub(crate) fn new(
-        value: V,
-        label: Option<&'a str>,
-        error: Option<&'a str>,
-        flags: Flags,
-        disabled: bool,
-    ) -> Self {
+    pub(crate) fn new(value: V, label: Option<&'a str>, error: Option<&'a str>, flags: Flags, disabled: bool) -> Self {
         Self {
             value,
             label,

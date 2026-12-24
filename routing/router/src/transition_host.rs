@@ -3,10 +3,12 @@ use std::rc::Rc;
 
 use aimer_animation::{AnimInstant, AnimatedBuilder, AnimationController, Curve, PresentationClip, curves};
 use aimer_cupid::utilities::Rect;
-use aimer_widget::base::{BuildContext, ResolvedSize, Size, Vec2d};
 use aimer_events::element::ElementEvent;
-use aimer_widget::{AnyElement, AnyWidget, ChildBuilder, Drawable, Element, EventDispatchContext, EventElement, EventResult,
-    Key, LayoutElement, Rebuildable, VisitorElement, Widget, request_isolated_animation_frame};
+use aimer_widget::base::{BuildContext, ResolvedSize, Size, Vec2d};
+use aimer_widget::{
+    AnyElement, AnyWidget, ChildBuilder, Drawable, Element, EventDispatchContext, EventElement, EventResult, Key,
+    LayoutElement, Rebuildable, VisitorElement, Widget, request_isolated_animation_frame,
+};
 
 use aimer_attribute::Dimension;
 use aimer_container::SizedBox;
@@ -14,9 +16,10 @@ use aimer_container::SizedBox;
 use self::backing::{BackingLayer, SharedHost, backing_presentation};
 use crate::outlet::RouteChildContext;
 use crate::swipe_back::SwipeLink;
-use crate::{AnchoredFrame, NavigationAction, NavigationContext, NavigationTransition,
-    NavigationTransitionFrame, PaintPresentation, ResolvedNavigationTransition, Route,
-    TransitionChoice, TransitionPage};
+use crate::{
+    AnchoredFrame, NavigationAction, NavigationContext, NavigationTransition, NavigationTransitionFrame,
+    PaintPresentation, ResolvedNavigationTransition, Route, TransitionChoice, TransitionPage,
+};
 
 /// Ambient operation shared with nested shell outlets, independently of their route type.
 #[derive(Clone, Copy, Default)]
@@ -42,7 +45,13 @@ pub(crate) struct NavigationPages<R: Route> {
 }
 
 impl<R: Route> Default for NavigationPages<R> {
-    fn default() -> Self { Self { current: None, playback: None, swipe_target: None } }
+    fn default() -> Self {
+        Self {
+            current: None,
+            playback: None,
+            swipe_target: None,
+        }
+    }
 }
 
 impl<R: Route> NavigationPages<R> {
@@ -66,40 +75,75 @@ impl<R: Route> NavigationPages<R> {
             // that committed has already built the page history is popping to.
             let adopted = self.take_committed_underlay(&path);
             self.swipe_target = None;
-            if let Some(playback) = self.playback.take() { playback.finish(); }
-            let effect = self.current.as_ref().filter(|_| adopted.is_none()).and_then(|(from, _, _)| {
-                // A persistent shell delegates child motion to its own outlet.
-                if from.shell_key().is_some() && from.shell_key() == route.shell_key() { return None; }
-                let navigation = NavigationContext { from, to: &route, action, build_context: ctx };
-                let owner = if action == NavigationAction::Pop { from } else { &route };
-                match owner.navigation_transition() {
-                    TransitionChoice::Disabled => None,
-                    TransitionChoice::Inherit => fallback.and_then(|effect| effect.resolve(&navigation)),
-                    TransitionChoice::Custom(effect) => effect.resolve(&navigation),
-                }
-            }).filter(|effect| !effect.duration.is_zero());
+            if let Some(playback) = self.playback.take() {
+                playback.finish();
+            }
+            let effect = self
+                .current
+                .as_ref()
+                .filter(|_| adopted.is_none())
+                .and_then(|(from, _, _)| {
+                    // A persistent shell delegates child motion to its own outlet.
+                    if from.shell_key().is_some() && from.shell_key() == route.shell_key() {
+                        return None;
+                    }
+                    let navigation = NavigationContext {
+                        from,
+                        to: &route,
+                        action,
+                        build_context: ctx,
+                    };
+                    let owner = if action == NavigationAction::Pop { from } else { &route };
+                    match owner.navigation_transition() {
+                        TransitionChoice::Disabled => None,
+                        TransitionChoice::Inherit => fallback.and_then(|effect| effect.resolve(&navigation)),
+                        TransitionChoice::Custom(effect) => effect.resolve(&navigation),
+                    }
+                })
+                .filter(|effect| !effect.duration.is_zero());
             // Ordinary route entries are distinct even when their widget types
             // match. Shell entries intentionally share a boundary identity.
-            let key = self.current.as_ref().filter(|(from, _, _)|
-                route.shell_key().is_some() && route.shell_key() == from.shell_key())
-                .and_then(|(_, _, child)| child.key()).unwrap_or_else(Key::unique);
-            let child = adopted.unwrap_or_else(|| ChildBuilder::from_widget(ScopedPage {
-                widget: build(route.clone()), context: RouteChildContext::capture_page(ctx, key.clone()), key,
-            }));
+            let key = self
+                .current
+                .as_ref()
+                .filter(|(from, _, _)| route.shell_key().is_some() && route.shell_key() == from.shell_key())
+                .and_then(|(_, _, child)| child.key())
+                .unwrap_or_else(Key::unique);
+            let child = adopted.unwrap_or_else(|| {
+                ChildBuilder::from_widget(ScopedPage {
+                    widget: build(route.clone()),
+                    context: RouteChildContext::capture_page(ctx, key.clone()),
+                    key,
+                })
+            });
             let previous = self.current.replace((route, path, child));
-            self.playback = effect.and_then(|effect| previous.map(|(_, _, child)| {
-                let controller = AnimationController::new(effect.duration, effect.curve.clone());
-                controller.forward_from_first_tick();
-                aimer_events::window::request_animation_frame();
-                Rc::new(Playback { effect, controller, outgoing: RefCell::new(Some(child)), finished: Cell::new(false), swipe: None })
-            }));
+            self.playback = effect.and_then(|effect| {
+                previous.map(|(_, _, child)| {
+                    let controller = AnimationController::new(effect.duration, effect.curve.clone());
+                    controller.forward_from_first_tick();
+                    aimer_events::window::request_animation_frame();
+                    Rc::new(Playback {
+                        effect,
+                        controller,
+                        outgoing: RefCell::new(Some(child)),
+                        finished: Cell::new(false),
+                        swipe: None,
+                    })
+                })
+            });
         } else if !starting_swipe {
             // An explicit parent rebuild must refresh route configuration
             // (theme/provider reads and new builder props). Keep this entry's
             // identity so reconciliation carries its state and active motion.
-            let key = self.current.as_ref().and_then(|(_, _, child)| child.key()).expect("route pages have keys");
+            let key = self
+                .current
+                .as_ref()
+                .and_then(|(_, _, child)| child.key())
+                .expect("route pages have keys");
             let child = ChildBuilder::from_widget(ScopedPage {
-                widget: build(route.clone()), context: RouteChildContext::capture_page(ctx, key.clone()), key,
+                widget: build(route.clone()),
+                context: RouteChildContext::capture_page(ctx, key.clone()),
+                key,
             });
             self.current = Some((route, path, child));
         }
@@ -107,7 +151,9 @@ impl<R: Route> NavigationPages<R> {
         // Nothing the page reads has changed, so it is reused as it is rather
         // than rebuilt under the user's finger.
         if let Some((previous, drive)) = starting {
-            if !self.begin_swipe(previous, &drive, fallback, ctx, &build) { drive.cancel_if_unsettled(); }
+            if !self.begin_swipe(previous, &drive, fallback, ctx, &build) {
+                drive.cancel_if_unsettled();
+            }
         }
         NavigationFrame {
             child: self.current.as_ref().expect("a page was installed").2.clone(),
@@ -128,21 +174,35 @@ impl<R: Route> NavigationPages<R> {
         ctx: &BuildContext,
         build: &impl Fn(R) -> AnyWidget,
     ) -> bool {
-        if self.playback.as_ref().is_some_and(|playback| !playback.finished.get()) { return false; }
-        let Some((from, _, _)) = self.current.as_ref() else { return false };
+        if self.playback.as_ref().is_some_and(|playback| !playback.finished.get()) {
+            return false;
+        }
+        let Some((from, _, _)) = self.current.as_ref() else {
+            return false;
+        };
         // A persistent shell delegates child motion to its own outlet.
-        if from.shell_key().is_some() && from.shell_key() == previous.shell_key() { return false; }
-        let navigation = NavigationContext { from, to: &previous, action: NavigationAction::Pop, build_context: ctx };
+        if from.shell_key().is_some() && from.shell_key() == previous.shell_key() {
+            return false;
+        }
+        let navigation = NavigationContext {
+            from,
+            to: &previous,
+            action: NavigationAction::Pop,
+            build_context: ctx,
+        };
         let effect = match from.navigation_transition() {
             TransitionChoice::Disabled => None,
             TransitionChoice::Inherit => fallback.and_then(|effect| effect.resolve(&navigation)),
             TransitionChoice::Custom(effect) => effect.resolve(&navigation),
-        }.filter(|effect| !effect.duration.is_zero());
+        }
+        .filter(|effect| !effect.duration.is_zero());
         let Some(effect) = effect else { return false };
         let key = Key::unique();
         self.swipe_target = Some(previous.format());
         let underlay = ChildBuilder::from_widget(ScopedPage {
-            widget: build(previous), context: RouteChildContext::capture_page(ctx, key.clone()), key,
+            widget: build(previous),
+            context: RouteChildContext::capture_page(ctx, key.clone()),
+            key,
         });
         self.playback = Some(Rc::new(Playback::swipe(effect, Rc::clone(drive), underlay)));
         aimer_events::window::request_animation_frame();
@@ -153,7 +213,9 @@ impl<R: Route> NavigationPages<R> {
     fn take_committed_underlay(&mut self, path: &str) -> Option<ChildBuilder> {
         let playback = self.playback.as_ref()?;
         let committed = playback.swipe.as_ref()?.outcome() == Some(true);
-        if !committed || self.swipe_target.as_deref() != Some(path) { return None; }
+        if !committed || self.swipe_target.as_deref() != Some(path) {
+            return None;
+        }
         playback.outgoing.borrow_mut().take()
     }
 }
@@ -213,7 +275,13 @@ impl Playback {
         self.swipe.as_ref().is_some_and(|drive| drive.outcome() == Some(true))
     }
 
-    fn sample_swipe(&self, drive: &SwipeDrive, now: AnimInstant, size: ResolvedSize, origin: (f32, f32)) -> AnchoredFrame {
+    fn sample_swipe(
+        &self,
+        drive: &SwipeDrive,
+        now: AnimInstant,
+        size: ResolvedSize,
+        origin: (f32, f32),
+    ) -> AnchoredFrame {
         let (progress, done) = drive.progress(now, self.effect.duration, &self.effect.curve);
         // The effect's layers read progress from the controller, as they do when a
         // clock runs it, so they stay where the pages are.
@@ -229,7 +297,9 @@ impl Playback {
         // A finished swipe keeps presenting where it ended rather than a blank
         // frame, because the page that stays is still the one on screen until
         // the navigator rebuilds around it.
-        self.effect.sample_anchored_at(progress, size, origin).unwrap_or(AnchoredFrame::FINISHED)
+        self.effect
+            .sample_anchored_at(progress, size, origin)
+            .unwrap_or(AnchoredFrame::FINISHED)
     }
 
     fn sample(&self, now: AnimInstant, size: ResolvedSize) -> NavigationTransitionFrame {
@@ -243,14 +313,23 @@ impl Playback {
 
     /// Like [`sample_at`](Self::sample_at), with the anchor layer's presentation.
     fn sample_anchored_at(&self, now: AnimInstant, size: ResolvedSize, origin: (f32, f32)) -> AnchoredFrame {
-        if let Some(drive) = &self.swipe { return self.sample_swipe(drive, now, size, origin); }
-        if self.finished.get() { return AnchoredFrame::FINISHED; }
+        if let Some(drive) = &self.swipe {
+            return self.sample_swipe(drive, now, size, origin);
+        }
+        if self.finished.get() {
+            return AnchoredFrame::FINISHED;
+        }
         let progress = self.controller.tick(now);
-        if !self.controller.is_animating() { self.finish(); return AnchoredFrame::FINISHED; }
-        self.effect.sample_anchored_at(progress, size, origin).unwrap_or_else(|| {
+        if !self.controller.is_animating() {
             self.finish();
-            AnchoredFrame::FINISHED
-        })
+            return AnchoredFrame::FINISHED;
+        }
+        self.effect
+            .sample_anchored_at(progress, size, origin)
+            .unwrap_or_else(|| {
+                self.finish();
+                AnchoredFrame::FINISHED
+            })
     }
 }
 
@@ -323,13 +402,24 @@ impl SwipeDrive {
     }
 
     /// Progress to present at `now`, and whether the swipe is over.
-    fn progress(&self, now: AnimInstant, duration: std::time::Duration, curve: &aimer_animation::AnyCurve) -> (f32, bool) {
+    fn progress(
+        &self,
+        now: AnimInstant,
+        duration: std::time::Duration,
+        curve: &aimer_animation::AnyCurve,
+    ) -> (f32, bool) {
         if let Some(commit) = self.outcome.get() {
             return (if commit { 1.0 } else { 0.0 }, true);
         }
-        let Some(commit) = self.release.get() else { return (self.finger.get(), false); };
+        let Some(commit) = self.release.get() else {
+            return (self.finger.get(), false);
+        };
         let to = if commit { 1.0 } else { 0.0 };
-        let mut settle = self.settle.get().unwrap_or(Settle { from: self.finger.get(), to, started: None });
+        let mut settle = self.settle.get().unwrap_or(Settle {
+            from: self.finger.get(),
+            to,
+            started: None,
+        });
         let started = *settle.started.get_or_insert(now);
         self.settle.set(Some(settle));
         // The same speed as the full effect, so a short remainder is quick.
@@ -339,7 +429,10 @@ impl SwipeDrive {
             self.outcome.set(Some(commit));
             return (to, true);
         }
-        (settle.from + (to - settle.from) * curve.transform(elapsed / total), false)
+        (
+            settle.from + (to - settle.from) * curve.transform(elapsed / total),
+            false,
+        )
     }
 }
 
@@ -353,44 +446,71 @@ pub(crate) struct NavigationFrame {
 
 impl Widget for NavigationFrame {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        let outgoing = self.playback.as_ref().and_then(|playback| {
-            playback.outgoing.borrow().as_ref().map(|child| child.build(ctx))
-        });
-        if let Some(child) = &outgoing { clear_departing_focus(child.as_ref(), ctx); }
+        let outgoing = self
+            .playback
+            .as_ref()
+            .and_then(|playback| playback.outgoing.borrow().as_ref().map(|child| child.build(ctx)));
+        if let Some(child) = &outgoing {
+            clear_departing_focus(child.as_ref(), ctx);
+        }
         // A copy of the item the effect leads with, laid out at the size the item
         // had, which the host then scales above both pages.
-        let anchor = self.playback.as_ref().and_then(|playback| playback.effect.anchor()).map(|anchor| {
-            let size = anchor.size();
-            SizedBox::new().width(Dimension::Px(size.width)).height(Dimension::Px(size.height))
-                .child(anchor.build()).to_element(ctx)
-        });
+        let anchor = self
+            .playback
+            .as_ref()
+            .and_then(|playback| playback.effect.anchor())
+            .map(|anchor| {
+                let size = anchor.size();
+                SizedBox::new()
+                    .width(Dimension::Px(size.width))
+                    .height(Dimension::Px(size.height))
+                    .child(anchor.build())
+                    .to_element(ctx)
+            });
         // A layer between the pages, such as a blur of the page underneath, that
         // is rebuilt from the clock on every frame, or from the finger's progress
         // for a swipe, which has no clock.
-        let veil = self.playback.as_ref().filter(|_| outgoing.is_some())
+        let veil = self
+            .playback
+            .as_ref()
+            .filter(|_| outgoing.is_some())
             .and_then(|playback| {
                 let effect = playback.effect.veil()?.clone();
                 // A swipe's controller is set by hand from the finger, never animated,
                 // so the layer has to ask to stay in the frame's rebuild pass.
-                Some(AnimatedBuilder::new(playback.controller.clone(), move |progress| effect(progress))
-                    .live(playback.swipe.is_some())
-                    .to_element(ctx))
+                Some(
+                    AnimatedBuilder::new(playback.controller.clone(), move |progress| effect(progress))
+                        .live(playback.swipe.is_some())
+                        .to_element(ctx),
+                )
             });
         // The solid layer under the page on top, which the page's own transparency
         // would otherwise leave the page beneath showing through. It is recorded
         // once, at the size of the host, and presented onto the window.
         let backing_host: SharedHost = Rc::new(Cell::new((0.0, 0.0)));
-        let backing = self.playback.as_ref().filter(|_| outgoing.is_some())
+        let backing = self
+            .playback
+            .as_ref()
+            .filter(|_| outgoing.is_some())
             .and_then(|playback| playback.effect.backing())
             .map(|(color, _)| BackingLayer::new(color, Rc::clone(&backing_host)).boxed());
         NavigationFrameElement {
-            incoming: self.child.build(ctx), outgoing: UnsafeCell::new(outgoing), anchor: UnsafeCell::new(anchor),
-            veil: UnsafeCell::new(veil), backing: UnsafeCell::new(backing),
-            playback: self.playback, swipe: self.swipe,
-            incoming_clip: PresentationClip::default(), outgoing_clip: PresentationClip::default(),
-            anchor_clip: PresentationClip::default(), veil_clip: PresentationClip::default(),
-            backing_host, backing_clip: PresentationClip::default(), backing_shown: Cell::new(false),
-        }.boxed()
+            incoming: self.child.build(ctx),
+            outgoing: UnsafeCell::new(outgoing),
+            anchor: UnsafeCell::new(anchor),
+            veil: UnsafeCell::new(veil),
+            backing: UnsafeCell::new(backing),
+            playback: self.playback,
+            swipe: self.swipe,
+            incoming_clip: PresentationClip::default(),
+            outgoing_clip: PresentationClip::default(),
+            anchor_clip: PresentationClip::default(),
+            veil_clip: PresentationClip::default(),
+            backing_host,
+            backing_clip: PresentationClip::default(),
+            backing_shown: Cell::new(false),
+        }
+        .boxed()
     }
 }
 
@@ -470,7 +590,9 @@ impl NavigationFrameElement {
 
     /// Whether the veil is painted above the pages and the copy of the item.
     fn veil_above(&self) -> bool {
-        self.playback.as_ref().is_some_and(|playback| playback.effect.veil_above())
+        self.playback
+            .as_ref()
+            .is_some_and(|playback| playback.effect.veil_above())
     }
 
     /// The retained paint ordinals of the layers, which are painted in this
@@ -505,8 +627,9 @@ impl NavigationFrameElement {
     }
 
     fn sample(&self, ctx: &BuildContext, origin: (f32, f32)) -> AnchoredFrame {
-        self.playback.as_ref().map_or(AnchoredFrame::FINISHED,
-            |playback| playback.sample_anchored_at(AnimInstant::now(), self.logical_size(ctx), origin))
+        self.playback.as_ref().map_or(AnchoredFrame::FINISHED, |playback| {
+            playback.sample_anchored_at(AnimInstant::now(), self.logical_size(ctx), origin)
+        })
     }
 
     /// Where the host's top-left corner is in the window, in logical pixels.
@@ -524,7 +647,9 @@ impl NavigationFrameElement {
     /// slot but is the one presented as departing, so "the departing page on top"
     /// puts the *incoming* slot on top.
     fn outgoing_on_top(&self) -> bool {
-        self.playback.as_ref().is_some_and(|playback| playback.effect.outgoing_on_top != playback.swipe.is_some())
+        self.playback
+            .as_ref()
+            .is_some_and(|playback| playback.effect.outgoing_on_top != playback.swipe.is_some())
     }
 
     fn is_swipe(&self) -> bool {
@@ -542,10 +667,20 @@ impl NavigationFrameElement {
                 (drive.on_commit)();
             }
         }
-        if self.playback.as_ref().is_some_and(|playback| playback.holds_pages_for_rebuild()) { return; }
+        if self
+            .playback
+            .as_ref()
+            .is_some_and(|playback| playback.holds_pages_for_rebuild())
+        {
+            return;
+        }
         let finished = self.playback.as_ref().is_some_and(|playback| playback.finished.get());
-        if finished && (self.outgoing().is_some() || self.anchor().is_some() || self.veil().is_some()
-            || self.backing().is_some()) {
+        if finished
+            && (self.outgoing().is_some()
+                || self.anchor().is_some()
+                || self.veil().is_some()
+                || self.backing().is_some())
+        {
             // Safety: no child traversal or callbacks are active at this point.
             unsafe {
                 (*self.outgoing.get()).take();
@@ -563,10 +698,18 @@ impl VisitorElement for NavigationFrameElement {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         // Stable structural order keeps the incoming page in slot zero.
         visitor(self.incoming.as_ref());
-        if let Some(child) = self.outgoing() { visitor(child.as_ref()); }
-        if let Some(child) = self.anchor() { visitor(child.as_ref()); }
-        if let Some(child) = self.veil() { visitor(child.as_ref()); }
-        if let Some(child) = self.backing() { visitor(child.as_ref()); }
+        if let Some(child) = self.outgoing() {
+            visitor(child.as_ref());
+        }
+        if let Some(child) = self.anchor() {
+            visitor(child.as_ref());
+        }
+        if let Some(child) = self.veil() {
+            visitor(child.as_ref());
+        }
+        if let Some(child) = self.backing() {
+            visitor(child.as_ref());
+        }
     }
     fn visit_retained_children<'a>(&'a self, visitor: &mut dyn FnMut(usize, &'a dyn Element)) {
         // Later is painted above. The structural slot is fixed (arriving page 0,
@@ -577,14 +720,30 @@ impl VisitorElement for NavigationFrameElement {
         let on_top = self.outgoing_on_top();
         let veil = self.veil().filter(|_| outgoing.is_some());
         let (between, above) = if self.veil_above() { (None, veil) } else { (veil, None) };
-        if let Some(child) = outgoing.filter(|_| !on_top) { visitor(1, child.as_ref()); }
-        if on_top { visitor(0, self.incoming.as_ref()); }
-        if let Some(child) = between { visitor(3, child.as_ref()); }
-        if let Some(child) = outgoing.and(self.backing()) { visitor(4, child.as_ref()); }
-        if !on_top { visitor(0, self.incoming.as_ref()); }
-        if let Some(child) = outgoing.filter(|_| on_top) { visitor(1, child.as_ref()); }
-        if let Some(child) = self.anchor() { visitor(2, child.as_ref()); }
-        if let Some(child) = above { visitor(3, child.as_ref()); }
+        if let Some(child) = outgoing.filter(|_| !on_top) {
+            visitor(1, child.as_ref());
+        }
+        if on_top {
+            visitor(0, self.incoming.as_ref());
+        }
+        if let Some(child) = between {
+            visitor(3, child.as_ref());
+        }
+        if let Some(child) = outgoing.and(self.backing()) {
+            visitor(4, child.as_ref());
+        }
+        if !on_top {
+            visitor(0, self.incoming.as_ref());
+        }
+        if let Some(child) = outgoing.filter(|_| on_top) {
+            visitor(1, child.as_ref());
+        }
+        if let Some(child) = self.anchor() {
+            visitor(2, child.as_ref());
+        }
+        if let Some(child) = above {
+            visitor(3, child.as_ref());
+        }
     }
 
     /// A touch that begins at the left edge is the swipe's before it is the
@@ -595,25 +754,37 @@ impl VisitorElement for NavigationFrameElement {
     fn hit_test_children_at<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         if let Some(link) = &self.swipe {
             // A scroll goes to the host first, which hands it to the page itself.
-            if link.hides_page_for_scroll() { return; }
+            if link.hides_page_for_scroll() {
+                return;
+            }
             let (left, width) = self.horizontal_extent();
-            if link.hides_page(pos, left, width) { return; }
+            if link.hides_page(pos, left, width) {
+                return;
+            }
         }
         self.hit_test_children(visitor);
     }
 
-    fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) { visitor(self.incoming.as_ref()); }
+    fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
+        visitor(self.incoming.as_ref());
+    }
 
     /// The page that left and the copy of the item are only visual.
-    fn focus_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) { visitor(self.incoming.as_ref()); }
+    fn focus_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
+        visitor(self.incoming.as_ref());
+    }
 }
 
 impl Element for NavigationFrameElement {
-    fn name(&self) -> &'static str { "NavigationTransitionHost" }
+    fn name(&self) -> &'static str {
+        "NavigationTransitionHost"
+    }
 }
 
 impl Drawable for NavigationFrameElement {
-    fn can_paint(&self, ctx: &BuildContext) -> bool { ctx.device_scale.is_finite() && ctx.device_scale > 0.0 }
+    fn can_paint(&self, ctx: &BuildContext) -> bool {
+        ctx.device_scale.is_finite() && ctx.device_scale > 0.0
+    }
     fn sync_paint_state(&self, ctx: &BuildContext) -> bool {
         // A trackpad swipe glides on after the fingers lift, and nothing says when it
         // stops but the events drying up, so every frame asks whether they have.
@@ -639,8 +810,12 @@ impl Drawable for NavigationFrameElement {
         } else {
             (frame.frame.outgoing, frame.frame.incoming)
         };
-        if has_old && !outgoing_slot.apply_to_child(ctx, outgoing_ordinal, size, &self.outgoing_clip) { return false; }
-        if !incoming_slot.apply_to_child(ctx, incoming_ordinal, size, &self.incoming_clip) { return false; }
+        if has_old && !outgoing_slot.apply_to_child(ctx, outgoing_ordinal, size, &self.outgoing_clip) {
+            return false;
+        }
+        if !incoming_slot.apply_to_child(ctx, incoming_ordinal, size, &self.incoming_clip) {
+            return false;
+        }
         // A veil that follows a page is shown as that page is, at full strength: as
         // large as the host like the pages, it is then clipped to where the page is.
         if let Some(page) = self.playback.as_ref().and_then(|playback| playback.effect.veil_page()) {
@@ -649,8 +824,13 @@ impl Drawable for NavigationFrameElement {
                     TransitionPage::Incoming => frame.frame.incoming,
                     TransitionPage::Outgoing => frame.frame.outgoing,
                 };
-                let veil = PaintPresentation { opacity: 1.0, ..followed };
-                if !veil.apply_to_child(ctx, ordinals.veil, size, &self.veil_clip) { return false; }
+                let veil = PaintPresentation {
+                    opacity: 1.0,
+                    ..followed
+                };
+                if !veil.apply_to_child(ctx, ordinals.veil, size, &self.veil_clip) {
+                    return false;
+                }
             }
         }
         // The backing is the host moved and scaled onto the window of the page it backs,
@@ -666,27 +846,40 @@ impl Drawable for NavigationFrameElement {
                 let finished = self.playback.as_ref().is_some_and(|playback| playback.finished.get());
                 self.backing_host.set((size.width, size.height));
                 let backing = backing_presentation(finished || !self.backing_shown.replace(true), &followed, size);
-                if !backing.apply_to_child(ctx, ordinals.backing, size, &self.backing_clip) { return false; }
+                if !backing.apply_to_child(ctx, ordinals.backing, size, &self.backing_clip) {
+                    return false;
+                }
             }
         }
         // The item copy is last, and is as large as the item was.
-        let Some(anchor) = self.playback.as_ref().and_then(|playback| playback.effect.anchor()) else { return true; };
-        if self.anchor().is_none() { return true; }
-        frame.anchor.apply_to_child(ctx, ordinals.anchor, anchor.size(), &self.anchor_clip)
+        let Some(anchor) = self.playback.as_ref().and_then(|playback| playback.effect.anchor()) else {
+            return true;
+        };
+        if self.anchor().is_none() {
+            return true;
+        }
+        frame
+            .anchor
+            .apply_to_child(ctx, ordinals.anchor, anchor.size(), &self.anchor_clip)
     }
     fn retained_clip(&self, ctx: &BuildContext) -> Option<Rect> {
         let playback = self.playback.as_ref()?;
-        if playback.finished.get() || !self.can_paint(ctx) { return None; }
+        if playback.finished.get() || !self.can_paint(ctx) {
+            return None;
+        }
         let size = self.logical_size(ctx);
         (size.width.is_finite() && size.height.is_finite() && size.width >= 0.0 && size.height >= 0.0)
             .then_some(Rect::new(0.0, 0.0, size.width, size.height))
     }
     /// The backing is as large as the host and at its corner; it paints the window
     /// within that, so it is neither moved nor clipped.
-    fn child_geometry_at(&self, ctx: &BuildContext, child: &dyn Element, _: usize)
-        -> Option<(Rect, Option<Rect>)>
-    {
-        if !self.backing().is_some_and(|backing| std::ptr::eq(child, backing.as_ref())) { return None; }
+    fn child_geometry_at(&self, ctx: &BuildContext, child: &dyn Element, _: usize) -> Option<(Rect, Option<Rect>)> {
+        if !self
+            .backing()
+            .is_some_and(|backing| std::ptr::eq(child, backing.as_ref()))
+        {
+            return None;
+        }
         let size = self.logical_size(ctx);
         Some((Rect::new(0.0, 0.0, size.width, size.height), None))
     }
@@ -698,22 +891,38 @@ impl Drawable for NavigationFrameElement {
     }
     fn update(&self, ctx: &BuildContext) {
         self.sample(ctx, (0.0, 0.0));
-        if let Some(child) = self.outgoing() { child.update(ctx); }
+        if let Some(child) = self.outgoing() {
+            child.update(ctx);
+        }
         self.incoming.update(ctx);
-        if let Some(child) = self.anchor() { child.update(ctx); }
-        if let Some(child) = self.veil() { child.update(ctx); }
-        if let Some(child) = self.backing() { child.update(ctx); }
+        if let Some(child) = self.anchor() {
+            child.update(ctx);
+        }
+        if let Some(child) = self.veil() {
+            child.update(ctx);
+        }
+        if let Some(child) = self.backing() {
+            child.update(ctx);
+        }
         if self.playback.as_ref().is_some_and(|playback| !playback.finished.get()) {
             aimer_events::window::request_animation_frame();
         }
         self.cleanup();
     }
     fn update_retained(&self, ctx: &BuildContext) {
-        if let Some(child) = self.outgoing() { child.update(ctx); }
+        if let Some(child) = self.outgoing() {
+            child.update(ctx);
+        }
         self.incoming.update(ctx);
-        if let Some(child) = self.anchor() { child.update(ctx); }
-        if let Some(child) = self.veil() { child.update(ctx); }
-        if let Some(child) = self.backing() { child.update(ctx); }
+        if let Some(child) = self.anchor() {
+            child.update(ctx);
+        }
+        if let Some(child) = self.veil() {
+            child.update(ctx);
+        }
+        if let Some(child) = self.backing() {
+            child.update(ctx);
+        }
         self.cleanup();
     }
 }
@@ -721,7 +930,9 @@ impl Drawable for NavigationFrameElement {
 impl NavigationFrameElement {
     /// Where the host is in the window: its left edge and its width.
     fn horizontal_extent(&self) -> (f32, f32) {
-        self.incoming.pos_start_end().map_or((0.0, 0.0), |(start, end)| (start.x, end.x - start.x))
+        self.incoming
+            .pos_start_end()
+            .map_or((0.0, 0.0), |(start, end)| (start.x, end.x - start.x))
     }
 }
 
@@ -731,24 +942,42 @@ impl EventElement for NavigationFrameElement {
     }
 
     fn on_event_with_context(&self, event: &ElementEvent, context: &mut EventDispatchContext<'_, '_>) -> EventResult {
-        let Some(link) = &self.swipe else { return EventResult::ignored(); };
+        let Some(link) = &self.swipe else {
+            return EventResult::ignored();
+        };
         let (left, width) = self.horizontal_extent();
         link.handle(event, context, self.incoming.as_ref(), left, width)
     }
 }
 impl Rebuildable for NavigationFrameElement {}
 impl LayoutElement for NavigationFrameElement {
-    fn pos(&self) -> Option<Vec2d> { self.incoming.pos() }
-    fn size(&self) -> Option<Size> { self.incoming.size() }
-    fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize { self.incoming.computed_size(ctx) }
+    fn pos(&self) -> Option<Vec2d> {
+        self.incoming.pos()
+    }
+    fn size(&self) -> Option<Size> {
+        self.incoming.size()
+    }
+    fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
+        self.incoming.computed_size(ctx)
+    }
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
-        if let Some(child) = self.outgoing() { child.layout(ctx); }
+        if let Some(child) = self.outgoing() {
+            child.layout(ctx);
+        }
         self.incoming.layout(ctx)
     }
-    fn content_size(&self, ctx: &BuildContext) -> ResolvedSize { self.incoming.content_size(ctx) }
-    fn layer(&self) -> u32 { self.incoming.layer() }
-    fn flex(&self) -> Option<f32> { self.incoming.flex() }
-    fn get_size_from_child(&self) -> Option<Size> { self.incoming.get_size_from_child() }
+    fn content_size(&self, ctx: &BuildContext) -> ResolvedSize {
+        self.incoming.content_size(ctx)
+    }
+    fn layer(&self) -> u32 {
+        self.incoming.layer()
+    }
+    fn flex(&self) -> Option<f32> {
+        self.incoming.flex()
+    }
+    fn get_size_from_child(&self) -> Option<Size> {
+        self.incoming.get_size_from_child()
+    }
     /// The area the host answers to: the union of the pages it presents.
     ///
     /// While two are presented they slide across one another and together always
@@ -761,60 +990,117 @@ impl LayoutElement for NavigationFrameElement {
         let Some((outgoing_start, outgoing_end)) = self.outgoing().and_then(|page| page.pos_start_end()) else {
             return incoming;
         };
-        let Some((start, end)) = incoming else { return Some((outgoing_start, outgoing_end)) };
+        let Some((start, end)) = incoming else {
+            return Some((outgoing_start, outgoing_end));
+        };
         Some((
-            Vec2d { x: start.x.min(outgoing_start.x), y: start.y.min(outgoing_start.y) },
-            Vec2d { x: end.x.max(outgoing_end.x), y: end.y.max(outgoing_end.y) },
+            Vec2d {
+                x: start.x.min(outgoing_start.x),
+                y: start.y.min(outgoing_start.y),
+            },
+            Vec2d {
+                x: end.x.max(outgoing_end.x),
+                y: end.y.max(outgoing_end.y),
+            },
         ))
     }
 }
 
-struct ScopedPage { widget: AnyWidget, context: RouteChildContext, key: Key }
+struct ScopedPage {
+    widget: AnyWidget,
+    context: RouteChildContext,
+    key: Key,
+}
 impl Widget for ScopedPage {
-    fn key(&self) -> Option<Key> { Some(self.key.clone()) }
+    fn key(&self) -> Option<Key> {
+        Some(self.key.clone())
+    }
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let child = self.context.with_page(ctx, |ctx| self.widget.to_element(ctx));
-        PageElement { child, context: self.context, key: self.key }.boxed()
+        PageElement {
+            child,
+            context: self.context,
+            key: self.key,
+        }
+        .boxed()
     }
 }
-struct PageElement { child: AnyElement, context: RouteChildContext, key: Key }
+struct PageElement {
+    child: AnyElement,
+    context: RouteChildContext,
+    key: Key,
+}
 impl VisitorElement for PageElement {
-    fn reconciliation_key(&self) -> Option<&Key> { Some(&self.key) }
-    fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) { visitor(self.child.as_ref()); }
+    fn reconciliation_key(&self) -> Option<&Key> {
+        Some(&self.key)
+    }
+    fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
+        visitor(self.child.as_ref());
+    }
 }
 
 impl Element for PageElement {
-    fn name(&self) -> &'static str { "RouteContent" }
+    fn name(&self) -> &'static str {
+        "RouteContent"
+    }
 }
 impl Drawable for PageElement {
-    fn can_paint(&self, _: &BuildContext) -> bool { true }
-    fn update(&self, ctx: &BuildContext) { self.scoped(ctx, |ctx| self.child.update(ctx)); }
-    fn child_context<'a>(&self, ctx: &BuildContext<'a>, _: &dyn Element) -> Option<BuildContext<'a>> {
-        self.scoped(ctx, |ctx| {
-            Some(ctx.with_private_inherited_states())
-        })
+    fn can_paint(&self, _: &BuildContext) -> bool {
+        true
     }
-    fn sync_paint_geometry(&self, ctx: &BuildContext) { self.scoped(ctx, |ctx| self.child.sync_paint_geometry(ctx)); }
+    fn update(&self, ctx: &BuildContext) {
+        self.scoped(ctx, |ctx| self.child.update(ctx));
+    }
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, _: &dyn Element) -> Option<BuildContext<'a>> {
+        self.scoped(ctx, |ctx| Some(ctx.with_private_inherited_states()))
+    }
+    fn sync_paint_geometry(&self, ctx: &BuildContext) {
+        self.scoped(ctx, |ctx| self.child.sync_paint_geometry(ctx));
+    }
 }
 impl LayoutElement for PageElement {
-    fn pos(&self) -> Option<Vec2d> { self.child.pos() }
-    fn size(&self) -> Option<Size> { self.child.size() }
-    fn layout(&self, ctx: &BuildContext) -> ResolvedSize { self.scoped(ctx, |ctx| self.child.layout(ctx)) }
-    fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize { self.scoped(ctx, |ctx| self.child.computed_size(ctx)) }
-    fn content_size(&self, ctx: &BuildContext) -> ResolvedSize { self.scoped(ctx, |ctx| self.child.content_size(ctx)) }
-    fn layer(&self) -> u32 { self.child.layer() }
-    fn flex(&self) -> Option<f32> { self.child.flex() }
-    fn get_size_from_child(&self) -> Option<Size> { self.child.get_size_from_child() }
-    fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> { self.child.pos_start_end() }
+    fn pos(&self) -> Option<Vec2d> {
+        self.child.pos()
+    }
+    fn size(&self) -> Option<Size> {
+        self.child.size()
+    }
+    fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
+        self.scoped(ctx, |ctx| self.child.layout(ctx))
+    }
+    fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
+        self.scoped(ctx, |ctx| self.child.computed_size(ctx))
+    }
+    fn content_size(&self, ctx: &BuildContext) -> ResolvedSize {
+        self.scoped(ctx, |ctx| self.child.content_size(ctx))
+    }
+    fn layer(&self) -> u32 {
+        self.child.layer()
+    }
+    fn flex(&self) -> Option<f32> {
+        self.child.flex()
+    }
+    fn get_size_from_child(&self) -> Option<Size> {
+        self.child.get_size_from_child()
+    }
+    fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> {
+        self.child.pos_start_end()
+    }
 }
 impl EventElement for PageElement {}
 impl Rebuildable for PageElement {
     /// Only hands a mark on to its child, so placing it again leaves the
     /// dirty-path index as it was; see [`Rebuildable::forwards_marks_only`].
     #[inline]
-    fn forwards_marks_only(&self) -> bool { true }
-    fn rebuild_if_dirty(&self, ctx: &BuildContext) { self.scoped(ctx, |ctx| self.child.rebuild_if_dirty(ctx)); }
-    fn with_rebuild_context(&self, ctx: &BuildContext, callback: &mut dyn FnMut(&BuildContext)) { self.scoped(ctx, callback); }
+    fn forwards_marks_only(&self) -> bool {
+        true
+    }
+    fn rebuild_if_dirty(&self, ctx: &BuildContext) {
+        self.scoped(ctx, |ctx| self.child.rebuild_if_dirty(ctx));
+    }
+    fn with_rebuild_context(&self, ctx: &BuildContext, callback: &mut dyn FnMut(&BuildContext)) {
+        self.scoped(ctx, callback);
+    }
 }
 
 impl PageElement {

@@ -4,9 +4,9 @@
 
 mod support;
 
+use aimer_time::Instant;
 use aimer_widget::BuildElement;
 use aimer_widget::CreateState;
-use aimer_time::Instant;
 
 use aimer_selection::{Checkbox, CheckboxState, ChoiceOption, RadioGroup, Select};
 use aimer_widget::{Drawable, LayoutElement, State, Widget};
@@ -14,13 +14,7 @@ use support::context_with_height;
 
 fn options(count: usize) -> Vec<ChoiceOption<usize>> {
     (0..count)
-        .map(|index| {
-            ChoiceOption::new(
-                format!("key-{index}"),
-                format!("Option number {index}"),
-                index,
-            )
-        })
+        .map(|index| ChoiceOption::new(format!("key-{index}"), format!("Option number {index}"), index))
         .collect()
 }
 

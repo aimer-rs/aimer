@@ -1,9 +1,7 @@
 use super::tests::context;
 use crate::{Gradient, LightEdge, MultiDecorationBox, OpacityGradient};
 use aimer_container::SizedBox;
-use aimer_cupid::draw_cmd::{
-    COVERAGE_MASK_PIPELINE_NAME, DrawCommand, FADE_MASK_PIPELINE_NAME, Rect, RenderTree,
-};
+use aimer_cupid::draw_cmd::{COVERAGE_MASK_PIPELINE_NAME, DrawCommand, FADE_MASK_PIPELINE_NAME, Rect, RenderTree};
 use aimer_cupid::material::{MaterialKind, MaterialRequest};
 use aimer_widget::base::BuildContext;
 use aimer_widget::{Element, Widget};
@@ -28,9 +26,7 @@ fn kinds(commands: &[DrawCommand]) -> Vec<MaterialKind> {
     commands
         .iter()
         .filter_map(|command| match command {
-            DrawCommand::DrawCustom { data, .. } => {
-                MaterialRequest::decode(data).ok().map(|request| request.kind)
-            }
+            DrawCommand::DrawCustom { data, .. } => MaterialRequest::decode(data).ok().map(|request| request.kind),
             _ => None,
         })
         .collect()

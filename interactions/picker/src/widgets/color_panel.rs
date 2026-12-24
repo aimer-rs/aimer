@@ -15,9 +15,8 @@ use aimer_input::input::TextField;
 use aimer_style::{BoxDecoration, LayoutSpacing, TextStyle, ThemeTokens};
 use aimer_widget::base::{BuildContext, Color};
 use aimer_widget::{
-    AnyElement, CreatedAt, Drawable, Element, EventElement, EventResult, FocusNode,
-    InteractionBounds, LayoutElement, PointerKey, Rebuildable, State, StateUpdater, StateView,
-    StatefulElement, VisitorElement, Widget,
+    AnyElement, CreatedAt, Drawable, Element, EventElement, EventResult, FocusNode, InteractionBounds, LayoutElement,
+    PointerKey, Rebuildable, State, StateUpdater, StateView, StatefulElement, VisitorElement, Widget,
 };
 
 use super::color_panel_paint::paint_panel;
@@ -228,24 +227,39 @@ impl PanelLayout {
     }
 
     pub(super) fn preview(&self) -> Rect {
-        Rect::new(Self::PADDING, Self::PADDING + Self::AREA_HEIGHT + Self::GAP, Self::PREVIEW, Self::PREVIEW)
+        Rect::new(
+            Self::PADDING,
+            Self::PADDING + Self::AREA_HEIGHT + Self::GAP,
+            Self::PREVIEW,
+            Self::PREVIEW,
+        )
     }
 
     pub(super) fn hue(&self) -> Rect {
         let preview = self.preview();
         let x = preview.x + preview.width + Self::GAP;
         // Without a bar of how opaque the color is, this one is in the middle of the height of the two.
-        let y = if self.alpha { preview.y } else { preview.y + (Self::PREVIEW - Self::BAR_HEIGHT) / 2.0 };
+        let y = if self.alpha {
+            preview.y
+        } else {
+            preview.y + (Self::PREVIEW - Self::BAR_HEIGHT) / 2.0
+        };
         Rect::new(x, y, self.width - Self::PADDING - x, Self::BAR_HEIGHT)
     }
 
     pub(super) fn alpha(&self) -> Option<Rect> {
         let hue = self.hue();
-        self.alpha.then(|| Rect::new(hue.x, hue.y + Self::BAR_HEIGHT + Self::GAP, hue.width, hue.height))
+        self.alpha
+            .then(|| Rect::new(hue.x, hue.y + Self::BAR_HEIGHT + Self::GAP, hue.width, hue.height))
     }
 
     pub(super) fn notation(&self) -> Rect {
-        Rect::new(Self::PADDING, self.preview().y + Self::PREVIEW + Self::GAP, Self::NOTATION_WIDTH, Self::FIELD_HEIGHT)
+        Rect::new(
+            Self::PADDING,
+            self.preview().y + Self::PREVIEW + Self::GAP,
+            Self::NOTATION_WIDTH,
+            Self::FIELD_HEIGHT,
+        )
     }
 
     fn field(&self) -> Rect {
@@ -262,7 +276,12 @@ impl PanelLayout {
         let (row, column) = (index / self.swatches_in_row(), index % self.swatches_in_row());
         let step = Self::SWATCH + Self::SWATCH_GAP;
         let top = self.notation().y + Self::FIELD_HEIGHT + Self::GAP;
-        Rect::new(Self::PADDING + column as f32 * step, top + row as f32 * step, Self::SWATCH, Self::SWATCH)
+        Rect::new(
+            Self::PADDING + column as f32 * step,
+            top + row as f32 * step,
+            Self::SWATCH,
+            Self::SWATCH,
+        )
     }
 
     pub(super) fn height(&self) -> f32 {
@@ -276,7 +295,10 @@ impl PanelLayout {
     /// The part a press at `(x, y)` takes hold of. The bars are taken hold of from a little above and below them too.
     fn part_at(&self, x: f32, y: f32) -> Option<PanelPart> {
         let within = |rect: Rect, slack: f32| {
-            x >= rect.x - slack && x <= rect.x + rect.width + slack && y >= rect.y - slack && y <= rect.y + rect.height + slack
+            x >= rect.x - slack
+                && x <= rect.x + rect.width + slack
+                && y >= rect.y - slack
+                && y <= rect.y + rect.height + slack
         };
         if within(self.area(), 0.0) {
             Some(PanelPart::Area)
@@ -333,7 +355,8 @@ impl PanelRuntime {
 
     /// Writes the color in the text, in the notation it has.
     fn write_text(&self) {
-        self.text.set_text(self.notation.get().format(self.color.get().to_color()));
+        self.text
+            .set_text(self.notation.get().format(self.color.get().to_color()));
     }
 
     fn request_rebuild(&self) {
@@ -365,7 +388,10 @@ impl State<ColorPanel> for ColorPanelState {
         };
         runtime.set_part(PanelPart::Area);
         runtime.write_text();
-        Self { model: widget, runtime: Rc::new(runtime) }
+        Self {
+            model: widget,
+            runtime: Rc::new(runtime),
+        }
     }
 
     fn adopt_config_from(&mut self, new: Self) {
@@ -406,7 +432,11 @@ impl Widget for RawColorPanel {
             tokens: self.tokens,
         });
         let field = PanelCore::field(&core).to_element(ctx);
-        Element::boxed(ColorPanelElement { core, field, bounds: InteractionBounds::new() })
+        Element::boxed(ColorPanelElement {
+            core,
+            field,
+            bounds: InteractionBounds::new(),
+        })
     }
 
     fn name(&self) -> &'static str {
@@ -460,7 +490,11 @@ impl PanelCore {
         let Some((color, _)) = ColorNotation::parse(text) else {
             return;
         };
-        let color = if self.model.alpha { color } else { color.with_opacity(u8::MAX) };
+        let color = if self.model.alpha {
+            color
+        } else {
+            color.with_opacity(u8::MAX)
+        };
         let next = self.runtime.color.get().with_color(color);
         if self.runtime.color.replace(next) != next {
             self.tell(next);
@@ -530,7 +564,11 @@ impl PanelCore {
         if let Some(swatch) = self.layout.swatch_at(x, y).map(|index| self.model.swatches[index])
             && !swatch.is_disabled()
         {
-            let color = if self.model.alpha { swatch.color() } else { swatch.color().with_channel(ColorChannel::Alpha, 100.0) };
+            let color = if self.model.alpha {
+                swatch.color()
+            } else {
+                swatch.color().with_channel(ColorChannel::Alpha, 100.0)
+            };
             self.change(color);
             return EventResult::consumed().with_redraw();
         }
@@ -578,7 +616,10 @@ impl PanelCore {
         } else {
             &[PanelPart::Area, PanelPart::Hue]
         };
-        let at = parts.iter().position(|&part| part == self.runtime.part.get()).unwrap_or(0);
+        let at = parts
+            .iter()
+            .position(|&part| part == self.runtime.part.get())
+            .unwrap_or(0);
         let next = if back { at.checked_sub(1) } else { Some(at + 1) };
         match next.and_then(|next| parts.get(next)) {
             Some(&part) => self.runtime.set_part(part),
@@ -644,7 +685,8 @@ impl EventElement for ColorPanelElement {
                 if pointer.button == PointerButton::Primary && self.bounds.is_inside(pointer.pos.x, pointer.pos.y) =>
             {
                 let key = PointerKey::new(pointer.source, pointer.id);
-                self.local(pointer.pos).map_or_else(EventResult::ignored, |(x, y)| core.press(key, x, y))
+                self.local(pointer.pos)
+                    .map_or_else(EventResult::ignored, |(x, y)| core.press(key, x, y))
             }
             ElementEvent::PointerMove(pointer) => {
                 let key = PointerKey::new(pointer.source, pointer.id);
@@ -680,9 +722,11 @@ impl EventElement for ColorPanelElement {
                 }
                 EventResult::ignored()
             }
-            ElementEvent::KeyInput { key, action: KeyAction::Pressed | KeyAction::Repeat, modifiers }
-                if !runtime.text_focus.has_focus() =>
-            {
+            ElementEvent::KeyInput {
+                key,
+                action: KeyAction::Pressed | KeyAction::Repeat,
+                modifiers,
+            } if !runtime.text_focus.has_focus() => {
                 let result = core.key(key, modifiers);
                 if result.is_consumed() {
                     runtime.keyboard.set(true);
@@ -758,7 +802,12 @@ impl Drawable for ColorPanelElement {
         self.save_bounds(ctx);
     }
 
-    fn child_context_at<'a>(&self, ctx: &BuildContext<'a>, child: &dyn Element, _index: usize) -> Option<BuildContext<'a>> {
+    fn child_context_at<'a>(
+        &self,
+        ctx: &BuildContext<'a>,
+        child: &dyn Element,
+        _index: usize,
+    ) -> Option<BuildContext<'a>> {
         // What builds the panel asks this for the panel itself too, which is not moved.
         if !std::ptr::eq(child, self.field.as_ref()) {
             return None;
@@ -766,7 +815,10 @@ impl Drawable for ColorPanelElement {
         let offset = self.field_offset();
         let mut child_ctx = ctx.clone();
         let origin = ctx.parent_pos();
-        child_ctx.set_parent_pos(Vec2d { x: origin.x + offset.x, y: origin.y + offset.y });
+        child_ctx.set_parent_pos(Vec2d {
+            x: origin.x + offset.x,
+            y: origin.y + offset.y,
+        });
         Some(child_ctx)
     }
 

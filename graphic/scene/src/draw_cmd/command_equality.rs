@@ -146,13 +146,7 @@ fn command_equal(left: &DrawCommand, right: &DrawCommand) -> bool {
                 thickness: r_thickness,
                 period: r_period,
             },
-        ) => {
-            rect == r_rect
-                && color == r_color
-                && style == r_style
-                && thickness == r_thickness
-                && period == r_period
-        }
+        ) => rect == r_rect && color == r_color && style == r_style && thickness == r_thickness && period == r_period,
         (
             DrawImage { rect, texture_id },
             DrawImage {
@@ -191,10 +185,7 @@ fn command_equal(left: &DrawCommand, right: &DrawCommand) -> bool {
                 && (Arc::ptr_eq(overrides, r_overrides) || overrides == r_overrides)
         }
         (
-            DrawCustom {
-                pipeline_name,
-                data,
-            },
+            DrawCustom { pipeline_name, data },
             DrawCustom {
                 pipeline_name: r_pipeline_name,
                 data: r_data,
@@ -229,10 +220,7 @@ fn command_equal(left: &DrawCommand, right: &DrawCommand) -> bool {
                 && side_params == r_side_params
         }
         (
-            PushClip {
-                rect,
-                border_radius,
-            },
+            PushClip { rect, border_radius },
             PushClip {
                 rect: r_rect,
                 border_radius: r_border_radius,
@@ -243,9 +231,7 @@ fn command_equal(left: &DrawCommand, right: &DrawCommand) -> bool {
         | (SetTransform { matrix }, SetTransform { matrix: r_matrix }) => matrix == r_matrix,
         (SetAlpha { alpha }, SetAlpha { alpha: r_alpha }) => alpha == r_alpha,
         (SetItalic { italic }, SetItalic { italic: r_italic }) => italic == r_italic,
-        (SetTextLanguage { language }, SetTextLanguage { language: r_language }) => {
-            language == r_language
-        }
+        (SetTextLanguage { language }, SetTextLanguage { language: r_language }) => language == r_language,
         _ => false,
     }
 }

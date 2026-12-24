@@ -3,9 +3,7 @@
 /// Material frames use this final pass when the presentation surface cannot be
 /// copied. The pass is deliberately sample-free and uniform-free: one texture
 /// load per output pixel keeps the compatibility path predictable and cheap.
-pub(crate) struct FrameCompositePipeline<
-    B: crate::backend::GpuBackend = crate::backend::DefaultGpuBackend,
-> {
+pub(crate) struct FrameCompositePipeline<B: crate::backend::GpuBackend = crate::backend::DefaultGpuBackend> {
     pipeline: B::RenderPipeline,
     bind_group_layout: B::BindGroupLayout,
 }

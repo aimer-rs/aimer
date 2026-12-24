@@ -60,11 +60,7 @@ pub(super) fn encode(ops: &[FinalOp<'_>]) -> Vec<u8> {
     bytes.push(VERSION);
     bytes.extend_from_slice(&(ops.len() as u32).to_le_bytes());
     for op in ops {
-        bytes.push(if op.value.is_some() {
-            KIND_WRITE
-        } else {
-            KIND_REMOVE
-        });
+        bytes.push(if op.value.is_some() { KIND_WRITE } else { KIND_REMOVE });
         // Components are at most `MAX_COMPONENT_BYTES`, far below `u16::MAX`.
         bytes.extend_from_slice(&(op.namespace.len() as u16).to_le_bytes());
         bytes.extend_from_slice(op.namespace.as_bytes());
@@ -96,9 +92,7 @@ impl<'a> Reader<'a> {
     }
 
     fn u16(&mut self) -> Option<usize> {
-        Some(usize::from(u16::from_le_bytes(
-            self.take(2)?.try_into().ok()?,
-        )))
+        Some(usize::from(u16::from_le_bytes(self.take(2)?.try_into().ok()?)))
     }
 
     fn u32(&mut self) -> Option<usize> {
@@ -138,11 +132,7 @@ pub(super) fn decode(bytes: &[u8], operation: StorageOperation) -> StorageResult
             KIND_REMOVE => None,
             _ => return Err(corrupt()),
         };
-        ops.push(JournalOp {
-            namespace,
-            key,
-            value,
-        });
+        ops.push(JournalOp { namespace, key, value });
     }
     if reader.take(TRAILER.len()) != Some(TRAILER) || !reader.bytes.is_empty() {
         return Err(corrupt());
@@ -167,10 +157,7 @@ pub(super) fn commit(root: &Path, bytes: &[u8]) -> io::Result<()> {
         // `create_new` fails on a leftover staging file instead of appending to
         // it; a stale one is removed first, since only this lane writes here.
         let _ = fs::remove_file(&staging);
-        let mut file = OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&staging)?;
+        let mut file = OpenOptions::new().create_new(true).write(true).open(&staging)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         fs::rename(&staging, root.join(JOURNAL))
@@ -301,10 +288,7 @@ mod tests {
         bytes.push(VERSION);
         bytes.extend_from_slice(&u32::MAX.to_le_bytes());
         bytes.extend_from_slice(TRAILER);
-        assert_eq!(
-            decode(&bytes, OP),
-            Err(StorageError::Corrupt { operation: OP })
-        );
+        assert_eq!(decode(&bytes, OP), Err(StorageError::Corrupt { operation: OP }));
     }
 
     #[test]

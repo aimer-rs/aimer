@@ -7,21 +7,8 @@ use aimer_style::{ThemeTokens, apply_state_layer};
 use aimer_widget::base::{BuildContext, Color};
 
 pub(crate) trait PickerPaintCanvas {
-    fn fill_color_rect(
-        &self,
-        pos: Vec2d,
-        size: ResolvedSize,
-        color: Color,
-        border_radius: [f32; 4],
-    );
-    fn stroke_rect(
-        &self,
-        pos: Vec2d,
-        size: ResolvedSize,
-        color: Color,
-        stroke_width: f32,
-        border_radius: [f32; 4],
-    );
+    fn fill_color_rect(&self, pos: Vec2d, size: ResolvedSize, color: Color, border_radius: [f32; 4]);
+    fn stroke_rect(&self, pos: Vec2d, size: ResolvedSize, color: Color, stroke_width: f32, border_radius: [f32; 4]);
     fn draw_text(&self, text: &str, pos: Vec2d, font_size: f32, color: Color, font_weight: u16);
 }
 
@@ -31,9 +18,7 @@ pub(crate) struct RetainedPickerCanvas<'a> {
 
 impl<'a> RetainedPickerCanvas<'a> {
     pub(crate) fn new(canvas: &'a Canvas) -> Self {
-        Self {
-            canvas,
-        }
+        Self { canvas }
     }
 }
 
@@ -45,21 +30,10 @@ pub(crate) fn record_local_v2(ctx: &BuildContext, paint: impl FnOnce(&RetainedPi
 }
 
 impl PickerPaintCanvas for RetainedPickerCanvas<'_> {
-    fn fill_color_rect(
-        &self,
-        pos: Vec2d,
-        size: ResolvedSize,
-        color: Color,
-        border_radius: [f32; 4],
-    ) {
+    fn fill_color_rect(&self, pos: Vec2d, size: ResolvedSize, color: Color, border_radius: [f32; 4]) {
         let (red, green, blue, alpha) = color.to_rgba();
         self.canvas.fill_rect_styled(
-            aimer_cupid::utilities::Rect::new(
-                pos.x,
-                pos.y,
-                size.width,
-                size.height,
-            ),
+            aimer_cupid::utilities::Rect::new(pos.x, pos.y, size.width, size.height),
             aimer_cupid::utilities::Color::rgba8(red, green, blue, alpha),
             border_radius,
             [0.0; 4],
@@ -69,22 +43,10 @@ impl PickerPaintCanvas for RetainedPickerCanvas<'_> {
         );
     }
 
-    fn stroke_rect(
-        &self,
-        pos: Vec2d,
-        size: ResolvedSize,
-        color: Color,
-        stroke_width: f32,
-        border_radius: [f32; 4],
-    ) {
+    fn stroke_rect(&self, pos: Vec2d, size: ResolvedSize, color: Color, stroke_width: f32, border_radius: [f32; 4]) {
         let (red, green, blue, alpha) = color.to_rgba();
         self.canvas.fill_rect_styled(
-            aimer_cupid::utilities::Rect::new(
-                pos.x,
-                pos.y,
-                size.width,
-                size.height,
-            ),
+            aimer_cupid::utilities::Rect::new(pos.x, pos.y, size.width, size.height),
             aimer_cupid::utilities::Color::transparent(),
             border_radius,
             [stroke_width; 4],
@@ -141,9 +103,7 @@ pub(crate) fn draw_picker_field(
             Vec2d::default(),
             ResolvedSize {
                 width: (width - tokens.control.focus_ring.ring_width).max(0.0),
-                height: (super::PICKER_FIELD_HEIGHT
-                    - tokens.control.focus_ring.ring_width)
-                    .max(0.0),
+                height: (super::PICKER_FIELD_HEIGHT - tokens.control.focus_ring.ring_width).max(0.0),
             },
             tokens.control.focus_ring.ring_color,
             tokens.control.focus_ring.ring_width,

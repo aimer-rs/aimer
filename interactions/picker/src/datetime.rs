@@ -46,12 +46,7 @@ pub struct TimeOfDay {
 
 impl TimeOfDay {
     /// Creates a validated wall-clock time.
-    pub const fn try_new(
-        hour: u8,
-        minute: u8,
-        second: u8,
-        nanosecond: u32,
-    ) -> Result<Self, TimeError> {
+    pub const fn try_new(hour: u8, minute: u8, second: u8, nanosecond: u32) -> Result<Self, TimeError> {
         if hour > 23 {
             return Err(TimeError::InvalidHour(hour));
         }
@@ -162,21 +157,11 @@ pub struct DateTime {
 
 impl DateTime {
     /// Creates a date-time with an explicit timezone policy.
-    pub const fn try_new(
-        date: Date,
-        time: TimeOfDay,
-        timezone: TimeZonePolicy,
-    ) -> Result<Self, DateTimeError> {
+    pub const fn try_new(date: Date, time: TimeOfDay, timezone: TimeZonePolicy) -> Result<Self, DateTimeError> {
         if !timezone.is_valid() {
-            return Err(DateTimeError::InvalidOffset(
-                timezone.offset_minutes() as i32
-            ));
+            return Err(DateTimeError::InvalidOffset(timezone.offset_minutes() as i32));
         }
-        Ok(Self {
-            date,
-            time,
-            timezone,
-        })
+        Ok(Self { date, time, timezone })
     }
 
     /// Returns the calendar date.
@@ -224,21 +209,12 @@ pub enum DateTimeError {
 impl fmt::Display for DateTimeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidOffset(minutes) => write!(
-                formatter,
-                "timezone offset {minutes} is outside -1439..=1439"
-            ),
+            Self::InvalidOffset(minutes) => write!(formatter, "timezone offset {minutes} is outside -1439..=1439"),
             Self::TimeZoneMismatch { expected, actual } => {
-                write!(
-                    formatter,
-                    "timezone mismatch: expected {expected:?}, got {actual:?}"
-                )
+                write!(formatter, "timezone mismatch: expected {expected:?}, got {actual:?}")
             }
             Self::ReversedBounds { min, max } => {
-                write!(
-                    formatter,
-                    "date-time bounds are reversed: min={min:?}, max={max:?}"
-                )
+                write!(formatter, "date-time bounds are reversed: min={min:?}, max={max:?}")
             }
             Self::OutOfBounds(value) => {
                 write!(formatter, "date-time {value:?} is outside picker bounds")
@@ -280,10 +256,7 @@ impl DateTimeBounds {
     /// Creates unbounded date-time constraints.
     #[inline]
     pub const fn unbounded() -> Self {
-        Self {
-            min: None,
-            max: None,
-        }
+        Self { min: None, max: None }
     }
 
     /// Returns the inclusive lower bound, if present.
@@ -335,9 +308,7 @@ impl DateTimePickerPolicy {
         max: Option<DateTime>,
     ) -> Result<Self, DateTimeError> {
         if !timezone.is_valid() {
-            return Err(DateTimeError::InvalidOffset(
-                timezone.offset_minutes() as i32
-            ));
+            return Err(DateTimeError::InvalidOffset(timezone.offset_minutes() as i32));
         }
         for value in [min, max].into_iter().flatten() {
             if value.timezone() != timezone {
@@ -407,10 +378,7 @@ impl fmt::Display for DateTimePickerError {
             Self::MissingHost => formatter.write_str("picker overlay host is missing"),
             Self::UnsupportedHost => formatter.write_str("picker overlay host is unsupported"),
             Self::DismissalNotAllowed(reason) => {
-                write!(
-                    formatter,
-                    "picker overlay dismissal is disabled for {reason:?}"
-                )
+                write!(formatter, "picker overlay dismissal is disabled for {reason:?}")
             }
         }
     }
@@ -429,10 +397,7 @@ pub struct DateTimePicker {
 impl DateTimePicker {
     /// Creates a picker, deriving a valid initial value from the first bound
     /// or the UTC epoch when `initial` is `None`.
-    pub fn try_new(
-        initial: Option<DateTime>,
-        policy: DateTimePickerPolicy,
-    ) -> Result<Self, DateTimePickerError> {
+    pub fn try_new(initial: Option<DateTime>, policy: DateTimePickerPolicy) -> Result<Self, DateTimePickerError> {
         if !policy.timezone().is_valid() {
             return Err(DateTimePickerError::Invalid(DateTimeError::InvalidOffset(
                 policy.timezone().offset_minutes() as i32,
@@ -443,18 +408,14 @@ impl DateTimePicker {
                 validate_value(value, policy)?;
                 value
             }
-            None => policy
-                .bounds()
-                .min()
-                .or(policy.bounds().max())
-                .unwrap_or_else(|| {
-                    DateTime::try_new(
-                        Date::try_new(1970, 1, 1).expect("the epoch is a valid date"),
-                        TimeOfDay::midnight(),
-                        policy.timezone(),
-                    )
-                    .expect("validated date-time components cannot fail")
-                }),
+            None => policy.bounds().min().or(policy.bounds().max()).unwrap_or_else(|| {
+                DateTime::try_new(
+                    Date::try_new(1970, 1, 1).expect("the epoch is a valid date"),
+                    TimeOfDay::midnight(),
+                    policy.timezone(),
+                )
+                .expect("validated date-time components cannot fail")
+            }),
         };
         Ok(Self {
             policy,
@@ -489,15 +450,8 @@ impl DateTimePicker {
     /// an explicit disabled-date rule.
     #[inline]
     pub fn is_date_disabled(&self, date: Date) -> bool {
-        self.policy
-            .bounds()
-            .min()
-            .is_some_and(|minimum| date < minimum.date())
-            || self
-                .policy
-                .bounds()
-                .max()
-                .is_some_and(|maximum| date > maximum.date())
+        self.policy.bounds().min().is_some_and(|minimum| date < minimum.date())
+            || self.policy.bounds().max().is_some_and(|maximum| date > maximum.date())
             || self.disabled_dates.binary_search(&date).is_ok()
     }
 
@@ -564,7 +518,9 @@ impl DateTimePicker {
             return Err(DateTimePickerError::DisabledDate(value.date()));
         }
         validate_value(value, self.policy)?;
-        self.session.set_draft(Some(value)).map_err(|_| DateTimePickerError::Closed)
+        self.session
+            .set_draft(Some(value))
+            .map_err(|_| DateTimePickerError::Closed)
     }
 
     /// Replaces the date portion of the open draft.
@@ -574,8 +530,8 @@ impl DateTimePicker {
             return Err(DateTimePickerError::DisabledDate(date));
         }
         let current = self.draft().ok_or(DateTimePickerError::Closed)?;
-        let value = DateTime::try_new(date, current.time(), self.policy.timezone())
-            .map_err(DateTimePickerError::Invalid)?;
+        let value =
+            DateTime::try_new(date, current.time(), self.policy.timezone()).map_err(DateTimePickerError::Invalid)?;
         validate_value(value, self.policy)?;
         self.session
             .set_draft(Some(value))
@@ -586,8 +542,8 @@ impl DateTimePicker {
     pub fn set_time(&mut self, time: TimeOfDay) -> Result<(), DateTimePickerError> {
         self.ensure_open()?;
         let current = self.draft().ok_or(DateTimePickerError::Closed)?;
-        let value = DateTime::try_new(current.date(), time, self.policy.timezone())
-            .map_err(DateTimePickerError::Invalid)?;
+        let value =
+            DateTime::try_new(current.date(), time, self.policy.timezone()).map_err(DateTimePickerError::Invalid)?;
         validate_value(value, self.policy)?;
         self.session
             .set_draft(Some(value))
@@ -596,10 +552,7 @@ impl DateTimePicker {
 
     /// Moves the date portion of the open draft and reports whether it stayed
     /// within the configured bounds.
-    pub fn navigate(
-        &mut self,
-        navigation: CalendarNavigation,
-    ) -> Result<bool, DateTimePickerError> {
+    pub fn navigate(&mut self, navigation: CalendarNavigation) -> Result<bool, DateTimePickerError> {
         self.ensure_open()?;
         let current = self.draft().ok_or(DateTimePickerError::Closed)?;
         let next = match navigation {
@@ -635,9 +588,7 @@ impl DateTimePicker {
             | CalendarNavigation::PreviousWeek
             | CalendarNavigation::NextWeek => None,
         };
-        let Some(next) =
-            self.find_enabled_navigation_date(next, direction, target_month, current.time())?
-        else {
+        let Some(next) = self.find_enabled_navigation_date(next, direction, target_month, current.time())? else {
             return Ok(false);
         };
         self.set_date(next)?;
@@ -676,8 +627,8 @@ impl DateTimePicker {
                 return Ok(None);
             }
             if self.disabled_dates.binary_search(&date).is_err() {
-                let value = DateTime::try_new(date, time, self.policy.timezone())
-                    .map_err(DateTimePickerError::Invalid)?;
+                let value =
+                    DateTime::try_new(date, time, self.policy.timezone()).map_err(DateTimePickerError::Invalid)?;
                 if self.policy.bounds().contains(value) {
                     return Ok(Some(date));
                 }
@@ -690,10 +641,7 @@ impl DateTimePicker {
     /// Confirms the draft and closes the picker.
     pub fn confirm(&mut self) -> Result<PickerOutcome<Option<DateTime>>, DateTimePickerError> {
         self.ensure_open()?;
-        Ok(self
-            .session
-            .confirm()
-            .map_err(|_| DateTimePickerError::Closed)?)
+        Ok(self.session.confirm().map_err(|_| DateTimePickerError::Closed)?)
     }
 
     /// Confirms the draft, dismisses its overlay, and restores focus.
@@ -713,15 +661,9 @@ impl DateTimePicker {
     }
 
     /// Cancels the draft and closes the picker without changing its value.
-    pub fn cancel(
-        &mut self,
-        reason: CancelReason,
-    ) -> Result<PickerOutcome<Option<DateTime>>, DateTimePickerError> {
+    pub fn cancel(&mut self, reason: CancelReason) -> Result<PickerOutcome<Option<DateTime>>, DateTimePickerError> {
         self.ensure_open()?;
-        Ok(self
-            .session
-            .cancel(reason)
-            .map_err(|_| DateTimePickerError::Closed)?)
+        Ok(self.session.cancel(reason).map_err(|_| DateTimePickerError::Closed)?)
     }
 
     /// Cancels the draft according to the overlay policy, dismisses the
@@ -788,10 +730,7 @@ impl fmt::Display for TimePickerError {
             Self::MissingHost => formatter.write_str("picker overlay host is missing"),
             Self::UnsupportedHost => formatter.write_str("picker overlay host is unsupported"),
             Self::DismissalNotAllowed(reason) => {
-                write!(
-                    formatter,
-                    "picker overlay dismissal is disabled for {reason:?}"
-                )
+                write!(formatter, "picker overlay dismissal is disabled for {reason:?}")
             }
         }
     }
@@ -859,9 +798,7 @@ impl TimePicker {
 
     /// Replaces the time portion of the open draft.
     pub fn set_time(&mut self, time: TimeOfDay) -> Result<(), TimePickerError> {
-        self.session
-            .set_draft(time)
-            .map_err(|_| TimePickerError::Closed)
+        self.session.set_draft(time).map_err(|_| TimePickerError::Closed)
     }
 
     /// Confirms the draft and closes the picker.
@@ -886,13 +823,8 @@ impl TimePicker {
     }
 
     /// Cancels the draft and closes the picker without changing its value.
-    pub fn cancel(
-        &mut self,
-        reason: CancelReason,
-    ) -> Result<PickerOutcome<TimeOfDay>, TimePickerError> {
-        self.session
-            .cancel(reason)
-            .map_err(|_| TimePickerError::Closed)
+    pub fn cancel(&mut self, reason: CancelReason) -> Result<PickerOutcome<TimeOfDay>, TimePickerError> {
+        self.session.cancel(reason).map_err(|_| TimePickerError::Closed)
     }
 
     /// Cancels the draft according to the overlay policy, dismisses the
@@ -931,22 +863,15 @@ impl From<PickerSessionError> for TimePickerError {
     }
 }
 
-fn validate_value(
-    value: DateTime,
-    policy: DateTimePickerPolicy,
-) -> Result<(), DateTimePickerError> {
+fn validate_value(value: DateTime, policy: DateTimePickerPolicy) -> Result<(), DateTimePickerError> {
     if value.timezone() != policy.timezone() {
-        return Err(DateTimePickerError::Invalid(
-            DateTimeError::TimeZoneMismatch {
-                expected: policy.timezone(),
-                actual: value.timezone(),
-            },
-        ));
+        return Err(DateTimePickerError::Invalid(DateTimeError::TimeZoneMismatch {
+            expected: policy.timezone(),
+            actual: value.timezone(),
+        }));
     }
     if !policy.bounds().contains(value) {
-        return Err(DateTimePickerError::Invalid(DateTimeError::OutOfBounds(
-            value,
-        )));
+        return Err(DateTimePickerError::Invalid(DateTimeError::OutOfBounds(value)));
     }
     Ok(())
 }

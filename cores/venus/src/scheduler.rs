@@ -164,12 +164,7 @@ impl LocalScheduler {
     ///
     /// The task is ready immediately: it is polled the first time its phase
     /// runs, not on some later frame.
-    pub fn spawn_in_phase(
-        &self,
-        phase: Phase,
-        scope: ScopeId,
-        future: impl Future<Output = ()> + 'static,
-    ) -> TaskId {
+    pub fn spawn_in_phase(&self, phase: Phase, scope: ScopeId, future: impl Future<Output = ()> + 'static) -> TaskId {
         // Asked before `inner` is borrowed: the host reads its own state.
         let owner = self
             .poll_context
@@ -280,10 +275,7 @@ impl LocalScheduler {
         *self.poll_context.borrow_mut() = None;
     }
 
-    pub(crate) fn sleep(
-        &self,
-        duration: std::time::Duration,
-    ) -> Option<std::pin::Pin<Box<dyn Future<Output = ()>>>> {
+    pub(crate) fn sleep(&self, duration: std::time::Duration) -> Option<std::pin::Pin<Box<dyn Future<Output = ()>>>> {
         let host = self.poll_context.borrow().clone()?;
         host.sleep(duration)
     }
@@ -308,10 +300,7 @@ impl LocalScheduler {
             polled += 1;
 
             if polled >= MICROTASK_DRAIN_LIMIT {
-                debug_assert!(
-                    false,
-                    "a microtask is re-waking itself: {polled} polls in one drain"
-                );
+                debug_assert!(false, "a microtask is re-waking itself: {polled} polls in one drain");
                 break;
             }
         }
@@ -381,10 +370,7 @@ impl LocalScheduler {
 
         let mut borrow = self.inner.borrow_mut();
         let Inner {
-            tasks,
-            ready,
-            woken,
-            ..
+            tasks, ready, woken, ..
         } = &mut *borrow;
 
         let mut buffer = std::mem::take(woken);
@@ -498,10 +484,7 @@ mod tests {
         });
 
         assert_eq!(scheduler.run_microtasks(), 0);
-        assert_eq!(
-            scheduler.run_idle(&FrameBudget::from_now(Duration::from_millis(4))),
-            0
-        );
+        assert_eq!(scheduler.run_idle(&FrameBudget::from_now(Duration::from_millis(4))), 0);
         assert_eq!(ran.get(), 0);
 
         assert_eq!(scheduler.run_frame_tasks(), 1);
@@ -683,11 +666,8 @@ mod tests {
 
         assert!(super::slow_microtask_warning(task, crate::MICROTASK_BUDGET_WARNING).is_none());
 
-        let warning = super::slow_microtask_warning(
-            task,
-            crate::MICROTASK_BUDGET_WARNING + Duration::from_nanos(1),
-        )
-        .expect("a poll above the warning threshold");
+        let warning = super::slow_microtask_warning(task, crate::MICROTASK_BUDGET_WARNING + Duration::from_nanos(1))
+            .expect("a poll above the warning threshold");
         assert!(warning.contains("slow microtask"));
         assert!(warning.contains("TaskId"));
     }

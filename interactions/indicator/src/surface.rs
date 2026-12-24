@@ -11,9 +11,8 @@ use aimer_events::element::ElementEvent;
 use aimer_events::pointer::PointerButton;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventResult, InteractionBounds,
-    InteractionDisagreement, InteractionSource, LayoutElement, PointerKey, Rebuildable,
-    VisitorElement,
+    AnyElement, Drawable, Element, EventElement, EventResult, InteractionBounds, InteractionDisagreement,
+    InteractionSource, LayoutElement, PointerKey, Rebuildable, VisitorElement,
 };
 
 use crate::controller::IndicatorController;
@@ -115,9 +114,7 @@ impl IndicatorSurfaceElement {
     /// Reports the long press once the press has lasted long enough, or asks
     /// for another frame to look again while it still may.
     fn poll_long_press(&self) {
-        let (Some(long_press), Some(grab), Some(hold)) =
-            (&self.long_press, self.grab.get(), self.hold.get())
-        else {
+        let (Some(long_press), Some(grab), Some(hold)) = (&self.long_press, self.grab.get(), self.hold.get()) else {
             return;
         };
         if hold.reported || hold.travelled {
@@ -150,7 +147,11 @@ impl IndicatorSurfaceElement {
     /// The slot nearest to `position`, kept to the slots that exist.
     fn slot_near(&self, position: f32) -> usize {
         let last = self.track.slot_count().saturating_sub(1);
-        if position.is_finite() { (position.round().max(0.0) as usize).min(last) } else { 0 }
+        if position.is_finite() {
+            (position.round().max(0.0) as usize).min(last)
+        } else {
+            0
+        }
     }
 
     fn press(&self, pointer: &aimer_events::pointer::PointerInfo) -> EventResult {
@@ -160,9 +161,7 @@ impl IndicatorSurfaceElement {
         let key = PointerKey::new(pointer.source, pointer.id);
         let rest = (!self.controller.is_hidden()).then(|| self.slot_near(self.controller.target()));
         // The indicator comes under the pointer, wherever it rested.
-        let pressed = self.slot_near(
-            self.track.nearest((pointer.pos.x - bounds.x, pointer.pos.y - bounds.y)),
-        );
+        let pressed = self.slot_near(self.track.nearest((pointer.pos.x - bounds.x, pointer.pos.y - bounds.y)));
         self.grab.set(Some(Grab { key, rest }));
         self.hold.set(self.long_press.as_ref().map(|_| Hold {
             since: AnimInstant::now(),
@@ -171,7 +170,8 @@ impl IndicatorSurfaceElement {
             travelled: false,
             reported: false,
         }));
-        self.controller.begin_drag(pressed as f32, (pointer.pos.x, pointer.pos.y));
+        self.controller
+            .begin_drag(pressed as f32, (pointer.pos.x, pointer.pos.y));
         EventResult::consumed().with_pointer_capture(key).with_redraw()
     }
 
@@ -261,7 +261,10 @@ impl EventElement for IndicatorSurfaceElement {
                             let (dx, dy) = (pointer.pos.x - hold.origin.0, pointer.pos.y - hold.origin.1);
                             let slop = aimer_gesture::tap_slop(pointer.source);
                             if dx * dx + dy * dy > slop * slop {
-                                self.hold.set(Some(Hold { travelled: true, ..hold }));
+                                self.hold.set(Some(Hold {
+                                    travelled: true,
+                                    ..hold
+                                }));
                             }
                         }
                         None => {}
@@ -377,7 +380,12 @@ mod tests {
             hold,
         );
         surface.update(&ctx);
-        Probe { surface, controller, chosen, held }
+        Probe {
+            surface,
+            controller,
+            chosen,
+            held,
+        }
     }
 
     fn at(x: f32, y: f32) -> PointerInfo {

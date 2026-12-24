@@ -29,9 +29,17 @@ pub(crate) fn highlighted(root: Option<&AnyElement>, render_tree: &WindowRenderT
     let (name, bounds) = inspect_box(&**root?, element, &mut |id, drawn_at| {
         let node = render_tree.node_for_element(id)?;
         let rect = render_tree.tree().moved_bounds(node, drawn_at, true)?;
-        Some(inspect::Bounds { x: rect.x, y: rect.y, width: rect.width, height: rect.height })
+        Some(inspect::Bounds {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+        })
     })?;
-    Some(Target { name, bounds: Rect::new(bounds.x, bounds.y, bounds.width, bounds.height) })
+    Some(Target {
+        name,
+        bounds: Rect::new(bounds.x, bounds.y, bounds.width, bounds.height),
+    })
 }
 
 impl<W: Widget + 'static> AimerApplicationHandler<W> {
@@ -44,9 +52,17 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
         aimer_platform::vitals::set_heap(self.ui_memory.committed_bytes());
         // An animating element advances the generation every frame only to stay
         // reachable, which is not a change.
-        let built = aimer_widget::rebuild_invalidation_generation().wrapping_sub(aimer_widget::rebuild_keepalive_count());
-        let (width, height) = self.native_window_size.map_or((0.0, 0.0), |size| (size.width, size.height));
-        let stamp = (built, width.to_bits(), height.to_bits(), (self.window_scale as f32).to_bits());
+        let built =
+            aimer_widget::rebuild_invalidation_generation().wrapping_sub(aimer_widget::rebuild_keepalive_count());
+        let (width, height) = self
+            .native_window_size
+            .map_or((0.0, 0.0), |size| (size.width, size.height));
+        let stamp = (
+            built,
+            width.to_bits(),
+            height.to_bits(),
+            (self.window_scale as f32).to_bits(),
+        );
         if self.inspection.stamp.replace(stamp) != Some(stamp) {
             inspect::note_change();
             aimer_platform::vitals::set_facts(vec![
@@ -63,8 +79,19 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
         pick_element(&**self.widget_root.as_ref()?, (at.x, at.y), &mut |id, drawn_at| {
             let node = render_tree.node_for_element(id)?;
             let rect = render_tree.tree().moved_bounds(node, drawn_at, true)?;
-            let paints = render_tree.tree().draw_list_snapshot(node).is_ok_and(|list| !list.commands.is_empty());
-            Some(Hit { bounds: inspect::Bounds { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, paints })
+            let paints = render_tree
+                .tree()
+                .draw_list_snapshot(node)
+                .is_ok_and(|list| !list.commands.is_empty());
+            Some(Hit {
+                bounds: inspect::Bounds {
+                    x: rect.x,
+                    y: rect.y,
+                    width: rect.width,
+                    height: rect.height,
+                },
+                paints,
+            })
         })
     }
 

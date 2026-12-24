@@ -80,7 +80,9 @@ impl Decoration for ClipShapeDecoration {
     }
 
     fn paint_outsets(&self, size: ResolvedSize, scale: f32) -> [f32; 4] {
-        self.morph.as_ref().map_or([0.0; 4], |morph| morph.paint_outsets(size, scale))
+        self.morph
+            .as_ref()
+            .map_or([0.0; 4], |morph| morph.paint_outsets(size, scale))
     }
 
     fn child_clip_radius(&self, size: ResolvedSize, _scale: f32) -> Option<[f32; 4]> {
@@ -270,14 +272,8 @@ impl<W: Widget> Widget for ClipShape<W> {
             Some(frame) => ClipShapeDecoration::morph(frame, self.fit),
             None => ClipShapeDecoration::new(self.path, self.fit),
         };
-        decoration_element_with(
-            decoration,
-            self.child,
-            ctx,
-            "ClipShape",
-            ChildMask::ClipOrFade,
-        )
-        .created_at(self.created_at)
+        decoration_element_with(decoration, self.child, ctx, "ClipShape", ChildMask::ClipOrFade)
+            .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

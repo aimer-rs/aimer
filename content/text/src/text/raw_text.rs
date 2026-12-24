@@ -351,12 +351,7 @@ impl RawTextWidget {
             let clipped = self.with_paragraph(|paragraph| paragraph.needs_clip());
             if clipped {
                 canvas.push_clip(
-                    aimer_cupid::utilities::Rect::new(
-                        draw_origin.x,
-                        draw_origin.y,
-                        data.width,
-                        data.height,
-                    ),
+                    aimer_cupid::utilities::Rect::new(draw_origin.x, draw_origin.y, data.width, data.height),
                     [0.0; 4],
                 );
             }

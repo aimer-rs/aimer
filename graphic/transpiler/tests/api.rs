@@ -28,17 +28,29 @@ fn one_loaded_program_can_be_emitted_several_times() {
     assert_eq!(wgsl.target, Target::Wgsl);
     assert!(wgsl.get("wgsl").unwrap().contains("fn twice"));
     assert!(wgsl.get("metal").is_none());
-    assert!(emit(&program, Target::Msl).unwrap().get("metal").unwrap().contains("twice"));
+    assert!(
+        emit(&program, Target::Msl)
+            .unwrap()
+            .get("metal")
+            .unwrap()
+            .contains("twice")
+    );
 }
 
 #[test]
 fn memory_loader_serves_imports() {
-    let loader = MemoryLoader::new().with("aimer::m", "module aimer::m;\npub fn helper(x: f32) -> f32 { x * 3.0 }\n");
+    let loader = MemoryLoader::new().with(
+        "aimer::m",
+        "module aimer::m;\npub fn helper(x: f32) -> f32 { x * 3.0 }\n",
+    );
     let src = "import aimer::m::helper;\nfn f(x: f32) -> f32 { helper(x) }";
     let out = compile(src, "t", &loader, Target::Wgsl).unwrap();
     assert!(out.get("wgsl").unwrap().contains("fn helper("));
 
-    let ext = ExternalModules { inner: &loader, modules: vec!["aimer::m".to_string()] };
+    let ext = ExternalModules {
+        inner: &loader,
+        modules: vec!["aimer::m".to_string()],
+    };
     let out = compile(src, "t", &ext, Target::Wgsl).unwrap();
     assert!(!out.get("wgsl").unwrap().contains("fn helper("));
 

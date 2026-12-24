@@ -413,12 +413,7 @@ impl Drawable for RawBoxBorder {
 
         if uniform_color && self.left.style != BorderStyle::None {
             let (x, y, width, height) = if is_outline {
-                (
-                    -left,
-                    -top,
-                    box_width + left + right,
-                    box_height + top + bottom,
-                )
+                (-left, -top, box_width + left + right, box_height + top + bottom)
             } else {
                 (0.0, 0.0, box_width, box_height)
             };
@@ -435,12 +430,7 @@ impl Drawable for RawBoxBorder {
             let fill_side = |slice: BorderSlice, x: f32, y: f32, width: f32, height: f32| {
                 if slice.style != BorderStyle::None && width > 0.0 && height > 0.0 {
                     canvas.fill_rect_styled(
-                        aimer_cupid::utilities::Rect::new(
-                            x,
-                            y,
-                            width,
-                            height,
-                        ),
+                        aimer_cupid::utilities::Rect::new(x, y, width, height),
                         slice.color.into(),
                         radii,
                         [0.0; 4],
@@ -452,21 +442,9 @@ impl Drawable for RawBoxBorder {
             };
             if is_outline {
                 fill_side(self.top, -left, -top, box_width + left + right, top);
-                fill_side(
-                    self.bottom,
-                    -left,
-                    box_height,
-                    box_width + left + right,
-                    bottom,
-                );
+                fill_side(self.bottom, -left, box_height, box_width + left + right, bottom);
                 fill_side(self.left, -left, -top, left, box_height + top + bottom);
-                fill_side(
-                    self.right,
-                    box_width,
-                    -top,
-                    right,
-                    box_height + top + bottom,
-                );
+                fill_side(self.right, box_width, -top, right, box_height + top + bottom);
             } else {
                 fill_side(self.top, 0.0, 0.0, box_width, top);
                 fill_side(self.bottom, 0.0, box_height - bottom, box_width, bottom);

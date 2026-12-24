@@ -30,14 +30,7 @@ fn refresh(
 ) -> bool {
     let ctx = drawing_context(None);
     let _ = ctx.window().take_redraw_request();
-    scrollable.refresh_content_size_after_draw(
-        &ctx,
-        VIEWPORT,
-        VIEWPORT,
-        initial,
-        provisional,
-        preserve_content_end,
-    );
+    scrollable.refresh_content_size_after_draw(&ctx, VIEWPORT, VIEWPORT, initial, provisional, preserve_content_end);
     ctx.window().take_redraw_request()
 }
 

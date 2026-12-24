@@ -23,7 +23,9 @@ impl Inbox {
     pub const CAPACITY: usize = aimer_events::file_open::MAX_WAITING;
 
     pub const fn new() -> Self {
-        Self { paths: Mutex::new(VecDeque::new()) }
+        Self {
+            paths: Mutex::new(VecDeque::new()),
+        }
     }
 
     /// Queues `paths` in order, returning whether the event loop needs waking: only
@@ -55,7 +57,10 @@ impl Inbox {
 static INBOX: Inbox = Inbox::new();
 
 /// Hands files to the app from any thread, waking the event loop if it exists.
-#[cfg_attr(not(any(target_os = "macos", target_os = "ios", target_os = "android")), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "ios", target_os = "android")),
+    allow(dead_code)
+)]
 pub fn post_files(paths: impl IntoIterator<Item = PathBuf>) {
     if INBOX.post(paths)
         && let Some(proxy) = crate::event::EVENT_PROXY.get()
@@ -69,7 +74,10 @@ pub fn post_files(paths: impl IntoIterator<Item = PathBuf>) {
 ///
 /// A file URL that names no local path — another host, or an encoding that is not a
 /// path — is dropped rather than guessed at.
-#[cfg_attr(not(any(target_os = "macos", target_os = "ios", target_os = "android")), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "ios", target_os = "android")),
+    allow(dead_code)
+)]
 pub fn post_url(url: String) {
     if is_file_url(&url) {
         if let Some(path) = file_url_to_path(&url) {

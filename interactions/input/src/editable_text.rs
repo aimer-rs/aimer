@@ -4,23 +4,23 @@ mod graphemes;
 mod large_text;
 mod layout;
 mod line_index;
-mod windowed;
 mod platform;
 mod value;
+mod windowed;
 
 pub(crate) use controller::ControllerAttachment;
-pub(crate) use large_text::selection_source;
 pub use controller::{ControllerListener, TextEditingController};
+pub(crate) use large_text::selection_source;
 pub(crate) use layout::{
-    DisplayText, EditableGeometry, EditableGeometryCache, EditableGeometryKey, EmbedBox, is_one_byte_graphemes,
-    VisualLine, vertical_target, wrap_visual_lines,
+    DisplayText, EditableGeometry, EditableGeometryCache, EditableGeometryKey, EmbedBox, VisualLine,
+    is_one_byte_graphemes, vertical_target, wrap_visual_lines,
 };
 pub(crate) use line_index::{LineIndex, LineMetrics};
 pub(crate) use platform::adapt_native_delta;
-pub(crate) use windowed::{WINDOWED_MIN_BYTES, lay_out_lines, measure_lines, refine_from_layout};
 #[cfg(any(target_os = "ios", target_os = "android"))]
 pub(crate) use platform::byte_to_utf16;
 pub use value::{TextEditingValue, TextRange};
+pub(crate) use windowed::{WINDOWED_MIN_BYTES, lay_out_lines, measure_lines, refine_from_layout};
 
 #[cfg(test)]
 mod tests {
@@ -32,11 +32,7 @@ mod tests {
 
     #[test]
     fn value_normalizes_selection_and_composition_to_grapheme_boundaries() {
-        let value = TextEditingValue::new(
-            "a👩‍💻b",
-            TextSelection::new(4, usize::MAX),
-            Some(TextRange::new(2, 8)),
-        );
+        let value = TextEditingValue::new("a👩‍💻b", TextSelection::new(4, usize::MAX), Some(TextRange::new(2, 8)));
 
         assert_eq!(value.text(), "a👩‍💻b");
         assert_eq!(value.selection(), TextSelection::new(1, 13));
@@ -77,11 +73,7 @@ mod tests {
 
     #[test]
     fn selection_replacement_and_history_restore_complete_values_atomically() {
-        let original = TextEditingValue::new(
-            "A👩‍💻Z",
-            TextSelection::new(1, 12),
-            Some(TextRange::new(1, 12)),
-        );
+        let original = TextEditingValue::new("A👩‍💻Z", TextSelection::new(1, 12), Some(TextRange::new(1, 12)));
         let controller = TextEditingController::new();
         controller.set_value(original.clone());
         let notifications = Rc::new(Cell::new(0));
@@ -149,10 +141,7 @@ mod tests {
 
         assert!(controller.undo());
         assert_eq!(controller.value(), original);
-        assert!(
-            !controller.undo(),
-            "preedit updates did not add history entries"
-        );
+        assert!(!controller.undo(), "preedit updates did not add history entries");
     }
 
     #[test]

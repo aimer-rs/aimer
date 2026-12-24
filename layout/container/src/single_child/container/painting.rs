@@ -42,28 +42,20 @@ impl<T: Element, D: Decoration> RawContainer<T, D> {
         // without live bounds an opaque container could never occlude an event
         // at a specific position (see `on_event`). Bounds start after the margin
         // translate and span the actually-drawn size (`draw_width`/`draw_height`).
-        self.bounds.measure_offset(
-            &ctx.canvas,
-            (m_left, m_top),
-            draw_width,
-            draw_height,
-        );
+        self.bounds
+            .measure_offset(&ctx.canvas, (m_left, m_top), draw_width, draw_height);
 
         // Translate to the decorated box before painting. Margin is layout
         // space outside the complete decoration; it must not be filled by the
         // background, border, or outline.
-        ctx.canvas.translate(Vec2d {
-            x: m_left,
-            y: m_top,
-        });
+        ctx.canvas.translate(Vec2d { x: m_left, y: m_top });
 
         let p_left = self.padding.left.resolve_inset(box_width);
         let p_top = self.padding.top.resolve_inset(box_height);
         let _p_right = self.padding.right.resolve_inset(box_width);
         let _p_bottom = self.padding.bottom.resolve_inset(box_height);
 
-        let [b_left, b_top, b_right, b_bottom] =
-            self.decoration_insets(box_width, box_height, ctx.device_scale);
+        let [b_left, b_top, b_right, b_bottom] = self.decoration_insets(box_width, box_height, ctx.device_scale);
         let clips_child = self
             .decoration()
             .child_clip_radius(
@@ -92,8 +84,14 @@ impl<T: Element, D: Decoration> RawContainer<T, D> {
         child_ctx.set_paint_background(self.child_paint_background(ctx));
         let content_w = (box_width - p_left - b_left - _p_right - b_right).max(0.0);
         let content_h = (box_height - p_top - b_top - _p_bottom - b_bottom).max(0.0);
-        child_ctx.box_constraint.max_width = content_w;
-        child_ctx.box_constraint.max_height = content_h;
+        constrain_child(
+            &mut child_ctx,
+            (
+                m_left + m_right + p_left + _p_right + b_left + b_right,
+                m_top + m_bottom + p_top + _p_bottom + b_top + b_bottom,
+            ),
+            (content_w, content_h),
+        );
         child_ctx.parent_size = ResolvedSize {
             width: content_w,
             height: content_h,
@@ -106,16 +104,18 @@ impl<T: Element, D: Decoration> RawContainer<T, D> {
         // they actually leave the viewport.
         let inset_x = m_left + p_left + b_left;
         let inset_y = m_top + p_top + b_top;
-        child_ctx.set_visible_rect(ctx
-            .visible_rect()
-            .map(|(vx, vy, vw, vh)| (vx - inset_x, vy - inset_y, vw, vh)));
+        child_ctx.set_visible_rect(
+            ctx.visible_rect()
+                .map(|(vx, vy, vw, vh)| (vx - inset_x, vy - inset_y, vw, vh)),
+        );
 
         // The child may intentionally paint outside its measured content into
         // the padding area, so use the complete clipping region rather than
         // the child's nominal content bounds. That keeps unknown child bounds
         // conservative while still skipping the whole subtree when the clip
         // itself is outside the ancestor viewport.
-        if !clips_child || ctx.is_rect_visible(m_left + clip_x, m_top + clip_y, clip_w, clip_h)
+        if !clips_child
+            || ctx.is_rect_visible(m_left + clip_x, m_top + clip_y, clip_w, clip_h)
             || aimer_widget::may_escape_ancestor_clips()
         {
             self.child.update(&child_ctx);

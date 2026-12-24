@@ -150,11 +150,7 @@ impl TickerController {
 
     /// Sets the time-scale multiplier. Non-finite or negative values clamp to `0.0`.
     pub fn set_time_scale(&self, scale: f32) {
-        let clamped = if scale.is_finite() && scale > 0.0 {
-            scale
-        } else {
-            0.0
-        };
+        let clamped = if scale.is_finite() && scale > 0.0 { scale } else { 0.0 };
         self.state.with_mut(|state| state.time_scale = clamped);
     }
 

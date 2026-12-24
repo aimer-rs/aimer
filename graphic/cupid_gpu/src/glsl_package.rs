@@ -35,11 +35,7 @@ pub const LEGACY_HEADER: &str = "AIMER-OPENGL-SHADER-PACK-1";
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum GlslResource {
     /// A std140 uniform block, bound to a buffer at `(group, binding)`.
-    UniformBlock {
-        group: u32,
-        binding: u32,
-        name: String,
-    },
+    UniformBlock { group: u32, binding: u32, name: String },
     /// A fused `sampler2D` that reads the texture at `(texture_group,
     /// texture_binding)` through the sampler at `(sampler_group,
     /// sampler_binding)`.
@@ -52,11 +48,7 @@ pub enum GlslResource {
     },
     /// A `sampler2D` that reads the texture at `(group, binding)` without a
     /// sampler object, such as one fetched by texel coordinate.
-    Texture {
-        group: u32,
-        binding: u32,
-        name: String,
-    },
+    Texture { group: u32, binding: u32, name: String },
 }
 
 /// A parsed shader blob: the two stage texts and the bindings to set.
@@ -75,11 +67,7 @@ pub struct GlslPackage<'a> {
 /// absent for a one-stage program) and `layout` is the `.layout.json` text.
 pub fn assemble(vertex: Option<&str>, fragment: Option<&str>, layout: &str) -> String {
     let mut blob = String::with_capacity(
-        LAYOUT_HEADER.len()
-            + vertex.map_or(0, str::len)
-            + fragment.map_or(0, str::len)
-            + layout.len()
-            + 48,
+        LAYOUT_HEADER.len() + vertex.map_or(0, str::len) + fragment.map_or(0, str::len) + layout.len() + 48,
     );
     blob.push_str(LAYOUT_HEADER);
     blob.push('\n');
@@ -107,9 +95,15 @@ pub fn assemble(vertex: Option<&str>, fragment: Option<&str>, layout: &str) -> S
 /// Returns a message when the header is unknown, a required section is missing
 /// or the resource metadata is malformed.
 pub fn parse(source: &str) -> Result<GlslPackage<'_>, String> {
-    if let Some(body) = source.strip_prefix(LAYOUT_HEADER).and_then(|rest| rest.strip_prefix('\n')) {
+    if let Some(body) = source
+        .strip_prefix(LAYOUT_HEADER)
+        .and_then(|rest| rest.strip_prefix('\n'))
+    {
         parse_layout_package(body)
-    } else if let Some(body) = source.strip_prefix(LEGACY_HEADER).and_then(|rest| rest.strip_prefix('\n')) {
+    } else if let Some(body) = source
+        .strip_prefix(LEGACY_HEADER)
+        .and_then(|rest| rest.strip_prefix('\n'))
+    {
         parse_legacy_pack(body)
     } else {
         Err("unknown GLSL shader package header".to_owned())
@@ -221,11 +215,7 @@ fn layout_resources(layout: &json::Json<'_>) -> Result<Vec<GlslResource>, String
 }
 
 /// The array under `key`; a stage that omits it has none of that kind.
-fn list<'v, 'a>(
-    stage_layout: &'v json::Json<'a>,
-    stage: &str,
-    key: &str,
-) -> Result<&'v [json::Json<'a>], String> {
+fn list<'v, 'a>(stage_layout: &'v json::Json<'a>, stage: &str, key: &str) -> Result<&'v [json::Json<'a>], String> {
     match stage_layout.get(key) {
         None => Ok(&[]),
         Some(value) => value
@@ -234,14 +224,8 @@ fn list<'v, 'a>(
     }
 }
 
-fn field<'v, 'a>(
-    object: &'v json::Json<'a>,
-    at: &str,
-    key: &str,
-) -> Result<&'v json::Json<'a>, String> {
-    object
-        .get(key)
-        .ok_or_else(|| format!("layout `{at}` has no `{key}`"))
+fn field<'v, 'a>(object: &'v json::Json<'a>, at: &str, key: &str) -> Result<&'v json::Json<'a>, String> {
+    object.get(key).ok_or_else(|| format!("layout `{at}` has no `{key}`"))
 }
 
 fn field_u32(object: &json::Json<'_>, at: &str, key: &str) -> Result<u32, String> {
@@ -270,10 +254,7 @@ fn parse_legacy_pack(body: &str) -> Result<GlslPackage<'_>, String> {
     let mut resources = Vec::new();
     for line in resource_text.lines().filter(|line| !line.is_empty()) {
         let parts: Vec<_> = line.split_whitespace().collect();
-        let slot = |text: &str, what: &str| {
-            text.parse::<u32>()
-                .map_err(|_| format!("invalid {what} in `{line}`"))
-        };
+        let slot = |text: &str, what: &str| text.parse::<u32>().map_err(|_| format!("invalid {what} in `{line}`"));
         let resource = match parts.as_slice() {
             ["UBO", group, binding, name] => GlslResource::UniformBlock {
                 group: slot(group, "UBO group")?,
@@ -401,9 +382,7 @@ mod tests {
 
     #[test]
     fn layout_package_rejects_a_repeated_section() {
-        let blob = format!(
-            "{LAYOUT_HEADER}\n[VERTEX]\n{VERTEX}[VERTEX]\n{VERTEX}[LAYOUT]\n{LAYOUT}"
-        );
+        let blob = format!("{LAYOUT_HEADER}\n[VERTEX]\n{VERTEX}[VERTEX]\n{VERTEX}[LAYOUT]\n{LAYOUT}");
         assert!(parse(&blob).unwrap_err().contains("twice"));
     }
 
@@ -505,9 +484,7 @@ mod tests {
 
     #[test]
     fn legacy_pack_rejects_bad_resource_rows() {
-        let pack = format!(
-            "{LEGACY_HEADER}\n[VERTEX]\n{VERTEX}[FRAGMENT]\n{FRAGMENT}[RESOURCES]\nUBO x 0 name\n"
-        );
+        let pack = format!("{LEGACY_HEADER}\n[VERTEX]\n{VERTEX}[FRAGMENT]\n{FRAGMENT}[RESOURCES]\nUBO x 0 name\n");
         assert!(parse(&pack).unwrap_err().contains("UBO"));
     }
 }

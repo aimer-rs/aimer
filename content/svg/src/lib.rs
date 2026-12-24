@@ -12,11 +12,10 @@ mod pointer_tests;
 mod static_svg_tests;
 
 pub use aimer_cupid::svg::{
-    SvgAspectAlign, SvgAspectMode, SvgBlendMode, SvgClipPath, SvgColor, SvgColorMatrix,
-    SvgCompositeOperator, SvgFillRule, SvgFilter, SvgFilterInput, SvgFilterPrimitive, SvgFitError,
-    SvgFitPolicy, SvgGradient, SvgGradientStop, SvgGradientUnits, SvgMask, SvgMaskType, SvgNodeId,
-    SvgPaint, SvgPattern, SvgPreserveAspectRatio, SvgResourceGraph, SvgResourceUnits,
-    SvgSpreadMethod, SvgTransform, SvgViewBox,
+    SvgAspectAlign, SvgAspectMode, SvgBlendMode, SvgClipPath, SvgColor, SvgColorMatrix, SvgCompositeOperator,
+    SvgFillRule, SvgFilter, SvgFilterInput, SvgFilterPrimitive, SvgFitError, SvgFitPolicy, SvgGradient,
+    SvgGradientStop, SvgGradientUnits, SvgMask, SvgMaskType, SvgNodeId, SvgPaint, SvgPattern, SvgPreserveAspectRatio,
+    SvgResourceGraph, SvgResourceUnits, SvgSpreadMethod, SvgTransform, SvgViewBox,
 };
 pub use document::{SvgDiagnostic, SvgDocument, SvgLimits, SvgNodePaint, SvgPath};
 pub use error::SvgError;
@@ -33,14 +32,12 @@ mod tests {
 
     use aimer_attribute::Bounds;
     use aimer_cupid::svg::{
-        SvgAspectAlign, SvgAspectMode, SvgColor, SvgElementKind, SvgGradient, SvgNodeStyleOverride,
-        SvgPaint, SvgPathCommand, SvgPreserveAspectRatio, SvgSpreadMethod,
+        SvgAspectAlign, SvgAspectMode, SvgColor, SvgElementKind, SvgGradient, SvgNodeStyleOverride, SvgPaint,
+        SvgPathCommand, SvgPreserveAspectRatio, SvgSpreadMethod,
     };
     use aimer_widget::Widget;
 
-    use crate::{
-        SvgAsset, SvgDocument, SvgError, SvgLimits, SvgPath, SvgSelector, SvgStyle, widget,
-    };
+    use crate::{SvgAsset, SvgDocument, SvgError, SvgLimits, SvgPath, SvgSelector, SvgStyle, widget};
 
     #[test]
     fn svg_asset_exposes_the_asset_widget_contract() {
@@ -66,15 +63,9 @@ mod tests {
         assert_eq!(document.scene().viewport.height, 12.0);
         let mark = document.select("#mark").expect("selector should parse");
         assert_eq!(mark.len(), 1);
-        let node = document
-            .scene()
-            .node(mark[0])
-            .expect("selected node exists");
+        let node = document.scene().node(mark[0]).expect("selected node exists");
         assert_eq!(node.element, SvgElementKind::Path);
-        assert_eq!(
-            node.classes.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
-            ["accent"]
-        );
+        assert_eq!(node.classes.iter().map(AsRef::as_ref).collect::<Vec<_>>(), ["accent"]);
         assert_eq!(node.opacity, 0.5);
         assert_eq!(node.transform.tx, 2.0);
         assert_eq!(node.transform.ty, 3.0);
@@ -149,20 +140,14 @@ mod tests {
         assert_eq!(document.select(".shared").unwrap().len(), 2);
         assert_eq!(document.select(".hot").unwrap().len(), 1);
         assert_eq!(document.select("#missing").unwrap(), []);
-        assert!(matches!(
-            "#".parse::<SvgSelector>(),
-            Err(SvgError::InvalidSelector(_))
-        ));
+        assert!(matches!("#".parse::<SvgSelector>(), Err(SvgError::InvalidSelector(_))));
     }
 
     #[test]
     fn standalone_path_data_and_selected_svg_path_are_retained() {
         let path = SvgPath::from_path_data("M1 2 Q3 4 5 6 C7 8 9 10 11 12 Z").unwrap();
         assert!(matches!(path.commands()[0], SvgPathCommand::MoveTo { .. }));
-        assert!(matches!(
-            path.commands()[1],
-            SvgPathCommand::QuadraticTo { .. }
-        ));
+        assert!(matches!(path.commands()[1], SvgPathCommand::QuadraticTo { .. }));
         assert!(matches!(path.commands()[2], SvgPathCommand::CubicTo { .. }));
         assert!(matches!(path.commands()[3], SvgPathCommand::Close));
 
@@ -176,14 +161,8 @@ mod tests {
 
     #[test]
     fn rejects_empty_malformed_non_finite_and_oversized_input() {
-        assert!(matches!(
-            SvgDocument::from_svg([]),
-            Err(SvgError::EmptyInput)
-        ));
-        assert!(matches!(
-            SvgDocument::from_svg(b"<svg>"),
-            Err(SvgError::Parse(_))
-        ));
+        assert!(matches!(SvgDocument::from_svg([]), Err(SvgError::EmptyInput)));
+        assert!(matches!(SvgDocument::from_svg(b"<svg>"), Err(SvgError::Parse(_))));
         assert!(matches!(
             SvgPath::from_path_data("M NaN 0"),
             Err(SvgError::InvalidPath(_))
@@ -260,9 +239,11 @@ mod tests {
 
         assert_eq!(document.select(".icon-path-fill").unwrap().len(), 1);
         assert!(document.resources().clip_path("b").is_some());
-        assert!(!document.diagnostics().iter().any(|diagnostic| {
-            diagnostic.feature == "unsupported-element" && diagnostic.message.contains("use")
-        }));
+        assert!(
+            !document.diagnostics().iter().any(|diagnostic| {
+                diagnostic.feature == "unsupported-element" && diagnostic.message.contains("use")
+            })
+        );
         assert!(
             !document
                 .diagnostics()
@@ -278,18 +259,9 @@ mod tests {
             width: 40.0,
             height: 20.0,
         };
-        assert_eq!(
-            widget::resolved_svg_size(viewport, None, None),
-            (40.0, 20.0)
-        );
-        assert_eq!(
-            widget::resolved_svg_size(viewport, Some(100.0), None),
-            (100.0, 50.0)
-        );
-        assert_eq!(
-            widget::resolved_svg_size(viewport, None, Some(50.0)),
-            (100.0, 50.0)
-        );
+        assert_eq!(widget::resolved_svg_size(viewport, None, None), (40.0, 20.0));
+        assert_eq!(widget::resolved_svg_size(viewport, Some(100.0), None), (100.0, 50.0));
+        assert_eq!(widget::resolved_svg_size(viewport, None, Some(50.0)), (100.0, 50.0));
     }
 
     #[test]
@@ -303,8 +275,7 @@ mod tests {
         )
         .unwrap();
         let style = SvgStyle::new().fill(aimer_cupid::svg::SvgColor::rgba8(255, 0, 0, 255));
-        let overrides =
-            widget::overrides_for_rules(document.scene(), &[(".accent".parse().unwrap(), style)]);
+        let overrides = widget::overrides_for_rules(document.scene(), &[(".accent".parse().unwrap(), style)]);
 
         assert_eq!(overrides.len(), 1);
         assert_eq!(
@@ -323,12 +294,7 @@ mod tests {
             Some(Some(aimer_cupid::svg::SvgColor::rgba8(255, 0, 0, 255)))
         );
         assert_eq!(
-            document
-                .scene()
-                .node(overrides[0].node_id)
-                .unwrap()
-                .svg_id
-                .as_deref(),
+            document.scene().node(overrides[0].node_id).unwrap().svg_id.as_deref(),
             Some("left")
         );
     }
@@ -343,23 +309,9 @@ mod tests {
         )
         .unwrap();
 
-        let hit = widget::hit_test_scene(
-            document.scene(),
-            Bounds::new(0.0, 0.0, 20.0, 20.0),
-            5.0,
-            5.0,
-            &[],
-        )
-        .unwrap();
+        let hit = widget::hit_test_scene(document.scene(), Bounds::new(0.0, 0.0, 20.0, 20.0), 5.0, 5.0, &[]).unwrap();
         assert_eq!(hit.metadata.svg_id.as_deref(), Some("front"));
-        let back = widget::hit_test_scene(
-            document.scene(),
-            Bounds::new(0.0, 0.0, 20.0, 20.0),
-            1.0,
-            1.0,
-            &[],
-        )
-        .unwrap();
+        let back = widget::hit_test_scene(document.scene(), Bounds::new(0.0, 0.0, 20.0, 20.0), 1.0, 1.0, &[]).unwrap();
         assert_eq!(back.metadata.svg_id.as_deref(), Some("back"));
     }
 
@@ -372,26 +324,8 @@ mod tests {
         )
         .unwrap();
 
-        assert!(
-            widget::hit_test_scene(
-                document.scene(),
-                Bounds::new(0.0, 0.0, 20.0, 20.0),
-                10.0,
-                10.8,
-                &[]
-            )
-            .is_some()
-        );
-        assert!(
-            widget::hit_test_scene(
-                document.scene(),
-                Bounds::new(0.0, 0.0, 20.0, 20.0),
-                10.0,
-                13.0,
-                &[]
-            )
-            .is_none()
-        );
+        assert!(widget::hit_test_scene(document.scene(), Bounds::new(0.0, 0.0, 20.0, 20.0), 10.0, 10.8, &[]).is_some());
+        assert!(widget::hit_test_scene(document.scene(), Bounds::new(0.0, 0.0, 20.0, 20.0), 10.0, 13.0, &[]).is_none());
     }
 
     #[test]
@@ -446,10 +380,7 @@ mod tests {
         assert_eq!(groups.len(), 1);
         assert_eq!(groups, clusters);
         let child = document.select("#child").unwrap()[0];
-        assert_eq!(
-            document.scene().node(child).unwrap().parent,
-            Some(groups[0])
-        );
+        assert_eq!(document.scene().node(child).unwrap().parent, Some(groups[0]));
     }
 
     #[test]
@@ -461,10 +392,7 @@ mod tests {
         };
         assert!(matches!(
             SvgDocument::from_svg_with_limits(two_paths, node_limits),
-            Err(SvgError::LimitExceeded {
-                resource: "nodes",
-                ..
-            })
+            Err(SvgError::LimitExceeded { resource: "nodes", .. })
         ));
 
         let command_limits = SvgLimits {
@@ -492,10 +420,7 @@ mod tests {
         ));
 
         let non_finite = br#"<svg width="10" height="10" xmlns="http://www.w3.org/2000/svg"><path transform="matrix(NaN 0 0 1 0 0)" d="M0 0h1v1z"/></svg>"#;
-        assert!(matches!(
-            SvgDocument::from_svg(non_finite),
-            Err(SvgError::NonFinite)
-        ));
+        assert!(matches!(SvgDocument::from_svg(non_finite), Err(SvgError::NonFinite)));
     }
 
     #[test]
@@ -526,9 +451,7 @@ mod tests {
             Err(SvgError::InvalidViewBox(_))
         ));
         assert!(matches!(
-            SvgDocument::from_svg(
-                br#"<svg preserveAspectRatio="xNopeYNope"><path d="M0 0h1v1z"/></svg>"#
-            ),
+            SvgDocument::from_svg(br#"<svg preserveAspectRatio="xNopeYNope"><path d="M0 0h1v1z"/></svg>"#),
             Err(SvgError::InvalidPreserveAspectRatio(_))
         ));
     }
@@ -559,7 +482,17 @@ mod tests {
                 .iter()
                 .all(|diagnostic| diagnostic.feature != "dashed-stroke")
         );
-        assert_eq!(&*document.scene().node(node_id).unwrap().stroke.as_ref().unwrap().dash_array, &[2.0, 1.0]);
+        assert_eq!(
+            &*document
+                .scene()
+                .node(node_id)
+                .unwrap()
+                .stroke
+                .as_ref()
+                .unwrap()
+                .dash_array,
+            &[2.0, 1.0]
+        );
     }
 
     #[test]
@@ -618,20 +551,29 @@ mod tests {
 
     #[test]
     fn dash_offset_styles_are_stored_clamped_and_reach_the_overrides() {
-        let style = SvgStyle::new().stroke_dash_offset(-4.5).stroke_dash_offset_percent(0.25..0.75);
+        let style = SvgStyle::new()
+            .stroke_dash_offset(-4.5)
+            .stroke_dash_offset_percent(0.25..0.75);
         assert_eq!(style.stroke_dash_offset, Some(-4.5));
         assert_eq!(style.stroke_dash_offset_percent, Some([0.25, 0.75]));
         assert_eq!(
-            SvgStyle::new().stroke_dash_offset_percent(-1.0..2.0).stroke_dash_offset_percent,
+            SvgStyle::new()
+                .stroke_dash_offset_percent(-1.0..2.0)
+                .stroke_dash_offset_percent,
             Some([0.0, 1.0])
         );
         assert_eq!(
-            SvgStyle::new().stroke_dash_offset_percent(f32::NAN..0.5).stroke_dash_offset_percent,
+            SvgStyle::new()
+                .stroke_dash_offset_percent(f32::NAN..0.5)
+                .stroke_dash_offset_percent,
             Some([0.0, 0.5])
         );
         assert_eq!(SvgStyle::new().stroke_dash_offset, None);
         assert_eq!(SvgStyle::new().stroke_dash_offset_percent, None);
-        assert_eq!(SvgStyle::new().stroke_dash_offset(f32::NAN).stroke_dash_offset, Some(0.0));
+        assert_eq!(
+            SvgStyle::new().stroke_dash_offset(f32::NAN).stroke_dash_offset,
+            Some(0.0)
+        );
 
         let document = SvgDocument::from_svg(
             br##"<svg width="20" height="10" xmlns="http://www.w3.org/2000/svg">
@@ -640,8 +582,7 @@ mod tests {
             </svg>"##,
         )
         .unwrap();
-        let overrides =
-            widget::overrides_for_rules(document.scene(), &[("#group".parse().unwrap(), style)]);
+        let overrides = widget::overrides_for_rules(document.scene(), &[("#group".parse().unwrap(), style)]);
         assert_eq!(overrides.len(), 2, "the group and its child");
         for item in &overrides {
             assert_eq!(item.stroke_dash_offset, Some(-4.5));
@@ -672,22 +613,11 @@ mod tests {
             br##"<svg width="10" height="10" xmlns="http://www.w3.org/2000/svg"><g id="group"><path id="child" d="M0 0h5v5z" fill="#000"/></g></svg>"##,
         )
         .unwrap();
-        let group_style = SvgStyle::new()
-            .fill(SvgColor::rgba8(255, 0, 0, 255))
-            .opacity(0.5);
-        let overrides = widget::overrides_for_rules(
-            document.scene(),
-            &[("#group".parse().unwrap(), group_style)],
-        );
+        let group_style = SvgStyle::new().fill(SvgColor::rgba8(255, 0, 0, 255)).opacity(0.5);
+        let overrides = widget::overrides_for_rules(document.scene(), &[("#group".parse().unwrap(), group_style)]);
         let child = document.select("#child").unwrap()[0];
-        let child_override = overrides
-            .iter()
-            .find(|override_| override_.node_id == child)
-            .unwrap();
-        assert_eq!(
-            child_override.fill,
-            Some(Some(SvgColor::rgba8(255, 0, 0, 255)))
-        );
+        let child_override = overrides.iter().find(|override_| override_.node_id == child).unwrap();
+        assert_eq!(child_override.fill, Some(Some(SvgColor::rgba8(255, 0, 0, 255))));
         assert_eq!(child_override.opacity, Some(0.5));
     }
 
@@ -712,11 +642,7 @@ mod tests {
         }];
         let bounds = Bounds::new(0.0, 0.0, 100.0, 100.0);
 
-        assert!(
-            widget::hit_test_scene(document.scene(), bounds, 50.0, 50.0, &overrides,).is_some()
-        );
-        assert!(
-            widget::hit_test_scene(document.scene(), bounds, 50.0, 10.0, &overrides,).is_none()
-        );
+        assert!(widget::hit_test_scene(document.scene(), bounds, 50.0, 50.0, &overrides,).is_some());
+        assert!(widget::hit_test_scene(document.scene(), bounds, 50.0, 10.0, &overrides,).is_none());
     }
 }

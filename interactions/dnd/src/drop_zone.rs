@@ -50,9 +50,8 @@ use aimer_events::pointer::{FILE_DRAG_POINTER_ID, PointerSource};
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, EventTreeRole,
-    LayoutElement, PointerKey, Rebuildable, RequiredChild, State, StateView, StateUpdater, StatefulElement,
-    VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, EventTreeRole, LayoutElement, PointerKey,
+    Rebuildable, RequiredChild, State, StateUpdater, StateView, StatefulElement, VisitorElement, Widget,
 };
 
 use crate::target::{DragTargetState, HasChild, TargetChild, clear_hover, enter_hover};
@@ -139,12 +138,7 @@ impl<C> DropZone<C> {
         self.extensions = Some(
             extensions
                 .into_iter()
-                .map(|extension| {
-                    extension
-                        .as_ref()
-                        .trim_start_matches('.')
-                        .to_ascii_lowercase()
-                })
+                .map(|extension| extension.as_ref().trim_start_matches('.').to_ascii_lowercase())
                 .collect(),
         );
         self
@@ -189,8 +183,7 @@ fn matches_extensions(extensions: Option<&[String]>, path: &Path) -> bool {
 impl Widget for DropZone<HasChild> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let created_at = self.created_at;
-        StatefulElement::from_widget::<Self, DropZoneLiveState>(self, ctx, "DropZone", None)
-        .created_at(created_at)
+        StatefulElement::from_widget::<Self, DropZoneLiveState>(self, ctx, "DropZone", None).created_at(created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -229,7 +222,8 @@ impl State<DropZone<HasChild>> for DropZoneLiveState {
     }
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
-        let content = this.child
+        let content = this
+            .child
             .as_ref()
             .map(|build| build(this.hover))
             .unwrap_or_else(|| Widget::boxed(aimer_container::ZeroSizedBox));
@@ -351,10 +345,7 @@ impl RawDropZone {
     /// for and silently leaves the rest, so a batch is worth highlighting for as
     /// long as one file in it would be kept.
     fn take_batch(&self, paths: &[PathBuf]) -> EventResult {
-        let mut wanted = paths
-            .iter()
-            .filter(|path| self.logic.accepts(path))
-            .peekable();
+        let mut wanted = paths.iter().filter(|path| self.logic.accepts(path)).peekable();
         if wanted.peek().is_none() {
             return EventResult::ignored();
         }
@@ -382,7 +373,6 @@ impl VisitorElement for RawDropZone {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
@@ -461,8 +451,7 @@ impl LayoutElement for RawDropZone {
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
         let size = self.child.layout(ctx);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
-        self.bounds
-            .save(abs_x, abs_y, size.width, size.height);
+        self.bounds.save(abs_x, abs_y, size.width, size.height);
         size
     }
 
@@ -503,25 +492,21 @@ impl Drawable for RawDropZone {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("DropZone")
     }
 
     fn update(&self, ctx: &BuildContext) {
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let size = self.child.computed_size(ctx);
-        self.bounds
-            .save(abs_x, abs_y, size.width, size.height);
+        self.bounds.save(abs_x, abs_y, size.width, size.height);
         self.child.update(ctx);
     }
 
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let size = self.child.computed_size(ctx);
-        self.bounds
-            .save(abs_x, abs_y, size.width, size.height);
+        self.bounds.save(abs_x, abs_y, size.width, size.height);
         self.child.sync_paint_geometry(ctx);
     }
 }
@@ -618,10 +603,7 @@ mod tests {
         }
         append_path(&mut paths, Path::new("/tmp/b.png"));
 
-        assert_eq!(
-            paths,
-            [PathBuf::from("/tmp/a.png"), PathBuf::from("/tmp/b.png")]
-        );
+        assert_eq!(paths, [PathBuf::from("/tmp/a.png"), PathBuf::from("/tmp/b.png")]);
     }
 
     #[test]
@@ -631,5 +613,4 @@ mod tests {
 
         assert_eq!(&*extensions, ["png".to_owned(), "jpg".to_owned()]);
     }
-
 }

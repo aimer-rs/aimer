@@ -1,7 +1,7 @@
-use aimer_widget::CreatedAt;
 use crate::control::AnimationController;
 use crate::primitives::{AnimInstant, AnyCurve, Curve, curves};
 use aimer_events::window::request_animation_frame;
+use aimer_widget::CreatedAt;
 use aimer_widget::Element as _;
 use std::fmt;
 use std::time::Duration;
@@ -32,12 +32,7 @@ impl LayoutGeometry {
 
     /// Creates a validated rectangle from position and extent components.
     pub fn try_new(x: f32, y: f32, width: f32, height: f32) -> Result<Self, LayoutGeometryError> {
-        let geometry = Self {
-            x,
-            y,
-            width,
-            height,
-        };
+        let geometry = Self { x, y, width, height };
         geometry.validate()?;
         Ok(geometry)
     }
@@ -68,11 +63,7 @@ impl LayoutGeometry {
 
     /// Validates this rectangle without changing it.
     pub fn validate(self) -> Result<(), LayoutGeometryError> {
-        if !self.x.is_finite()
-            || !self.y.is_finite()
-            || !self.width.is_finite()
-            || !self.height.is_finite()
-        {
+        if !self.x.is_finite() || !self.y.is_finite() || !self.width.is_finite() || !self.height.is_finite() {
             return Err(LayoutGeometryError::NonFinite);
         }
         if self.width < 0.0 || self.height < 0.0 {
@@ -364,11 +355,7 @@ impl LayoutTransition {
     }
 
     /// Installs a new target at `now`.
-    pub fn set_target(
-        &mut self,
-        target: LayoutGeometry,
-        now: AnimInstant,
-    ) -> Result<(), LayoutTransitionError> {
+    pub fn set_target(&mut self, target: LayoutGeometry, now: AnimInstant) -> Result<(), LayoutTransitionError> {
         target.validate()?;
         if self.target == Some(target) && self.current.is_some() {
             return Ok(());
@@ -548,9 +535,7 @@ where
     K: Clone + Eq + std::hash::Hash,
 {
     /// Creates a snapshot and rejects duplicate keys or invalid geometry.
-    pub fn try_new(
-        items: impl IntoIterator<Item = LayoutItem<K>>,
-    ) -> Result<Self, KeyedLayoutError> {
+    pub fn try_new(items: impl IntoIterator<Item = LayoutItem<K>>) -> Result<Self, KeyedLayoutError> {
         let mut keys = std::collections::HashSet::new();
         let mut validated = Vec::new();
         for item in items {
@@ -568,9 +553,7 @@ where
     /// This is the explicit failure path for a Flex child or list item that
     /// has no stable identity. Callers must choose an identity before asking
     /// the transition engine to animate a replacement or reorder.
-    pub fn try_new_optional(
-        items: impl IntoIterator<Item = Option<LayoutItem<K>>>,
-    ) -> Result<Self, KeyedLayoutError> {
+    pub fn try_new_optional(items: impl IntoIterator<Item = Option<LayoutItem<K>>>) -> Result<Self, KeyedLayoutError> {
         let items = items
             .into_iter()
             .map(|item| item.ok_or(KeyedLayoutError::MissingKey))
@@ -785,9 +768,7 @@ where
         self.target = Some(target);
         if plan.is_empty() || !self.config.allows_animation() {
             self.plan = None;
-            self.current = Some(stable_items(
-                self.target.as_ref().expect("target installed"),
-            ));
+            self.current = Some(stable_items(self.target.as_ref().expect("target installed")));
             self.controller.reset();
             return Ok(());
         }
@@ -985,8 +966,7 @@ impl AnimatedLayoutElement {
     fn geometry(&self, ctx: &aimer_widget::base::BuildContext, now: AnimInstant) -> LayoutGeometry {
         let natural = self.child.computed_size(ctx);
         let Ok(target) = LayoutGeometry::try_new(0.0, 0.0, natural.width, natural.height) else {
-            return LayoutGeometry::try_new(0.0, 0.0, 0.0, 0.0)
-                .expect("zero layout geometry is finite");
+            return LayoutGeometry::try_new(0.0, 0.0, 0.0, 0.0).expect("zero layout geometry is finite");
         };
         let mut transition = self.transition.borrow_mut();
         if transition.target() != Some(target) {
@@ -1109,10 +1089,7 @@ impl aimer_widget::LayoutElement for AnimatedLayoutElement {
         self.child.pos()
     }
 
-    fn computed_size(
-        &self,
-        ctx: &aimer_widget::base::BuildContext,
-    ) -> aimer_attribute::size::ResolvedSize {
+    fn computed_size(&self, ctx: &aimer_widget::base::BuildContext) -> aimer_attribute::size::ResolvedSize {
         let geometry = self.geometry(ctx, AnimInstant::now());
         aimer_attribute::size::ResolvedSize {
             width: geometry.width,
@@ -1120,10 +1097,7 @@ impl aimer_widget::LayoutElement for AnimatedLayoutElement {
         }
     }
 
-    fn content_size(
-        &self,
-        ctx: &aimer_widget::base::BuildContext,
-    ) -> aimer_attribute::size::ResolvedSize {
+    fn content_size(&self, ctx: &aimer_widget::base::BuildContext) -> aimer_attribute::size::ResolvedSize {
         self.computed_size(ctx)
     }
 
@@ -1162,26 +1136,14 @@ mod tests {
 
         let opposite_extremes = LayoutGeometry::try_new(f32::MAX, 0.0, 1.0, 1.0).unwrap();
         let negative_extreme = LayoutGeometry::try_new(-f32::MAX, 0.0, 1.0, 1.0).unwrap();
-        assert_eq!(
-            opposite_extremes
-                .interpolate(&negative_extreme, 0.5)
-                .unwrap()
-                .x,
-            0.0
-        );
+        assert_eq!(opposite_extremes.interpolate(&negative_extreme, 0.5).unwrap().x, 0.0);
 
         assert_eq!(
-            LayoutTransitionConfig::default()
-                .try_duration(MAX_LAYOUT_TRANSITION_DURATION + Duration::from_nanos(1),),
+            LayoutTransitionConfig::default().try_duration(MAX_LAYOUT_TRANSITION_DURATION + Duration::from_nanos(1),),
             Err(LayoutTransitionError::DurationTooLong)
         );
         assert_eq!(
-            LayoutTransitionConfig::default().try_curve(curves::cubic_bezier(
-                f32::NAN,
-                0.0,
-                1.0,
-                1.0,
-            )),
+            LayoutTransitionConfig::default().try_curve(curves::cubic_bezier(f32::NAN, 0.0, 1.0, 1.0,)),
             Err(LayoutTransitionError::NonFiniteCurve)
         );
     }
@@ -1197,8 +1159,7 @@ mod tests {
         assert_eq!(first_layout.current(), Some(first));
         assert!(!first_layout.is_animating());
 
-        let mut zero_duration =
-            LayoutTransition::new(LayoutTransitionConfig::default().duration(Duration::ZERO));
+        let mut zero_duration = LayoutTransition::new(LayoutTransitionConfig::default().duration(Duration::ZERO));
         zero_duration.set_target(first, now).unwrap();
         zero_duration.set_target(final_geometry, now).unwrap();
         assert_eq!(zero_duration.current(), Some(final_geometry));
@@ -1210,8 +1171,7 @@ mod tests {
         assert_eq!(disabled.current(), Some(final_geometry));
         assert!(!disabled.is_animating());
 
-        let mut reduced =
-            LayoutTransition::new(LayoutTransitionConfig::default().reduced_motion(true));
+        let mut reduced = LayoutTransition::new(LayoutTransitionConfig::default().reduced_motion(true));
         reduced.set_target(first, now).unwrap();
         reduced.set_target(final_geometry, now).unwrap();
         assert_eq!(reduced.current(), Some(final_geometry));
@@ -1238,10 +1198,7 @@ mod tests {
         transition.set_target(second_target, halfway).unwrap();
         assert_eq!(transition.current().unwrap().x, 50.0);
         assert_eq!(
-            transition
-                .advance(halfway + Duration::from_millis(50))
-                .unwrap()
-                .x,
+            transition.advance(halfway + Duration::from_millis(50)).unwrap().x,
             125.0
         );
         assert_eq!(
@@ -1264,21 +1221,13 @@ mod tests {
 
         transition
             .set_target(
-                KeyedLayoutSnapshot::try_new(vec![
-                    LayoutItem::new("a", a),
-                    LayoutItem::new("b", b),
-                ])
-                .unwrap(),
+                KeyedLayoutSnapshot::try_new(vec![LayoutItem::new("a", a), LayoutItem::new("b", b)]).unwrap(),
                 now,
             )
             .unwrap();
         transition
             .set_target(
-                KeyedLayoutSnapshot::try_new(vec![
-                    LayoutItem::new("b", b_reordered),
-                    LayoutItem::new("c", c),
-                ])
-                .unwrap(),
+                KeyedLayoutSnapshot::try_new(vec![LayoutItem::new("b", b_reordered), LayoutItem::new("c", c)]).unwrap(),
                 now,
             )
             .unwrap();

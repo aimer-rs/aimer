@@ -7,10 +7,7 @@ use std::path::PathBuf;
 
 #[cfg(any(target_os = "linux", target_os = "android"))]
 const SHADERS: &[(&str, &str)] = &[
-    (
-        "rect",
-        include_str!("../../../cupid_gpu/shaders/wgsl/rect.wgsl"),
-    ),
+    ("rect", include_str!("../../../cupid_gpu/shaders/wgsl/rect.wgsl")),
     (
         "image",
         concat!(
@@ -25,10 +22,7 @@ const SHADERS: &[(&str, &str)] = &[
             include_str!("../../../cupid_gpu/shaders/wgsl/image.wgsl")
         ),
     ),
-    (
-        "text",
-        include_str!("../../../cupid_gpu/shaders/wgsl/text.wgsl"),
-    ),
+    ("text", include_str!("../../../cupid_gpu/shaders/wgsl/text.wgsl")),
     (
         "text_color",
         include_str!("../../../cupid_gpu/shaders/wgsl/text_color.wgsl"),
@@ -73,14 +67,10 @@ fn main() {
     let output = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("shaders/vulkan");
     std::fs::create_dir_all(&output).expect("create Vulkan shader output directory");
     for (name, source) in SHADERS {
-        if selected
-            .as_deref()
-            .is_some_and(|selected| selected != *name)
-        {
+        if selected.as_deref().is_some_and(|selected| selected != *name) {
             continue;
         }
-        let bytes =
-            compile_spirv(source).unwrap_or_else(|error| panic!("compile {name}.wgsl: {error}"));
+        let bytes = compile_spirv(source).unwrap_or_else(|error| panic!("compile {name}.wgsl: {error}"));
         std::fs::write(output.join(format!("{name}.spv")), bytes)
             .unwrap_or_else(|error| panic!("write {name}.spv: {error}"));
     }

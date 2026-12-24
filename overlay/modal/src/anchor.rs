@@ -9,8 +9,8 @@ use aimer_macro::Rebuildable;
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, LayoutElement,
-    RequiredChild, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventResult, LayoutElement, RequiredChild, VisitorElement,
+    Widget,
 };
 
 /// A shared, cheap-to-clone reference to the on-screen rectangle of an
@@ -186,12 +186,8 @@ struct RawAnchor {
 impl RawAnchor {
     fn track(&self, ctx: &BuildContext, size: ResolvedSize) {
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
-        self.handle.set_bounds(Bounds::new(
-            abs_x,
-            abs_y,
-            size.width,
-            size.height,
-        ));
+        self.handle
+            .set_bounds(Bounds::new(abs_x, abs_y, size.width, size.height));
     }
 }
 
@@ -214,9 +210,7 @@ impl Drawable for RawAnchor {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.handle.bounds.disagreement("Anchor")
     }
 
@@ -284,7 +278,6 @@ impl VisitorElement for RawAnchor {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());

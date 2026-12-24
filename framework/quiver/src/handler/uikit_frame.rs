@@ -20,10 +20,7 @@ impl WindowEventHandler {
             WindowEvent::Resized(size) => {
                 // winit projects resize bounds into screen coordinates. The
                 // drawable uses the local UIView bounds, even during a drag.
-                let size = app
-                    .window
-                    .as_ref()
-                    .map_or(*size, |window| window.inner_size());
+                let size = app.window.as_ref().map_or(*size, |window| window.inner_size());
                 Self::apply_resize(size, app);
                 app.request_animation_frame();
                 true
@@ -32,9 +29,7 @@ impl WindowEventHandler {
         }
     }
 
-    pub(crate) fn refresh_uikit_viewport<W: Widget + 'static>(
-        app: &mut AimerApplicationHandler<W>,
-    ) {
+    pub(crate) fn refresh_uikit_viewport<W: Widget + 'static>(app: &mut AimerApplicationHandler<W>) {
         let Some(window) = app.window.as_ref() else {
             return;
         };

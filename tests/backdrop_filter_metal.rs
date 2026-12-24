@@ -13,17 +13,12 @@ use fixtures::*;
 
 #[test]
 fn backdrop_filter_native_metal_preserves_translucent_pixels() {
-    let backend =
-        MetalBackend::new().expect("a Metal device is required for native pixel validation");
+    let backend = MetalBackend::new().expect("a Metal device is required for native pixel validation");
     let format = MetalBackend::rgba8_unorm_format();
     let mut renderer = RendererImpl::<MetalBackend>::new(&backend, format);
     let (tree, node) = backdrop_tree();
     paint_background(&tree, [255, 0, 0, 128]);
-    let packet = filter_packet(
-        &tree,
-        node,
-        BackdropFilter::new().blur_radius(0.0).saturation(0.0),
-    );
+    let packet = filter_packet(&tree, node, BackdropFilter::new().blur_radius(0.0).saturation(0.0));
     let pixels = render_packet_and_read(&backend, &mut renderer, &packet);
     let gray = pixel(&pixels, FILTER_X + 32, 32);
     assert_eq!(gray[3], 128, "native capture must preserve alpha: {gray:?}");
@@ -35,20 +30,13 @@ fn backdrop_filter_native_metal_preserves_translucent_pixels() {
 
 #[test]
 fn backdrop_filter_native_metal_blends_thin_features_into_a_smooth_gaussian() {
-    let backend =
-        MetalBackend::new().expect("a Metal device is required for native pixel validation");
-    let mut renderer =
-        RendererImpl::<MetalBackend>::new(&backend, MetalBackend::rgba8_unorm_format());
+    let backend = MetalBackend::new().expect("a Metal device is required for native pixel validation");
+    let mut renderer = RendererImpl::<MetalBackend>::new(&backend, MetalBackend::rgba8_unorm_format());
     let (tree, node) = backdrop_tree();
     for scale in [1.0, 2.0] {
         paint_thin_cross(&tree, scale);
         for radius in [0.5, 1.0, 12.0, 48.0, 96.0] {
-            let packet = filter_packet_scaled(
-                &tree,
-                node,
-                BackdropFilter::new().blur_radius(radius),
-                scale,
-            );
+            let packet = filter_packet_scaled(&tree, node, BackdropFilter::new().blur_radius(radius), scale);
             let pixels = render_packet_and_read(&backend, &mut renderer, &packet);
             assert_gaussian_cross(&pixels, radius, scale);
         }
@@ -58,15 +46,9 @@ fn backdrop_filter_native_metal_blends_thin_features_into_a_smooth_gaussian() {
 #[test]
 fn backdrop_filter_wide_ipad_toolbar() {
     let backend = MetalBackend::new().expect("Metal GPU for iPad-width backdrop validation");
-    for aa in [
-        aimer_cupid::AntiAlias::Analytic,
-        aimer_cupid::AntiAlias::Msaa4x,
-    ] {
-        let mut renderer = RendererImpl::<MetalBackend>::with_antialiasing(
-            &backend,
-            MetalBackend::rgba8_unorm_format(),
-            aa,
-        );
+    for aa in [aimer_cupid::AntiAlias::Analytic, aimer_cupid::AntiAlias::Msaa4x] {
+        let mut renderer =
+            RendererImpl::<MetalBackend>::with_antialiasing(&backend, MetalBackend::rgba8_unorm_format(), aa);
         wide::wide_toolbar_blurs_and_refreshes(|packet| {
             render_packet_and_read_sized(&backend, &mut renderer, packet, wide::WIDTH, wide::HEIGHT)
         });

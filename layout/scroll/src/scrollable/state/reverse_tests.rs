@@ -232,5 +232,8 @@ fn a_both_axis_engine_reports_both_components_of_its_position() {
     let state = reversed(ScrollAxis::Both, Vec2d { x: -50.0, y: -120.0 });
     state.cached_max_scroll.set(Vec2d { x: 300.0, y: 300.0 });
 
-    assert_eq!(state.logical_position(state.scroll_offset.get()), Vec2d { x: 250.0, y: 180.0 });
+    assert_eq!(
+        state.logical_position(state.scroll_offset.get()),
+        Vec2d { x: 250.0, y: 180.0 }
+    );
 }

@@ -34,17 +34,12 @@ pub(crate) fn animation_path() -> syn::Result<TokenStream> {
         }
         Err(error) => Err(syn::Error::new(
             Span::call_site(),
-            format!(
-                "Animatable derive requires a dependency on `aimer` or `aimer_animation`: {error}"
-            ),
+            format!("Animatable derive requires a dependency on `aimer` or `aimer_animation`: {error}"),
         )),
     }
 }
 
-pub(crate) fn generate_animatable_impl(
-    input: DeriveInput,
-    animation_path: TokenStream,
-) -> syn::Result<TokenStream> {
+pub(crate) fn generate_animatable_impl(input: DeriveInput, animation_path: TokenStream) -> syn::Result<TokenStream> {
     match &input.data {
         Data::Struct(data) => {
             reject_policy_attributes(&input.attrs, "Animatable policies are only valid on enums")?;
@@ -63,10 +58,7 @@ pub(crate) fn generate_animatable_impl(
                     "Animatable policy must be placed on the enum definition",
                 )?;
                 for field in &variant.fields {
-                    reject_policy_attributes(
-                        &field.attrs,
-                        "Animatable policy must be placed on the enum definition",
-                    )?;
+                    reject_policy_attributes(&field.attrs, "Animatable policy must be placed on the enum definition")?;
                 }
             }
             match enum_policy(&input.attrs)? {
@@ -109,9 +101,7 @@ fn enum_policy(attributes: &[Attribute]) -> syn::Result<EnumPolicy> {
             } else if meta.path.is_ident("fieldwise") {
                 EnumPolicy::Fieldwise
             } else {
-                return Err(
-                    meta.error("unsupported Animatable policy; expected `discrete` or `fieldwise`")
-                );
+                return Err(meta.error("unsupported Animatable policy; expected `discrete` or `fieldwise`"));
             };
             if meta.input.peek(syn::Token![=]) || meta.input.peek(syn::token::Paren) {
                 return Err(meta.error("Animatable policies do not accept values"));

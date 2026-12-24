@@ -30,7 +30,13 @@ fn an_image_must_have_exactly_the_bytes_its_size_says() {
 
 #[test]
 fn a_frame_in_blue_green_red_order_becomes_red_green_blue() {
-    let frame = Frame { width: 2, height: 1, scale: 2.0, bgra: true, pixels: vec![1, 2, 3, 255, 10, 20, 30, 128] };
+    let frame = Frame {
+        width: 2,
+        height: 1,
+        scale: 2.0,
+        bgra: true,
+        pixels: vec![1, 2, 3, 255, 10, 20, 30, 128],
+    };
     let image = Image::from_frame(&frame);
     assert_eq!(pixel(&image, 0, 0), [3, 2, 1, 255]);
     assert_eq!(pixel(&image, 1, 0), [30, 20, 10, 128], "alpha stays where it was");
@@ -39,7 +45,13 @@ fn a_frame_in_blue_green_red_order_becomes_red_green_blue() {
 
 #[test]
 fn a_frame_already_in_red_green_blue_order_is_left_alone() {
-    let frame = Frame { width: 1, height: 1, scale: 1.0, bgra: false, pixels: vec![1, 2, 3, 4] };
+    let frame = Frame {
+        width: 1,
+        height: 1,
+        scale: 1.0,
+        bgra: false,
+        pixels: vec![1, 2, 3, 4],
+    };
     assert_eq!(pixel(&Image::from_frame(&frame), 0, 0), [1, 2, 3, 4]);
 }
 
@@ -123,7 +135,10 @@ fn jpeg_is_smaller_for_a_photo_like_picture_and_close_to_what_went_in() {
     assert!(jpeg.len() < png.len(), "{} vs {}", jpeg.len(), png.len());
     let back = ::image::load_from_memory(&jpeg).expect("decodes").to_rgb8();
     let (got, want) = (back.get_pixel(48, 48).0, [96u8, 96, 128]);
-    assert!(got.iter().zip(want).all(|(p, q)| p.abs_diff(q) < 14), "{got:?} vs {want:?}");
+    assert!(
+        got.iter().zip(want).all(|(p, q)| p.abs_diff(q) < 14),
+        "{got:?} vs {want:?}"
+    );
 }
 
 #[test]
@@ -135,6 +150,12 @@ fn the_format_knows_its_mime_type() {
 #[test]
 fn a_jpeg_quality_is_kept_in_range() {
     let image = grid(8, 8, 1.0);
-    assert!(image.encode(Format::Jpeg { quality: 0 }).is_ok(), "0 is raised to the lowest, not refused");
-    assert!(image.encode(Format::Jpeg { quality: 200 }).is_ok(), "200 is lowered to 100");
+    assert!(
+        image.encode(Format::Jpeg { quality: 0 }).is_ok(),
+        "0 is raised to the lowest, not refused"
+    );
+    assert!(
+        image.encode(Format::Jpeg { quality: 200 }).is_ok(),
+        "200 is lowered to 100"
+    );
 }

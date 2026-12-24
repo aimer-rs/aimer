@@ -33,15 +33,13 @@ use aimer_space::Stack;
 use aimer_utils::AnimInstant;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement,
-    Rebuildable, VisitorElement, Widget, request_isolated_subtree_animation_frame,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, VisitorElement,
+    Widget, request_isolated_subtree_animation_frame,
 };
 
 use crate::playback::Playback;
 use crate::scene::{Block, LottieScene};
-use crate::widget::{
-    LottieFit, PaintKey, draw_plane, lottie_layout_is_stable, lottie_size,
-};
+use crate::widget::{LottieFit, PaintKey, draw_plane, lottie_layout_is_stable, lottie_size};
 
 /// The playhead shared by every piece of one animation.
 pub(crate) struct Clock {
@@ -51,7 +49,10 @@ pub(crate) struct Clock {
 
 impl Clock {
     pub(crate) fn new(playback: Playback) -> Self {
-        Self { playback: Cell::new(playback), last_tick: Cell::new(None) }
+        Self {
+            playback: Cell::new(playback),
+            last_tick: Cell::new(None),
+        }
     }
 
     /// The frame to show.
@@ -63,7 +64,10 @@ impl Clock {
     /// Moves the playhead to now and says whether it wants another frame.
     fn advance(&self) -> bool {
         let now = AnimInstant::now();
-        let dt = self.last_tick.get().map_or(Duration::ZERO, |previous| now.duration_since(previous));
+        let dt = self
+            .last_tick
+            .get()
+            .map_or(Duration::ZERO, |previous| now.duration_since(previous));
         let mut playback = self.playback.get();
         let tick = playback.advance(dt);
         self.playback.set(playback);
@@ -163,11 +167,7 @@ impl Drawable for RawMattes {
         self.is_paintable(ctx).then(|| self.child_ctx(ctx))
     }
 
-    fn child_geometry(
-        &self,
-        ctx: &BuildContext,
-        child: &dyn Element,
-    ) -> Option<(Rect, Option<Rect>)> {
+    fn child_geometry(&self, ctx: &BuildContext, child: &dyn Element) -> Option<(Rect, Option<Rect>)> {
         if !self.is_paintable(ctx) {
             return None;
         }
@@ -176,15 +176,11 @@ impl Drawable for RawMattes {
         let size = child
             .paint_bounds(&child_ctx)
             .unwrap_or_else(|| child.content_size(&child_ctx));
-        let bounds = Rect::new(
-            position.x,
-            position.y,
-            size.width,
-            size.height,
-        );
-        let finite = [bounds.x, bounds.y, bounds.width, bounds.height].iter().all(|v| v.is_finite());
-        (finite && bounds.width >= 0.0 && bounds.height >= 0.0)
-            .then(|| (bounds, child.retained_clip(&child_ctx)))
+        let bounds = Rect::new(position.x, position.y, size.width, size.height);
+        let finite = [bounds.x, bounds.y, bounds.width, bounds.height]
+            .iter()
+            .all(|v| v.is_finite());
+        (finite && bounds.width >= 0.0 && bounds.height >= 0.0).then(|| (bounds, child.retained_clip(&child_ctx)))
     }
 
     fn update(&self, ctx: &BuildContext) {
@@ -205,9 +201,10 @@ impl Drawable for RawMattes {
 impl LayoutElement for RawMattes {
     fn size(&self) -> Option<aimer_attribute::size::Size> {
         match (self.width, self.height) {
-            (Dimension::Px(_), Dimension::Px(_)) => {
-                Some(aimer_attribute::size::Size { width: self.width, height: self.height })
-            }
+            (Dimension::Px(_), Dimension::Px(_)) => Some(aimer_attribute::size::Size {
+                width: self.width,
+                height: self.height,
+            }),
             _ => None,
         }
     }
@@ -280,7 +277,12 @@ pub(crate) struct PlaneWidget {
 
 impl PlaneWidget {
     pub(crate) fn new(scene: Arc<LottieScene>, plane: usize, fit: LottieFit, clock: Rc<Clock>) -> Self {
-        Self { scene, plane, fit, clock }
+        Self {
+            scene,
+            plane,
+            fit,
+            clock,
+        }
     }
 }
 
@@ -330,11 +332,21 @@ impl Drawable for RawPlane {
     }
 
     fn paint(&self, ctx: &BuildContext) {
-        let (key, size) = self.target(ctx).expect("Lottie support must be checked before painting");
+        let (key, size) = self
+            .target(ctx)
+            .expect("Lottie support must be checked before painting");
         let frame = self.clock.frame();
         self.recorded.set(Some((key, frame.to_bits())));
         let canvas = Canvas::of(ctx);
-        draw_plane(&canvas, &self.scene, self.plane, frame, self.fit, Vec2d { x: 0.0, y: 0.0 }, size);
+        draw_plane(
+            &canvas,
+            &self.scene,
+            self.plane,
+            frame,
+            self.fit,
+            Vec2d { x: 0.0, y: 0.0 },
+            size,
+        );
         canvas.finish();
     }
 
@@ -380,13 +392,26 @@ pub(crate) struct Cut {
 
 impl Cut {
     pub(crate) fn new(scene: Arc<LottieScene>, plane: usize, fit: LottieFit, clock: Rc<Clock>) -> Self {
-        Self { scene, plane, fit, clock }
+        Self {
+            scene,
+            plane,
+            fit,
+            clock,
+        }
     }
 }
 
 impl Decoration for Cut {
     fn paint(&self, canvas: &Canvas, origin: Vec2d, size: ResolvedSize, _scale: f32) {
-        draw_plane(canvas, &self.scene, self.plane, self.clock.frame(), self.fit, origin, size);
+        draw_plane(
+            canvas,
+            &self.scene,
+            self.plane,
+            self.clock.frame(),
+            self.fit,
+            origin,
+            size,
+        );
     }
 
     /// The picture changes with the frame. The clock is advanced by the wrapper

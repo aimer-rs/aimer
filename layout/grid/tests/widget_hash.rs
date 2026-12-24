@@ -35,10 +35,12 @@ fn base() -> Grid<SizedBox> {
 fn grid_hashes_every_setting() {
     assert_eq!(hash_of(base()), hash_of(base()));
     let rebuilt = |grid: Grid<SizedBox>| grid;
-    let with = |f: &dyn Fn(Grid<SizedBox>) -> Grid<SizedBox>| hash_of(rebuilt(f(Grid::new()
-        .columns([GridTrack::Px(10.0), GridTrack::Fr(1.0)])
-        .rows([GridTrack::Auto])
-        .children([cell(1.0), cell(2.0)]))));
+    let with = |f: &dyn Fn(Grid<SizedBox>) -> Grid<SizedBox>| {
+        hash_of(rebuilt(f(Grid::new()
+            .columns([GridTrack::Px(10.0), GridTrack::Fr(1.0)])
+            .rows([GridTrack::Auto])
+            .children([cell(1.0), cell(2.0)]))))
+    };
     assert_hashes_distinct(
         hash_of(base()),
         &[
@@ -47,10 +49,30 @@ fn grid_hashes_every_setting() {
             with(&|g| g.horizontal_alignment(GridAlignment::Center)),
             with(&|g| g.vertical_alignment(GridAlignment::End)),
             with(&|g| g.overflow(GridOverflow::Visible)),
-            hash_of(Grid::new().columns([GridTrack::Px(11.0), GridTrack::Fr(1.0)]).rows([GridTrack::Auto]).children([cell(1.0), cell(2.0)])),
-            hash_of(Grid::new().columns([GridTrack::Px(10.0), GridTrack::Fr(2.0)]).rows([GridTrack::Auto]).children([cell(1.0), cell(2.0)])),
-            hash_of(Grid::new().columns([GridTrack::Px(10.0), GridTrack::Auto]).rows([GridTrack::Auto]).children([cell(1.0), cell(2.0)])),
-            hash_of(Grid::new().columns([GridTrack::Px(10.0), GridTrack::Fr(1.0)]).rows([GridTrack::Px(5.0)]).children([cell(1.0), cell(2.0)])),
+            hash_of(
+                Grid::new()
+                    .columns([GridTrack::Px(11.0), GridTrack::Fr(1.0)])
+                    .rows([GridTrack::Auto])
+                    .children([cell(1.0), cell(2.0)]),
+            ),
+            hash_of(
+                Grid::new()
+                    .columns([GridTrack::Px(10.0), GridTrack::Fr(2.0)])
+                    .rows([GridTrack::Auto])
+                    .children([cell(1.0), cell(2.0)]),
+            ),
+            hash_of(
+                Grid::new()
+                    .columns([GridTrack::Px(10.0), GridTrack::Auto])
+                    .rows([GridTrack::Auto])
+                    .children([cell(1.0), cell(2.0)]),
+            ),
+            hash_of(
+                Grid::new()
+                    .columns([GridTrack::Px(10.0), GridTrack::Fr(1.0)])
+                    .rows([GridTrack::Px(5.0)])
+                    .children([cell(1.0), cell(2.0)]),
+            ),
         ],
     );
 }
@@ -83,5 +105,12 @@ fn grid_hashes_its_items_in_order_with_their_placement() {
 
 #[test]
 fn an_unhashable_item_leaves_the_grid_unhashable() {
-    assert_eq!(hash_of(Grid::new().columns([GridTrack::Fr(1.0)]).children([GridItem::new(Unhashable)])), None);
+    assert_eq!(
+        hash_of(
+            Grid::new()
+                .columns([GridTrack::Fr(1.0)])
+                .children([GridItem::new(Unhashable)])
+        ),
+        None
+    );
 }

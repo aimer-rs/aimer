@@ -1,9 +1,7 @@
 use aimer::canvas::{FrameCanvas, InnerCanvas};
-use aimer_cupid::draw_cmd::{
-    DrawCommand as V2DrawCommand, Rect, RenderOp, RenderPaintSource, RenderTree,
-};
 use aimer::widget::base::WindowHandle;
 use aimer::{BuildContext, Color, Opacity, ResolvedSize, SizedBox, Vec2d, Widget};
+use aimer_cupid::draw_cmd::{DrawCommand as V2DrawCommand, Rect, RenderOp, RenderPaintSource, RenderTree};
 
 fn context<'a>(canvas: FrameCanvas<'a>, runtime: &tokio::runtime::Runtime) -> BuildContext<'a> {
     BuildContext::new(
@@ -41,11 +39,8 @@ fn child_opacities(opacity: f32) -> (bool, Vec<f32>) {
 
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 64.0, 64.0)).unwrap();
-    let child = tree
-        .add_child(root, Rect::new(0.0, 0.0, 32.0, 32.0))
-        .unwrap();
-    tree.set_paint_source(child, RenderPaintSource::LocalV2)
-        .unwrap();
+    let child = tree.add_child(root, Rect::new(0.0, 0.0, 32.0, 32.0)).unwrap();
+    tree.set_paint_source(child, RenderPaintSource::LocalV2).unwrap();
     tree.context(child)
         .unwrap()
         .begin_recording()
@@ -70,9 +65,7 @@ fn child_opacities(opacity: f32) -> (bool, Vec<f32>) {
         .into_iter()
         .filter_map(|operation| match operation {
             RenderOp::Draw(item) if item.element == child => Some(item.opacity),
-            RenderOp::BeginOpacityGroup {
-                element, opacity, ..
-            } if element == child => Some(opacity),
+            RenderOp::BeginOpacityGroup { element, opacity, .. } if element == child => Some(opacity),
             _ => None,
         })
         .collect();
@@ -83,10 +76,7 @@ fn child_opacities(opacity: f32) -> (bool, Vec<f32>) {
 fn a_translucent_opacity_dims_its_retained_child() {
     let (synced, opacities) = child_opacities(0.4);
 
-    assert!(
-        synced,
-        "a translucent Opacity must still paint through the render tree"
-    );
+    assert!(synced, "a translucent Opacity must still paint through the render tree");
     assert!(
         opacities.iter().any(|value| (value - 0.4).abs() < 1e-6),
         "the child node should be presented at 0.4, saw {opacities:?}"

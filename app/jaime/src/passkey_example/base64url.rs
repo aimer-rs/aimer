@@ -10,8 +10,16 @@ pub fn encode(bytes: &[u8]) -> String {
     let mut out = String::with_capacity((bytes.len() * 4).div_ceil(3));
     for chunk in bytes.chunks(3) {
         let n = (u32::from(chunk[0]) << 16)
-            | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8)
-            | u32::from(*chunk.get(2).unwrap_or(&0));
+            | (u32::from(
+                *chunk
+                    .get(1)
+                    .unwrap_or(&0),
+            ) << 8)
+            | u32::from(
+                *chunk
+                    .get(2)
+                    .unwrap_or(&0),
+            );
         // A chunk of `k` bytes yields `k + 1` sextets.
         for i in 0..=chunk.len() {
             out.push(char::from(ALPHABET[((n >> (18 - 6 * i)) & 0x3f) as usize]));
@@ -30,7 +38,10 @@ pub fn decode(text: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(bytes.len() * 3 / 4);
     for chunk in bytes.chunks(4) {
         let mut n = 0u32;
-        for (i, &c) in chunk.iter().enumerate() {
+        for (i, &c) in chunk
+            .iter()
+            .enumerate()
+        {
             n |= u32::from(sextet(c)?) << (18 - 6 * i);
         }
         for i in 0..chunk.len() - 1 {
@@ -58,8 +69,14 @@ mod tests {
     #[test]
     fn round_trips_every_length_modulo_three() {
         for len in 0..40usize {
-            let data: Vec<u8> = (0..len).map(|i| (i * 37 + 11) as u8).collect();
-            assert_eq!(decode(&encode(&data)).as_deref(), Some(&data[..]), "len {len}");
+            let data: Vec<u8> = (0..len)
+                .map(|i| (i * 37 + 11) as u8)
+                .collect();
+            assert_eq!(
+                decode(&encode(&data)).as_deref(),
+                Some(&data[..]),
+                "len {len}"
+            );
         }
     }
 

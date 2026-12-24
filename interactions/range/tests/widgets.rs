@@ -7,12 +7,11 @@ use aimer_attribute::size::ResolvedSize;
 use aimer_container::Container;
 use aimer_events::element::{ElementEvent, KeyAction, Modifiers, NamedKey};
 use aimer_events::pointer::{PointerButton, PointerInfo};
-use aimer_range::{RangeSlider, RangeThumb, Slider, SliderThumb, SliderTrail, RangeSliderState, SliderState};
+use aimer_range::{RangeSlider, RangeSliderState, RangeThumb, Slider, SliderState, SliderThumb, SliderTrail};
 use aimer_style::LayoutSpacing;
 use aimer_widget::base::{BuildContext, Vec2d, WindowHandle};
 use aimer_widget::{
-    Drawable, ErrorWidget, EventDispatcher, LayoutElement, Rebuildable, State, StateView, StatefulElement,
-    Widget,
+    Drawable, ErrorWidget, EventDispatcher, LayoutElement, Rebuildable, State, StateView, StatefulElement, Widget,
 };
 
 #[test]
@@ -172,11 +171,7 @@ async fn slider_widget_dispatches_pointer_drag_and_keyboard_increment() {
     let moved = down.at(Vec2d { x: 140.0, y: 20.0 });
     assert!(
         dispatcher
-            .dispatch(
-                element.as_ref(),
-                moved.pos,
-                &ElementEvent::PointerMove(moved)
-            )
+            .dispatch(element.as_ref(), moved.pos, &ElementEvent::PointerMove(moved))
             .is_consumed()
     );
     assert!(
@@ -190,28 +185,12 @@ async fn slider_widget_dispatches_pointer_drag_and_keyboard_increment() {
         action: KeyAction::Pressed,
         modifiers: Modifiers::default(),
     };
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), moved.pos, &key)
-            .is_consumed()
-    );
+    assert!(dispatcher.dispatch(element.as_ref(), moved.pos, &key).is_consumed());
 
     let values = values.borrow();
-    assert!(
-        values
-            .iter()
-            .any(|value| (*value - 10.0).abs() < f64::EPSILON)
-    );
-    assert!(
-        values
-            .iter()
-            .any(|value| (*value - 70.0).abs() < f64::EPSILON)
-    );
-    assert!(
-        values
-            .iter()
-            .any(|value| (*value - 80.0).abs() < f64::EPSILON)
-    );
+    assert!(values.iter().any(|value| (*value - 10.0).abs() < f64::EPSILON));
+    assert!(values.iter().any(|value| (*value - 70.0).abs() < f64::EPSILON));
+    assert!(values.iter().any(|value| (*value - 80.0).abs() < f64::EPSILON));
 }
 
 #[tokio::test]
@@ -243,11 +222,7 @@ async fn slider_widget_dispatches_pointer_drag_when_nested_in_a_padded_container
     let moved = down.at(Vec2d { x: 160.0, y: 40.0 });
     assert!(
         dispatcher
-            .dispatch(
-                element.as_ref(),
-                moved.pos,
-                &ElementEvent::PointerMove(moved)
-            )
+            .dispatch(element.as_ref(), moved.pos, &ElementEvent::PointerMove(moved))
             .is_consumed()
     );
     assert!(
@@ -285,11 +260,7 @@ async fn range_slider_widget_dispatches_the_nearest_thumb_and_keyboard_increment
     let moved = down.at(Vec2d { x: 100.0, y: 20.0 });
     assert!(
         dispatcher
-            .dispatch(
-                element.as_ref(),
-                moved.pos,
-                &ElementEvent::PointerMove(moved)
-            )
+            .dispatch(element.as_ref(), moved.pos, &ElementEvent::PointerMove(moved))
             .is_consumed()
     );
     assert!(
@@ -303,24 +274,18 @@ async fn range_slider_widget_dispatches_the_nearest_thumb_and_keyboard_increment
         action: KeyAction::Pressed,
         modifiers: Modifiers::default(),
     };
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), moved.pos, &key)
-            .is_consumed()
-    );
+    assert!(dispatcher.dispatch(element.as_ref(), moved.pos, &key).is_consumed());
 
     let values = values.borrow();
     assert!(
         values
             .iter()
-            .any(|(lower, upper)| (*lower - 50.0).abs() < f64::EPSILON
-                && (*upper - 70.0).abs() < f64::EPSILON)
+            .any(|(lower, upper)| (*lower - 50.0).abs() < f64::EPSILON && (*upper - 70.0).abs() < f64::EPSILON)
     );
     assert!(
         values
             .iter()
-            .any(|(lower, upper)| (*lower - 60.0).abs() < f64::EPSILON
-                && (*upper - 70.0).abs() < f64::EPSILON)
+            .any(|(lower, upper)| (*lower - 60.0).abs() < f64::EPSILON && (*upper - 70.0).abs() < f64::EPSILON)
     );
 }
 
@@ -328,11 +293,7 @@ async fn range_slider_widget_dispatches_the_nearest_thumb_and_keyboard_increment
 async fn slider_state_retains_runtime_press_while_adopting_a_controlled_value() {
     let ctx = context();
     let (element, updater) = StatefulElement::new::<Slider, SliderState>(
-        Slider::new()
-            .range(0.0..100.0)
-            .step(10.0)
-            .value(20.0)
-            .width(200.0),
+        Slider::new().range(0.0..100.0).step(10.0).value(20.0).width(200.0),
         &ctx,
     );
     let element = element.boxed();
@@ -343,11 +304,7 @@ async fn slider_state_retains_runtime_press_while_adopting_a_controlled_value() 
     let pointer = PointerInfo::mouse(Vec2d { x: 40.0, y: 20.0 }, PointerButton::Primary);
     assert!(
         dispatcher
-            .dispatch(
-                element.as_ref(),
-                pointer.pos,
-                &ElementEvent::PointerDown(pointer)
-            )
+            .dispatch(element.as_ref(), pointer.pos, &ElementEvent::PointerDown(pointer))
             .is_consumed()
     );
     assert!(updater.read_state().is_pressed());
@@ -356,11 +313,7 @@ async fn slider_state_retains_runtime_press_while_adopting_a_controlled_value() 
     let moved = pointer.at(Vec2d { x: 100.0, y: 20.0 });
     assert!(
         dispatcher
-            .dispatch(
-                element.as_ref(),
-                moved.pos,
-                &ElementEvent::PointerMove(moved)
-            )
+            .dispatch(element.as_ref(), moved.pos, &ElementEvent::PointerMove(moved))
             .is_consumed()
     );
     assert_eq!(updater.read_state().current_value(), 50.0);
@@ -399,11 +352,7 @@ async fn range_slider_state_retains_the_selected_thumb_while_adopting_values() {
     let pointer = PointerInfo::mouse(Vec2d { x: 40.0, y: 20.0 }, PointerButton::Primary);
     assert!(
         dispatcher
-            .dispatch(
-                element.as_ref(),
-                pointer.pos,
-                &ElementEvent::PointerDown(pointer)
-            )
+            .dispatch(element.as_ref(), pointer.pos, &ElementEvent::PointerDown(pointer))
             .is_consumed()
     );
     assert_eq!(updater.read_state().active_thumb(), Some(RangeThumb::Lower));
@@ -411,11 +360,7 @@ async fn range_slider_state_retains_the_selected_thumb_while_adopting_values() {
     let moved = pointer.at(Vec2d { x: 100.0, y: 20.0 });
     assert!(
         dispatcher
-            .dispatch(
-                element.as_ref(),
-                moved.pos,
-                &ElementEvent::PointerMove(moved)
-            )
+            .dispatch(element.as_ref(), moved.pos, &ElementEvent::PointerMove(moved))
             .is_consumed()
     );
     assert_eq!(updater.read_state().current_values(), 50.0..70.0);
@@ -442,7 +387,12 @@ async fn range_slider_state_retains_the_selected_thumb_while_adopting_values() {
 #[tokio::test]
 async fn a_slider_claims_the_finger_that_presses_it() {
     let ctx = context();
-    let slider = Slider::new().range(0.0..100.0).step(10.0).value(20.0).width(200.0).to_element(&ctx);
+    let slider = Slider::new()
+        .range(0.0..100.0)
+        .step(10.0)
+        .value(20.0)
+        .width(200.0)
+        .to_element(&ctx);
     slider.layout(&ctx);
     slider.update(&ctx);
     let finger = aimer_widget::PointerKey::new(aimer_events::pointer::PointerSource::Touch, 5);
@@ -458,7 +408,12 @@ async fn a_slider_claims_the_finger_that_presses_it() {
 #[tokio::test]
 async fn a_range_slider_claims_the_finger_that_presses_it() {
     let ctx = context();
-    let slider = RangeSlider::new().range(0.0..100.0).step(10.0).values(20.0..70.0).width(200.0).to_element(&ctx);
+    let slider = RangeSlider::new()
+        .range(0.0..100.0)
+        .step(10.0)
+        .values(20.0..70.0)
+        .width(200.0)
+        .to_element(&ctx);
     slider.layout(&ctx);
     slider.update(&ctx);
     let finger = aimer_widget::PointerKey::new(aimer_events::pointer::PointerSource::Touch, 6);
@@ -474,7 +429,12 @@ async fn a_range_slider_claims_the_finger_that_presses_it() {
 #[tokio::test]
 async fn a_disabled_slider_leaves_the_finger_unclaimed() {
     let ctx = context();
-    let slider = Slider::new().range(0.0..100.0).value(20.0).width(200.0).disabled(true).to_element(&ctx);
+    let slider = Slider::new()
+        .range(0.0..100.0)
+        .value(20.0)
+        .width(200.0)
+        .disabled(true)
+        .to_element(&ctx);
     slider.layout(&ctx);
     slider.update(&ctx);
     let finger = aimer_widget::PointerKey::new(aimer_events::pointer::PointerSource::Touch, 7);
@@ -483,7 +443,10 @@ async fn a_disabled_slider_leaves_the_finger_unclaimed() {
     let mut dispatcher = EventDispatcher::new();
     let _ = dispatcher.dispatch(slider.as_ref(), down.pos, &ElementEvent::PointerDown(down));
 
-    assert!(!aimer_widget::is_pointer_claimed(finger), "it does nothing with the touch, so it keeps nothing from the page");
+    assert!(
+        !aimer_widget::is_pointer_claimed(finger),
+        "it does nothing with the touch, so it keeps nothing from the page"
+    );
 }
 
 #[tokio::test]
@@ -506,11 +469,7 @@ async fn disabled_slider_does_not_capture_or_propose_input() {
     let pointer = PointerInfo::mouse(Vec2d { x: 100.0, y: 20.0 }, PointerButton::Primary);
     assert!(
         !dispatcher
-            .dispatch(
-                element.as_ref(),
-                pointer.pos,
-                &ElementEvent::PointerDown(pointer)
-            )
+            .dispatch(element.as_ref(), pointer.pos, &ElementEvent::PointerDown(pointer))
             .is_consumed()
     );
     let key = ElementEvent::KeyInput {
@@ -518,11 +477,7 @@ async fn disabled_slider_does_not_capture_or_propose_input() {
         action: KeyAction::Pressed,
         modifiers: Modifiers::default(),
     };
-    assert!(
-        !dispatcher
-            .dispatch(element.as_ref(), pointer.pos, &key)
-            .is_consumed()
-    );
+    assert!(!dispatcher.dispatch(element.as_ref(), pointer.pos, &key).is_consumed());
     assert!(values.borrow().is_empty());
 }
 
@@ -593,12 +548,7 @@ fn recorded_fills(leaf: &dyn aimer_widget::Element, ctx: &BuildContext<'_>) -> u
         .unwrap()
         .commands
         .iter()
-        .filter(|command| {
-            matches!(
-                command,
-                aimer_cupid::draw_cmd::DrawCommand::FillRect { .. }
-            )
-        })
+        .filter(|command| matches!(command, aimer_cupid::draw_cmd::DrawCommand::FillRect { .. }))
         .count()
 }
 
@@ -626,11 +576,7 @@ async fn slider_paints_track_active_segment_and_thumb() {
         let mut leaves = 0;
         slot.visit_children(&mut |leaf| {
             leaves += 1;
-            assert_eq!(
-                recorded_fills(leaf, &ctx),
-                1,
-                "each part records one rectangle"
-            );
+            assert_eq!(recorded_fills(leaf, &ctx), 1, "each part records one rectangle");
         });
         assert_eq!(leaves, 1);
     }
@@ -655,11 +601,7 @@ async fn slider_minimum_thumb_stays_inside_the_visual_bounds() {
         let slots = visual_slots(&element, &ctx);
         let (x, width) = slot_extent(slots[2], &ctx);
         assert!(x >= 0.0, "value {value}: thumb starts at {x}");
-        assert!(
-            x + width <= size.width,
-            "value {value}: thumb ends at {}",
-            x + width
-        );
+        assert!(x + width <= size.width, "value {value}: thumb ends at {}", x + width);
     }
 }
 
@@ -699,23 +641,13 @@ async fn zero_width_slider_is_layout_safe_and_not_hit_testable() {
     let mut dispatcher = EventDispatcher::new();
     assert!(
         !dispatcher
-            .dispatch(
-                element.as_ref(),
-                pointer.pos,
-                &ElementEvent::PointerDown(pointer)
-            )
+            .dispatch(element.as_ref(), pointer.pos, &ElementEvent::PointerDown(pointer))
             .is_consumed()
     );
 }
 
 /// A slider recording both its `on_change` and its `on_change_end` values.
-fn recording_slider(
-    ctx: &BuildContext,
-) -> (
-    aimer_widget::AnyElement,
-    Rc<RefCell<Vec<f64>>>,
-    Rc<RefCell<Vec<f64>>>,
-) {
+fn recording_slider(ctx: &BuildContext) -> (aimer_widget::AnyElement, Rc<RefCell<Vec<f64>>>, Rc<RefCell<Vec<f64>>>) {
     let changes = Rc::new(RefCell::new(Vec::<f64>::new()));
     let ends = Rc::new(RefCell::new(Vec::<f64>::new()));
     let (on_change, on_end) = (Rc::clone(&changes), Rc::clone(&ends));

@@ -8,8 +8,8 @@
 //! of it, so a short step or a short line is still a curve and never a loop.
 
 use aimer_cupid::svg::{
-    SvgColor, SvgElementKind, SvgFill, SvgFillRule, SvgGeometry, SvgNode, SvgNodeId, SvgPaintOrder, SvgPathCommand, SvgResourceGraph,
-    SvgScene, SvgTransform, SvgViewport,
+    SvgColor, SvgElementKind, SvgFill, SvgFillRule, SvgGeometry, SvgNode, SvgNodeId, SvgPaintOrder, SvgPathCommand,
+    SvgResourceGraph, SvgScene, SvgTransform, SvgViewport,
 };
 use std::sync::Arc;
 
@@ -80,11 +80,18 @@ fn simplified(corners: Vec<(f32, f32)>) -> Vec<(f32, f32)> {
     }
     // The outline only turns at right angles, so a corner is on a line when its neighbours are on one axis with it.
     let straight = |before: (f32, f32), at: (f32, f32), after: (f32, f32)| {
-        ((before.0 - at.0).abs() < 0.01 && (at.0 - after.0).abs() < 0.01) || ((before.1 - at.1).abs() < 0.01 && (at.1 - after.1).abs() < 0.01)
+        ((before.0 - at.0).abs() < 0.01 && (at.0 - after.0).abs() < 0.01)
+            || ((before.1 - at.1).abs() < 0.01 && (at.1 - after.1).abs() < 0.01)
     };
     let count = distinct.len();
     let kept: Vec<(f32, f32)> = (0..count)
-        .filter(|&at| !straight(distinct[(at + count - 1) % count], distinct[at], distinct[(at + 1) % count]))
+        .filter(|&at| {
+            !straight(
+                distinct[(at + count - 1) % count],
+                distinct[at],
+                distinct[(at + 1) % count],
+            )
+        })
         .map(|at| distinct[at])
         .collect();
     kept
@@ -97,12 +104,19 @@ fn round(corners: &[(f32, f32)], radius: f32, path: &mut Vec<SvgPathCommand>) {
     let toward = |from: (f32, f32), to: (f32, f32), by: f32| {
         let (dx, dy) = (to.0 - from.0, to.1 - from.1);
         let length = dx.hypot(dy);
-        if length <= f32::EPSILON { from } else { (from.0 + dx / length * by, from.1 + dy / length * by) }
+        if length <= f32::EPSILON {
+            from
+        } else {
+            (from.0 + dx / length * by, from.1 + dy / length * by)
+        }
     };
     let length = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1);
     for (at, &corner) in corners.iter().enumerate() {
         let (before, after) = (corners[(at + count - 1) % count], corners[(at + 1) % count]);
-        let rounding = radius.max(0.0).min(length(before, corner) / 2.0).min(length(corner, after) / 2.0);
+        let rounding = radius
+            .max(0.0)
+            .min(length(before, corner) / 2.0)
+            .min(length(corner, after) / 2.0);
         let (from, to) = (toward(corner, before, rounding), toward(corner, after, rounding));
         if at == 0 {
             path.push(SvgPathCommand::MoveTo { x: from.0, y: from.1 });
@@ -110,7 +124,12 @@ fn round(corners: &[(f32, f32)], radius: f32, path: &mut Vec<SvgPathCommand>) {
             path.push(SvgPathCommand::LineTo { x: from.0, y: from.1 });
         }
         if rounding > 0.0 {
-            path.push(SvgPathCommand::QuadraticTo { control_x: corner.0, control_y: corner.1, x: to.0, y: to.1 });
+            path.push(SvgPathCommand::QuadraticTo {
+                control_x: corner.0,
+                control_y: corner.1,
+                x: to.0,
+                y: to.1,
+            });
         }
     }
     path.push(SvgPathCommand::Close);
@@ -126,7 +145,12 @@ fn round(corners: &[(f32, f32)], radius: f32, path: &mut Vec<SvgPathCommand>) {
 pub fn rows_of(rects: &[(f32, f32, f32, f32)], reach: f32, breaks_last: bool) -> Option<Vec<Row>> {
     let mut rows: Vec<Row> = Vec::with_capacity(rects.len());
     for &(x, y, width, height) in rects {
-        let row = Row { left: x, right: (x + width), top: y, bottom: (y + height) };
+        let row = Row {
+            left: x,
+            right: (x + width),
+            top: y,
+            bottom: (y + height),
+        };
         if rows.last().is_some_and(|last| row.top < last.bottom - SAME_PLACE) {
             return None;
         }
@@ -172,7 +196,10 @@ pub fn scene(path: Vec<SvgPathCommand>, width: f32, height: f32, color: SvgColor
         opacity: 1.0,
         geometry: Some(0),
         fill_rule: SvgFillRule::NonZero,
-        fill: Some(SvgFill { color, rule: SvgFillRule::NonZero }),
+        fill: Some(SvgFill {
+            color,
+            rule: SvgFillRule::NonZero,
+        }),
         stroke: None,
         fill_paint: None,
         stroke_paint: None,
@@ -192,14 +219,21 @@ mod tests {
     use super::*;
 
     fn row(left: f32, right: f32, line: usize) -> Row {
-        Row { left, right, top: line as f32 * 20.0, bottom: (line + 1) as f32 * 20.0 }
+        Row {
+            left,
+            right,
+            top: line as f32 * 20.0,
+            bottom: (line + 1) as f32 * 20.0,
+        }
     }
 
     /// The corners the path rounds: the control point of each of its curves.
     fn controls(path: &[SvgPathCommand]) -> Vec<(f32, f32)> {
         path.iter()
             .filter_map(|command| match command {
-                SvgPathCommand::QuadraticTo { control_x, control_y, .. } => Some((*control_x, *control_y)),
+                SvgPathCommand::QuadraticTo {
+                    control_x, control_y, ..
+                } => Some((*control_x, *control_y)),
                 _ => None,
             })
             .collect()
@@ -219,12 +253,20 @@ mod tests {
                     shapes.last_mut().expect("a shape was begun").push((x, y));
                     at = (x, y);
                 }
-                SvgPathCommand::QuadraticTo { control_x, control_y, x, y } => {
+                SvgPathCommand::QuadraticTo {
+                    control_x,
+                    control_y,
+                    x,
+                    y,
+                } => {
                     let shape = shapes.last_mut().expect("a shape was begun");
                     for step in 1..=8 {
                         let t = step as f32 / 8.0;
                         let (a, b) = ((1.0 - t) * (1.0 - t), 2.0 * t * (1.0 - t));
-                        shape.push((a * at.0 + b * control_x + t * t * x, a * at.1 + b * control_y + t * t * y));
+                        shape.push((
+                            a * at.0 + b * control_x + t * t * x,
+                            a * at.1 + b * control_y + t * t * y,
+                        ));
                     }
                     at = (x, y);
                 }
@@ -236,7 +278,11 @@ mod tests {
     }
 
     fn area(shape: &[(f32, f32)]) -> f32 {
-        let twice: f32 = shape.iter().zip(shape.iter().cycle().skip(1)).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum();
+        let twice: f32 = shape
+            .iter()
+            .zip(shape.iter().cycle().skip(1))
+            .map(|(a, b)| a.0 * b.1 - b.0 * a.1)
+            .sum();
         twice.abs() / 2.0
     }
 
@@ -248,7 +294,10 @@ mod tests {
     #[test]
     fn one_row_is_a_rectangle_with_four_rounded_corners() {
         let path = outline(&[row(10.0, 110.0, 0)], 4.0);
-        assert_eq!(controls(&path), [(10.0, 0.0), (110.0, 0.0), (110.0, 20.0), (10.0, 20.0)]);
+        assert_eq!(
+            controls(&path),
+            [(10.0, 0.0), (110.0, 0.0), (110.0, 20.0), (10.0, 20.0)]
+        );
         let shapes = flattened(&path);
         assert_eq!(shapes.len(), 1);
         // The corners are cut, so it covers a little less than the rectangle, and not much less.
@@ -266,7 +315,11 @@ mod tests {
     #[test]
     fn lines_that_end_at_the_same_place_are_one_edge_and_not_a_corner() {
         let path = outline(&[row(0.0, 100.0, 0), row(0.0, 100.0, 1), row(0.0, 100.0, 2)], 4.0);
-        assert_eq!(controls(&path), [(0.0, 0.0), (100.0, 0.0), (100.0, 60.0), (0.0, 60.0)], "four corners and no seams");
+        assert_eq!(
+            controls(&path),
+            [(0.0, 0.0), (100.0, 0.0), (100.0, 60.0), (0.0, 60.0)],
+            "four corners and no seams"
+        );
     }
 
     #[test]
@@ -274,7 +327,14 @@ mod tests {
         let path = outline(&[row(0.0, 100.0, 0), row(0.0, 40.0, 1)], 4.0);
         assert_eq!(
             controls(&path),
-            [(0.0, 0.0), (100.0, 0.0), (100.0, 20.0), (40.0, 20.0), (40.0, 40.0), (0.0, 40.0)],
+            [
+                (0.0, 0.0),
+                (100.0, 0.0),
+                (100.0, 20.0),
+                (40.0, 20.0),
+                (40.0, 40.0),
+                (0.0, 40.0)
+            ],
             "the step is two corners: the longer line's, which points out, and the shorter one's, which points in"
         );
         // It is the two rows and less what the cut corners take, and the filled one gives back.
@@ -290,9 +350,17 @@ mod tests {
         for command in &path {
             match *command {
                 SvgPathCommand::MoveTo { x, y } | SvgPathCommand::LineTo { x, y } => previous = (x, y),
-                SvgPathCommand::QuadraticTo { control_x, control_y, x, y } => {
+                SvgPathCommand::QuadraticTo {
+                    control_x,
+                    control_y,
+                    x,
+                    y,
+                } => {
                     // Where the curve begins is no further from its corner than where it ends is.
-                    let (began, ended) = ((previous.0 - control_x).hypot(previous.1 - control_y), (x - control_x).hypot(y - control_y));
+                    let (began, ended) = (
+                        (previous.0 - control_x).hypot(previous.1 - control_y),
+                        (x - control_x).hypot(y - control_y),
+                    );
                     assert!(began <= 8.0 + 0.001 && ended <= 8.0 + 0.001);
                     if (control_x, control_y) == (100.0, 20.0) || (control_x, control_y) == (98.0, 20.0) {
                         assert!(began <= 1.001 && ended <= 1.001, "the step: {began} and {ended}");
@@ -310,14 +378,28 @@ mod tests {
         let path = outline(&[row(0.0, 100.0, 0), row(0.0, 8.0, 1), row(0.0, 100.0, 2)], 4.0);
         assert_eq!(
             controls(&path),
-            [(0.0, 0.0), (100.0, 0.0), (100.0, 20.0), (8.0, 20.0), (8.0, 40.0), (100.0, 40.0), (100.0, 60.0), (0.0, 60.0)]
+            [
+                (0.0, 0.0),
+                (100.0, 0.0),
+                (100.0, 20.0),
+                (8.0, 20.0),
+                (8.0, 40.0),
+                (100.0, 40.0),
+                (100.0, 60.0),
+                (0.0, 60.0)
+            ]
         );
         assert_eq!(flattened(&path).len(), 1, "the lines are one shape");
     }
 
     #[test]
     fn rows_that_do_not_touch_are_shapes_of_their_own() {
-        let far = Row { left: 0.0, right: 50.0, top: 100.0, bottom: 120.0 };
+        let far = Row {
+            left: 0.0,
+            right: 50.0,
+            top: 100.0,
+            bottom: 120.0,
+        };
         let path = outline(&[row(0.0, 100.0, 0), far], 4.0);
         assert_eq!(flattened(&path).len(), 2);
     }
@@ -326,7 +408,17 @@ mod tests {
     fn a_line_that_starts_further_in_is_a_corner_on_the_left_too() {
         // The first line of a selection that begins in the middle of it.
         let path = outline(&[row(60.0, 100.0, 0), row(0.0, 100.0, 1)], 4.0);
-        assert_eq!(controls(&path), [(60.0, 0.0), (100.0, 0.0), (100.0, 40.0), (0.0, 40.0), (0.0, 20.0), (60.0, 20.0)]);
+        assert_eq!(
+            controls(&path),
+            [
+                (60.0, 0.0),
+                (100.0, 0.0),
+                (100.0, 40.0),
+                (0.0, 40.0),
+                (0.0, 20.0),
+                (60.0, 20.0)
+            ]
+        );
     }
 
     /// A rectangle as a layout gives it, 20 logical pixels tall.
@@ -339,9 +431,35 @@ mod tests {
         let rects = [rect(10.0, 0, 100.0), rect(10.0, 1, 1.0), rect(10.0, 2, 50.0)];
         let rows = rows_of(&rects, 0.4, false).expect("one rectangle to a line");
         // The reach is a share of the height of the line: 0.4 of 20.
-        assert_eq!(rows[0], Row { left: 10.0, right: 118.0, top: 0.0, bottom: 20.0 });
-        assert_eq!(rows[1], Row { left: 10.0, right: 19.0, top: 20.0, bottom: 40.0 }, "a blank line is a stub: its break, and the reach");
-        assert_eq!(rows[2], Row { left: 10.0, right: 60.0, top: 40.0, bottom: 60.0 }, "the last line ends where the selection does");
+        assert_eq!(
+            rows[0],
+            Row {
+                left: 10.0,
+                right: 118.0,
+                top: 0.0,
+                bottom: 20.0
+            }
+        );
+        assert_eq!(
+            rows[1],
+            Row {
+                left: 10.0,
+                right: 19.0,
+                top: 20.0,
+                bottom: 40.0
+            },
+            "a blank line is a stub: its break, and the reach"
+        );
+        assert_eq!(
+            rows[2],
+            Row {
+                left: 10.0,
+                right: 60.0,
+                top: 40.0,
+                bottom: 60.0
+            },
+            "the last line ends where the selection does"
+        );
     }
 
     #[test]
@@ -363,9 +481,19 @@ mod tests {
         let rows: Vec<Row> = (0..1000).map(|line| row(0.0, 100.0, line)).collect();
         // What shows is 400 to 600 pixels down: lines 20 to 30, and two lines either side that the outline needs to close on.
         let kept = visible(&rows, 400.0, 600.0, 2);
-        assert_eq!((kept.first().map(|row| row.top), kept.last().map(|row| row.bottom)), (Some(360.0), Some(640.0)));
-        assert!(visible(&rows, -100.0, -10.0, 2).is_empty(), "above the first row: nothing shows, so nothing is drawn");
-        assert_eq!(visible(&rows, -100.0, 10.0, 2).len(), 3, "the first row shows, and two more for the outline to close on");
+        assert_eq!(
+            (kept.first().map(|row| row.top), kept.last().map(|row| row.bottom)),
+            (Some(360.0), Some(640.0))
+        );
+        assert!(
+            visible(&rows, -100.0, -10.0, 2).is_empty(),
+            "above the first row: nothing shows, so nothing is drawn"
+        );
+        assert_eq!(
+            visible(&rows, -100.0, 10.0, 2).len(),
+            3,
+            "the first row shows, and two more for the outline to close on"
+        );
         assert!(visible(&rows, 50_000.0, 60_000.0, 2).is_empty());
     }
 
@@ -377,7 +505,10 @@ mod tests {
         assert_eq!(scene.nodes.len(), 1);
         let node = &scene.nodes[0];
         assert!(node.stroke.is_none() && node.visible);
-        assert_eq!(node.fill.as_ref().expect("filled").color, SvgColor::rgba8(240, 100, 178, 90));
+        assert_eq!(
+            node.fill.as_ref().expect("filled").color,
+            SvgColor::rgba8(240, 100, 178, 90)
+        );
         assert!(scene.geometry(node).is_some());
     }
 }

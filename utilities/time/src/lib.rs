@@ -16,5 +16,5 @@ pub use datetime::DateTime;
 pub use duration::{DurationExt, HumanDuration, human};
 pub use frame::FrameClock;
 pub use instant::Instant;
-pub use timer::{Countdown, Debounce, Stopwatch, Throttle};
 pub use std::time::Duration;
+pub use timer::{Countdown, Debounce, Stopwatch, Throttle};

@@ -106,10 +106,7 @@ impl ShapeBounds {
     /// Returns the center point.
     #[inline]
     pub const fn center(self) -> Point {
-        Point::new(
-            (self.min.x + self.max.x) * 0.5,
-            (self.min.y + self.max.y) * 0.5,
-        )
+        Point::new((self.min.x + self.max.x) * 0.5, (self.min.y + self.max.y) * 0.5)
     }
 
     /// Returns whether `point` is inside or on the bounds.

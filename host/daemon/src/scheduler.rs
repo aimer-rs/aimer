@@ -55,16 +55,16 @@ struct Queue {
 }
 
 impl Queue {
-    fn push(
-        &mut self,
-        due: Instant,
-        period: Option<Duration>,
-        cancelled: Arc<AtomicBool>,
-        job: Job,
-    ) {
+    fn push(&mut self, due: Instant, period: Option<Duration>, cancelled: Arc<AtomicBool>, job: Job) {
         let seq = self.next_seq;
         self.next_seq += 1;
-        self.heap.push(Entry { due, seq, period, cancelled, job });
+        self.heap.push(Entry {
+            due,
+            seq,
+            period,
+            cancelled,
+            job,
+        });
     }
 
     /// The deadline of the earliest job that has not been cancelled.
@@ -76,7 +76,11 @@ impl Queue {
     /// Removes and returns the earliest job if it is due at `now`.
     fn pop_due(&mut self, now: Instant) -> Option<Entry> {
         self.discard_cancelled();
-        if self.heap.peek()?.due <= now { self.heap.pop() } else { None }
+        if self.heap.peek()?.due <= now {
+            self.heap.pop()
+        } else {
+            None
+        }
     }
 
     /// Queues a repeating job's next run. A tick missed because the thread was
@@ -153,7 +157,10 @@ pub(crate) struct Scheduler {
 impl Scheduler {
     pub(crate) fn start() -> Self {
         let inner = Arc::new(Inner {
-            state: Mutex::new(State { queue: Queue::default(), stopping: false }),
+            state: Mutex::new(State {
+                queue: Queue::default(),
+                stopping: false,
+            }),
             wake: Condvar::new(),
         });
         let worker = Arc::clone(&inner);
@@ -161,21 +168,21 @@ impl Scheduler {
             .name("aimer-daemon-scheduler".to_owned())
             .spawn(move || run(&worker))
             .expect("the operating system can spawn the scheduler thread");
-        Self { inner, thread: Mutex::new(Some(thread)) }
+        Self {
+            inner,
+            thread: Mutex::new(Some(thread)),
+        }
     }
 
     /// Queues `job` for `delay` from now, repeating every `period` if given.
     ///
     /// After [`Scheduler::stop`] nothing runs, and the returned handle is
     /// already cancelled.
-    pub(crate) fn schedule(
-        &self,
-        delay: Duration,
-        period: Option<Duration>,
-        job: Job,
-    ) -> TaskHandle {
+    pub(crate) fn schedule(&self, delay: Duration, period: Option<Duration>, job: Job) -> TaskHandle {
         let cancelled = Arc::new(AtomicBool::new(false));
-        let handle = TaskHandle { cancelled: Arc::clone(&cancelled) };
+        let handle = TaskHandle {
+            cancelled: Arc::clone(&cancelled),
+        };
         let mut state = self.inner.lock();
         if state.stopping {
             cancelled.store(true, AtomicOrdering::Release);
@@ -222,7 +229,8 @@ impl Drop for Scheduler {
 fn far_future(now: Instant) -> Instant {
     // About 30 years; `checked_add` on that cannot fail on the supported
     // platforms, but fall back to `now` instead of panicking if one does.
-    now.checked_add(Duration::from_secs(60 * 60 * 24 * 365 * 30)).unwrap_or(now)
+    now.checked_add(Duration::from_secs(60 * 60 * 24 * 365 * 30))
+        .unwrap_or(now)
 }
 
 fn run(inner: &Inner) {
@@ -235,8 +243,7 @@ fn run(inner: &Inner) {
         if let Some(mut entry) = state.queue.pop_due(now) {
             // The job runs without the lock so it may schedule more work.
             drop(state);
-            let survived =
-                panic::catch_unwind(AssertUnwindSafe(|| (entry.job)())).is_ok();
+            let survived = panic::catch_unwind(AssertUnwindSafe(|| (entry.job)())).is_ok();
             state = inner.lock();
             if survived {
                 state.queue.reschedule(entry, Instant::now());
@@ -383,11 +390,7 @@ mod tests {
         let scheduler = Scheduler::start();
         let bad = scheduler.schedule(Duration::ZERO, None, Box::new(|| panic!("boom")));
         let (tx, rx) = mpsc::channel();
-        scheduler.schedule(
-            Duration::from_millis(10),
-            None,
-            Box::new(move || tx.send(()).unwrap()),
-        );
+        scheduler.schedule(Duration::from_millis(10), None, Box::new(move || tx.send(()).unwrap()));
         rx.recv_timeout(Duration::from_secs(5)).unwrap();
         assert!(bad.is_cancelled());
         scheduler.stop();
@@ -405,10 +408,14 @@ mod tests {
                 let mut tx = Some(tx);
                 move || {
                     let tx = tx.take().unwrap();
-                    inner.schedule(Duration::ZERO, None, Box::new({
-                        let mut tx = Some(tx);
-                        move || tx.take().unwrap().send(()).unwrap()
-                    }));
+                    inner.schedule(
+                        Duration::ZERO,
+                        None,
+                        Box::new({
+                            let mut tx = Some(tx);
+                            move || tx.take().unwrap().send(()).unwrap()
+                        }),
+                    );
                 }
             }),
         );

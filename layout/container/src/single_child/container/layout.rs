@@ -3,19 +3,29 @@ use super::*;
 impl<T: Element, D: Decoration> RawContainer<T, D> {
     /// Measures the child of a container whose size follows it.
     ///
-    /// `available` is the room inside padding and decoration; `unbounded` and
+    /// `available` is the room inside padding and decoration, which take
+    /// `insets` of the container with its margins; `unbounded` and
     /// `fit` say which axes derive their size from the child. An unbounded axis
     /// is offered no limit, and so is a fitted one, because an automatic child
     /// (a padded label, say) would otherwise fill the room and the container
     /// would hug nothing. Only a fitted axis whose child turned out larger than
     /// the room is measured again against it, so text can wrap there.
     fn measure_child(
-        &self, ctx: &BuildContext, available: (f32, f32), unbounded: (bool, bool),
+        &self,
+        ctx: &BuildContext,
+        insets: (f32, f32),
+        available: (f32, f32),
+        unbounded: (bool, bool),
         fit: (bool, bool),
     ) -> ResolvedSize {
         let mut child_ctx = ctx.clone();
-        child_ctx.box_constraint.max_width = if unbounded.0 || fit.0 { f32::MAX } else { available.0 };
-        child_ctx.box_constraint.max_height = if unbounded.1 || fit.1 { f32::MAX } else { available.1 };
+        constrain_child(&mut child_ctx, insets, available);
+        if unbounded.0 || fit.0 {
+            child_ctx.box_constraint.max_width = f32::MAX;
+        }
+        if unbounded.1 || fit.1 {
+            child_ctx.box_constraint.max_height = f32::MAX;
+        }
         // The child is laid out in the space inside the padding, so a bounded
         // axis is measured against that parent, as `local_v2_child_context`
         // hands it down. A parent size left at the container's own would be
@@ -23,8 +33,16 @@ impl<T: Element, D: Decoration> RawContainer<T, D> {
         // alone. An unbounded axis keeps the parent it was offered: a scroll
         // view leaves the viewport there for children that fill their parent.
         child_ctx.parent_size = ResolvedSize {
-            width: if unbounded.0 { ctx.parent_size.width } else { available.0 },
-            height: if unbounded.1 { ctx.parent_size.height } else { available.1 },
+            width: if unbounded.0 {
+                ctx.parent_size.width
+            } else {
+                available.0
+            },
+            height: if unbounded.1 {
+                ctx.parent_size.height
+            } else {
+                available.1
+            },
         };
         let mut size = self.fit_fallback(self.child.computed_size(&child_ctx));
 
@@ -129,6 +147,10 @@ impl<T: Element, D: Decoration> LayoutElement for RawContainer<T, D> {
             let child_size = self.measure_child(
                 ctx,
                 (
+                    m_left + m_right + p_left + p_right + bl + br,
+                    m_top + m_bottom + p_top + p_bottom + bt + bb,
+                ),
+                (
                     (box_width - p_left - bl - p_right - br).max(0.0),
                     (box_height - p_top - bt - p_bottom - bb).max(0.0),
                 ),
@@ -139,18 +161,14 @@ impl<T: Element, D: Decoration> LayoutElement for RawContainer<T, D> {
             let final_w = if width_unbounded {
                 child_size.width + p_left + p_right + bl + br + m_left + m_right
             } else if width_fit {
-                (child_size.width + p_left + p_right + bl + br).min(box_width.max(0.0))
-                    + m_left
-                    + m_right
+                (child_size.width + p_left + p_right + bl + br).min(box_width.max(0.0)) + m_left + m_right
             } else {
                 box_width + m_left + m_right
             };
             let final_h = if height_unbounded {
                 child_size.height + p_top + p_bottom + bt + bb + m_top + m_bottom
             } else if height_fit {
-                (child_size.height + p_top + p_bottom + bt + bb).min(box_height.max(0.0))
-                    + m_top
-                    + m_bottom
+                (child_size.height + p_top + p_bottom + bt + bb).min(box_height.max(0.0)) + m_top + m_bottom
             } else {
                 box_height + m_top + m_bottom
             };
@@ -165,8 +183,7 @@ impl<T: Element, D: Decoration> LayoutElement for RawContainer<T, D> {
                 height: (box_height + m_top + m_bottom).max(0.0),
             }
         };
-        self.cache
-            .set_computed(ctx.box_constraint, scale_bits, result);
+        self.cache.set_computed(ctx.box_constraint, scale_bits, result);
         result
     }
 
@@ -220,6 +237,10 @@ impl<T: Element, D: Decoration> LayoutElement for RawContainer<T, D> {
             let child_size = self.measure_child(
                 ctx,
                 (
+                    m_left + m_right + p_left + p_right + b_left + b_right,
+                    m_top + m_bottom + p_top + p_bottom + b_top + b_bottom,
+                ),
+                (
                     (b_w - p_left - b_left - p_right - b_right).max(0.0),
                     (b_h - p_top - b_top - p_bottom - b_bottom).max(0.0),
                 ),
@@ -251,8 +272,7 @@ impl<T: Element, D: Decoration> LayoutElement for RawContainer<T, D> {
                 height: (b_h - p_top - p_bottom - b_top - b_bottom).max(0.0),
             }
         };
-        self.cache
-            .set_content(ctx.box_constraint, scale_bits, result);
+        self.cache.set_content(ctx.box_constraint, scale_bits, result);
         result
     }
 

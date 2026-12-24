@@ -3,7 +3,6 @@
 // tested on every target.
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 
-
 use crate::access::VaultAccess;
 
 /// Bumped if the layout ever changes, so an old file is recognised, not misread.

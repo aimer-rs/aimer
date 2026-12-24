@@ -24,13 +24,17 @@ fn turned(radians: f32, width: f32, height: f32, outline: f32) -> Vec<u8> {
     let middle = SIZE as f32 / 2.0;
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32)).unwrap();
-    record(&tree, root, vec![
-        DrawCommand::PushTransform {
-            matrix: Mat3::translate(middle, middle).mul(&Mat3::rotate(radians)),
-        },
-        bar(Rect::new(-width / 2.0, -height / 2.0, width, height), 0.0, outline),
-        DrawCommand::PopTransform,
-    ]);
+    record(
+        &tree,
+        root,
+        vec![
+            DrawCommand::PushTransform {
+                matrix: Mat3::translate(middle, middle).mul(&Mat3::rotate(radians)),
+            },
+            bar(Rect::new(-width / 2.0, -height / 2.0, width, height), 0.0, outline),
+            DrawCommand::PopTransform,
+        ],
+    );
     render(AntiAlias::Analytic, &tree)
 }
 

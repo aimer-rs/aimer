@@ -14,7 +14,10 @@ use aimer_widget::{AnyElement, Widget};
 fn context(inner: &InnerCanvas) -> BuildContext<'_> {
     let mut ctx = BuildContext::new(
         FrameCanvas::new(inner),
-        ResolvedSize { width: 400.0, height: 300.0 },
+        ResolvedSize {
+            width: 400.0,
+            height: 300.0,
+        },
         1.0,
         Vec2d::default(),
         Vec2d::default(),
@@ -85,7 +88,11 @@ async fn glass_and_liquid_keep_their_default_shapes() {
 async fn border_radius_sets_per_corner_radii() {
     let inner = InnerCanvas::new();
     let ctx = context(&inner);
-    let uneven = BorderRadius::new().top_left(4.0).top_right(8.0).bottom_right(12.0).bottom_left(16.0);
+    let uneven = BorderRadius::new()
+        .top_left(4.0)
+        .top_right(8.0)
+        .bottom_right(12.0)
+        .bottom_left(16.0);
     let element = glass().border_radius(uneven).child(child()).to_element(&ctx);
     let Shape { fill, material } = shape(&element, &ctx);
     assert_eq!((fill, material), ([4.0, 8.0, 12.0, 16.0], [4.0, 8.0, 12.0, 16.0]));
@@ -116,7 +123,10 @@ async fn border_radius_bounds_the_packet_and_fits_the_fallback() {
 async fn a_decoration_declares_the_shape_when_no_radius_is_set() {
     let inner = InnerCanvas::new();
     let ctx = context(&inner);
-    let from_radius = glass().decoration(BorderRadius::from(10.0)).child(child()).to_element(&ctx);
+    let from_radius = glass()
+        .decoration(BorderRadius::from(10.0))
+        .child(child())
+        .to_element(&ctx);
     let from_box = glass()
         .decoration(BoxDecoration::new().border_radius(6.0))
         .child(child())
@@ -147,8 +157,15 @@ async fn an_explicit_radius_wins_and_a_declared_zero_beats_the_default() {
         .child(child())
         .to_element(&ctx);
     assert_eq!(shape(&explicit, &ctx).material, [3.0; 4]);
-    let square = glass().decoration(BorderRadius::from(0)).child(child()).to_element(&ctx);
-    assert_eq!(shape(&square, &ctx).material, [0.0; 4], "square is a declaration, not an absence");
+    let square = glass()
+        .decoration(BorderRadius::from(0))
+        .child(child())
+        .to_element(&ctx);
+    assert_eq!(
+        shape(&square, &ctx).material,
+        [0.0; 4],
+        "square is a declaration, not an absence"
+    );
     // A decoration that declares no shape leaves the default alone.
     let unshaped = glass().decoration(Color::RED).child(child()).to_element(&ctx);
     assert_eq!(shape(&unshaped, &ctx).material, [16.0; 4]);
@@ -158,7 +175,10 @@ async fn an_explicit_radius_wins_and_a_declared_zero_beats_the_default() {
 async fn the_decoration_paints_behind_the_glass_and_widens_the_paint_bounds() {
     let inner = InnerCanvas::new();
     let ctx = context(&inner);
-    let element = glass().decoration(Color::Rgb(250, 0, 0)).child(child()).to_element(&ctx);
+    let element = glass()
+        .decoration(Color::Rgb(250, 0, 0))
+        .child(child())
+        .to_element(&ctx);
     let paints = aimer_widget::testing::record_retained_paint(element.as_ref(), &ctx);
     let commands = &paints[0].commands;
     assert!(matches!(commands[0], DrawCommand::FillRect { color, .. } if color.r == 250 && color.g == 0));
@@ -179,6 +199,15 @@ async fn the_decoration_paints_behind_the_glass_and_widens_the_paint_bounds() {
 async fn glass_with_a_decoration_still_lays_out_as_its_child() {
     let inner = InnerCanvas::new();
     let ctx = context(&inner);
-    let element = glass().decoration(BorderRadius::from(10.0)).child(child()).to_element(&ctx);
-    assert_eq!(element.computed_size(&ctx), ResolvedSize { width: 80.0, height: 40.0 });
+    let element = glass()
+        .decoration(BorderRadius::from(10.0))
+        .child(child())
+        .to_element(&ctx);
+    assert_eq!(
+        element.computed_size(&ctx),
+        ResolvedSize {
+            width: 80.0,
+            height: 40.0
+        }
+    );
 }

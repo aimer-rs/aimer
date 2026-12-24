@@ -14,8 +14,7 @@ use aimer_space::{Positioned, Stack};
 use aimer_utils::cursor::{CursorClaim, CursorIcon};
 use aimer_widget::base::{BuildContext, WindowHandle};
 use aimer_widget::{
-    AnyElement, AnyWidget, ChildBuilder, RequiredChild, State, StateUpdater, StateView,
-    StatefulElement, Widget,
+    AnyElement, AnyWidget, ChildBuilder, RequiredChild, State, StateUpdater, StateView, StatefulElement, Widget,
 };
 
 use crate::controller::{PanController, PanListener};
@@ -240,7 +239,12 @@ impl<W: Widget + 'static> State<PanRegion<W>> for PanRegionState<W> {
         let (offset_x, offset_y) = controller.offset();
         let factor = controller.scale();
         let placed = if controller.is_fitted() || width <= 0.0 || height <= 0.0 {
-            (Dimension::Percent(100.0), Dimension::Percent(100.0), Dimension::Px(0.0), Dimension::Px(0.0))
+            (
+                Dimension::Percent(100.0),
+                Dimension::Percent(100.0),
+                Dimension::Px(0.0),
+                Dimension::Px(0.0),
+            )
         } else {
             (
                 Dimension::Px(width * factor),
@@ -258,12 +262,8 @@ impl<W: Widget + 'static> State<PanRegion<W>> for PanRegionState<W> {
             ),
         );
         let detector = GestureDetector::new()
-            .on_drag_update(move |update: DragUpdateData| {
-                drag.pan_by(update.delta_x, update.delta_y)
-            })
-            .on_scroll(move |scrolled: ScrollData| {
-                scroll.pan_by(scrolled.delta_x, scrolled.delta_y)
-            })
+            .on_drag_update(move |update: DragUpdateData| drag.pan_by(update.delta_x, update.delta_y))
+            .on_scroll(move |scrolled: ScrollData| scroll.pan_by(scrolled.delta_x, scrolled.delta_y))
             .on_scale(move |pinch: ScaleData| {
                 scale.zoom_at_window(pinch.delta_scale, (pinch.focal_x, pinch.focal_y));
                 scale.pan_by(pinch.focal_delta_x, pinch.focal_delta_y);
@@ -297,11 +297,11 @@ impl<W: Widget + 'static> State<PanRegion<W>> for PanRegionState<W> {
                     .on_hover_enter(move || entered.enter())
                     .on_hover_exit(move || left.leave())
                     .child(
-                    SizedBox::new()
-                        .width(Dimension::Percent(100.0))
-                        .height(Dimension::Percent(100.0))
-                        .box_child(PanViewport::new(controller, content)),
-                ),
+                        SizedBox::new()
+                            .width(Dimension::Percent(100.0))
+                            .height(Dimension::Percent(100.0))
+                            .box_child(PanViewport::new(controller, content)),
+                    ),
             );
         detector
     }

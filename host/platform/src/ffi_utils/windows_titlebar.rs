@@ -110,24 +110,10 @@ unsafe extern "system" {
     fn GetWindowLongW(hwnd: *mut c_void, index: i32) -> isize;
     #[cfg(target_pointer_width = "32")]
     fn SetWindowLongW(hwnd: *mut c_void, index: i32, new_long: isize) -> isize;
-    fn CallWindowProcW(
-        prev: WndProc,
-        hwnd: *mut c_void,
-        msg: u32,
-        wparam: usize,
-        lparam: isize,
-    ) -> isize;
+    fn CallWindowProcW(prev: WndProc, hwnd: *mut c_void, msg: u32, wparam: usize, lparam: isize) -> isize;
     fn GetWindowRect(hwnd: *mut c_void, rect: *mut Rect) -> i32;
     fn IsZoomed(hwnd: *mut c_void) -> i32;
-    fn SetWindowPos(
-        hwnd: *mut c_void,
-        insert_after: *mut c_void,
-        x: i32,
-        y: i32,
-        cx: i32,
-        cy: i32,
-        flags: u32,
-    ) -> i32;
+    fn SetWindowPos(hwnd: *mut c_void, insert_after: *mut c_void, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
 }
 
 #[cfg(target_os = "windows")]
@@ -140,20 +126,28 @@ unsafe extern "system" {
 unsafe fn get_window_long_ptr(hwnd: *mut c_void, index: i32) -> isize {
     #[cfg(target_pointer_width = "64")]
     // SAFETY: Caller guarantees `hwnd` is a valid live window handle on this thread.
-    unsafe { GetWindowLongPtrW(hwnd, index) }
+    unsafe {
+        GetWindowLongPtrW(hwnd, index)
+    }
     #[cfg(target_pointer_width = "32")]
     // SAFETY: Caller guarantees `hwnd` is a valid live window handle on this thread.
-    unsafe { GetWindowLongW(hwnd, index) }
+    unsafe {
+        GetWindowLongW(hwnd, index)
+    }
 }
 
 #[cfg(target_os = "windows")]
 unsafe fn set_window_long_ptr(hwnd: *mut c_void, index: i32, new_long: isize) -> isize {
     #[cfg(target_pointer_width = "64")]
     // SAFETY: Caller guarantees `hwnd` is a valid live window handle on this thread.
-    unsafe { SetWindowLongPtrW(hwnd, index, new_long) }
+    unsafe {
+        SetWindowLongPtrW(hwnd, index, new_long)
+    }
     #[cfg(target_pointer_width = "32")]
     // SAFETY: Caller guarantees `hwnd` is a valid live window handle on this thread.
-    unsafe { SetWindowLongW(hwnd, index, new_long) }
+    unsafe {
+        SetWindowLongW(hwnd, index, new_long)
+    }
 }
 
 /// Computes the top client coordinate and vertical frame border thickness for
@@ -245,11 +239,7 @@ pub fn install(window: &Window) -> bool {
     // install `extended_titlebar_wndproc` and store the previous procedure for
     // forwarding before triggering `SWP_FRAMECHANGED`.
     unsafe {
-        let prev_raw = set_window_long_ptr(
-            hwnd,
-            GWLP_WNDPROC,
-            extended_titlebar_wndproc as *const () as isize,
-        );
+        let prev_raw = set_window_long_ptr(hwnd, GWLP_WNDPROC, extended_titlebar_wndproc as *const () as isize);
         if prev_raw == 0 {
             return false;
         }
@@ -350,16 +340,7 @@ unsafe extern "system" fn extended_titlebar_wndproc(
                 )
             };
             let (cx, cy) = unpack_screen_coords(lparam);
-            hit_test_top_border(
-                cx,
-                cy,
-                rect,
-                state.border_x,
-                state.border_y,
-                is_maximized,
-                resizable,
-            )
-            .unwrap_or(hit)
+            hit_test_top_border(cx, cy, rect, state.border_x, state.border_y, is_maximized, resizable).unwrap_or(hit)
         }
         WM_NCDESTROY => {
             HOOKED_WINDOWS.with(|map| {
@@ -391,31 +372,13 @@ mod tests {
     #[test]
     fn hit_test_top_border_reports_corners_and_top_edge_for_restored_resizable_window() {
         let rect = (100, 200, 900, 700);
-        assert_eq!(
-            hit_test_top_border(104, 202, rect, 8, 8, false, true),
-            Some(HTTOPLEFT)
-        );
-        assert_eq!(
-            hit_test_top_border(896, 202, rect, 8, 8, false, true),
-            Some(HTTOPRIGHT)
-        );
-        assert_eq!(
-            hit_test_top_border(500, 204, rect, 8, 8, false, true),
-            Some(HTTOP)
-        );
-        assert_eq!(
-            hit_test_top_border(500, 210, rect, 8, 8, false, true),
-            None
-        );
+        assert_eq!(hit_test_top_border(104, 202, rect, 8, 8, false, true), Some(HTTOPLEFT));
+        assert_eq!(hit_test_top_border(896, 202, rect, 8, 8, false, true), Some(HTTOPRIGHT));
+        assert_eq!(hit_test_top_border(500, 204, rect, 8, 8, false, true), Some(HTTOP));
+        assert_eq!(hit_test_top_border(500, 210, rect, 8, 8, false, true), None);
         // Maximized or non-resizable windows do not expose a top resize grip.
-        assert_eq!(
-            hit_test_top_border(500, 202, rect, 8, 8, true, true),
-            None
-        );
-        assert_eq!(
-            hit_test_top_border(500, 202, rect, 8, 8, false, false),
-            None
-        );
+        assert_eq!(hit_test_top_border(500, 202, rect, 8, 8, true, true), None);
+        assert_eq!(hit_test_top_border(500, 202, rect, 8, 8, false, false), None);
     }
 
     #[test]

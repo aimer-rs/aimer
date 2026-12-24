@@ -4,8 +4,8 @@ use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventTreeRole, InheritedScope, LayoutElement,
-    Rebuildable, VisitorElement,
+    AnyElement, Drawable, Element, EventElement, EventTreeRole, InheritedScope, LayoutElement, Rebuildable,
+    VisitorElement,
 };
 
 /// The providers, and every other inherited value, in scope at one place in the
@@ -35,11 +35,7 @@ impl ModalScope {
     /// Runs `callback` with the scope in place over `ctx`'s own, and puts `ctx`
     /// back as it was afterwards: for building what a modal, or the overlay,
     /// will show, where the context at hand is the overlay's.
-    pub fn with<'a, R>(
-        &self,
-        ctx: &BuildContext<'a>,
-        callback: impl FnOnce(&BuildContext<'a>) -> R,
-    ) -> R {
+    pub fn with<'a, R>(&self, ctx: &BuildContext<'a>, callback: impl FnOnce(&BuildContext<'a>) -> R) -> R {
         self.0.with(ctx, callback)
     }
 
@@ -61,11 +57,7 @@ struct ScopedElement {
 }
 
 impl ScopedElement {
-    fn scoped<'a, R>(
-        &self,
-        ctx: &BuildContext<'a>,
-        callback: impl FnOnce(&BuildContext<'a>) -> R,
-    ) -> R {
+    fn scoped<'a, R>(&self, ctx: &BuildContext<'a>, callback: impl FnOnce(&BuildContext<'a>) -> R) -> R {
         self.scope.with(ctx, callback)
     }
 }
@@ -93,11 +85,7 @@ impl Drawable for ScopedElement {
 
     fn paint(&self, _ctx: &BuildContext) {}
 
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        _child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, _child: &dyn Element) -> Option<BuildContext<'a>> {
         Some(self.scope.0.fork(ctx))
     }
 

@@ -17,7 +17,10 @@ pub enum NotificationEvent {
     /// The user opened the notification.
     Clicked(NotificationId),
     /// The user chose one of its buttons.
-    Action { notification: NotificationId, action: NotificationActionId },
+    Action {
+        notification: NotificationId,
+        action: NotificationActionId,
+    },
     /// The user swiped the notification away.
     Dismissed(NotificationId),
     /// The platform answered a [`crate::Notifier::permission`] or

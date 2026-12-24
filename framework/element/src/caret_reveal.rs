@@ -98,13 +98,7 @@ impl CaretRegion {
 /// // One already inside it.
 /// assert_eq!(reveal_delta(100.0, 500.0, 200.0, 220.0, 10.0), 0.0);
 /// ```
-pub fn reveal_delta(
-    view_start: f32,
-    view_end: f32,
-    target_start: f32,
-    target_end: f32,
-    margin: f32,
-) -> f32 {
+pub fn reveal_delta(view_start: f32, view_end: f32, target_start: f32, target_end: f32, margin: f32) -> f32 {
     let finite = view_start.is_finite()
         && view_end.is_finite()
         && target_start.is_finite()

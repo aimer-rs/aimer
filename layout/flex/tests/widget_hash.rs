@@ -28,7 +28,10 @@ fn assert_all_distinct(base: Option<ContentHash>, variants: Vec<Option<ContentHa
     }
     for first in 0..variants.len() {
         for second in first + 1..variants.len() {
-            assert_ne!(variants[first], variants[second], "variants {first} and {second} collide");
+            assert_ne!(
+                variants[first], variants[second],
+                "variants {first} and {second} collide"
+            );
         }
     }
 }
@@ -46,9 +49,21 @@ fn column_hashes_every_setting_and_its_children_in_order() {
             hash_of(base().children(boxes(&[2.0, 1.0]))),
             hash_of(base().children(boxes(&[1.0]))),
             hash_of(base().children(boxes(&[1.0, 2.0, 3.0]))),
-            hash_of(base().vertical_alignment(BoxAlignment::Center).children(boxes(&[1.0, 2.0]))),
-            hash_of(base().horizontal_alignment(BoxAlignment::End).children(boxes(&[1.0, 2.0]))),
-            hash_of(base().justify_content(JustifyContent::Center).children(boxes(&[1.0, 2.0]))),
+            hash_of(
+                base()
+                    .vertical_alignment(BoxAlignment::Center)
+                    .children(boxes(&[1.0, 2.0])),
+            ),
+            hash_of(
+                base()
+                    .horizontal_alignment(BoxAlignment::End)
+                    .children(boxes(&[1.0, 2.0])),
+            ),
+            hash_of(
+                base()
+                    .justify_content(JustifyContent::Center)
+                    .children(boxes(&[1.0, 2.0])),
+            ),
             hash_of(base().gaps(LayoutSpacing::all(4)).children(boxes(&[1.0, 2.0]))),
             hash_of(base().overflow(OverflowBehavior::Wrap).children(boxes(&[1.0, 2.0]))),
         ],
@@ -63,9 +78,21 @@ fn row_hashes_every_setting_and_its_children_in_order() {
         vec![
             hash_of(base().children(boxes(&[2.0, 1.0]))),
             hash_of(base().children(boxes(&[1.0]))),
-            hash_of(base().vertical_alignment(BoxAlignment::Center).children(boxes(&[1.0, 2.0]))),
-            hash_of(base().horizontal_alignment(BoxAlignment::End).children(boxes(&[1.0, 2.0]))),
-            hash_of(base().justify_content(JustifyContent::Center).children(boxes(&[1.0, 2.0]))),
+            hash_of(
+                base()
+                    .vertical_alignment(BoxAlignment::Center)
+                    .children(boxes(&[1.0, 2.0])),
+            ),
+            hash_of(
+                base()
+                    .horizontal_alignment(BoxAlignment::End)
+                    .children(boxes(&[1.0, 2.0])),
+            ),
+            hash_of(
+                base()
+                    .justify_content(JustifyContent::Center)
+                    .children(boxes(&[1.0, 2.0])),
+            ),
             hash_of(base().gaps(LayoutSpacing::all(4)).children(boxes(&[1.0, 2.0]))),
             hash_of(base().overflow(OverflowBehavior::Wrap).children(boxes(&[1.0, 2.0]))),
         ],
@@ -78,7 +105,11 @@ fn flex_hashes_its_direction_and_children() {
     assert_all_distinct(
         hash_of(base().children(boxes(&[1.0, 2.0]))),
         vec![
-            hash_of(Flex::new().direction(FlexDirection::Column).children(boxes(&[1.0, 2.0]))),
+            hash_of(
+                Flex::new()
+                    .direction(FlexDirection::Column)
+                    .children(boxes(&[1.0, 2.0])),
+            ),
             hash_of(base().children(boxes(&[1.0, 3.0]))),
             hash_of(base().gaps(LayoutSpacing::all(4)).children(boxes(&[1.0, 2.0]))),
         ],

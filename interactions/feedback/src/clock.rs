@@ -1,6 +1,6 @@
+use aimer_time::{Duration, Instant};
 use std::cell::Cell;
 use std::rc::Rc;
-use aimer_time::{Duration, Instant};
 
 /// A monotonic time source used by feedback lifecycle models.
 pub trait Clock {

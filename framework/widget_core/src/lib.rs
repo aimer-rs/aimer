@@ -4,8 +4,8 @@ extern crate self as aimer_widget;
 pub use aimer_element::*;
 
 pub mod diagnostics;
-pub mod repaint_boundary;
 pub mod reconcile;
+pub mod repaint_boundary;
 mod semantic_annotation;
 // #[doc(hidden)]
 pub mod widget;
@@ -22,17 +22,14 @@ pub mod widget;
 /// ```
 pub struct RequiredChild;
 
-pub use crate::diagnostics::{
-    ErrorElement, ErrorWidget, OverflowEdges, OverflowIndicator, detect_overflow,
-};
+pub use crate::diagnostics::{ErrorElement, ErrorWidget, OverflowEdges, OverflowIndicator, detect_overflow};
 pub use crate::repaint_boundary::RepaintBoundary;
 pub use crate::semantic_annotation::Semantics;
 pub use crate::widget::child_builder::ChildBuilder;
 pub use crate::widget::retain::BuildContextRetain;
 #[doc(hidden)]
 pub use crate::widget::stateful::{
-    BuildElement, CreateState, KeyedStateScope, State, StateReadGuard, StateUpdater, StateView,
-    StatefulElement,
+    BuildElement, CreateState, KeyedStateScope, State, StateReadGuard, StateUpdater, StateView, StatefulElement,
 };
 pub use crate::widget::stateless::{NamedWidget, StatelessElement, StatelessWidget};
 pub use crate::widget::{AnyWidget, DynWidget, Widget};

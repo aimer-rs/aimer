@@ -25,11 +25,7 @@ pub(crate) fn stale_roots_waiting() -> bool {
     false
 }
 
-pub(crate) fn register_animating_element(
-    _element: ElementId,
-    _ctx: &BuildContext,
-    _walk_subtree: bool,
-) -> bool {
+pub(crate) fn register_animating_element(_element: ElementId, _ctx: &BuildContext, _walk_subtree: bool) -> bool {
     false
 }
 

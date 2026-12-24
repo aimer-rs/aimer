@@ -63,12 +63,7 @@ impl<E: Element + 'static> ElementNode<E> {
         };
         if scope
             .tree
-            .set_compositor_animation(
-                render_node,
-                aimer_cupid::utilities::Mat3::identity(),
-                1.0,
-                None,
-            )
+            .set_compositor_animation(render_node, aimer_cupid::utilities::Mat3::identity(), 1.0, None)
             .is_ok()
         {
             note_compositor_animation_cleared(self.id.get());
@@ -117,9 +112,7 @@ impl<E: Element + 'static> ElementNode<E> {
         let Ok(build_context) = render_context.tree.context(render_node) else {
             return false;
         };
-        ctx.with_local_v2_paint_context(build_context, |ctx| {
-            self.element.paint(ctx)
-        });
+        ctx.with_local_v2_paint_context(build_context, |ctx| self.element.paint(ctx));
         // An element that paints nothing, a layout container for one, never
         // commits a list. The tree still has to learn that its paint is current.
         let _ = render_context.tree.mark_recording_attempted(render_node);
@@ -133,12 +126,7 @@ impl<E: Element + 'static> ElementNode<E> {
     /// paint: settles the element's state, drops a stale list and records a
     /// fresh one when needed. Returns `false` when the element cannot paint
     /// through the retained path this frame.
-    fn resolve_local_v2_paint(
-        &self,
-        ctx: &BuildContext,
-        scope: &V2RenderContext,
-        render_node: RenderNodeId,
-    ) -> bool {
+    fn resolve_local_v2_paint(&self, ctx: &BuildContext, scope: &V2RenderContext, render_node: RenderNodeId) -> bool {
         let source = scope
             .tree
             .paint_source(render_node)
@@ -156,8 +144,8 @@ impl<E: Element + 'static> ElementNode<E> {
             // Recorded again, and damaged only if the picture turns out to differ.
             let _ = scope.tree.refresh_paint(render_node);
         }
-        let needs_recording = source == RenderPaintSource::Unresolved
-            || scope.tree.needs_recording(render_node).unwrap_or(true);
+        let needs_recording =
+            source == RenderPaintSource::Unresolved || scope.tree.needs_recording(render_node).unwrap_or(true);
         !needs_recording || self.record_local_v2_paint(ctx, scope, render_node)
     }
 
@@ -260,10 +248,9 @@ impl<E: Element + 'static> ElementNode<E> {
         // A transparent layer can never hold a compositor animation, so it skips
         // the node lookup, `can_paint`, the sample and the clearing altogether.
         let retained_animation_candidate = !self.element.paints_nothing()
-            && render_context.as_ref().is_some_and(|scope| {
-                scope.node_for_element(self.id.get()).is_some()
-                    && self.element.can_paint(ctx)
-            });
+            && render_context
+                .as_ref()
+                .is_some_and(|scope| scope.node_for_element(self.id.get()).is_some() && self.element.can_paint(ctx));
         #[cfg(not(target_arch = "wasm32"))]
         if retained_animation_candidate {
             match self.element.compositor_animation(ctx) {
@@ -281,16 +268,12 @@ impl<E: Element + 'static> ElementNode<E> {
                                 render_node,
                                 compositor_transform_matrix(frame.transform),
                                 frame.opacity.unwrap_or(1.0),
-                                frame.clip.map(|size| {
-                                    Rect::new(0.0, 0.0, size.width, size.height)
-                                }),
+                                frame.clip.map(|size| Rect::new(0.0, 0.0, size.width, size.height)),
                             )
                             .is_ok()
                         && scope
                             .node_for_element(self.id.get())
-                            .is_some_and(|render_node| {
-                                self.resolve_local_v2_paint(ctx, scope, render_node)
-                            })
+                            .is_some_and(|render_node| self.resolve_local_v2_paint(ctx, scope, render_node))
                     {
                         // An animation-only pass revisits this element alone: its
                         // subtree has not changed, so walking it would only repeat
@@ -417,13 +400,9 @@ impl<E: Element + 'static> VisitorElement for ElementNode<E> {
         self.element.visit_children(visitor);
     }
 
-    fn visit_retained_children<'a>(
-        &'a self,
-        visitor: &mut dyn FnMut(usize, &'a dyn Element),
-    ) {
+    fn visit_retained_children<'a>(&'a self, visitor: &mut dyn FnMut(usize, &'a dyn Element)) {
         self.element.visit_retained_children(visitor);
     }
-
 
     fn element_type_id(&self) -> TypeId {
         TypeId::of::<E>()
@@ -469,19 +448,11 @@ impl<E: Element + 'static> VisitorElement for ElementNode<E> {
         self.element.hit_test_children_reversed(visitor);
     }
 
-    fn hit_test_children_at<'a>(
-        &'a self,
-        pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         self.element.hit_test_children_at(pos, visitor);
     }
 
-    fn hit_test_children_at_reversed<'a>(
-        &'a self,
-        pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at_reversed<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         self.element.hit_test_children_at_reversed(pos, visitor);
     }
 
@@ -612,11 +583,7 @@ impl<E: Element + 'static> Rebuildable for ElementNode<E> {
         let own_dirty = element_has_dirty_work(&self.element);
         let path_ready = dirty_paths_cover_current_traversal();
         let forced_descend = REBUILD_FORCE_DESCEND_DEPTH.with(|depth| depth.get() > 0);
-        if path_ready
-            && !forced_descend
-            && !own_dirty
-            && !dirty_path_contains(self.id.get())
-        {
+        if path_ready && !forced_descend && !own_dirty && !dirty_path_contains(self.id.get()) {
             traversal.complete = true;
             #[cfg(feature = "frame-stats")]
             crate::rebuild_stats::record_pruned();
@@ -706,9 +673,7 @@ impl<E: Element + 'static> Rebuildable for ElementNode<E> {
         // retained child) is no producer either: what it reaches is judged where
         // the mark gets there. Marking one each frame is as ordinary as marking a
         // leaf, and treating it as unknown did the same damage.
-        let opaque = !has_rebuild_source
-            && has_children(&self.element)
-            && !self.element.forwards_marks_only();
+        let opaque = !has_rebuild_source && has_children(&self.element) && !self.element.forwards_marks_only();
         if outermost {
             MARK_REACHED_OPAQUE_ELEMENT.with(|reached| reached.set(false));
         } else if opaque {
@@ -729,11 +694,7 @@ impl<E: Element + 'static> Rebuildable for ElementNode<E> {
         // below it. If the mark reached an element that could be a producer, the
         // index cannot be trusted any more than if that element had been marked
         // on its own.
-        if outermost
-            && !has_rebuild_source
-            && !unknown
-            && MARK_REACHED_OPAQUE_ELEMENT.with(Cell::get)
-        {
+        if outermost && !has_rebuild_source && !unknown && MARK_REACHED_OPAQUE_ELEMENT.with(Cell::get) {
             mark_paint_invalidations_unknown();
             invalidate_dirty_paths();
         }
@@ -755,16 +716,14 @@ impl<E: Element + 'static> Rebuildable for ElementNode<E> {
         if !self.element.is_layout_stable() {
             return element_tree_generation();
         }
-        STABLE_SUBTREE_GENERATIONS.with(|generations| {
-            generations.borrow().get(&self.id.get()).copied().unwrap_or(0)
-        })
+        STABLE_SUBTREE_GENERATIONS.with(|generations| generations.borrow().get(&self.id.get()).copied().unwrap_or(0))
     }
 
     fn set_subtree_generation(&self, generation: u64) {
         if self.element.is_layout_stable() {
             let id = self.id.get();
-            let previous = STABLE_SUBTREE_GENERATIONS
-                .with(|generations| generations.borrow_mut().insert(id, generation));
+            let previous =
+                STABLE_SUBTREE_GENERATIONS.with(|generations| generations.borrow_mut().insert(id, generation));
             if previous != Some(generation) {
                 note_stable_generation_change(id);
             }
@@ -804,9 +763,7 @@ fn placement_left_clean(element: &dyn Element) -> bool {
 }
 
 fn element_has_dirty_work(element: &dyn Element) -> bool {
-    element
-        .self_rebuilding()
-        .is_some_and(|source| source.is_dirty())
+    element.self_rebuilding().is_some_and(|source| source.is_dirty())
 }
 
 fn set_element_rebuild_path(element: &dyn Element) {
@@ -853,11 +810,7 @@ impl<E: Element + 'static> EventElement for ElementNode<E> {
         result
     }
 
-    fn on_event_with_context(
-        &self,
-        event: &ElementEvent,
-        context: &mut EventDispatchContext<'_, '_>,
-    ) -> EventResult {
+    fn on_event_with_context(&self, event: &ElementEvent, context: &mut EventDispatchContext<'_, '_>) -> EventResult {
         let result = self.element.on_event_with_context(event, context);
         if result.needs_redraw() {
             super::mark_event_paint_invalidated(self.id.get());
@@ -874,7 +827,6 @@ impl<E: Element + 'static> EventElement for ElementNode<E> {
     fn occludes_pointer_at(&self, pos: Vec2d) -> bool {
         self.element.occludes_pointer_at(pos)
     }
-
 }
 
 impl<E: Element + 'static> Drawable for ElementNode<E> {
@@ -923,10 +875,7 @@ impl<E: Element + 'static> Drawable for ElementNode<E> {
     }
 
     #[inline]
-    fn interaction_size(
-        &self,
-        ctx: &BuildContext,
-    ) -> Option<aimer_attribute::size::ResolvedSize> {
+    fn interaction_size(&self, ctx: &BuildContext) -> Option<aimer_attribute::size::ResolvedSize> {
         self.element.interaction_size(ctx)
     }
 
@@ -936,26 +885,17 @@ impl<E: Element + 'static> Drawable for ElementNode<E> {
     }
 
     #[inline]
-    fn adopt_interaction_source(
-        &self,
-        source: crate::components::interaction_bounds::InteractionSource,
-    ) {
+    fn adopt_interaction_source(&self, source: crate::components::interaction_bounds::InteractionSource) {
         self.element.adopt_interaction_source(source)
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<crate::components::interaction_bounds::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<crate::components::interaction_bounds::InteractionDisagreement> {
         self.element.interaction_disagreement()
     }
 
     #[inline]
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, child: &dyn Element) -> Option<BuildContext<'a>> {
         self.element.child_context(ctx, child)
     }
 
@@ -966,8 +906,7 @@ impl<E: Element + 'static> Drawable for ElementNode<E> {
         child: &dyn Element,
         child_index: usize,
     ) -> Option<BuildContext<'a>> {
-        self.element
-            .child_context_at(ctx, child, child_index)
+        self.element.child_context_at(ctx, child, child_index)
     }
 
     #[inline]
@@ -977,8 +916,7 @@ impl<E: Element + 'static> Drawable for ElementNode<E> {
         child: &dyn Element,
         child_index: usize,
     ) -> Option<crate::components::drawable::ChildPlacement<'a>> {
-        self.element
-            .child_placement_at(ctx, child, child_index)
+        self.element.child_placement_at(ctx, child, child_index)
     }
 
     #[inline]
@@ -991,10 +929,7 @@ impl<E: Element + 'static> Drawable for ElementNode<E> {
         &self,
         ctx: &BuildContext,
         child: &dyn Element,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         self.element.child_geometry(ctx, child)
     }
 
@@ -1004,12 +939,8 @@ impl<E: Element + 'static> Drawable for ElementNode<E> {
         ctx: &BuildContext,
         child: &dyn Element,
         child_index: usize,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
-        self.element
-            .child_geometry_at(ctx, child, child_index)
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
+        self.element.child_geometry_at(ctx, child, child_index)
     }
 
     #[inline]
@@ -1026,10 +957,7 @@ impl<E: Element + 'static> Drawable for ElementNode<E> {
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
         crate::frame_work_stats::record_paint_geometry_visit();
         #[cfg(feature = "frame-stats")]
-        crate::geometry_walk_probe::record_geometry_forward(
-            self.id.get().0.get(),
-            std::any::type_name::<E>(),
-        );
+        crate::geometry_walk_probe::record_geometry_forward(self.id.get().0.get(), std::any::type_name::<E>());
         // This forward was not spared, so what the element forwards in turn is
         // judged on its own, not on the promise made to the element above it.
         let _withdrawn = child_update_follows().then(|| ChildUpdateFollows::enter(false));
@@ -1055,7 +983,6 @@ impl<E: Element + 'static> Drawable for ElementNode<E> {
     fn compositor_animation(&self, ctx: &BuildContext) -> CompositorAnimationDecision {
         self.element.compositor_animation(ctx)
     }
-
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -1088,13 +1015,9 @@ impl VisitorElement for AnyElement {
         self.as_ref().visit_children(visitor)
     }
 
-    fn visit_retained_children<'a>(
-        &'a self,
-        visitor: &mut dyn FnMut(usize, &'a dyn Element),
-    ) {
+    fn visit_retained_children<'a>(&'a self, visitor: &mut dyn FnMut(usize, &'a dyn Element)) {
         self.as_ref().visit_retained_children(visitor)
     }
-
 
     fn element_type_id(&self) -> std::any::TypeId {
         self.as_ref().element_type_id()
@@ -1140,19 +1063,11 @@ impl VisitorElement for AnyElement {
         self.as_ref().hit_test_children_reversed(visitor)
     }
 
-    fn hit_test_children_at<'a>(
-        &'a self,
-        pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         self.as_ref().hit_test_children_at(pos, visitor)
     }
 
-    fn hit_test_children_at_reversed<'a>(
-        &'a self,
-        pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at_reversed<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         self.as_ref().hit_test_children_at_reversed(pos, visitor)
     }
 
@@ -1362,11 +1277,7 @@ impl EventElement for AnyElement {
         self.as_ref().on_event(event)
     }
 
-    fn on_event_with_context(
-        &self,
-        event: &ElementEvent,
-        context: &mut EventDispatchContext<'_, '_>,
-    ) -> EventResult {
+    fn on_event_with_context(&self, event: &ElementEvent, context: &mut EventDispatchContext<'_, '_>) -> EventResult {
         self.as_ref().on_event_with_context(event, context)
     }
 
@@ -1379,7 +1290,6 @@ impl EventElement for AnyElement {
     fn occludes_pointer_at(&self, pos: Vec2d) -> bool {
         self.as_ref().occludes_pointer_at(pos)
     }
-
 }
 
 impl Drawable for AnyElement {
@@ -1439,10 +1349,7 @@ impl Drawable for AnyElement {
     }
 
     #[inline]
-    fn interaction_size(
-        &self,
-        ctx: &BuildContext,
-    ) -> Option<aimer_attribute::size::ResolvedSize> {
+    fn interaction_size(&self, ctx: &BuildContext) -> Option<aimer_attribute::size::ResolvedSize> {
         self.as_ref().interaction_size(ctx)
     }
 
@@ -1452,26 +1359,17 @@ impl Drawable for AnyElement {
     }
 
     #[inline]
-    fn adopt_interaction_source(
-        &self,
-        source: crate::components::interaction_bounds::InteractionSource,
-    ) {
+    fn adopt_interaction_source(&self, source: crate::components::interaction_bounds::InteractionSource) {
         self.as_ref().adopt_interaction_source(source)
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<crate::components::interaction_bounds::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<crate::components::interaction_bounds::InteractionDisagreement> {
         self.as_ref().interaction_disagreement()
     }
 
     #[inline]
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, child: &dyn Element) -> Option<BuildContext<'a>> {
         self.as_ref().child_context(ctx, child)
     }
 
@@ -1482,8 +1380,7 @@ impl Drawable for AnyElement {
         child: &dyn Element,
         child_index: usize,
     ) -> Option<BuildContext<'a>> {
-        self.as_ref()
-            .child_context_at(ctx, child, child_index)
+        self.as_ref().child_context_at(ctx, child, child_index)
     }
 
     #[inline]
@@ -1493,8 +1390,7 @@ impl Drawable for AnyElement {
         child: &dyn Element,
         child_index: usize,
     ) -> Option<crate::components::drawable::ChildPlacement<'a>> {
-        self.as_ref()
-            .child_placement_at(ctx, child, child_index)
+        self.as_ref().child_placement_at(ctx, child, child_index)
     }
 
     #[inline]
@@ -1507,10 +1403,7 @@ impl Drawable for AnyElement {
         &self,
         ctx: &BuildContext,
         child: &dyn Element,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         self.as_ref().child_geometry(ctx, child)
     }
 
@@ -1520,12 +1413,8 @@ impl Drawable for AnyElement {
         ctx: &BuildContext,
         child: &dyn Element,
         child_index: usize,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
-        self.as_ref()
-            .child_geometry_at(ctx, child, child_index)
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
+        self.as_ref().child_geometry_at(ctx, child, child_index)
     }
 
     #[inline]
@@ -1542,7 +1431,6 @@ impl Drawable for AnyElement {
     fn compositor_animation(&self, ctx: &BuildContext) -> CompositorAnimationDecision {
         self.as_ref().compositor_animation(ctx)
     }
-
 }
 
 impl VisitorElement for Box<dyn Element> {
@@ -1550,10 +1438,7 @@ impl VisitorElement for Box<dyn Element> {
         self.as_ref().visit_children(visitor)
     }
 
-    fn visit_retained_children<'a>(
-        &'a self,
-        visitor: &mut dyn FnMut(usize, &'a dyn Element),
-    ) {
+    fn visit_retained_children<'a>(&'a self, visitor: &mut dyn FnMut(usize, &'a dyn Element)) {
         self.as_ref().visit_retained_children(visitor)
     }
 
@@ -1598,19 +1483,11 @@ impl VisitorElement for Box<dyn Element> {
         self.as_ref().hit_test_children_reversed(visitor)
     }
 
-    fn hit_test_children_at<'a>(
-        &'a self,
-        pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         self.as_ref().hit_test_children_at(pos, visitor)
     }
 
-    fn hit_test_children_at_reversed<'a>(
-        &'a self,
-        pos: Vec2d,
-        visitor: &mut dyn FnMut(&'a dyn Element),
-    ) {
+    fn hit_test_children_at_reversed<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
         self.as_ref().hit_test_children_at_reversed(pos, visitor)
     }
 
@@ -1792,11 +1669,7 @@ impl EventElement for Box<dyn Element> {
         self.as_ref().on_event(event)
     }
 
-    fn on_event_with_context(
-        &self,
-        event: &ElementEvent,
-        context: &mut EventDispatchContext<'_, '_>,
-    ) -> EventResult {
+    fn on_event_with_context(&self, event: &ElementEvent, context: &mut EventDispatchContext<'_, '_>) -> EventResult {
         self.as_ref().on_event_with_context(event, context)
     }
 
@@ -1809,7 +1682,6 @@ impl EventElement for Box<dyn Element> {
     fn occludes_pointer_at(&self, pos: Vec2d) -> bool {
         self.as_ref().occludes_pointer_at(pos)
     }
-
 }
 
 impl Drawable for Box<dyn Element> {
@@ -1869,10 +1741,7 @@ impl Drawable for Box<dyn Element> {
     }
 
     #[inline]
-    fn interaction_size(
-        &self,
-        ctx: &BuildContext,
-    ) -> Option<aimer_attribute::size::ResolvedSize> {
+    fn interaction_size(&self, ctx: &BuildContext) -> Option<aimer_attribute::size::ResolvedSize> {
         self.as_ref().interaction_size(ctx)
     }
 
@@ -1882,26 +1751,17 @@ impl Drawable for Box<dyn Element> {
     }
 
     #[inline]
-    fn adopt_interaction_source(
-        &self,
-        source: crate::components::interaction_bounds::InteractionSource,
-    ) {
+    fn adopt_interaction_source(&self, source: crate::components::interaction_bounds::InteractionSource) {
         self.as_ref().adopt_interaction_source(source)
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<crate::components::interaction_bounds::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<crate::components::interaction_bounds::InteractionDisagreement> {
         self.as_ref().interaction_disagreement()
     }
 
     #[inline]
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, child: &dyn Element) -> Option<BuildContext<'a>> {
         self.as_ref().child_context(ctx, child)
     }
 
@@ -1912,8 +1772,7 @@ impl Drawable for Box<dyn Element> {
         child: &dyn Element,
         child_index: usize,
     ) -> Option<BuildContext<'a>> {
-        self.as_ref()
-            .child_context_at(ctx, child, child_index)
+        self.as_ref().child_context_at(ctx, child, child_index)
     }
 
     #[inline]
@@ -1923,8 +1782,7 @@ impl Drawable for Box<dyn Element> {
         child: &dyn Element,
         child_index: usize,
     ) -> Option<crate::components::drawable::ChildPlacement<'a>> {
-        self.as_ref()
-            .child_placement_at(ctx, child, child_index)
+        self.as_ref().child_placement_at(ctx, child, child_index)
     }
 
     #[inline]
@@ -1937,10 +1795,7 @@ impl Drawable for Box<dyn Element> {
         &self,
         ctx: &BuildContext,
         child: &dyn Element,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         self.as_ref().child_geometry(ctx, child)
     }
 
@@ -1950,12 +1805,8 @@ impl Drawable for Box<dyn Element> {
         ctx: &BuildContext,
         child: &dyn Element,
         child_index: usize,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
-        self.as_ref()
-            .child_geometry_at(ctx, child, child_index)
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
+        self.as_ref().child_geometry_at(ctx, child, child_index)
     }
 
     #[inline]
@@ -1972,6 +1823,4 @@ impl Drawable for Box<dyn Element> {
     fn compositor_animation(&self, ctx: &BuildContext) -> CompositorAnimationDecision {
         self.as_ref().compositor_animation(ctx)
     }
-
 }
-

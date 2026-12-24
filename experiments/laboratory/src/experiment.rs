@@ -270,16 +270,7 @@ mod tests {
     }
 
     fn shadows() -> Vec<Shadow> {
-        vec![
-            Shadow {
-                blur: 4.0,
-                spread: 1.0,
-            },
-            Shadow {
-                blur: 8.0,
-                spread: 2.0,
-            },
-        ]
+        vec![Shadow { blur: 4.0, spread: 1.0 }, Shadow { blur: 8.0, spread: 2.0 }]
     }
 
     fn tree() -> AnyWidget {
@@ -304,9 +295,7 @@ mod tests {
 
     impl Widget for Probe {
         fn to_element(self) -> AnyElement {
-            let element = ProbeElement {
-                _shadows: self.shadows,
-            };
+            let element = ProbeElement { _shadows: self.shadows };
             RECEIVED_BUFFER.with(|buffer| buffer.set(element._shadows.as_ptr()));
             RECEIVED_LENGTH.with(|length| length.set(element._shadows.len()));
             AnyElement::new(element)
@@ -546,9 +535,7 @@ mod tests {
             builds: Rc::clone(&builds),
         });
 
-        let mut element = Decorated::new(shadows(), composed.boxed())
-            .boxed()
-            .into_element();
+        let mut element = Decorated::new(shadows(), composed.boxed()).boxed().into_element();
         assert_eq!(builds.get(), 1);
 
         element.rebuild();

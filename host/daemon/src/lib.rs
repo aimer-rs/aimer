@@ -7,8 +7,8 @@ mod scheduler;
 mod signals;
 
 pub use aimer_tray::{
-    IconError, Tray, TrayButton, TrayError, TrayEvent, TrayHandle, TrayHandler, TrayIcon,
-    TrayItemId, TrayMenu, TrayMenuEntry, TrayMenuItem,
+    IconError, Tray, TrayButton, TrayError, TrayEvent, TrayHandle, TrayHandler, TrayIcon, TrayItemId, TrayMenu,
+    TrayMenuEntry, TrayMenuItem,
 };
 pub use autostart::Autostart;
 pub use daemon::{Daemon, DaemonError, DaemonHandle, Running};

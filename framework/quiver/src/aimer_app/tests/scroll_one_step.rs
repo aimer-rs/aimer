@@ -6,9 +6,7 @@ use super::*;
 /// events each drawn frame delivered, together with the distance delivered.
 fn frames_of_one_notch(delta: f64) -> (Vec<usize>, f32) {
     let events = Arc::new(Mutex::new(Vec::new()));
-    let mut app = AimerApp::start_headless(ScrollRecordingWidget {
-        events: events.clone(),
-    });
+    let mut app = AimerApp::start_headless(ScrollRecordingWidget { events: events.clone() });
     app.render_frame();
     app.app.cursor_pos = Vec2d { x: 20.0, y: 20.0 };
 
@@ -32,12 +30,7 @@ fn frames_of_one_notch(delta: f64) -> (Vec<usize>, f32) {
     let delivered = events.lock().unwrap().len();
     per_frame.push(delivered - seen);
 
-    let total = events
-        .lock()
-        .unwrap()
-        .iter()
-        .map(|(delta, _, _)| delta.y)
-        .sum();
+    let total = events.lock().unwrap().iter().map(|(delta, _, _)| delta.y).sum();
     (per_frame, total)
 }
 

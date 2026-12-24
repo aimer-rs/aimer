@@ -52,7 +52,9 @@ use std::str::FromStr;
 
 use std::path::PathBuf;
 
-use crate::model::{KeyAction, Modifiers, NamedKey, PointerButton, PressureStage, ScrollDeltaKind, TouchPhase, WindowAction, WindowEdge};
+use crate::model::{
+    KeyAction, Modifiers, NamedKey, PointerButton, PressureStage, ScrollDeltaKind, TouchPhase, WindowAction, WindowEdge,
+};
 
 use crate::Command;
 use crate::command::{BackStep, EditShortcut, MAX_GLIDE_MILLIS, MAX_SCREENSHOT_WIDTH, MAX_STEP_MILLIS};
@@ -196,7 +198,11 @@ fn parse_modifiers(word: &str) -> Result<Modifiers, ParseError> {
 fn parse_key(word: &str) -> Result<NamedKey, ParseError> {
     if let Some(name) = word.strip_prefix("other:") {
         let name = unescape(name, "key")?;
-        return if name.is_empty() { Err(ParseError::Invalid("key")) } else { Ok(NamedKey::Other(name)) };
+        return if name.is_empty() {
+            Err(ParseError::Invalid("key"))
+        } else {
+            Ok(NamedKey::Other(name))
+        };
     }
     if word == "tab" {
         return Ok(NamedKey::Tab);
@@ -209,12 +215,23 @@ fn parse_key(word: &str) -> Result<NamedKey, ParseError> {
 
 /// A finite `f32` argument; `NaN` and infinities would poison hit testing.
 fn number(word: Option<&str>, what: &'static str) -> Result<f32, ParseError> {
-    let value: f32 = word.ok_or(ParseError::Missing(what))?.parse().map_err(|_| ParseError::Invalid(what))?;
-    if value.is_finite() { Ok(value) } else { Err(ParseError::Invalid(what)) }
+    let value: f32 = word
+        .ok_or(ParseError::Missing(what))?
+        .parse()
+        .map_err(|_| ParseError::Invalid(what))?;
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        Err(ParseError::Invalid(what))
+    }
 }
 
 fn no_more(mut words: std::str::SplitAsciiWhitespace<'_>) -> Result<(), ParseError> {
-    if words.next().is_some() { Err(ParseError::TooMany) } else { Ok(()) }
+    if words.next().is_some() {
+        Err(ParseError::TooMany)
+    } else {
+        Ok(())
+    }
 }
 
 /// The `name=value` words that follow a command's positional arguments.
@@ -328,7 +345,11 @@ fn parse_cursor(word: &str, text: &str) -> Result<Option<(usize, usize)>, ParseE
 /// An unescaped, non-empty argument that runs to the end of the line.
 fn rest_of_line(rest: Option<&str>, what: &'static str) -> Result<String, ParseError> {
     let text = unescape(rest.ok_or(ParseError::Missing(what))?, what)?;
-    if text.is_empty() { Err(ParseError::Invalid(what)) } else { Ok(text) }
+    if text.is_empty() {
+        Err(ParseError::Invalid(what))
+    } else {
+        Ok(text)
+    }
 }
 
 /// Writes the modifiers as `ctrl+shift`, and reports whether any were held.
@@ -370,12 +391,22 @@ impl fmt::Display for Command {
                 write!(f, "move {x} {y}")?;
                 write_mods_option(modifiers, f)
             }
-            Self::PointerDown { x, y, button, modifiers } => {
+            Self::PointerDown {
+                x,
+                y,
+                button,
+                modifiers,
+            } => {
                 write!(f, "down {x} {y} ")?;
                 button_name(*button, f)?;
                 write_mods_option(modifiers, f)
             }
-            Self::PointerUp { x, y, button, modifiers } => {
+            Self::PointerUp {
+                x,
+                y,
+                button,
+                modifiers,
+            } => {
                 write!(f, "up {x} {y} ")?;
                 button_name(*button, f)?;
                 write_mods_option(modifiers, f)
@@ -390,14 +421,25 @@ impl fmt::Display for Command {
                 button_name(*button, f)?;
                 write_mods_option(modifiers, f)
             }
-            Self::PointerGlide { x, y, millis, modifiers } => {
+            Self::PointerGlide {
+                x,
+                y,
+                millis,
+                modifiers,
+            } => {
                 write!(f, "glide {x} {y}")?;
                 if let Some(millis) = millis {
                     write!(f, " {millis}")?;
                 }
                 write_mods_option(modifiers, f)
             }
-            Self::TrackpadScroll { dx, dy, millis, every, modifiers } => {
+            Self::TrackpadScroll {
+                dx,
+                dy,
+                millis,
+                every,
+                modifiers,
+            } => {
                 write!(f, "trackpad {dx} {dy}")?;
                 if let Some(millis) = millis {
                     write!(f, " {millis}")?;
@@ -439,7 +481,13 @@ impl fmt::Display for Command {
             Self::Tree => f.write_str("tree"),
             Self::Settle => f.write_str("settle"),
             Self::PointerLeave => f.write_str("leave"),
-            Self::Scroll { dx, dy, kind, phase, modifiers } => {
+            Self::Scroll {
+                dx,
+                dy,
+                kind,
+                phase,
+                modifiers,
+            } => {
                 write!(f, "scroll {dx} {dy}")?;
                 if *kind == ScrollDeltaKind::Line {
                     f.write_str(" kind=line")?;
@@ -541,7 +589,11 @@ impl FromStr for Command {
             "move" => {
                 let (x, y) = (number(words.next(), "x")?, number(words.next(), "y")?);
                 let mut options = Options::parse(words, Accepts::Modifiers)?;
-                Ok(Self::PointerMove { x, y, modifiers: options.modifiers() })
+                Ok(Self::PointerMove {
+                    x,
+                    y,
+                    modifiers: options.modifiers(),
+                })
             }
             "down" | "up" => {
                 let mut words = words.peekable();
@@ -558,9 +610,19 @@ impl FromStr for Command {
                 let mut options = Options::parse(words, Accepts::Modifiers)?;
                 let modifiers = options.modifiers();
                 Ok(match (verb, at) {
-                    ("down", Some((x, y))) => Self::PointerDown { x, y, button, modifiers },
+                    ("down", Some((x, y))) => Self::PointerDown {
+                        x,
+                        y,
+                        button,
+                        modifiers,
+                    },
                     ("down", None) => Self::PointerDownHere { button, modifiers },
-                    (_, Some((x, y))) => Self::PointerUp { x, y, button, modifiers },
+                    (_, Some((x, y))) => Self::PointerUp {
+                        x,
+                        y,
+                        button,
+                        modifiers,
+                    },
                     (_, None) => Self::PointerUpHere { button, modifiers },
                 })
             }
@@ -580,13 +642,28 @@ impl FromStr for Command {
                             .ok_or(ParseError::Invalid("duration"))
                     })
                     .transpose()?;
-                let accepts = if verb == "glide" { Accepts::Modifiers } else { Accepts::Trackpad };
+                let accepts = if verb == "glide" {
+                    Accepts::Modifiers
+                } else {
+                    Accepts::Trackpad
+                };
                 let mut options = Options::parse(words, accepts)?;
                 let modifiers = options.modifiers();
                 Ok(if verb == "glide" {
-                    Self::PointerGlide { x: a, y: b, millis, modifiers }
+                    Self::PointerGlide {
+                        x: a,
+                        y: b,
+                        millis,
+                        modifiers,
+                    }
                 } else {
-                    Self::TrackpadScroll { dx: a, dy: b, millis, every: options.every, modifiers }
+                    Self::TrackpadScroll {
+                        dx: a,
+                        dy: b,
+                        millis,
+                        every: options.every,
+                        modifiers,
+                    }
                 })
             }
             "window" => {
@@ -637,7 +714,11 @@ impl FromStr for Command {
                         }
                         "jpeg" if jpeg.is_none() => {
                             jpeg = Some(
-                                value.parse::<u8>().ok().filter(|q| (1..=100).contains(q)).ok_or(ParseError::Invalid("jpeg"))?,
+                                value
+                                    .parse::<u8>()
+                                    .ok()
+                                    .filter(|q| (1..=100).contains(q))
+                                    .ok_or(ParseError::Invalid("jpeg"))?,
                             );
                         }
                         _ => return Err(ParseError::Invalid("option")),
@@ -737,7 +818,10 @@ impl FromStr for Command {
                 let text = unescape(text.ok_or(ParseError::Missing("text"))?, "escape")?;
                 Ok(Self::Typing { text, millis })
             }
-            "text" => Ok(Self::Text(unescape(rest.ok_or(ParseError::Missing("text"))?, "escape")?)),
+            "text" => Ok(Self::Text(unescape(
+                rest.ok_or(ParseError::Missing("text"))?,
+                "escape",
+            )?)),
             "preedit" => {
                 let (range, text) = match rest.ok_or(ParseError::Missing("cursor"))?.split_once(' ') {
                     Some((range, text)) => (range, text),

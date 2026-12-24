@@ -23,10 +23,7 @@ pub fn context_with_height(height: f32) -> BuildContext<'static> {
     };
     let mut ctx = BuildContext::new(
         canvas,
-        ResolvedSize {
-            width: 400.0,
-            height,
-        },
+        ResolvedSize { width: 400.0, height },
         1.0,
         Default::default(),
         Default::default(),
@@ -78,33 +75,27 @@ impl<'a> Driver<'a> {
 
     pub fn pointer_down(&mut self, x: f32, y: f32) -> EventResult {
         let pointer = Self::pointer(x, y);
-        let result = self.dispatcher.dispatch(
-            self.element.as_ref(),
-            pointer.pos,
-            &ElementEvent::PointerDown(pointer),
-        );
+        let result = self
+            .dispatcher
+            .dispatch(self.element.as_ref(), pointer.pos, &ElementEvent::PointerDown(pointer));
         self.settle();
         result
     }
 
     pub fn pointer_up(&mut self, x: f32, y: f32) -> EventResult {
         let pointer = Self::pointer(x, y);
-        let result = self.dispatcher.dispatch(
-            self.element.as_ref(),
-            pointer.pos,
-            &ElementEvent::PointerUp(pointer),
-        );
+        let result = self
+            .dispatcher
+            .dispatch(self.element.as_ref(), pointer.pos, &ElementEvent::PointerUp(pointer));
         self.settle();
         result
     }
 
     pub fn pointer_move(&mut self, x: f32, y: f32) -> EventResult {
         let pointer = Self::pointer(x, y);
-        let result = self.dispatcher.dispatch(
-            self.element.as_ref(),
-            pointer.pos,
-            &ElementEvent::PointerMove(pointer),
-        );
+        let result = self
+            .dispatcher
+            .dispatch(self.element.as_ref(), pointer.pos, &ElementEvent::PointerMove(pointer));
         self.settle();
         result
     }

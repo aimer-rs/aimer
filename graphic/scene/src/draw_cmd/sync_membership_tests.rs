@@ -29,10 +29,7 @@ fn a_list_naming_the_same_existing_node_twice_is_refused() {
 
     let specs = chain(&[Some(ids[0]), Some(ids[1]), Some(ids[1])]);
 
-    assert_eq!(
-        tree.sync_structure(&specs),
-        Err(RenderTreeError::DuplicateNode(ids[1]))
-    );
+    assert_eq!(tree.sync_structure(&specs), Err(RenderTreeError::DuplicateNode(ids[1])));
 }
 
 #[test]
@@ -42,10 +39,7 @@ fn a_list_naming_a_node_the_tree_does_not_have_is_refused() {
 
     let specs = chain(&[Some(ids[0]), Some(stranger)]);
 
-    assert_eq!(
-        tree.sync_structure(&specs),
-        Err(RenderTreeError::UnknownNode(stranger))
-    );
+    assert_eq!(tree.sync_structure(&specs), Err(RenderTreeError::UnknownNode(stranger)));
 }
 
 #[test]

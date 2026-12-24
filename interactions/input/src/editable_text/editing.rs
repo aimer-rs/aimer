@@ -58,10 +58,9 @@ pub(crate) fn move_right(value: &TextEditingValue, extend: bool) -> TextEditingV
 }
 
 pub(crate) fn update_composing(value: &TextEditingValue, preedit: &str) -> TextEditingValue {
-    let range = value.composing().map_or_else(
-        || value.selection().range(),
-        |range| range.start()..range.end(),
-    );
+    let range = value
+        .composing()
+        .map_or_else(|| value.selection().range(), |range| range.start()..range.end());
     let start = range.start;
     let end = start + preedit.len();
     value.splice(
@@ -81,11 +80,7 @@ fn moved_selection(value: &TextEditingValue, target: usize, extend: bool) -> Tex
     value.with_selection(selection)
 }
 
-fn replace_range(
-    value: &TextEditingValue,
-    range: std::ops::Range<usize>,
-    replacement: &str,
-) -> TextEditingValue {
+fn replace_range(value: &TextEditingValue, range: std::ops::Range<usize>, replacement: &str) -> TextEditingValue {
     value.splice(range, replacement, TextSelection::collapsed, None)
 }
 

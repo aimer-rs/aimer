@@ -1,11 +1,10 @@
-
 //! A focused showcase for Aimer's single-line text editor.
 
-use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::input::TextEditingController;
 use aimer::input::input::{InputType, TextField};
+use aimer::quiver::AimerApp;
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 /// Starts the single-line text-field showcase.
@@ -85,4 +84,3 @@ impl Widget for TextFieldExample {
         "TextFieldExample"
     }
 }
-

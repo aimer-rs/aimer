@@ -22,9 +22,9 @@ use crate::unicode_script::Script;
 mod compiled;
 mod context;
 mod indic;
-mod southeast_asian;
 #[cfg(test)]
 mod shared_lookups_tests;
+mod southeast_asian;
 
 use compiled::CompiledSubtable;
 
@@ -107,33 +107,29 @@ const MAX_EXTENSION_DEPTH: u8 = 8;
 const MAX_CONTEXT_DEPTH: u8 = 8;
 
 const INDIC_SCRIPT_TAGS: &[Tag] = &[
-    DEVA2_TAG, DEVA_TAG, BENG2_TAG, BENG_TAG, GURU2_TAG, GURU_TAG, GUJR2_TAG, GUJR_TAG, ORYA2_TAG,
-    ORYA_TAG, TAML2_TAG, TAML_TAG, TELU2_TAG, TELU_TAG, KNDA2_TAG, KNDA_TAG, MLYM2_TAG, MLYM_TAG,
-    SINH_TAG,
+    DEVA2_TAG, DEVA_TAG, BENG2_TAG, BENG_TAG, GURU2_TAG, GURU_TAG, GUJR2_TAG, GUJR_TAG, ORYA2_TAG, ORYA_TAG, TAML2_TAG,
+    TAML_TAG, TELU2_TAG, TELU_TAG, KNDA2_TAG, KNDA_TAG, MLYM2_TAG, MLYM_TAG, SINH_TAG,
 ];
 const INDIC_GSUB_FEATURE_TAGS: &[Tag] = &[
-    LOCL_TAG, CCMP_TAG, NUKT_TAG, AKHN_TAG, RPHF_TAG, RKRF_TAG, PREF_TAG, BLWF_TAG, ABVF_TAG,
-    HALF_TAG, PSTF_TAG, VATU_TAG, CJCT_TAG, PRES_TAG, ABVS_TAG, BLWS_TAG, PSTS_TAG, HALN_TAG,
-    RCLT_TAG, RLIG_TAG, LIGA_TAG, CLIG_TAG, CALT_TAG,
+    LOCL_TAG, CCMP_TAG, NUKT_TAG, AKHN_TAG, RPHF_TAG, RKRF_TAG, PREF_TAG, BLWF_TAG, ABVF_TAG, HALF_TAG, PSTF_TAG,
+    VATU_TAG, CJCT_TAG, PRES_TAG, ABVS_TAG, BLWS_TAG, PSTS_TAG, HALN_TAG, RCLT_TAG, RLIG_TAG, LIGA_TAG, CLIG_TAG,
+    CALT_TAG,
 ];
 const INDIC_GPOS_FEATURE_TAGS: &[Tag] = &[ABVM_TAG, BLWM_TAG, MARK_TAG, MKMK_TAG, KERN_TAG];
 const SOUTHEAST_ASIAN_SCRIPT_TAGS: &[Tag] = &[THAI_TAG, LAOO_TAG, KHMR_TAG, MYM2_TAG, MYMR_TAG];
 const SOUTHEAST_ASIAN_GSUB_FEATURE_TAGS: &[Tag] = &[
-    LOCL_TAG, CCMP_TAG, RLIG_TAG, LIGA_TAG, CLIG_TAG, CALT_TAG, NUKT_TAG, AKHN_TAG, RPHF_TAG,
-    RKRF_TAG, PREF_TAG, BLWF_TAG, ABVF_TAG, HALF_TAG, PSTF_TAG, VATU_TAG, CJCT_TAG, PRES_TAG,
-    ABVS_TAG, BLWS_TAG, PSTS_TAG, HALN_TAG, RCLT_TAG,
+    LOCL_TAG, CCMP_TAG, RLIG_TAG, LIGA_TAG, CLIG_TAG, CALT_TAG, NUKT_TAG, AKHN_TAG, RPHF_TAG, RKRF_TAG, PREF_TAG,
+    BLWF_TAG, ABVF_TAG, HALF_TAG, PSTF_TAG, VATU_TAG, CJCT_TAG, PRES_TAG, ABVS_TAG, BLWS_TAG, PSTS_TAG, HALN_TAG,
+    RCLT_TAG,
 ];
 // Khmer uses its own ordered language-form and typographic-form stages.
 const KHMER_GSUB_FEATURE_TAGS: &[Tag] = &[
-    LOCL_TAG, CCMP_TAG, PREF_TAG, BLWF_TAG, ABVF_TAG, PSTF_TAG, PRES_TAG, BLWS_TAG, ABVS_TAG,
-    PSTS_TAG, CLIG_TAG,
+    LOCL_TAG, CCMP_TAG, PREF_TAG, BLWF_TAG, ABVF_TAG, PSTF_TAG, PRES_TAG, BLWS_TAG, ABVS_TAG, PSTS_TAG, CLIG_TAG,
 ];
 const MYANMAR_GSUB_FEATURE_TAGS: &[Tag] = &[
-    LOCL_TAG, CCMP_TAG, RPHF_TAG, PREF_TAG, BLWF_TAG, PSTF_TAG, PRES_TAG, ABVS_TAG, BLWS_TAG,
-    PSTS_TAG,
+    LOCL_TAG, CCMP_TAG, RPHF_TAG, PREF_TAG, BLWF_TAG, PSTF_TAG, PRES_TAG, ABVS_TAG, BLWS_TAG, PSTS_TAG,
 ];
-const SOUTHEAST_ASIAN_GPOS_FEATURE_TAGS: &[Tag] =
-    &[DIST_TAG, ABVM_TAG, BLWM_TAG, MARK_TAG, MKMK_TAG, KERN_TAG];
+const SOUTHEAST_ASIAN_GPOS_FEATURE_TAGS: &[Tag] = &[DIST_TAG, ABVM_TAG, BLWM_TAG, MARK_TAG, MKMK_TAG, KERN_TAG];
 
 /// A glyph produced by the Aimer layout subset, still measured in font units.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -191,10 +187,7 @@ pub(crate) fn recycle_shaped_glyphs(glyphs: Vec<AimerLayoutGlyph>) {
 /// the post-GSUB codepoint reconstruction linearithmic without cloning the
 /// whole source item list or scanning it once for every output glyph.
 #[inline]
-pub(super) fn source_codepoint_for_cluster(
-    source_codepoints: &[(usize, char)],
-    cluster: usize,
-) -> char {
+pub(super) fn source_codepoint_for_cluster(source_codepoints: &[(usize, char)], cluster: usize) -> char {
     let mut low = 0;
     let mut high = source_codepoints.len();
     while low < high {
@@ -272,7 +265,8 @@ impl PairTable {
 
     #[inline]
     fn slot_of((lookups, pair): &PairKey) -> usize {
-        let hash = (*lookups as u64 ^ u64::from(*pair).wrapping_mul(0x9E37_79B9_7F4A_7C15)).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
+        let hash = (*lookups as u64 ^ u64::from(*pair).wrapping_mul(0x9E37_79B9_7F4A_7C15))
+            .wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
         (hash >> 40) as usize & (Self::SLOTS - 1)
     }
 
@@ -444,13 +438,7 @@ impl LayoutTableState {
         let mut feature_specs_with_indices = Vec::with_capacity(feature_specs.len());
         let mut active_lookup_indices = Vec::new();
         for (script_tag, language_tag, wanted) in feature_specs {
-            let lookup_indices = feature_lookup_indices_with_language(
-                table,
-                tag,
-                script_tag,
-                language_tag,
-                &wanted,
-            )?;
+            let lookup_indices = feature_lookup_indices_with_language(table, tag, script_tag, language_tag, &wanted)?;
             if lookup_indices
                 .iter()
                 .any(|lookup_index| usize::from(*lookup_index) >= lookup_count)
@@ -468,10 +456,7 @@ impl LayoutTableState {
                 lookup_list_offset,
                 read_u16(
                     table,
-                    checked_add(
-                        checked_add(lookup_list_offset, 2)?,
-                        checked_mul(lookup_index, 2)?,
-                    )?,
+                    checked_add(checked_add(lookup_list_offset, 2)?, checked_mul(lookup_index, 2)?)?,
                     tag,
                 )?,
                 tag,
@@ -489,12 +474,10 @@ impl LayoutTableState {
             let mut subtable_offsets = Vec::with_capacity(subtable_count);
             for subtable_index in 0..subtable_count {
                 let offset = checked_add(6, checked_mul(subtable_index, 2)?)?;
-                let subtable_offset =
-                    relative_offset(lookup, 0, read_u16(lookup, offset, tag)?, tag)?;
+                let subtable_offset = relative_offset(lookup, 0, read_u16(lookup, offset, tag)?, tag)?;
                 subtable_offsets.push(checked_add(lookup_offset, subtable_offset)?);
             }
-            let active = active_lookup_indices.contains(&(lookup_index as u16))
-                && !subtable_offsets.is_empty();
+            let active = active_lookup_indices.contains(&(lookup_index as u16)) && !subtable_offsets.is_empty();
             // OpenType extension lookups carry the real lookup type in each
             // extension subtable. Decode it once so the run loop does not
             // probe the same extension through every GSUB operation kind.
@@ -573,9 +556,7 @@ impl LayoutTableState {
 
         let mut feature_lookup_map = HashMap::with_capacity(feature_lookups.len());
         for (index, feature) in feature_lookups.iter().enumerate() {
-            if let Some(key) =
-                FeatureQueryKey::new(feature.script_tag, feature.language_tag, &feature.wanted)
-            {
+            if let Some(key) = FeatureQueryKey::new(feature.script_tag, feature.language_tag, &feature.wanted) {
                 // Preserve the old linear `.find()` behavior if malformed or
                 // unusual data describes the same feature tuple twice.
                 feature_lookup_map.entry(key).or_insert(index);
@@ -592,8 +573,7 @@ impl LayoutTableState {
     }
 
     fn table<'a>(&self, face: &'a SfntFace<'_>) -> Result<&'a [u8], SfntError> {
-        face.table(self.tag.0)
-            .ok_or(SfntError::MissingTable(self.tag))
+        face.table(self.tag.0).ok_or(SfntError::MissingTable(self.tag))
     }
 
     fn feature_lookups(&self, script_tag: Tag, wanted: &[Tag]) -> &[LookupState] {
@@ -611,9 +591,7 @@ impl LayoutTableState {
                 .feature_lookups
                 .iter()
                 .find(|feature| {
-                    feature.script_tag == script_tag
-                        && feature.language_tag == language_tag
-                        && feature.wanted == wanted
+                    feature.script_tag == script_tag && feature.language_tag == language_tag && feature.wanted == wanted
                 })
                 .map_or(&[], |feature| &feature.lookups);
         };
@@ -635,9 +613,7 @@ impl LayoutTableState {
                 .feature_lookups
                 .iter()
                 .find(|feature| {
-                    feature.script_tag == script_tag
-                        && feature.language_tag.is_none()
-                        && feature.wanted == wanted
+                    feature.script_tag == script_tag && feature.language_tag.is_none() && feature.wanted == wanted
                 })
                 .map_or(&[], |feature| &feature.lookup_indices);
         };
@@ -682,10 +658,7 @@ impl LayoutState {
 /// uses the checked scalar layout path. Keeping script detection here makes
 /// the low-level rasterizer seam safe for direct callers while the paragraph
 /// layout pass still splits runs at its richer Unicode script boundaries.
-pub(crate) fn shape_run(
-    face: &SfntFace<'_>,
-    text: &str,
-) -> Result<Option<AimerShapedRun>, SfntError> {
+pub(crate) fn shape_run(face: &SfntFace<'_>, text: &str) -> Result<Option<AimerShapedRun>, SfntError> {
     shape_run_with_options(face, text, None, false)
 }
 
@@ -714,14 +687,7 @@ pub(crate) fn shape_run_with_layout_options(
     language: Option<TextLanguage>,
     vertical: bool,
 ) -> Result<Option<AimerShapedRun>, SfntError> {
-    shape_run_with_layout_options_at_weight(
-        face,
-        layout,
-        text,
-        language,
-        vertical,
-        NORMAL_GLYPH_WEIGHT,
-    )
+    shape_run_with_layout_options_at_weight(face, layout, text, language, vertical, NORMAL_GLYPH_WEIGHT)
 }
 
 pub(crate) fn shape_run_with_layout_options_at_weight(
@@ -799,28 +765,15 @@ fn shape_run_with_layout_options_at_coordinates_with_scratch(
         }
     }
 
-    if !vertical
-        && text
-            .chars()
-            .any(|codepoint| arabic_joining_type(codepoint).is_some())
-    {
+    if !vertical && text.chars().any(|codepoint| arabic_joining_type(codepoint).is_some()) {
         if let Some(shaped) = shape_arabic_run_with_layout(face, layout, text, scratch)? {
             return Ok(Some(shaped));
         }
     }
 
-    if can_shape_cjk_run_text(text)
-        && (language.is_some() || vertical || can_shape_cjk_variation_text(text))
-    {
-        if let Some(shaped) = shape_cjk_run_with_options(
-            face,
-            layout,
-            text,
-            language,
-            vertical,
-            coordinates,
-            scratch,
-        )? {
+    if can_shape_cjk_run_text(text) && (language.is_some() || vertical || can_shape_cjk_variation_text(text)) {
+        if let Some(shaped) = shape_cjk_run_with_options(face, layout, text, language, vertical, coordinates, scratch)?
+        {
             return Ok(Some(shaped));
         }
     }
@@ -841,11 +794,7 @@ pub(crate) fn can_shape_text(text: &str) -> bool {
 }
 
 #[inline]
-pub(crate) fn can_shape_text_with_options(
-    text: &str,
-    _language: Option<TextLanguage>,
-    _vertical: bool,
-) -> bool {
+pub(crate) fn can_shape_text_with_options(text: &str, _language: Option<TextLanguage>, _vertical: bool) -> bool {
     !text.is_empty()
 }
 
@@ -880,23 +829,17 @@ fn shape_simple_run(
 
     let metrics = face.metrics()?;
     scratch.glyphs.clear();
-    if !face.for_each_glyph_with_advance_and_variations(
-        text,
-        metrics,
-        |cluster, glyph_id, advance| {
-            scratch
-                .glyphs
-                .push(LayoutGlyph::from_glyph_id(glyph_id, cluster, advance));
-        },
-    )? {
+    if !face.for_each_glyph_with_advance_and_variations(text, metrics, |cluster, glyph_id, advance| {
+        scratch
+            .glyphs
+            .push(LayoutGlyph::from_glyph_id(glyph_id, cluster, advance));
+    })? {
         return Ok(None);
     }
 
     if vertical {
         for glyph in &mut scratch.glyphs {
-            if let Some(vertical_metrics) =
-                face.vertical_glyph_metrics_at_coordinates(glyph.glyph_id, coordinates)?
-            {
+            if let Some(vertical_metrics) = face.vertical_glyph_metrics_at_coordinates(glyph.glyph_id, coordinates)? {
                 glyph.x_advance = 0;
                 glyph.y_advance = -i32::from(vertical_metrics.advance_height);
                 glyph.y_offset = -vertical_metrics.vert_origin_y;
@@ -928,15 +871,11 @@ fn shape_cjk_run_with_options(
 
     let metrics = face.metrics()?;
     scratch.glyphs.clear();
-    if !face.for_each_glyph_with_advance_and_variations(
-        text,
-        metrics,
-        |cluster, glyph_id, advance| {
-            scratch
-                .glyphs
-                .push(LayoutGlyph::from_glyph_id(glyph_id, cluster, advance));
-        },
-    )? {
+    if !face.for_each_glyph_with_advance_and_variations(text, metrics, |cluster, glyph_id, advance| {
+        scratch
+            .glyphs
+            .push(LayoutGlyph::from_glyph_id(glyph_id, cluster, advance));
+    })? {
         return Ok(None);
     }
 
@@ -991,8 +930,7 @@ fn shape_cjk_run_with_options(
         // path; otherwise a successful `vert` substitution would still be
         // advanced with horizontal metrics and paint at the wrong origin.
         for glyph in &mut scratch.glyphs {
-            let Some(vertical_metrics) =
-                face.vertical_glyph_metrics_at_coordinates(glyph.glyph_id, coordinates)?
+            let Some(vertical_metrics) = face.vertical_glyph_metrics_at_coordinates(glyph.glyph_id, coordinates)?
             else {
                 return Ok(None);
             };
@@ -1195,8 +1133,7 @@ fn arabic_joining_form(
             && matches!(current, ArabicJoiningType::Dual | ArabicJoiningType::Right)
     });
     let joins_next = next.is_some_and(|next| {
-        matches!(current, ArabicJoiningType::Dual)
-            && matches!(next, ArabicJoiningType::Dual | ArabicJoiningType::Right)
+        matches!(current, ArabicJoiningType::Dual) && matches!(next, ArabicJoiningType::Dual | ArabicJoiningType::Right)
     });
 
     match (joins_previous, joins_next) {
@@ -1230,13 +1167,9 @@ fn is_latin_text(text: &str) -> bool {
 /// is of another script or a codepoint is not covered by the face). `Err` means a
 /// table required by the attempted subset is malformed and the caller should
 /// use its compatibility fallback.
-pub(crate) fn shape_latin_run(
-    face: &SfntFace<'_>,
-    text: &str,
-) -> Result<Option<AimerShapedRun>, SfntError> {
+pub(crate) fn shape_latin_run(face: &SfntFace<'_>, text: &str) -> Result<Option<AimerShapedRun>, SfntError> {
     let layout = LayoutState::parse(face)?;
-    LAYOUT_SCRATCH
-        .with(|scratch| shape_latin_run_with_layout(face, &layout, text, &mut scratch.borrow_mut()))
+    LAYOUT_SCRATCH.with(|scratch| shape_latin_run_with_layout(face, &layout, text, &mut scratch.borrow_mut()))
 }
 
 fn shape_latin_run_with_layout(
@@ -1291,14 +1224,9 @@ fn shape_latin_run_with_layout(
 /// Unsupported layout records intentionally return `Ok(None)` so the
 /// checked scalar layout retains ownership of runs that this subset cannot
 /// represent safely.
-pub(crate) fn shape_arabic_run(
-    face: &SfntFace<'_>,
-    text: &str,
-) -> Result<Option<AimerShapedRun>, SfntError> {
+pub(crate) fn shape_arabic_run(face: &SfntFace<'_>, text: &str) -> Result<Option<AimerShapedRun>, SfntError> {
     let layout = LayoutState::parse(face)?;
-    LAYOUT_SCRATCH.with(|scratch| {
-        shape_arabic_run_with_layout(face, &layout, text, &mut scratch.borrow_mut())
-    })
+    LAYOUT_SCRATCH.with(|scratch| shape_arabic_run_with_layout(face, &layout, text, &mut scratch.borrow_mut()))
 }
 
 fn shape_arabic_run_with_layout(
@@ -1323,10 +1251,7 @@ fn shape_arabic_run_with_layout(
             // Transparent marks do not break joining; the GPOS attachment
             // passes below either attach them or decline the whole run.
             scratch.transparent.push(true);
-        } else if !(codepoint.is_ascii_digit()
-            || codepoint.is_ascii_punctuation()
-            || codepoint.is_ascii_whitespace())
-        {
+        } else if !(codepoint.is_ascii_digit() || codepoint.is_ascii_punctuation() || codepoint.is_ascii_whitespace()) {
             return Ok(None);
         } else {
             scratch.transparent.push(false);
@@ -1348,21 +1273,17 @@ fn shape_arabic_run_with_layout(
     }
 
     scratch.forms.clear();
-    scratch.forms.extend(
-        scratch
-            .joining_types
-            .iter()
-            .enumerate()
-            .map(|(index, form)| {
-                form.map(|joining_type| {
-                    arabic_joining_form(
-                        joining_type,
-                        previous_joining_type(&scratch.joining_types, &scratch.transparent, index),
-                        next_joining_type(&scratch.joining_types, &scratch.transparent, index),
-                    )
-                })
-            }),
-    );
+    scratch
+        .forms
+        .extend(scratch.joining_types.iter().enumerate().map(|(index, form)| {
+            form.map(|joining_type| {
+                arabic_joining_form(
+                    joining_type,
+                    previous_joining_type(&scratch.joining_types, &scratch.transparent, index),
+                    next_joining_type(&scratch.joining_types, &scratch.transparent, index),
+                )
+            })
+        }));
 
     let joining_changed = apply_arabic_joining(
         face,
@@ -1390,13 +1311,7 @@ fn shape_arabic_run_with_layout(
     let ligature_changed = if scratch.transparent.iter().any(|is_mark| *is_mark) {
         false
     } else {
-        apply_arabic_ligatures(
-            face,
-            metrics,
-            &mut scratch.glyphs,
-            &layout.gdef,
-            layout.gsub.as_ref(),
-        )?
+        apply_arabic_ligatures(face, metrics, &mut scratch.glyphs, &layout.gdef, layout.gsub.as_ref())?
     };
     let cursive_changed = if ligature_changed {
         // The current ligature path does not yet retain a per-component
@@ -1422,12 +1337,7 @@ fn shape_arabic_run_with_layout(
     if scratch.transparent.iter().any(|is_mark| *is_mark) && !mark_changed {
         return Ok(None);
     }
-    if !joining_changed
-        && !contextual_changed
-        && !ligature_changed
-        && !cursive_changed
-        && !mark_changed
-    {
+    if !joining_changed && !contextual_changed && !ligature_changed && !cursive_changed && !mark_changed {
         return Ok(None);
     }
 
@@ -1578,11 +1488,7 @@ fn apply_gsub(
             continue;
         }
         for (subtable_index, subtable_offset) in lookup.subtable_offsets.iter().enumerate() {
-            if let Some(compiled) = lookup
-                .compiled_subtables
-                .get(subtable_index)
-                .and_then(Option::as_ref)
-            {
+            if let Some(compiled) = lookup.compiled_subtables.get(subtable_index).and_then(Option::as_ref) {
                 if compiled
                     .apply_ligature(advances, glyphs, gdef, lookup.lookup_flags)?
                     .is_some()
@@ -1632,17 +1538,11 @@ fn apply_single_feature_substitutions(
             continue;
         }
         for glyph in glyphs.iter_mut() {
-            if lookup.lookup_flags != 0
-                && layout.gdef.ignores(glyph.glyph_id, lookup.lookup_flags)?
-            {
+            if lookup.lookup_flags != 0 && layout.gdef.ignores(glyph.glyph_id, lookup.lookup_flags)? {
                 continue;
             }
             for (subtable_index, subtable_offset) in lookup.subtable_offsets.iter().enumerate() {
-                if let Some(compiled) = lookup
-                    .compiled_subtables
-                    .get(subtable_index)
-                    .and_then(Option::as_ref)
-                {
+                if let Some(compiled) = lookup.compiled_subtables.get(subtable_index).and_then(Option::as_ref) {
                     match compiled.apply_single_at(advances, glyph)? {
                         Some(true) => {
                             changed = true;
@@ -1707,11 +1607,7 @@ fn apply_arabic_joining(
             }
             let mut applied = false;
             for (subtable_index, subtable_offset) in lookup.subtable_offsets.iter().enumerate() {
-                if let Some(compiled) = lookup
-                    .compiled_subtables
-                    .get(subtable_index)
-                    .and_then(Option::as_ref)
-                {
+                if let Some(compiled) = lookup.compiled_subtables.get(subtable_index).and_then(Option::as_ref) {
                     match compiled.apply_single_at(advances, &mut glyphs[index])? {
                         Some(true) => {
                             changed = true;
@@ -1764,11 +1660,7 @@ fn apply_arabic_ligatures(
     for lookup in lookups {
         for (subtable_index, subtable_offset) in lookup.subtable_offsets.iter().enumerate() {
             let previous_len = glyphs.len();
-            if let Some(compiled) = lookup
-                .compiled_subtables
-                .get(subtable_index)
-                .and_then(Option::as_ref)
-            {
+            if let Some(compiled) = lookup.compiled_subtables.get(subtable_index).and_then(Option::as_ref) {
                 if compiled
                     .apply_ligature(advances, glyphs, gdef, lookup.lookup_flags)?
                     .is_some()
@@ -1821,8 +1713,7 @@ fn apply_arabic_cursive(
         if marks[current_index] || joining_types[current_index].is_none() {
             continue;
         }
-        let Some(previous_index) = previous_cursive_index(joining_types, marks, current_index)
-        else {
+        let Some(previous_index) = previous_cursive_index(joining_types, marks, current_index) else {
             continue;
         };
 
@@ -1834,16 +1725,10 @@ fn apply_arabic_cursive(
             }
             let mut applied = false;
             for (subtable_index, subtable_offset) in lookup.subtable_offsets.iter().enumerate() {
-                if let Some(compiled) = lookup
-                    .compiled_subtables
-                    .get(subtable_index)
-                    .and_then(Option::as_ref)
-                {
+                if let Some(compiled) = lookup.compiled_subtables.get(subtable_index).and_then(Option::as_ref) {
                     if compiled.is_cursive() {
-                        let Some((x_offset, y_offset)) = compiled.cursive_adjustment(
-                            glyphs[current_index].glyph_id,
-                            glyphs[previous_index].glyph_id,
-                        )?
+                        let Some((x_offset, y_offset)) = compiled
+                            .cursive_adjustment(glyphs[current_index].glyph_id, glyphs[previous_index].glyph_id)?
                         else {
                             continue;
                         };
@@ -1925,16 +1810,8 @@ fn apply_arabic_mark_positioning(
         } else {
             mark_lookups
         };
-        let base_x_offset = if mark_to_mark {
-            glyphs[base_index].x_offset
-        } else {
-            0
-        };
-        let base_y_offset = if mark_to_mark {
-            glyphs[base_index].y_offset
-        } else {
-            0
-        };
+        let base_x_offset = if mark_to_mark { glyphs[base_index].x_offset } else { 0 };
+        let base_y_offset = if mark_to_mark { glyphs[base_index].y_offset } else { 0 };
         let mut attached = false;
 
         for lookup in lookups {
@@ -1945,16 +1822,10 @@ fn apply_arabic_mark_positioning(
             }
             let mut lookup_applied = false;
             for (subtable_index, subtable_offset) in lookup.subtable_offsets.iter().enumerate() {
-                if let Some(compiled) = lookup
-                    .compiled_subtables
-                    .get(subtable_index)
-                    .and_then(Option::as_ref)
-                {
+                if let Some(compiled) = lookup.compiled_subtables.get(subtable_index).and_then(Option::as_ref) {
                     if compiled.is_mark_to_mark() == mark_to_mark {
-                        let Some((x_offset, y_offset)) = compiled.mark_adjustment(
-                            glyphs[mark_index].glyph_id,
-                            glyphs[base_index].glyph_id,
-                        )?
+                        let Some((x_offset, y_offset)) =
+                            compiled.mark_adjustment(glyphs[mark_index].glyph_id, glyphs[base_index].glyph_id)?
                         else {
                             continue;
                         };
@@ -2026,16 +1897,10 @@ pub(super) fn mark_to_mark_adjustment_for_lookup(
                 return Ok(None);
             }
             let extension_type = read_u16(subtable, 2, GPOS_TAG)?;
-            let extension_offset = usize::try_from(read_u32(subtable, 4, GPOS_TAG)?)
-                .map_err(|_| SfntError::ArithmeticOverflow)?;
+            let extension_offset =
+                usize::try_from(read_u32(subtable, 4, GPOS_TAG)?).map_err(|_| SfntError::ArithmeticOverflow)?;
             let extension = slice_from(subtable, extension_offset, GPOS_TAG)?;
-            mark_to_mark_adjustment_for_lookup(
-                extension,
-                extension_type,
-                mark1_glyph,
-                mark2_glyph,
-                extension_depth + 1,
-            )
+            mark_to_mark_adjustment_for_lookup(extension, extension_type, mark1_glyph, mark2_glyph, extension_depth + 1)
         }
         _ => Ok(None),
     }
@@ -2057,12 +1922,10 @@ fn mark_to_mark_adjustment(
     }
     let mark1_array_offset = usize::from(read_u16(subtable, 8, GPOS_TAG)?);
     let mark2_array_offset = usize::from(read_u16(subtable, 10, GPOS_TAG)?);
-    let Some(mark1_index) = coverage_index(subtable, mark1_coverage_offset, mark1_glyph, GPOS_TAG)?
-    else {
+    let Some(mark1_index) = coverage_index(subtable, mark1_coverage_offset, mark1_glyph, GPOS_TAG)? else {
         return Ok(None);
     };
-    let Some(mark2_index) = coverage_index(subtable, mark2_coverage_offset, mark2_glyph, GPOS_TAG)?
-    else {
+    let Some(mark2_index) = coverage_index(subtable, mark2_coverage_offset, mark2_glyph, GPOS_TAG)? else {
         return Ok(None);
     };
 
@@ -2076,19 +1939,13 @@ fn mark_to_mark_adjustment(
         checked_mul(mark1_count, 4)?,
         GPOS_TAG,
     )?;
-    let mark1_record = checked_add(
-        checked_add(mark1_array_offset, 2)?,
-        checked_mul(mark1_index, 4)?,
-    )?;
+    let mark1_record = checked_add(checked_add(mark1_array_offset, 2)?, checked_mul(mark1_index, 4)?)?;
     let mark_class = usize::from(read_u16(subtable, mark1_record, GPOS_TAG)?);
     if mark_class >= class_count {
         return Err(malformed(GPOS_TAG));
     }
-    let mark1_anchor_offset =
-        usize::from(read_u16(subtable, checked_add(mark1_record, 2)?, GPOS_TAG)?);
-    let Some((mark1_x, mark1_y)) =
-        anchor_position(subtable, mark1_array_offset, mark1_anchor_offset)?
-    else {
+    let mark1_anchor_offset = usize::from(read_u16(subtable, checked_add(mark1_record, 2)?, GPOS_TAG)?);
+    let Some((mark1_x, mark1_y)) = anchor_position(subtable, mark1_array_offset, mark1_anchor_offset)? else {
         return Ok(None);
     };
 
@@ -2107,9 +1964,7 @@ fn mark_to_mark_adjustment(
         checked_add(mark2_record, checked_mul(mark_class, 2)?)?,
         GPOS_TAG,
     )?);
-    let Some((mark2_x, mark2_y)) =
-        anchor_position(subtable, mark2_array_offset, mark2_anchor_offset)?
-    else {
+    let Some((mark2_x, mark2_y)) = anchor_position(subtable, mark2_array_offset, mark2_anchor_offset)? else {
         return Ok(None);
     };
 
@@ -2133,8 +1988,8 @@ fn cursive_adjustment_for_lookup(
                 return Ok(None);
             }
             let extension_type = read_u16(subtable, 2, GPOS_TAG)?;
-            let extension_offset = usize::try_from(read_u32(subtable, 4, GPOS_TAG)?)
-                .map_err(|_| SfntError::ArithmeticOverflow)?;
+            let extension_offset =
+                usize::try_from(read_u32(subtable, 4, GPOS_TAG)?).map_err(|_| SfntError::ArithmeticOverflow)?;
             let extension = slice_from(subtable, extension_offset, GPOS_TAG)?;
             cursive_adjustment_for_lookup(
                 extension,
@@ -2158,12 +2013,10 @@ fn cursive_adjustment(
     }
     let coverage_offset = usize::from(read_u16(subtable, 2, GPOS_TAG)?);
     let record_count = usize::from(read_u16(subtable, 4, GPOS_TAG)?);
-    let Some(current_index) = coverage_index(subtable, coverage_offset, current_glyph, GPOS_TAG)?
-    else {
+    let Some(current_index) = coverage_index(subtable, coverage_offset, current_glyph, GPOS_TAG)? else {
         return Ok(None);
     };
-    let Some(previous_index) = coverage_index(subtable, coverage_offset, previous_glyph, GPOS_TAG)?
-    else {
+    let Some(previous_index) = coverage_index(subtable, coverage_offset, previous_glyph, GPOS_TAG)? else {
         return Ok(None);
     };
     if current_index >= record_count || previous_index >= record_count {
@@ -2174,11 +2027,7 @@ fn cursive_adjustment(
     let current_record = checked_add(6, checked_mul(current_index, 4)?)?;
     let previous_record = checked_add(6, checked_mul(previous_index, 4)?)?;
     let current_entry_offset = usize::from(read_u16(subtable, current_record, GPOS_TAG)?);
-    let previous_exit_offset = usize::from(read_u16(
-        subtable,
-        checked_add(previous_record, 2)?,
-        GPOS_TAG,
-    )?);
+    let previous_exit_offset = usize::from(read_u16(subtable, checked_add(previous_record, 2)?, GPOS_TAG)?);
     let Some((current_x, current_y)) = anchor_position(subtable, 0, current_entry_offset)? else {
         return Ok(None);
     };
@@ -2206,26 +2055,16 @@ pub(super) fn mark_to_base_adjustment_for_lookup(
                 return Ok(None);
             }
             let extension_type = read_u16(subtable, 2, GPOS_TAG)?;
-            let extension_offset = usize::try_from(read_u32(subtable, 4, GPOS_TAG)?)
-                .map_err(|_| SfntError::ArithmeticOverflow)?;
+            let extension_offset =
+                usize::try_from(read_u32(subtable, 4, GPOS_TAG)?).map_err(|_| SfntError::ArithmeticOverflow)?;
             let extension = slice_from(subtable, extension_offset, GPOS_TAG)?;
-            mark_to_base_adjustment_for_lookup(
-                extension,
-                extension_type,
-                mark_glyph,
-                base_glyph,
-                extension_depth + 1,
-            )
+            mark_to_base_adjustment_for_lookup(extension, extension_type, mark_glyph, base_glyph, extension_depth + 1)
         }
         _ => Ok(None),
     }
 }
 
-fn mark_to_base_adjustment(
-    subtable: &[u8],
-    mark_glyph: u16,
-    base_glyph: u16,
-) -> Result<Option<(i32, i32)>, SfntError> {
+fn mark_to_base_adjustment(subtable: &[u8], mark_glyph: u16, base_glyph: u16) -> Result<Option<(i32, i32)>, SfntError> {
     if read_u16(subtable, 0, GPOS_TAG)? != 1 {
         return Ok(None);
     }
@@ -2237,12 +2076,10 @@ fn mark_to_base_adjustment(
     }
     let mark_array_offset = usize::from(read_u16(subtable, 8, GPOS_TAG)?);
     let base_array_offset = usize::from(read_u16(subtable, 10, GPOS_TAG)?);
-    let Some(mark_index) = coverage_index(subtable, mark_coverage_offset, mark_glyph, GPOS_TAG)?
-    else {
+    let Some(mark_index) = coverage_index(subtable, mark_coverage_offset, mark_glyph, GPOS_TAG)? else {
         return Ok(None);
     };
-    let Some(base_index) = coverage_index(subtable, base_coverage_offset, base_glyph, GPOS_TAG)?
-    else {
+    let Some(base_index) = coverage_index(subtable, base_coverage_offset, base_glyph, GPOS_TAG)? else {
         return Ok(None);
     };
 
@@ -2256,18 +2093,13 @@ fn mark_to_base_adjustment(
         checked_mul(mark_count, 4)?,
         GPOS_TAG,
     )?;
-    let mark_record = checked_add(
-        checked_add(mark_array_offset, 2)?,
-        checked_mul(mark_index, 4)?,
-    )?;
+    let mark_record = checked_add(checked_add(mark_array_offset, 2)?, checked_mul(mark_index, 4)?)?;
     let mark_class = usize::from(read_u16(subtable, mark_record, GPOS_TAG)?);
     if mark_class >= class_count {
         return Err(malformed(GPOS_TAG));
     }
-    let mark_anchor_offset =
-        usize::from(read_u16(subtable, checked_add(mark_record, 2)?, GPOS_TAG)?);
-    let Some((mark_x, mark_y)) = anchor_position(subtable, mark_array_offset, mark_anchor_offset)?
-    else {
+    let mark_anchor_offset = usize::from(read_u16(subtable, checked_add(mark_record, 2)?, GPOS_TAG)?);
+    let Some((mark_x, mark_y)) = anchor_position(subtable, mark_array_offset, mark_anchor_offset)? else {
         return Ok(None);
     };
 
@@ -2286,19 +2118,14 @@ fn mark_to_base_adjustment(
         checked_add(base_record, checked_mul(mark_class, 2)?)?,
         GPOS_TAG,
     )?);
-    let Some((base_x, base_y)) = anchor_position(subtable, base_array_offset, base_anchor_offset)?
-    else {
+    let Some((base_x, base_y)) = anchor_position(subtable, base_array_offset, base_anchor_offset)? else {
         return Ok(None);
     };
 
     Ok(Some((base_x - mark_x, base_y - mark_y)))
 }
 
-fn anchor_position(
-    table: &[u8],
-    base: usize,
-    relative_offset: usize,
-) -> Result<Option<(i32, i32)>, SfntError> {
+fn anchor_position(table: &[u8], base: usize, relative_offset: usize) -> Result<Option<(i32, i32)>, SfntError> {
     if relative_offset == 0 {
         return Ok(None);
     }
@@ -2339,8 +2166,8 @@ fn apply_gsub_single_at(
                 return Ok(false);
             }
             let extension_type = read_u16(subtable, 2, GSUB_TAG)?;
-            let extension_offset = usize::try_from(read_u32(subtable, 4, GSUB_TAG)?)
-                .map_err(|_| SfntError::ArithmeticOverflow)?;
+            let extension_offset =
+                usize::try_from(read_u32(subtable, 4, GSUB_TAG)?).map_err(|_| SfntError::ArithmeticOverflow)?;
             let extension = slice_from(subtable, extension_offset, GSUB_TAG)?;
             apply_gsub_single_at(
                 face,
@@ -2364,8 +2191,7 @@ fn apply_single_substitution(
 ) -> Result<bool, SfntError> {
     let format = read_u16(subtable, 0, GSUB_TAG)?;
     let coverage_offset = usize::from(read_u16(subtable, 2, GSUB_TAG)?);
-    let Some(coverage_index) = coverage_index(subtable, coverage_offset, glyph.glyph_id, GSUB_TAG)?
-    else {
+    let Some(coverage_index) = coverage_index(subtable, coverage_offset, glyph.glyph_id, GSUB_TAG)? else {
         return Ok(false);
     };
     let replacement = match format {
@@ -2408,8 +2234,7 @@ fn apply_alternate_substitution(
         return Ok(false);
     }
     let coverage_offset = usize::from(read_u16(subtable, 2, GSUB_TAG)?);
-    let Some(coverage_index) = coverage_index(subtable, coverage_offset, glyph.glyph_id, GSUB_TAG)?
-    else {
+    let Some(coverage_index) = coverage_index(subtable, coverage_offset, glyph.glyph_id, GSUB_TAG)? else {
         return Ok(false);
     };
     let alternate_set_count = usize::from(read_u16(subtable, 4, GSUB_TAG)?);
@@ -2481,15 +2306,7 @@ fn apply_gsub_lookup_at(
             }
             apply_alternate_substitution(face, metrics, &mut glyphs[target_index], subtable)
         }
-        4 => apply_ligature_substitution_at(
-            face,
-            metrics,
-            glyphs,
-            gdef,
-            lookup_flags,
-            subtable,
-            target_index,
-        ),
+        4 => apply_ligature_substitution_at(face, metrics, glyphs, gdef, lookup_flags, subtable, target_index),
         7 => {
             if extension_depth >= MAX_EXTENSION_DEPTH {
                 return Err(malformed(GSUB_TAG));
@@ -2498,8 +2315,8 @@ fn apply_gsub_lookup_at(
                 return Ok(false);
             }
             let extension_type = read_u16(subtable, 2, GSUB_TAG)?;
-            let extension_offset = usize::try_from(read_u32(subtable, 4, GSUB_TAG)?)
-                .map_err(|_| SfntError::ArithmeticOverflow)?;
+            let extension_offset =
+                usize::try_from(read_u32(subtable, 4, GSUB_TAG)?).map_err(|_| SfntError::ArithmeticOverflow)?;
             let extension = slice_from(subtable, extension_offset, GSUB_TAG)?;
             apply_gsub_lookup_at(
                 face,
@@ -2537,8 +2354,8 @@ fn apply_gsub_subtable(
                 return Ok(());
             }
             let extension_type = read_u16(subtable, 2, GSUB_TAG)?;
-            let extension_offset = usize::try_from(read_u32(subtable, 4, GSUB_TAG)?)
-                .map_err(|_| SfntError::ArithmeticOverflow)?;
+            let extension_offset =
+                usize::try_from(read_u32(subtable, 4, GSUB_TAG)?).map_err(|_| SfntError::ArithmeticOverflow)?;
             let extension = slice_from(subtable, extension_offset, GSUB_TAG)?;
             apply_gsub_subtable(
                 face,
@@ -2576,9 +2393,7 @@ fn apply_ligature_substitution(
             index += 1;
             continue;
         }
-        let Some(set_index) =
-            coverage_index(subtable, coverage_offset, glyphs[index].glyph_id, GSUB_TAG)?
-        else {
+        let Some(set_index) = coverage_index(subtable, coverage_offset, glyphs[index].glyph_id, GSUB_TAG)? else {
             index += 1;
             continue;
         };
@@ -2586,29 +2401,15 @@ fn apply_ligature_substitution(
             return Err(malformed(GSUB_TAG));
         }
 
-        let set_offset = relative_offset(
-            subtable,
-            0,
-            read_u16(subtable, 6 + set_index * 2, GSUB_TAG)?,
-            GSUB_TAG,
-        )?;
+        let set_offset = relative_offset(subtable, 0, read_u16(subtable, 6 + set_index * 2, GSUB_TAG)?, GSUB_TAG)?;
         let ligature_count = usize::from(read_u16(subtable, set_offset, GSUB_TAG)?);
-        ensure(
-            subtable,
-            set_offset + 2,
-            checked_mul(ligature_count, 2)?,
-            GSUB_TAG,
-        )?;
+        ensure(subtable, set_offset + 2, checked_mul(ligature_count, 2)?, GSUB_TAG)?;
 
         let mut best = None;
         for ligature_index in 0..ligature_count {
             let offset = set_offset + 2 + ligature_index * 2;
-            let ligature_offset = relative_offset(
-                subtable,
-                set_offset,
-                read_u16(subtable, offset, GSUB_TAG)?,
-                GSUB_TAG,
-            )?;
+            let ligature_offset =
+                relative_offset(subtable, set_offset, read_u16(subtable, offset, GSUB_TAG)?, GSUB_TAG)?;
             let ligature_glyph = read_u16(subtable, ligature_offset, GSUB_TAG)?;
             let component_count = usize::from(read_u16(subtable, ligature_offset + 2, GSUB_TAG)?);
             if component_count == 0 {
@@ -2629,11 +2430,7 @@ fn apply_ligature_substitution(
                 let candidate = index + component_index;
                 if gdef.ignores(glyphs[candidate].glyph_id, lookup_flags)?
                     || glyphs[candidate].glyph_id
-                        != read_u16(
-                            subtable,
-                            ligature_offset + 2 + component_index * 2,
-                            GSUB_TAG,
-                        )?
+                        != read_u16(subtable, ligature_offset + 2 + component_index * 2, GSUB_TAG)?
                 {
                     matches = false;
                     break;
@@ -2687,25 +2484,14 @@ fn apply_ligature_substitution_at(
     if gdef.ignores(glyphs[target_index].glyph_id, lookup_flags)? {
         return Ok(false);
     }
-    let Some(set_index) = coverage_index(
-        subtable,
-        coverage_offset,
-        glyphs[target_index].glyph_id,
-        GSUB_TAG,
-    )?
-    else {
+    let Some(set_index) = coverage_index(subtable, coverage_offset, glyphs[target_index].glyph_id, GSUB_TAG)? else {
         return Ok(false);
     };
     if set_index >= set_count {
         return Err(malformed(GSUB_TAG));
     }
 
-    let set_offset = relative_offset(
-        subtable,
-        0,
-        read_u16(subtable, 6 + set_index * 2, GSUB_TAG)?,
-        GSUB_TAG,
-    )?;
+    let set_offset = relative_offset(subtable, 0, read_u16(subtable, 6 + set_index * 2, GSUB_TAG)?, GSUB_TAG)?;
     let ligature_count = usize::from(read_u16(subtable, set_offset, GSUB_TAG)?);
     ensure(
         subtable,
@@ -2717,18 +2503,9 @@ fn apply_ligature_substitution_at(
     let mut best = None;
     for ligature_index in 0..ligature_count {
         let offset = checked_add(set_offset, 2 + ligature_index * 2)?;
-        let ligature_offset = relative_offset(
-            subtable,
-            set_offset,
-            read_u16(subtable, offset, GSUB_TAG)?,
-            GSUB_TAG,
-        )?;
+        let ligature_offset = relative_offset(subtable, set_offset, read_u16(subtable, offset, GSUB_TAG)?, GSUB_TAG)?;
         let ligature_glyph = read_u16(subtable, ligature_offset, GSUB_TAG)?;
-        let component_count = usize::from(read_u16(
-            subtable,
-            checked_add(ligature_offset, 2)?,
-            GSUB_TAG,
-        )?);
+        let component_count = usize::from(read_u16(subtable, checked_add(ligature_offset, 2)?, GSUB_TAG)?);
         if component_count == 0 {
             return Err(malformed(GSUB_TAG));
         }
@@ -2746,11 +2523,7 @@ fn apply_ligature_substitution_at(
             let candidate = target_index + component_index;
             if gdef.ignores(glyphs[candidate].glyph_id, lookup_flags)?
                 || glyphs[candidate].glyph_id
-                    != read_u16(
-                        subtable,
-                        ligature_offset + 2 + component_index * 2,
-                        GSUB_TAG,
-                    )?
+                    != read_u16(subtable, ligature_offset + 2 + component_index * 2, GSUB_TAG)?
             {
                 matches = false;
                 break;
@@ -2790,9 +2563,7 @@ fn apply_gpos(
         return Ok(false);
     };
     let lookups = layout.feature_lookups_with_language(script_tag, language_tag, wanted);
-    let has_pair_lookup = lookups
-        .iter()
-        .any(|lookup| matches!(lookup.lookup_type, 2 | 9));
+    let has_pair_lookup = lookups.iter().any(|lookup| matches!(lookup.lookup_type, 2 | 9));
     if !has_pair_lookup {
         return Ok(false);
     }
@@ -2821,10 +2592,7 @@ fn apply_gpos(
             } else {
                 let mut first = ValueAdjustment::default();
                 let mut second = ValueAdjustment::default();
-                for lookup in lookups
-                    .iter()
-                    .filter(|lookup| matches!(lookup.lookup_type, 2 | 9))
-                {
+                for lookup in lookups.iter().filter(|lookup| matches!(lookup.lookup_type, 2 | 9)) {
                     if let Some((lookup_first, lookup_second)) =
                         pair_adjustment_for_lookup_state(table, lookup, first_glyph, second_glyph)?
                     {
@@ -2839,12 +2607,7 @@ fn apply_gpos(
             if let Some((first, second)) = adjustment {
                 changed = true;
                 let (before_second, second_glyph) = glyphs.split_at_mut(second_index);
-                apply_pair_adjustment(
-                    &mut before_second[first_index],
-                    &mut second_glyph[0],
-                    first,
-                    second,
-                );
+                apply_pair_adjustment(&mut before_second[first_index], &mut second_glyph[0], first, second);
             }
         }
         return Ok(changed);
@@ -2852,10 +2615,7 @@ fn apply_gpos(
 
     let mut changed = false;
     let mut pair_cache = layout.pair_adjustments.lock();
-    for lookup in lookups
-        .iter()
-        .filter(|lookup| matches!(lookup.lookup_type, 2 | 9))
-    {
+    for lookup in lookups.iter().filter(|lookup| matches!(lookup.lookup_type, 2 | 9)) {
         let skips_glyphs = lookup.lookup_flags & 0x000e != 0;
         // What this lookup does to a pair is found once and kept; the subtables of a lookup are
         // alternatives, so the first that has an adjustment for the pair is the lookup's answer.
@@ -2867,9 +2627,7 @@ fn apply_gpos(
             let Some(second_index) = (if skips_glyphs {
                 next_unignored(glyphs, first_index + 1, lookup.lookup_flags, gdef)?
             } else {
-                first_index
-                    .checked_add(1)
-                    .filter(|index| *index < glyphs.len())
+                first_index.checked_add(1).filter(|index| *index < glyphs.len())
             }) else {
                 continue;
             };
@@ -2879,20 +2637,14 @@ fn apply_gpos(
             let adjustment = if let Some(adjustment) = pair_cache.get(&cache_key) {
                 adjustment
             } else {
-                let adjustment =
-                    pair_adjustment_for_lookup_state(table, lookup, first_glyph, second_glyph)?;
+                let adjustment = pair_adjustment_for_lookup_state(table, lookup, first_glyph, second_glyph)?;
                 pair_cache.insert(cache_key, adjustment);
                 adjustment
             };
             if let Some((first, second)) = adjustment {
                 changed |= !first.is_zero() || !second.is_zero();
                 let (before_second, second_glyph) = glyphs.split_at_mut(second_index);
-                apply_pair_adjustment(
-                    &mut before_second[first_index],
-                    &mut second_glyph[0],
-                    first,
-                    second,
-                );
+                apply_pair_adjustment(&mut before_second[first_index], &mut second_glyph[0], first, second);
             }
         }
     }
@@ -2907,11 +2659,7 @@ fn pair_adjustment_for_lookup_state(
     second_glyph: u16,
 ) -> Result<Option<(ValueAdjustment, ValueAdjustment)>, SfntError> {
     for (subtable_index, subtable_offset) in lookup.subtable_offsets.iter().enumerate() {
-        if let Some(compiled) = lookup
-            .compiled_subtables
-            .get(subtable_index)
-            .and_then(Option::as_ref)
-        {
+        if let Some(compiled) = lookup.compiled_subtables.get(subtable_index).and_then(Option::as_ref) {
             if compiled.is_pair() {
                 if let Some(adjustment) = compiled.pair_adjustment(first_glyph, second_glyph)? {
                     return Ok(Some(adjustment));
@@ -2962,8 +2710,8 @@ fn pair_adjustment_for_lookup(
                 return Ok(None);
             }
             let extension_type = read_u16(subtable, 2, GPOS_TAG)?;
-            let extension_offset = usize::try_from(read_u32(subtable, 4, GPOS_TAG)?)
-                .map_err(|_| SfntError::ArithmeticOverflow)?;
+            let extension_offset =
+                usize::try_from(read_u32(subtable, 4, GPOS_TAG)?).map_err(|_| SfntError::ArithmeticOverflow)?;
             let extension = slice_from(subtable, extension_offset, GPOS_TAG)?;
             pair_adjustment_for_lookup(
                 extension,
@@ -3042,20 +2790,14 @@ fn pair_adjustment(
 
     match format {
         1 => {
-            let Some(set_index) = coverage_index(subtable, coverage_offset, first_glyph, GPOS_TAG)?
-            else {
+            let Some(set_index) = coverage_index(subtable, coverage_offset, first_glyph, GPOS_TAG)? else {
                 return Ok(None);
             };
             let pair_set_count = usize::from(read_u16(subtable, 8, GPOS_TAG)?);
             if set_index >= pair_set_count {
                 return Err(malformed(GPOS_TAG));
             }
-            let set_offset = relative_offset(
-                subtable,
-                0,
-                read_u16(subtable, 10 + set_index * 2, GPOS_TAG)?,
-                GPOS_TAG,
-            )?;
+            let set_offset = relative_offset(subtable, 0, read_u16(subtable, 10 + set_index * 2, GPOS_TAG)?, GPOS_TAG)?;
             let pair_count = usize::from(read_u16(subtable, set_offset, GPOS_TAG)?);
             let record_size = checked_add(2, checked_add(value_size_1, value_size_2)?)?;
             ensure(
@@ -3069,14 +2811,8 @@ fn pair_adjustment(
                 if read_u16(subtable, record, GPOS_TAG)? != second_glyph {
                     continue;
                 }
-                let (first, first_size) =
-                    read_value_adjustment(subtable, record + 2, value_format_1, GPOS_TAG)?;
-                let (second, _) = read_value_adjustment(
-                    subtable,
-                    record + 2 + first_size,
-                    value_format_2,
-                    GPOS_TAG,
-                )?;
+                let (first, first_size) = read_value_adjustment(subtable, record + 2, value_format_1, GPOS_TAG)?;
+                let (second, _) = read_value_adjustment(subtable, record + 2 + first_size, value_format_2, GPOS_TAG)?;
                 if first.is_zero() && second.is_zero() {
                     // A covered class-0 pair can be a zero-valued default;
                     // it must not mask a later alternative subtable.
@@ -3094,14 +2830,10 @@ fn pair_adjustment(
             let class_definition_2_offset = usize::from(read_u16(subtable, 10, GPOS_TAG)?);
             let class_1_count = usize::from(read_u16(subtable, 12, GPOS_TAG)?);
             let class_2_count = usize::from(read_u16(subtable, 14, GPOS_TAG)?);
-            let Some(class_definition_1) =
-                ClassDef::new(subtable, class_definition_1_offset, GPOS_TAG)?
-            else {
+            let Some(class_definition_1) = ClassDef::new(subtable, class_definition_1_offset, GPOS_TAG)? else {
                 return Err(malformed(GPOS_TAG));
             };
-            let Some(class_definition_2) =
-                ClassDef::new(subtable, class_definition_2_offset, GPOS_TAG)?
-            else {
+            let Some(class_definition_2) = ClassDef::new(subtable, class_definition_2_offset, GPOS_TAG)? else {
                 return Err(malformed(GPOS_TAG));
             };
             let class_1 = usize::from(class_definition_1.class(first_glyph)?);
@@ -3113,10 +2845,8 @@ fn pair_adjustment(
             let class_index = checked_add(checked_mul(class_1, class_2_count)?, class_2)?;
             let record = checked_add(16, checked_mul(class_index, record_size)?)?;
             ensure(subtable, record, record_size, GPOS_TAG)?;
-            let (first, first_size) =
-                read_value_adjustment(subtable, record, value_format_1, GPOS_TAG)?;
-            let (second, _) =
-                read_value_adjustment(subtable, record + first_size, value_format_2, GPOS_TAG)?;
+            let (first, first_size) = read_value_adjustment(subtable, record, value_format_1, GPOS_TAG)?;
+            let (second, _) = read_value_adjustment(subtable, record + first_size, value_format_2, GPOS_TAG)?;
             if first.is_zero() && second.is_zero() {
                 // A covered class-0 pair can be a zero-valued default;
                 // it must not mask a later alternative subtable.
@@ -3185,13 +2915,7 @@ fn feature_lookup_indices_with_language(
     ensure(table, 0, 10, table_tag)?;
     let script_list_offset = usize::from(read_u16(table, 4, table_tag)?);
     let feature_list_offset = usize::from(read_u16(table, 6, table_tag)?);
-    let selected_features = selected_feature_indices(
-        table,
-        script_list_offset,
-        script_tag,
-        language_tag,
-        table_tag,
-    )?;
+    let selected_features = selected_feature_indices(table, script_list_offset, script_tag, language_tag, table_tag)?;
     let feature_count = usize::from(read_u16(table, feature_list_offset, table_tag)?);
     ensure(
         table,
@@ -3219,18 +2943,9 @@ fn feature_lookup_indices_with_language(
             table_tag,
         )?;
         let lookup_count = usize::from(read_u16(table, feature_offset + 2, table_tag)?);
-        ensure(
-            table,
-            feature_offset + 4,
-            checked_mul(lookup_count, 2)?,
-            table_tag,
-        )?;
+        ensure(table, feature_offset + 4, checked_mul(lookup_count, 2)?, table_tag)?;
         for lookup_index in 0..lookup_count {
-            lookup_indices.push(read_u16(
-                table,
-                feature_offset + 4 + lookup_index * 2,
-                table_tag,
-            )?);
+            lookup_indices.push(read_u16(table, feature_offset + 4 + lookup_index * 2, table_tag)?);
         }
     }
     lookup_indices.sort_unstable();
@@ -3249,24 +2964,14 @@ fn selected_feature_indices(
         return Ok(None);
     }
     let script_count = usize::from(read_u16(table, script_list_offset, tag)?);
-    ensure(
-        table,
-        script_list_offset + 2,
-        checked_mul(script_count, 6)?,
-        tag,
-    )?;
+    ensure(table, script_list_offset + 2, checked_mul(script_count, 6)?, tag)?;
 
     let mut requested = None;
     let mut default_script = None;
     for index in 0..script_count {
         let record = script_list_offset + 2 + index * 6;
         let script_tag = read_tag(table, record, tag)?;
-        let script_offset = relative_offset(
-            table,
-            script_list_offset,
-            read_u16(table, record + 4, tag)?,
-            tag,
-        )?;
+        let script_offset = relative_offset(table, script_list_offset, read_u16(table, record + 4, tag)?, tag)?;
         if script_tag == requested_script {
             requested = Some(script_offset);
         } else if script_tag == DFLT_TAG {
@@ -3279,12 +2984,7 @@ fn selected_feature_indices(
 
     let default_language_offset = usize::from(read_u16(table, script_offset, tag)?);
     let language_count = usize::from(read_u16(table, script_offset + 2, tag)?);
-    ensure(
-        table,
-        script_offset + 4,
-        checked_mul(language_count, 6)?,
-        tag,
-    )?;
+    ensure(table, script_offset + 4, checked_mul(language_count, 6)?, tag)?;
     let mut first = None;
     let mut default = None;
     let mut requested = None;
@@ -3317,34 +3017,20 @@ fn selected_feature_indices(
 
     let required_feature = read_u16(table, language_offset + 2, tag)?;
     let feature_count = usize::from(read_u16(table, language_offset + 4, tag)?);
-    ensure(
-        table,
-        language_offset + 6,
-        checked_mul(feature_count, 2)?,
-        tag,
-    )?;
+    ensure(table, language_offset + 6, checked_mul(feature_count, 2)?, tag)?;
     let mut features = Vec::with_capacity(feature_count + 1);
     if required_feature != u16::MAX {
         features.push(usize::from(required_feature));
     }
     for index in 0..feature_count {
-        features.push(usize::from(read_u16(
-            table,
-            language_offset + 6 + index * 2,
-            tag,
-        )?));
+        features.push(usize::from(read_u16(table, language_offset + 6 + index * 2, tag)?));
     }
     features.sort_unstable();
     features.dedup();
     Ok(Some(features))
 }
 
-fn coverage_index(
-    table: &[u8],
-    offset: usize,
-    glyph_id: u16,
-    tag: Tag,
-) -> Result<Option<usize>, SfntError> {
+fn coverage_index(table: &[u8], offset: usize, glyph_id: u16, tag: Tag) -> Result<Option<usize>, SfntError> {
     let coverage = slice_from(table, offset, tag)?;
     match read_u16(coverage, 0, tag)? {
         1 => {

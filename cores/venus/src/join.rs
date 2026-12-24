@@ -581,10 +581,8 @@ mod tests {
 
     #[test]
     fn try_join_collects_every_success() {
-        let (result, _) = run(async {
-            try_join!(async { Ok::<_, String>(1) }, async { Ok("two") }, after(1, Ok(3.0)))
-                .await
-        });
+        let (result, _) =
+            run(async { try_join!(async { Ok::<_, String>(1) }, async { Ok("two") }, after(1, Ok(3.0))).await });
 
         assert_eq!(result, Ok((1, "two", 3.0)));
     }
@@ -630,9 +628,7 @@ mod tests {
 
     #[test]
     fn join_all_keeps_input_order_whatever_finishes_first() {
-        let (values, polls) = run(async {
-            join_all((0..5_u32).map(|n| after(4 - n, n))).await
-        });
+        let (values, polls) = run(async { join_all((0..5_u32).map(|n| after(4 - n, n))).await });
 
         assert_eq!(values, [0, 1, 2, 3, 4]);
         assert_eq!(polls, 5, "concurrent: the slowest sets the pace");
@@ -658,9 +654,7 @@ mod tests {
 
     #[test]
     fn try_join_all_returns_values_in_order() {
-        let (result, _) = run(async {
-            try_join_all((0..4_u32).map(|n| after(3 - n, Ok::<_, ()>(n)))).await
-        });
+        let (result, _) = run(async { try_join_all((0..4_u32).map(|n| after(3 - n, Ok::<_, ()>(n)))).await });
 
         assert_eq!(result, Ok(vec![0, 1, 2, 3]));
     }
@@ -680,8 +674,7 @@ mod tests {
         });
 
         let (result, polls) = run(async move {
-            let futures: Vec<std::pin::Pin<Box<dyn Future<Output = Result<u8, &str>>>>> =
-                vec![slow, failing];
+            let futures: Vec<std::pin::Pin<Box<dyn Future<Output = Result<u8, &str>>>>> = vec![slow, failing];
             try_join_all(futures).await
         });
 
@@ -692,9 +685,7 @@ mod tests {
 
     #[test]
     fn try_join_all_of_nothing_succeeds() {
-        let (result, _) = run(async {
-            try_join_all(Vec::<std::future::Ready<Result<u8, ()>>>::new()).await
-        });
+        let (result, _) = run(async { try_join_all(Vec::<std::future::Ready<Result<u8, ()>>>::new()).await });
 
         assert_eq!(result, Ok(Vec::new()));
     }

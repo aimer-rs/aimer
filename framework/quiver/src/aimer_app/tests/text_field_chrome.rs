@@ -76,15 +76,9 @@ fn recording(seen: &Seen) -> impl Fn(TextFieldVisualState) -> AnyWidget + 'stati
 
 #[test]
 fn a_builder_sees_focus_and_emptiness_and_keeps_the_editor_mounted() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let seen = Seen::default();
-    let mut app = headless(
-        TextField::new()
-            .cursor_color(Colors::Magenta)
-            .builder(recording(&seen)),
-    );
+    let mut app = headless(TextField::new().cursor_color(Colors::Magenta).builder(recording(&seen)));
     assert_eq!(seen.borrow().last(), Some(&(false, false, true)));
 
     click(&mut app, 100.0, 12.0);
@@ -107,9 +101,7 @@ fn a_builder_sees_focus_and_emptiness_and_keeps_the_editor_mounted() {
 
 #[test]
 fn a_builder_follows_the_text_changed_through_the_controller() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let seen = Seen::default();
     let controller = TextEditingController::with_text("kept");
     let mut app = headless(
@@ -126,9 +118,7 @@ fn a_builder_follows_the_text_changed_through_the_controller() {
 
 #[test]
 fn a_builder_overrides_every_decoration() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let seen = Seen::default();
     let app = headless(
         TextField::new()
@@ -142,9 +132,7 @@ fn a_builder_overrides_every_decoration() {
 
 #[test]
 fn a_custom_decoration_follows_the_field_state() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = headless(
         TextField::new()
             .decoration(Swatch(NORMAL))
@@ -154,7 +142,10 @@ fn a_custom_decoration_follows_the_field_state() {
     assert!(!paints(&app, FOCUSED));
     let frame = bounds_of(&app, NORMAL).unwrap();
     assert_eq!(frame.width, 400.0, "the frame fills the width the field would");
-    assert!(frame.height > 10.0 && frame.height < 60.0, "and wraps one line: {frame:?}");
+    assert!(
+        frame.height > 10.0 && frame.height < 60.0,
+        "and wraps one line: {frame:?}"
+    );
 
     click(&mut app, 100.0, 12.0);
     app.pump_frames(3);
@@ -164,20 +155,16 @@ fn a_custom_decoration_follows_the_field_state() {
 
 #[test]
 fn a_box_decoration_is_still_painted_by_the_field() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
-    let app = headless(TextField::new().decoration(
-        BoxDecoration::new().background_color(Color::Rgb(NORMAL.0, NORMAL.1, NORMAL.2)),
-    ));
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let app = headless(
+        TextField::new().decoration(BoxDecoration::new().background_color(Color::Rgb(NORMAL.0, NORMAL.1, NORMAL.2))),
+    );
     assert!(paints(&app, NORMAL));
 }
 
 #[test]
 fn a_text_area_takes_a_builder() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let seen = Seen::default();
     let mut app = headless(TextArea::new().builder(recording(&seen)));
     click(&mut app, 100.0, 12.0);
@@ -195,9 +182,7 @@ fn move_pointer(app: &mut HeadlessAimerApp<impl Widget + 'static>, x: f64, y: f6
 
 #[test]
 fn a_builder_sees_the_pointer_arrive_and_leave() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let seen = Seen::default();
     let mut app = headless(TextField::new().builder(recording(&seen)));
     assert!(!seen.borrow().last().unwrap().0);
@@ -232,7 +217,6 @@ impl State<Rebuilding> for RebuildingState {
         }
     }
 
-
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         this.handle.set(Some(this.updater()));
         TextField::new().builder(recording(&this.seen))
@@ -249,9 +233,7 @@ impl Widget for Rebuilding {
 
 #[test]
 fn a_builder_keeps_hearing_about_the_field_after_its_parent_rebuilds() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let seen = Seen::default();
     let handle = Rc::new(Cell::new(None));
     let mut app = headless(Rebuilding {

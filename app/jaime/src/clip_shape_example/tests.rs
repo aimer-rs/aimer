@@ -3,14 +3,20 @@ use std::rc::Rc;
 
 use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer::quiver::{AimerApp, HeadlessOptions};
-use aimer::{AnyElement, BuildContext, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
+use aimer::{
+    AnyElement, BuildContext, Drawable, Element, EventElement, LayoutElement, Rebuildable,
+    VisitorElement,
+};
 use aimer_cupid::draw_cmd::{DrawCommand, FADE_MASK_PIPELINE_NAME};
 use aimer_widget::testing::RecordedPaint;
 
 use super::*;
 
 /// Wraps the page and records what every retained element paints.
-struct Captured(Rc<RefCell<Vec<RecordedPaint>>>, Rc<RefCell<Vec<(f32, f32)>>>);
+struct Captured(
+    Rc<RefCell<Vec<RecordedPaint>>>,
+    Rc<RefCell<Vec<(f32, f32)>>>,
+);
 
 impl Widget for Captured {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
@@ -55,15 +61,18 @@ impl Element for CapturedElement {
 impl EventElement for CapturedElement {}
 impl Rebuildable for CapturedElement {
     fn rebuild_if_dirty(&self, ctx: &BuildContext) {
-        self.child.rebuild_if_dirty(ctx);
+        self.child
+            .rebuild_if_dirty(ctx);
     }
 }
 impl LayoutElement for CapturedElement {
     fn computed_size(&self, ctx: &BuildContext) -> aimer::ResolvedSize {
-        self.child.computed_size(ctx)
+        self.child
+            .computed_size(ctx)
     }
     fn content_size(&self, ctx: &BuildContext) -> aimer::ResolvedSize {
-        self.child.content_size(ctx)
+        self.child
+            .content_size(ctx)
     }
 }
 impl Drawable for CapturedElement {
@@ -74,12 +83,17 @@ impl Drawable for CapturedElement {
         aimer::canvas::Canvas::of(ctx).finish();
     }
     fn update(&self, ctx: &BuildContext) {
-        self.child.update(ctx);
+        self.child
+            .update(ctx);
         self.paints
-            .replace(aimer_widget::testing::record_retained_paint(self.child.as_ref(), ctx));
+            .replace(aimer_widget::testing::record_retained_paint(
+                self.child.as_ref(),
+                ctx,
+            ));
         let mut tiles = Vec::new();
         collect_tiles(self.child.as_ref(), ctx, &mut tiles);
-        self.tiles.replace(tiles);
+        self.tiles
+            .replace(tiles);
     }
 }
 
@@ -89,7 +103,10 @@ fn every_preset_has_exactly_one_tile_with_its_own_name() {
     assert_eq!(labels.len(), ShapePreset::COUNT);
     for preset in ShapePreset::ALL {
         assert_eq!(
-            labels.iter().filter(|label| **label == preset.name()).count(),
+            labels
+                .iter()
+                .filter(|label| **label == preset.name())
+                .count(),
             1,
             "{preset:?}"
         );
@@ -119,10 +136,22 @@ fn the_page_clips_a_tile_for_every_preset_plus_the_fit_and_path_samples() {
             .iter()
             .filter(|paint| paint.element == "ClipShape")
             .collect();
-        assert_eq!(clips.len(), ShapePreset::COUNT + EXTRA_CLIPS, "scale {scale}");
-        let (rounded, masked): (Vec<_>, Vec<_>) =
-            clips.into_iter().partition(|clip| clip.commands.is_empty());
-        assert_eq!(rounded.len(), 2, "the circle and the square tile, scale {scale}");
+        assert_eq!(
+            clips.len(),
+            ShapePreset::COUNT + EXTRA_CLIPS,
+            "scale {scale}"
+        );
+        let (rounded, masked): (Vec<_>, Vec<_>) = clips
+            .into_iter()
+            .partition(|clip| {
+                clip.commands
+                    .is_empty()
+            });
+        assert_eq!(
+            rounded.len(),
+            2,
+            "the circle and the square tile, scale {scale}"
+        );
         assert_eq!(
             masked.len(),
             ShapePreset::COUNT + EXTRA_CLIPS - 2,
@@ -141,7 +170,11 @@ fn the_page_clips_a_tile_for_every_preset_plus_the_fit_and_path_samples() {
         // which in a wrapping row makes every line as tall as the page. Each
         // tile must hug its shape and caption instead.
         let tiles = tiles.borrow();
-        assert_eq!(tiles.len(), ShapePreset::COUNT + 1, "tiles and the path sample, scale {scale}");
+        assert_eq!(
+            tiles.len(),
+            ShapePreset::COUNT + 1,
+            "tiles and the path sample, scale {scale}"
+        );
         for &(_, height) in tiles.iter() {
             assert!(
                 height > TILE_SIZE as f32 && height < 2.0 * TILE_SIZE as f32,
@@ -149,10 +182,28 @@ fn the_page_clips_a_tile_for_every_preset_plus_the_fit_and_path_samples() {
             );
         }
 
-        let census = app.paint_source_census().unwrap();
-        assert!(census.declined_paint.is_empty());
-        assert!(census.drawn_unmapped.is_empty());
-        assert!(census.invalid_bounds.is_empty());
-        assert!(census.sync_error.is_none());
+        let census = app
+            .paint_source_census()
+            .unwrap();
+        assert!(
+            census
+                .declined_paint
+                .is_empty()
+        );
+        assert!(
+            census
+                .drawn_unmapped
+                .is_empty()
+        );
+        assert!(
+            census
+                .invalid_bounds
+                .is_empty()
+        );
+        assert!(
+            census
+                .sync_error
+                .is_none()
+        );
     }
 }

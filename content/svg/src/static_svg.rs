@@ -28,7 +28,12 @@ impl StaticSvg {
     /// implicit conversion in [`crate::Svg::new`] panic if parsing fails.
     #[inline]
     pub const fn new(name: &'static str, source: &'static str) -> Self {
-        Self { name, source, factory: None, document: OnceLock::new() }
+        Self {
+            name,
+            source,
+            factory: None,
+            document: OnceLock::new(),
+        }
     }
 
     /// Creates a descriptor backed by a build-time validated scene factory.
@@ -41,7 +46,12 @@ impl StaticSvg {
         source: &'static str,
         factory: fn(&'static str) -> SvgDocument,
     ) -> Self {
-        Self { name, source, factory: Some(factory), document: OnceLock::new() }
+        Self {
+            name,
+            source,
+            factory: Some(factory),
+            document: OnceLock::new(),
+        }
     }
 
     /// Returns the original embedded SVG without initializing its document.
@@ -58,11 +68,13 @@ impl StaticSvg {
     /// or if a supplied precompiled factory panics.
     #[inline]
     pub fn document(&self) -> SvgDocument {
-        self.document.get_or_init(|| match self.factory {
-            Some(factory) => factory(self.source),
-            None => SvgDocument::from_svg(self.source)
-                .unwrap_or_else(|error| panic!("invalid embedded SVG {}: {error}", self.name)),
-        }).clone()
+        self.document
+            .get_or_init(|| match self.factory {
+                Some(factory) => factory(self.source),
+                None => SvgDocument::from_svg(self.source)
+                    .unwrap_or_else(|error| panic!("invalid embedded SVG {}: {error}", self.name)),
+            })
+            .clone()
     }
 }
 

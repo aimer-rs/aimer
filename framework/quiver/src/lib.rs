@@ -2,24 +2,24 @@ extern crate aimer_widget;
 
 #[cfg(target_os = "android")]
 mod android_storage;
-#[cfg(not(target_arch = "wasm32"))]
-mod debug_input;
 #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
 mod attach_cursor;
 #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
 mod attach_overlay;
+#[cfg(not(target_arch = "wasm32"))]
+mod debug_input;
 #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
 mod inspect_overlay;
-#[cfg(target_os = "android")]
-pub use android_storage::register_android_app;
 #[cfg(all(unix, not(any(target_os = "android", target_os = "ios"))))]
 pub(crate) use aimer_platform::shutdown_signals;
 pub(crate) use aimer_platform::{ffi_utils, file_inbox, link_inbox};
+#[cfg(target_os = "android")]
+pub use android_storage::register_android_app;
 mod first_frame;
 mod frame_wake;
-mod window_locals;
 #[cfg(any(target_os = "ios", test))]
 mod ios_input;
+mod window_locals;
 pub use aimer_render::RenderMode;
 #[cfg(test)]
 mod render_mode_tests;
@@ -37,31 +37,30 @@ mod ios_screen {
 
 mod adapter_detail;
 pub use aimer_frame_stats as frame_stats;
+#[cfg(target_arch = "wasm32")]
+pub(crate) use aimer_platform::browser_poll_context;
 /// The native application menu, and the shortcuts macOS routes through it.
 pub use aimer_platform::menu;
 /// Entering the application's async runtime while Venus polls a task. Native
 /// only: the browser has one task queue and no runtime to be inside of.
 #[cfg(not(target_arch = "wasm32"))]
 pub use aimer_platform::poll_context;
-#[cfg(target_arch = "wasm32")]
-pub(crate) use aimer_platform::browser_poll_context;
+pub(crate) use aimer_platform::{system_appearance, system_safe_area};
 /// Off-thread rasterization. Native only: the browser has no thread the WebGPU
 /// objects could move to, so the web backend presents inline.
 #[cfg(not(target_arch = "wasm32"))]
 pub use aimer_render::raster;
 pub use aimer_render::render_ctx;
-pub(crate) use aimer_platform::{system_appearance, system_safe_area};
-pub use aimer_window::window_attr;
-pub use aimer_window::{
-    Attention, CloseRequestSubscription, ExitPolicy, NewWindow, Window, WindowAttr, WindowBackdrop,
-    WindowId, WindowMaterial, close_request,
-};
 /// Opening, controlling and closing windows.
 pub use aimer_window as windows;
+pub use aimer_window::window_attr;
+pub use aimer_window::{
+    Attention, CloseRequestSubscription, ExitPolicy, NewWindow, Window, WindowAttr, WindowBackdrop, WindowId,
+    WindowMaterial, close_request,
+};
 #[cfg(not(any(target_os = "ios", target_os = "android", target_arch = "wasm32")))]
 mod desktop_host;
 #[cfg(not(any(target_os = "ios", target_os = "android", target_arch = "wasm32")))]
 mod window_memory;
 pub use handler::RefreshRate;
 pub use winit;
-

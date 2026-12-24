@@ -1,15 +1,14 @@
-use aimer::text::Text;
 use aimer::console::debug;
 use aimer::input::button::Button;
 use aimer::macros::StatelessWidget;
 use aimer::router::NavigatorController;
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 use crate::routing::AppRouting;
 
-#[derive(Clone)]
-#[derive(StatelessWidget)]
+#[derive(Clone, StatelessWidget)]
 pub struct HomeWidget {}
 
 impl StatelessWidget for HomeWidget {

@@ -212,12 +212,7 @@ impl ImageCore {
     /// more detailed decode when the box has outgrown the pinned one.
     /// `box_size` is the box the image is painted in, in logical pixels; it is
     /// asked only when a decode size has to be chosen.
-    pub(crate) fn refresh(
-        &self,
-        ctx: &BuildContext,
-        check_size: bool,
-        box_size: &dyn Fn() -> ResolvedSize,
-    ) {
+    pub(crate) fn refresh(&self, ctx: &BuildContext, check_size: bool, box_size: &dyn Fn() -> ResolvedSize) {
         if self.slot.get().is_none() {
             self.acquire(self.desired_target(ctx.device_scale, box_size), ctx, box_size);
             return;
@@ -337,9 +332,7 @@ impl ImageCore {
         if self.phase.get() != Phase::Ready {
             return;
         }
-        let tick = self
-            .animation
-            .sync(ctx, || self.animation_bytes.borrow_mut().take());
+        let tick = self.animation.sync(ctx, || self.animation_bytes.borrow_mut().take());
         if tick.changed {
             self.changed();
         }
@@ -413,10 +406,7 @@ impl ImageCore {
             (geometry.pos.x + geometry.size.width - target.width).max(0.0),
             (geometry.pos.y + geometry.size.height - target.height).max(0.0),
         ];
-        outsets
-            .iter()
-            .any(|outset| *outset > 0.0)
-            .then_some(outsets)
+        outsets.iter().any(|outset| *outset > 0.0).then_some(outsets)
     }
 
     /// Records the image into a `target` box, in logical pixels. A failed
@@ -425,10 +415,7 @@ impl ImageCore {
         let canvas = Canvas::of(ctx);
         if let Some((resource, geometry)) = self.paint_geometry(ctx, target) {
             if geometry.use_cover {
-                canvas.push_clip(
-                    Rect::new(0.0, 0.0, target.width, target.height),
-                    [0.0; 4],
-                );
+                canvas.push_clip(Rect::new(0.0, 0.0, target.width, target.height), [0.0; 4]);
             }
             let destination = Rect::new(
                 geometry.pos.x,
@@ -477,10 +464,7 @@ fn paint_error_checkerboard(canvas: &Canvas, target: ResolvedSize) {
             let height = grid_size.min(target.height - y);
             if width > 0.0 && height > 0.0 {
                 let (red, green, blue, alpha) = color.to_rgba();
-                canvas.fill_rect(
-                    Rect::new(x, y, width, height),
-                    [red, green, blue, alpha],
-                );
+                canvas.fill_rect(Rect::new(x, y, width, height), [red, green, blue, alpha]);
             }
         }
     }

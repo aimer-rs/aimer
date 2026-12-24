@@ -198,8 +198,7 @@ pub trait CustomInline: 'static {
 pub(crate) type TypedCustomBlockBuilder = Rc<dyn Fn(&CustomBlockData, &BuildContext) -> AnyWidget>;
 
 /// A typed inline callback erased at the renderer boundary.
-pub(crate) type TypedCustomInlineBuilder =
-    Rc<dyn Fn(&CustomInlineData, &BuildContext) -> AnyWidget>;
+pub(crate) type TypedCustomInlineBuilder = Rc<dyn Fn(&CustomInlineData, &BuildContext) -> AnyWidget>;
 
 #[cfg(test)]
 mod tests {

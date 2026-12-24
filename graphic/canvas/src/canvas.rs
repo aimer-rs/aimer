@@ -5,17 +5,14 @@ use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::ResolvedSize;
 use aimer_color::prelude::Color;
 pub use aimer_cupid::canvas::TextMetrics;
+/// The look of a shader transition between an element's two children; see
+/// [`Canvas::morph_children`].
+pub use aimer_cupid::draw_cmd::{MorphParams, MorphStyle};
 pub use aimer_cupid::font::TextLanguage;
 pub use aimer_cupid::font::{FontFamily, FontStyle};
 pub use aimer_cupid::text_pipeline::TextOverflowMode;
 pub use aimer_cupid::text_pipeline::text_layout::TextHorizontalAlign;
 pub use aimer_cupid::text_pipeline::text_layout::TextInteractionLayout;
-pub use aimer_cupid::utilities::Mat3;
-/// The look of a shader transition between an element's two children; see
-/// [`Canvas::morph_children`].
-pub use aimer_cupid::draw_cmd::{MorphParams, MorphStyle};
-/// A rectangle in the canvas's own coordinates, as [`Canvas`] draws and clips with.
-pub use aimer_cupid::utilities::Rect;
 /// The renderer's colour, which [`Canvas`] paints with.
 ///
 /// It is not [`aimer_color::Color`], the colour widgets are styled with: that one
@@ -24,6 +21,9 @@ pub use aimer_cupid::utilities::Rect;
 /// widget colour's packed `0xAARRGGBB` form with
 /// `RenderColor::rgba8(r, g, b, a)`.
 pub use aimer_cupid::utilities::Color as RenderColor;
+pub use aimer_cupid::utilities::Mat3;
+/// A rectangle in the canvas's own coordinates, as [`Canvas`] draws and clips with.
+pub use aimer_cupid::utilities::Rect;
 
 use crate::material::MaterialDrawRequest;
 mod native_impl;
@@ -127,15 +127,8 @@ pub trait CanvasRendering: Clone {
         font_weight: u16,
     ) -> Vec<f32> {
         vec![
-            self.measure_text_metrics_styled(
-                text,
-                font_size,
-                max_width,
-                font_family,
-                font_style,
-                font_weight,
-            )
-            .width,
+            self.measure_text_metrics_styled(text, font_size, max_width, font_family, font_style, font_weight)
+                .width,
         ]
     }
 
@@ -322,14 +315,7 @@ impl<'a> FrameCanvas<'a> {
         font_style: FontStyle,
         font_weight: u16,
     ) -> f32 {
-        CanvasRendering::measure_text_styled(
-            self.inner,
-            text,
-            font_size,
-            font_family,
-            font_style,
-            font_weight,
-        )
+        CanvasRendering::measure_text_styled(self.inner, text, font_size, font_family, font_style, font_weight)
     }
 
     /// Builds source-aware Aimer geometry for a selectable text participant.
@@ -368,14 +354,8 @@ impl<'a> FrameCanvas<'a> {
         font_style: FontStyle,
         font_weight: u16,
     ) -> Rc<TextInteractionLayout> {
-        self.inner.layout_text_styled_shared(
-            text,
-            font_size,
-            max_width,
-            font_family,
-            font_style,
-            font_weight,
-        )
+        self.inner
+            .layout_text_styled_shared(text, font_size, max_width, font_family, font_style, font_weight)
     }
 
     /// Measures paragraph text metrics at the given font size and optional max
@@ -531,9 +511,9 @@ impl Canvas {
     pub fn of(context: &impl CanvasContext) -> Self {
         let background = context.paint_background();
         let context = context.current_canvas_context();
-        let writer = context.begin_recording().unwrap_or_else(|error| {
-            panic!("Canvas::of could not open the active element list: {error:?}")
-        });
+        let writer = context
+            .begin_recording()
+            .unwrap_or_else(|error| panic!("Canvas::of could not open the active element list: {error:?}"));
         Self {
             writer: Some(writer),
             commands: RefCell::new(Vec::new()),
@@ -665,13 +645,7 @@ impl Canvas {
     }
 
     /// Adds one text run to this element's local paint list.
-    pub fn draw_text(
-        &self,
-        text: impl Into<String>,
-        origin: [f32; 2],
-        font_size: f32,
-        color: [u8; 4],
-    ) {
+    pub fn draw_text(&self, text: impl Into<String>, origin: [f32; 2], font_size: f32, color: [u8; 4]) {
         self.draw_text_styled(
             std::sync::Arc::<str>::from(text.into()),
             aimer_cupid::utilities::Vec2d::new(origin[0], origin[1]),
@@ -804,15 +778,15 @@ impl Canvas {
         thickness: f32,
         period: f32,
     ) {
-        self.commands.borrow_mut().push(
-            aimer_cupid::draw_cmd::DrawCommand::DrawTextDecoration {
+        self.commands
+            .borrow_mut()
+            .push(aimer_cupid::draw_cmd::DrawCommand::DrawTextDecoration {
                 rect,
                 color,
                 style,
                 thickness,
                 period,
-            },
-        );
+            });
     }
 
     /// Adds a draw of an image resource that has already been uploaded.
@@ -870,11 +844,7 @@ impl Canvas {
 
     /// Adds a custom-pipeline request to this element's retained command list.
     #[inline]
-    pub fn draw_custom(
-        &self,
-        pipeline_name: impl Into<std::sync::Arc<str>>,
-        data: std::sync::Arc<[u8]>,
-    ) {
+    pub fn draw_custom(&self, pipeline_name: impl Into<std::sync::Arc<str>>, data: std::sync::Arc<[u8]>) {
         self.push_command(aimer_cupid::draw_cmd::DrawCommand::DrawCustom {
             pipeline_name: pipeline_name.into(),
             data,
@@ -979,10 +949,7 @@ impl Canvas {
     pub fn push_clip(&self, rect: aimer_cupid::utilities::Rect, border_radius: [f32; 4]) {
         self.commands
             .borrow_mut()
-            .push(aimer_cupid::draw_cmd::DrawCommand::PushClip {
-                rect,
-                border_radius,
-            });
+            .push(aimer_cupid::draw_cmd::DrawCommand::PushClip { rect, border_radius });
     }
 
     /// Ends the most recent element-local clip scope.
@@ -1056,9 +1023,8 @@ impl Canvas {
     /// Panics if the commands have unbalanced state scopes or the retained
     /// element no longer exists.
     pub fn finish(self) -> u64 {
-        self.try_finish().unwrap_or_else(|error| {
-            panic!("Canvas::finish could not commit the element list: {error:?}")
-        })
+        self.try_finish()
+            .unwrap_or_else(|error| panic!("Canvas::finish could not commit the element list: {error:?}"))
     }
 
     /// Commits this element's local commands and returns their new revision.
@@ -1067,8 +1033,7 @@ impl Canvas {
     /// retained element no longer exists. If this is not called, dropping the
     /// canvas attempts the same commit automatically.
     pub fn try_finish(mut self) -> Result<u64, aimer_cupid::draw_cmd::RenderTreeError> {
-        self.commit_pending()
-            .expect("Canvas recording was already finished")
+        self.commit_pending().expect("Canvas recording was already finished")
     }
 
     fn commit_pending(&mut self) -> Option<Result<u64, aimer_cupid::draw_cmd::RenderTreeError>> {

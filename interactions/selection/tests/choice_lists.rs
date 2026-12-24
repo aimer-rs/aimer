@@ -8,9 +8,7 @@ use std::rc::Rc;
 use aimer_container::SizedBox;
 use aimer_events::element::NamedKey;
 use aimer_flex::Column;
-use aimer_selection::{
-    Autocomplete, ChoiceOption, OptionError, RadioGroup, Select, SemanticRole,
-};
+use aimer_selection::{Autocomplete, ChoiceOption, OptionError, RadioGroup, Select, SemanticRole};
 use aimer_widget::{LayoutElement, Widget};
 use support::{Driver, context};
 
@@ -33,10 +31,7 @@ fn height_in_column(ctx: &aimer_widget::base::BuildContext, widget: impl Widget 
 
 #[test]
 fn option_keys_must_be_unique_and_non_empty() {
-    let duplicate = RadioGroup::new().try_options([
-        ChoiceOption::new("a", "One", 1),
-        ChoiceOption::new("a", "Two", 2),
-    ]);
+    let duplicate = RadioGroup::new().try_options([ChoiceOption::new("a", "One", 1), ChoiceOption::new("a", "Two", 2)]);
     assert_eq!(duplicate.err(), Some(OptionError::DuplicateKey("a".to_owned())));
 
     let empty = Select::new().try_options([ChoiceOption::new("", "Nameless", 1)]);
@@ -53,10 +48,7 @@ fn option_keys_must_be_unique_and_non_empty() {
 #[test]
 #[should_panic(expected = "duplicate choice option key: a")]
 fn the_infallible_options_setter_panics_on_a_bad_key() {
-    let _ = Select::new().options([
-        ChoiceOption::new("a", "One", 1),
-        ChoiceOption::new("a", "Two", 2),
-    ]);
+    let _ = Select::new().options([ChoiceOption::new("a", "One", 1), ChoiceOption::new("a", "Two", 2)]);
 }
 
 #[tokio::test]
@@ -120,7 +112,11 @@ async fn a_radio_group_navigates_by_keyboard_skipping_disabled_options() {
     let _ = driver.pointer_up(399.0, 4.0);
 
     assert!(driver.key(NamedKey::ArrowDown).is_consumed());
-    assert_eq!(proposed.borrow().as_slice(), &["enterprise"], "Team is disabled and skipped");
+    assert_eq!(
+        proposed.borrow().as_slice(),
+        &["enterprise"],
+        "Team is disabled and skipped"
+    );
 
     // The owner has not adopted "enterprise", so "pro" is still the selection
     // and landing on it again proposes nothing.
@@ -132,7 +128,11 @@ async fn a_radio_group_navigates_by_keyboard_skipping_disabled_options() {
     let _ = driver.key(NamedKey::Home);
     assert_eq!(proposed.borrow().len(), before, "Home moves the ring without proposing");
     let _ = driver.key(NamedKey::Enter);
-    assert_eq!(proposed.borrow().last(), Some(&"basic"), "Enter proposes the ringed option");
+    assert_eq!(
+        proposed.borrow().last(),
+        Some(&"basic"),
+        "Enter proposes the ringed option"
+    );
 }
 
 #[tokio::test]
@@ -222,13 +222,10 @@ async fn a_disabled_select_does_not_open() {
     let ctx = context();
     let opened = Rc::new(Cell::new(false));
     let observed = Rc::clone(&opened);
-    let select = Select::new()
-        .options(plans())
-        .disabled(true)
-        .builder(move |state| {
-            observed.set(observed.get() || state.is_open());
-            SizedBox::new().width(120.0).height(44.0)
-        });
+    let select = Select::new().options(plans()).disabled(true).builder(move |state| {
+        observed.set(observed.get() || state.is_open());
+        SizedBox::new().width(120.0).height(44.0)
+    });
     let mut driver = Driver::new(&ctx, select.to_element(&ctx));
     driver.click(8.0, 8.0);
     let _ = driver.key(NamedKey::Enter);
@@ -321,7 +318,10 @@ async fn a_popup_lines_up_with_the_trigger_its_owner_draws() {
     driver.click(8.0, 8.0);
     driver.click(4.0 + 3.0, 60.0);
     driver.click(4.0 + 240.0 - 3.0, 60.0);
-    assert!(chosen.borrow().is_empty(), "the edge of the popup is under the edge of the trigger");
+    assert!(
+        chosen.borrow().is_empty(),
+        "the edge of the popup is under the edge of the trigger"
+    );
     driver.click(4.0 + 7.0, 60.0);
     assert_eq!(chosen.borrow().as_slice(), &["basic"]);
 }

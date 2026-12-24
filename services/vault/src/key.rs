@@ -25,9 +25,9 @@ pub(crate) fn is_valid_component(value: &str) -> bool {
         && value.len() <= MAX_COMPONENT_BYTES
         && value != "."
         && value != ".."
-        && value.bytes().all(|byte| {
-            byte >= 0x20 && byte != 0x7f && byte != b'/' && byte != b'\\' && byte != b':'
-        })
+        && value
+            .bytes()
+            .all(|byte| byte >= 0x20 && byte != 0x7f && byte != b'/' && byte != b'\\' && byte != b':')
 }
 
 pub(crate) fn validate_component(value: &str) -> VaultResult<()> {

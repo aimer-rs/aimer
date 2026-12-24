@@ -6,27 +6,26 @@
 
 use std::mem::{offset_of, size_of};
 
-use aimer_metal::*;
 use crate::backend::*;
+use crate::backend::{
+    BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, BlendState, BufferBindingType, BufferUsage,
+    ColorWriteMask, Operations, PrimitiveState, RenderPassColorAttachment, RenderPassDescriptor, TexelCopyBufferLayout,
+    TextureAspect, VertexAttribute, VertexState,
+};
+use crate::damage_region::DamageSet;
+use crate::draw_cmd::{DrawCommand as V2DrawCommand, RenderFrame, RenderTree};
+use crate::frame::{Frame, FramePacket, FrameRenderMetadata};
+use crate::rect_pipeline::RectInstance;
+use crate::render_list::DrawList;
+use crate::renderer::RendererImpl;
+use crate::utilities::Rgba8;
+use crate::utilities::{Color, Rect};
+use aimer_metal::*;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::NSString;
 use objc2_metal::*;
 use objc2_quartz_core::CAMetalLayer;
-use crate::backend::{
-    BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, BlendState,
-    BufferBindingType, BufferUsage, ColorWriteMask, Operations, PrimitiveState,
-    RenderPassColorAttachment, RenderPassDescriptor, TexelCopyBufferLayout, TextureAspect,
-    VertexAttribute, VertexState,
-};
-use crate::damage_region::DamageSet;
-use crate::render_list::DrawList;
-use crate::draw_cmd::{DrawCommand as V2DrawCommand, RenderFrame, RenderTree};
-use crate::frame::{Frame, FramePacket, FrameRenderMetadata};
-use crate::rect_pipeline::RectInstance;
-use crate::renderer::RendererImpl;
-use crate::utilities::Rgba8;
-use crate::utilities::{Color, Rect};
 
 const SIZE: u32 = 64;
 const FORMAT: MTLPixelFormat = MTLPixelFormat::RGBA8Unorm;
@@ -98,22 +97,12 @@ fn rect_attributes() -> Vec<VertexAttribute> {
 
 fn pixel(data: &[u8], x: u32, y: u32) -> [u8; 4] {
     let offset = (y as usize * ROW_BYTES as usize) + (x as usize * 4);
-    [
-        data[offset],
-        data[offset + 1],
-        data[offset + 2],
-        data[offset + 3],
-    ]
+    [data[offset], data[offset + 1], data[offset + 2], data[offset + 3]]
 }
 
 fn pixel_with_stride(data: &[u8], row_bytes: u32, x: u32, y: u32) -> [u8; 4] {
     let offset = (y as usize * row_bytes as usize) + (x as usize * 4);
-    [
-        data[offset],
-        data[offset + 1],
-        data[offset + 2],
-        data[offset + 3],
-    ]
+    [data[offset], data[offset + 1], data[offset + 2], data[offset + 3]]
 }
 
 fn assert_pixel_near(data: &[u8], row_bytes: u32, x: u32, y: u32, expected: [u8; 4]) {
@@ -126,12 +115,7 @@ fn assert_pixel_near(data: &[u8], row_bytes: u32, x: u32, y: u32, expected: [u8;
     }
 }
 
-fn record_v2_fill(
-    tree: &RenderTree,
-    node: crate::draw_cmd::RenderNodeId,
-    rect: Rect,
-    color: Color,
-) {
+fn record_v2_fill(tree: &RenderTree, node: crate::draw_cmd::RenderNodeId, rect: Rect, color: Color) {
     tree.context(node)
         .unwrap()
         .begin_recording()
@@ -172,8 +156,8 @@ fn generic_renderer_renders_all_builtin_pipelines_on_metal() {
 
     use crate::pipeline::material::{MATERIAL_PIPELINE_NAME, MaterialKind, MaterialRequest};
     use crate::svg::{
-        SvgElementKind, SvgFill, SvgFillRule, SvgGeometry, SvgNode, SvgNodeId, SvgPaintOrder,
-        SvgPathCommand, SvgScene, SvgTransform, SvgViewport,
+        SvgElementKind, SvgFill, SvgFillRule, SvgGeometry, SvgNode, SvgNodeId, SvgPaintOrder, SvgPathCommand, SvgScene,
+        SvgTransform, SvgViewport,
     };
     use crate::utilities::Vec2d;
 
@@ -182,20 +166,8 @@ fn generic_renderer_renders_all_builtin_pipelines_on_metal() {
     let blue = [0, 0, 255, 255];
     let texture_id = draw.load_image(&[blue; 4].concat(), 2, 2);
     draw.draw_image(Rect::new(0.0, 0.0, 24.0, 24.0), texture_id);
-    draw.draw_text(
-        Vec2d::new(32.0, 24.0),
-        Arc::from("A"),
-        18.0,
-        Color::white(),
-        400,
-    );
-    draw.draw_text(
-        Vec2d::new(2.0, 36.0),
-        Arc::from("B"),
-        18.0,
-        Color::white(),
-        400,
-    );
+    draw.draw_text(Vec2d::new(32.0, 24.0), Arc::from("A"), 18.0, Color::white(), 400);
+    draw.draw_text(Vec2d::new(2.0, 36.0), Arc::from("B"), 18.0, Color::white(), 400);
     draw.draw_text_decoration(Rect::new(8.0, 56.0, 48.0, 4.0), Color::white(), 0, 2.0, 8.0);
 
     let scene = Arc::new(SvgScene {
@@ -323,11 +295,7 @@ fn generic_renderer_renders_all_builtin_pipelines_on_metal() {
     assert_eq!(pixel(&pixels, 12, 12), [0, 0, 255, 255], "image");
     assert_eq!(pixel(&pixels, 35, 10), [255, 0, 0, 255], "first SVG path");
     assert_eq!(pixel(&pixels, 45, 10), [0, 255, 0, 255], "second SVG path");
-    assert_eq!(
-        pixel(&pixels, 55, 10),
-        [0, 255, 0, 255],
-        "second SVG path transform"
-    );
+    assert_eq!(pixel(&pixels, 55, 10), [0, 255, 0, 255], "second SVG path transform");
     assert_eq!(pixel(&pixels, 32, 58), [255, 255, 255, 255], "decoration");
     assert!(
         (32..SIZE).any(|x| {
@@ -359,8 +327,8 @@ fn svg_edge_fringe_is_partially_covered_on_metal() {
     use std::sync::Arc;
 
     use crate::svg::{
-        SvgElementKind, SvgFill, SvgFillRule, SvgGeometry, SvgNode, SvgNodeId, SvgPaintOrder,
-        SvgPathCommand, SvgScene, SvgTransform, SvgViewport,
+        SvgElementKind, SvgFill, SvgFillRule, SvgGeometry, SvgNode, SvgNodeId, SvgPaintOrder, SvgPathCommand, SvgScene,
+        SvgTransform, SvgViewport,
     };
 
     let mut renderer = RendererImpl::<MetalBackend>::new(&backend, FORMAT);
@@ -732,8 +700,7 @@ fn queued_texture_upload_honors_offset_and_padded_rows() {
     let mut source = vec![0xee; SOURCE_OFFSET + SOURCE_STRIDE * HEIGHT as usize];
     for row in 0..HEIGHT as usize {
         for column in 0..WIDTH as usize {
-            source[SOURCE_OFFSET + row * SOURCE_STRIDE + column] =
-                (row * 16 + column + 1) as u8;
+            source[SOURCE_OFFSET + row * SOURCE_STRIDE + column] = (row * 16 + column + 1) as u8;
         }
     }
 
@@ -985,43 +952,25 @@ fn cropped_opacity_groups_render_with_msaa_through_native_metal() {
         usage: vec![TextureUsage::RenderAttachment, TextureUsage::CopySrc],
     });
     let view = backend.create_texture_view(&target, "native Metal cropped opacity view");
-    let mut renderer = RendererImpl::<MetalBackend>::with_antialiasing(
-        &backend,
-        format,
-        crate::AntiAlias::Msaa4x,
-    );
+    let mut renderer = RendererImpl::<MetalBackend>::with_antialiasing(&backend, format, crate::AntiAlias::Msaa4x);
 
     let tree = RenderTree::new();
     let root = tree
         .add_root(Rect::new(0.0, 0.0, TARGET_SIZE as f32, TARGET_SIZE as f32))
         .unwrap();
-    tree.set_clip(
-        root,
-        Some(Rect::new(0.0, 0.0, TARGET_SIZE as f32, TARGET_SIZE as f32)),
-    )
-    .unwrap();
+    tree.set_clip(root, Some(Rect::new(0.0, 0.0, TARGET_SIZE as f32, TARGET_SIZE as f32)))
+        .unwrap();
     tree.set_opacity(root, 0.5).unwrap();
-    let nested = tree
-        .add_child(root, Rect::new(8.0, 8.0, 56.0, 56.0))
-        .unwrap();
-    tree.set_clip(nested, Some(Rect::new(0.0, 0.0, 40.0, 40.0)))
-        .unwrap();
+    let nested = tree.add_child(root, Rect::new(8.0, 8.0, 56.0, 56.0)).unwrap();
+    tree.set_clip(nested, Some(Rect::new(0.0, 0.0, 40.0, 40.0))).unwrap();
     tree.set_opacity(nested, 0.5).unwrap();
-    let green = tree
-        .add_child(nested, Rect::new(8.0, 8.0, 32.0, 32.0))
-        .unwrap();
-    let blue = tree
-        .add_child(nested, Rect::new(24.0, 24.0, 40.0, 40.0))
-        .unwrap();
-    let edge_group = tree
-        .add_child(root, Rect::new(48.0, 48.0, 32.0, 32.0))
-        .unwrap();
+    let green = tree.add_child(nested, Rect::new(8.0, 8.0, 32.0, 32.0)).unwrap();
+    let blue = tree.add_child(nested, Rect::new(24.0, 24.0, 40.0, 40.0)).unwrap();
+    let edge_group = tree.add_child(root, Rect::new(48.0, 48.0, 32.0, 32.0)).unwrap();
     tree.set_clip(edge_group, Some(Rect::new(0.0, 0.0, 32.0, 32.0)))
         .unwrap();
     tree.set_opacity(edge_group, 0.5).unwrap();
-    let yellow = tree
-        .add_child(edge_group, Rect::new(0.0, 0.0, 32.0, 32.0))
-        .unwrap();
+    let yellow = tree.add_child(edge_group, Rect::new(0.0, 0.0, 32.0, 32.0)).unwrap();
     record_v2_fill(
         &tree,
         green,
@@ -1041,9 +990,7 @@ fn cropped_opacity_groups_render_with_msaa_through_native_metal() {
         Color::rgba8(255, 255, 0, 255),
     );
 
-    let metadata = || {
-        FrameRenderMetadata::new(1.0, 301, 1, 1, 1, DamageSet::new(TARGET_SIZE, TARGET_SIZE))
-    };
+    let metadata = || FrameRenderMetadata::new(1.0, 301, 1, 1, 1, DamageSet::new(TARGET_SIZE, TARGET_SIZE));
     let first_packet = FramePacket::from_v2_direct(
         RenderFrame {
             damage: vec![Rect::new(0.0, 0.0, TARGET_SIZE as f32, TARGET_SIZE as f32)],
@@ -1053,11 +1000,7 @@ fn cropped_opacity_groups_render_with_msaa_through_native_metal() {
     )
     .expect("lower native Metal opacity groups");
     let first_plan = first_packet.render_plan().unwrap();
-    let revisions = [green, blue, yellow].map(|node| {
-        first_plan
-            .local_v2_revision(node)
-            .expect("retained child list")
-    });
+    let revisions = [green, blue, yellow].map(|node| first_plan.local_v2_revision(node).expect("retained child list"));
     renderer.render_packet(&backend, &view, &first_packet, false);
 
     let readback_row_bytes = (TARGET_SIZE * 4).div_ceil(256) * 256;
@@ -1068,8 +1011,7 @@ fn cropped_opacity_groups_render_with_msaa_through_native_metal() {
         usage: vec![BufferUsage::CopyDst, BufferUsage::MapRead],
     });
     let read_pixels = || {
-        let mut encoder =
-            backend.create_command_encoder("native Metal cropped opacity readback");
+        let mut encoder = backend.create_command_encoder("native Metal cropped opacity readback");
         backend.copy_texture_to_buffer(
             &mut encoder,
             &TexelCopyTextureInfo {
@@ -1139,14 +1081,10 @@ fn render_bulge_lens(bulge_radius: f32) -> Option<Vec<u8>> {
 
 /// [`render_bulge_lens`]'s scene, with `configure` applied to the lens request
 /// after the bulge setup, so a test can change the shape, style or bevel.
-pub(super) fn render_lens(
-    configure: impl FnOnce(&mut crate::pipeline::material::MaterialRequest),
-) -> Option<Vec<u8>> {
+pub(super) fn render_lens(configure: impl FnOnce(&mut crate::pipeline::material::MaterialRequest)) -> Option<Vec<u8>> {
     use std::sync::Arc;
 
-    use crate::pipeline::material::{
-        MATERIAL_PIPELINE_NAME, MagnificationStyle, MaterialKind, MaterialRequest,
-    };
+    use crate::pipeline::material::{MATERIAL_PIPELINE_NAME, MagnificationStyle, MaterialKind, MaterialRequest};
 
     const FRAME: u32 = 128;
     const FRAME_ROW_BYTES: u32 = FRAME * 4;
@@ -1156,9 +1094,7 @@ pub(super) fn render_lens(
     };
     let mut renderer = RendererImpl::<MetalBackend>::new(&backend, FORMAT);
     let tree = RenderTree::new();
-    let root = tree
-        .add_root(Rect::new(0.0, 0.0, FRAME as f32, FRAME as f32))
-        .unwrap();
+    let root = tree.add_root(Rect::new(0.0, 0.0, FRAME as f32, FRAME as f32)).unwrap();
     let lens = tree.add_child(root, Rect::new(8.0, 24.0, 112.0, 48.0)).unwrap();
     let columns = (0..FRAME)
         .map(|x| V2DrawCommand::FillRect {
@@ -1171,7 +1107,12 @@ pub(super) fn render_lens(
             outline_color: Color::transparent(),
         })
         .collect();
-    tree.context(root).unwrap().begin_recording().unwrap().commit(columns).unwrap();
+    tree.context(root)
+        .unwrap()
+        .begin_recording()
+        .unwrap()
+        .commit(columns)
+        .unwrap();
     let mut request = MaterialRequest::new(MaterialKind::Magnification, [0.0, 0.0, 112.0, 48.0]);
     request.magnification_style = MagnificationStyle::UNIFORM | MagnificationStyle::BULGE;
     request.magnification = 1.0;
@@ -1241,7 +1182,11 @@ pub(super) fn render_lens(
                 rows_per_image: Some(FRAME),
             },
         },
-        Extent3d { width: FRAME, height: FRAME, depth_or_array_layers: 1 },
+        Extent3d {
+            width: FRAME,
+            height: FRAME,
+            depth_or_array_layers: 1,
+        },
     );
     backend.submit(encoder);
     Some(backend.read_buffer(&readback, size))
@@ -1261,10 +1206,16 @@ fn bulge_shoulder_radius_reshapes_the_swell_on_metal() {
     // Bell: 64 + 40.5 / 1.2275 = column 97; slab: 64 + 40.5 / 1.935 = column 85.
     for (frame, label, expected) in [(&bell, "bell", 194.0), (&slab, "slab", 170.0)] {
         let actual = f32::from(red(frame, 104));
-        assert!((actual - expected).abs() <= 8.0, "{label}: red {actual}, expected {expected}");
+        assert!(
+            (actual - expected).abs() <= 8.0,
+            "{label}: red {actual}, expected {expected}"
+        );
     }
     assert!(red(&bell, 104) > red(&slab, 104) + 12, "the slab swells more there");
-    assert!(red(&bell, 64).abs_diff(red(&slab, 64)) <= 3, "the middle is not displaced");
+    assert!(
+        red(&bell, 64).abs_diff(red(&slab, 64)) <= 3,
+        "the middle is not displaced"
+    );
 }
 
 /// With a radius narrower than half the height the lens has a plateau: an
@@ -1278,7 +1229,11 @@ fn bulge_plateau_is_flat_inside_a_ring_of_the_radius_on_metal() {
     let red = |x: u32| f32::from(pixel_with_stride(&frame, 128 * 4, x, 48)[0]);
     // On the plateau a pixel dx right of the middle (64) samples 64 + dx / 2.
     for (x, expected) in [(80u32, 144.5), (88, 152.5), (104, 168.5), (110, 174.5)] {
-        assert!((red(x) - expected).abs() <= 6.0, "plateau x {x}: red {}, expected {expected}", red(x));
+        assert!(
+            (red(x) - expected).abs() <= 6.0,
+            "plateau x {x}: red {}, expected {expected}",
+            red(x)
+        );
     }
     // 1.5 px inside the right edge: rise 0.81, swell 1.58x, column 98.
     assert!((red(118) - 197.0).abs() <= 8.0, "ring: red {}", red(118));
@@ -1304,10 +1259,16 @@ fn explicit_bevel_width_is_not_capped_by_the_corner_radius_on_metal() {
             request.bevel_width = width;
         })
     };
-    let (Some(derived), Some(explicit)) = (lens(0.0), lens(16.0)) else { return };
+    let (Some(derived), Some(explicit)) = (lens(0.0), lens(16.0)) else {
+        return;
+    };
     let red = |frame: &[u8], x: u32| f32::from(pixel_with_stride(frame, 128 * 4, x, 48)[0]);
     // The gradient reads twice the column, and column 14.5 is undisplaced.
-    assert!((red(&derived, 14) - 29.0).abs() <= 4.0, "derived: red {}", red(&derived, 14));
+    assert!(
+        (red(&derived, 14) - 29.0).abs() <= 4.0,
+        "derived: red {}",
+        red(&derived, 14)
+    );
     assert!(
         (red(&explicit, 14) - red(&derived, 14)).abs() >= 8.0,
         "explicit: red {} against derived {}",
@@ -1338,12 +1299,22 @@ fn radial_pull_grows_from_nothing_at_the_middle_to_the_thickness_at_the_rim_on_m
     assert!((red(64) - 129.0).abs() <= 3.0, "middle: red {}", red(64));
     // Near the right rim the content comes from further in: 118.5 - 17.6 = column 100.9.
     assert!((red(118) - 202.0).abs() <= 8.0, "rim: red {}", red(118));
-    assert!(red(118) < 2.0 * 118.5 - 20.0, "pulled inward, not out: red {}", red(118));
+    assert!(
+        red(118) < 2.0 * 118.5 - 20.0,
+        "pulled inward, not out: red {}",
+        red(118)
+    );
     // Mirror image on the left: 9.5 + 17.6 = column 27.1 (red 54), pulled inward too.
     assert!((red(9) - 54.0).abs() <= 8.0, "left rim: red {}", red(9));
     // The pull is monotonic: more displacement closer to the rim.
     let shift = |x: u32| (2.0 * (x as f32 + 0.5) - red(x)).abs();
-    assert!(shift(100) < shift(110) && shift(110) < shift(116), "{} {} {}", shift(100), shift(110), shift(116));
+    assert!(
+        shift(100) < shift(110) && shift(110) < shift(116),
+        "{} {} {}",
+        shift(100),
+        shift(110),
+        shift(116)
+    );
 }
 
 /// Timing probe: `cargo nextest run -p aimer_cupid --run-ignored only --no-capture`.
@@ -1356,11 +1327,8 @@ fn profile_first_upload_of_a_decoded_photo() {
     let Some(backend) = MetalBackend::new() else {
         return;
     };
-    let mut pipeline = crate::pipeline::image_pipeline::ImagePipeline::new(
-        &backend,
-        FORMAT,
-        crate::AntiAlias::Analytic,
-    );
+    let mut pipeline =
+        crate::pipeline::image_pipeline::ImagePipeline::new(&backend, FORMAT, crate::AntiAlias::Analytic);
     for (index, (width, height)) in [(1024_u32, 768_u32), (2048, 1536), (2556, 1917), (4032, 3024)]
         .into_iter()
         .enumerate()
@@ -1370,14 +1338,7 @@ fn profile_first_upload_of_a_decoded_photo() {
             .collect::<Vec<u8>>();
         let megabytes = pixels.len() as f64 / (1024.0 * 1024.0);
         let start = std::time::Instant::now();
-        pipeline.upload_retained_image_with_id(
-            &backend,
-            index as u32 + 1,
-            index as u64 + 1,
-            width,
-            height,
-            &pixels,
-        );
+        pipeline.upload_retained_image_with_id(&backend, index as u32 + 1, index as u64 + 1, width, height, &pixels);
         println!(
             "{width}x{height} ({megabytes:5.1} MiB): create texture + stage pixels {:8.2} ms",
             start.elapsed().as_secs_f64() * 1e3

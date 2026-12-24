@@ -7,8 +7,7 @@ use crate::AntiAlias;
 use crate::backend::{metal::MetalBackend, *};
 use crate::damage_region::DamageSet;
 use crate::draw_cmd::{
-    DrawCommand, MORPH_PIPELINE_NAME, MorphParams, MorphStyle, Rect, RenderFrame, RenderNodeId,
-    RenderTree,
+    DrawCommand, MORPH_PIPELINE_NAME, MorphParams, MorphStyle, Rect, RenderFrame, RenderNodeId, RenderTree,
 };
 use crate::frame::{Frame, FramePacket, FrameRenderMetadata};
 use crate::renderer::RendererImpl;
@@ -169,11 +168,25 @@ fn every_style_starts_on_the_outgoing_picture_and_ends_on_the_incoming_one() {
             let start = render(antialiasing, &scene(MorphParams::new(style, 0.0)).0);
             let end = render(antialiasing, &scene(MorphParams::new(style, 1.0)).0);
             for (x, y) in [(24, 24), (64, 64), (100, 100), (30, 90)] {
-                near(pixel(&start, x, y), RED, 3, &format!("{style:?} {antialiasing:?} start ({x}, {y})"));
-                near(pixel(&end, x, y), BLUE, 3, &format!("{style:?} {antialiasing:?} end ({x}, {y})"));
+                near(
+                    pixel(&start, x, y),
+                    RED,
+                    3,
+                    &format!("{style:?} {antialiasing:?} start ({x}, {y})"),
+                );
+                near(
+                    pixel(&end, x, y),
+                    BLUE,
+                    3,
+                    &format!("{style:?} {antialiasing:?} end ({x}, {y})"),
+                );
             }
             assert_eq!(pixel(&start, 4, 4), [0; 4], "{style:?}: outside the morph stays empty");
-            assert_eq!(pixel(&end, 120, 120), [0; 4], "{style:?}: outside the morph stays empty");
+            assert_eq!(
+                pixel(&end, 120, 120),
+                [0; 4],
+                "{style:?}: outside the morph stays empty"
+            );
         }
     }
 }
@@ -200,7 +213,10 @@ fn a_wipe_reveals_the_incoming_picture_behind_a_soft_edge_travelling_along_its_d
 #[test]
 fn a_dissolve_hands_pixels_over_gradually() {
     let blue_pixels = |progress: f32| {
-        let pixels = render(AntiAlias::Analytic, &scene(MorphParams::new(MorphStyle::Dissolve, progress)).0);
+        let pixels = render(
+            AntiAlias::Analytic,
+            &scene(MorphParams::new(MorphStyle::Dissolve, progress)).0,
+        );
         let mut blue = 0;
         let mut red = 0;
         for y in 20..108 {
@@ -219,9 +235,18 @@ fn a_dissolve_hands_pixels_over_gradually() {
     let (blue_mid, red_mid) = blue_pixels(0.5);
     let (blue_late, red_late) = blue_pixels(0.75);
 
-    assert!(blue_early < blue_mid && blue_mid < blue_late, "{blue_early} {blue_mid} {blue_late}");
-    assert!(red_early > red_mid && red_mid > red_late, "{red_early} {red_mid} {red_late}");
-    assert!(blue_mid > 100 && red_mid > 100, "mid-way shows both: {blue_mid} {red_mid}");
+    assert!(
+        blue_early < blue_mid && blue_mid < blue_late,
+        "{blue_early} {blue_mid} {blue_late}"
+    );
+    assert!(
+        red_early > red_mid && red_mid > red_late,
+        "{red_early} {red_mid} {red_late}"
+    );
+    assert!(
+        blue_mid > 100 && red_mid > 100,
+        "mid-way shows both: {blue_mid} {red_mid}"
+    );
 }
 
 #[test]
@@ -234,7 +259,11 @@ fn a_bounds_morph_stretches_both_pictures_into_the_travelling_box() {
     record(&tree, from, vec![fill(Rect::new(0.0, 0.0, 40.0, 40.0), RED)]);
     record(&tree, to, vec![fill(Rect::new(0.0, 0.0, 50.0, 50.0), BLUE)]);
     let render_at = |progress: f32| {
-        record(&tree, host, vec![marker(MorphParams::new(MorphStyle::Bounds, progress))]);
+        record(
+            &tree,
+            host,
+            vec![marker(MorphParams::new(MorphStyle::Bounds, progress))],
+        );
         render(AntiAlias::Analytic, &tree)
     };
 
@@ -244,7 +273,12 @@ fn a_bounds_morph_stretches_both_pictures_into_the_travelling_box() {
 
     // The box is now (8, 8, 40, 40) -> (68, 68, 50, 50) at one half: (38, 38, 45, 45).
     let middle = render_at(0.5);
-    near(pixel(&middle, 60, 60), [128, 0, 128, 255], 10, "both pictures cross-fade inside the box");
+    near(
+        pixel(&middle, 60, 60),
+        [128, 0, 128, 255],
+        10,
+        "both pictures cross-fade inside the box",
+    );
     assert_eq!(pixel(&middle, 12, 12), [0; 4], "the outgoing box has left its start");
     assert_eq!(pixel(&middle, 100, 100), [0; 4], "the incoming box has not arrived");
 
@@ -262,15 +296,32 @@ fn the_morph_follows_its_own_opacity() {
 
     let center = pixel(&pixels, 64, 64);
     assert!(center[3].abs_diff(128) <= 3, "half opacity: {center:?}");
-    assert!(center[0].abs_diff(128) <= 3 && center[2] <= 3, "premultiplied red: {center:?}");
+    assert!(
+        center[0].abs_diff(128) <= 3 && center[2] <= 3,
+        "premultiplied red: {center:?}"
+    );
 }
 
 #[test]
 fn separate_morphs_do_not_share_their_sources() {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32)).unwrap();
-    add_morph(&tree, root, Rect::new(0.0, 0.0, 64.0, 128.0), MorphParams::new(MorphStyle::Wipe, 0.0), RED, GREEN);
-    add_morph(&tree, root, Rect::new(64.0, 0.0, 64.0, 128.0), MorphParams::new(MorphStyle::Wipe, 1.0), RED, BLUE);
+    add_morph(
+        &tree,
+        root,
+        Rect::new(0.0, 0.0, 64.0, 128.0),
+        MorphParams::new(MorphStyle::Wipe, 0.0),
+        RED,
+        GREEN,
+    );
+    add_morph(
+        &tree,
+        root,
+        Rect::new(64.0, 0.0, 64.0, 128.0),
+        MorphParams::new(MorphStyle::Wipe, 1.0),
+        RED,
+        BLUE,
+    );
 
     let pixels = render(AntiAlias::Analytic, &tree);
 
@@ -299,7 +350,12 @@ fn a_morph_can_be_a_source_of_another_morph() {
 
     record(&tree, outer, vec![marker(MorphParams::new(MorphStyle::Wipe, 0.0))]);
     let outgoing = render(AntiAlias::Analytic, &tree);
-    near(pixel(&outgoing, 64, 64), GREEN, 3, "the nested morph shows its own result");
+    near(
+        pixel(&outgoing, 64, 64),
+        GREEN,
+        3,
+        "the nested morph shows its own result",
+    );
 
     record(&tree, outer, vec![marker(MorphParams::new(MorphStyle::Wipe, 1.0))]);
     let incoming = render(AntiAlias::Analytic, &tree);
@@ -317,25 +373,65 @@ fn a_slide_pushes_the_outgoing_picture_out_as_the_incoming_one_enters_behind_it(
     // Rightward: the old picture leaves to the right, the new one comes in from
     // the left. Half way, each covers half of the 96 px host (x 16..112).
     let half = slide([1.0, 0.0], 0.5);
-    near(pixel(&half, 24, 64), BLUE, 3, "the incoming picture fills the left half");
+    near(
+        pixel(&half, 24, 64),
+        BLUE,
+        3,
+        "the incoming picture fills the left half",
+    );
     near(pixel(&half, 40, 24), BLUE, 3, "...at every height");
-    near(pixel(&half, 100, 64), RED, 3, "the outgoing picture is pushed to the right half");
+    near(
+        pixel(&half, 100, 64),
+        RED,
+        3,
+        "the outgoing picture is pushed to the right half",
+    );
     assert_eq!(pixel(&half, 4, 64), [0; 4], "nothing leaks outside the morph");
 
     let quarter = slide([1.0, 0.0], 0.25);
-    near(pixel(&quarter, 30, 64), BLUE, 3, "a quarter of the incoming picture is in");
+    near(
+        pixel(&quarter, 30, 64),
+        BLUE,
+        3,
+        "a quarter of the incoming picture is in",
+    );
     near(pixel(&quarter, 60, 64), RED, 3, "the rest is still the outgoing one");
-    near(pixel(&quarter, 100, 64), RED, 3, "right up to the far edge it has not left yet");
+    near(
+        pixel(&quarter, 100, 64),
+        RED,
+        3,
+        "right up to the far edge it has not left yet",
+    );
 
     // The other way round.
     let leftward = slide([-1.0, 0.0], 0.5);
-    near(pixel(&leftward, 100, 64), BLUE, 3, "now the incoming one enters from the right");
-    near(pixel(&leftward, 24, 64), RED, 3, "and the outgoing one leaves to the left");
+    near(
+        pixel(&leftward, 100, 64),
+        BLUE,
+        3,
+        "now the incoming one enters from the right",
+    );
+    near(
+        pixel(&leftward, 24, 64),
+        RED,
+        3,
+        "and the outgoing one leaves to the left",
+    );
 
     // Vertical: downward pushes the old picture down, the new one drops in from above.
     let downward = slide([0.0, 1.0], 0.5);
-    near(pixel(&downward, 64, 24), BLUE, 3, "the incoming picture is in the top half");
-    near(pixel(&downward, 64, 100), RED, 3, "the outgoing one is in the bottom half");
+    near(
+        pixel(&downward, 64, 24),
+        BLUE,
+        3,
+        "the incoming picture is in the top half",
+    );
+    near(
+        pixel(&downward, 64, 100),
+        RED,
+        3,
+        "the outgoing one is in the bottom half",
+    );
 }
 
 #[test]
@@ -358,11 +454,21 @@ fn a_diagonal_slide_travels_the_whole_extent_along_its_direction() {
     params.direction = [1.0, 1.0];
     let done = render(AntiAlias::Analytic, &scene(params).0);
     near(pixel(&done, 30, 30), BLUE, 3, "finished: the incoming picture is home");
-    near(pixel(&done, 100, 100), BLUE, 3, "finished: the incoming picture is home");
+    near(
+        pixel(&done, 100, 100),
+        BLUE,
+        3,
+        "finished: the incoming picture is home",
+    );
 
     params.progress = 0.0;
     let start = render(AntiAlias::Analytic, &scene(params).0);
-    near(pixel(&start, 30, 30), RED, 3, "not started: the outgoing picture is home");
+    near(
+        pixel(&start, 30, 30),
+        RED,
+        3,
+        "not started: the outgoing picture is home",
+    );
 }
 
 fn rounded(rect: Rect, color: [u8; 4]) -> DrawCommand {
@@ -413,10 +519,19 @@ fn a_goo_morph_pinches_one_shape_into_two_through_a_neck() {
     let gap_edge = (70, 50);
 
     let start = goo(0.0);
-    near(pixel(&start, gap_centre.0, gap_centre.1), RED, 3, "one pill: the gap is filled");
+    near(
+        pixel(&start, gap_centre.0, gap_centre.1),
+        RED,
+        3,
+        "one pill: the gap is filled",
+    );
 
     let end = goo(1.0);
-    assert_eq!(pixel(&end, gap_centre.0, gap_centre.1), [0; 4], "two shapes: the gap is open");
+    assert_eq!(
+        pixel(&end, gap_centre.0, gap_centre.1),
+        [0; 4],
+        "two shapes: the gap is open"
+    );
     near(pixel(&end, 30, 64), BLUE, 3, "the pill is there");
     near(pixel(&end, 100, 64), BLUE, 3, "and so is the circle");
 
@@ -487,12 +602,22 @@ fn a_blur_morph_softens_both_pictures_in_the_middle_and_leaves_the_ends_sharp() 
     let outside = (48, 64);
     let centre = (64, 64);
 
-    let sharp = render(AntiAlias::Analytic, &square_scene(MorphParams::new(MorphStyle::Blur, 0.5)));
-    assert_eq!(pixel(&sharp, outside.0, outside.1), [0; 4], "no blur asked for, none drawn");
+    let sharp = render(
+        AntiAlias::Analytic,
+        &square_scene(MorphParams::new(MorphStyle::Blur, 0.5)),
+    );
+    assert_eq!(
+        pixel(&sharp, outside.0, outside.1),
+        [0; 4],
+        "no blur asked for, none drawn"
+    );
 
     let blurred = render(AntiAlias::Analytic, &square_scene(params));
     let halo = pixel(&blurred, outside.0, outside.1);
-    assert!(halo[3] > 12 && halo[0] > 12, "the blur spreads past the square's edge: {halo:?}");
+    assert!(
+        halo[3] > 12 && halo[0] > 12,
+        "the blur spreads past the square's edge: {halo:?}"
+    );
     let middle = pixel(&blurred, centre.0, centre.1);
     assert!(middle[3] > 200, "the middle of the square stays dense: {middle:?}");
 
@@ -505,7 +630,12 @@ fn a_blur_morph_softens_both_pictures_in_the_middle_and_leaves_the_ends_sharp() 
             [0; 4],
             "progress {progress}: the picture that is showing alone is sharp"
         );
-        near(pixel(&pixels, centre.0, centre.1), RED, 3, "the ends keep the picture's color");
+        near(
+            pixel(&pixels, centre.0, centre.1),
+            RED,
+            3,
+            "the ends keep the picture's color",
+        );
     }
 }
 
@@ -568,16 +698,23 @@ impl Screen {
             usage: vec![TextureUsage::RenderAttachment, TextureUsage::CopySrc],
         });
         let view = backend.create_texture_view(&target, "morph screen");
-        let renderer =
-            RendererImpl::<MetalBackend>::with_antialiasing(&backend, format, AntiAlias::Analytic);
-        Self { backend, target, view, renderer }
+        let renderer = RendererImpl::<MetalBackend>::with_antialiasing(&backend, format, AntiAlias::Analytic);
+        Self {
+            backend,
+            target,
+            view,
+            renderer,
+        }
     }
 
     /// Draws the whole tree, as the first frame of a window does.
     fn present_all(&mut self, tree: &RenderTree) {
         let _ = tree.take_damage();
         let damage = vec![Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32)];
-        self.draw(RenderFrame { damage, operations: tree.render_all() });
+        self.draw(RenderFrame {
+            damage,
+            operations: tree.render_all(),
+        });
     }
 
     /// Draws what changed in `tree` since the last frame, the way the app does.
@@ -620,7 +757,11 @@ impl Screen {
                     rows_per_image: Some(SIZE),
                 },
             },
-            Extent3d { width: SIZE, height: SIZE, depth_or_array_layers: 1 },
+            Extent3d {
+                width: SIZE,
+                height: SIZE,
+                depth_or_array_layers: 1,
+            },
         );
         self.backend.submit(encoder);
         let padded = self.backend.read_buffer(&readback, u64::from(row) * u64::from(SIZE));
@@ -652,7 +793,12 @@ fn a_taller_outgoing_picture_is_cleared_by_damage_limited_frames() {
 
         let mut screen = Screen::new();
         screen.present_all(&tree);
-        near(pixel(&screen.pixels(), 40, 60), RED, 3, &format!("{style:?}: the tall picture shows first"));
+        near(
+            pixel(&screen.pixels(), 40, 60),
+            RED,
+            3,
+            &format!("{style:?}: the tall picture shows first"),
+        );
 
         // A frame in the middle of the morph, then its last one.
         record(&tree, host, vec![marker(MorphParams::new(style, 0.5))]);
@@ -661,7 +807,12 @@ fn a_taller_outgoing_picture_is_cleared_by_damage_limited_frames() {
         screen.present(&tree);
 
         let pixels = screen.pixels();
-        near(pixel(&pixels, 40, 26), BLUE, 3, &format!("{style:?}: the incoming picture"));
+        near(
+            pixel(&pixels, 40, 26),
+            BLUE,
+            3,
+            &format!("{style:?}: the incoming picture"),
+        );
         assert_eq!(
             pixel(&pixels, 40, 60),
             [0; 4],
@@ -692,8 +843,7 @@ fn profile_morph_frames() {
         usage: vec![TextureUsage::RenderAttachment, TextureUsage::CopySrc],
     });
     let view = backend.create_texture_view(&target, "morph profile target");
-    let mut renderer =
-        RendererImpl::<MetalBackend>::with_antialiasing(&backend, format, AntiAlias::Analytic);
+    let mut renderer = RendererImpl::<MetalBackend>::with_antialiasing(&backend, format, AntiAlias::Analytic);
 
     let sync = |backend: &MetalBackend| {
         // Reading one row back waits for every submitted pass to finish.
@@ -730,36 +880,37 @@ fn profile_morph_frames() {
     };
 
     let card = Rect::new(0.0, 0.0, 600.0, 500.0);
-    let mut measure_with = |label: &str, tree: &RenderTree, host: Option<RenderNodeId>, style: MorphStyle, blur: f32| {
-        let mut run = |frames: u32| {
-            let started = aimer_time::Instant::now();
-            for frame in 0..frames {
-                if let Some(host) = host {
-                    let progress = frame as f32 / frames as f32;
-                    let mut params = MorphParams::new(style, progress);
-                    params.blur = blur;
-                    record(tree, host, vec![marker(params)]);
+    let mut measure_with =
+        |label: &str, tree: &RenderTree, host: Option<RenderNodeId>, style: MorphStyle, blur: f32| {
+            let mut run = |frames: u32| {
+                let started = aimer_time::Instant::now();
+                for frame in 0..frames {
+                    if let Some(host) = host {
+                        let progress = frame as f32 / frames as f32;
+                        let mut params = MorphParams::new(style, progress);
+                        params.blur = blur;
+                        record(tree, host, vec![marker(params)]);
+                    }
+                    let packet = FramePacket::from_v2_direct(
+                        RenderFrame {
+                            damage: vec![Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32)],
+                            operations: tree.render_all(),
+                        },
+                        FrameRenderMetadata::new(1.0, 7, 1, 1, 1, DamageSet::new(WIDTH, HEIGHT)),
+                    )
+                    .expect("lower the profile frame");
+                    renderer.render_packet(&backend, &view, &packet, false);
                 }
-                let packet = FramePacket::from_v2_direct(
-                    RenderFrame {
-                        damage: vec![Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32)],
-                        operations: tree.render_all(),
-                    },
-                    FrameRenderMetadata::new(1.0, 7, 1, 1, 1, DamageSet::new(WIDTH, HEIGHT)),
-                )
-                .expect("lower the profile frame");
-                renderer.render_packet(&backend, &view, &packet, false);
-            }
-            sync(&backend);
-            started.elapsed()
+                sync(&backend);
+                started.elapsed()
+            };
+            run(10); // warm the pipelines and the group targets
+            let elapsed = run(FRAMES);
+            println!(
+                "{label}: {:.3} ms/frame over {FRAMES} frames",
+                elapsed.as_secs_f64() * 1000.0 / f64::from(FRAMES)
+            );
         };
-        run(10); // warm the pipelines and the group targets
-        let elapsed = run(FRAMES);
-        println!(
-            "{label}: {:.3} ms/frame over {FRAMES} frames",
-            elapsed.as_secs_f64() * 1000.0 / f64::from(FRAMES)
-        );
-    };
 
     let mut measure_styled = |label: &str, tree: &RenderTree, host: RenderNodeId, style: MorphStyle, blur: f32| {
         measure_with(label, tree, Some(host), style, blur)
@@ -770,22 +921,54 @@ fn profile_morph_frames() {
         (MorphStyle::Goo, 14.0),
     ] {
         let morph = RenderTree::new();
-        let root = morph.add_root(Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32)).unwrap();
-        let (host, _, _) = add_morph(&morph, root, Rect::new(100.0, 100.0, 600.0, 500.0), MorphParams::new(style, 0.0), RED, BLUE);
-        measure_styled(&format!("{style:?} morph, two 600x500 pictures"), &morph, host, style, blur);
+        let root = morph
+            .add_root(Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32))
+            .unwrap();
+        let (host, _, _) = add_morph(
+            &morph,
+            root,
+            Rect::new(100.0, 100.0, 600.0, 500.0),
+            MorphParams::new(style, 0.0),
+            RED,
+            BLUE,
+        );
+        measure_styled(
+            &format!("{style:?} morph, two 600x500 pictures"),
+            &morph,
+            host,
+            style,
+            blur,
+        );
     }
     // The size a toolbar's controls have, where a goo morph is meant to be used.
     let small = RenderTree::new();
-    let root = small.add_root(Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32)).unwrap();
-    let (host, _, _) = add_morph(&small, root, Rect::new(100.0, 100.0, 300.0, 56.0), MorphParams::new(MorphStyle::Goo, 0.0), RED, BLUE);
+    let root = small
+        .add_root(Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32))
+        .unwrap();
+    let (host, _, _) = add_morph(
+        &small,
+        root,
+        Rect::new(100.0, 100.0, 300.0, 56.0),
+        MorphParams::new(MorphStyle::Goo, 0.0),
+        RED,
+        BLUE,
+    );
     measure_styled("Goo morph, two 300x56 pictures", &small, host, MorphStyle::Goo, 14.0);
 
     let stacked = RenderTree::new();
-    let root = stacked.add_root(Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32)).unwrap();
+    let root = stacked
+        .add_root(Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32))
+        .unwrap();
     let outer = stacked.add_child(root, Rect::new(100.0, 100.0, 600.0, 500.0)).unwrap();
     for color in [RED, BLUE] {
         let child = stacked.add_child(outer, card).unwrap();
         record(&stacked, child, vec![fill(card, color)]);
     }
-    measure_with("same pictures stacked, no morph", &stacked, None, MorphStyle::Dissolve, 0.0);
+    measure_with(
+        "same pictures stacked, no morph",
+        &stacked,
+        None,
+        MorphStyle::Dissolve,
+        0.0,
+    );
 }

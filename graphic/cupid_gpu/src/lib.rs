@@ -722,12 +722,7 @@ pub trait GpuRenderPass<B: GpuBackend> {
     /// executes draws before encoder submission. Queued backends leave the
     /// upload to the pipeline's frame-end batch and return `false`.
     #[inline]
-    fn write_buffer_before_draw(
-        &mut self,
-        _buffer: &B::Buffer,
-        _offset: u64,
-        _data: &[u8],
-    ) -> bool {
+    fn write_buffer_before_draw(&mut self, _buffer: &B::Buffer, _offset: u64, _data: &[u8]) -> bool {
         false
     }
 
@@ -797,9 +792,7 @@ impl BuiltinShader {
             .as_bytes(),
             Self::Text => include_str!("../shaders/wgsl/text.wgsl").as_bytes(),
             Self::TextColor => include_str!("../shaders/wgsl/text_color.wgsl").as_bytes(),
-            Self::TextDecoration => {
-                include_str!("../shaders/wgsl/text_decoration.wgsl").as_bytes()
-            }
+            Self::TextDecoration => include_str!("../shaders/wgsl/text_decoration.wgsl").as_bytes(),
             #[cfg(target_os = "android")]
             Self::Svg => concat!(
                 include_str!("../shaders/wgsl/android_color.wgsl"),
@@ -812,9 +805,7 @@ impl BuiltinShader {
                 include_str!("../shaders/wgsl/svg.wgsl")
             )
             .as_bytes(),
-            Self::FrameComposite => {
-                include_str!("../shaders/wgsl/frame_composite.wgsl").as_bytes()
-            }
+            Self::FrameComposite => include_str!("../shaders/wgsl/frame_composite.wgsl").as_bytes(),
             Self::Material => include_str!("../shaders/wgsl/material.wgsl").as_bytes(),
             Self::Morph => include_str!("../shaders/wgsl/morph.wgsl").as_bytes(),
         }
@@ -998,11 +989,7 @@ pub trait GpuBackend: Sized + 'static {
     /// here instead of only being able to panic. The default never fails, so a
     /// backend whose module creation cannot reject its input does not
     /// implement this.
-    fn try_create_shader_module(
-        &self,
-        source: &[u8],
-        label: &str,
-    ) -> Result<Self::ShaderModule, BackendError> {
+    fn try_create_shader_module(&self, source: &[u8], label: &str) -> Result<Self::ShaderModule, BackendError> {
         Ok(self.create_shader_module(source, label))
     }
 
@@ -1045,18 +1032,13 @@ pub trait GpuBackend: Sized + 'static {
     fn create_bind_group_layout(&self, entries: &[BindGroupLayoutEntry]) -> Self::BindGroupLayout;
 
     /// Create a bind group from a layout and resource entries.
-    fn create_bind_group(
-        &self,
-        layout: &Self::BindGroupLayout,
-        entries: &[BindGroupEntry<Self>],
-    ) -> Self::BindGroup;
+    fn create_bind_group(&self, layout: &Self::BindGroupLayout, entries: &[BindGroupEntry<Self>]) -> Self::BindGroup;
 
     /// Create a pipeline layout from a slice of bind group layouts.
     fn create_pipeline_layout(&self, layouts: &[&Self::BindGroupLayout]) -> Self::PipelineLayout;
 
     /// Create a render pipeline state object.
-    fn create_render_pipeline(&self, desc: &RenderPipelineDescriptor<Self>)
-    -> Self::RenderPipeline;
+    fn create_render_pipeline(&self, desc: &RenderPipelineDescriptor<Self>) -> Self::RenderPipeline;
 
     /// Fallible counterpart of [`GpuBackend::create_render_pipeline`].
     ///

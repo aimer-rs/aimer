@@ -54,7 +54,9 @@ fn vitals() -> aimer_platform::vitals::Vitals {
         ("System", format!("{} {}", std::env::consts::OS, std::env::consts::ARCH)),
         ("Process", std::process::id().to_string()),
     ];
-    vitals.facts.splice(0..0, own.map(|(name, value)| (name.to_owned(), value)));
+    vitals
+        .facts
+        .splice(0..0, own.map(|(name, value)| (name.to_owned(), value)));
     vitals
 }
 

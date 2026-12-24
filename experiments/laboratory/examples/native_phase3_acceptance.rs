@@ -13,21 +13,24 @@
 //! cargo run -p aimer_laboratory --example native_phase3_acceptance --release --features aimer/frame-stats
 //! ```
 
+use aimer_time::Instant;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::hint::black_box;
 use std::process::Command;
 use std::rc::Rc;
-use aimer_time::Instant;
 
-use aimer::quiver::frame_stats::{FrameBreakdown, FrameContentStats, FrameRequestStats};
 use aimer::modal::ModalHost;
+use aimer::quiver::frame_stats::{FrameBreakdown, FrameContentStats, FrameRequestStats};
 use aimer::quiver::winit::{
     dpi::{PhysicalPosition, PhysicalSize},
     event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent},
 };
-use aimer::{AnyElement, AnyWidget, BuildContext, Color, Column, Dimension, Drawable, Element, EventElement, LayoutElement, Rebuildable, ResolvedSize, Size, Vec2d, VisitorElement, Widget};
 use aimer::quiver::{AimerApp, HeadlessOptions};
+use aimer::{
+    AnyElement, AnyWidget, BuildContext, Color, Column, Dimension, Drawable, Element, EventElement, LayoutElement,
+    Rebuildable, ResolvedSize, Size, Vec2d, VisitorElement, Widget,
+};
 
 const FRAME_WIDTH: u32 = 1_150;
 const FRAME_HEIGHT: u32 = 800;
@@ -214,9 +217,7 @@ impl Rebuildable for DynamicProbeElement {}
 
 fn static_page(rows: usize, offset: usize) -> AnyWidget {
     Column::new()
-        .children((0..rows).map(|index| StaticProbeWidget {
-            index: index + offset,
-        }))
+        .children((0..rows).map(|index| StaticProbeWidget { index: index + offset }))
         .boxed()
 }
 
@@ -255,10 +256,7 @@ fn headless(child: AnyWidget) -> aimer::quiver::HeadlessAimerApp<ModalHost<AnyWi
 fn scroll_event(direction: f64, phase: TouchPhase) -> WindowEvent {
     WindowEvent::MouseWheel {
         device_id: DeviceId::dummy(),
-        delta: MouseScrollDelta::PixelDelta(PhysicalPosition::new(
-            0.0,
-            direction * SCROLL_PIXELS_PER_STEP,
-        )),
+        delta: MouseScrollDelta::PixelDelta(PhysicalPosition::new(0.0, direction * SCROLL_PIXELS_PER_STEP)),
         phase,
     }
 }
@@ -292,10 +290,7 @@ fn resident_memory_kib() -> Option<u64> {
     if !output.status.success() {
         return None;
     }
-    String::from_utf8_lossy(&output.stdout)
-        .trim()
-        .parse::<u64>()
-        .ok()
+    String::from_utf8_lossy(&output.stdout).trim().parse::<u64>().ok()
 }
 
 #[derive(Default)]
@@ -382,9 +377,7 @@ fn measure_workload(name: &str, build: impl Fn() -> AnyWidget) {
         let start = Instant::now();
         black_box(&mut app);
         app.render_frame();
-        settled
-            .frame_times_us
-            .push(start.elapsed().as_secs_f64() * 1e6);
+        settled.frame_times_us.push(start.elapsed().as_secs_f64() * 1e6);
         settled.frames += 1;
     }
     settled.pending_after_limit = app.take_redraw_request();
@@ -437,11 +430,7 @@ fn print_measurement(name: &str, phase: &str, measurement: &PassMeasurement) {
 }
 
 fn main() {
-    let profile = if cfg!(debug_assertions) {
-        "debug"
-    } else {
-        "release"
-    };
+    let profile = if cfg!(debug_assertions) { "debug" } else { "release" };
     println!(
         "native Phase 3 acceptance ({profile}, {} traversals, {} frames/workload)",
         4,

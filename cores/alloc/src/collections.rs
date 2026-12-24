@@ -16,8 +16,8 @@ mod vector;
 pub use bit_set::{BitSet, Ones};
 pub use cache_pool::CachePool;
 pub use hash_map::{
-    Drain as HashMapDrain, Entry, HashMap, IntoIter as HashMapIntoIter, Iter, IterMut, Keys, OccupiedEntry, VacantEntry,
-    Values, ValuesMut,
+    Drain as HashMapDrain, Entry, HashMap, IntoIter as HashMapIntoIter, Iter, IterMut, Keys, OccupiedEntry,
+    VacantEntry, Values, ValuesMut,
 };
 pub use hash_set::{Drain as HashSetDrain, HashSet, IntoIter as HashSetIntoIter};
 pub use hasher::{FastBuildHasher, FastHasher};
@@ -63,7 +63,10 @@ mod test_support {
 
     impl Counted {
         pub fn new(value: u32, drops: &Rc<Cell<usize>>) -> Self {
-            Self { value: Box::new(value), drops: Rc::clone(drops) }
+            Self {
+                value: Box::new(value),
+                drops: Rc::clone(drops),
+            }
         }
     }
 

@@ -11,17 +11,16 @@ use aimer_events::window::request_animation_frame;
 use aimer_macro::Rebuildable;
 use aimer_widget::base::BuildContext;
 use aimer_widget::focus::FocusTrap;
-use aimer_widget::{COVERED_CURSOR, request_pointer_view_frame};
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventDispatcher, EventElement, EventResult, EventTreeRole,
-    LayoutElement, PointerKey, Rebuildable as RebuildableTrait, RequiredChild, VisitorElement,
-    Widget, broadcast_event, dispatch_focused_event,
+    AnyElement, Drawable, Element, EventDispatcher, EventElement, EventResult, EventTreeRole, LayoutElement,
+    PointerKey, Rebuildable as RebuildableTrait, RequiredChild, VisitorElement, Widget, broadcast_event,
+    dispatch_focused_event,
 };
+use aimer_widget::{COVERED_CURSOR, request_pointer_view_frame};
 
 use crate::ModalAnimation;
 
-type EntryBuilder =
-    Box<dyn FnOnce(&BuildContext, ModalId, Rc<RefCell<ModalTimeline>>) -> AnyElement>;
+type EntryBuilder = Box<dyn FnOnce(&BuildContext, ModalId, Rc<RefCell<ModalTimeline>>) -> AnyElement>;
 
 aimer_tls::thread_local! {
     static NEXT_ID: Cell<u64> = const { Cell::new(1) };
@@ -212,10 +211,7 @@ impl OverlayLayer {
     /// The overlay rebuilds and repaints what it hosts without the providers of
     /// the place it was built, so the element is given the scope each time.
     #[doc(hidden)]
-    pub fn host_element(
-        element: AnyElement,
-        position: Rc<dyn Fn() -> aimer_attribute::Vec2d>,
-    ) -> OverlayContentHandle {
+    pub fn host_element(element: AnyElement, position: Rc<dyn Fn() -> aimer_attribute::Vec2d>) -> OverlayContentHandle {
         Self::host_element_inner(element, position, None)
     }
 
@@ -227,11 +223,7 @@ impl OverlayLayer {
         position: Rc<dyn Fn() -> aimer_attribute::Vec2d>,
         opacity: Rc<dyn Fn() -> f32>,
     ) -> OverlayContentHandle {
-        Self::host_element_inner(
-            element,
-            position,
-            Some(Rc::new(move || (opacity(), 1.0))),
-        )
+        Self::host_element_inner(element, position, Some(Rc::new(move || (opacity(), 1.0))))
     }
 
     /// Hosts `element` as [`Self::host_element`] does, while also driving
@@ -436,11 +428,7 @@ impl Drawable for OverlayFollower {
                 } else {
                     1.0
                 },
-                if scale.is_finite() {
-                    scale.max(0.0)
-                } else {
-                    1.0
-                },
+                if scale.is_finite() { scale.max(0.0) } else { 1.0 },
             )
         });
         let dx = now.x - anchor.x;
@@ -632,7 +620,10 @@ impl ModalHost {
 
     /// Attaches the application root and completes the host.
     pub fn child<W: Widget>(self, child: W) -> ModalHost<W> {
-        ModalHost { created_at: self.created_at, child }
+        ModalHost {
+            created_at: self.created_at,
+            child,
+        }
     }
 }
 
@@ -700,10 +691,7 @@ impl RawModalHost {
 /// entries visible to retained traversal on the same frame they are built.
 #[doc(hidden)]
 pub fn prepare_retained_render_tree(root: &dyn Element, ctx: &BuildContext) {
-    if let Some(host) = root
-        .option_any()
-        .and_then(|value| value.downcast_ref::<RawModalHost>())
-    {
+    if let Some(host) = root.option_any().and_then(|value| value.downcast_ref::<RawModalHost>()) {
         host.prepare_pending_commands(ctx);
         return;
     }
@@ -726,11 +714,7 @@ impl Drawable for RawModalHost {
         self.overlay.update(ctx);
     }
 
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, child: &dyn Element) -> Option<BuildContext<'a>> {
         if std::ptr::eq(child, self.child.as_ref()) {
             self.page_context(ctx)
         } else {
@@ -780,7 +764,6 @@ impl VisitorElement for RawModalHost {
         visitor(self.child.as_ref());
         visitor(self.overlay.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
@@ -838,11 +821,7 @@ fn draw_hosted_entries(entries: &HostedModalEntries, ctx: &BuildContext) {
         .map(|entry| entry.id)
         .collect();
     if !finished.is_empty() {
-        for entry in entries
-            .entries()
-            .iter()
-            .filter(|entry| finished.contains(&entry.id))
-        {
+        for entry in entries.entries().iter().filter(|entry| finished.contains(&entry.id)) {
             cancel_hosted_entry(entry);
         }
         let retired = {
@@ -902,11 +881,9 @@ impl EventElement for RawModalOverlay {
             // topmost modal directly so an anchored wheel can consume a
             // trackpad or mouse-wheel frame instead of the page beneath
             // it. Pointer events still use normal hit testing/capture.
-            return self.forward_child_redraw(
-                entries.last().map_or_else(EventResult::ignored, |entry| {
-                    dispatch_focused_event(entry.element.as_ref(), event)
-                }),
-            );
+            return self.forward_child_redraw(entries.last().map_or_else(EventResult::ignored, |entry| {
+                dispatch_focused_event(entry.element.as_ref(), event)
+            }));
         }
         if matches!(
             event,
@@ -1012,7 +989,6 @@ impl VisitorElement for RawModalOverlay {
         }
     }
 
-
     fn event_children<'a>(&'a self, _visitor: &mut dyn FnMut(&'a dyn Element)) {}
 
     fn focus_children<'a>(&'a self, _visitor: &mut dyn FnMut(&'a dyn Element)) {}
@@ -1109,22 +1085,17 @@ fn hit_position(event: &ElementEvent) -> aimer_attribute::Vec2d {
 
 fn event_pointer_key(event: &ElementEvent) -> Option<PointerKey> {
     match event {
-        ElementEvent::PointerDown(pointer)
-        | ElementEvent::PointerUp(pointer)
-        | ElementEvent::PointerMove(pointer) => Some(PointerKey::new(pointer.source, pointer.id)),
+        ElementEvent::PointerDown(pointer) | ElementEvent::PointerUp(pointer) | ElementEvent::PointerMove(pointer) => {
+            Some(PointerKey::new(pointer.source, pointer.id))
+        }
         ElementEvent::PointerExited(source, id) => Some(PointerKey::new(*source, *id)),
         _ => None,
     }
 }
 
-fn dispatch_hosted_event(
-    entry: &HostedModal,
-    pos: aimer_attribute::Vec2d,
-    event: &ElementEvent,
-) -> EventResult {
+fn dispatch_hosted_event(entry: &HostedModal, pos: aimer_attribute::Vec2d, event: &ElementEvent) -> EventResult {
     let pointer = event_pointer_key(event);
-    let was_captured =
-        pointer.is_some_and(|pointer| entry.dispatcher.borrow().is_captured(pointer));
+    let was_captured = pointer.is_some_and(|pointer| entry.dispatcher.borrow().is_captured(pointer));
     let result = entry
         .dispatcher
         .borrow_mut()
@@ -1148,14 +1119,9 @@ pub(crate) struct ModalTimeline {
 }
 
 enum TimelinePhase {
-    Entering {
-        started: Option<AnimInstant>,
-    },
+    Entering { started: Option<AnimInstant> },
     Shown,
-    Exiting {
-        started: Option<AnimInstant>,
-        from: f32,
-    },
+    Exiting { started: Option<AnimInstant>, from: f32 },
     Finished,
 }
 
@@ -1187,10 +1153,7 @@ impl ModalTimeline {
     }
 
     fn begin_exit(&mut self, animated: bool) {
-        if matches!(
-            self.phase,
-            TimelinePhase::Exiting { .. } | TimelinePhase::Finished
-        ) {
+        if matches!(self.phase, TimelinePhase::Exiting { .. } | TimelinePhase::Finished) {
             return;
         }
         if animated {
@@ -1242,10 +1205,7 @@ impl ModalTimeline {
 
     /// Whether the modal is on its way out, animating or already gone.
     fn is_closing(&self) -> bool {
-        matches!(
-            self.phase,
-            TimelinePhase::Exiting { .. } | TimelinePhase::Finished
-        )
+        matches!(self.phase, TimelinePhase::Exiting { .. } | TimelinePhase::Finished)
     }
 }
 
@@ -1263,11 +1223,7 @@ fn process_commands(ctx: &BuildContext) -> bool {
     let mut added_entry = false;
     for command in commands {
         match command {
-            ModalCommand::Show {
-                id,
-                animation,
-                build,
-            } => {
+            ModalCommand::Show { id, animation, build } => {
                 with_entries(|entries| {
                     for entry in entries {
                         cancel_hosted_entry(entry);
@@ -1300,10 +1256,7 @@ fn process_commands(ctx: &BuildContext) -> bool {
                     if let Some(entry) = entries.iter().find(|entry| entry.id == id) {
                         cancel_hosted_entry(entry);
                         entry.release_focus_trap();
-                        entry
-                            .timeline
-                            .borrow_mut()
-                            .begin_exit(entry.animation.is_some());
+                        entry.timeline.borrow_mut().begin_exit(entry.animation.is_some());
                     }
                 });
             }
@@ -1312,10 +1265,7 @@ fn process_commands(ctx: &BuildContext) -> bool {
                     if let Some(entry) = entries.last() {
                         cancel_hosted_entry(entry);
                         entry.release_focus_trap();
-                        entry
-                            .timeline
-                            .borrow_mut()
-                            .begin_exit(entry.animation.is_some());
+                        entry.timeline.borrow_mut().begin_exit(entry.animation.is_some());
                     }
                 });
             }
@@ -1349,11 +1299,7 @@ pub(crate) fn show(animation: Option<ModalAnimation>, build: EntryBuilder) -> Mo
         id
     });
     let dismissed = Rc::new(Cell::new(false));
-    enqueue(ModalCommand::Show {
-        id,
-        animation,
-        build,
-    });
+    enqueue(ModalCommand::Show { id, animation, build });
     ModalHandle { id, dismissed }
 }
 
@@ -1385,8 +1331,8 @@ mod tests {
     use aimer_widget::base::BuildContext;
     use aimer_widget::focus::{FocusNode, FocusTrap, active_focus_trap};
     use aimer_widget::{
-        CaptureRequest, Drawable, Element, EventDispatcher, EventElement, EventResult,
-        EventTreeRole, LayoutElement, PointerKey, Rebuildable, VisitorElement,
+        CaptureRequest, Drawable, Element, EventDispatcher, EventElement, EventResult, EventTreeRole, LayoutElement,
+        PointerKey, Rebuildable, VisitorElement,
     };
 
     use super::{HostedModal, ModalId, ModalTimeline, dispatch_hosted_event, hit_position};
@@ -1446,10 +1392,11 @@ mod tests {
         }));
         assert!(overlay.paint_needs_recording(&ctx));
         let commands = record_overlay(&overlay, &ctx);
-        assert!(commands.iter().any(|command| matches!(
-            command,
-            aimer_cupid::draw_cmd::DrawCommand::FillRect { .. }
-        )));
+        assert!(
+            commands
+                .iter()
+                .any(|command| matches!(command, aimer_cupid::draw_cmd::DrawCommand::FillRect { .. }))
+        );
         assert!(
             overlay.paint_needs_recording(&ctx),
             "a layer may paint something else next frame"
@@ -1604,9 +1551,21 @@ mod tests {
         let at = Vec2d { x: 120.0, y: 80.0 };
         let phase = aimer_events::element::TouchPhase::Moved;
         for event in [
-            ElementEvent::Pinch { pos: at, delta: 0.1, phase },
-            ElementEvent::Rotate { pos: at, delta: 0.1, phase },
-            ElementEvent::Pan { pos: at, delta: Vec2d { x: 1.0, y: 1.0 }, phase },
+            ElementEvent::Pinch {
+                pos: at,
+                delta: 0.1,
+                phase,
+            },
+            ElementEvent::Rotate {
+                pos: at,
+                delta: 0.1,
+                phase,
+            },
+            ElementEvent::Pan {
+                pos: at,
+                delta: Vec2d { x: 1.0, y: 1.0 },
+                phase,
+            },
             ElementEvent::SmartZoom { pos: at },
         ] {
             assert_eq!(hit_position(&event), at, "{event:?}");
@@ -1663,10 +1622,12 @@ mod tests {
         fn on_event(&self, event: &ElementEvent) -> EventResult {
             self.events.set(self.events.get() + 1);
             match event {
-                ElementEvent::PointerDown(pointer) => EventResult::consumed()
-                    .with_pointer_capture(PointerKey::new(pointer.source, pointer.id)),
-                ElementEvent::PointerUp(pointer) => EventResult::consumed()
-                    .with_pointer_release(PointerKey::new(pointer.source, pointer.id)),
+                ElementEvent::PointerDown(pointer) => {
+                    EventResult::consumed().with_pointer_capture(PointerKey::new(pointer.source, pointer.id))
+                }
+                ElementEvent::PointerUp(pointer) => {
+                    EventResult::consumed().with_pointer_release(PointerKey::new(pointer.source, pointer.id))
+                }
                 _ => EventResult::consumed(),
             }
         }
@@ -1686,12 +1647,7 @@ mod tests {
     #[test]
     fn hosted_modal_routes_capture_outside_until_up() {
         let events = Rc::new(Cell::new(0));
-        let entry = trapping_entry(
-            CapturingModalElement {
-                events: events.clone(),
-            }
-            .boxed(),
-        );
+        let entry = trapping_entry(CapturingModalElement { events: events.clone() }.boxed());
         let pointer = PointerKey::new(PointerSource::Touch, 4);
         let down = dispatch_hosted_event(
             &entry,
@@ -1767,11 +1723,7 @@ mod tests {
         let _ = dispatcher.dispatch(host.as_ref(), inside, &down);
         assert!(dispatcher.is_captured(pointer));
         assert_eq!(modal_events.get(), 1);
-        assert_eq!(
-            app_events.get(),
-            0,
-            "the modal overlay stays above app content"
-        );
+        assert_eq!(app_events.get(), 0, "the modal overlay stays above app content");
 
         let move_event = ElementEvent::PointerMove(PointerInfo::new(
             outside,
@@ -1816,10 +1768,7 @@ mod tests {
         // What the barrier and `Escape` do: dismiss by id, without the handle.
         super::dismiss(handle.id());
 
-        assert!(
-            !handle.is_showing(),
-            "the owner must learn its modal was closed for it"
-        );
+        assert!(!handle.is_showing(), "the owner must learn its modal was closed for it");
     }
 
     #[test]
@@ -1870,10 +1819,7 @@ mod tests {
     #[test]
     fn a_layer_installed_in_one_window_is_not_in_another() {
         super::clear_registry();
-        let (mut first, mut second) = (
-            super::WindowModalState::default(),
-            super::WindowModalState::default(),
-        );
+        let (mut first, mut second) = (super::WindowModalState::default(), super::WindowModalState::default());
 
         first.swap_with_thread();
         super::OverlayLayer::install(Rc::new(|_ctx, _canvas| true));
@@ -1896,10 +1842,7 @@ mod tests {
     #[test]
     fn a_pending_command_waits_in_the_window_that_issued_it() {
         super::clear_registry();
-        let (mut first, mut second) = (
-            super::WindowModalState::default(),
-            super::WindowModalState::default(),
-        );
+        let (mut first, mut second) = (super::WindowModalState::default(), super::WindowModalState::default());
 
         first.swap_with_thread();
         super::dismiss(ModalId(1));
@@ -1919,10 +1862,7 @@ mod tests {
     #[test]
     fn an_overlay_keeps_the_registry_it_was_built_with() {
         super::clear_registry();
-        let (mut first, mut second) = (
-            super::WindowModalState::default(),
-            super::WindowModalState::default(),
-        );
+        let (mut first, mut second) = (super::WindowModalState::default(), super::WindowModalState::default());
 
         first.swap_with_thread();
         let overlay = super::RawModalOverlay::default();

@@ -11,8 +11,7 @@ use aimer_cupid::utilities::{Color as V2Color, Mat3, Rect};
 use aimer_style::ThemeTokens;
 use aimer_widget::base::{BuildContext, Color};
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable,
-    VisitorElement, Widget,
+    AnyElement, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, VisitorElement, Widget,
 };
 
 use crate::interaction::Flags;
@@ -58,13 +57,7 @@ pub(crate) struct Indicator {
 
 impl Indicator {
     /// Resolves the colors of `mark` for the given interaction state.
-    pub(crate) fn new(
-        tokens: &ThemeTokens,
-        mark: Mark,
-        flags: Flags,
-        disabled: bool,
-        errored: bool,
-    ) -> Self {
+    pub(crate) fn new(tokens: &ThemeTokens, mark: Mark, flags: Flags, disabled: bool, errored: bool) -> Self {
         let colors = &tokens.colors;
         let active = match mark {
             Mark::Box { check } => check != Glyph::None,
@@ -99,9 +92,7 @@ impl Indicator {
             .then_some((tokens.focus.ring_color, tokens.focus.ring_width));
         let corner = match mark {
             Mark::Box { .. } => tokens.shape.small,
-            Mark::Radio { .. } | Mark::Switch { .. } | Mark::Chevron { .. } | Mark::Tick => {
-                tokens.shape.pill
-            }
+            Mark::Radio { .. } | Mark::Switch { .. } | Mark::Chevron { .. } | Mark::Tick => tokens.shape.pill,
         };
         Self {
             mark,
@@ -271,14 +262,7 @@ impl Drawable for RawIndicator {
                 if selected {
                     let dot = side * 0.5;
                     let inset = (side - dot) / 2.0;
-                    rounded(
-                        &canvas,
-                        Rect::new(inset, inset, dot, dot),
-                        glyph,
-                        dot / 2.0,
-                        None,
-                        None,
-                    );
+                    rounded(&canvas, Rect::new(inset, inset, dot, dot), glyph, dot / 2.0, None, None);
                 }
             }
             Mark::Switch { on } => {
@@ -345,8 +329,16 @@ mod tests {
             keyboard: true,
             ..Flags::default()
         };
-        assert!(Indicator::new(&tokens, mark, pointer_focus, false, false).ring.is_none());
-        assert!(Indicator::new(&tokens, mark, keyboard_focus, false, false).ring.is_some());
+        assert!(
+            Indicator::new(&tokens, mark, pointer_focus, false, false)
+                .ring
+                .is_none()
+        );
+        assert!(
+            Indicator::new(&tokens, mark, keyboard_focus, false, false)
+                .ring
+                .is_some()
+        );
     }
 
     #[test]

@@ -9,7 +9,11 @@ fn near2(a: Vec2, b: Vec2) -> bool {
 }
 
 fn key<T>(time: f32, value: T, interpolation: Interpolation) -> Keyframe<T> {
-    Keyframe { time, value, interpolation }
+    Keyframe {
+        time,
+        value,
+        interpolation,
+    }
 }
 
 fn lin<T>(time: f32, value: T) -> Keyframe<T> {
@@ -65,7 +69,10 @@ fn hold_keeps_the_value_until_the_next_keyframe() {
 
 #[test]
 fn bezier_easing_shapes_the_progress() {
-    let ease = Interpolation::Bezier { ease_out: [0.42, 0.0], ease_in: [0.58, 1.0] };
+    let ease = Interpolation::Bezier {
+        ease_out: [0.42, 0.0],
+        ease_in: [0.58, 1.0],
+    };
     let p = Property::Animated(vec![key(0.0, 0.0f32, ease), lin(10.0, 100.0)]);
     assert!(near(p.value_at(5.0), 50.0), "symmetric easing crosses the middle");
     assert!(p.value_at(2.0) < 20.0, "ease-in starts slower than linear");
@@ -98,7 +105,11 @@ fn bezier_paths_blend_when_shapes_match_and_hold_otherwise() {
         lin(0.0, path(vec![[0.0, 0.0], [1.0, 1.0]])),
         lin(10.0, path(vec![[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])),
     ]);
-    assert_eq!(mismatched.value_at(5.0).vertices.len(), 2, "different shapes hold the first");
+    assert_eq!(
+        mismatched.value_at(5.0).vertices.len(),
+        2,
+        "different shapes hold the first"
+    );
     assert_eq!(mismatched.value_at(10.0).vertices.len(), 3);
 }
 
@@ -220,9 +231,7 @@ fn visibility_follows_the_frame_range_and_hidden_flag() {
 
 #[test]
 fn animation_is_evaluated_per_frame() {
-    let c = comp(
-        r#"{"ty":3,"ks":{"p":{"a":1,"k":[{"t":0,"s":[0,0]},{"t":10,"s":[100,0]}]}}}"#,
-    );
+    let c = comp(r#"{"ty":3,"ks":{"p":{"a":1,"k":[{"t":0,"s":[0,0]},{"t":10,"s":[100,0]}]}}}"#);
     assert!(near2(states(&c, 5.0)[0].world.apply([0.0, 0.0]), [50.0, 0.0]));
     assert!(near2(states(&c, 10.0)[0].world.apply([0.0, 0.0]), [100.0, 0.0]));
 }
@@ -257,7 +266,11 @@ fn parent_cycles_and_dangling_parents_are_dropped_with_diagnostics() {
     assert_eq!(reported.len(), 3, "{reported:?}");
     assert!(reported.contains(&("me", "parent reference")));
     assert!(reported.contains(&("orphan", "parent reference")));
-    assert!(reported.iter().any(|(l, w)| (*l == "a" || *l == "b") && *w == "parent reference"));
+    assert!(
+        reported
+            .iter()
+            .any(|(l, w)| (*l == "a" || *l == "b") && *w == "parent reference")
+    );
 }
 
 #[test]

@@ -113,7 +113,10 @@ impl Tray {
         let icon = self.icon.ok_or(TrayError::MissingIcon)?;
         let handler = self.handler.unwrap_or_else(|| Arc::new(|_| {}));
         let backend = backend::create(&icon, &self.tooltip, self.menu.as_ref(), handler)?;
-        Ok(TrayHandle { backend, _not_send: PhantomData })
+        Ok(TrayHandle {
+            backend,
+            _not_send: PhantomData,
+        })
     }
 }
 

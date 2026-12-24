@@ -1,11 +1,9 @@
-use aimer_widget::CreatedAt;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_macro::{EventElement, Rebuildable};
+use aimer_widget::CreatedAt;
 use aimer_widget::base::BuildContext;
+use aimer_widget::{AnyElement, AnyWidget, Drawable, Element, LayoutElement, RequiredChild, VisitorElement, Widget};
 use aimer_widget::{ContentHash, ContentHasher};
-use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, LayoutElement, RequiredChild, VisitorElement, Widget,
-};
 
 /// Paints a single child with a normalized alpha value.
 ///
@@ -93,11 +91,7 @@ impl<W: Widget + 'static> Widget for Opacity<W> {
 }
 
 fn normalized_opacity(opacity: f32) -> f32 {
-    if opacity.is_nan() {
-        1.0
-    } else {
-        opacity.clamp(0.0, 1.0)
-    }
+    if opacity.is_nan() { 1.0 } else { opacity.clamp(0.0, 1.0) }
 }
 
 #[derive(EventElement, Rebuildable)]

@@ -89,11 +89,8 @@ impl<E: Element> RawScrollableContainer<E> {
         } else if let Some(destination) = destination {
             self.ctrl.set_overscroll_source(OverscrollSource::Keyboard);
             self.ctrl.clear_velocity_history();
-            self.ctrl.animate_scroll_to(
-                destination,
-                KEYBOARD_SCROLL_DURATION_S,
-                curves::EASE_OUT,
-            );
+            self.ctrl
+                .animate_scroll_to(destination, KEYBOARD_SCROLL_DURATION_S, curves::EASE_OUT);
             true
         } else {
             false

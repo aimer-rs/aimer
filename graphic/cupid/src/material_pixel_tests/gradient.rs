@@ -1,17 +1,12 @@
-use aimer_material_pipeline::{
-    GradientShape, MATERIAL_PIPELINE_NAME, MaterialGradient, MaterialKind, MaterialPipeline,
-    MaterialRequest,
-};
 use crate::backend::{metal::MetalBackend, *};
 use crate::render_list::DrawList;
 use crate::renderer::RendererImpl;
+use aimer_material_pipeline::{
+    GradientShape, MATERIAL_PIPELINE_NAME, MaterialGradient, MaterialKind, MaterialPipeline, MaterialRequest,
+};
 use objc2_metal::MTLPixelFormat;
 
-fn gradient_request(
-    shape: GradientShape,
-    geometry: [f32; 4],
-    stops: &[(f32, [u8; 4])],
-) -> MaterialRequest {
+fn gradient_request(shape: GradientShape, geometry: [f32; 4], stops: &[(f32, [u8; 4])]) -> MaterialRequest {
     let mut request = MaterialRequest::new(MaterialKind::Gradient, [16.0, 16.0, 96.0, 96.0]);
     request.opacity = 1.0;
     request.corner_radii = [0.0; 4];
@@ -37,11 +32,7 @@ fn pixel(bytes: &[u8], x: u32, y: u32) -> [u8; 4] {
     bytes[offset..offset + 4].try_into().unwrap()
 }
 
-fn render(
-    backend: &MetalBackend,
-    renderer: &mut RendererImpl<MetalBackend>,
-    draw: &DrawList,
-) -> Vec<u8> {
+fn render(backend: &MetalBackend, renderer: &mut RendererImpl<MetalBackend>, draw: &DrawList) -> Vec<u8> {
     let target = backend.create_texture(&TextureDescriptor {
         label: None,
         size: (SIZE, SIZE, 1),
@@ -114,8 +105,18 @@ fn a_linear_ramp_blends_between_stops_and_holds_past_the_ends() {
     let pixels = render(&backend, &mut renderer, &draw(request, 1.0));
     near(pixel(&pixels, 18, 60), [0, 0, 0, 255], 2, "held before the first stop");
     near(pixel(&pixels, 64, 60), [128, 128, 128, 255], 4, "midpoint");
-    near(pixel(&pixels, 110, 60), [255, 255, 255, 255], 2, "held after the last stop");
-    near(pixel(&pixels, 48, 30), pixel(&pixels, 48, 90), 1, "constant across the ramp");
+    near(
+        pixel(&pixels, 110, 60),
+        [255, 255, 255, 255],
+        2,
+        "held after the last stop",
+    );
+    near(
+        pixel(&pixels, 48, 30),
+        pixel(&pixels, 48, 90),
+        1,
+        "constant across the ramp",
+    );
     assert!(pixel(&pixels, 40, 60)[0] < pixel(&pixels, 90, 60)[0], "monotonic");
     assert_eq!(pixel(&pixels, 8, 60), [0; 4], "nothing outside the bounds");
     assert_eq!(pixel(&pixels, 120, 60), [0; 4], "nothing outside the bounds");
@@ -133,9 +134,19 @@ fn a_ramp_follows_device_scale_and_rounded_corners() {
     request.bounds = [8.0, 8.0, 48.0, 48.0];
     request.corner_radii = [20.0; 4];
     let pixels = render(&backend, &mut renderer, &draw(request, 2.0));
-    near(pixel(&pixels, 64, 64), [128, 0, 128, 255], 6, "logical geometry reaches the ramp");
+    near(
+        pixel(&pixels, 64, 64),
+        [128, 0, 128, 255],
+        6,
+        "logical geometry reaches the ramp",
+    );
     assert!(pixel(&pixels, 16, 16)[3] < 40, "the corner is rounded at device scale");
-    near(pixel(&pixels, 60, 20), [0, 0, 130, 255], 160, "inside the straight edge");
+    near(
+        pixel(&pixels, 60, 20),
+        [0, 0, 130, 255],
+        160,
+        "inside the straight edge",
+    );
     assert!(pixel(&pixels, 60, 20)[3] > 200);
 }
 
@@ -168,17 +179,36 @@ fn radial_and_conic_ramps_vary_with_distance_and_angle() {
     );
     let pixels = render(&backend, &mut renderer, &draw(radial, 1.0));
     // The pixel center sits 0.7 px from the ramp center: t = 0.7 / 24.
-    near(pixel(&pixels, 64, 64), [255, 255, 255, 255], 10, "center is the first stop");
+    near(
+        pixel(&pixels, 64, 64),
+        [255, 255, 255, 255],
+        10,
+        "center is the first stop",
+    );
     near(pixel(&pixels, 64 + 12, 64), [128, 128, 128, 255], 8, "half radius");
-    near(pixel(&pixels, 64 + 40, 64), [0, 0, 0, 255], 4, "past the radius holds the last stop");
+    near(
+        pixel(&pixels, 64 + 40, 64),
+        [0, 0, 0, 255],
+        4,
+        "past the radius holds the last stop",
+    );
 
     let conic = gradient_request(
         GradientShape::Conic,
         [48.0, 48.0, 0.0, 0.0],
-        &[(0.0, [255, 0, 0, 255]), (0.5, [0, 255, 0, 255]), (1.0, [255, 0, 0, 255])],
+        &[
+            (0.0, [255, 0, 0, 255]),
+            (0.5, [0, 255, 0, 255]),
+            (1.0, [255, 0, 0, 255]),
+        ],
     );
     let pixels = render(&backend, &mut renderer, &draw(conic, 1.0));
-    near(pixel(&pixels, 64 + 40, 64 + 1), [255, 0, 0, 255], 24, "just past the start angle");
+    near(
+        pixel(&pixels, 64 + 40, 64 + 1),
+        [255, 0, 0, 255],
+        24,
+        "just past the start angle",
+    );
     near(pixel(&pixels, 64 - 40, 64), [0, 255, 0, 255], 24, "half a turn around");
 }
 
@@ -194,10 +224,7 @@ fn the_coverage_mask_marker_is_skipped_until_the_renderer_composites_masks() {
     let plain = render(&backend, &mut renderer, &draw(request, 1.0));
 
     let mut marked = DrawList::new();
-    marked.draw_custom(
-        crate::draw_cmd::COVERAGE_MASK_PIPELINE_NAME,
-        Vec::<u8>::new(),
-    );
+    marked.draw_custom(crate::draw_cmd::COVERAGE_MASK_PIPELINE_NAME, Vec::<u8>::new());
     marked.draw_custom(MATERIAL_PIPELINE_NAME, request.encode_for_test());
     let with_marker = render(&backend, &mut renderer, &marked);
     assert_eq!(

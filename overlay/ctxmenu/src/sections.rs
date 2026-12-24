@@ -46,7 +46,10 @@ pub(crate) fn plan(items: &[ContextMenuItem]) -> Vec<Part> {
             if item.has_separator() && !parts.is_empty() {
                 parts.push(Part::Divider);
             }
-            parts.push(Part::Widget { index, item: item.clone() });
+            parts.push(Part::Widget {
+                index,
+                item: item.clone(),
+            });
             continue;
         }
         match parts.last_mut() {
@@ -55,7 +58,10 @@ pub(crate) fn plan(items: &[ContextMenuItem]) -> Vec<Part> {
                 if item.has_separator() && !parts.is_empty() {
                     parts.push(Part::Divider);
                 }
-                parts.push(Part::Rows { base: index, items: vec![item.clone()] });
+                parts.push(Part::Rows {
+                    base: index,
+                    items: vec![item.clone()],
+                });
             }
         }
     }
@@ -65,8 +71,14 @@ pub(crate) fn plan(items: &[ContextMenuItem]) -> Vec<Part> {
 /// How wide every part of the column is, in logical pixels: as wide as the widest row of words needs, and not less than the floor of the
 /// style or than any widget asks for. The parts are all this wide so that the rows, the widgets and the lines make one panel.
 pub(crate) fn menu_width(style: &ContextMenuStyle, content_widths: &[f32], items: &[ContextMenuItem]) -> f32 {
-    let words = geometry::item_widths(ContextMenuShape::List, style, content_widths).first().copied().unwrap_or(style.min_width);
-    items.iter().map(ContextMenuItem::widget_min_width).fold(words, f32::max)
+    let words = geometry::item_widths(ContextMenuShape::List, style, content_widths)
+        .first()
+        .copied()
+        .unwrap_or(style.min_width);
+    items
+        .iter()
+        .map(ContextMenuItem::widget_min_width)
+        .fold(words, f32::max)
 }
 
 /// The space above the line, the line, and the space below it, which together are the `gap` that a line adds, in logical pixels.
@@ -91,7 +103,12 @@ impl Sections<'_> {
     pub(crate) fn element(&self, ctx: &BuildContext) -> AnyElement {
         let lead = icon_lead(self.style, true, self.items, false);
         let measured = content_widths(ctx, self.items, self.style, true, lead);
-        let words: Vec<f32> = measured.iter().zip(self.items).filter(|(_, item)| !item.is_widget()).map(|(width, _)| *width).collect();
+        let words: Vec<f32> = measured
+            .iter()
+            .zip(self.items)
+            .filter(|(_, item)| !item.is_widget())
+            .map(|(width, _)| *width)
+            .collect();
         let width = menu_width(self.style, &words, self.items);
         // A run with no icon of its own keeps the room where another has one, so that the labels are in line.
         let icons = lead > 0.0;
@@ -120,7 +137,10 @@ impl Sections<'_> {
                 Part::Divider => Some(divider(self.style, width)),
             })
             .collect();
-        Column::new().horizontal_alignment(BoxAlignment::Start).children(parts).to_element(ctx)
+        Column::new()
+            .horizontal_alignment(BoxAlignment::Start)
+            .children(parts)
+            .to_element(ctx)
     }
 }
 
@@ -130,10 +150,11 @@ fn divider(style: &ContextMenuStyle, width: f32) -> AnyWidget {
     let inset = style.item_padding as u32;
     let across = (width - style.item_padding * 2.0).max(0.0);
     // As the rules of the app are made: a box of the line's size, with a colour over a child of that size.
-    let line = SizedBox::new()
-        .width(across)
-        .height(1.0)
-        .box_child(Container::new().color(style.separator_color).child(SizedBox::new().width(across).height(1.0)));
+    let line = SizedBox::new().width(across).height(1.0).box_child(
+        Container::new()
+            .color(style.separator_color)
+            .child(SizedBox::new().width(across).height(1.0)),
+    );
     Container::new()
         .width(width)
         .height(style.separator_gap)
@@ -179,7 +200,11 @@ mod tests {
     fn rows_of_words_are_one_run_and_a_widget_ends_it_with_the_numbers_the_menu_gives_them() {
         let items = [word("a"), word("b"), widget(), word("c"), word("d"), word("e")];
         assert_eq!(shape(&plan(&items)), ["R2@0", "W@2", "R3@3"]);
-        assert_eq!(shape(&plan(&[widget(), widget()])), ["W@0", "W@1"], "two widgets are not a run");
+        assert_eq!(
+            shape(&plan(&[widget(), widget()])),
+            ["W@0", "W@1"],
+            "two widgets are not a run"
+        );
         assert_eq!(shape(&plan(&[widget(), word("a")])), ["W@0", "R1@1"], "a widget first");
         assert!(plan(&[]).is_empty());
     }
@@ -211,12 +236,24 @@ mod tests {
     fn the_menu_is_as_wide_as_its_widest_row_of_words_and_not_less_than_the_floor_or_a_widget_asks() {
         let style = ContextMenuStyle::list();
         let items = [word("a"), widget()];
-        assert_eq!(menu_width(&style, &[40.0], &items), style.min_width, "the floor wins over a short label");
+        assert_eq!(
+            menu_width(&style, &[40.0], &items),
+            style.min_width,
+            "the floor wins over a short label"
+        );
         assert_eq!(menu_width(&style, &[400.0], &items), 400.0 + style.item_padding * 2.0);
         let wide = [word("a"), widget().min_width(500.0)];
-        assert_eq!(menu_width(&style, &[400.0], &wide), 500.0, "a widget that cannot be narrower makes the menu wider");
+        assert_eq!(
+            menu_width(&style, &[400.0], &wide),
+            500.0,
+            "a widget that cannot be narrower makes the menu wider"
+        );
         let only_widgets = [widget().min_width(10.0)];
-        assert_eq!(menu_width(&style, &[], &only_widgets), style.min_width, "no words: the floor");
+        assert_eq!(
+            menu_width(&style, &[], &only_widgets),
+            style.min_width,
+            "no words: the floor"
+        );
     }
 
     #[test]
@@ -224,14 +261,21 @@ mod tests {
         let (above, line, below) = divider_parts(9.0);
         assert_eq!((above, line, below), (4.0, 1.0, 4.0));
         assert_eq!(above + line + below, 9.0);
-        assert_eq!(divider_parts(0.0), (0.0, 1.0, 0.0), "no gap leaves the line alone, and does not go negative");
+        assert_eq!(
+            divider_parts(0.0),
+            (0.0, 1.0, 0.0),
+            "no gap leaves the line alone, and does not go negative"
+        );
     }
 
     fn headless_context() -> BuildContext<'static> {
         let canvas = Box::leak(Box::new(aimer_canvas::InnerCanvas::new()));
         BuildContext::new(
             aimer_canvas::FrameCanvas::new(canvas),
-            aimer_attribute::ResolvedSize { width: 600.0, height: 600.0 },
+            aimer_attribute::ResolvedSize {
+                width: 600.0,
+                height: 600.0,
+            },
             1.0,
             Default::default(),
             Default::default(),
@@ -246,7 +290,14 @@ mod tests {
         let ctx = headless_context();
         let style = ContextMenuStyle::list();
         let dismiss = ContextMenuDismiss::new();
-        let element = Sections { items: &items, style: &style, dismiss: &dismiss, dismiss_on_select: true, on_select: None }.element(&ctx);
+        let element = Sections {
+            items: &items,
+            style: &style,
+            dismiss: &dismiss,
+            dismiss_on_select: true,
+            on_select: None,
+        }
+        .element(&ctx);
         let size = element.layout(&ctx);
         (size.width, size.height)
     }
@@ -256,13 +307,20 @@ mod tests {
         let style = ContextMenuStyle::list();
         let (width, height) = laid_out(vec![word("Copy"), widget().separated(), word("Paste")]);
         // Two rows of words, a widget of 30, and the line that sets the widget apart.
-        assert_eq!(height, style.row_height * 2.0 + 30.0 + style.separator_gap, "the parts stack with nothing between them");
+        assert_eq!(
+            height,
+            style.row_height * 2.0 + 30.0 + style.separator_gap,
+            "the parts stack with nothing between them"
+        );
         assert_eq!(width, style.min_width, "short words: the floor of the style");
     }
 
     #[tokio::test]
     async fn a_widget_that_asks_for_a_width_makes_every_part_that_wide() {
-        let (width, _) = laid_out(vec![word("Copy"), ContextMenuItem::widget(24.0, |_| ZeroSizedBox).min_width(320.0)]);
+        let (width, _) = laid_out(vec![
+            word("Copy"),
+            ContextMenuItem::widget(24.0, |_| ZeroSizedBox).min_width(320.0),
+        ]);
         assert_eq!(width, 320.0);
     }
 

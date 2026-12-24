@@ -10,9 +10,15 @@
 use crate::{TrayItemId, TrayMenu, TrayMenuEntry};
 
 pub(super) enum Kind {
-    Item { id: TrayItemId, enabled: bool, checked: Option<bool> },
+    Item {
+        id: TrayItemId,
+        enabled: bool,
+        checked: Option<bool>,
+    },
     Separator,
-    Submenu { enabled: bool },
+    Submenu {
+        enabled: bool,
+    },
 }
 
 pub(super) struct Node {
@@ -41,7 +47,11 @@ impl FlatMenu {
         for entry in menu.entries() {
             let (kind, label) = match entry {
                 TrayMenuEntry::Item(item) => (
-                    Kind::Item { id: item.id, enabled: item.enabled, checked: item.checked },
+                    Kind::Item {
+                        id: item.id,
+                        enabled: item.enabled,
+                        checked: item.checked,
+                    },
                     escape(&item.title),
                 ),
                 TrayMenuEntry::Separator => (Kind::Separator, String::new()),
@@ -49,7 +59,11 @@ impl FlatMenu {
             };
             // Reserve the id before the children so ids follow display order.
             let id = self.nodes.len() as i32 + 1;
-            self.nodes.push(Node { kind, label, children: Vec::new() });
+            self.nodes.push(Node {
+                kind,
+                label,
+                children: Vec::new(),
+            });
             if let TrayMenuEntry::Submenu { menu, .. } = entry {
                 let children = self.push_all(menu);
                 self.nodes[id as usize - 1].children = children;
@@ -61,12 +75,19 @@ impl FlatMenu {
 
     /// The row numbered `id`; `None` for 0 (the root) and unknown ids.
     pub fn node(&self, id: i32) -> Option<&Node> {
-        usize::try_from(id).ok()?.checked_sub(1).and_then(|index| self.nodes.get(index))
+        usize::try_from(id)
+            .ok()?
+            .checked_sub(1)
+            .and_then(|index| self.nodes.get(index))
     }
 
     /// The ids under `id`, with 0 standing for the root.
     pub fn children_of(&self, id: i32) -> Option<&[i32]> {
-        if id == 0 { Some(&self.top) } else { self.node(id).map(|node| node.children.as_slice()) }
+        if id == 0 {
+            Some(&self.top)
+        } else {
+            self.node(id).map(|node| node.children.as_slice())
+        }
     }
 
     /// The application's id for the row, if the row is an item.

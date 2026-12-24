@@ -219,8 +219,7 @@ fn describe_fade_group(
         u64::from(device_scale.to_bits()),
         u64::from(is_srgb),
     ]);
-    let RetainedRenderOperationKind::OpacityGroupBegin { element, .. } = &operations[begin].kind
-    else {
+    let RetainedRenderOperationKind::OpacityGroupBegin { element, .. } = &operations[begin].kind else {
         return None;
     };
     for (offset, operation) in operations[begin + 1..].iter().enumerate() {
@@ -275,8 +274,7 @@ fn command_is_deterministic(command: &V2DrawCommand) -> bool {
     match command {
         V2DrawCommand::DrawExternalTexture { .. } => false,
         V2DrawCommand::DrawCustom { pipeline_name, .. } => {
-            pipeline_name.as_ref() == FADE_MASK_PIPELINE_NAME
-                || pipeline_name.as_ref() == MATERIAL_PIPELINE_NAME
+            pipeline_name.as_ref() == FADE_MASK_PIPELINE_NAME || pipeline_name.as_ref() == MATERIAL_PIPELINE_NAME
         }
         _ => true,
     }
@@ -308,8 +306,7 @@ impl<B: GpuBackend> Renderer<B> {
         opacity_target_key: PersistentTargetKey,
     ) -> Step {
         self.group_cache.capturing = None;
-        let RetainedRenderOperationKind::OpacityGroupBegin { element, .. } = operations[begin].kind
-        else {
+        let RetainedRenderOperationKind::OpacityGroupBegin { element, .. } = operations[begin].kind else {
             return Step::Draw;
         };
         if morph_open
@@ -342,11 +339,7 @@ impl<B: GpuBackend> Renderer<B> {
                 Step::Fill
             }
             Lookup::Hit => {
-                let Some(bind_group) = cache
-                    .entries
-                    .get(&element)
-                    .and_then(|entry| entry.bind_group.clone())
-                else {
+                let Some(bind_group) = cache.entries.get(&element).and_then(|entry| entry.bind_group.clone()) else {
                     return Step::Draw;
                 };
                 cache.hits += 1;
@@ -384,19 +377,18 @@ impl<B: GpuBackend> Renderer<B> {
         width: u32,
         height: u32,
     ) {
-        let (parent_view, parent_resolve, parent_origin, parent_width, parent_height) =
-            groups.last().map_or_else(
-                || (view.clone(), resolve_target.cloned(), (0, 0), width, height),
-                |parent| {
-                    (
-                        parent.render_view.clone(),
-                        parent.resolve_target.clone(),
-                        (parent.bounds.x, parent.bounds.y),
-                        parent.bounds.width,
-                        parent.bounds.height,
-                    )
-                },
-            );
+        let (parent_view, parent_resolve, parent_origin, parent_width, parent_height) = groups.last().map_or_else(
+            || (view.clone(), resolve_target.cloned(), (0, 0), width, height),
+            |parent| {
+                (
+                    parent.render_view.clone(),
+                    parent.resolve_target.clone(),
+                    (parent.bounds.x, parent.bounds.y),
+                    parent.bounds.width,
+                    parent.bounds.height,
+                )
+            },
+        );
         if let Some(parent) = groups.last() {
             self.materialize_clear(backend, parent);
         }
@@ -453,11 +445,7 @@ impl<B: GpuBackend> Renderer<B> {
         }
         let (width, height) = (content.bounds.width, content.bounds.height);
         let key = opacity_target_key.with_size(width, height);
-        let Some(source) = self.opacity_group_targets[content.depth]
-            .target
-            .texture()
-            .cloned()
-        else {
+        let Some(source) = self.opacity_group_targets[content.depth].target.texture().cloned() else {
             return;
         };
         let format = self.format;
@@ -469,14 +457,8 @@ impl<B: GpuBackend> Renderer<B> {
             return;
         }
         let bytes = u64::from(width) * u64::from(height) * 4;
-        if matches!(
-            result,
-            TargetEnsureResult::Created | TargetEnsureResult::Recreated
-        ) {
-            let target_view = entry
-                .target
-                .view()
-                .expect("an ensured target has a view");
+        if matches!(result, TargetEnsureResult::Created | TargetEnsureResult::Recreated) {
+            let target_view = entry.target.view().expect("an ensured target has a view");
             entry.bind_group = Some(
                 self.image_pipeline
                     .as_ref()

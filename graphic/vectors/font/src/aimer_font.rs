@@ -147,7 +147,9 @@ impl FontMetrics {
             let centred = f32::from(self.cap_height) / 2.0 - (ascent + descent) / 2.0;
             // The baseline stays inside the box: ascent cannot go negative and
             // the descent cannot cross to the other side of it.
-            centred.clamp(-limit, limit).clamp(-ascent.max(0.0), (-descent).max(0.0))
+            centred
+                .clamp(-limit, limit)
+                .clamp(-ascent.max(0.0), (-descent).max(0.0))
         } else {
             0.0
         };
@@ -189,10 +191,7 @@ impl HmtxTable {
         let tag = Tag::from_bytes(*b"hmtx");
         let required_size = checked_add(
             checked_mul(usize::from(metrics.number_of_h_metrics), 4)?,
-            checked_mul(
-                usize::from(metrics.num_glyphs - metrics.number_of_h_metrics),
-                2,
-            )?,
+            checked_mul(usize::from(metrics.num_glyphs - metrics.number_of_h_metrics), 2)?,
         )?;
         if table.len() < required_size {
             return Err(SfntError::MalformedTable(tag));
@@ -203,11 +202,7 @@ impl HmtxTable {
         for glyph_id in 0..metrics.num_glyphs {
             let metric_index = glyph_id.min(metrics.number_of_h_metrics - 1);
             let offset = checked_mul(usize::from(metric_index), 4)?;
-            advances.push(
-                reader
-                    .u16(offset)
-                    .map_err(|_| SfntError::MalformedTable(tag))?,
-            );
+            advances.push(reader.u16(offset).map_err(|_| SfntError::MalformedTable(tag))?);
         }
         Ok(Self { advances })
     }
@@ -257,12 +252,7 @@ impl VorgTable {
 }
 
 impl VerticalMetricsTable {
-    fn parse(
-        vhea: &[u8],
-        vmtx: &[u8],
-        vorg: Option<&[u8]>,
-        metrics: FontMetrics,
-    ) -> Result<Self, SfntError> {
+    fn parse(vhea: &[u8], vmtx: &[u8], vorg: Option<&[u8]>, metrics: FontMetrics) -> Result<Self, SfntError> {
         let vhea_tag = Tag::from_bytes(*b"vhea");
         if vhea.len() < 36 {
             return Err(SfntError::MalformedTable(vhea_tag));
@@ -364,9 +354,7 @@ impl VorgTable {
         for index in 0..count {
             let offset = checked_add(records_offset, checked_mul(usize::from(index), 4)?)?;
             let glyph_id = reader.u16(offset)?;
-            if glyph_id >= num_glyphs
-                || previous_glyph_id.is_some_and(|previous| glyph_id <= previous)
-            {
+            if glyph_id >= num_glyphs || previous_glyph_id.is_some_and(|previous| glyph_id <= previous) {
                 return Err(SfntError::MalformedTable(tag));
             }
             records.push((glyph_id, reader.i16(checked_add(offset, 2)?)?));
@@ -428,10 +416,7 @@ impl<'a> SfntFace<'a> {
     /// This is the cache-facing constructor. It preserves memory-mapped font
     /// data and avoids copying a font merely to make the validated face
     /// independent of the caller's borrow.
-    pub(crate) fn from_font_data(
-        data: FontData,
-        face_index: u32,
-    ) -> Result<SfntFace<'static>, SfntError> {
+    pub(crate) fn from_font_data(data: FontData, face_index: u32) -> Result<SfntFace<'static>, SfntError> {
         SfntFace::from_storage(FaceBytes::Owned(data), face_index)
     }
 
@@ -487,12 +472,8 @@ impl<'a> SfntFace<'a> {
             // face. A malformed unselected face must not hide in a shared
             // font buffer and become a later source of unchecked offsets.
             for face in 0..face_count {
-                let offset = reader.u32(
-                    12 + checked_mul(
-                        usize::try_from(face).map_err(|_| SfntError::ArithmeticOverflow)?,
-                        4,
-                    )?,
-                )?;
+                let offset = reader
+                    .u32(12 + checked_mul(usize::try_from(face).map_err(|_| SfntError::ArithmeticOverflow)?, 4)?)?;
                 validate_face_offset(&reader, offset)?;
             }
 
@@ -613,17 +594,13 @@ impl<'a> SfntFace<'a> {
             // instead of declining to the platform.
             return self.has_apple_private_color_tables();
         }
-        self.apple_private
-            .requires_platform_raster(self.has_standard_outline())
+        self.apple_private.requires_platform_raster(self.has_standard_outline())
     }
 
     /// Returns the COLR v0 layers for a glyph when the face also has a
     /// supported CPAL default palette. Unsupported color formats return
     /// `Ok(None)` so callers can retain their compatibility fallback.
-    pub(crate) fn color_layers(
-        &self,
-        glyph_id: u16,
-    ) -> Result<Option<&[color::ColorLayer]>, SfntError> {
+    pub(crate) fn color_layers(&self, glyph_id: u16) -> Result<Option<&[color::ColorLayer]>, SfntError> {
         self.color_cache
             .get_or_init(|| color::parse(self))
             .as_ref()
@@ -632,30 +609,18 @@ impl<'a> SfntFace<'a> {
     }
 
     /// Returns a color from the face's default CPAL palette.
-    pub(crate) fn palette_color(
-        &self,
-        palette_index: u16,
-    ) -> Result<Option<color::ColorRgba>, SfntError> {
+    pub(crate) fn palette_color(&self, palette_index: u16) -> Result<Option<color::ColorRgba>, SfntError> {
         self.color_cache
             .get_or_init(|| color::parse(self))
             .as_ref()
             .map_err(|error| *error)
-            .map(|tables| {
-                tables
-                    .as_ref()
-                    .and_then(|tables| tables.palette_color(palette_index))
-            })
+            .map(|tables| tables.as_ref().and_then(|tables| tables.palette_color(palette_index)))
     }
 
     /// Rasterizes a supported embedded bitmap strike using the face-local
     /// parsed `sbix` or `CBDT`/`CBLC` index. Encoded image bytes are decoded
     /// only for the requested glyph and are never retained in the face cache.
-    pub(crate) fn bitmap_glyph(
-        &self,
-        glyph_id: u16,
-        font_size: f32,
-        advance_width: f32,
-    ) -> Option<RasterizedGlyph> {
+    pub(crate) fn bitmap_glyph(&self, glyph_id: u16, font_size: f32, advance_width: f32) -> Option<RasterizedGlyph> {
         let tables = self
             .bitmap_cache
             .get_or_init(|| bitmap::parse(self))
@@ -682,9 +647,7 @@ impl<'a> SfntFace<'a> {
     /// Reports whether the face carries an outline table the Aimer rasterizer
     /// can decode without a platform text API.
     pub(crate) fn has_standard_outline(&self) -> bool {
-        self.table(*b"glyf").is_some()
-            || self.table(*b"CFF ").is_some()
-            || self.table(*b"CFF2").is_some()
+        self.table(*b"glyf").is_some() || self.table(*b"CFF ").is_some() || self.table(*b"CFF2").is_some()
     }
 
     /// Reads the face's OpenType `OS/2` design weight when it is present.
@@ -729,11 +692,7 @@ impl<'a> SfntFace<'a> {
     /// Looks up a Unicode variation sequence using a format 14 `cmap`
     /// subtable, falling back to the base character when the selector is not
     /// declared by the font.
-    pub(crate) fn glyph_index_with_variation(
-        &self,
-        codepoint: u32,
-        selector: u32,
-    ) -> Result<Option<u16>, SfntError> {
+    pub(crate) fn glyph_index_with_variation(&self, codepoint: u32, selector: u32) -> Result<Option<u16>, SfntError> {
         if codepoint > 0x0010_ffff || selector > 0x0010_ffff {
             return Ok(None);
         }
@@ -840,10 +799,7 @@ impl<'a> SfntFace<'a> {
 
     /// Returns one glyph's vertical advance, top side bearing, and vertical
     /// origin. Glyphs outside `maxp.numGlyphs` are reported as unavailable.
-    pub(crate) fn vertical_glyph_metrics(
-        &self,
-        glyph_id: u16,
-    ) -> Result<Option<VerticalGlyphMetrics>, SfntError> {
+    pub(crate) fn vertical_glyph_metrics(&self, glyph_id: u16) -> Result<Option<VerticalGlyphMetrics>, SfntError> {
         let Some(vertical_metrics) = self.vertical_metrics()? else {
             return Ok(None);
         };
@@ -858,9 +814,7 @@ impl<'a> SfntFace<'a> {
             let metrics = self.metrics()?;
             *vertical_metrics.origin_cache[usize::from(glyph_id)]
                 .get_or_init(|| {
-                    Ok(self
-                        .glyph_y_max(glyph_id, metrics)?
-                        .unwrap_or(i32::from(metrics.y_max))
+                    Ok(self.glyph_y_max(glyph_id, metrics)?.unwrap_or(i32::from(metrics.y_max))
                         + i32::from(record.top_side_bearing))
                 })
                 .as_ref()
@@ -906,11 +860,9 @@ impl<'a> SfntFace<'a> {
             origin_delta
         };
         Ok(Some(VerticalGlyphMetrics {
-            advance_height: (i32::from(metrics.advance_height) + advance_delta)
-                .clamp(0, i32::from(u16::MAX)) as u16,
+            advance_height: (i32::from(metrics.advance_height) + advance_delta).clamp(0, i32::from(u16::MAX)) as u16,
             top_side_bearing: (i32::from(metrics.top_side_bearing) + bearing_delta)
-                .clamp(i32::from(i16::MIN), i32::from(i16::MAX))
-                as i16,
+                .clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
             vert_origin_y: metrics.vert_origin_y.saturating_add(origin_delta),
         }))
     }
@@ -952,11 +904,7 @@ impl<'a> SfntFace<'a> {
         weight: u16,
     ) -> Result<Option<i32>, SfntError> {
         let (coordinates, coordinate_count) = self.coordinates_for_weight_instance(weight);
-        self.glyph_advance_with_metrics_at_coordinates(
-            glyph_id,
-            metrics,
-            &coordinates[..coordinate_count],
-        )
+        self.glyph_advance_with_metrics_at_coordinates(glyph_id, metrics, &coordinates[..coordinate_count])
     }
 
     /// Returns one glyph's horizontal advance after applying a complete
@@ -979,10 +927,7 @@ impl<'a> SfntFace<'a> {
     /// The table is parsed once and retained by the face. Callers that draw a
     /// run should hold this slice while walking glyph ids instead of invoking
     /// [`Self::glyph_advance_with_metrics`] for every glyph.
-    pub(crate) fn glyph_advances_with_metrics(
-        &self,
-        metrics: FontMetrics,
-    ) -> Result<&[u16], SfntError> {
+    pub(crate) fn glyph_advances_with_metrics(&self, metrics: FontMetrics) -> Result<&[u16], SfntError> {
         self.hmtx_cache
             .get_or_init(|| {
                 self.required_table(*b"hmtx")
@@ -1157,8 +1102,7 @@ impl<'a> SfntFace<'a> {
     }
 
     fn required_table(&self, tag: [u8; 4]) -> Result<&[u8], SfntError> {
-        self.table(tag)
-            .ok_or(SfntError::MissingTable(Tag::from_bytes(tag)))
+        self.table(tag).ok_or(SfntError::MissingTable(Tag::from_bytes(tag)))
     }
 
     fn from_directory(bytes: &[u8], face_offset: u32) -> Result<Vec<TableRecord>, SfntError> {
@@ -1182,10 +1126,7 @@ impl<'a> SfntFace<'a> {
 
         let mut tables = Vec::with_capacity(usize::from(table_count));
         for index in 0..table_count {
-            let record_offset = checked_add(
-                offset,
-                checked_add(12, checked_mul(usize::from(index), 16)?)?,
-            )?;
+            let record_offset = checked_add(offset, checked_add(12, checked_mul(usize::from(index), 16)?)?)?;
             let tag = reader.tag(record_offset)?;
             if tables.iter().any(|record: &TableRecord| record.tag == tag) {
                 return Err(SfntError::DuplicateTable(tag));
@@ -1193,9 +1134,7 @@ impl<'a> SfntFace<'a> {
 
             let table_offset = reader.u32(checked_add(record_offset, 8)?)?;
             let table_length = reader.u32(checked_add(record_offset, 12)?)?;
-            if usize::try_from(table_length).map_err(|_| SfntError::ArithmeticOverflow)?
-                > MAX_TABLE_BYTES
-            {
+            if usize::try_from(table_length).map_err(|_| SfntError::ArithmeticOverflow)? > MAX_TABLE_BYTES {
                 return Err(SfntError::TableTooLarge {
                     tag,
                     length: table_length,
@@ -1203,10 +1142,8 @@ impl<'a> SfntFace<'a> {
                 });
             }
 
-            let table_offset_usize =
-                usize::try_from(table_offset).map_err(|_| SfntError::ArithmeticOverflow)?;
-            let table_length_usize =
-                usize::try_from(table_length).map_err(|_| SfntError::ArithmeticOverflow)?;
+            let table_offset_usize = usize::try_from(table_offset).map_err(|_| SfntError::ArithmeticOverflow)?;
+            let table_length_usize = usize::try_from(table_length).map_err(|_| SfntError::ArithmeticOverflow)?;
             let Some(table_end) = table_offset_usize.checked_add(table_length_usize) else {
                 return Err(SfntError::ArithmeticOverflow);
             };
@@ -1306,19 +1243,11 @@ impl ParsedAimerFont {
     }
 
     fn intern_variation_axes(&self, weight: u16, axes: &[(u32, f32)]) -> Option<u32> {
-        let coordinates = self
-            .face
-            .normalized_variation_coordinates(weight, axes)
-            .ok()??;
+        let coordinates = self.face.normalized_variation_coordinates(weight, axes).ok()??;
         self.variation_instances.write().ok()?.intern(coordinates)
     }
 
-    fn with_variation_coordinates<R>(
-        &self,
-        weight: u16,
-        variation_id: u32,
-        f: impl FnOnce(&[f32]) -> R,
-    ) -> R {
+    fn with_variation_coordinates<R>(&self, weight: u16, variation_id: u32, f: impl FnOnce(&[f32]) -> R) -> R {
         if variation_id != 0
             && let Ok(instances) = self.variation_instances.read()
             && let Some(coordinates) = instances.coordinates(variation_id)
@@ -1337,8 +1266,7 @@ struct ParsedAimerFontKey {
     face_index: u32,
 }
 
-static PARSED_AIMER_FONTS: OnceLock<RwLock<HashMap<ParsedAimerFontKey, Arc<ParsedAimerFont>>>> =
-    OnceLock::new();
+static PARSED_AIMER_FONTS: OnceLock<RwLock<HashMap<ParsedAimerFontKey, Arc<ParsedAimerFont>>>> = OnceLock::new();
 
 /// The primary face is the hot path for every worker and every plain-text
 /// rasterizer. Keep one lock-free handle for it after the first request; the
@@ -1401,20 +1329,14 @@ fn parsed_aimer_font(data: FontData, face_index: u32) -> Result<Arc<ParsedAimerF
 /// character map and metrics tables are parsed once per face rather than once
 /// per call. A face this cache cannot build — its metrics tables are unusable —
 /// is an error here, and callers fall back to reading the bytes directly.
-pub(crate) fn shared_face(
-    data: FontData,
-    face_index: u32,
-) -> Result<SharedParsedAimerFont, SfntError> {
+pub(crate) fn shared_face(data: FontData, face_index: u32) -> Result<SharedParsedAimerFont, SfntError> {
     parsed_aimer_font(data, face_index)
 }
 
 /// Parses and compiles the shared state needed before a shaping batch enters
 /// Rayon. The returned handle is immutable and can be cloned into every
 /// worker without another table parse or layout compilation.
-pub(crate) fn prewarm_font_data(
-    data: FontData,
-    face_index: u32,
-) -> Result<SharedParsedAimerFont, SfntError> {
+pub(crate) fn prewarm_font_data(data: FontData, face_index: u32) -> Result<SharedParsedAimerFont, SfntError> {
     let parsed = parsed_aimer_font(data, face_index)?;
     parsed.layout()?;
     Ok(parsed)
@@ -1435,10 +1357,7 @@ pub(crate) fn primary_metrics(data: FontData, face_index: u32) -> Option<FontMet
 
 /// Returns metrics from the shared parsed face without constructing a second
 /// temporary SFNT reader for the same font data.
-pub(crate) fn metrics_from_font_data(
-    data: FontData,
-    face_index: u32,
-) -> Result<FontMetrics, SfntError> {
+pub(crate) fn metrics_from_font_data(data: FontData, face_index: u32) -> Result<FontMetrics, SfntError> {
     parsed_aimer_font(data, face_index).map(|parsed| parsed.metrics)
 }
 
@@ -1460,10 +1379,7 @@ impl AimerFontState {
     /// process-wide; only the small mutable raster handle is local.
     pub(crate) fn from_shared(shared: SharedParsedAimerFont) -> Self {
         let raster_cache = rasterize::GlyphRasterCache::with_shared(shared.raster_cache.clone());
-        Self {
-            shared,
-            raster_cache,
-        }
+        Self { shared, raster_cache }
     }
 
     /// Returns the immutable parsed face so preparation workers can share it
@@ -1505,11 +1421,7 @@ impl AimerFontState {
     /// precision before interning, so equivalent requests share all caches.
     /// An empty request uses id zero, which preserves the fast weight-only
     /// path; invalid or unsupported requests return `None`.
-    pub(crate) fn variation_instance_for_axes(
-        &self,
-        weight: u16,
-        axes: &[(u32, f32)],
-    ) -> Option<u32> {
+    pub(crate) fn variation_instance_for_axes(&self, weight: u16, axes: &[(u32, f32)]) -> Option<u32> {
         if axes.is_empty() {
             return Some(0);
         }
@@ -1517,10 +1429,7 @@ impl AimerFontState {
     }
 
     /// Shapes `text` through the cached face and layout state.
-    pub(crate) fn shape_run(
-        &self,
-        text: &str,
-    ) -> Result<Option<layout::AimerShapedRun>, SfntError> {
+    pub(crate) fn shape_run(&self, text: &str) -> Result<Option<layout::AimerShapedRun>, SfntError> {
         self.shape_run_with_options(text, None, false)
     }
 
@@ -1546,17 +1455,16 @@ impl AimerFontState {
         weight: u16,
     ) -> Result<Option<layout::AimerShapedRun>, SfntError> {
         let layout = self.shared.layout()?;
-        self.shared
-            .with_variation_coordinates(weight, 0, |coordinates| {
-                layout::shape_run_with_layout_options_at_coordinates(
-                    &self.shared.face,
-                    layout,
-                    text,
-                    language,
-                    vertical,
-                    coordinates,
-                )
-            })
+        self.shared.with_variation_coordinates(weight, 0, |coordinates| {
+            layout::shape_run_with_layout_options_at_coordinates(
+                &self.shared.face,
+                layout,
+                text,
+                language,
+                vertical,
+                coordinates,
+            )
+        })
     }
 
     /// Shapes a run at an interned arbitrary variation instance.
@@ -1583,11 +1491,7 @@ impl AimerFontState {
     }
 
     /// Returns the selected HVAR horizontal advance delta in font units.
-    pub(crate) fn horizontal_advance_delta(
-        &self,
-        glyph_id: u16,
-        weight: u16,
-    ) -> Result<i32, SfntError> {
+    pub(crate) fn horizontal_advance_delta(&self, glyph_id: u16, weight: u16) -> Result<i32, SfntError> {
         self.shared.face.horizontal_advance_delta(glyph_id, weight)
     }
 
@@ -1609,12 +1513,7 @@ impl AimerFontState {
     }
 
     /// Returns a variable face's selected horizontal advance in pixels.
-    pub(crate) fn advance_width_for_glyph_at_weight(
-        &self,
-        glyph_id: u16,
-        font_size: f32,
-        weight: u16,
-    ) -> Option<f32> {
+    pub(crate) fn advance_width_for_glyph_at_weight(&self, glyph_id: u16, font_size: f32, weight: u16) -> Option<f32> {
         self.advance_width_for_glyph_at_variation(glyph_id, font_size, weight, 0)
     }
 
@@ -1630,11 +1529,9 @@ impl AimerFontState {
         let advance = self
             .shared
             .with_variation_coordinates(weight, variation_id, |coordinates| {
-                self.shared.face.glyph_advance_with_metrics_at_coordinates(
-                    glyph_id,
-                    self.shared.metrics,
-                    coordinates,
-                )
+                self.shared
+                    .face
+                    .glyph_advance_with_metrics_at_coordinates(glyph_id, self.shared.metrics, coordinates)
             })
             .ok()??;
         Some(advance as f32 * (font_size / f32::from(self.shared.metrics.units_per_em)))
@@ -1673,11 +1570,7 @@ impl AimerFontState {
 
     /// Looks up a Unicode scalar through the face-local parsed cmap.
     pub(crate) fn glyph_index(&self, codepoint: char) -> Option<u16> {
-        self.shared
-            .face
-            .glyph_index(codepoint as u32)
-            .ok()
-            .flatten()
+        self.shared.face.glyph_index(codepoint as u32).ok().flatten()
     }
 
     /// Rasterizes a pending glyph slice through the cached face and metrics.
@@ -1702,12 +1595,7 @@ impl AimerFontState {
     /// bitmap. Failed glyphs are omitted so the caller can route only those
     /// keys through its compatibility fallback. The return value is `true`
     /// only when every requested key was rasterized by Aimer.
-    pub(crate) fn rasterize_glyphs_into<F>(
-        &mut self,
-        glyphs: &[GlyphKey],
-        font_size: f32,
-        emit: F,
-    ) -> bool
+    pub(crate) fn rasterize_glyphs_into<F>(&mut self, glyphs: &[GlyphKey], font_size: f32, emit: F) -> bool
     where
         F: FnMut(GlyphKey, RasterizedGlyph),
     {
@@ -1955,10 +1843,7 @@ fn parse_format0_cmap(subtable: &[u8]) -> Result<Vec<u16>, SfntError> {
         return Err(SfntError::MalformedCmap(0));
     }
     let bytes = reader.range(6, 256)?;
-    Ok(bytes
-        .iter()
-        .map(|glyph| u16::from(*glyph))
-        .collect::<Vec<_>>())
+    Ok(bytes.iter().map(|glyph| u16::from(*glyph)).collect::<Vec<_>>())
 }
 
 fn parse_format4_cmap(subtable: &[u8]) -> Result<Vec<CmapSegment>, SfntError> {
@@ -2088,9 +1973,7 @@ fn parse_format14_cmap(subtable: &[u8]) -> Result<Vec<VariationSelectorRecord>, 
     for index in 0..record_count {
         let offset = checked_add(10, checked_mul(index, 11)?)?;
         let selector = reader.u24(offset)?;
-        if !is_variation_selector(selector)
-            || previous_selector.is_some_and(|previous| selector <= previous)
-        {
+        if !is_variation_selector(selector) || previous_selector.is_some_and(|previous| selector <= previous) {
             return Err(SfntError::MalformedCmap(14));
         }
         previous_selector = Some(selector);
@@ -2107,10 +1990,8 @@ fn parse_format14_cmap(subtable: &[u8]) -> Result<Vec<VariationSelectorRecord>, 
         } else {
             parse_non_default_uvs_mappings(&subtable[..length], non_default_offset)?
         };
-        let default_count =
-            u32::try_from(default_ranges.len()).map_err(|_| SfntError::ArithmeticOverflow)?;
-        let non_default_count =
-            u32::try_from(non_default_mappings.len()).map_err(|_| SfntError::ArithmeticOverflow)?;
+        let default_count = u32::try_from(default_ranges.len()).map_err(|_| SfntError::ArithmeticOverflow)?;
+        let non_default_count = u32::try_from(non_default_mappings.len()).map_err(|_| SfntError::ArithmeticOverflow)?;
         total_entries = total_entries
             .checked_add(default_count)
             .and_then(|value| value.checked_add(non_default_count))
@@ -2144,9 +2025,7 @@ fn parse_default_uvs_ranges(subtable: &[u8], offset: u32) -> Result<Vec<UnicodeR
         let record = checked_add(offset, checked_add(4, checked_mul(index, 4)?)?)?;
         let start = reader.u24(record)?;
         let additional = u32::from(reader.range(checked_add(record, 3)?, 1)?[0]);
-        let end = start
-            .checked_add(additional)
-            .ok_or(SfntError::MalformedCmap(14))?;
+        let end = start.checked_add(additional).ok_or(SfntError::MalformedCmap(14))?;
         if end > 0x0010_ffff || previous_end.is_some_and(|previous| start <= previous) {
             return Err(SfntError::MalformedCmap(14));
         }
@@ -2156,10 +2035,7 @@ fn parse_default_uvs_ranges(subtable: &[u8], offset: u32) -> Result<Vec<UnicodeR
     Ok(ranges)
 }
 
-fn parse_non_default_uvs_mappings(
-    subtable: &[u8],
-    offset: u32,
-) -> Result<Vec<VariationMapping>, SfntError> {
+fn parse_non_default_uvs_mappings(subtable: &[u8], offset: u32) -> Result<Vec<VariationMapping>, SfntError> {
     let offset = usize::try_from(offset).map_err(|_| SfntError::ArithmeticOverflow)?;
     let reader = Reader::new(subtable);
     let count = reader.u32(offset)?;
@@ -2349,10 +2225,7 @@ fn lookup_format12(subtable: &[u8], codepoint: u32) -> Result<Option<u16>, SfntE
     if groups > MAX_CMAP_GROUPS {
         return Err(SfntError::MalformedCmap(12));
     }
-    let group_bytes = checked_mul(
-        usize::try_from(groups).map_err(|_| SfntError::ArithmeticOverflow)?,
-        12,
-    )?;
+    let group_bytes = checked_mul(usize::try_from(groups).map_err(|_| SfntError::ArithmeticOverflow)?, 12)?;
     let groups_end = checked_add(16, group_bytes)?;
     reader.range(0, groups_end)?;
 
@@ -2360,10 +2233,7 @@ fn lookup_format12(subtable: &[u8], codepoint: u32) -> Result<Option<u16>, SfntE
     for index in 0..groups {
         let offset = checked_add(
             16,
-            checked_mul(
-                usize::try_from(index).map_err(|_| SfntError::ArithmeticOverflow)?,
-                12,
-            )?,
+            checked_mul(usize::try_from(index).map_err(|_| SfntError::ArithmeticOverflow)?, 12)?,
         )?;
         let start = reader.u32(offset)?;
         let end = reader.u32(checked_add(offset, 4)?)?;
@@ -2379,10 +2249,7 @@ fn lookup_format12(subtable: &[u8], codepoint: u32) -> Result<Option<u16>, SfntE
         let index = low + (high - low) / 2;
         let offset = checked_add(
             16,
-            checked_mul(
-                usize::try_from(index).map_err(|_| SfntError::ArithmeticOverflow)?,
-                12,
-            )?,
+            checked_mul(usize::try_from(index).map_err(|_| SfntError::ArithmeticOverflow)?, 12)?,
         )?;
         let start = reader.u32(offset)?;
         let end = reader.u32(checked_add(offset, 4)?)?;
@@ -2419,20 +2286,14 @@ fn lookup_format14(
     }
     let reader = Reader::new(&subtable[..length]);
     let records = reader.u32(6)?;
-    let records_bytes = checked_mul(
-        usize::try_from(records).map_err(|_| SfntError::ArithmeticOverflow)?,
-        11,
-    )?;
+    let records_bytes = checked_mul(usize::try_from(records).map_err(|_| SfntError::ArithmeticOverflow)?, 11)?;
     let records_end = checked_add(10, records_bytes)?;
     reader.range(0, records_end)?;
 
     for index in 0..records {
         let offset = checked_add(
             10,
-            checked_mul(
-                usize::try_from(index).map_err(|_| SfntError::ArithmeticOverflow)?,
-                11,
-            )?,
+            checked_mul(usize::try_from(index).map_err(|_| SfntError::ArithmeticOverflow)?, 11)?,
         )?;
         let record_selector = reader.u24(offset)?;
         let default_offset = reader.u32(checked_add(offset, 3)?)?;
@@ -2442,8 +2303,7 @@ fn lookup_format14(
         }
 
         if non_default_offset != 0
-            && let Some(glyph) =
-                lookup_non_default_uvs(&subtable[..length], non_default_offset, codepoint)?
+            && let Some(glyph) = lookup_non_default_uvs(&subtable[..length], non_default_offset, codepoint)?
         {
             return Ok(nonzero_glyph(glyph));
         }
@@ -2456,28 +2316,18 @@ fn lookup_format14(
     Ok(base_glyph)
 }
 
-fn lookup_non_default_uvs(
-    subtable: &[u8],
-    offset: u32,
-    codepoint: u32,
-) -> Result<Option<u16>, SfntError> {
+fn lookup_non_default_uvs(subtable: &[u8], offset: u32, codepoint: u32) -> Result<Option<u16>, SfntError> {
     let offset = usize::try_from(offset).map_err(|_| SfntError::ArithmeticOverflow)?;
     let reader = Reader::new(subtable);
     let mappings = reader.u32(offset)?;
-    let mapping_bytes = checked_mul(
-        usize::try_from(mappings).map_err(|_| SfntError::ArithmeticOverflow)?,
-        5,
-    )?;
+    let mapping_bytes = checked_mul(usize::try_from(mappings).map_err(|_| SfntError::ArithmeticOverflow)?, 5)?;
     let end = checked_add(checked_add(offset, 4)?, mapping_bytes)?;
     reader.range(0, end)?;
 
     for index in 0..mappings {
         let record_offset = checked_add(
             checked_add(offset, 4)?,
-            checked_mul(
-                usize::try_from(index).map_err(|_| SfntError::ArithmeticOverflow)?,
-                5,
-            )?,
+            checked_mul(usize::try_from(index).map_err(|_| SfntError::ArithmeticOverflow)?, 5)?,
         )?;
         let unicode = reader.u24(record_offset)?;
         if unicode == codepoint {
@@ -2491,26 +2341,18 @@ fn is_default_uvs(subtable: &[u8], offset: u32, codepoint: u32) -> Result<bool, 
     let offset = usize::try_from(offset).map_err(|_| SfntError::ArithmeticOverflow)?;
     let reader = Reader::new(subtable);
     let ranges = reader.u32(offset)?;
-    let range_bytes = checked_mul(
-        usize::try_from(ranges).map_err(|_| SfntError::ArithmeticOverflow)?,
-        4,
-    )?;
+    let range_bytes = checked_mul(usize::try_from(ranges).map_err(|_| SfntError::ArithmeticOverflow)?, 4)?;
     let end = checked_add(checked_add(offset, 4)?, range_bytes)?;
     reader.range(0, end)?;
 
     for index in 0..ranges {
         let record_offset = checked_add(
             checked_add(offset, 4)?,
-            checked_mul(
-                usize::try_from(index).map_err(|_| SfntError::ArithmeticOverflow)?,
-                4,
-            )?,
+            checked_mul(usize::try_from(index).map_err(|_| SfntError::ArithmeticOverflow)?, 4)?,
         )?;
         let start = reader.u24(record_offset)?;
         let additional = u32::from(reader.range(checked_add(record_offset, 3)?, 1)?[0]);
-        let end = start
-            .checked_add(additional)
-            .ok_or(SfntError::MalformedCmap(14))?;
+        let end = start.checked_add(additional).ok_or(SfntError::MalformedCmap(14))?;
         if end > 0x0010_ffff {
             return Err(SfntError::MalformedCmap(14));
         }
@@ -2551,12 +2393,8 @@ impl<'a> Reader<'a> {
     }
 
     fn range(&self, offset: usize, size: usize) -> Result<&'a [u8], SfntError> {
-        let end = offset
-            .checked_add(size)
-            .ok_or(SfntError::ArithmeticOverflow)?;
-        self.bytes
-            .get(offset..end)
-            .ok_or(SfntError::Truncated { offset, size })
+        let end = offset.checked_add(size).ok_or(SfntError::ArithmeticOverflow)?;
+        self.bytes.get(offset..end).ok_or(SfntError::Truncated { offset, size })
     }
 
     fn tag(&self, offset: usize) -> Result<Tag, SfntError> {
@@ -2610,10 +2448,7 @@ fn validate_face_offset(reader: &Reader<'_>, offset: u32) -> Result<(), SfntErro
 }
 
 fn is_sfnt_signature(tag: Tag) -> bool {
-    tag == Tag(*b"OTTO")
-        || tag == Tag(*b"true")
-        || tag == Tag(*b"typ1")
-        || tag == Tag::from_bytes([0, 1, 0, 0])
+    tag == Tag(*b"OTTO") || tag == Tag(*b"true") || tag == Tag(*b"typ1") || tag == Tag::from_bytes([0, 1, 0, 0])
 }
 
 const MAX_FUZZ_FONT_BYTES: usize = 4 * 1024 * 1024;
@@ -2660,12 +2495,7 @@ pub fn fuzz_outlines(data: &[u8]) {
     glyph_ids[0] = 0;
     glyph_ids[1] = metrics.num_glyphs.saturating_sub(1);
     let mut count = 2;
-    for chunk in font_bytes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .take(glyph_ids.len() - count)
-    {
+    for chunk in font_bytes.as_chunks::<2>().0.iter().take(glyph_ids.len() - count) {
         glyph_ids[count] = u16::from_be_bytes(*chunk);
         count += 1;
     }
@@ -2677,9 +2507,9 @@ pub fn fuzz_outlines(data: &[u8]) {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use super::FontMetrics;
     use super::cff::CffPathCommand;
     use super::{MAX_TABLE_BYTES, SfntError, SfntFace, Tag, VerticalGlyphMetrics};
-    use super::FontMetrics;
 
     fn face_metrics(ascender: i16, descender: i16, line_gap: i16, cap_height: i16) -> FontMetrics {
         FontMetrics {
@@ -2858,10 +2688,8 @@ pub(crate) mod tests {
             bytes.resize(bytes.len() + padding, 0);
             let table_offset = bytes.len();
             bytes[record_offset..record_offset + 4].copy_from_slice(tag);
-            bytes[record_offset + 8..record_offset + 12]
-                .copy_from_slice(&(table_offset as u32).to_be_bytes());
-            bytes[record_offset + 12..record_offset + 16]
-                .copy_from_slice(&(data.len() as u32).to_be_bytes());
+            bytes[record_offset + 8..record_offset + 12].copy_from_slice(&(table_offset as u32).to_be_bytes());
+            bytes[record_offset + 12..record_offset + 16].copy_from_slice(&(data.len() as u32).to_be_bytes());
             bytes.extend_from_slice(data);
         }
         bytes
@@ -2951,9 +2779,9 @@ pub(crate) mod tests {
     fn bitmap_fingerprint(bitmap: &[u8]) -> u64 {
         const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
         const PRIME: u64 = 0x0000_0100_0000_01b3;
-        bitmap.iter().fold(OFFSET, |hash, byte| {
-            (hash ^ u64::from(*byte)).wrapping_mul(PRIME)
-        })
+        bitmap
+            .iter()
+            .fold(OFFSET, |hash, byte| (hash ^ u64::from(*byte)).wrapping_mul(PRIME))
     }
 
     fn composite_glyf_tables() -> (Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>) {
@@ -2997,9 +2825,7 @@ pub(crate) mod tests {
         let mut offset = 1_u8;
         bytes.push(offset);
         for item in items {
-            offset = offset
-                .checked_add(item.len() as u8)
-                .expect("test INDEX fits");
+            offset = offset.checked_add(item.len() as u8).expect("test INDEX fits");
             bytes.push(offset);
         }
         for item in items {
@@ -3164,11 +2990,8 @@ pub(crate) mod tests {
         use super::super::font_resolver::FontData;
         use super::AimerFontState;
 
-        let data = FontData::Shared(Arc::from(
-            &include_bytes!("../fonts/JetBrainsMono-Regular.ttf")[..],
-        ));
-        let state = AimerFontState::from_font_data(data, 0)
-            .expect("checked-in font should build a cached state");
+        let data = FontData::Shared(Arc::from(&include_bytes!("../fonts/JetBrainsMono-Regular.ttf")[..]));
+        let state = AimerFontState::from_font_data(data, 0).expect("checked-in font should build a cached state");
 
         state
             .shape_run("AV")
@@ -3191,11 +3014,8 @@ pub(crate) mod tests {
         use super::super::font_resolver::FontData;
         use super::AimerFontState;
 
-        let data = FontData::Shared(Arc::from(
-            &include_bytes!("../fonts/JetBrainsMono-Regular.ttf")[..],
-        ));
-        let mut state = AimerFontState::from_font_data(data, 0)
-            .expect("checked-in font should build a cached state");
+        let data = FontData::Shared(Arc::from(&include_bytes!("../fonts/JetBrainsMono-Regular.ttf")[..]));
+        let mut state = AimerFontState::from_font_data(data, 0).expect("checked-in font should build a cached state");
         let glyph_id = state
             .shared
             .face
@@ -3218,10 +3038,7 @@ pub(crate) mod tests {
 
         assert_eq!(first.bitmap, second.bitmap);
         assert_eq!((first.width, first.height), (second.width, second.height));
-        assert_eq!(
-            (first.offset_x, first.offset_y),
-            (second.offset_x, second.offset_y)
-        );
+        assert_eq!((first.offset_x, first.offset_y), (second.offset_x, second.offset_y));
         assert_eq!(state.outline_cache_len(), 1);
         assert_eq!(state.flattened_edge_cache_len(), 1);
     }
@@ -3234,13 +3051,10 @@ pub(crate) mod tests {
         use super::super::glyph_rasterizer::GlyphKey;
         use super::AimerFontState;
 
-        let data = FontData::Shared(Arc::from(
-            &include_bytes!("../fonts/JetBrainsMono-Regular.ttf")[..],
-        ));
-        let mut scalar = AimerFontState::from_font_data(data.clone(), 0)
-            .expect("checked-in font should build a cached state");
-        let mut batch = AimerFontState::from_font_data(data, 0)
-            .expect("checked-in font should build a cached state");
+        let data = FontData::Shared(Arc::from(&include_bytes!("../fonts/JetBrainsMono-Regular.ttf")[..]));
+        let mut scalar =
+            AimerFontState::from_font_data(data.clone(), 0).expect("checked-in font should build a cached state");
+        let mut batch = AimerFontState::from_font_data(data, 0).expect("checked-in font should build a cached state");
         let glyphs = ['A', 'V', 'g']
             .into_iter()
             .map(|codepoint| {
@@ -3278,10 +3092,7 @@ pub(crate) mod tests {
         assert_eq!(actual.len(), expected.len());
         for (actual, expected) in actual.iter().zip(expected.iter()) {
             assert_eq!(actual.bitmap, expected.bitmap);
-            assert_eq!(
-                (actual.width, actual.height),
-                (expected.width, expected.height)
-            );
+            assert_eq!((actual.width, actual.height), (expected.width, expected.height));
             assert_eq!(
                 (actual.offset_x, actual.offset_y),
                 (expected.offset_x, expected.offset_y)
@@ -3301,8 +3112,8 @@ pub(crate) mod tests {
         let data = FontData::Shared(Arc::from(
             &include_bytes!("../fonts/NotoSansJP-VariableFont_wght.ttf")[..],
         ));
-        let mut state = AimerFontState::from_font_data(data, 0)
-            .expect("the bundled variable CJK face should build a cached state");
+        let mut state =
+            AimerFontState::from_font_data(data, 0).expect("the bundled variable CJK face should build a cached state");
         let wght = u32::from_be_bytes(*b"wght");
 
         let regular = state
@@ -3332,9 +3143,7 @@ pub(crate) mod tests {
             GlyphKey::new(7, glyph_id, 16.0)
                 .weighted(400)
                 .with_variation_id(regular),
-            GlyphKey::new(7, glyph_id, 16.0)
-                .weighted(400)
-                .with_variation_id(bold),
+            GlyphKey::new(7, glyph_id, 16.0).weighted(400).with_variation_id(bold),
         ];
         let mut rendered = Vec::new();
         let complete = state.rasterize_glyphs_into(&keys, 16.0, |key, glyph| {
@@ -3360,14 +3169,8 @@ pub(crate) mod tests {
         let bytes = sfnt_with_cmap(&format12_and_format14_cmap());
         let face = SfntFace::from_bytes(&bytes, 0).expect("format 14 cmap should parse");
 
-        assert_eq!(
-            face.glyph_index_with_variation(0x4e00, 0xfe00),
-            Ok(Some(77))
-        );
-        assert_eq!(
-            face.glyph_index_with_variation(0x4e00, 0xfe01),
-            Ok(Some(10))
-        );
+        assert_eq!(face.glyph_index_with_variation(0x4e00, 0xfe00), Ok(Some(77)));
+        assert_eq!(face.glyph_index_with_variation(0x4e00, 0xfe01), Ok(Some(10)));
         assert!(face.cmap_cache.get().is_some());
     }
 
@@ -3405,8 +3208,8 @@ pub(crate) mod tests {
             (*b"cmap", cmap.as_slice()),
         ]);
         let data = FontData::Shared(Arc::from(bytes));
-        let state = AimerFontState::from_font_data(data, 0)
-            .expect("the CJK variation fixture should build a cached state");
+        let state =
+            AimerFontState::from_font_data(data, 0).expect("the CJK variation fixture should build a cached state");
         assert!(AimerFontState::can_shape_text("\u{4e00}\u{fe00}"));
         assert!(AimerFontState::can_shape_text("\u{4e00}"));
 
@@ -3428,14 +3231,12 @@ pub(crate) mod tests {
         let bytes = cjk_layout_font_for_test();
         let face = SfntFace::from_bytes(&bytes, 0).expect("CJK layout fixture must parse");
 
-        let chinese =
-            super::shape_run_with_options(&face, "\u{4e00}", Some(TextLanguage::Chinese), false)
-                .expect("Chinese locl shaping should parse")
-                .expect("Chinese locl should claim the CJK run");
-        let japanese =
-            super::shape_run_with_options(&face, "\u{4e00}", Some(TextLanguage::Japanese), false)
-                .expect("Japanese locl shaping should parse")
-                .expect("Japanese locl should claim the CJK run");
+        let chinese = super::shape_run_with_options(&face, "\u{4e00}", Some(TextLanguage::Chinese), false)
+            .expect("Chinese locl shaping should parse")
+            .expect("Chinese locl should claim the CJK run");
+        let japanese = super::shape_run_with_options(&face, "\u{4e00}", Some(TextLanguage::Japanese), false)
+            .expect("Japanese locl shaping should parse")
+            .expect("Japanese locl should claim the CJK run");
 
         assert_eq!(chinese.glyphs[0].glyph_id, 2);
         assert_eq!(japanese.glyphs[0].glyph_id, 3);
@@ -3578,11 +3379,7 @@ pub(crate) mod tests {
             .expect("vertical CJK GPOS should claim the run");
 
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.y_advance)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.y_advance).collect::<Vec<_>>(),
             vec![-820, -800]
         );
     }
@@ -3724,8 +3521,7 @@ pub(crate) mod tests {
             [0, 0, 0]
         );
         assert_eq!(
-            face.vertical_metric_deltas(1, 900)
-                .expect("bold metric should parse"),
+            face.vertical_metric_deltas(1, 900).expect("bold metric should parse"),
             [100, 100, 100]
         );
     }
@@ -3751,24 +3547,15 @@ pub(crate) mod tests {
         let contour = outline.contours[0];
         assert_eq!(contour.end - contour.start, 3);
         assert_eq!(
-            (
-                outline.points[contour.start].x,
-                outline.points[contour.start].y
-            ),
+            (outline.points[contour.start].x, outline.points[contour.start].y),
             (0.0, 0.0)
         );
         assert_eq!(
-            (
-                outline.points[contour.start + 1].x,
-                outline.points[contour.start + 1].y
-            ),
+            (outline.points[contour.start + 1].x, outline.points[contour.start + 1].y),
             (100.0, 0.0)
         );
         assert_eq!(
-            (
-                outline.points[contour.start + 2].x,
-                outline.points[contour.start + 2].y
-            ),
+            (outline.points[contour.start + 2].x, outline.points[contour.start + 2].y),
             (100.0, 100.0)
         );
     }
@@ -3943,11 +3730,7 @@ pub(crate) mod tests {
         let face = SfntFace::from_bytes(&bytes, 0).expect("short loca font should parse");
 
         assert_eq!(
-            face.outline(0)
-                .expect("outline should parse")
-                .unwrap()
-                .contours
-                .len(),
+            face.outline(0).expect("outline should parse").unwrap().contours.len(),
             1
         );
     }
@@ -3971,17 +3754,11 @@ pub(crate) mod tests {
 
         let contour = outline.contours[0];
         assert_eq!(
-            (
-                outline.points[contour.start].x,
-                outline.points[contour.start].y
-            ),
+            (outline.points[contour.start].x, outline.points[contour.start].y),
             (10.0, 20.0)
         );
         assert_eq!(
-            (
-                outline.points[contour.start + 1].x,
-                outline.points[contour.start + 1].y
-            ),
+            (outline.points[contour.start + 1].x, outline.points[contour.start + 1].y),
             (110.0, 20.0)
         );
 
@@ -4027,11 +3804,7 @@ pub(crate) mod tests {
             outline.commands.as_slice(),
             [
                 CffPathCommand::MoveTo { x: 0.0, y: 0.0 },
-                CffPathCommand::CurveTo {
-                    x: 100.0,
-                    y: 100.0,
-                    ..
-                },
+                CffPathCommand::CurveTo { x: 100.0, y: 100.0, .. },
                 CffPathCommand::Close,
             ]
         ));
@@ -4227,10 +4000,7 @@ pub(crate) mod tests {
         let bytes = sfnt_with_tables(&[(*b"name", name.as_slice())]);
         let face = SfntFace::from_bytes(&bytes, 0).expect("name font should parse");
 
-        assert_eq!(
-            face.name(1).expect("name should parse"),
-            Some("Test Sans".to_owned())
-        );
+        assert_eq!(face.name(1).expect("name should parse"), Some("Test Sans".to_owned()));
         assert_eq!(
             face.family_name().expect("family name should parse"),
             Some("Test Sans".to_owned())
@@ -4248,13 +4018,8 @@ pub(crate) mod tests {
         assert!(face.has_standard_outline());
         assert!(!face.has_color_tables());
         assert_eq!(face.design_weight(), Some(400));
-        super::validate_font(bytes)
-            .expect("checked-in face should satisfy registration validation");
-        assert!(
-            face.family_name()
-                .expect("checked-in name should parse")
-                .is_some()
-        );
+        super::validate_font(bytes).expect("checked-in face should satisfy registration validation");
+        assert!(face.family_name().expect("checked-in name should parse").is_some());
         let glyph_id = face
             .glyph_index('A' as u32)
             .expect("checked-in cmap should parse")
@@ -4538,10 +4303,7 @@ pub(crate) mod tests {
         .expect("COLR outline should rasterize");
 
         assert!(glyph.is_color);
-        assert_eq!(
-            glyph.bitmap.len(),
-            (glyph.width * glyph.height * 4) as usize
-        );
+        assert_eq!(glyph.bitmap.len(), (glyph.width * glyph.height * 4) as usize);
         assert!(glyph.bitmap.chunks_exact(4).any(|pixel| pixel[3] != 0));
         assert!(
             glyph
@@ -4572,10 +4334,7 @@ pub(crate) mod tests {
             .expect("COLR outline should rasterize");
 
             assert!(glyph.is_color);
-            assert_eq!(
-                glyph.bitmap.len(),
-                (glyph.width * glyph.height * 4) as usize
-            );
+            assert_eq!(glyph.bitmap.len(), (glyph.width * glyph.height * 4) as usize);
             assert!(glyph.bitmap.chunks_exact(4).any(|pixel| pixel[3] != 0));
             (glyph.width, glyph.height, bitmap_fingerprint(&glyph.bitmap))
         });
@@ -4593,7 +4352,8 @@ pub(crate) mod tests {
     #[test]
     fn owned_rasterizer_emits_rgba_for_an_svg_glyph() {
         let (head, hhea, maxp, hmtx, loca, glyf) = simple_glyf_tables();
-        let document = br##"<svg xmlns="http://www.w3.org/2000/svg"><path fill="#ff0000" d="M0 0L800 0L800 -800Z"/></svg>"##;
+        let document =
+            br##"<svg xmlns="http://www.w3.org/2000/svg"><path fill="#ff0000" d="M0 0L800 0L800 -800Z"/></svg>"##;
         let document_start = 10 + 2 + 12;
         let mut svg = vec![0_u8; document_start + document.len()];
         svg[2..6].copy_from_slice(&10_u32.to_be_bytes());
@@ -4631,10 +4391,7 @@ pub(crate) mod tests {
         .expect("SVG glyph should rasterize");
 
         assert!(glyph.is_color);
-        assert_eq!(
-            glyph.bitmap.len(),
-            (glyph.width * glyph.height * 4) as usize
-        );
+        assert_eq!(glyph.bitmap.len(), (glyph.width * glyph.height * 4) as usize);
         assert!(glyph.bitmap.chunks_exact(4).any(|pixel| pixel[3] != 0));
         assert!(
             glyph
@@ -4664,10 +4421,7 @@ pub(crate) mod tests {
             table[14..18].copy_from_slice(&[0, 0, 255, 255]);
             table
         };
-        let bytes = sfnt_with_tables(&[
-            (*b"COLR", malformed_colr.as_slice()),
-            (*b"CPAL", cpal.as_slice()),
-        ]);
+        let bytes = sfnt_with_tables(&[(*b"COLR", malformed_colr.as_slice()), (*b"CPAL", cpal.as_slice())]);
         let face = SfntFace::from_bytes(&bytes, 0).expect("directory should parse");
         assert!(matches!(
             face.color_layers(0),
@@ -4677,10 +4431,7 @@ pub(crate) mod tests {
         malformed_colr[16..18].copy_from_slice(&0_u16.to_be_bytes());
         malformed_colr[18..20].copy_from_slice(&1_u16.to_be_bytes());
         malformed_colr[22..24].copy_from_slice(&1_u16.to_be_bytes());
-        let bytes = sfnt_with_tables(&[
-            (*b"COLR", malformed_colr.as_slice()),
-            (*b"CPAL", cpal.as_slice()),
-        ]);
+        let bytes = sfnt_with_tables(&[(*b"COLR", malformed_colr.as_slice()), (*b"CPAL", cpal.as_slice())]);
         let face = SfntFace::from_bytes(&bytes, 0).expect("directory should parse");
         assert!(matches!(
             face.color_layers(0),
@@ -4746,10 +4497,8 @@ pub(crate) mod tests {
         bytes[16..20].copy_from_slice(&(second_offset as u32).to_be_bytes());
         bytes[first_offset..second_offset].copy_from_slice(&first);
         bytes[second_offset..].copy_from_slice(&second);
-        bytes[first_offset + 20..first_offset + 24]
-            .copy_from_slice(&((first_offset + 28) as u32).to_be_bytes());
-        bytes[second_offset + 20..second_offset + 24]
-            .copy_from_slice(&((second_offset + 28) as u32).to_be_bytes());
+        bytes[first_offset + 20..first_offset + 24].copy_from_slice(&((first_offset + 28) as u32).to_be_bytes());
+        bytes[second_offset + 20..second_offset + 24].copy_from_slice(&((second_offset + 28) as u32).to_be_bytes());
         bytes[second_offset + 28..second_offset + 32].copy_from_slice(b"face");
 
         let face = SfntFace::from_bytes(&bytes, 1).expect("second TTC face should parse");
@@ -4814,28 +4563,16 @@ pub(crate) mod tests {
             .expect("GSUB parsing should succeed")
             .expect("ASCII text should use the Aimer shaping seam");
         assert_eq!(
-            office
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.glyph_id)
-                .collect::<Vec<_>>(),
+            office.glyphs.iter().map(|glyph| glyph.glyph_id).collect::<Vec<_>>(),
             vec![271, 386, 203, 213]
         );
         assert_eq!(office.glyphs.len(), 4);
         assert_eq!(
-            office
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.cluster)
-                .collect::<Vec<_>>(),
+            office.glyphs.iter().map(|glyph| glyph.cluster).collect::<Vec<_>>(),
             vec![0, 1, 4, 5]
         );
         assert_eq!(
-            office
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.x_advance)
-                .collect::<Vec<_>>(),
+            office.glyphs.iter().map(|glyph| glyph.x_advance).collect::<Vec<_>>(),
             vec![574, 905, 530, 561]
         );
 
@@ -4865,10 +4602,7 @@ pub(crate) mod tests {
             "AV must receive a negative pair adjustment"
         );
         assert_eq!(
-            av.glyphs
-                .iter()
-                .map(|glyph| glyph.x_advance)
-                .collect::<Vec<_>>(),
+            av.glyphs.iter().map(|glyph| glyph.x_advance).collect::<Vec<_>>(),
             vec![590, 633]
         );
     }
@@ -4883,27 +4617,15 @@ pub(crate) mod tests {
             .expect("the Indic fixture should use the Aimer shaping seam");
 
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.glyph_id)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.glyph_id).collect::<Vec<_>>(),
             vec![3, 1]
         );
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.cluster)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.cluster).collect::<Vec<_>>(),
             vec![0, 0]
         );
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.x_advance)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.x_advance).collect::<Vec<_>>(),
             vec![0, 600]
         );
     }
@@ -4918,11 +4640,7 @@ pub(crate) mod tests {
             .expect("the Indic context fixture should use the Aimer shaping seam");
 
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.glyph_id)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.glyph_id).collect::<Vec<_>>(),
             vec![3, 2]
         );
     }
@@ -4937,17 +4655,10 @@ pub(crate) mod tests {
             .expect("the Indic mark fixture should use the Aimer shaping seam");
 
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.glyph_id)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.glyph_id).collect::<Vec<_>>(),
             vec![8, 3]
         );
-        assert_eq!(
-            (shaped.glyphs[0].x_offset, shaped.glyphs[0].y_offset),
-            (200, 700)
-        );
+        assert_eq!((shaped.glyphs[0].x_offset, shaped.glyphs[0].y_offset), (200, 700));
         assert_eq!(shaped.glyphs[0].x_advance, 0);
     }
 
@@ -4961,27 +4672,15 @@ pub(crate) mod tests {
             .expect("the Arabic fixture should use the Aimer shaping seam");
 
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.glyph_id)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.glyph_id).collect::<Vec<_>>(),
             vec![3, 5, 4]
         );
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.cluster)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.cluster).collect::<Vec<_>>(),
             vec![0, 2, 4]
         );
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.x_advance)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.x_advance).collect::<Vec<_>>(),
             vec![700, 800, 700]
         );
     }
@@ -5004,27 +4703,15 @@ pub(crate) mod tests {
             .expect("the Arabic mark fixture should use the Aimer shaping seam");
 
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.glyph_id)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.glyph_id).collect::<Vec<_>>(),
             vec![3, 8, 4]
         );
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.cluster)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.cluster).collect::<Vec<_>>(),
             vec![0, 2, 4]
         );
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.x_advance)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.x_advance).collect::<Vec<_>>(),
             vec![700, 0, 700]
         );
         assert_eq!(shaped.glyphs[1].x_offset, 200);
@@ -5056,11 +4743,7 @@ pub(crate) mod tests {
             .expect("the Arabic mark-to-mark fixture should use the Aimer shaping seam");
 
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.glyph_id)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.glyph_id).collect::<Vec<_>>(),
             vec![3, 8, 8, 4]
         );
         assert_eq!(shaped.glyphs[1].x_offset, 200);
@@ -5081,17 +4764,10 @@ pub(crate) mod tests {
             .expect("the Arabic cursive fixture should use the Aimer shaping seam");
 
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.glyph_id)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.glyph_id).collect::<Vec<_>>(),
             vec![3, 2]
         );
-        assert_eq!(
-            (shaped.glyphs[1].x_offset, shaped.glyphs[1].y_offset),
-            (100, 60)
-        );
+        assert_eq!((shaped.glyphs[1].x_offset, shaped.glyphs[1].y_offset), (100, 60));
         assert_eq!(shaped.glyphs[0].x_advance, 700);
         assert_eq!(shaped.glyphs[1].x_advance, 600);
     }
@@ -5106,35 +4782,23 @@ pub(crate) mod tests {
             .expect("the Arabic contextual fixture should use the Aimer shaping seam");
 
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.glyph_id)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.glyph_id).collect::<Vec<_>>(),
             vec![7, 6]
         );
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.cluster)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.cluster).collect::<Vec<_>>(),
             vec![0, 2]
         );
         assert_eq!(
-            shaped
-                .glyphs
-                .iter()
-                .map(|glyph| glyph.x_advance)
-                .collect::<Vec<_>>(),
+            shaped.glyphs.iter().map(|glyph| glyph.x_advance).collect::<Vec<_>>(),
             vec![600, 600]
         );
     }
 
     #[test]
     fn shapes_google_sans_devanagari_through_the_owned_path() {
-        let face = SfntFace::from_bytes(include_bytes!("../fonts/GoogleSans-Regular.ttf"), 0)
-            .expect("Google Sans must parse");
+        let face =
+            SfntFace::from_bytes(include_bytes!("../fonts/GoogleSans-Regular.ttf"), 0).expect("Google Sans must parse");
         let shaped = super::shape_run_with_options(&face, "कि", None, false)
             .expect("Google Sans Indic shaping should parse")
             .expect("Google Sans Devanagari should use the Aimer shaping seam");
@@ -5152,8 +4816,8 @@ pub(crate) mod tests {
 
     #[test]
     fn shapes_southeast_asian_runs_through_the_owned_path() {
-        let face = SfntFace::from_bytes(include_bytes!("../fonts/GoogleSans-Regular.ttf"), 0)
-            .expect("Google Sans must parse");
+        let face =
+            SfntFace::from_bytes(include_bytes!("../fonts/GoogleSans-Regular.ttf"), 0).expect("Google Sans must parse");
         let cases = [
             (
                 "สวัสดี",
@@ -5175,9 +4839,7 @@ pub(crate) mod tests {
             ),
             (
                 "សួស្តីពិភពលោក",
-                vec![
-                    3663, 3949, 3663, 3890, 3938, 3654, 3937, 3655, 3654, 3708, 3744, 3632,
-                ],
+                vec![3663, 3949, 3663, 3890, 3938, 3654, 3937, 3655, 3654, 3708, 3744, 3632],
                 vec![903, 0, 903, 0, 0, 600, 0, 631, 600, 328, 1208, 604],
                 vec![
                     (0, 0),
@@ -5223,20 +4885,12 @@ pub(crate) mod tests {
                 .expect("Southeast Asian shaping should parse")
                 .expect("Google Sans Southeast Asian text should use the Aimer shaping seam");
             assert_eq!(
-                shaped
-                    .glyphs
-                    .iter()
-                    .map(|glyph| glyph.glyph_id)
-                    .collect::<Vec<_>>(),
+                shaped.glyphs.iter().map(|glyph| glyph.glyph_id).collect::<Vec<_>>(),
                 expected_ids,
                 "glyph IDs for {text}"
             );
             assert_eq!(
-                shaped
-                    .glyphs
-                    .iter()
-                    .map(|glyph| glyph.x_advance)
-                    .collect::<Vec<_>>(),
+                shaped.glyphs.iter().map(|glyph| glyph.x_advance).collect::<Vec<_>>(),
                 expected_advances,
                 "advances for {text}"
             );
@@ -5254,8 +4908,8 @@ pub(crate) mod tests {
 
     #[test]
     fn keeps_myanmar_on_compatibility_path_when_the_face_has_no_coverage() {
-        let face = SfntFace::from_bytes(include_bytes!("../fonts/GoogleSans-Regular.ttf"), 0)
-            .expect("Google Sans must parse");
+        let face =
+            SfntFace::from_bytes(include_bytes!("../fonts/GoogleSans-Regular.ttf"), 0).expect("Google Sans must parse");
         assert!(
             super::shape_run_with_options(&face, "မင်္ဂလာပါ", None, false)
                 .expect("missing Myanmar coverage should not be malformed")
@@ -5347,12 +5001,9 @@ pub(crate) mod tests {
             let record = 2 + index * 6;
             feature_list[record..record + 4].copy_from_slice(&tag);
             let feature_offset = 38 + index * 6;
-            feature_list[record + 4..record + 6]
-                .copy_from_slice(&(feature_offset as u16).to_be_bytes());
-            feature_list[feature_offset + 2..feature_offset + 4]
-                .copy_from_slice(&1_u16.to_be_bytes());
-            feature_list[feature_offset + 4..feature_offset + 6]
-                .copy_from_slice(&feature_lookups[index].to_be_bytes());
+            feature_list[record + 4..record + 6].copy_from_slice(&(feature_offset as u16).to_be_bytes());
+            feature_list[feature_offset + 2..feature_offset + 4].copy_from_slice(&1_u16.to_be_bytes());
+            feature_list[feature_offset + 4..feature_offset + 6].copy_from_slice(&feature_lookups[index].to_be_bytes());
         }
 
         let mut lookup_list = vec![0; 16];
@@ -5360,8 +5011,7 @@ pub(crate) mod tests {
         for (index, mapping) in mappings.into_iter().enumerate() {
             let subtable = single_substitution(&mapping);
             let lookup_offset = lookup_list.len();
-            lookup_list[2 + index * 2..4 + index * 2]
-                .copy_from_slice(&(lookup_offset as u16).to_be_bytes());
+            lookup_list[2 + index * 2..4 + index * 2].copy_from_slice(&(lookup_offset as u16).to_be_bytes());
             lookup_list.extend_from_slice(&1_u16.to_be_bytes());
             lookup_list.extend_from_slice(&0_u16.to_be_bytes());
             lookup_list.extend_from_slice(&1_u16.to_be_bytes());
@@ -5485,8 +5135,7 @@ pub(crate) mod tests {
         lookup_list[0..2].copy_from_slice(&3_u16.to_be_bytes());
         let mut lookup_offset = lookup_list.len();
         for (index, lookup) in lookup_tables.iter().enumerate() {
-            lookup_list[2 + index * 2..4 + index * 2]
-                .copy_from_slice(&(lookup_offset as u16).to_be_bytes());
+            lookup_list[2 + index * 2..4 + index * 2].copy_from_slice(&(lookup_offset as u16).to_be_bytes());
             lookup_list.extend_from_slice(lookup);
             lookup_offset += lookup.len();
         }
@@ -5611,8 +5260,7 @@ pub(crate) mod tests {
             subtable[offset..offset + 2].copy_from_slice(&replacement.to_be_bytes());
         }
         subtable[coverage_offset..coverage_offset + 2].copy_from_slice(&1_u16.to_be_bytes());
-        subtable[coverage_offset + 2..coverage_offset + 4]
-            .copy_from_slice(&(mapping.len() as u16).to_be_bytes());
+        subtable[coverage_offset + 2..coverage_offset + 4].copy_from_slice(&(mapping.len() as u16).to_be_bytes());
         for (index, (glyph, _)) in mapping.iter().enumerate() {
             let offset = coverage_offset + 4 + index * 2;
             subtable[offset..offset + 2].copy_from_slice(&glyph.to_be_bytes());
@@ -5656,10 +5304,7 @@ pub(crate) mod tests {
         let gsub = script_feature_gsub_with_lookups(
             *b"deva",
             *b"half",
-            &[
-                (5, contextual_substitution()),
-                (1, single_substitution(&[(1, 3)])),
-            ],
+            &[(5, contextual_substitution()), (1, single_substitution(&[(1, 3)]))],
             &[0],
         );
         sfnt_with_tables(&[
@@ -5683,12 +5328,7 @@ pub(crate) mod tests {
             hmtx[offset..offset + 2].copy_from_slice(&advance.to_be_bytes());
         }
 
-        let gpos = script_feature_gsub_with_lookups(
-            *b"deva",
-            *b"abvm",
-            &[(4, mark_to_base_subtable())],
-            &[0],
-        );
+        let gpos = script_feature_gsub_with_lookups(*b"deva", *b"abvm", &[(4, mark_to_base_subtable())], &[0]);
         sfnt_with_tables(&[
             (*b"GPOS", gpos.as_slice()),
             (*b"cmap", indic_cmap_with_glyphs(3, 8).as_slice()),
@@ -5729,17 +5369,8 @@ pub(crate) mod tests {
         cmap
     }
 
-    fn script_single_feature_gsub(
-        script_tag: [u8; 4],
-        feature_tag: [u8; 4],
-        mapping: &[(u16, u16)],
-    ) -> Vec<u8> {
-        script_feature_gsub_with_lookups(
-            script_tag,
-            feature_tag,
-            &[(1, single_substitution(mapping))],
-            &[0],
-        )
+    fn script_single_feature_gsub(script_tag: [u8; 4], feature_tag: [u8; 4], mapping: &[(u16, u16)]) -> Vec<u8> {
+        script_feature_gsub_with_lookups(script_tag, feature_tag, &[(1, single_substitution(mapping))], &[0])
     }
 
     fn script_feature_gsub_with_lookups(
@@ -5752,8 +5383,7 @@ pub(crate) mod tests {
         lookup_list[0..2].copy_from_slice(&(lookup_specs.len() as u16).to_be_bytes());
         let mut lookup_offset = lookup_list.len();
         for (index, (lookup_type, subtable)) in lookup_specs.iter().enumerate() {
-            lookup_list[2 + index * 2..4 + index * 2]
-                .copy_from_slice(&(lookup_offset as u16).to_be_bytes());
+            lookup_list[2 + index * 2..4 + index * 2].copy_from_slice(&(lookup_offset as u16).to_be_bytes());
             lookup_list.extend_from_slice(&lookup_type.to_be_bytes());
             lookup_list.extend_from_slice(&0_u16.to_be_bytes());
             lookup_list.extend_from_slice(&1_u16.to_be_bytes());
@@ -5966,10 +5596,8 @@ pub(crate) mod tests {
             subtable[14..16].copy_from_slice(&4_u16.to_be_bytes());
             subtable[16..18].copy_from_slice(&(-20_i16).to_be_bytes());
             subtable[coverage_offset..coverage_offset + 2].copy_from_slice(&1_u16.to_be_bytes());
-            subtable[coverage_offset + 2..coverage_offset + 4]
-                .copy_from_slice(&1_u16.to_be_bytes());
-            subtable[coverage_offset + 4..coverage_offset + 6]
-                .copy_from_slice(&4_u16.to_be_bytes());
+            subtable[coverage_offset + 2..coverage_offset + 4].copy_from_slice(&1_u16.to_be_bytes());
+            subtable[coverage_offset + 4..coverage_offset + 6].copy_from_slice(&4_u16.to_be_bytes());
             subtable
         };
         let lookup = gpos_lookup(2, pair_subtable);
@@ -5993,9 +5621,7 @@ pub(crate) mod tests {
     }
 
     fn coverage_offset_u16(offset: usize) -> [u8; 2] {
-        u16::try_from(offset)
-            .expect("fixture offset fits")
-            .to_be_bytes()
+        u16::try_from(offset).expect("fixture offset fits").to_be_bytes()
     }
 
     fn cjk_layout_gsub() -> Vec<u8> {
@@ -6019,8 +5645,7 @@ pub(crate) mod tests {
         for (index, (tag, lookup_index)) in feature_lookups.into_iter().enumerate() {
             let record = 2 + index * 6;
             feature_list[record..record + 4].copy_from_slice(&tag);
-            feature_list[record + 4..record + 6]
-                .copy_from_slice(&(feature_offset as u16).to_be_bytes());
+            feature_list[record + 4..record + 6].copy_from_slice(&(feature_offset as u16).to_be_bytes());
             feature_list.extend_from_slice(&[0, 0, 0, 1]);
             feature_list.extend_from_slice(&lookup_index.to_be_bytes());
             feature_offset += 6;
@@ -6039,14 +5664,12 @@ pub(crate) mod tests {
         script[2..4].copy_from_slice(&2_u16.to_be_bytes());
         script[4..8].copy_from_slice(b"ZHS ");
         script[8..10].copy_from_slice(
-            &(u16::try_from(default_offset + default_language.len()).expect("fixture fits"))
-                .to_be_bytes(),
+            &(u16::try_from(default_offset + default_language.len()).expect("fixture fits")).to_be_bytes(),
         );
         script[10..14].copy_from_slice(b"JAN ");
         script[14..16].copy_from_slice(
-            &(u16::try_from(default_offset + default_language.len() + chinese_language.len())
-                .expect("fixture fits"))
-            .to_be_bytes(),
+            &(u16::try_from(default_offset + default_language.len() + chinese_language.len()).expect("fixture fits"))
+                .to_be_bytes(),
         );
         script.extend_from_slice(&default_language);
         script.extend_from_slice(&chinese_language);
@@ -6072,8 +5695,7 @@ pub(crate) mod tests {
         lookup_list[0..2].copy_from_slice(&(lookups.len() as u16).to_be_bytes());
         let mut lookup_offset = lookup_list.len();
         for (index, subtable) in lookups.into_iter().enumerate() {
-            lookup_list[2 + index * 2..4 + index * 2]
-                .copy_from_slice(&(lookup_offset as u16).to_be_bytes());
+            lookup_list[2 + index * 2..4 + index * 2].copy_from_slice(&(lookup_offset as u16).to_be_bytes());
             lookup_list.extend_from_slice(&[0, 1, 0, 0, 0, 1, 0, 8]);
             lookup_list.extend_from_slice(&subtable);
             lookup_offset += 8 + subtable.len();

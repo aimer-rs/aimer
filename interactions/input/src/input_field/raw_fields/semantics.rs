@@ -15,9 +15,7 @@ impl RawTextField {
     /// so a screen reader does not read a password aloud. The node is a leaf:
     /// nothing the field draws inside itself is exposed separately.
     pub(crate) fn semantic_node(&self, id: NodeId) -> SemanticNode {
-        let name = [&self.hint, &self.prompt]
-            .into_iter()
-            .find(|text| !text.is_empty());
+        let name = [&self.hint, &self.prompt].into_iter().find(|text| !text.is_empty());
         let value = if self.input_type.is_obscured() {
             "\u{2022}".repeat(self.controller.grapheme_count())
         } else {
@@ -59,14 +57,13 @@ mod tests {
 
     use super::super::test_support::field_config;
     use super::RawTextField;
-    use crate::input_field::caret::CaretBlink;
     use crate::TextEditingController;
     use crate::input::InputType;
+    use crate::input_field::caret::CaretBlink;
 
     fn field(text: &str, configure: impl FnOnce(&mut RawTextField)) -> RawTextField {
         let controller = TextEditingController::with_initial(text);
-        let mut field =
-            RawTextField::new(field_config(controller), CaretBlink::new(), FocusNode::new());
+        let mut field = RawTextField::new(field_config(controller), CaretBlink::new(), FocusNode::new());
         configure(&mut field);
         field
     }
@@ -106,7 +103,10 @@ mod tests {
 
         let node = field.semantic_node(NodeId::new(1));
 
-        assert_eq!(node.value(), Some("\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}"));
+        assert_eq!(
+            node.value(),
+            Some("\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}")
+        );
         assert!(!node.value().unwrap().contains("hunter2"));
     }
 

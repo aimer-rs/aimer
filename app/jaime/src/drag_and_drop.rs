@@ -11,8 +11,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 /// The three columns of the board.
@@ -101,8 +101,12 @@ impl HoverTracker {
     /// Arriving reports `Entered` only, even though it also lands on a slot, so
     /// that one arrival is one haptic.
     fn observe(&self, state: InsertionState) -> HoverChange {
-        let was_over = self.over.replace(state.is_hovered);
-        let previous_slot = self.slot.replace(state.slot);
+        let was_over = self
+            .over
+            .replace(state.is_hovered);
+        let previous_slot = self
+            .slot
+            .replace(state.slot);
         if !state.is_hovered {
             HoverChange::Quiet
         } else if !was_over {
@@ -122,9 +126,7 @@ fn hover_feedback(change: HoverChange, will_accept: bool) {
     match change {
         HoverChange::Quiet => {}
         HoverChange::Entered if will_accept => haptics::Haptics::selection(),
-        HoverChange::Entered => {
-            haptics::Haptics::notification(haptics::NotificationStyle::Warning)
-        }
+        HoverChange::Entered => haptics::Haptics::notification(haptics::NotificationStyle::Warning),
         HoverChange::SlotChanged => haptics::Haptics::impact(haptics::ImpactStyle::Light),
     }
 }
@@ -196,8 +198,10 @@ impl State<DragBoard> for DragBoardState {
                                 Some(title) => {
                                     format!("\u{201c}{title}\u{201d} was not placed")
                                 }
-                                None => "Drop a card at any position. The locked one cannot reach Done."
-                                    .to_owned(),
+                                None => {
+                                    "Drop a card at any position. The locked one cannot reach Done."
+                                        .to_owned()
+                                }
                             },
                             app_theme,
                         ),
@@ -297,10 +301,16 @@ impl DragBoardState {
     fn insert(&mut self, dragged: Dragged, column: usize, slot: usize) {
         let (card, slot) = match dragged {
             Dragged::Move(id) => {
-                let Some(position) = self.cards.iter().position(|card| card.id == id) else {
+                let Some(position) = self
+                    .cards
+                    .iter()
+                    .position(|card| card.id == id)
+                else {
                     return;
                 };
-                let mut card = self.cards.remove(position);
+                let mut card = self
+                    .cards
+                    .remove(position);
                 let slot = if card.column == column {
                     // Where the card was shown in this column before it left.
                     let shown_at = self.cards[..position]
@@ -341,7 +351,8 @@ impl DragBoardState {
                     .rposition(|other| other.column == column)
                     .map_or(self.cards.len(), |last| last + 1)
             });
-        self.cards.insert(at, card);
+        self.cards
+            .insert(at, card);
         self.last_refused = None;
     }
 }
@@ -663,8 +674,14 @@ mod tests {
     fn a_column_that_is_not_hovered_is_never_a_change() {
         let tracker = HoverTracker::default();
 
-        assert_eq!(tracker.observe(InsertionState::default()), HoverChange::Quiet);
-        assert_eq!(tracker.observe(InsertionState::default()), HoverChange::Quiet);
+        assert_eq!(
+            tracker.observe(InsertionState::default()),
+            HoverChange::Quiet
+        );
+        assert_eq!(
+            tracker.observe(InsertionState::default()),
+            HoverChange::Quiet
+        );
     }
 
     #[test]
@@ -672,7 +689,10 @@ mod tests {
         let tracker = HoverTracker::default();
 
         assert_eq!(tracker.observe(over(0)), HoverChange::Entered);
-        assert_eq!(tracker.observe(InsertionState::default()), HoverChange::Quiet);
+        assert_eq!(
+            tracker.observe(InsertionState::default()),
+            HoverChange::Quiet
+        );
         assert_eq!(tracker.observe(over(0)), HoverChange::Entered);
     }
 
@@ -726,8 +746,14 @@ mod tests {
 
         assert_eq!(hovers[0].observe(over(0)), HoverChange::Entered);
         // Moving across: the next column is entered while the first is left.
-        assert_eq!(hovers[0].observe(InsertionState::default()), HoverChange::Quiet);
+        assert_eq!(
+            hovers[0].observe(InsertionState::default()),
+            HoverChange::Quiet
+        );
         assert_eq!(hovers[1].observe(over(0)), HoverChange::Entered);
-        assert_eq!(hovers[0].observe(InsertionState::default()), HoverChange::Quiet);
+        assert_eq!(
+            hovers[0].observe(InsertionState::default()),
+            HoverChange::Quiet
+        );
     }
 }

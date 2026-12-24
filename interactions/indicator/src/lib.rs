@@ -30,10 +30,9 @@ mod test_support;
 mod track;
 
 pub use controller::{IndicatorController, IndicatorSample};
-pub use style::{
-    AnyIndicatorStyle, FlatPill, IndicatorLayer, IndicatorStyle, LayerPresentation, LiquidGlass,
-    indicator_styles,
-};
 pub use sliding_indicator::SlidingIndicator;
+pub use style::{
+    AnyIndicatorStyle, FlatPill, IndicatorLayer, IndicatorStyle, LayerPresentation, LiquidGlass, indicator_styles,
+};
 pub use tab_bar::{Orientation, TabBar, TabBarState, TabItem};
 pub use track::{AnyIndicatorTrack, IndicatorTrack, Linear, tracks};

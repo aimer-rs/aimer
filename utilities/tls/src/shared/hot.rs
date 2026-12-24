@@ -149,12 +149,7 @@ pub(super) fn thread_pointer() -> usize {
     ),
     all(
         target_arch = "x86_64",
-        any(
-            target_os = "linux",
-            target_os = "android",
-            target_vendor = "apple",
-            windows
-        )
+        any(target_os = "linux", target_os = "android", target_vendor = "apple", windows)
     ),
 )))]
 #[inline(always)]

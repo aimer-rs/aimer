@@ -65,7 +65,6 @@ impl<T> ChoiceOption<T> {
     pub(crate) fn shared_key(&self) -> Rc<str> {
         Rc::clone(&self.key)
     }
-
 }
 
 /// An invalid option collection.
@@ -120,9 +119,7 @@ impl<T> Deref for Options<T> {
 
 impl<T> Options<T> {
     /// Collects `options`, rejecting empty and duplicate keys.
-    pub(crate) fn try_new(
-        options: impl IntoIterator<Item = ChoiceOption<T>>,
-    ) -> Result<Self, OptionError> {
+    pub(crate) fn try_new(options: impl IntoIterator<Item = ChoiceOption<T>>) -> Result<Self, OptionError> {
         let options: Rc<[ChoiceOption<T>]> = options.into_iter().collect();
         let mut seen = HashSet::with_capacity(options.len());
         for option in options.iter() {
@@ -158,19 +155,10 @@ mod tests {
 
     #[test]
     fn duplicate_keys_are_rejected_but_duplicate_labels_are_allowed() {
-        let duplicate_keys = Options::try_new([
-            ChoiceOption::new("a", "One", 1),
-            ChoiceOption::new("a", "Two", 2),
-        ]);
-        assert_eq!(
-            duplicate_keys.err(),
-            Some(OptionError::DuplicateKey("a".to_owned()))
-        );
+        let duplicate_keys = Options::try_new([ChoiceOption::new("a", "One", 1), ChoiceOption::new("a", "Two", 2)]);
+        assert_eq!(duplicate_keys.err(), Some(OptionError::DuplicateKey("a".to_owned())));
 
-        let duplicate_labels = Options::try_new([
-            ChoiceOption::new("a", "Same", 1),
-            ChoiceOption::new("b", "Same", 2),
-        ]);
+        let duplicate_labels = Options::try_new([ChoiceOption::new("a", "Same", 1), ChoiceOption::new("b", "Same", 2)]);
         assert!(duplicate_labels.is_ok());
     }
 
@@ -188,11 +176,7 @@ mod tests {
 
     #[test]
     fn options_are_found_by_value() {
-        let options = Options::try_new([
-            ChoiceOption::new("a", "One", 1),
-            ChoiceOption::new("b", "Two", 2),
-        ])
-        .unwrap();
+        let options = Options::try_new([ChoiceOption::new("a", "One", 1), ChoiceOption::new("b", "Two", 2)]).unwrap();
         assert_eq!(options.position_of_value(&2), Some(1));
         assert_eq!(options.position_of_value(&9), None);
     }

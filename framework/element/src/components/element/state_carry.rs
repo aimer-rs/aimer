@@ -95,9 +95,7 @@ pub fn carry_stateful(old: &dyn Element, new: &dyn Element, ctx: &BuildContext) 
     let Some(new_ele) = new.state_carrier() else {
         return;
     };
-    if old_ele.carrier_name() != new_ele.carrier_name()
-        || old_ele.carrier_key() != new_ele.carrier_key()
-    {
+    if old_ele.carrier_name() != new_ele.carrier_name() || old_ele.carrier_key() != new_ele.carrier_key() {
         return;
     }
     new_ele.adopt_state_from(old_ele, ctx);
@@ -119,19 +117,14 @@ impl<'a> KeyedStateIndex<'a> {
     /// Children are visited in place: nothing here needs a list of them, and a
     /// list costs a copy of every node's children for the whole subtree. The state
     /// of the highest revision wins, and of equal ones the first in preorder.
-    fn index(
-        element: &'a dyn Element,
-        states: &mut HashMap<(&'a Key, &'static str), &'a dyn StateCarrier>,
-    ) {
+    fn index(element: &'a dyn Element, states: &mut HashMap<(&'a Key, &'static str), &'a dyn StateCarrier>) {
         if let Some(stateful) = element.state_carrier()
             && let Some(key) = stateful.carrier_key()
         {
             let identity = (key, stateful.carrier_name());
             let should_replace = states
                 .get(&identity)
-                .is_none_or(|existing: &&dyn StateCarrier| {
-                    existing.carrier_revision() < stateful.carrier_revision()
-                });
+                .is_none_or(|existing: &&dyn StateCarrier| existing.carrier_revision() < stateful.carrier_revision());
             if should_replace {
                 states.insert(identity, stateful);
             }
@@ -275,9 +268,9 @@ fn carry_keyed_child_state_in_context<'a>(
         && let Some(new_stateful) = new.state_carrier()
         && let Some(key) = new_stateful.carrier_key()
     {
-        let in_place = old_hint.and_then(|hint| hint.state_carrier()).filter(|old| {
-            old.carrier_key() == Some(key) && old.carrier_name() == new_stateful.carrier_name()
-        });
+        let in_place = old_hint
+            .and_then(|hint| hint.state_carrier())
+            .filter(|old| old.carrier_key() == Some(key) && old.carrier_name() == new_stateful.carrier_name());
         let old_stateful = match in_place {
             Some(old_stateful) => Some(old_stateful),
             None => keyed_states
@@ -303,9 +296,7 @@ fn carry_keyed_child_state_in_context<'a>(
     // the list this element keeps of them, and a copy of that list is a cost of
     // every node of the walk.
     new.structural_children(&mut |child| {
-        let hint = old_children
-            .as_ref()
-            .and_then(|children| children.get(position));
+        let hint = old_children.as_ref().and_then(|children| children.get(position));
         position += 1;
         // A descendant may publish inherited state (for example, a provider).
         // Keep entering each element's rebuild scope while sharing the keyed
@@ -456,8 +447,7 @@ fn carry_unkeyed_child_state(old: &dyn Element, new: &dyn Element, ctx: &BuildCo
     // pairing walk can arrive with the same element on both sides. Nothing can
     // be carried from an element into itself, and descending would carry
     // everything below it twice.
-    if same_element(old, new) || different_retained_children(old, new)
-    {
+    if same_element(old, new) || different_retained_children(old, new) {
         return;
     }
     new.with_rebuild_context(ctx, &mut |ctx| {
@@ -494,4 +484,3 @@ fn carry_unkeyed_child_state_in_context(old: &dyn Element, new: &dyn Element, ct
         index += 1;
     });
 }
-

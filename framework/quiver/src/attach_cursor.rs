@@ -50,7 +50,9 @@ const HALO_WIDTH: &str = "4.6";
 const fn svg_element(full: &'static str) -> &'static str {
     let bytes = full.as_bytes();
     let mut at = 0;
-    while at + 4 <= bytes.len() && !(bytes[at] == b'<' && bytes[at + 1] == b's' && bytes[at + 2] == b'v' && bytes[at + 3] == b'g') {
+    while at + 4 <= bytes.len()
+        && !(bytes[at] == b'<' && bytes[at + 1] == b's' && bytes[at + 2] == b'v' && bytes[at + 3] == b'g')
+    {
         at += 1;
     }
     // `at` is the index of an ASCII `<`, so it is a char boundary.
@@ -130,8 +132,18 @@ impl Glyph {
     fn build(look: Look) -> Self {
         let centre = (ICON_VIEWBOX / 2.0, ICON_VIEWBOX / 2.0);
         let quarter = std::f32::consts::FRAC_PI_2;
-        let ink = SvgColor { r: 0.114, g: 0.110, b: 0.110, a: 1.0 };
-        let white = SvgColor { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
+        let ink = SvgColor {
+            r: 0.114,
+            g: 0.110,
+            b: 0.110,
+            a: 1.0,
+        };
+        let white = SvgColor {
+            r: 1.0,
+            g: 1.0,
+            b: 1.0,
+            a: 1.0,
+        };
         let (markup, hotspot, turn, recolor) = match look {
             // The arrow's tip is its hotspot. Retune it if the file changes.
             Look::Arrow => (ARROW_SVG.to_owned(), (ICON_TIP_UNITS, ICON_TIP_UNITS), 0.0, None),
@@ -152,7 +164,13 @@ impl Glyph {
             Look::ZoomOut => (haloed(ZOOM_OUT), (11.0, 11.0), 0.0, None),
         };
         let scene = Arc::new(aimer_cupid::svg::parse_svg(&markup).expect("a bundled cursor icon parses"));
-        let mut glyph = Self { scene, hotspot, turn, recolor, settled: Arc::from(Vec::new()) };
+        let mut glyph = Self {
+            scene,
+            hotspot,
+            turn,
+            recolor,
+            settled: Arc::from(Vec::new()),
+        };
         glyph.settled = glyph.styled(0.0, POINTER_OPACITY);
         glyph
     }
@@ -197,7 +215,14 @@ impl Glyph {
 /// A turn of `angle` radians (clockwise on screen) that leaves `(px, py)` where it is.
 fn rotation_about(angle: f32, px: f32, py: f32) -> SvgTransform {
     let (sin, cos) = angle.sin_cos();
-    SvgTransform { sx: cos, ky: sin, kx: -sin, sy: cos, tx: px - cos * px + sin * py, ty: py - sin * px - cos * py }
+    SvgTransform {
+        sx: cos,
+        ky: sin,
+        kx: -sin,
+        sy: cos,
+        tx: px - cos * px + sin * py,
+        ty: py - sin * px - cos * py,
+    }
 }
 
 /// A Lucide icon's markup with its line in [`INK`] and a wider white line under it.

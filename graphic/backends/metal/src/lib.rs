@@ -43,27 +43,24 @@ use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::NSString;
 use objc2_metal::{
-    MTLBlendFactor, MTLBlendOperation, MTLBlitCommandEncoder, MTLBlitOption, MTLBuffer,
-    MTLClearColor, MTLColorWriteMask, MTLCommandBuffer, MTLCommandEncoder, MTLCommandQueue,
-    MTLCompareFunction, MTLCompileOptions, MTLCreateSystemDefaultDevice, MTLDevice, MTLFunction,
-    MTLIndexType, MTLLanguageVersion, MTLLibrary, MTLLoadAction, MTLOrigin, MTLPixelFormat,
-    MTLPrimitiveType, MTLRenderCommandEncoder, MTLRenderPassColorAttachmentDescriptor,
-    MTLRenderPassDescriptor, MTLRenderPipelineColorAttachmentDescriptor,
-    MTLRenderPipelineDescriptor, MTLRenderPipelineState, MTLResource, MTLResourceOptions,
-    MTLSamplerAddressMode, MTLSamplerBorderColor, MTLSamplerDescriptor, MTLSamplerMinMagFilter,
-    MTLSamplerMipFilter, MTLSamplerState, MTLScissorRect, MTLSize, MTLStorageMode, MTLStoreAction,
-    MTLTexture, MTLTextureDescriptor, MTLTextureType, MTLTextureUsage, MTLVertexDescriptor,
-    MTLVertexFormat, MTLVertexStepFunction,
+    MTLBlendFactor, MTLBlendOperation, MTLBlitCommandEncoder, MTLBlitOption, MTLBuffer, MTLClearColor,
+    MTLColorWriteMask, MTLCommandBuffer, MTLCommandEncoder, MTLCommandQueue, MTLCompareFunction, MTLCompileOptions,
+    MTLCreateSystemDefaultDevice, MTLDevice, MTLFunction, MTLIndexType, MTLLanguageVersion, MTLLibrary, MTLLoadAction,
+    MTLOrigin, MTLPixelFormat, MTLPrimitiveType, MTLRenderCommandEncoder, MTLRenderPassColorAttachmentDescriptor,
+    MTLRenderPassDescriptor, MTLRenderPipelineColorAttachmentDescriptor, MTLRenderPipelineDescriptor,
+    MTLRenderPipelineState, MTLResource, MTLResourceOptions, MTLSamplerAddressMode, MTLSamplerBorderColor,
+    MTLSamplerDescriptor, MTLSamplerMinMagFilter, MTLSamplerMipFilter, MTLSamplerState, MTLScissorRect, MTLSize,
+    MTLStorageMode, MTLStoreAction, MTLTexture, MTLTextureDescriptor, MTLTextureType, MTLTextureUsage,
+    MTLVertexDescriptor, MTLVertexFormat, MTLVertexStepFunction,
 };
 
 use crate::backend::{
-    AddressMode, BackendError, BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType,
-    BufferDescriptor, BuiltinShader, ColorTargetState, Extent3d, FilterMode, GpuBackend, GpuLimits,
-    GpuRenderPass, IndexFormat, LoadOp, Origin3d, RenderPassColorAttachment,
-    RenderPassDepthStencilAttachment, RenderPassDescriptor, RenderPipelineDescriptor,
-    SamplerDescriptor, ShaderStage, StoreOp, TexelCopyBufferInfo, TexelCopyTextureInfo,
-    TextureDescriptor, TextureDimension, TextureUsage, VertexBufferLayout, VertexFormat,
-    VertexStepMode, WriteTextureDescriptor,
+    AddressMode, BackendError, BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, BufferDescriptor,
+    BuiltinShader, ColorTargetState, Extent3d, FilterMode, GpuBackend, GpuLimits, GpuRenderPass, IndexFormat, LoadOp,
+    Origin3d, RenderPassColorAttachment, RenderPassDepthStencilAttachment, RenderPassDescriptor,
+    RenderPipelineDescriptor, SamplerDescriptor, ShaderStage, StoreOp, TexelCopyBufferInfo, TexelCopyTextureInfo,
+    TextureDescriptor, TextureDimension, TextureUsage, VertexBufferLayout, VertexFormat, VertexStepMode,
+    WriteTextureDescriptor,
 };
 
 // `crate::backend::..` is how this code has always named the contract.
@@ -260,38 +257,24 @@ impl MetalBackend {
 
     /// Creates a shared staging buffer and copies `bytes` into it on the CPU.
     fn staging_buffer(&self, bytes: &[u8], label: &str) -> MetalBuffer {
-        let length = NSUInteger::try_from(bytes.len())
-            .expect("upload size to fit an NSUInteger on this platform");
+        let length = NSUInteger::try_from(bytes.len()).expect("upload size to fit an NSUInteger on this platform");
         let buffer = self
             .device
             .newBufferWithLength_options(length, MTLResourceOptions::StorageModeShared)
-            .unwrap_or_else(|| {
-                panic!(
-                    "the device refused to create a {} byte upload buffer",
-                    bytes.len()
-                )
-            });
+            .unwrap_or_else(|| panic!("the device refused to create a {} byte upload buffer", bytes.len()));
         buffer.setLabel(Some(&NSString::from_str(label)));
         // SAFETY: `contents` is valid for a shared buffer, and `bytes.len()` is
         // exactly the allocation length. The CPU owns the staging allocation
         // until its copy is queued on the Metal command queue.
         unsafe {
-            std::ptr::copy_nonoverlapping(
-                bytes.as_ptr(),
-                buffer.contents().cast::<u8>().as_ptr(),
-                bytes.len(),
-            );
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), buffer.contents().cast::<u8>().as_ptr(), bytes.len());
         }
         MetalBuffer(buffer)
     }
 
     /// Compile MSL source, reporting the compiler's own diagnostics rather than
     /// only the fact that it failed.
-    fn compile_msl(
-        &self,
-        source: &str,
-        label: &str,
-    ) -> Result<Retained<ProtocolObject<dyn MTLLibrary>>, BackendError> {
+    fn compile_msl(&self, source: &str, label: &str) -> Result<Retained<ProtocolObject<dyn MTLLibrary>>, BackendError> {
         let options = MTLCompileOptions::new();
         options.setLanguageVersion(MSL_LANGUAGE_VERSION);
         // Preserve-invariance keeps Metal from re-associating float arithmetic,
@@ -545,15 +528,9 @@ impl GpuBackend for MetalBackend {
                 include_str!("../shaders/metal/svg.metal")
             )
             .as_bytes(),
-            BuiltinShader::FrameComposite => {
-                include_str!("../shaders/metal/frame_composite.metal").as_bytes()
-            }
-            BuiltinShader::Material => {
-                include_str!("../shaders/metal/material.metal").as_bytes()
-            }
-            BuiltinShader::Morph => {
-                include_str!("../shaders/metal/morph.metal").as_bytes()
-            }
+            BuiltinShader::FrameComposite => include_str!("../shaders/metal/frame_composite.metal").as_bytes(),
+            BuiltinShader::Material => include_str!("../shaders/metal/material.metal").as_bytes(),
+            BuiltinShader::Morph => include_str!("../shaders/metal/morph.metal").as_bytes(),
         }
     }
 
@@ -576,11 +553,7 @@ impl GpuBackend for MetalBackend {
             .unwrap_or_else(|error| panic!("{error}"))
     }
 
-    fn try_create_shader_module(
-        &self,
-        source: &[u8],
-        label: &str,
-    ) -> Result<Self::ShaderModule, BackendError> {
+    fn try_create_shader_module(&self, source: &[u8], label: &str) -> Result<Self::ShaderModule, BackendError> {
         let text = std::str::from_utf8(source).map_err(|error| BackendError {
             operation: "create_shader_module",
             message: format!("{label} is not valid UTF-8 MSL: {error}"),
@@ -589,8 +562,7 @@ impl GpuBackend for MetalBackend {
     }
 
     fn create_buffer(&self, desc: &BufferDescriptor) -> Self::Buffer {
-        let length = NSUInteger::try_from(desc.size)
-            .expect("buffer size to fit an NSUInteger on this platform");
+        let length = NSUInteger::try_from(desc.size).expect("buffer size to fit an NSUInteger on this platform");
         let buffer = self
             .device
             .newBufferWithLength_options(length, MTLResourceOptions::StorageModeShared)
@@ -633,15 +605,12 @@ impl GpuBackend for MetalBackend {
         } else {
             MTLStorageMode::Private
         });
-        let texture = self
-            .device
-            .newTextureWithDescriptor(&descriptor)
-            .unwrap_or_else(|| {
-                panic!(
-                    "the device refused to create a {:?} texture of {}x{}",
-                    desc.format, desc.size.0, desc.size.1
-                )
-            });
+        let texture = self.device.newTextureWithDescriptor(&descriptor).unwrap_or_else(|| {
+            panic!(
+                "the device refused to create a {:?} texture of {}x{}",
+                desc.format, desc.size.0, desc.size.1
+            )
+        });
         // The label lives on the resource, not on the descriptor used to make it.
         if let Some(label) = &desc.label {
             texture.setLabel(Some(&NSString::from_str(label)));
@@ -653,10 +622,7 @@ impl GpuBackend for MetalBackend {
         MetalTextureView(texture.0.clone())
     }
 
-    unsafe fn import_native_texture(
-        &self,
-        handle: aimer_cupid_gpu::NativeTextureHandle,
-    ) -> Option<Self::TextureView> {
+    unsafe fn import_native_texture(&self, handle: aimer_cupid_gpu::NativeTextureHandle) -> Option<Self::TextureView> {
         let aimer_cupid_gpu::NativeTextureHandle::Metal(texture) = handle else {
             return None;
         };
@@ -707,9 +673,7 @@ impl GpuBackend for MetalBackend {
                     binding: entry.binding,
                     kind: match entry.ty {
                         BindingType::Buffer { .. } => ArgumentKind::Buffer,
-                        BindingType::Texture { .. } | BindingType::StorageTexture { .. } => {
-                            ArgumentKind::Texture
-                        }
+                        BindingType::Texture { .. } | BindingType::StorageTexture { .. } => ArgumentKind::Texture,
                         BindingType::Sampler(_) => ArgumentKind::Sampler,
                     },
                     vertex: visible_to(entry, ShaderStage::Vertex),
@@ -726,11 +690,7 @@ impl GpuBackend for MetalBackend {
         }
     }
 
-    fn create_bind_group(
-        &self,
-        layout: &Self::BindGroupLayout,
-        entries: &[BindGroupEntry<Self>],
-    ) -> Self::BindGroup {
+    fn create_bind_group(&self, layout: &Self::BindGroupLayout, entries: &[BindGroupEntry<Self>]) -> Self::BindGroup {
         let mut resolved = Vec::with_capacity(entries.len());
         for entry in entries {
             let plan = layout
@@ -744,16 +704,14 @@ impl GpuBackend for MetalBackend {
                     )
                 });
             let argument = match (&entry.resource, plan.kind) {
-                (BindingResource::Buffer(buffer), ArgumentKind::Buffer) => {
-                    ResolvedArgument::Buffer {
-                        buffer: buffer.0.clone(),
-                        offset: 0,
-                        dynamic_offset: plan.dynamic_offset,
-                        binding: entry.binding,
-                        vertex: plan.vertex,
-                        fragment: plan.fragment,
-                    }
-                }
+                (BindingResource::Buffer(buffer), ArgumentKind::Buffer) => ResolvedArgument::Buffer {
+                    buffer: buffer.0.clone(),
+                    offset: 0,
+                    dynamic_offset: plan.dynamic_offset,
+                    binding: entry.binding,
+                    vertex: plan.vertex,
+                    fragment: plan.fragment,
+                },
                 (BindingResource::BufferRange(buffer, offset, _size), ArgumentKind::Buffer) => {
                     ResolvedArgument::Buffer {
                         buffer: buffer.0.clone(),
@@ -764,21 +722,17 @@ impl GpuBackend for MetalBackend {
                         fragment: plan.fragment,
                     }
                 }
-                (BindingResource::TextureView(view), ArgumentKind::Texture) => {
-                    ResolvedArgument::Texture {
-                        texture: view.0.clone(),
-                        binding: entry.binding,
-                        fragment: plan.fragment,
-                    }
-                }
-                (BindingResource::Sampler(sampler), ArgumentKind::Sampler) => {
-                    ResolvedArgument::Sampler {
-                        sampler: sampler.0.clone(),
-                        binding: entry.binding,
-                        vertex: plan.vertex,
-                        fragment: plan.fragment,
-                    }
-                }
+                (BindingResource::TextureView(view), ArgumentKind::Texture) => ResolvedArgument::Texture {
+                    texture: view.0.clone(),
+                    binding: entry.binding,
+                    fragment: plan.fragment,
+                },
+                (BindingResource::Sampler(sampler), ArgumentKind::Sampler) => ResolvedArgument::Sampler {
+                    sampler: sampler.0.clone(),
+                    binding: entry.binding,
+                    vertex: plan.vertex,
+                    fragment: plan.fragment,
+                },
                 (_, kind) => panic!(
                     "bind group entry {} does not match the layout's {:?} slot",
                     entry.binding, kind
@@ -799,10 +753,7 @@ impl GpuBackend for MetalBackend {
         MetalPipelineLayout
     }
 
-    fn create_render_pipeline(
-        &self,
-        desc: &RenderPipelineDescriptor<Self>,
-    ) -> Self::RenderPipeline {
+    fn create_render_pipeline(&self, desc: &RenderPipelineDescriptor<Self>) -> Self::RenderPipeline {
         self.try_create_render_pipeline(desc)
             .unwrap_or_else(|error| panic!("{error}"))
     }
@@ -820,16 +771,11 @@ impl GpuBackend for MetalBackend {
         descriptor.setVertexFunction(Some(&vertex_function));
 
         if let Some(fragment) = &desc.fragment {
-            let fragment_function =
-                self.entry_point_for(&fragment.module.0, fragment.entry_point)?;
+            let fragment_function = self.entry_point_for(&fragment.module.0, fragment.entry_point)?;
             descriptor.setFragmentFunction(Some(&fragment_function));
             for (index, target) in fragment.targets.iter().enumerate() {
                 let Some(target) = target else { continue };
-                let attachment = unsafe {
-                    descriptor
-                        .colorAttachments()
-                        .objectAtIndexedSubscript(index)
-                };
+                let attachment = unsafe { descriptor.colorAttachments().objectAtIndexedSubscript(index) };
                 configure_color_target(&attachment, target);
             }
         }
@@ -885,10 +831,7 @@ impl GpuBackend for MetalBackend {
             "write_texture needs at least one byte of pixel data"
         );
         assert_eq!(desc.aspect, crate::backend::TextureAspect::All);
-        if desc.extent.width == 0
-            || desc.extent.height == 0
-            || desc.extent.depth_or_array_layers == 0
-        {
+        if desc.extent.width == 0 || desc.extent.height == 0 || desc.extent.depth_or_array_layers == 0 {
             return;
         }
 
@@ -925,8 +868,8 @@ impl GpuBackend for MetalBackend {
         let source_image_stride = source_bytes_per_row
             .checked_mul(source_rows_per_image)
             .expect("source texture image stride overflowed");
-        let source_offset = usize::try_from(desc.buffer_layout.offset)
-            .expect("texture upload offset to fit usize on this platform");
+        let source_offset =
+            usize::try_from(desc.buffer_layout.offset).expect("texture upload offset to fit usize on this platform");
         let last_source_byte = source_offset
             .checked_add(
                 (desc.extent.depth_or_array_layers.saturating_sub(1) as usize)
@@ -949,10 +892,8 @@ impl GpuBackend for MetalBackend {
         let mut packed = vec![0; staging_size];
         for layer in 0..desc.extent.depth_or_array_layers as usize {
             for row in 0..desc.extent.height as usize {
-                let source_start =
-                    source_offset + layer * source_image_stride + row * source_bytes_per_row;
-                let destination_start =
-                    layer * destination_bytes_per_image + row * destination_bytes_per_row;
+                let source_start = source_offset + layer * source_image_stride + row * source_bytes_per_row;
+                let destination_start = layer * destination_bytes_per_image + row * destination_bytes_per_row;
                 packed[destination_start..destination_start + row_bytes]
                     .copy_from_slice(&desc.data[source_start..source_start + row_bytes]);
             }
@@ -1009,11 +950,7 @@ impl GpuBackend for MetalBackend {
 
         let pass_descriptor = MTLRenderPassDescriptor::new();
         for (index, attachment) in desc.color_attachments.iter().enumerate() {
-            let slot = unsafe {
-                pass_descriptor
-                    .colorAttachments()
-                    .objectAtIndexedSubscript(index)
-            };
+            let slot = unsafe { pass_descriptor.colorAttachments().objectAtIndexedSubscript(index) };
             configure_color_attachment(&slot, attachment);
         }
         if let Some(depth) = &desc.depth_stencil_attachment {
@@ -1165,27 +1102,19 @@ impl GpuBackend for MetalBackend {
         {
             capture.register_submission();
             let callback_capture = capture.clone();
-            let callback = RcBlock::new(
-                move |command_buffer: NonNull<ProtocolObject<dyn MTLCommandBuffer>>| {
-                    // SAFETY: Metal invokes the handler with a live command buffer.
-                    let command_buffer = unsafe { command_buffer.as_ref() };
-                    callback_capture.complete_submission(
-                        command_buffer.GPUStartTime(),
-                        command_buffer.GPUEndTime(),
-                    );
-                },
-            );
+            let callback = RcBlock::new(move |command_buffer: NonNull<ProtocolObject<dyn MTLCommandBuffer>>| {
+                // SAFETY: Metal invokes the handler with a live command buffer.
+                let command_buffer = unsafe { command_buffer.as_ref() };
+                callback_capture.complete_submission(command_buffer.GPUStartTime(), command_buffer.GPUEndTime());
+            });
             // SAFETY: `callback` owns a valid block pointer for this call, and
             // Metal retains the completion handler until it has invoked it.
             unsafe {
-                encoder
-                    .command_buffer
-                    .addCompletedHandler(RcBlock::as_ptr(&callback));
+                encoder.command_buffer.addCompletedHandler(RcBlock::as_ptr(&callback));
             }
         }
         encoder.command_buffer.commit();
-        self.submitted
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.submitted.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         // Reuse the existing queue lock and transfer ownership: no extra lock,
         // allocation or retain is needed to remember this frame's GPU producer.
         queue_state.last_submission = Some(encoder.command_buffer);
@@ -1262,39 +1191,23 @@ impl GpuRenderPass<MetalBackend> for MetalRenderPass<'_> {
                 } => {
                     let mut base = *offset;
                     if *dynamic_offset {
-                        let extra =
-                            dynamic_offsets
-                                .get(next_offset)
-                                .copied()
-                                .unwrap_or_else(|| {
-                                    panic!(
-                                        "group {index} binding {binding} needs a dynamic offset, \
+                        let extra = dynamic_offsets.get(next_offset).copied().unwrap_or_else(|| {
+                            panic!(
+                                "group {index} binding {binding} needs a dynamic offset, \
                                          but only {} were supplied",
-                                        dynamic_offsets.len()
-                                    )
-                                });
+                                dynamic_offsets.len()
+                            )
+                        });
                         next_offset += 1;
                         base += extra as u64;
                     }
                     let slot = binding::argument_index(index, *binding) as NSUInteger;
                     let argument: &ProtocolObject<dyn MTLBuffer> = buffer;
                     if *vertex {
-                        unsafe {
-                            encoder.setVertexBuffer_offset_atIndex(
-                                Some(argument),
-                                base as NSUInteger,
-                                slot,
-                            )
-                        };
+                        unsafe { encoder.setVertexBuffer_offset_atIndex(Some(argument), base as NSUInteger, slot) };
                     }
                     if *fragment {
-                        unsafe {
-                            encoder.setFragmentBuffer_offset_atIndex(
-                                Some(argument),
-                                base as NSUInteger,
-                                slot,
-                            )
-                        };
+                        unsafe { encoder.setFragmentBuffer_offset_atIndex(Some(argument), base as NSUInteger, slot) };
                     }
                 }
                 ResolvedArgument::Texture {
@@ -1358,8 +1271,7 @@ impl GpuRenderPass<MetalBackend> for MetalRenderPass<'_> {
         let count = (vertices.end - vertices.start) as NSUInteger;
         let instance_count = (instances.end - instances.start) as NSUInteger;
         let base_instance = instances.start as NSUInteger;
-        let (encoder, topology, start) =
-            (&self.encoder, self.topology, vertices.start as NSUInteger);
+        let (encoder, topology, start) = (&self.encoder, self.topology, vertices.start as NSUInteger);
         unsafe {
             if base_instance != 0 {
                 encoder.drawPrimitives_vertexStart_vertexCount_instanceCount_baseInstance(
@@ -1370,12 +1282,7 @@ impl GpuRenderPass<MetalBackend> for MetalRenderPass<'_> {
                     base_instance,
                 );
             } else if instance_count != 1 {
-                encoder.drawPrimitives_vertexStart_vertexCount_instanceCount(
-                    topology,
-                    start,
-                    count,
-                    instance_count,
-                );
+                encoder.drawPrimitives_vertexStart_vertexCount_instanceCount(topology, start, count, instance_count);
             } else {
                 encoder.drawPrimitives_vertexStart_vertexCount(topology, start, count);
             }
@@ -1383,10 +1290,7 @@ impl GpuRenderPass<MetalBackend> for MetalRenderPass<'_> {
     }
 
     fn draw_indexed(&mut self, indices: Range<u32>, base_vertex: i32, instances: Range<u32>) {
-        let (buffer, index_type, offset) = self
-            .index
-            .as_ref()
-            .expect("set_index_buffer before draw_indexed");
+        let (buffer, index_type, offset) = self.index.as_ref().expect("set_index_buffer before draw_indexed");
         let encoder = &self.encoder;
         let topology = self.topology;
         unsafe {
@@ -1495,10 +1399,7 @@ fn mtl_size(extent: Extent3d) -> MTLSize {
 
 #[inline]
 fn align_texture_upload_row(row_bytes: usize) -> usize {
-    row_bytes
-        .checked_add(255)
-        .expect("texture upload row size overflowed")
-        & !255
+    row_bytes.checked_add(255).expect("texture upload row size overflowed") & !255
 }
 
 fn map_topology(topology: crate::backend::PrimitiveTopology) -> MTLPrimitiveType {
@@ -1547,13 +1448,11 @@ fn configure_color_target(
     target: &ColorTargetState<MTLPixelFormat>,
 ) {
     attachment.setPixelFormat(target.format);
-    attachment.setWriteMask(
-        if target.write_mask == crate::backend::ColorWriteMask::NONE {
-            MTLColorWriteMask::None
-        } else {
-            MTLColorWriteMask::All
-        },
-    );
+    attachment.setWriteMask(if target.write_mask == crate::backend::ColorWriteMask::NONE {
+        MTLColorWriteMask::None
+    } else {
+        MTLColorWriteMask::All
+    });
     let Some(blend) = &target.blend else {
         attachment.setBlendingEnabled(false);
         return;
@@ -1642,9 +1541,7 @@ fn configure_depth_attachment(
 ///
 /// Returns `None` when no stream is declared, which leaves Metal taking vertex
 /// data from the function arguments instead.
-fn build_vertex_descriptor(
-    buffers: &[Option<VertexBufferLayout<'_>>],
-) -> Option<Retained<MTLVertexDescriptor>> {
+fn build_vertex_descriptor(buffers: &[Option<VertexBufferLayout<'_>>]) -> Option<Retained<MTLVertexDescriptor>> {
     if buffers.iter().all(Option::is_none) {
         return None;
     }

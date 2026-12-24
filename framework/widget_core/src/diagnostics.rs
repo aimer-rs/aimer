@@ -7,12 +7,9 @@ use aimer_canvas::{FontFamily, FontStyle};
 use aimer_color::prelude::Color;
 
 use crate::base::BuildContext;
-use std::hash::Hash;
+use crate::{AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget};
 use crate::{ContentHash, ContentHasher};
-use crate::{
-    AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement,
-    Widget,
-};
+use std::hash::Hash;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct OverflowEdges {
@@ -76,11 +73,9 @@ impl Widget for ErrorWidget {
     fn to_element(self, _ctx: &BuildContext) -> AnyElement {
         #[cfg(not(debug_assertions))]
         aimer_utils::log::error(&self.message);
-        ErrorElement {
-            message: self.message,
-        }
-        .boxed()
-        .created_at(self.created_at)
+        ErrorElement { message: self.message }
+            .boxed()
+            .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -124,15 +119,9 @@ impl ErrorElement {
         let _ = message;
 
         let canvas = aimer_canvas::Canvas::of(ctx);
-        let (background_red, background_green, background_blue, background_alpha) =
-            Color::RED.to_rgba();
+        let (background_red, background_green, background_blue, background_alpha) = Color::RED.to_rgba();
         canvas.fill_rect(
-            aimer_cupid::utilities::Rect::new(
-                0.0,
-                0.0,
-                size.width,
-                size.height,
-            ),
+            aimer_cupid::utilities::Rect::new(0.0, 0.0, size.width, size.height),
             [background_red, background_green, background_blue, background_alpha],
         );
         let (red, green, blue, alpha) = Color::YELLOW.to_rgba();
@@ -249,9 +238,7 @@ impl<W: Widget + 'static> Widget for OverflowIndicator<W> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        let label = self
-            .label
-            .unwrap_or_else(|| self.child.name().to_string());
+        let label = self.label.unwrap_or_else(|| self.child.name().to_string());
         let child = self.child.to_element(ctx);
         let paint = Rc::new(Cell::new(OverflowPaintData::default()));
         let decoration = RawOverflowDecoration {
@@ -336,10 +323,7 @@ impl Drawable for RawOverflowIndicator {
         ctx: &BuildContext,
         child: &dyn Element,
         child_index: usize,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         let child_ctx = self.child_context_at(ctx, child, child_index)?;
         if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
@@ -351,36 +335,19 @@ impl Drawable for RawOverflowIndicator {
                 .unwrap_or_else(|| child.content_size(&child_ctx));
             let position = child.pos().unwrap_or_default();
             return Some((
-                aimer_cupid::draw_cmd::Rect::new(
-                    position.x,
-                    position.y,
-                    size.width,
-                    size.height,
-                ),
-                self.clip.then(|| {
-                    aimer_cupid::draw_cmd::Rect::new(
-                        0.0,
-                        0.0,
-                        paint.bounds.width,
-                        paint.bounds.height,
-                    )
-                }),
+                aimer_cupid::draw_cmd::Rect::new(position.x, position.y, size.width, size.height),
+                self.clip
+                    .then(|| aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, paint.bounds.width, paint.bounds.height)),
             ));
         }
         Some((
-            aimer_cupid::draw_cmd::Rect::new(
-                0.0,
-                0.0,
-                paint.bounds.width,
-                paint.bounds.height,
-            ),
+            aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, paint.bounds.width, paint.bounds.height),
             None,
         ))
     }
 }
 
-impl EventElement for RawOverflowIndicator {
-}
+impl EventElement for RawOverflowIndicator {}
 
 impl Rebuildable for RawOverflowIndicator {}
 
@@ -389,7 +356,6 @@ impl VisitorElement for RawOverflowIndicator {
         visitor(self.child.as_ref());
         visitor(self.decoration.as_ref());
     }
-
 
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
@@ -426,13 +392,9 @@ impl Drawable for RawOverflowDecoration {
     fn paint(&self, ctx: &BuildContext) {
         let paint = self.paint.get();
         let canvas = aimer_canvas::Canvas::of(ctx);
-        if !paint.overflow.has_overflow()
-            || paint.bounds.width <= 0.0
-            || paint.bounds.height <= 0.0
-        {
+        if !paint.overflow.has_overflow() || paint.bounds.width <= 0.0 || paint.bounds.height <= 0.0 {
             canvas.finish();
-            self.last_v2_paint
-                .set(Some((paint, ctx.device_scale.to_bits())));
+            self.last_v2_paint.set(Some((paint, ctx.device_scale.to_bits())));
             return;
         }
 
@@ -502,12 +464,7 @@ impl Drawable for RawOverflowDecoration {
         let width = ((text.len() as f32 * 6.0) + 8.0).min(paint.bounds.width);
         let (black_red, black_green, black_blue, black_alpha) = Color::BLACK.to_rgba();
         canvas.fill_rect(
-            aimer_cupid::utilities::Rect::new(
-                0.0,
-                0.0,
-                width,
-                18.0_f32.min(paint.bounds.height),
-            ),
+            aimer_cupid::utilities::Rect::new(0.0, 0.0, width, 18.0_f32.min(paint.bounds.height)),
             [black_red, black_green, black_blue, black_alpha],
         );
         let (yellow_red, yellow_green, yellow_blue, yellow_alpha) = Color::YELLOW.to_rgba();
@@ -515,12 +472,7 @@ impl Drawable for RawOverflowDecoration {
             std::sync::Arc::<str>::from(text),
             aimer_cupid::utilities::Vec2d::new(4.0, 13.0),
             10.0,
-            aimer_cupid::utilities::Color::rgba8(
-                yellow_red,
-                yellow_green,
-                yellow_blue,
-                yellow_alpha,
-            ),
+            aimer_cupid::utilities::Color::rgba8(yellow_red, yellow_green, yellow_blue, yellow_alpha),
             None,
             None,
             aimer_cupid::text_pipeline::TextOverflowMode::Clip,
@@ -532,8 +484,7 @@ impl Drawable for RawOverflowDecoration {
             true,
         );
         canvas.finish();
-        self.last_v2_paint
-            .set(Some((paint, ctx.device_scale.to_bits())));
+        self.last_v2_paint.set(Some((paint, ctx.device_scale.to_bits())));
     }
 
     #[cfg(not(debug_assertions))]
@@ -569,11 +520,7 @@ impl LayoutElement for RawOverflowIndicator {
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
         let child = self.child.computed_size(ctx);
         ResolvedSize {
-            width: constrain(
-                child.width,
-                ctx.box_constraint.min_width,
-                ctx.box_constraint.max_width,
-            ),
+            width: constrain(child.width, ctx.box_constraint.min_width, ctx.box_constraint.max_width),
             height: constrain(
                 child.height,
                 ctx.box_constraint.min_height,
@@ -616,12 +563,10 @@ fn diagnostic_bounds(ctx: &BuildContext) -> ResolvedSize {
     }
 }
 
-
-
 #[cfg(test)]
 mod tests {
     use aimer_attribute::ResolvedSize;
-    use aimer_canvas::{FrameCanvas, FontFamily, InnerCanvas};
+    use aimer_canvas::{FontFamily, FrameCanvas, InnerCanvas};
 
     use super::{ErrorElement, OverflowEdges, detect_overflow};
     use crate::base::{BuildContext, WindowHandle};
@@ -659,9 +604,7 @@ mod tests {
             .commands
             .iter()
             .find_map(|command| match command {
-                aimer_cupid::draw_cmd::DrawCommand::DrawText { font_family, .. } => {
-                    Some(*font_family)
-                }
+                aimer_cupid::draw_cmd::DrawCommand::DrawText { font_family, .. } => Some(*font_family),
                 _ => None,
             });
 

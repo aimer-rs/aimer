@@ -99,7 +99,8 @@ impl ScrollState {
     #[inline]
     pub(crate) fn record_input_event(&self) {
         #[cfg(debug_assertions)]
-        self.session.input_events
+        self.session
+            .input_events
             .set(self.session.input_events.get().saturating_add(1));
     }
 
@@ -108,10 +109,12 @@ impl ScrollState {
     pub(crate) fn record_draw_frame(&self, active: bool, moved: bool) {
         #[cfg(debug_assertions)]
         if active {
-            self.session.draw_frames
+            self.session
+                .draw_frames
                 .set(self.session.draw_frames.get().saturating_add(1));
             if moved {
-                self.session.moved_frames
+                self.session
+                    .moved_frames
                     .set(self.session.moved_frames.get().saturating_add(1));
             }
         }
@@ -129,8 +132,7 @@ impl ScrollState {
         let current = self.logical_offset();
         let moved = match self.session.last_reported.get() {
             Some(prev) => {
-                (current.x - prev.x).abs() > SCROLL_NOTIFY_EPSILON
-                    || (current.y - prev.y).abs() > SCROLL_NOTIFY_EPSILON
+                (current.x - prev.x).abs() > SCROLL_NOTIFY_EPSILON || (current.y - prev.y).abs() > SCROLL_NOTIFY_EPSILON
             }
             None => false,
         };

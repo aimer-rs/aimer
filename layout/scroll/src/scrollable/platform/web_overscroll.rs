@@ -154,12 +154,11 @@ impl WebOverscrollDecay {
         }
 
         if magnitude < previous * DECAY_RATIO {
-            self.decaying_samples
-                .set(self.decaying_samples.get().saturating_add(1));
+            self.decaying_samples.set(self.decaying_samples.get().saturating_add(1));
         }
 
-        let tail = self.decaying_samples.get() >= DECAY_SAMPLES
-            && magnitude < self.peak_magnitude.get() * TAIL_PEAK_FRACTION;
+        let tail =
+            self.decaying_samples.get() >= DECAY_SAMPLES && magnitude < self.peak_magnitude.get() * TAIL_PEAK_FRACTION;
         if tail {
             self.decayed.set(true);
         }
@@ -211,10 +210,7 @@ mod tests {
 
     /// A vertical device delta of `magnitude` physical pixels.
     fn down(magnitude: f32) -> Vec2d {
-        Vec2d {
-            x: 0.0,
-            y: magnitude,
-        }
+        Vec2d { x: 0.0, y: magnitude }
     }
 
     #[test]
@@ -303,10 +299,7 @@ mod tests {
     #[test]
     fn a_horizontal_tail_is_measured_like_a_vertical_one() {
         let decay = WebOverscrollDecay::new();
-        let sideways = |magnitude: f32| Vec2d {
-            x: magnitude,
-            y: 0.0,
-        };
+        let sideways = |magnitude: f32| Vec2d { x: magnitude, y: 0.0 };
 
         assert!(decay.observe(sideways(-40.0)));
         assert!(decay.observe(sideways(-34.0)));
@@ -320,10 +313,7 @@ mod tests {
         for magnitude in [120.0, 100.0, 82.0, 66.0] {
             decay.observe(down(magnitude));
         }
-        assert!(
-            !decay.observe(down(54.0)),
-            "the flick has decayed into a tail"
-        );
+        assert!(!decay.observe(down(54.0)), "the flick has decayed into a tail");
 
         // The recovery terminates the gesture while the browser still has most
         // of the flick queued.

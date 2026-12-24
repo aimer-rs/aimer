@@ -33,11 +33,7 @@ impl Widget for Canvas {
         );
         let button = GestureDetector::new()
             .on_gesture(move |event: GestureEvent| observe.observed.borrow_mut().push(event))
-            .child(
-                SizedBox::new()
-                    .width(Dimension::Px(100.0))
-                    .height(Dimension::Px(100.0)),
-            );
+            .child(SizedBox::new().width(Dimension::Px(100.0)).height(Dimension::Px(100.0)));
         GestureDetector::new()
             .on_scale(move |data: ScaleData| scale.scales.borrow_mut().push(data))
             .on_gesture(move |event: GestureEvent| {
@@ -79,9 +75,7 @@ fn pinch<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, delta: f64, phase: 
 
 #[test]
 fn a_trackpad_pinch_over_the_canvas_zooms_it() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, seen) = start();
     app.app.cursor_pos = Vec2d { x: 150.0, y: 150.0 };
 
@@ -100,9 +94,7 @@ fn a_trackpad_pinch_over_the_canvas_zooms_it() {
 // pinch, but must not keep it from the canvas that zooms.
 #[test]
 fn a_button_that_merely_observes_does_not_swallow_the_pinch() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, seen) = start();
     app.app.cursor_pos = Vec2d { x: 50.0, y: 50.0 };
 
@@ -124,9 +116,7 @@ fn a_button_that_merely_observes_does_not_swallow_the_pinch() {
 
 #[test]
 fn a_pinch_with_the_cursor_off_the_canvas_reaches_nothing() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, seen) = start();
     app.app.cursor_pos = Vec2d { x: 900.0, y: 900.0 };
 
@@ -137,9 +127,7 @@ fn a_pinch_with_the_cursor_off_the_canvas_reaches_nothing() {
 
 #[test]
 fn a_counterclockwise_trackpad_twist_reports_a_negative_rotation() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, seen) = start();
     app.app.cursor_pos = Vec2d { x: 150.0, y: 150.0 };
 
@@ -161,9 +149,7 @@ fn a_counterclockwise_trackpad_twist_reports_a_negative_rotation() {
 
 #[test]
 fn smart_zoom_reports_the_cursor_position() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, seen) = start();
     app.app.cursor_pos = Vec2d { x: 120.0, y: 160.0 };
 
@@ -171,8 +157,5 @@ fn smart_zoom_reports_the_cursor_position() {
         device_id: DeviceId::dummy(),
     });
 
-    assert_eq!(
-        *seen.zooms.borrow(),
-        vec![SmartZoomData { x: 120.0, y: 160.0 }]
-    );
+    assert_eq!(*seen.zooms.borrow(), vec![SmartZoomData { x: 120.0, y: 160.0 }]);
 }

@@ -3,15 +3,13 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use aimer_widget::base::BuildContext;
-use aimer_widget::{AnyElement, AnyWidget, ChildBuilder, State, StateView, StateUpdater,
-    StatefulElement, Widget};
+use aimer_widget::{AnyElement, AnyWidget, ChildBuilder, State, StateUpdater, StateView, StatefulElement, Widget};
 
 use crate::outlet::OutletChildBuilder;
 use crate::shell_swipe::{OutletSwipe, ShellPeek, SwipePort};
 use crate::swipe_back::SwipeLink;
 use crate::transition_host::{NavigationPages, NavigationRequest, RouteBoundary, SwipeDrive, SwipeSetup};
-use crate::{MAX_REDIRECT_HOPS, NavigationAction, NavigationTransition, Route, Router, Shell,
-    resolve_redirect_chain};
+use crate::{MAX_REDIRECT_HOPS, NavigationAction, NavigationTransition, Route, Router, Shell, resolve_redirect_chain};
 
 type RouteBuilder<R> = Rc<dyn Fn(R, &BuildContext) -> AnyWidget>;
 
@@ -30,13 +28,26 @@ pub(crate) struct RouteOutlet<R: Route> {
 
 impl<R: Route> Default for RouteOutlet<R> {
     fn default() -> Self {
-        Self { route: None, action: NavigationAction::Push, fallback: None, builder: None, pages: NavigationPages::default(), swipe: None, swipe_link: None }
+        Self {
+            route: None,
+            action: NavigationAction::Push,
+            fallback: None,
+            builder: None,
+            pages: NavigationPages::default(),
+            swipe: None,
+            swipe_link: None,
+        }
     }
 }
 
 impl<R: Route> RouteOutlet<R> {
-    pub(crate) fn configure(&mut self, route: R, action: NavigationAction,
-        fallback: Option<Rc<dyn NavigationTransition<R>>>, builder: RouteBuilder<R>) {
+    pub(crate) fn configure(
+        &mut self,
+        route: R,
+        action: NavigationAction,
+        fallback: Option<Rc<dyn NavigationTransition<R>>>,
+        builder: RouteBuilder<R>,
+    ) {
         self.route = Some(route);
         self.action = action;
         self.fallback = fallback;
@@ -60,10 +71,17 @@ pub(crate) fn route_outlet_builder<R: Route>(outlet: &Rc<RefCell<RouteOutlet<R>>
         // navigator around it, which hands the swipe in through here. A stateful
         // shell has no navigator, so its outlet carries the link itself.
         let start = outlet.swipe.take();
-        let swipe = (start.is_some() || outlet.swipe_link.is_some())
-            .then(|| SwipeSetup { link: outlet.swipe_link.clone(), start });
+        let swipe = (start.is_some() || outlet.swipe_link.is_some()).then(|| SwipeSetup {
+            link: outlet.swipe_link.clone(),
+            start,
+        });
         ctx.with_state(NavigationRequest(action), |ctx| {
-            outlet.pages.build(effective, action, fallback.as_deref(), ctx, swipe, |route| builder(route, ctx)).boxed()
+            outlet
+                .pages
+                .build(effective, action, fallback.as_deref(), ctx, swipe, |route| {
+                    builder(route, ctx)
+                })
+                .boxed()
         })
     })
 }
@@ -82,7 +100,12 @@ pub struct RoutedShell<R: Route + Router> {
 
 impl<R: Route + Router> RoutedShell<R> {
     pub(crate) fn new(frame: AnyWidget, builder: OutletChildBuilder, route: R) -> Self {
-        Self { frame, builder, route, transition: None }
+        Self {
+            frame,
+            builder,
+            route,
+            transition: None,
+        }
     }
 
     /// Sets the fallback effect for child routes which inherit their selection.
@@ -101,7 +124,9 @@ struct OutletHandle<R: Route + Router> {
 
 impl<R: Route + Router> OutletSwipe for OutletHandle<R> {
     fn begin(&self, previous: &dyn Any, drive: Rc<SwipeDrive>) -> bool {
-        let Some(previous) = previous.downcast_ref::<R>().cloned() else { return false };
+        let Some(previous) = previous.downcast_ref::<R>().cloned() else {
+            return false;
+        };
         self.outlet.borrow_mut().swipe = Some((previous, drive));
         // The outlet rebuilds exactly as it does for a route change, and starts
         // the swipe while it does.
@@ -119,7 +144,9 @@ impl<R: Route + Router> Widget for RoutedShell<R> {
             return aimer_container::SizedBox::new().to_element(ctx);
         }
         let key = ctx.get_state::<RouteBoundary>().map(|boundary| boundary.0.clone());
-        StatefulElement::new_with_name::<Self, RoutedShellState<R>>(self, ctx, "RoutedShell", key).0.boxed()
+        StatefulElement::new_with_name::<Self, RoutedShellState<R>>(self, ctx, "RoutedShell", key)
+            .0
+            .boxed()
     }
 }
 
@@ -137,14 +164,20 @@ pub struct RoutedShellState<R: Route + Router> {
 impl<R: Route + Router> State<RoutedShell<R>> for RoutedShellState<R> {
     fn create(widget: RoutedShell<R>) -> Self {
         RoutedShellState {
-            frame: ChildBuilder::from_widget(widget.frame), builder: widget.builder,
-            route: widget.route, transition: widget.transition, outlet: Rc::new(RefCell::new(RouteOutlet::default())),
+            frame: ChildBuilder::from_widget(widget.frame),
+            builder: widget.builder,
+            route: widget.route,
+            transition: widget.transition,
+            outlet: Rc::new(RefCell::new(RouteOutlet::default())),
             handle: None,
         }
     }
 
     fn on_mount(&mut self, updater: StateUpdater<Self>) {
-        self.handle = Some(Rc::new(OutletHandle { outlet: self.outlet.clone(), updater }));
+        self.handle = Some(Rc::new(OutletHandle {
+            outlet: self.outlet.clone(),
+            updater,
+        }));
     }
     fn adopt_config_from(&mut self, new: Self) {
         self.builder = new.builder;
@@ -161,10 +194,22 @@ impl<R: Route + Router> State<RoutedShell<R>> for RoutedShellState<R> {
             // frame around it is not a swipe.
             this.outlet.borrow_mut().swipe_link = Some(port.link());
         }
-        let action = ctx.get_state::<NavigationRequest>().map(|request| request.0).unwrap_or(NavigationAction::History);
-        this.outlet.borrow_mut().configure(route, action, this.transition.clone(), Rc::new(move |route, ctx| {
-            if route.format() == path { builder(ctx) } else { Router::build(&route, ctx) }
-        }));
+        let action = ctx
+            .get_state::<NavigationRequest>()
+            .map(|request| request.0)
+            .unwrap_or(NavigationAction::History);
+        this.outlet.borrow_mut().configure(
+            route,
+            action,
+            this.transition.clone(),
+            Rc::new(move |route, ctx| {
+                if route.format() == path {
+                    builder(ctx)
+                } else {
+                    Router::build(&route, ctx)
+                }
+            }),
+        );
         let builder = route_outlet_builder(&this.outlet);
         Shell::new(this.frame.clone(), move |ctx| builder(ctx))
     }

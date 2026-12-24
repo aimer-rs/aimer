@@ -24,7 +24,7 @@ use aimer_animation::ElementBounds;
 use aimer_canvas::{Canvas, Mat3};
 use aimer_cupid::utilities::{Color as PaintColor, Rect};
 use aimer_widget::base::{BuildContext, Color, ResolvedSize, Size, Vec2d};
-use aimer_widget::{Drawable, EventElement, EventTreeRole, LayoutElement, Rebuildable, Element, VisitorElement};
+use aimer_widget::{Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, VisitorElement};
 
 use crate::PaintPresentation;
 
@@ -47,15 +47,28 @@ pub(super) type SharedHost = Rc<Cell<(f32, f32)>>;
 /// is revealed. `None` when there is no window: the presentation is not finite or
 /// has no area, or the host has none. The opacity of the page is not part of it.
 pub(super) fn window_of(presentation: &PaintPresentation, host: ResolvedSize) -> Option<Window> {
-    if !presentation.is_finite() || !host.width.is_finite() || !host.height.is_finite()
-        || host.width <= 0.0 || host.height <= 0.0 { return None; }
+    if !presentation.is_finite()
+        || !host.width.is_finite()
+        || !host.height.is_finite()
+        || host.width <= 0.0
+        || host.height <= 0.0
+    {
+        return None;
+    }
     let [[scale_x, ..], [_, scale_y, _], [x, y, _]] = presentation.transform.cols;
     let rect = match presentation.reveal {
-        Some(reveal) => [x + scale_x * reveal.x, y + scale_y * reveal.y, scale_x * reveal.width, scale_y * reveal.height],
+        Some(reveal) => [
+            x + scale_x * reveal.x,
+            y + scale_y * reveal.y,
+            scale_x * reveal.width,
+            scale_y * reveal.height,
+        ],
         None => [x, y, scale_x * host.width, scale_y * host.height],
     };
-    (rect.iter().all(|value| value.is_finite()) && rect[2] > 0.0 && rect[3] > 0.0)
-        .then_some(Window { rect, host: (host.width, host.height) })
+    (rect.iter().all(|value| value.is_finite()) && rect[2] > 0.0 && rect[3] > 0.0).then_some(Window {
+        rect,
+        host: (host.width, host.height),
+    })
 }
 
 /// How the host presents the backing: the layer, which is the size of the host, moved
@@ -66,10 +79,23 @@ pub(super) fn window_of(presentation: &PaintPresentation, host: ResolvedSize) ->
 /// The layer outlives the transition by up to a frame, until the frame that cleans up
 /// after it; a finished transition has no window, and the layer must not go on showing
 /// the last one.
-pub(super) fn backing_presentation(finished: bool, followed: &PaintPresentation, host: ResolvedSize) -> PaintPresentation {
-    const HIDDEN: PaintPresentation = PaintPresentation { opacity: 0.0, ..PaintPresentation::IDENTITY_OPAQUE };
-    if finished { return HIDDEN; }
-    let Some(Window { rect: [x, y, width, height], host: (host_width, host_height) }) = window_of(followed, host) else {
+pub(super) fn backing_presentation(
+    finished: bool,
+    followed: &PaintPresentation,
+    host: ResolvedSize,
+) -> PaintPresentation {
+    const HIDDEN: PaintPresentation = PaintPresentation {
+        opacity: 0.0,
+        ..PaintPresentation::IDENTITY_OPAQUE
+    };
+    if finished {
+        return HIDDEN;
+    }
+    let Some(Window {
+        rect: [x, y, width, height],
+        host: (host_width, host_height),
+    }) = window_of(followed, host)
+    else {
         return HIDDEN;
     };
     if followed.corner_radius > 0.0 {
@@ -102,7 +128,11 @@ pub(super) struct BackingLayer {
 
 impl BackingLayer {
     pub(super) fn new(color: Color, host: SharedHost) -> Self {
-        Self { color, host, recorded: Cell::new(None) }
+        Self {
+            color,
+            host,
+            recorded: Cell::new(None),
+        }
     }
 
     fn paint_color(&self) -> PaintColor {
@@ -121,7 +151,9 @@ impl Rebuildable for BackingLayer {}
 impl Drawable for BackingLayer {
     fn update(&self, _: &BuildContext) {}
 
-    fn can_paint(&self, ctx: &BuildContext) -> bool { ctx.device_scale.is_finite() && ctx.device_scale > 0.0 }
+    fn can_paint(&self, ctx: &BuildContext) -> bool {
+        ctx.device_scale.is_finite() && ctx.device_scale > 0.0
+    }
 
     fn paint(&self, ctx: &BuildContext) {
         let canvas = Canvas::of(ctx);
@@ -153,21 +185,30 @@ impl Drawable for BackingLayer {
     }
 }
 
-
 impl EventElement for BackingLayer {
-    fn event_tree_role(&self) -> EventTreeRole { EventTreeRole::Transparent }
+    fn event_tree_role(&self) -> EventTreeRole {
+        EventTreeRole::Transparent
+    }
 }
 
 impl VisitorElement for BackingLayer {}
 
 impl Element for BackingLayer {
-    fn name(&self) -> &'static str { "NavigationBacking" }
+    fn name(&self) -> &'static str {
+        "NavigationBacking"
+    }
 }
 
 impl LayoutElement for BackingLayer {
-    fn is_layout_stable(&self) -> bool { true }
-    fn size(&self) -> Option<Size> { None }
-    fn pos(&self) -> Option<Vec2d> { None }
+    fn is_layout_stable(&self) -> bool {
+        true
+    }
+    fn size(&self) -> Option<Size> {
+        None
+    }
+    fn pos(&self) -> Option<Vec2d> {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -179,18 +220,31 @@ mod tests {
     use super::*;
     use crate::PaintPresentation;
 
-    const HOST: ResolvedSize = ResolvedSize { width: 400.0, height: 640.0 };
+    const HOST: ResolvedSize = ResolvedSize {
+        width: 400.0,
+        height: 640.0,
+    };
 
     fn presentation(transform: Mat3, reveal: Option<ElementBounds>, corner_radius: f32) -> PaintPresentation {
-        PaintPresentation { transform, opacity: 0.3, corner_radius, reveal }
+        PaintPresentation {
+            transform,
+            opacity: 0.3,
+            corner_radius,
+            reveal,
+        }
     }
 
     #[test]
     fn the_window_is_the_revealed_part_moved_to_where_the_page_is_shown() {
         let window = window_of(
-            &presentation(Mat3::translate(10.0, 260.0), Some(ElementBounds::new(0.0, 0.0, 380.0, 160.0)), 12.0),
+            &presentation(
+                Mat3::translate(10.0, 260.0),
+                Some(ElementBounds::new(0.0, 0.0, 380.0, 160.0)),
+                12.0,
+            ),
             HOST,
-        ).unwrap();
+        )
+        .unwrap();
 
         assert_eq!(window.rect, [10.0, 260.0, 380.0, 160.0]);
         assert_eq!(window.host, (400.0, 640.0));
@@ -215,7 +269,11 @@ mod tests {
     #[test]
     fn a_reveal_is_scaled_and_moved_with_the_page() {
         let transform = Mat3::translate(8.0, 16.0).mul(&Mat3::scale(2.0, 2.0));
-        let window = window_of(&presentation(transform, Some(ElementBounds::new(1.0, 2.0, 30.0, 40.0)), 5.0), HOST).unwrap();
+        let window = window_of(
+            &presentation(transform, Some(ElementBounds::new(1.0, 2.0, 30.0, 40.0)), 5.0),
+            HOST,
+        )
+        .unwrap();
 
         assert_eq!(window.rect, [10.0, 20.0, 60.0, 80.0]);
     }
@@ -231,14 +289,27 @@ mod tests {
         for presentation in &nowhere {
             assert_eq!(window_of(presentation, HOST), None, "{presentation:?}");
         }
-        assert_eq!(window_of(&presentation(Mat3::identity(), None, 0.0), ResolvedSize { width: 0.0, height: 100.0 }), None);
+        assert_eq!(
+            window_of(
+                &presentation(Mat3::identity(), None, 0.0),
+                ResolvedSize {
+                    width: 0.0,
+                    height: 100.0
+                }
+            ),
+            None
+        );
     }
 
     #[test]
     fn the_backing_is_the_host_moved_and_scaled_onto_the_window() {
         // The layer is recorded once, as large as the host, and every frame is only a
         // transform of it: that is all an animation-only frame can change.
-        let shown = presentation(Mat3::translate(10.0, 260.0), Some(ElementBounds::new(0.0, 0.0, 380.0, 160.0)), 0.0);
+        let shown = presentation(
+            Mat3::translate(10.0, 260.0),
+            Some(ElementBounds::new(0.0, 0.0, 380.0, 160.0)),
+            0.0,
+        );
 
         let backing = backing_presentation(false, &shown, HOST);
 
@@ -254,26 +325,43 @@ mod tests {
         // Square, the backing would show at the corners the page's rounding takes off.
         // It is scaled to the window evenly, and clipped to the window's size, so that
         // its corners are circles like the page's and not ellipses.
-        let shown = presentation(Mat3::translate(10.0, 260.0), Some(ElementBounds::new(0.0, 0.0, 380.0, 160.0)), 12.0);
+        let shown = presentation(
+            Mat3::translate(10.0, 260.0),
+            Some(ElementBounds::new(0.0, 0.0, 380.0, 160.0)),
+            12.0,
+        );
 
         let backing = backing_presentation(false, &shown, HOST);
 
         let scale = backing.transform.transform_point(1.0, 0.0).0 - backing.transform.transform_point(0.0, 0.0).0;
         let scale_y = backing.transform.transform_point(0.0, 1.0).1 - backing.transform.transform_point(0.0, 0.0).1;
-        assert!((scale - scale_y).abs() < 1e-3, "the same on both axes: {scale} {scale_y}");
+        assert!(
+            (scale - scale_y).abs() < 1e-3,
+            "the same on both axes: {scale} {scale_y}"
+        );
         assert_eq!(backing.transform.transform_point(0.0, 0.0), (10.0, 260.0));
         let clip = backing.reveal.expect("clipped to the window");
         assert!((clip.width * scale - 380.0).abs() < 1e-3 && (clip.height * scale - 160.0).abs() < 1e-3);
         assert_eq!((clip.x, clip.y), (0.0, 0.0));
-        assert!(clip.width <= HOST.width + 1e-3 && clip.height <= HOST.height + 1e-3, "layer under all of it");
-        assert_eq!(backing.corner_radius, 12.0, "as shown, which the host divides the scale out of");
+        assert!(
+            clip.width <= HOST.width + 1e-3 && clip.height <= HOST.height + 1e-3,
+            "layer under all of it"
+        );
+        assert_eq!(
+            backing.corner_radius, 12.0,
+            "as shown, which the host divides the scale out of"
+        );
         assert_eq!(backing.opacity, 1.0);
         assert!(backing.is_finite());
     }
 
     #[test]
     fn a_window_taller_than_it_is_wide_is_covered_too() {
-        let shown = presentation(Mat3::translate(0.0, 0.0), Some(ElementBounds::new(0.0, 0.0, 100.0, 600.0)), 8.0);
+        let shown = presentation(
+            Mat3::translate(0.0, 0.0),
+            Some(ElementBounds::new(0.0, 0.0, 100.0, 600.0)),
+            8.0,
+        );
 
         let backing = backing_presentation(false, &shown, HOST);
 
@@ -285,7 +373,11 @@ mod tests {
 
     #[test]
     fn a_window_with_square_corners_has_a_square_unclipped_backing() {
-        let shown = presentation(Mat3::translate(10.0, 260.0), Some(ElementBounds::new(0.0, 0.0, 380.0, 160.0)), 0.0);
+        let shown = presentation(
+            Mat3::translate(10.0, 260.0),
+            Some(ElementBounds::new(0.0, 0.0, 380.0, 160.0)),
+            0.0,
+        );
 
         let backing = backing_presentation(false, &shown, HOST);
 
@@ -305,7 +397,11 @@ mod tests {
         // The layer is only dropped by the frame that cleans up after the transition,
         // which can be a frame away: until then it must show nothing, not the last
         // window it was given, which is a flat rectangle over the item the page closed into.
-        let shown = presentation(Mat3::translate(0.0, 100.0), Some(ElementBounds::new(0.0, 0.0, 400.0, 160.0)), 12.0);
+        let shown = presentation(
+            Mat3::translate(0.0, 100.0),
+            Some(ElementBounds::new(0.0, 0.0, 400.0, 160.0)),
+            12.0,
+        );
 
         assert_eq!(backing_presentation(false, &shown, HOST).opacity, 1.0);
         assert_eq!(backing_presentation(true, &shown, HOST).opacity, 0.0);

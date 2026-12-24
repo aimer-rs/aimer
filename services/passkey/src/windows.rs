@@ -24,22 +24,17 @@ use aimer_venus::Lane;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Networking::WindowsWebServices::{
     WEBAUTHN_API_VERSION_4, WEBAUTHN_ASSERTION, WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_DIRECT,
-    WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_INDIRECT,
-    WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_NONE, WEBAUTHN_AUTHENTICATOR_ATTACHMENT_ANY,
-    WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS,
-    WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS_VERSION_4,
-    WEBAUTHN_AUTHENTICATOR_MAKE_CREDENTIAL_OPTIONS,
+    WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_INDIRECT, WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_NONE,
+    WEBAUTHN_AUTHENTICATOR_ATTACHMENT_ANY, WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS,
+    WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS_VERSION_4, WEBAUTHN_AUTHENTICATOR_MAKE_CREDENTIAL_OPTIONS,
     WEBAUTHN_AUTHENTICATOR_MAKE_CREDENTIAL_OPTIONS_VERSION_3, WEBAUTHN_CLIENT_DATA,
     WEBAUTHN_CLIENT_DATA_CURRENT_VERSION, WEBAUTHN_COSE_CREDENTIAL_PARAMETER,
     WEBAUTHN_COSE_CREDENTIAL_PARAMETER_CURRENT_VERSION, WEBAUTHN_COSE_CREDENTIAL_PARAMETERS,
-    WEBAUTHN_CREDENTIAL_ATTESTATION, WEBAUTHN_CREDENTIAL_EX,
-    WEBAUTHN_CREDENTIAL_EX_CURRENT_VERSION, WEBAUTHN_CREDENTIAL_LIST,
-    WEBAUTHN_CREDENTIAL_TYPE_PUBLIC_KEY, WEBAUTHN_CTAP_TRANSPORT_FLAGS_MASK,
-    WEBAUTHN_HASH_ALGORITHM_SHA_256, WEBAUTHN_RP_ENTITY_INFORMATION,
-    WEBAUTHN_RP_ENTITY_INFORMATION_CURRENT_VERSION, WEBAUTHN_USER_ENTITY_INFORMATION,
-    WEBAUTHN_USER_ENTITY_INFORMATION_CURRENT_VERSION,
-    WEBAUTHN_USER_VERIFICATION_REQUIREMENT_DISCOURAGED,
-    WEBAUTHN_USER_VERIFICATION_REQUIREMENT_PREFERRED,
+    WEBAUTHN_CREDENTIAL_ATTESTATION, WEBAUTHN_CREDENTIAL_EX, WEBAUTHN_CREDENTIAL_EX_CURRENT_VERSION,
+    WEBAUTHN_CREDENTIAL_LIST, WEBAUTHN_CREDENTIAL_TYPE_PUBLIC_KEY, WEBAUTHN_CTAP_TRANSPORT_FLAGS_MASK,
+    WEBAUTHN_HASH_ALGORITHM_SHA_256, WEBAUTHN_RP_ENTITY_INFORMATION, WEBAUTHN_RP_ENTITY_INFORMATION_CURRENT_VERSION,
+    WEBAUTHN_USER_ENTITY_INFORMATION, WEBAUTHN_USER_ENTITY_INFORMATION_CURRENT_VERSION,
+    WEBAUTHN_USER_VERIFICATION_REQUIREMENT_DISCOURAGED, WEBAUTHN_USER_VERIFICATION_REQUIREMENT_PREFERRED,
     WEBAUTHN_USER_VERIFICATION_REQUIREMENT_REQUIRED, WebAuthNAuthenticatorGetAssertion,
     WebAuthNAuthenticatorMakeCredential, WebAuthNCancelCurrentOperation, WebAuthNFreeAssertion,
     WebAuthNFreeCredentialAttestation, WebAuthNGetApiVersionNumber, WebAuthNGetCancellationId,
@@ -81,9 +76,7 @@ impl WindowsHelloPasskeys {
         F: FnOnce() -> PasskeyResult<T> + Send + 'static,
     {
         match self.lane.submit(move |_| work()) {
-            Some(completion) => {
-                Box::pin(async move { completion.await.unwrap_or(Err(PasskeyError::Interrupted)) })
-            }
+            Some(completion) => Box::pin(async move { completion.await.unwrap_or(Err(PasskeyError::Interrupted)) }),
             None => ready(Err(PasskeyError::Unavailable {
                 capability: PasskeyCapability::Runtime,
             })),
@@ -161,8 +154,7 @@ impl Pending {
             capability: PasskeyCapability::Window,
         })?;
         // SAFETY: no arguments; the id is a plain value.
-        let cancellation = unsafe { WebAuthNGetCancellationId() }
-            .map_err(|error| from_hresult(error.code().0))?;
+        let cancellation = unsafe { WebAuthNGetCancellationId() }.map_err(|error| from_hresult(error.code().0))?;
         Ok(Self {
             window: window.0 as usize,
             cancellation,
@@ -262,9 +254,7 @@ fn attestation(preference: Attestation) -> u32 {
     match preference {
         Attestation::None => WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_NONE,
         Attestation::Indirect => WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_INDIRECT,
-        Attestation::Direct | Attestation::Enterprise => {
-            WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_DIRECT
-        }
+        Attestation::Direct | Attestation::Enterprise => WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_DIRECT,
     }
 }
 
@@ -309,16 +299,8 @@ impl<'a> CredentialList<'a> {
     }
 }
 
-fn make_credential(
-    window: usize,
-    mut cancellation: GUID,
-    request: &CreateRequest,
-) -> PasskeyResult<Registration> {
-    let client_data_json = client_data::build(
-        Ceremony::Create,
-        &request.challenge,
-        &request.relying_party.id,
-    );
+fn make_credential(window: usize, mut cancellation: GUID, request: &CreateRequest) -> PasskeyResult<Registration> {
+    let client_data_json = client_data::build(Ceremony::Create, &request.challenge, &request.relying_party.id);
     let rp_id = wide(&request.relying_party.id);
     let rp_name = wide(&request.relying_party.name);
     let user_name = wide(&request.user.name);
@@ -402,19 +384,12 @@ fn make_credential(
         Registration {
             credential_id: bytes(attestation.pbCredentialId, attestation.cbCredentialId),
             client_data_json,
-            attestation_object: bytes(
-                attestation.pbAttestationObject,
-                attestation.cbAttestationObject,
-            ),
+            attestation_object: bytes(attestation.pbAttestationObject, attestation.cbAttestationObject),
         }
     })
 }
 
-fn get_assertion(
-    window: usize,
-    mut cancellation: GUID,
-    request: &GetRequest,
-) -> PasskeyResult<Assertion> {
+fn get_assertion(window: usize, mut cancellation: GUID, request: &GetRequest) -> PasskeyResult<Assertion> {
     let client_data_json = client_data::build(Ceremony::Get, &request.challenge, &request.rp_id);
     let rp_id = wide(&request.rp_id);
     let client_data = WEBAUTHN_CLIENT_DATA {
@@ -464,8 +439,7 @@ fn get_assertion(
             authenticator_data: bytes(assertion.pbAuthenticatorData, assertion.cbAuthenticatorData),
             signature: bytes(assertion.pbSignature, assertion.cbSignature),
             // Windows reports a missing handle as an empty one.
-            user_handle: Some(bytes(assertion.pbUserId, assertion.cbUserId))
-                .filter(|handle| !handle.is_empty()),
+            user_handle: Some(bytes(assertion.pbUserId, assertion.cbUserId)).filter(|handle| !handle.is_empty()),
         }
     })
 }

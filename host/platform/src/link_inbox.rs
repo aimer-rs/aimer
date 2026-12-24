@@ -21,7 +21,9 @@ impl Inbox {
     pub const CAPACITY: usize = 16;
 
     pub const fn new() -> Self {
-        Self { links: Mutex::new(VecDeque::new()) }
+        Self {
+            links: Mutex::new(VecDeque::new()),
+        }
     }
 
     /// Queues `url`, returning whether the event loop needs waking: only the
@@ -85,8 +87,14 @@ mod tests {
     #[test]
     fn posting_says_whether_the_loop_needs_waking() {
         let inbox = Inbox::default();
-        assert!(inbox.post("app://a".into()), "the first link after a drain wakes the loop");
-        assert!(!inbox.post("app://b".into()), "one already pending: the wake-up is on its way");
+        assert!(
+            inbox.post("app://a".into()),
+            "the first link after a drain wakes the loop"
+        );
+        assert!(
+            !inbox.post("app://b".into()),
+            "one already pending: the wake-up is on its way"
+        );
         inbox.drain();
         assert!(inbox.post("app://c".into()));
     }
@@ -99,7 +107,10 @@ mod tests {
         }
         let links = inbox.drain();
         assert_eq!(links.len(), Inbox::CAPACITY);
-        assert_eq!(links.last().map(String::as_str), Some(format!("app://{}", Inbox::CAPACITY + 9).as_str()));
+        assert_eq!(
+            links.last().map(String::as_str),
+            Some(format!("app://{}", Inbox::CAPACITY + 9).as_str())
+        );
     }
 
     #[test]
@@ -113,7 +124,9 @@ mod tests {
     fn posting_from_another_thread_reaches_the_drain() {
         let inbox = std::sync::Arc::new(Inbox::default());
         let poster = inbox.clone();
-        std::thread::spawn(move || poster.post("app://from-the-jvm".into())).join().unwrap();
+        std::thread::spawn(move || poster.post("app://from-the-jvm".into()))
+            .join()
+            .unwrap();
         assert_eq!(inbox.drain(), ["app://from-the-jvm"]);
     }
 }

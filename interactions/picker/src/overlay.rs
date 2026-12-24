@@ -47,10 +47,7 @@ impl fmt::Display for PickerSessionError {
             Self::MissingHost => formatter.write_str("picker overlay host is missing"),
             Self::UnsupportedHost => formatter.write_str("picker overlay host is unsupported"),
             Self::DismissalNotAllowed(reason) => {
-                write!(
-                    formatter,
-                    "picker overlay dismissal is disabled for {reason:?}"
-                )
+                write!(formatter, "picker overlay dismissal is disabled for {reason:?}")
             }
         }
     }
@@ -464,11 +461,7 @@ impl<H: Clone> PickerOverlay<H> {
     ///
     /// Returns `false` when the adapter is already closed or when the request
     /// policy rejects the supplied user-driven reason.
-    pub fn acknowledge_external_dismissal<F: FocusRestorer>(
-        &mut self,
-        reason: CancelReason,
-        focus: &mut F,
-    ) -> bool {
+    pub fn acknowledge_external_dismissal<F: FocusRestorer>(&mut self, reason: CancelReason, focus: &mut F) -> bool {
         if self.closed || !self.should_dismiss(reason) {
             return false;
         }
@@ -478,11 +471,7 @@ impl<H: Clone> PickerOverlay<H> {
     }
 
     /// Dismisses the overlay and restores focus exactly once.
-    pub fn close<C: OverlayConsumer<Handle = H>, F: FocusRestorer>(
-        self,
-        consumer: &mut C,
-        focus: &mut F,
-    ) {
+    pub fn close<C: OverlayConsumer<Handle = H>, F: FocusRestorer>(self, consumer: &mut C, focus: &mut F) {
         let mut overlay = self;
         let _ = overlay.dismiss(CancelReason::Programmatic, consumer, focus);
     }

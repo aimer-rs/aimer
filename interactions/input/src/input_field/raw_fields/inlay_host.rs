@@ -49,7 +49,11 @@ impl RawTextField {
         if let Some(family) = inlays.text_family() {
             style.font_family = family;
         }
-        let base = if self.text_style.font_size == 0 { 14.0 } else { self.text_style.font_size as f32 };
+        let base = if self.text_style.font_size == 0 {
+            14.0
+        } else {
+            self.text_style.font_size as f32
+        };
         style.font_size = (base * inlays.text_size()).round().max(1.0) as _;
         style
     }
@@ -67,16 +71,25 @@ impl RawTextField {
                 style.font_style,
                 style.font_weight.numeric(),
             )
-            .width
-           ;
+            .width;
         let pad = |padded: bool| if padded { inlays.pad() } else { 0.0 };
-        let inside = if inlay.has_background() { 2.0 * inlays.text_inset() } else { 0.0 };
+        let inside = if inlay.has_background() {
+            2.0 * inlays.text_inset()
+        } else {
+            0.0
+        };
         measured + inside + pad(inlay.pad_left()) + pad(inlay.pad_right())
     }
 
     /// Where the inlays go in `text`, which is the bytes `base..` of what the field holds, and the room each needs. Left out are the
     /// inlays that cannot be placed, and those that would be in one of `boxes`, which an embedded widget stands in the place of.
-    pub(super) fn placed_inlays(&self, ctx: &BuildContext, text: &str, base: usize, boxes: &[EmbedBox]) -> Rc<[Placed]> {
+    pub(super) fn placed_inlays(
+        &self,
+        ctx: &BuildContext,
+        text: &str,
+        base: usize,
+        boxes: &[EmbedBox],
+    ) -> Rc<[Placed]> {
         let Some(inlays) = self.effective_inlays() else {
             return Rc::from(Vec::new());
         };
@@ -98,8 +111,12 @@ impl RawTextField {
             return Rc::clone(&memo.placed);
         }
         // Labels made for the text as it was are moved by what has been done to it since.
-        let edit = inlays.text().and_then(|made_for| made_for.diff(&self.controller.value().snapshot()));
-        let mut placed = inlay::place(inlays, text, base, edit.as_ref(), &mut |inlay| self.inlay_width(ctx, inlays, inlay));
+        let edit = inlays
+            .text()
+            .and_then(|made_for| made_for.diff(&self.controller.value().snapshot()));
+        let mut placed = inlay::place(inlays, text, base, edit.as_ref(), &mut |inlay| {
+            self.inlay_width(ctx, inlays, inlay)
+        });
         placed.retain(|place| {
             !boxes
                 .iter()
@@ -107,7 +124,10 @@ impl RawTextField {
         });
         let placed: Rc<[Placed]> = placed.into();
         if boxes.is_empty() {
-            *self.inlay_memo.borrow_mut() = Some(InlayMemo { key, placed: Rc::clone(&placed) });
+            *self.inlay_memo.borrow_mut() = Some(InlayMemo {
+                key,
+                placed: Rc::clone(&placed),
+            });
         }
         placed
     }

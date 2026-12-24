@@ -87,11 +87,7 @@ impl<'a> SfntFace<'a> {
         weight: u16,
     ) -> Result<Option<GlyphOutline>, SfntError> {
         let (coordinates, coordinate_count) = self.coordinates_for_weight_instance(weight);
-        self.outline_with_metrics_at_coordinates(
-            glyph_id,
-            metrics,
-            &coordinates[..coordinate_count],
-        )
+        self.outline_with_metrics_at_coordinates(glyph_id, metrics, &coordinates[..coordinate_count])
     }
 
     /// Extracts a TrueType outline and applies a complete normalized variation
@@ -108,10 +104,7 @@ impl<'a> SfntFace<'a> {
         let Some(loca) = self.table(*b"loca") else {
             return Err(malformed_loca());
         };
-        let variation = (!coordinates
-            .iter()
-            .all(|coordinate| coordinate.abs() < f32::EPSILON))
-        .then_some(coordinates);
+        let variation = (!coordinates.iter().all(|coordinate| coordinate.abs() < f32::EPSILON)).then_some(coordinates);
         self.outline_with_tables(glyf, loca, metrics, glyph_id, variation)
     }
 
@@ -137,25 +130,13 @@ impl<'a> SfntFace<'a> {
             .as_ref()
             .map_err(|error| *error)?;
         let mut active = Vec::with_capacity(MAX_COMPOSITE_DEPTH.min(4));
-        parse_glyph(
-            self,
-            glyf,
-            offsets,
-            metrics,
-            glyph_id,
-            0,
-            &mut active,
-            coordinates,
-        )
-        .map(Some)
+        parse_glyph(self, glyf, offsets, metrics, glyph_id, 0, &mut active, coordinates).map(Some)
     }
 }
 
 fn outline_metrics(face: &SfntFace<'_>) -> Result<FontMetrics, SfntError> {
     let head_tag = Tag::from_bytes(*b"head");
-    let head = face
-        .table(*b"head")
-        .ok_or(SfntError::MissingTable(head_tag))?;
+    let head = face.table(*b"head").ok_or(SfntError::MissingTable(head_tag))?;
     if head.len() < 54 {
         return Err(SfntError::MalformedTable(head_tag));
     }
@@ -167,9 +148,7 @@ fn outline_metrics(face: &SfntFace<'_>) -> Result<FontMetrics, SfntError> {
     }
 
     let maxp_tag = Tag::from_bytes(*b"maxp");
-    let maxp = face
-        .table(*b"maxp")
-        .ok_or(SfntError::MissingTable(maxp_tag))?;
+    let maxp = face.table(*b"maxp").ok_or(SfntError::MissingTable(maxp_tag))?;
     if maxp.len() < 6 {
         return Err(SfntError::MalformedTable(maxp_tag));
     }
@@ -216,24 +195,11 @@ fn parse_glyph(
         return Err(SfntError::CompositeCycle(glyph_id));
     }
     active.push(glyph_id);
-    let outline = parse_glyph_inner(
-        face,
-        glyf,
-        offsets,
-        metrics,
-        glyph_id,
-        depth,
-        active,
-        coordinates,
-    );
+    let outline = parse_glyph_inner(face, glyf, offsets, metrics, glyph_id, depth, active, coordinates);
     let result = outline.and_then(|mut outline| {
         if let Some(coordinates) = coordinates {
-            let bounds_updated = super::variation::apply_gvar_at_coordinates(
-                face,
-                glyph_id,
-                coordinates,
-                &mut outline,
-            )?;
+            let bounds_updated =
+                super::variation::apply_gvar_at_coordinates(face, glyph_id, coordinates, &mut outline)?;
             if outline.is_composite && !bounds_updated {
                 // A parent may have no gvar data even when a child varies.
                 super::variation::update_bounds(&mut outline);
@@ -273,26 +239,11 @@ fn parse_glyph_inner(
     }
     let reader = Reader::new(glyph);
     let contour_count = reader.i16(0)?;
-    let bounds = [
-        reader.i16(2)?,
-        reader.i16(4)?,
-        reader.i16(6)?,
-        reader.i16(8)?,
-    ];
+    let bounds = [reader.i16(2)?, reader.i16(4)?, reader.i16(6)?, reader.i16(8)?];
     if contour_count >= 0 {
         return parse_simple_glyph(glyph, contour_count as usize, bounds);
     }
-    parse_composite_glyph(
-        face,
-        glyf,
-        offsets,
-        metrics,
-        glyph,
-        bounds,
-        depth,
-        active,
-        coordinates,
-    )
+    parse_composite_glyph(face, glyf, offsets, metrics, glyph, bounds, depth, active, coordinates)
 }
 
 fn glyph_range(
@@ -308,10 +259,7 @@ fn glyph_range(
         return Err(malformed_loca());
     }
 
-    let start = offsets
-        .get(usize::from(glyph_id))
-        .copied()
-        .ok_or_else(malformed_loca)?;
+    let start = offsets.get(usize::from(glyph_id)).copied().ok_or_else(malformed_loca)?;
     let end = offsets
         .get(usize::from(glyph_id) + 1)
         .copied()
@@ -344,24 +292,15 @@ fn parse_loca(loca: &[u8], metrics: FontMetrics) -> Result<Vec<usize>, SfntError
     Ok(offsets)
 }
 
-fn loca_offset(
-    reader: &Reader<'_>,
-    index: usize,
-    index_to_loc_format: i16,
-) -> Result<usize, SfntError> {
+fn loca_offset(reader: &Reader<'_>, index: usize, index_to_loc_format: i16) -> Result<usize, SfntError> {
     match index_to_loc_format {
         0 => checked_mul(usize::from(reader.u16(checked_mul(index, 2)?)?), 2),
-        1 => usize::try_from(reader.u32(checked_mul(index, 4)?)?)
-            .map_err(|_| SfntError::ArithmeticOverflow),
+        1 => usize::try_from(reader.u32(checked_mul(index, 4)?)?).map_err(|_| SfntError::ArithmeticOverflow),
         _ => Err(malformed_loca()),
     }
 }
 
-fn parse_simple_glyph(
-    glyph: &[u8],
-    contour_count: usize,
-    bounds: [i16; 4],
-) -> Result<GlyphOutline, SfntError> {
+fn parse_simple_glyph(glyph: &[u8], contour_count: usize, bounds: [i16; 4]) -> Result<GlyphOutline, SfntError> {
     if contour_count == 0 {
         return Ok(GlyphOutline {
             bounds,
@@ -383,8 +322,7 @@ fn parse_simple_glyph(
     let mut end_points = Vec::with_capacity(contour_count);
     let mut previous = None;
     for index in 0..contour_count {
-        let point =
-            usize::from(reader.u16(checked_add(end_points_offset, checked_mul(index, 2)?)?)?);
+        let point = usize::from(reader.u16(checked_add(end_points_offset, checked_mul(index, 2)?)?)?);
         if previous.is_some_and(|value| point <= value) {
             return Err(malformed_glyf());
         }
@@ -435,10 +373,7 @@ fn parse_simple_glyph(
         if end < start || end >= points.len() {
             return Err(malformed_glyf());
         }
-        contours.push(ContourRange {
-            start,
-            end: end + 1,
-        });
+        contours.push(ContourRange { start, end: end + 1 });
         start = end + 1;
     }
     Ok(GlyphOutline {
@@ -533,8 +468,7 @@ fn parse_composite_glyph(
             (x, y)
         };
 
-        let scale_flags =
-            flags & (WE_HAVE_A_SCALE | WE_HAVE_AN_X_AND_Y_SCALE | WE_HAVE_A_TWO_BY_TWO);
+        let scale_flags = flags & (WE_HAVE_A_SCALE | WE_HAVE_AN_X_AND_Y_SCALE | WE_HAVE_A_TWO_BY_TWO);
         if scale_flags.count_ones() > 1 {
             return Err(malformed_glyf());
         }

@@ -255,7 +255,11 @@ impl PlatformVideo for WebVideo {
         }
         let error = self.element.error()?;
         let message = error.message();
-        let message = if message.is_empty() { format!("media error {}", error.code()) } else { message };
+        let message = if message.is_empty() {
+            format!("media error {}", error.code())
+        } else {
+            message
+        };
         Some(if error.code() == MEDIA_ERR_NETWORK {
             VideoError::Network(message)
         } else {

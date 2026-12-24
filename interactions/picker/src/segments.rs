@@ -56,11 +56,24 @@ impl TimeSegment {
         };
         let next = before
             .filter(|typing| typing.segment == self && typing.digits == 1 && typing.value * 10 + digit <= most)
-            .map(|typing| Typing { value: typing.value * 10 + digit, digits: 2, ..typing });
-        let base = before.filter(|typing| typing.segment == self).map_or(time, |typing| typing.base);
-        let typing = next.unwrap_or(Typing { segment: self, value: digit, digits: 1, base });
+            .map(|typing| Typing {
+                value: typing.value * 10 + digit,
+                digits: 2,
+                ..typing
+            });
+        let base = before
+            .filter(|typing| typing.segment == self)
+            .map_or(time, |typing| typing.base);
+        let typing = next.unwrap_or(Typing {
+            segment: self,
+            value: digit,
+            digits: 1,
+            base,
+        });
         let value = match self {
-            Self::Hour if !use_24_hours => (typing.value != 0).then(|| typing.value % 12 + if base.hour() >= 12 { 12 } else { 0 }),
+            Self::Hour if !use_24_hours => {
+                (typing.value != 0).then(|| typing.value % 12 + if base.hour() >= 12 { 12 } else { 0 })
+            }
             _ => Some(typing.value),
         };
         Some(Typed {
@@ -93,7 +106,11 @@ impl TimeSegment {
 
 /// `time` in the half of the day after noon, or before it.
 pub(crate) fn in_period(time: TimeOfDay, after_noon: bool) -> TimeOfDay {
-    with(time, TimeSegment::Hour, time.hour() % 12 + if after_noon { 12 } else { 0 })
+    with(
+        time,
+        TimeSegment::Hour,
+        time.hour() % 12 + if after_noon { 12 } else { 0 },
+    )
 }
 
 fn with(time: TimeOfDay, segment: TimeSegment, value: u8) -> TimeOfDay {
@@ -142,28 +159,61 @@ mod tests {
 
     #[test]
     fn a_segment_is_full_when_no_digit_can_follow() {
-        assert_eq!(type_all(TimeSegment::Hour, &[1], time(0, 0, 0), true), (time(1, 0, 0), false));
-        assert_eq!(type_all(TimeSegment::Hour, &[1, 7], time(0, 0, 0), true), (time(17, 0, 0), true));
-        assert_eq!(type_all(TimeSegment::Hour, &[3], time(0, 0, 0), true), (time(3, 0, 0), true));
-        assert_eq!(type_all(TimeSegment::Minute, &[0, 5], time(1, 59, 0), true), (time(1, 5, 0), true));
-        assert_eq!(type_all(TimeSegment::Minute, &[6], time(1, 59, 0), true), (time(1, 6, 0), true));
+        assert_eq!(
+            type_all(TimeSegment::Hour, &[1], time(0, 0, 0), true),
+            (time(1, 0, 0), false)
+        );
+        assert_eq!(
+            type_all(TimeSegment::Hour, &[1, 7], time(0, 0, 0), true),
+            (time(17, 0, 0), true)
+        );
+        assert_eq!(
+            type_all(TimeSegment::Hour, &[3], time(0, 0, 0), true),
+            (time(3, 0, 0), true)
+        );
+        assert_eq!(
+            type_all(TimeSegment::Minute, &[0, 5], time(1, 59, 0), true),
+            (time(1, 5, 0), true)
+        );
+        assert_eq!(
+            type_all(TimeSegment::Minute, &[6], time(1, 59, 0), true),
+            (time(1, 6, 0), true)
+        );
         assert!(TimeSegment::Period.typed(None, 1, time(0, 0, 0), false).is_none());
     }
 
     #[test]
     fn the_hours_of_a_12_hour_clock_stay_in_their_half_of_the_day() {
-        assert_eq!(type_all(TimeSegment::Hour, &[1, 2], time(9, 0, 0), false), (time(0, 0, 0), true));
-        assert_eq!(type_all(TimeSegment::Hour, &[1, 2], time(21, 0, 0), false), (time(12, 0, 0), true));
-        assert_eq!(type_all(TimeSegment::Hour, &[0], time(21, 0, 0), false), (time(21, 0, 0), false));
-        assert_eq!(type_all(TimeSegment::Hour, &[0, 9], time(13, 0, 0), false), (time(21, 0, 0), true));
-        assert_eq!(type_all(TimeSegment::Hour, &[1, 3], time(9, 0, 0), false), (time(3, 0, 0), true), "there is no 13");
+        assert_eq!(
+            type_all(TimeSegment::Hour, &[1, 2], time(9, 0, 0), false),
+            (time(0, 0, 0), true)
+        );
+        assert_eq!(
+            type_all(TimeSegment::Hour, &[1, 2], time(21, 0, 0), false),
+            (time(12, 0, 0), true)
+        );
+        assert_eq!(
+            type_all(TimeSegment::Hour, &[0], time(21, 0, 0), false),
+            (time(21, 0, 0), false)
+        );
+        assert_eq!(
+            type_all(TimeSegment::Hour, &[0, 9], time(13, 0, 0), false),
+            (time(21, 0, 0), true)
+        );
+        assert_eq!(
+            type_all(TimeSegment::Hour, &[1, 3], time(9, 0, 0), false),
+            (time(3, 0, 0), true),
+            "there is no 13"
+        );
     }
 
     #[test]
     fn a_second_digit_is_put_in_the_time_before_the_first() {
         // The `1` was brought to the lower bound, 09:30, before the `0` came.
         let first = TimeSegment::Hour.typed(None, 1, time(12, 5, 0), true).unwrap();
-        let second = TimeSegment::Hour.typed(Some(first.typing), 0, time(9, 30, 0), true).unwrap();
+        let second = TimeSegment::Hour
+            .typed(Some(first.typing), 0, time(9, 30, 0), true)
+            .unwrap();
         assert_eq!(second.time, Some(time(10, 5, 0)));
     }
 }

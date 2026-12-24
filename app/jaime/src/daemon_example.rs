@@ -24,10 +24,10 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use aimer::text::Text;
 use aimer::daemon::{Autostart, Running, TaskHandle};
 use aimer::input::button::Button;
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::tray::{self, TrayEvent, TrayId, TrayItemId, TraySubscription};
 use aimer::*;
 
@@ -77,7 +77,12 @@ fn push_capped(log: &mut Vec<String>, entry: String) {
 /// Appends `entry` to the log and asks the UI thread to redraw. Callable from
 /// any thread.
 fn record(entry: impl Into<String>) {
-    push_capped(&mut LOG.lock().unwrap_or_else(|poisoned| poisoned.into_inner()), entry.into());
+    push_capped(
+        &mut LOG
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()),
+        entry.into(),
+    );
     wake();
 }
 
@@ -102,7 +107,12 @@ fn ensure_waker() {
     WAKER.with_borrow_mut(|waker| {
         if waker.is_none() {
             let subscription = tray::subscribe(|_| refresh_page());
-            WAKE_ID.store(subscription.id().as_raw(), Ordering::Relaxed);
+            WAKE_ID.store(
+                subscription
+                    .id()
+                    .as_raw(),
+                Ordering::Relaxed,
+            );
             *waker = Some(subscription);
         }
     });
@@ -118,7 +128,9 @@ fn start_daemon() {
     }
     // No tray and no signals: the showcase owns the event loop. The Dock icon
     // stays because this process is a full application.
-    let daemon = Daemon::new().handle_signals(false).show_in_dock(true);
+    let daemon = Daemon::new()
+        .handle_signals(false)
+        .show_in_dock(true);
     match daemon.start() {
         Ok(running) => {
             let handle = running.handle();
@@ -145,7 +157,9 @@ fn stop_daemon() {
         record("The daemon is not running.");
         return;
     };
-    active.ticker.cancel();
+    active
+        .ticker
+        .cancel();
     // Dropping runs the quit hooks, then stops the scheduler.
     drop(active.running);
     record("The daemon stopped.");
@@ -155,16 +169,30 @@ fn stop_daemon() {
 /// the scheduler stop like [`stop_daemon`], but logs nothing and wakes nobody:
 /// no page is left to redraw. UI thread only.
 pub fn stop_on_exit() {
-    let Some(active) = ACTIVE.with_borrow_mut(Option::take) else { return };
-    active.ticker.cancel();
+    let Some(active) = ACTIVE.with_borrow_mut(Option::take) else {
+        return;
+    };
+    active
+        .ticker
+        .cancel();
     drop(active.running);
 }
 
 fn run_job() {
-    let handle = ACTIVE.with_borrow(|active| active.as_ref().map(|active| active.running.handle()));
+    let handle = ACTIVE.with_borrow(|active| {
+        active
+            .as_ref()
+            .map(|active| {
+                active
+                    .running
+                    .handle()
+            })
+    });
     match handle {
         Some(handle) => {
-            handle.after(JOB_DELAY, || record("The one-shot job ran on the daemon's thread."));
+            handle.after(JOB_DELAY, || {
+                record("The one-shot job ran on the daemon's thread.")
+            });
             record("A one-shot job is queued for 1.5 seconds ahead.");
         }
         None => record("Start the daemon first."),
@@ -219,14 +247,23 @@ pub struct DaemonExampleState {
 impl DaemonExampleState {
     /// A line of text in the page's body style.
     fn line(text: impl Into<String>, color: Color, size: u32) -> AnyWidget {
-        Text::new(text.into()).text_style(TextStyle::new().font_size(size).color(color)).boxed()
+        Text::new(text.into())
+            .text_style(
+                TextStyle::new()
+                    .font_size(size)
+                    .color(color),
+            )
+            .boxed()
     }
 
     /// A heading above one group of the page.
     fn heading(text: &'static str, app_theme: &ThemeData) -> AnyWidget {
         Text::new(text)
             .text_style(
-                TextStyle::new().font_size(18).font_weight(FontWeight::Bold).color(app_theme.on_background_color),
+                TextStyle::new()
+                    .font_size(18)
+                    .font_weight(FontWeight::Bold)
+                    .color(app_theme.on_background_color),
             )
             .boxed()
     }
@@ -239,12 +276,18 @@ impl DaemonExampleState {
                 Button::new()
                     .on_press(on_press)
                     .decoration(
-                        BoxDecoration::new().background_color(app_theme.primary_color).border_radius((8, 8, 8, 8)),
+                        BoxDecoration::new()
+                            .background_color(app_theme.primary_color)
+                            .border_radius((8, 8, 8, 8)),
                     )
                     .child(
                         Text::new(label)
                             .text_align(TextAlign::MidCenter)
-                            .text_style(TextStyle::new().font_size(14).color(app_theme.on_primary_color)),
+                            .text_style(
+                                TextStyle::new()
+                                    .font_size(14)
+                                    .color(app_theme.on_primary_color),
+                            ),
                     ),
             )
             .boxed()
@@ -257,12 +300,14 @@ impl State<DaemonExample> for DaemonExampleState {
     }
 
     fn create(widget: DaemonExample) -> Self {
-        DaemonExampleState { updater: StateUpdater::empty() }
+        DaemonExampleState {
+            updater: StateUpdater::empty(),
+        }
     }
 
     fn init_state(&mut self) {
-            ensure_waker();
-        }
+        ensure_waker();
+    }
 
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
         PAGE.set(Some(this.updater()));
@@ -271,16 +316,24 @@ impl State<DaemonExample> for DaemonExampleState {
         let body = app_theme.on_background_color;
 
         let log: Vec<AnyWidget> = {
-            let log = LOG.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            let log = LOG
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             if log.is_empty() {
                 vec![Self::line("Nothing yet. Start the daemon.", muted, 14)]
             } else {
-                log.iter().rev().map(|entry| Self::line(entry.as_str(), body, 14)).collect()
+                log.iter()
+                    .rev()
+                    .map(|entry| Self::line(entry.as_str(), body, 14))
+                    .collect()
             }
         };
         let running = ACTIVE.with_borrow(Option::is_some);
         let status = if running {
-            format!("The daemon is running. Ticks: {}", TICKS.load(Ordering::Relaxed))
+            format!(
+                "The daemon is running. Ticks: {}",
+                TICKS.load(Ordering::Relaxed)
+            )
         } else {
             "The daemon is stopped.".to_owned()
         };
@@ -341,7 +394,9 @@ mod tests {
     use super::*;
 
     fn log() -> Vec<String> {
-        LOG.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
+        LOG.lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
     }
 
     /// Waits, bounded, until the log satisfies `done`.
@@ -363,38 +418,69 @@ mod tests {
             push_capped(&mut lines, n.to_string());
         }
         assert_eq!(lines.len(), LOG_LINES);
-        assert_eq!(lines.first().map(String::as_str), Some("3"));
-        assert_eq!(lines.last().map(String::as_str), Some("10"));
+        assert_eq!(
+            lines
+                .first()
+                .map(String::as_str),
+            Some("3")
+        );
+        assert_eq!(
+            lines
+                .last()
+                .map(String::as_str),
+            Some("10")
+        );
     }
 
     #[test]
     fn the_autostart_id_is_a_valid_entry_name() {
         // `is_enabled` validates the id before touching the system, and a valid
         // id never fails with `InvalidInput`.
-        let error = autostart().is_enabled().err();
+        let error = autostart()
+            .is_enabled()
+            .err();
         assert!(error.is_none_or(|e| e.kind() != std::io::ErrorKind::InvalidInput));
     }
 
     #[test]
     fn the_daemon_ticks_runs_jobs_and_runs_the_quit_hook_on_stop() {
         start_daemon();
-        assert!(ACTIVE.with_borrow(Option::is_some), "the daemon starts without a tray off the main thread");
+        assert!(
+            ACTIVE.with_borrow(Option::is_some),
+            "the daemon starts without a tray off the main thread"
+        );
 
         run_job();
         assert!(
-            wait_for(|log| log.iter().any(|line| line.starts_with("The one-shot job ran"))),
+            wait_for(|log| log
+                .iter()
+                .any(|line| line.starts_with("The one-shot job ran"))),
             "the job runs on the scheduler thread"
         );
-        assert!(wait_for(|_| TICKS.load(Ordering::Relaxed) >= 1), "the repeating timer fires");
+        assert!(
+            wait_for(|_| TICKS.load(Ordering::Relaxed) >= 1),
+            "the repeating timer fires"
+        );
 
         stop_daemon();
         let log = log();
-        let hook = log.iter().position(|line| line.starts_with("Quit hook ran")).expect("the hook ran");
-        let stopped = log.iter().position(|line| line == "The daemon stopped.").expect("stop was logged");
+        let hook = log
+            .iter()
+            .position(|line| line.starts_with("Quit hook ran"))
+            .expect("the hook ran");
+        let stopped = log
+            .iter()
+            .position(|line| line == "The daemon stopped.")
+            .expect("stop was logged");
         assert!(hook < stopped, "hooks run before stop returns: {log:?}");
         assert!(ACTIVE.with_borrow(Option::is_none));
 
         run_job();
-        assert_eq!(self::log().last().map(String::as_str), Some("Start the daemon first."));
+        assert_eq!(
+            self::log()
+                .last()
+                .map(String::as_str),
+            Some("Start the daemon first.")
+        );
     }
 }

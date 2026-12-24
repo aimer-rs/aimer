@@ -87,10 +87,10 @@
 //! allocations per frame is not zero, because a re-placed retained child is
 //! still marked needs-rebuild and its own build closures run again.
 
+use aimer_time::Instant;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::hint::black_box;
-use aimer_time::Instant;
 
 /// Counts every allocation performed by the current thread.
 ///
@@ -174,9 +174,7 @@ mod consuming {
     pub fn decorated_tree() -> AnyWidget {
         let mut widget = SizedBox::new().boxed();
         for _ in 0..DEPTH {
-            widget = Container::new()
-                .box_decoration(decoration())
-                .box_child(widget);
+            widget = Container::new().box_decoration(decoration()).box_child(widget);
         }
         widget
     }
@@ -227,9 +225,7 @@ mod borrowing {
     pub fn decorated_tree() -> AnyWidget {
         let mut widget = SizedBox::new().boxed();
         for _ in 0..DEPTH {
-            widget = Container::new()
-                .box_decoration(decoration())
-                .box_child(widget);
+            widget = Container::new().box_decoration(decoration()).box_child(widget);
         }
         widget
     }
@@ -348,12 +344,8 @@ fn duel(
 
     let (borrowed, borrowed_median) = summarize(&mut borrowing_samples);
     let (consumed, consumed_median) = summarize(&mut consuming_samples);
-    println!(
-        "{borrowing_name:<46} {borrowed:>9.2} {borrowed_median:>9.2} {borrowing_allocations:>9.2}"
-    );
-    println!(
-        "{consuming_name:<46} {consumed:>9.2} {consumed_median:>9.2} {consuming_allocations:>9.2}"
-    );
+    println!("{borrowing_name:<46} {borrowed:>9.2} {borrowed_median:>9.2} {borrowing_allocations:>9.2}");
+    println!("{consuming_name:<46} {consumed:>9.2} {consumed_median:>9.2} {consuming_allocations:>9.2}");
 
     let best = (consumed - borrowed) / borrowed * 100.0;
     let median = (consumed_median - borrowed_median) / borrowed_median * 100.0;
@@ -407,10 +399,7 @@ fn report_layout() {
             "consuming: Button<AnyWidget>",
             size_of::<aimer::Button<aimer::AnyWidget>>(),
         ),
-        (
-            "borrowing: SizedBox (leaf)",
-            size_of::<aimer_legacy::SizedBox>(),
-        ),
+        ("borrowing: SizedBox (leaf)", size_of::<aimer_legacy::SizedBox>()),
         ("consuming: SizedBox (leaf)", size_of::<aimer::SizedBox>()),
     ] {
         println!("{name:<46} {size:>9} bytes");
@@ -429,10 +418,7 @@ fn header(scenario: &str) {
 
 /// The archetype of the migration: a container whose decoration owns a shadow
 /// list, which the borrowing conversion cloned once per node per frame.
-fn bench_decorated_tree(
-    consuming_ctx: &aimer::BuildContext<'_>,
-    borrowing_ctx: &aimer_legacy::BuildContext<'_>,
-) {
+fn bench_decorated_tree(consuming_ctx: &aimer::BuildContext<'_>, borrowing_ctx: &aimer_legacy::BuildContext<'_>) {
     header(&format!(
         "decorated Container tree: {DEPTH} nodes, {FRAMES} frames, per node"
     ));
@@ -451,10 +437,7 @@ fn bench_decorated_tree(
         "consuming: move the decoration per node",
         || {
             for _ in 0..FRAMES {
-                black_box(aimer::Widget::to_element(
-                    consuming::decorated_tree(),
-                    consuming_ctx,
-                ));
+                black_box(aimer::Widget::to_element(consuming::decorated_tree(), consuming_ctx));
             }
         },
     );
@@ -462,10 +445,7 @@ fn bench_decorated_tree(
 
 /// The same tree with no heap field to save, isolating what the conversion
 /// costs when it has nothing to gain.
-fn bench_plain_tree(
-    consuming_ctx: &aimer::BuildContext<'_>,
-    borrowing_ctx: &aimer_legacy::BuildContext<'_>,
-) {
+fn bench_plain_tree(consuming_ctx: &aimer::BuildContext<'_>, borrowing_ctx: &aimer_legacy::BuildContext<'_>) {
     header(&format!(
         "plain Container tree: {DEPTH} nodes, {FRAMES} frames, per node"
     ));
@@ -484,23 +464,15 @@ fn bench_plain_tree(
         "consuming: move the fields per node",
         || {
             for _ in 0..FRAMES {
-                black_box(aimer::Widget::to_element(
-                    consuming::plain_tree(),
-                    consuming_ctx,
-                ));
+                black_box(aimer::Widget::to_element(consuming::plain_tree(), consuming_ctx));
             }
         },
     );
 }
 
 /// A child list: `iter().map(to_element)` against `into_iter()`.
-fn bench_wide_column(
-    consuming_ctx: &aimer::BuildContext<'_>,
-    borrowing_ctx: &aimer_legacy::BuildContext<'_>,
-) {
-    header(&format!(
-        "Column of {CHILDREN} children, {FRAMES} frames, per child"
-    ));
+fn bench_wide_column(consuming_ctx: &aimer::BuildContext<'_>, borrowing_ctx: &aimer_legacy::BuildContext<'_>) {
+    header(&format!("Column of {CHILDREN} children, {FRAMES} frames, per child"));
 
     duel(
         CHILDREN * FRAMES,
@@ -516,10 +488,7 @@ fn bench_wide_column(
         "consuming: move each child out of the list",
         || {
             for _ in 0..FRAMES {
-                black_box(aimer::Widget::to_element(
-                    consuming::wide_column(),
-                    consuming_ctx,
-                ));
+                black_box(aimer::Widget::to_element(consuming::wide_column(), consuming_ctx));
             }
         },
     );
@@ -530,10 +499,7 @@ fn bench_wide_column(
 /// The borrowing side rebuilds its child subtree out of the `Rc` it kept; the
 /// consuming side places the child element it already has. This is the scenario
 /// the retained child slot exists for.
-fn bench_dirty_rebuild(
-    consuming_ctx: &aimer::BuildContext<'_>,
-    borrowing_ctx: &aimer_legacy::BuildContext<'_>,
-) {
+fn bench_dirty_rebuild(consuming_ctx: &aimer::BuildContext<'_>, borrowing_ctx: &aimer_legacy::BuildContext<'_>) {
     header(&format!(
         "Button over a {DEPTH}-node subtree: {REBUILDS} dirty rebuilds, per frame"
     ));
@@ -544,8 +510,7 @@ fn bench_dirty_rebuild(
         || {
             use aimer_legacy::Rebuildable;
 
-            let element =
-                aimer_legacy::Widget::to_element(&borrowing::interactive_tree(), borrowing_ctx);
+            let element = aimer_legacy::Widget::to_element(&borrowing::interactive_tree(), borrowing_ctx);
             for _ in 0..REBUILDS {
                 element.mark_needs_rebuild();
                 element.rebuild_if_dirty(borrowing_ctx);
@@ -572,13 +537,8 @@ fn bench_dirty_rebuild(
 /// then a widget whose payload never leaves the handle must not show it — the
 /// laboratory's stand-ins put a 7-word widget *ahead* of the borrowing
 /// conversion, and this is the same claim on a real type.
-fn bench_small_leaf(
-    consuming_ctx: &aimer::BuildContext<'_>,
-    borrowing_ctx: &aimer_legacy::BuildContext<'_>,
-) {
-    header(&format!(
-        "SizedBox leaf (inline storage): {LEAVES} conversions"
-    ));
+fn bench_small_leaf(consuming_ctx: &aimer::BuildContext<'_>, borrowing_ctx: &aimer_legacy::BuildContext<'_>) {
+    header(&format!("SizedBox leaf (inline storage): {LEAVES} conversions"));
 
     duel(
         LEAVES,
@@ -594,10 +554,7 @@ fn bench_small_leaf(
         "consuming: read the widget out of the handle",
         || {
             for _ in 0..LEAVES {
-                black_box(aimer::Widget::to_element(
-                    consuming::small_leaf(),
-                    consuming_ctx,
-                ));
+                black_box(aimer::Widget::to_element(consuming::small_leaf(), consuming_ctx));
             }
         },
     );
@@ -605,11 +562,7 @@ fn bench_small_leaf(
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
-    let profile = if cfg!(debug_assertions) {
-        "debug"
-    } else {
-        "release"
-    };
+    let profile = if cfg!(debug_assertions) { "debug" } else { "release" };
     println!("production widget benchmark, consuming vs borrowing ({profile} profile)\n");
     report_layout();
 

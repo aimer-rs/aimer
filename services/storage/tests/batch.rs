@@ -2,6 +2,7 @@
 
 #![cfg(not(target_arch = "wasm32"))]
 
+use aimer_time::Instant;
 use std::fs;
 use std::future::Future;
 use std::path::PathBuf;
@@ -9,11 +10,8 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::{Context, Poll, Wake, Waker};
-use aimer_time::Instant;
 
-use aimer_storage::{
-    FileStorage, MemoryStorage, QuotaKind, Storage, StorageBatch, StorageError, StorageLimits,
-};
+use aimer_storage::{FileStorage, MemoryStorage, QuotaKind, Storage, StorageBatch, StorageError, StorageLimits};
 use aimer_venus::Venus;
 
 fn block_on<F: Future>(future: F) -> F::Output {
@@ -85,21 +83,9 @@ fn every_operation_of_a_batch_takes_effect_across_namespaces() {
             .remove("drafts", "never-existed");
         block_on(storage.commit(batch)).unwrap();
 
-        assert_eq!(
-            read(storage, "settings", "theme"),
-            Some(b"dark".to_vec()),
-            "{name}"
-        );
-        assert_eq!(
-            read(storage, "settings", "language"),
-            Some(b"km".to_vec()),
-            "{name}"
-        );
-        assert_eq!(
-            read(storage, "profile", "name"),
-            Some(b"Ada".to_vec()),
-            "{name}"
-        );
+        assert_eq!(read(storage, "settings", "theme"), Some(b"dark".to_vec()), "{name}");
+        assert_eq!(read(storage, "settings", "language"), Some(b"km".to_vec()), "{name}");
+        assert_eq!(read(storage, "profile", "name"), Some(b"Ada".to_vec()), "{name}");
         assert_eq!(read(storage, "drafts", "stale"), None, "{name}");
         assert_eq!(
             block_on(storage.list("drafts", 8)).unwrap().entries().len(),
@@ -124,11 +110,7 @@ fn the_last_operation_on_a_key_wins() {
 
         assert_eq!(read(storage, "ns", "a"), Some(b"second".to_vec()), "{name}");
         assert_eq!(read(storage, "ns", "b"), None, "{name}");
-        assert_eq!(
-            read(storage, "ns", "c"),
-            Some(b"revived".to_vec()),
-            "{name}"
-        );
+        assert_eq!(read(storage, "ns", "c"), Some(b"revived".to_vec()), "{name}");
     });
 }
 
@@ -139,9 +121,7 @@ fn a_rejected_batch_applies_nothing() {
         block_on(storage.write("ns", "existing", b"123456")).unwrap();
 
         let mut invalid_key = StorageBatch::new();
-        invalid_key
-            .write("ns", "fine", b"1")
-            .write("ns", "bad/key", b"2");
+        invalid_key.write("ns", "fine", b"1").write("ns", "bad/key", b"2");
         assert_eq!(
             block_on(storage.commit(invalid_key)),
             Err(StorageError::InvalidKey),
@@ -149,9 +129,7 @@ fn a_rejected_batch_applies_nothing() {
         );
 
         let mut oversized = StorageBatch::new();
-        oversized
-            .remove("ns", "existing")
-            .write("ns", "huge", &[0; 9]);
+        oversized.remove("ns", "existing").write("ns", "huge", &[0; 9]);
         assert!(
             matches!(
                 block_on(storage.commit(oversized)),
@@ -164,9 +142,7 @@ fn a_rejected_batch_applies_nothing() {
         );
 
         let mut over_total = StorageBatch::new();
-        over_total
-            .write("ns", "a", &[0; 5])
-            .write("ns", "b", &[0; 5]);
+        over_total.write("ns", "a", &[0; 5]).write("ns", "b", &[0; 5]);
         assert!(
             matches!(
                 block_on(storage.commit(over_total)),
@@ -178,11 +154,7 @@ fn a_rejected_batch_applies_nothing() {
             "{name}"
         );
 
-        assert_eq!(
-            read(storage, "ns", "existing"),
-            Some(b"123456".to_vec()),
-            "{name}"
-        );
+        assert_eq!(read(storage, "ns", "existing"), Some(b"123456".to_vec()), "{name}");
         for key in ["fine", "huge", "a", "b"] {
             assert_eq!(
                 read(storage, "ns", key),
@@ -190,11 +162,7 @@ fn a_rejected_batch_applies_nothing() {
                 "{name}: {key} leaked from a rejected batch"
             );
         }
-        assert_eq!(
-            block_on(storage.list("ns", 8)).unwrap().entries().len(),
-            1,
-            "{name}"
-        );
+        assert_eq!(block_on(storage.list("ns", 8)).unwrap().entries().len(), 1, "{name}");
     });
 }
 
@@ -234,10 +202,7 @@ fn a_batch_can_swap_entries_in_a_full_store() {
 
         // The accounting after the swap is exact: still full, and one removal
         // makes room for exactly one write.
-        assert!(
-            block_on(storage.write("ns", "overflow", b"5")).is_err(),
-            "{name}"
-        );
+        assert!(block_on(storage.write("ns", "overflow", b"5")).is_err(), "{name}");
         assert!(block_on(storage.remove("ns", "new-1")).unwrap(), "{name}");
         block_on(storage.write("ns", "overflow", b"5")).unwrap();
     });
@@ -248,10 +213,7 @@ fn an_empty_batch_succeeds_and_touches_nothing() {
     let root = Root::new();
     let file = FileStorage::new(&root.0);
     block_on(file.commit(StorageBatch::new())).unwrap();
-    assert!(
-        !root.0.exists(),
-        "an empty batch must not create the store directory"
-    );
+    assert!(!root.0.exists(), "an empty batch must not create the store directory");
 
     block_on(MemoryStorage::new().commit(StorageBatch::new())).unwrap();
 }
@@ -262,24 +224,14 @@ fn a_batch_is_ordered_with_the_operations_around_it() {
     for_each_adapter(StorageLimits::default(), |storage, name| {
         let before = storage.write("ns", "key", b"before");
         let mut batch = StorageBatch::new();
-        batch
-            .write("ns", "key", b"batch")
-            .write("ns", "other", b"batch");
+        batch.write("ns", "key", b"batch").write("ns", "other", b"batch");
         let commit = storage.commit(batch);
         let after = storage.write("ns", "key", b"after");
         let read_after = storage.read("ns", "key");
         let read_other = storage.read("ns", "other");
 
-        assert_eq!(
-            block_on(read_other).unwrap(),
-            Some(b"batch".to_vec()),
-            "{name}"
-        );
-        assert_eq!(
-            block_on(read_after).unwrap(),
-            Some(b"after".to_vec()),
-            "{name}"
-        );
+        assert_eq!(block_on(read_other).unwrap(), Some(b"batch".to_vec()), "{name}");
+        assert_eq!(block_on(read_after).unwrap(), Some(b"after".to_vec()), "{name}");
         block_on(after).unwrap();
         block_on(commit).unwrap();
         block_on(before).unwrap();
@@ -304,10 +256,7 @@ fn a_committed_batch_survives_reopening_the_store() {
     drop(first);
 
     let reopened = FileStorage::new(&root.0);
-    assert_eq!(
-        read(&reopened, "settings", "theme"),
-        Some(b"light".to_vec())
-    );
+    assert_eq!(read(&reopened, "settings", "theme"), Some(b"light".to_vec()));
     assert_eq!(read(&reopened, "drafts", "note"), None);
 }
 
@@ -319,9 +268,7 @@ fn consecutive_batches_and_singles_keep_exact_quota_accounting() {
 
     for round in 0..5u8 {
         let mut batch = StorageBatch::new();
-        batch
-            .write("ns", "a", &[round; 6])
-            .write("ns", "b", &[round; 6]);
+        batch.write("ns", "a", &[round; 6]).write("ns", "b", &[round; 6]);
         block_on(storage.commit(batch)).unwrap();
         block_on(storage.write("ns", "a", &[round; 4])).unwrap();
     }

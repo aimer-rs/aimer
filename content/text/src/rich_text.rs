@@ -11,8 +11,8 @@ use aimer_utils::AnimInstant;
 use aimer_utils::callback::{Callback, CallbackExecutor};
 use aimer_widget::base::{BuildContext, Color};
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventResult, FocusNode, LayoutElement,
-    PointerKey, RawFocusable, VisitorElement, Widget,
+    AnyElement, Drawable, Element, EventElement, EventResult, FocusNode, LayoutElement, PointerKey, RawFocusable,
+    VisitorElement, Widget,
 };
 
 use crate::TextSource;
@@ -83,12 +83,7 @@ impl RichText {
     #[inline]
     #[track_caller]
     pub fn new(span: TextSpan) -> Self {
-        Self::from_shared_parts(
-            Shared::new(span),
-            TextStyle::default(),
-            None,
-            TextAlign::default(),
-        )
+        Self::from_shared_parts(Shared::new(span), TextStyle::default(), None, TextAlign::default())
     }
 
     #[track_caller]
@@ -254,11 +249,7 @@ impl Widget for RichText {
         let scope = ctx.get_state::<SelectionScope>();
         let selectable = self.selectable || scope.is_some();
         let plain_text: Rc<str> = if selectable {
-            spans
-                .iter()
-                .map(|span| span.text.as_ref())
-                .collect::<String>()
-                .into()
+            spans.iter().map(|span| span.text.as_ref()).collect::<String>().into()
         } else {
             Rc::from("")
         };
@@ -375,8 +366,7 @@ impl RawRichText {
             return;
         }
         self.prepare_emphasis_marks(ctx);
-        let Some(phase) = self.paragraph.emphasis_controllers().next().map(|pulse| pulse.value())
-        else {
+        let Some(phase) = self.paragraph.emphasis_controllers().next().map(|pulse| pulse.value()) else {
             return;
         };
         for (layer, shared) in self.mark_drawings.iter().enumerate() {
@@ -451,11 +441,7 @@ impl RawRichText {
         })
     }
 
-    fn retained_v2_hovered_link(
-        &self,
-        ctx: &BuildContext,
-        data: &LocalV2RichTextPaint,
-    ) -> Option<TextSource> {
+    fn retained_v2_hovered_link(&self, ctx: &BuildContext, data: &LocalV2RichTextPaint) -> Option<TextSource> {
         let (canvas_x, canvas_y) = ctx.canvas.get_transform_translation();
         let origin = self.geometry().origin(canvas_x, canvas_y);
         self.paragraph.link_at_point(
@@ -475,9 +461,7 @@ impl RawRichText {
     /// painted or when the frame supplied an invalid affine transform.
     pub fn accessibility_snapshot(&self) -> Option<crate::TextAccessibilitySnapshot> {
         let binding = self.binding.borrow();
-        binding
-            .geometry
-            .accessibility_snapshot(binding.slot.selected_range())
+        binding.geometry.accessibility_snapshot(binding.slot.selected_range())
     }
 
     /// Makes this element the keyboard focus target of the selection it owns.
@@ -582,10 +566,7 @@ impl aimer_widget::Rebuildable for RawRichText {
     /// text into it, which clamps live endpoints — keeps a selection that spans
     /// this widget intact while its content changes.
     fn adopt_runtime_state_from(&self, old: &dyn Element) {
-        let Some(old) = old
-            .option_any()
-            .and_then(|value| value.downcast_ref::<Self>())
-        else {
+        let Some(old) = old.option_any().and_then(|value| value.downcast_ref::<Self>()) else {
             return;
         };
         let adopted = {
@@ -612,9 +593,7 @@ impl EventElement for RawRichText {
 
     fn on_event(&self, event: &ElementEvent) -> EventResult {
         let hovered_link = match event {
-            ElementEvent::PointerDown(info)
-            | ElementEvent::PointerUp(info)
-            | ElementEvent::PointerMove(info)
+            ElementEvent::PointerDown(info) | ElementEvent::PointerUp(info) | ElementEvent::PointerMove(info)
                 if info.source == PointerSource::Mouse =>
             {
                 self.link_at(info.x(), info.y())
@@ -637,8 +616,7 @@ impl EventElement for RawRichText {
             // A press is a finger resting on a glyph, so one whose paragraph has
             // since slid is no longer a hold and must not be judged as one
             // below.
-            self.touch_hold
-                .forget_if_content_moved(geometry.painted_origin());
+            self.touch_hold.forget_if_content_moved(geometry.painted_origin());
             let over_glyphs = event
                 .pointer()
                 .is_some_and(|info| geometry.hits_glyph(info.x(), info.y()));
@@ -658,14 +636,7 @@ impl EventElement for RawRichText {
                 let pos = info.pos;
                 let pointer = PointerKey::new(info.source, info.id);
                 if self.selectable && info.button == PointerButton::Secondary {
-                    return ui::open_context_menu(
-                        &self.session(),
-                        &self.slot(),
-                        &self.geometry(),
-                        pos,
-                        pointer,
-                    )
-                    .into();
+                    return ui::open_context_menu(&self.session(), &self.slot(), &self.geometry(), pos, pointer).into();
                 }
                 let target = self.link_at(pos.x, pos.y);
                 *self.pressed_link.borrow_mut() = target;
@@ -693,8 +664,7 @@ impl EventElement for RawRichText {
                                 geometry.painted_origin(),
                             );
                         }
-                        self.session()
-                            .begin(SelectionPoint::new(self.slot(), offset), pointer);
+                        self.session().begin(SelectionPoint::new(self.slot(), offset), pointer);
                         return EventResult::consumed().with_pointer_capture(pointer);
                     }
                     self.touch_hold.clear();
@@ -740,9 +710,7 @@ impl EventElement for RawRichText {
                     self.pressed_link.borrow_mut().take();
                     return EventResult::consumed();
                 }
-                if let TouchHold::Entered(offset) =
-                    self.touch_hold.poll(pointer, pos, AnimInstant::now())
-                {
+                if let TouchHold::Entered(offset) = self.touch_hold.poll(pointer, pos, AnimInstant::now()) {
                     // Held still and let go: the word stays selected, and the
                     // link underneath is not followed.
                     let session = self.session();
@@ -887,9 +855,7 @@ impl Drawable for RawRichText {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.geometry().bounds.disagreement("RawRichText")
     }
 
@@ -900,8 +866,7 @@ impl Drawable for RawRichText {
         self.sync_paint_geometry(ctx);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let origin = self.geometry().origin(abs_x, abs_y);
-        if let Some((pointer, offset)) = self.touch_hold.poll_stationary(AnimInstant::now(), origin)
-        {
+        if let Some((pointer, offset)) = self.touch_hold.poll_stationary(AnimInstant::now(), origin) {
             enter_hold(&self.session(), &self.slot(), offset, pointer);
             self.pressed_link.borrow_mut().take();
         }
@@ -953,10 +918,7 @@ impl Drawable for RawRichText {
     fn paint_outsets(&self, ctx: &BuildContext) -> Option<[f32; 4]> {
         let data = self.local_v2_paint_data(ctx)?;
         let outsets = data.outsets;
-        outsets
-            .iter()
-            .any(|outset| *outset > 0.0)
-            .then_some(outsets)
+        outsets.iter().any(|outset| *outset > 0.0).then_some(outsets)
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
@@ -976,33 +938,18 @@ impl Drawable for RawRichText {
         let canvas = aimer_canvas::Canvas::of(ctx);
         if self.paragraph.needs_clip() {
             canvas.push_clip(
-                aimer_cupid::utilities::Rect::new(
-                    origin_offset.x,
-                    origin_offset.y,
-                    data.width,
-                    data.height,
-                ),
+                aimer_cupid::utilities::Rect::new(origin_offset.x, origin_offset.y, data.width, data.height),
                 [0.0; 4],
             );
         }
-        self.paragraph.record_retained_v2_backgrounds(
-            &canvas,
-            &data.layout,
-            origin_offset,
-        );
-        let selected_range = self
-            .selectable
-            .then(|| self.slot().selected_range().unwrap_or(0..0));
+        self.paragraph
+            .record_retained_v2_backgrounds(&canvas, &data.layout, origin_offset);
+        let selected_range = self.selectable.then(|| self.slot().selected_range().unwrap_or(0..0));
         if let Some(selection) = selected_range.as_ref() {
             let (red, green, blue, alpha) = self.selection_color.to_rgba();
             let draw_rect = |x: f32, y: f32, width: f32, height: f32| {
                 canvas.fill_rect(
-                    aimer_cupid::utilities::Rect::new(
-                        x + origin_offset.x,
-                        y + origin_offset.y,
-                        width,
-                        height,
-                    ),
+                    aimer_cupid::utilities::Rect::new(x + origin_offset.x, y + origin_offset.y, width, height),
                     [red, green, blue, alpha],
                 );
             };
@@ -1041,17 +988,14 @@ impl Drawable for RawRichText {
             return false;
         };
         let geometry = self.geometry();
-        let current_selection = self
-            .selectable
-            .then(|| self.slot().selected_range().unwrap_or(0..0));
+        let current_selection = self.selectable.then(|| self.slot().selected_range().unwrap_or(0..0));
         if current_selection != *geometry.retained_v2_selection.borrow() {
             return true;
         }
         if self.link_hover_color.is_none() && !self.link_decoration_on_hover {
             return false;
         }
-        self.retained_v2_hovered_link(ctx, &data).as_deref()
-            != geometry.retained_v2_link_hover.borrow().as_deref()
+        self.retained_v2_hovered_link(ctx, &data).as_deref() != geometry.retained_v2_link_hover.borrow().as_deref()
     }
 
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
@@ -1060,16 +1004,9 @@ impl Drawable for RawRichText {
         };
         let transform = ctx.canvas.get_transform();
         let geometry = self.geometry();
-        geometry.save_painted_bounds(
-            transform,
-            data.layout.size.width,
-            data.layout.size.height,
-        );
+        geometry.save_painted_bounds(transform, data.layout.size.width, data.layout.size.height);
         geometry.regions.borrow_mut().clear();
-        geometry.set_shared_interaction_layout(
-            data.layout.aimer_interaction.clone(),
-            transform,
-        );
+        geometry.set_shared_interaction_layout(data.layout.aimer_interaction.clone(), transform);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         if self.selectable {
             if let Some(shared) = data.layout.aimer_interaction.as_ref() {
@@ -1138,8 +1075,7 @@ impl Drawable for RawRichText {
         // under one, so the hold is polled once the origin is known.
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let origin = self.geometry().origin(abs_x, abs_y);
-        if let Some((pointer, offset)) = self.touch_hold.poll_stationary(AnimInstant::now(), origin)
-        {
+        if let Some((pointer, offset)) = self.touch_hold.poll_stationary(AnimInstant::now(), origin) {
             enter_hold(&self.session(), &self.slot(), offset, pointer);
             self.pressed_link.borrow_mut().take();
         }
@@ -1206,10 +1142,7 @@ mod tests {
             .line_height(LineHeight::Factor(1.5))
             .text_indent(12.0);
 
-        assert_eq!(
-            rich_text.text_style.text_transform,
-            TextTransform::Lowercase
-        );
+        assert_eq!(rich_text.text_style.text_transform, TextTransform::Lowercase);
         assert_eq!(rich_text.line_height, LineHeight::Factor(1.5));
         assert_eq!(rich_text.text_indent, 12.0);
     }
@@ -1265,10 +1198,7 @@ mod tests {
             marks: Vec::new(),
             mark_drawings: Vec::new(),
             paragraph: Paragraph::new(
-                vec![ResolvedTextSpan::plain(
-                    Rc::clone(&plain_text),
-                    TextStyle::default(),
-                )],
+                vec![ResolvedTextSpan::plain(Rc::clone(&plain_text), TextStyle::default())],
                 TextAlign::TopLeft,
                 TextOverflow::Clip,
             ),
@@ -1291,20 +1221,13 @@ mod tests {
         };
         let geometry = text.geometry();
         *geometry.regions.borrow_mut() = regions;
-        geometry
-            .bounds
-            .save(bounds.x, bounds.y, bounds.width, bounds.height);
+        geometry.bounds.save(bounds.x, bounds.y, bounds.width, bounds.height);
         text.attached()
     }
 
     /// A primary mouse press at an absolute logical position.
     fn mouse_press(x: f32, y: f32) -> PointerInfo {
-        PointerInfo::new(
-            Vec2d { x, y },
-            PointerSource::Mouse,
-            0,
-            PointerButton::Primary,
-        )
+        PointerInfo::new(Vec2d { x, y }, PointerSource::Mouse, 0, PointerButton::Primary)
     }
 
     /// The range of the element's own text that is selected.
@@ -1340,14 +1263,8 @@ mod tests {
             .text_style(TextStyle::new().font_size(20))
             .text_overflow(TextOverflow::Wrap);
 
-        assert!(matches!(
-            before_style.resolved_overflow(),
-            TextOverflow::Wrap
-        ));
-        assert!(matches!(
-            after_style.resolved_overflow(),
-            TextOverflow::Wrap
-        ));
+        assert!(matches!(before_style.resolved_overflow(), TextOverflow::Wrap));
+        assert!(matches!(after_style.resolved_overflow(), TextOverflow::Wrap));
     }
 
     // #[test]
@@ -1369,10 +1286,7 @@ mod tests {
             Vec2d { x: 1.0, y: 5.0 },
             PointerButton::Primary,
         )));
-        assert_eq!(
-            text.hovered_link.borrow().as_deref(),
-            Some("https://aimer.dev")
-        );
+        assert_eq!(text.hovered_link.borrow().as_deref(), Some("https://aimer.dev"));
         assert!(text.geometry().window().take_redraw_request());
 
         let _ = text.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(
@@ -1389,17 +1303,11 @@ mod tests {
 
         for x in 1..20 {
             let _ = text.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(
-                Vec2d {
-                    x: x as f32,
-                    y: 5.0,
-                },
+                Vec2d { x: x as f32, y: 5.0 },
                 PointerButton::Primary,
             )));
 
-            assert_eq!(
-                text.hovered_link.borrow().as_deref(),
-                Some("https://aimer.dev")
-            );
+            assert_eq!(text.hovered_link.borrow().as_deref(), Some("https://aimer.dev"));
         }
     }
 
@@ -1451,8 +1359,7 @@ mod tests {
     #[test]
     fn selecting_second_text_clears_first_selection_focus_and_capture() {
         let coordinator = Rc::new(SelectionCoordinator::default());
-        let first =
-            selectable_raw_text_with_coordinator(LinkCallback::default(), coordinator.clone());
+        let first = selectable_raw_text_with_coordinator(LinkCallback::default(), coordinator.clone());
         let second = selectable_raw_text_with_coordinator(LinkCallback::default(), coordinator);
 
         let _ = first.on_event(&ElementEvent::PointerDown(PointerInfo::new(
@@ -1606,14 +1513,32 @@ mod tests {
 
         assert_eq!(derive(&context(200.0, 100.0, 1.0)), 1, "the first time");
         for _ in 0..10 {
-            assert_eq!(derive(&context(200.0, 100.0, 1.0)), 0, "the same layout in the same box");
+            assert_eq!(
+                derive(&context(200.0, 100.0, 1.0)),
+                0,
+                "the same layout in the same box"
+            );
         }
-        assert_eq!(derive(&context(200.0, 100.0, 2.0)), 1, "another scale lays it out again");
+        assert_eq!(
+            derive(&context(200.0, 100.0, 2.0)),
+            1,
+            "another scale lays it out again"
+        );
         assert_eq!(derive(&context(200.0, 100.0, 2.0)), 0);
-        assert!(!text.can_paint(&context(200.0, f32::NAN, 2.0)), "a box with no height cannot hold it");
-        assert!(text.can_paint(&context(200.0, 100.0, 2.0)), "and does not poison the next ask");
+        assert!(
+            !text.can_paint(&context(200.0, f32::NAN, 2.0)),
+            "a box with no height cannot hold it"
+        );
+        assert!(
+            text.can_paint(&context(200.0, 100.0, 2.0)),
+            "and does not poison the next ask"
+        );
         text.paragraph.invalidate();
-        assert_eq!(derive(&context(200.0, 100.0, 2.0)), 1, "a layout that was retired is made again");
+        assert_eq!(
+            derive(&context(200.0, 100.0, 2.0)),
+            1,
+            "a layout that was retired is made again"
+        );
     }
 
     #[test]
@@ -1621,9 +1546,7 @@ mod tests {
         use aimer_attribute::ResolvedSize;
         use aimer_canvas::{FrameCanvas, InnerCanvas};
         use aimer_widget::base::BuildContext;
-        use aimer_widget::{
-            Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement,
-        };
+        use aimer_widget::{Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
 
         struct Layer(Rc<std::cell::Cell<usize>>);
         impl VisitorElement for Layer {}
@@ -1636,7 +1559,10 @@ mod tests {
         impl Rebuildable for Layer {}
         impl LayoutElement for Layer {
             fn computed_size(&self, _ctx: &BuildContext) -> ResolvedSize {
-                ResolvedSize { width: 1.0, height: 1.0 }
+                ResolvedSize {
+                    width: 1.0,
+                    height: 1.0,
+                }
             }
         }
         impl Drawable for Layer {
@@ -1649,7 +1575,10 @@ mod tests {
         let inner = InnerCanvas::new();
         let context = BuildContext::new(
             FrameCanvas::new(&inner),
-            ResolvedSize { width: 200.0, height: 100.0 },
+            ResolvedSize {
+                width: 200.0,
+                height: 100.0,
+            },
             1.0,
             Vec2d::default(),
             Vec2d::default(),
@@ -1675,9 +1604,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -1757,9 +1684,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -1829,9 +1754,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let mut context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -1908,9 +1831,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let mut context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -1973,11 +1894,7 @@ mod tests {
         assert_eq!(layout.line_breaks[0].selection_width, 1.0);
         assert_eq!(layout.line_breaks[1].selection_width, 1.0);
         assert!(layout.line_breaks[1].height > 0.0);
-        assert!(
-            (layout.line_breaks[0].y + layout.line_breaks[0].height - layout.line_breaks[1].y)
-                .abs()
-                < 0.01
-        );
+        assert!((layout.line_breaks[0].y + layout.line_breaks[0].height - layout.line_breaks[1].y).abs() < 0.01);
 
         text.update(&context);
 
@@ -2028,9 +1945,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -2122,9 +2037,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -2152,11 +2065,7 @@ mod tests {
         let highlighted = RawRichText {
             marks: Vec::new(),
             mark_drawings: Vec::new(),
-            paragraph: Paragraph::new(
-                vec![highlighted_span.clone()],
-                TextAlign::TopLeft,
-                TextOverflow::Clip,
-            ),
+            paragraph: Paragraph::new(vec![highlighted_span.clone()], TextAlign::TopLeft, TextOverflow::Clip),
             plain_text: Rc::from("linked"),
             on_link: LinkCallback::default(),
             link_hover_color: None,
@@ -2214,10 +2123,7 @@ mod tests {
             plain.paragraph.prepare(&context).size
         );
         highlighted.update(&context);
-        assert_eq!(
-            highlighted.hovered_link.borrow().as_deref(),
-            Some("https://aimer.dev")
-        );
+        assert_eq!(highlighted.hovered_link.borrow().as_deref(), Some("https://aimer.dev"));
 
         let commands = recorded_v2(&highlighted, &context);
         let background_index = commands
@@ -2240,8 +2146,7 @@ mod tests {
             ResolvedTextSpan::plain(Rc::from("def"), style),
         ];
 
-        let layout =
-            layout_resolved_spans(&spans, 20.0, |text, _| text.chars().count() as f32 * 5.0);
+        let layout = layout_resolved_spans(&spans, 20.0, |text, _| text.chars().count() as f32 * 5.0);
 
         assert_eq!(layout.line_count, 2);
         assert_eq!(layout.fragments[0].line, 0);
@@ -2261,9 +2166,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let mut context = BuildContext::new(
             canvas,
             ResolvedSize {

@@ -2,11 +2,11 @@
 
 use std::cell::Cell;
 
-use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::input::TextEditingController;
 use aimer::input::input::{CaretContext, InputType, TextField};
+use aimer::quiver::AimerApp;
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 use crate::theme;
@@ -167,12 +167,10 @@ impl Drawable for ThemedCaretElement {
         let width = ctx
             .parent_size
             .width
-            .max(2.0)
-           ;
+            .max(2.0);
         let height = ctx
             .parent_size
-            .height
-           ;
+            .height;
         if visible && height > 0.0 {
             let rgba = self
                 .paint_color(composing)

@@ -13,20 +13,22 @@ mod calendar_view;
 mod color;
 mod color_panel;
 mod color_panel_paint;
+mod drum;
 mod field;
 mod moment_layout;
 mod moment_paint;
 mod moment_panel;
 mod panels;
+mod time_wheel;
 mod views;
 mod widget_helpers;
 pub use calendar_view::{CalendarSelectionCallback, CalendarView, CalendarViewState};
 pub use color::{ColorPickerView, ColorPickerViewState};
 pub use color_panel::{ColorChangeCallback, ColorPanel, ColorPanelState};
-pub use panels::{DatePanel, DateTimePanel, TimePanel};
+pub use panels::{DatePanel, DateTimePanel, TimePanel, TimeWheel};
 pub use views::{
-    DatePickerView, DatePickerViewState, DateSelectionCallback, DateTimePickerView, DateTimePickerViewState, DateTimeSelectionCallback,
-    TimePickerView, TimePickerViewState, TimeSelectionCallback,
+    DatePickerView, DatePickerViewState, DateSelectionCallback, DateTimePickerView, DateTimePickerViewState,
+    DateTimeSelectionCallback, TimePickerView, TimePickerViewState, TimeSelectionCallback,
 };
 
 /// A callback invoked after a color picker confirms a color.

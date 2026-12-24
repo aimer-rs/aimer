@@ -46,10 +46,17 @@ fn bar(selected: usize) -> Bar {
         .item(TabItem::new().label("C"));
     let mut app = AimerApp::start_headless_with(
         widget,
-        HeadlessOptions { size: PhysicalSize::new(200, 300), scale_factor: 1.0 },
+        HeadlessOptions {
+            size: PhysicalSize::new(200, 300),
+            scale_factor: 1.0,
+        },
     );
     app.pump_frames(3);
-    Bar { app, controller, selections }
+    Bar {
+        app,
+        controller,
+        selections,
+    }
 }
 
 impl Bar {
@@ -106,10 +113,18 @@ fn dragging_down_the_column_carries_the_indicator_and_selects_where_it_was_let_g
     bar.drag_to(centre(0.0), centre(2.0));
 
     assert!(bar.controller.is_dragging());
-    assert!((bar.controller.target() - 2.0).abs() < 0.05, "target {}", bar.controller.target());
+    assert!(
+        (bar.controller.target() - 2.0).abs() < 0.05,
+        "target {}",
+        bar.controller.target()
+    );
     assert_eq!(bar.selections(), [] as [usize; 0]);
     bar.run_for(400);
-    assert!(bar.controller.lift() > 0.9, "the lens did not lift: {}", bar.controller.lift());
+    assert!(
+        bar.controller.lift() > 0.9,
+        "the lens did not lift: {}",
+        bar.controller.lift()
+    );
 
     bar.button(ElementState::Released);
     assert!(!bar.controller.is_dragging());

@@ -6,12 +6,10 @@
 //! keep the clusters they had, and only the lines around the edit need the shaper,
 //! which is where nearly all of the time of shaping a note goes.
 
-use aimer_alloc::{release, track};
 use crate::font::{FontFamily, FontStyle, FontWeight, TextLanguage};
 use crate::glyph_rasterizer::GlyphRasterizer;
-use crate::text_layout::{
-    ShapedText, TextWritingMode, is_simple_ltr_text, shape_simple_ltr_text, simple_ltr_font,
-};
+use crate::text_layout::{ShapedText, TextWritingMode, is_simple_ltr_text, shape_simple_ltr_text, simple_ltr_font};
+use aimer_alloc::{release, track};
 
 /// Shapes `text` as [`shape_text_styled`](crate::text_layout::shape_text_styled)
 /// would, reusing `previous`, the shaping of an earlier version of the text made
@@ -130,7 +128,9 @@ pub fn shared_edge_bytes(old: &str, new: &str) -> usize {
 
 #[inline]
 fn shifted(offset: usize, delta: isize) -> usize {
-    offset.checked_add_signed(delta).expect("a shifted offset stays inside the text")
+    offset
+        .checked_add_signed(delta)
+        .expect("a shifted offset stays inside the text")
 }
 
 /// The whole lines that differ between `old` and `new`: where they start, where
@@ -140,7 +140,10 @@ fn shifted(offset: usize, delta: isize) -> usize {
 fn changed_lines(old: &[u8], new: &[u8]) -> (usize, usize, usize) {
     let prefix = common_prefix(old, new);
     // Back to the start of the line the first difference is on.
-    let start = new[..prefix].iter().rposition(|&byte| byte == b'\n').map_or(0, |at| at + 1);
+    let start = new[..prefix]
+        .iter()
+        .rposition(|&byte| byte == b'\n')
+        .map_or(0, |at| at + 1);
     let suffix = common_suffix(&old[start..], &new[start..]);
     // Forward to the start of the next line, so what follows is whole lines.
     let suffix_start = new.len() - suffix;
@@ -286,7 +289,10 @@ mod tests {
         same_length.replace_range(middle..middle + 1, "#");
         cases.push(("a character replaced", same_length));
         cases.push(("nothing changed", old.clone()));
-        cases.push(("everything replaced", "something else entirely\nover two lines".to_owned()));
+        cases.push((
+            "everything replaced",
+            "something else entirely\nover two lines".to_owned(),
+        ));
         cases.push(("emptied", String::new()));
         cases
     }
@@ -326,7 +332,10 @@ mod tests {
         rasterizer.reset_shape_call_count();
         let _ = full(&mut rasterizer, &new);
         let full_calls = rasterizer.shape_call_count();
-        assert!(full_calls >= lines - 8, "a full shaping shapes every line: {full_calls}");
+        assert!(
+            full_calls >= lines - 8,
+            "a full shaping shapes every line: {full_calls}"
+        );
 
         rasterizer.reset_shape_call_count();
         after_edit(&mut rasterizer, previous, &new).ok().expect("spliced");

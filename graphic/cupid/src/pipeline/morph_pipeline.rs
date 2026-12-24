@@ -97,17 +97,10 @@ pub(crate) struct MorphPipeline<B: crate::backend::GpuBackend> {
 
 impl<B: crate::backend::GpuBackend> MorphPipeline<B> {
     /// Creates the pipeline for targets of `format`.
-    pub(crate) fn new(
-        backend: &B,
-        format: B::TextureFormat,
-        antialiasing: crate::AntiAlias,
-    ) -> Self {
+    pub(crate) fn new(backend: &B, format: B::TextureFormat, antialiasing: crate::AntiAlias) -> Self {
         use crate::backend::*;
 
-        let shader = backend.create_shader_module(
-            backend.builtin_shader_source(BuiltinShader::Morph),
-            "morph shader",
-        );
+        let shader = backend.create_shader_module(backend.builtin_shader_source(BuiltinShader::Morph), "morph shader");
 
         let viewport_buffer = backend.create_buffer(&BufferDescriptor {
             label: Some("morph viewport uniform".to_string()),
@@ -152,8 +145,7 @@ impl<B: crate::backend::GpuBackend> MorphPipeline<B> {
                 count: None,
             },
         ]);
-        let pipeline_layout =
-            backend.create_pipeline_layout(&[&viewport_layout, &texture_bind_group_layout]);
+        let pipeline_layout = backend.create_pipeline_layout(&[&viewport_layout, &texture_bind_group_layout]);
 
         let vertex_buffers = [Some(VertexBufferLayout {
             array_stride: size_of::<MorphInstance>() as u64,
@@ -219,12 +211,7 @@ impl<B: crate::backend::GpuBackend> MorphPipeline<B> {
 
     /// Binds the two source targets. `from` and `to` may be the same view when
     /// one source is absent: its rectangle then has no area and is not read.
-    pub(crate) fn create_bind_group(
-        &self,
-        backend: &B,
-        from: &B::TextureView,
-        to: &B::TextureView,
-    ) -> B::BindGroup {
+    pub(crate) fn create_bind_group(&self, backend: &B, from: &B::TextureView, to: &B::TextureView) -> B::BindGroup {
         use crate::backend::*;
         backend.create_bind_group(
             &self.texture_bind_group_layout,
@@ -261,12 +248,8 @@ impl<B: crate::backend::GpuBackend> MorphPipeline<B> {
     }
 
     /// Draws `instance` into the pass.
-    pub(crate) fn draw<'a>(
-        &mut self,
-        pass: &mut B::RenderPass<'a>,
-        bind_group: &B::BindGroup,
-        instance: MorphInstance,
-    ) where
+    pub(crate) fn draw<'a>(&mut self, pass: &mut B::RenderPass<'a>, bind_group: &B::BindGroup, instance: MorphInstance)
+    where
         B::RenderPass<'a>: crate::backend::GpuRenderPass<B>,
     {
         use crate::backend::GpuRenderPass;
@@ -333,7 +316,14 @@ mod tests {
         }
         // The four styles are numbered the same way everywhere.
         for source in [wgsl, metal, hlsl] {
-            for branch in ["style == 0u", "style == 1u", "style == 2u", "style == 4u", "style == 5u", "style == 6u"] {
+            for branch in [
+                "style == 0u",
+                "style == 1u",
+                "style == 2u",
+                "style == 4u",
+                "style == 5u",
+                "style == 6u",
+            ] {
                 assert!(source.contains(branch));
             }
         }

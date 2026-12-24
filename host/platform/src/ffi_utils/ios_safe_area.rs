@@ -83,12 +83,7 @@ pub fn report_safe_area(window: &std::sync::Arc<Window>) {
     let Some(insets) = safe_area_insets_of(ui_view) else {
         return;
     };
-    let insets = crate::system_safe_area::from_ui_edge_insets(
-        insets.top,
-        insets.left,
-        insets.bottom,
-        insets.right,
-    );
+    let insets = crate::system_safe_area::from_ui_edge_insets(insets.top, insets.left, insets.bottom, insets.right);
     if aimer_widget::safe_area::set_safe_area_insets_for(
         &aimer_widget::base::WindowHandle::native(window.clone()),
         insets,

@@ -8,9 +8,7 @@ use aimer_events::pointer::PointerInfo;
 use aimer_utils::AnimInstant;
 
 use crate::state::{GestureState, Press, Tap, moved_beyond_tap_tolerance};
-use crate::{
-    DOUBLE_TAP_TIMEOUT, GestureEvent, GestureMask, GestureOutput, LONG_PRESS_DURATION,
-};
+use crate::{DOUBLE_TAP_TIMEOUT, GestureEvent, GestureMask, GestureOutput, LONG_PRESS_DURATION};
 
 /// Begins tracking a press, reporting it immediately.
 ///
@@ -36,11 +34,7 @@ pub fn press(state: &mut GestureState, pointer: PointerInfo, now: AnimInstant) -
 /// Idempotent: a press produces the long press exactly once, however often this
 /// is polled. A press that has already become a drag is not a long press — the
 /// pointer plainly did not rest.
-pub fn poll_long_press(
-    state: &mut GestureState,
-    now: AnimInstant,
-    mask: GestureMask,
-) -> GestureOutput {
+pub fn poll_long_press(state: &mut GestureState, now: AnimInstant, mask: GestureMask) -> GestureOutput {
     if !mask.intersects(GestureMask::LONG_PRESS) || state.is_dragging() {
         return GestureOutput::new();
     }
@@ -135,8 +129,7 @@ pub fn tap_or_cancel_claiming(
 #[inline]
 fn doubles(last_tap: Option<Tap>, pointer: PointerInfo, now: AnimInstant) -> bool {
     last_tap.is_some_and(|last| {
-        now.duration_since(last.at) < DOUBLE_TAP_TIMEOUT
-            && !moved_beyond_tap_tolerance(&last.pointer, &pointer)
+        now.duration_since(last.at) < DOUBLE_TAP_TIMEOUT && !moved_beyond_tap_tolerance(&last.pointer, &pointer)
     })
 }
 
@@ -250,10 +243,7 @@ mod tests {
         let down = touch(0.0, 0.0);
         let away = touch(40.0, 0.0);
         let mut state = GestureState {
-            last_tap: Some(Tap {
-                pointer: down,
-                at: now,
-            }),
+            last_tap: Some(Tap { pointer: down, at: now }),
             ..Default::default()
         };
 
@@ -269,10 +259,7 @@ mod tests {
             output.iter().copied().collect::<Vec<_>>(),
             vec![GestureEvent::TapCancel]
         );
-        assert!(
-            state.last_tap.is_none(),
-            "a failed press must not seed a double tap"
-        );
+        assert!(state.last_tap.is_none(), "a failed press must not seed a double tap");
     }
 
     #[test]
@@ -281,13 +268,7 @@ mod tests {
         let pointer = touch(1.0, 1.0);
         let mut state = GestureState::default();
 
-        tap_or_cancel(
-            &mut state,
-            &held(pointer, now, false),
-            pointer,
-            now,
-            GestureMask::ALL,
-        );
+        tap_or_cancel(&mut state, &held(pointer, now, false), pointer, now, GestureMask::ALL);
 
         assert_eq!(state.last_tap.map(|tap| tap.pointer), Some(pointer));
         assert!(doubles(state.last_tap, pointer, now));
@@ -312,10 +293,7 @@ mod tests {
 
         assert_eq!(
             output.iter().copied().collect::<Vec<_>>(),
-            vec![
-                GestureEvent::TapUp { pointer },
-                GestureEvent::DoubleTap { pointer },
-            ]
+            vec![GestureEvent::TapUp { pointer }, GestureEvent::DoubleTap { pointer },]
         );
         assert!(
             state.last_tap.is_none(),

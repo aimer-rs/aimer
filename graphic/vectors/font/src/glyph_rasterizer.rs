@@ -13,19 +13,17 @@ use aimer_alloc::{HashMap, HashSet};
 
 use unicode_segmentation::UnicodeSegmentation;
 
-pub use self::glyph_run::{
-    GlyphRun, SEQUENTIAL_MAX_GLYPHS_PER_RUN, glyph_runs, group_into_runs,
-};
+pub use self::glyph_run::{GlyphRun, SEQUENTIAL_MAX_GLYPHS_PER_RUN, glyph_runs, group_into_runs};
 use super::text_layout::FontId;
 use crate::font::{FontFamily, FontRegistry, FontStyle, FontWeight, TextLanguage};
 use crate::font_resolver::{
-    FallbackScript, FontData, FontRecord, SharedFontRecord, fallback_script_for_codepoint,
-    fallback_script_for_font_id, shared_fallback_chain_for_script,
+    FallbackScript, FontData, FontRecord, SharedFontRecord, fallback_script_for_codepoint, fallback_script_for_font_id,
+    shared_fallback_chain_for_script,
 };
 use crate::glyph_metrics::{self, GlyphMetrics};
 use crate::system_fallback::{
-    SYSTEM_FALLBACK_ID_BASE, ScriptRequirement, WEIGHT_MATCH_TOLERANCE, fallback_by_id,
-    fallback_glyph_for_codepoint, script_probes,
+    SYSTEM_FALLBACK_ID_BASE, ScriptRequirement, WEIGHT_MATCH_TOLERANCE, fallback_by_id, fallback_glyph_for_codepoint,
+    script_probes,
 };
 #[cfg(not(any(feature = "bundled-fonts", target_arch = "wasm32", test)))]
 use crate::system_fallback::{system_monospace_font, system_primary_font};
@@ -78,8 +76,7 @@ pub(crate) fn hvar_delta_reads() -> usize {
 /// readable system font file to the wasm fallback path, so the generic face
 /// must be available locally there.
 #[cfg(any(feature = "bundled-fonts", target_arch = "wasm32", test))]
-const PRIMARY_FONT: &[u8] =
-    include_bytes!("../fonts/GoogleSans-VariableFont_GRAD,opsz,wght.ttf");
+const PRIMARY_FONT: &[u8] = include_bytes!("../fonts/GoogleSans-VariableFont_GRAD,opsz,wght.ttf");
 const MONOSPACE_FONT_ID: FontId = 0x7fff_fffe;
 /// Stable id reserved for the self-rasterized CJK fallback.
 ///
@@ -302,10 +299,7 @@ fn monospace_font_record() -> Option<FontRecord> {
     static MONOSPACE_FONT_RECORD: OnceLock<Option<FontRecord>> = OnceLock::new();
     MONOSPACE_FONT_RECORD
         .get_or_init(|| {
-            FontRecord::from_static_bytes(
-                MONOSPACE_FONT_ID,
-                include_bytes!("../fonts/JetBrainsMono-Regular.ttf"),
-            )
+            FontRecord::from_static_bytes(MONOSPACE_FONT_ID, include_bytes!("../fonts/JetBrainsMono-Regular.ttf"))
         })
         .clone()
 }
@@ -343,10 +337,7 @@ fn primary_font_record() -> FontRecord {
 /// variable face to it so the stroke matches the text standing beside the
 /// glyph. The advance is passed through rather than re-queried so a glyph
 /// keeps the `hmtx` advance shaping and layout already used for it.
-#[cfg(all(
-    any(target_os = "ios", target_os = "macos"),
-    feature = "apple-core-text"
-))]
+#[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
 fn rasterize_platform_glyph(
     record: &FontRecord,
     glyph_id: u16,
@@ -366,10 +357,7 @@ fn rasterize_platform_glyph(
 }
 
 /// Platforms whose fonts Cupid can always decode itself.
-#[cfg(not(all(
-    any(target_os = "ios", target_os = "macos"),
-    feature = "apple-core-text"
-)))]
+#[cfg(not(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text")))]
 fn rasterize_platform_glyph(
     _record: &FontRecord,
     _glyph_id: u16,
@@ -423,9 +411,7 @@ pub fn point_inside(contours: &[Vec<(f32, f32)>], x: f32, y: f32) -> bool {
     for contour in contours {
         let mut prev = *contour.last().expect("contour is non-empty");
         for &curr in contour {
-            if (curr.1 > y) != (prev.1 > y)
-                && x < (prev.0 - curr.0) * (y - curr.1) / (prev.1 - curr.1) + curr.0
-            {
+            if (curr.1 > y) != (prev.1 > y) && x < (prev.0 - curr.0) * (y - curr.1) / (prev.1 - curr.1) + curr.0 {
                 inside = !inside;
             }
             prev = curr;
@@ -459,12 +445,7 @@ pub struct FontSnapshot {
     /// solely to reconstruct an already-known effective weight.
     default_companion_weight: Option<Option<u16>>,
     /// Parsed Aimer faces that were made ready before worker execution.
-    aimer_faces: Arc<
-        [(
-            FontId,
-            crate::aimer_font::SharedParsedAimerFont,
-        )],
-    >,
+    aimer_faces: Arc<[(FontId, crate::aimer_font::SharedParsedAimerFont)]>,
 }
 
 #[derive(Clone)]
@@ -507,11 +488,7 @@ impl GlyphPreparationContext {
 
         run.keys
             .iter()
-            .filter_map(|key| {
-                self.rasterizer
-                    .cached_glyph_for_commit(*key)
-                    .map(|glyph| (*key, glyph))
-            })
+            .filter_map(|key| self.rasterizer.cached_glyph_for_commit(*key).map(|glyph| (*key, glyph)))
             .collect()
     }
 }
@@ -805,14 +782,10 @@ impl GlyphRasterizer {
                     .collect::<Vec<_>>(),
             ),
             registered_font_revision: self.registered_font_revision,
-            fallbacks: self.fallbacks.as_ref().map(|fallbacks| {
-                Arc::from(
-                    fallbacks
-                        .iter()
-                        .map(SharedFontRecord::new)
-                        .collect::<Vec<_>>(),
-                )
-            }),
+            fallbacks: self
+                .fallbacks
+                .as_ref()
+                .map(|fallbacks| Arc::from(fallbacks.iter().map(SharedFontRecord::new).collect::<Vec<_>>())),
             system_fallbacks_loaded: self.system_fallbacks_loaded,
             loaded_fallback_scripts: Arc::from(
                 FallbackScript::ALL
@@ -822,11 +795,7 @@ impl GlyphRasterizer {
                     .collect::<Vec<_>>(),
             ),
             registered_fallback_ids: Arc::from({
-                let mut ids = self
-                    .registered_fallback_ids
-                    .iter()
-                    .copied()
-                    .collect::<Vec<_>>();
+                let mut ids = self.registered_fallback_ids.iter().copied().collect::<Vec<_>>();
                 ids.sort_unstable();
                 ids
             }),
@@ -878,20 +847,13 @@ impl GlyphRasterizer {
             // enter no fallback chain and are passed over without a cmap lookup each.
             let ascii_is_primary = self.primary_covers_printable_ascii();
             crate::grapheme_clusters::for_each_grapheme(text, |_, cluster| {
-                if ascii_is_primary
-                    && cluster.len() == 1
-                    && (b' '..=b'~').contains(&cluster.as_bytes()[0])
-                {
+                if ascii_is_primary && cluster.len() == 1 && (b' '..=b'~').contains(&cluster.as_bytes()[0]) {
                     return;
                 }
-                let Some(codepoint) = cluster.chars().find(|codepoint| !codepoint.is_control())
-                else {
+                let Some(codepoint) = cluster.chars().find(|codepoint| !codepoint.is_control()) else {
                     return;
                 };
-                if self
-                    .glyph_index_for_font(self.primary.id, codepoint)
-                    .is_some()
-                {
+                if self.glyph_index_for_font(self.primary.id, codepoint).is_some() {
                     return;
                 }
                 let resolved_weight = match run_weight {
@@ -908,8 +870,7 @@ impl GlyphRasterizer {
                     return;
                 }
                 self.ensure_fallbacks_for_codepoint(codepoint);
-                let resolved =
-                    self.fallback_glyph_for_codepoint(codepoint, requirement, resolved_weight);
+                let resolved = self.fallback_glyph_for_codepoint(codepoint, requirement, resolved_weight);
                 self.resolved_codepoint_cache.insert(cache_key, resolved);
             });
         } else {
@@ -924,30 +885,12 @@ impl GlyphRasterizer {
     /// start. Unselected fallback faces stay lazy; parsing every installed
     /// script lane here would turn a narrow text update into a broad cold-start
     /// scan and would not improve the resulting pixels.
-    fn prewarm_aimer_snapshot_faces(
-        &mut self,
-    ) -> Arc<
-        [(
-            FontId,
-            crate::aimer_font::SharedParsedAimerFont,
-        )],
-    > {
-        let mut font_ids =
-            Vec::with_capacity(self.resolved_codepoint_cache.len() + self.family_faces.len() + 1);
+    fn prewarm_aimer_snapshot_faces(&mut self) -> Arc<[(FontId, crate::aimer_font::SharedParsedAimerFont)]> {
+        let mut font_ids = Vec::with_capacity(self.resolved_codepoint_cache.len() + self.family_faces.len() + 1);
         font_ids.push(self.primary.id);
         font_ids.extend(self.family_faces.iter().map(|face| face.record.id));
-        font_ids.extend(
-            self.fallbacks
-                .as_ref()
-                .into_iter()
-                .flatten()
-                .map(|record| record.id),
-        );
-        font_ids.extend(
-            self.resolved_codepoint_cache
-                .values()
-                .map(|(font_id, _, _)| *font_id),
-        );
+        font_ids.extend(self.fallbacks.as_ref().into_iter().flatten().map(|record| record.id));
+        font_ids.extend(self.resolved_codepoint_cache.values().map(|(font_id, _, _)| *font_id));
         font_ids.sort_unstable();
         font_ids.dedup();
 
@@ -974,11 +917,7 @@ impl GlyphRasterizer {
             .map(|(font_id, shared)| {
                 (
                     *font_id,
-                    Some(
-                        crate::aimer_font::AimerFontState::from_shared(
-                            shared.clone(),
-                        ),
-                    ),
+                    Some(crate::aimer_font::AimerFontState::from_shared(shared.clone())),
                 )
             })
             .collect();
@@ -1125,22 +1064,16 @@ impl GlyphRasterizer {
         #[cfg(any(feature = "bundled-fonts", test))]
         {
             if !self.enable_fallbacks
-                || (self.script_run.language() != Some(TextLanguage::Japanese)
-                    && self.run_companion.is_none())
+                || (self.script_run.language() != Some(TextLanguage::Japanese) && self.run_companion.is_none())
             {
                 return;
             }
             let fallbacks = self.fallbacks.get_or_insert_with(Vec::new);
-            if fallbacks
-                .iter()
-                .any(|fallback| fallback.id == BUNDLED_CJK_FONT_ID)
-            {
+            if fallbacks.iter().any(|fallback| fallback.id == BUNDLED_CJK_FONT_ID) {
                 return;
             }
             if let Some(record) = BUNDLED_CJK_RECORD
-                .get_or_init(|| {
-                    FontRecord::from_static_bytes(BUNDLED_CJK_FONT_ID, BUNDLED_CJK_FONT)
-                })
+                .get_or_init(|| FontRecord::from_static_bytes(BUNDLED_CJK_FONT_ID, BUNDLED_CJK_FONT))
                 .clone()
             {
                 fallbacks.push(record);
@@ -1153,8 +1086,7 @@ impl GlyphRasterizer {
     fn ensure_fallbacks_for_codepoint(&mut self, codepoint: char) {
         if let Some(script) = fallback_script_for_codepoint(codepoint) {
             if script == FallbackScript::Cjk
-                && (self.script_run.language() == Some(TextLanguage::Japanese)
-                    || self.run_companion.is_some())
+                && (self.script_run.language() == Some(TextLanguage::Japanese) || self.run_companion.is_some())
             {
                 self.ensure_bundled_cjk_fallback();
                 let bundled_maps = self
@@ -1263,9 +1195,7 @@ impl GlyphRasterizer {
             .iter()
             .filter(|face| face.family != FontFamily::MONOSPACE)
             .filter_map(|previous| {
-                let current = family_faces
-                    .iter()
-                    .find(|face| face.record.id == previous.record.id);
+                let current = family_faces.iter().find(|face| face.record.id == previous.record.id);
                 current
                     .is_none_or(|current| font_record_changed(&previous.record, &current.record))
                     .then_some(previous.record.id)
@@ -1296,11 +1226,8 @@ impl GlyphRasterizer {
             .filter(|(key, _)| invalidated_ids.contains(&key.font_id))
             .map(|(_, glyph)| glyph.bitmap.capacity())
             .sum::<usize>();
-        self.cache
-            .retain(|key, _| !invalidated_ids.contains(&key.font_id));
-        self.retained_bitmap_bytes = self
-            .retained_bitmap_bytes
-            .saturating_sub(invalidated_bitmap_bytes);
+        self.cache.retain(|key, _| !invalidated_ids.contains(&key.font_id));
+        self.retained_bitmap_bytes = self.retained_bitmap_bytes.saturating_sub(invalidated_bitmap_bytes);
         self.advance_cache
             .retain(|key, _| !invalidated_ids.contains(&key.font_id));
         self.coverage_index_cache
@@ -1330,12 +1257,7 @@ impl GlyphRasterizer {
         self.primary.id
     }
 
-    pub fn font_id_for_family(
-        &mut self,
-        family: FontFamily,
-        weight: FontWeight,
-        style: FontStyle,
-    ) -> FontId {
+    pub fn font_id_for_family(&mut self, family: FontFamily, weight: FontWeight, style: FontStyle) -> FontId {
         self.refresh_registered_family_faces();
         self.family_record(family, weight, style)
             .map_or(self.primary.id, |record| record.id)
@@ -1415,13 +1337,11 @@ impl GlyphRasterizer {
         if let Some(width) = self.advance_cache.get(&key) {
             return *width;
         }
-        let width = self
-            .aimer_advance_width_for_key(key, font_size)
-            .unwrap_or_else(|| {
-                self.select_font_for_key(key)
-                    .advance_width_for_glyph(key.glyph_id, font_size)
-                    .unwrap_or(0.0)
-            });
+        let width = self.aimer_advance_width_for_key(key, font_size).unwrap_or_else(|| {
+            self.select_font_for_key(key)
+                .advance_width_for_glyph(key.glyph_id, font_size)
+                .unwrap_or(0.0)
+        });
         self.advance_cache.insert(key, width);
         width
     }
@@ -1450,12 +1370,7 @@ impl GlyphRasterizer {
         width
     }
 
-    fn family_record(
-        &self,
-        family: FontFamily,
-        weight: FontWeight,
-        style: FontStyle,
-    ) -> Option<&FontRecord> {
+    fn family_record(&self, family: FontFamily, weight: FontWeight, style: FontStyle) -> Option<&FontRecord> {
         if family == FontFamily::SANS_SERIF {
             return Some(&self.primary);
         }
@@ -1557,12 +1472,7 @@ impl GlyphRasterizer {
     /// on [`NORMAL_GLYPH_WEIGHT`]. Readable variable faces and faces only the
     /// platform draws are addressed at the run's effective weight instead —
     /// see [`Self::glyph_weight_for_request`].
-    fn glyph_key_for_codepoint_at_weight(
-        &mut self,
-        codepoint: char,
-        font_size: f32,
-        weight: FontWeight,
-    ) -> GlyphKey {
+    fn glyph_key_for_codepoint_at_weight(&mut self, codepoint: char, font_size: f32, weight: FontWeight) -> GlyphKey {
         let primary_glyph_id = self.glyph_index_for_font(self.primary.id, codepoint);
 
         // The primary face answers before any weight is computed: it is one
@@ -1577,7 +1487,12 @@ impl GlyphRasterizer {
         // at, so an emphasized line lands on the family's bold cut instead of
         // its regular one — see [`Self::effective_run_weight`].
         let run_weight = self.effective_run_weight(weight);
-        let cache_key = (codepoint, self.requirement_for(codepoint), run_weight, self.run_skips_bundled_cjk());
+        let cache_key = (
+            codepoint,
+            self.requirement_for(codepoint),
+            run_weight,
+            self.run_skips_bundled_cjk(),
+        );
         let resolved = self.resolved_codepoint_cache.get(&cache_key).copied();
         let (font_id, glyph_id, supported) = if let Some(resolved) = resolved {
             // The snapshot already carries every face named by this map. Do
@@ -1618,19 +1533,13 @@ impl GlyphRasterizer {
     /// [`WEIGHT_MATCH_TOLERANCE`], since families ship discrete cuts and a
     /// request for `700` is commonly answered by a `600` semibold.
     pub fn glyph_needs_synthetic_bold(&mut self, key: GlyphKey, requested: u16) -> bool {
-        requested >= BOLD_WEIGHT_THRESHOLD
-            && synthetic_weight_needed(requested, self.drawn_weight(key))
+        requested >= BOLD_WEIGHT_THRESHOLD && synthetic_weight_needed(requested, self.drawn_weight(key))
     }
 
     /// Returns the synthetic-stroke offset needed for `key` to reach the
     /// requested weight, including regular fallback text that is one design
     /// cut lighter than the surrounding face.
-    pub(crate) fn synthetic_weight_offset(
-        &mut self,
-        key: GlyphKey,
-        requested: u16,
-        font_size: f32,
-    ) -> Option<f32> {
+    pub(crate) fn synthetic_weight_offset(&mut self, key: GlyphKey, requested: u16, font_size: f32) -> Option<f32> {
         synthetic_weight_offset_for(font_size, requested, self.drawn_weight(key))
     }
 
@@ -1680,22 +1589,18 @@ impl GlyphRasterizer {
             // visible in the bitmap.
             key.weight
         } else {
-            self.face_design_weight(key.font_id)
-                .unwrap_or(NORMAL_GLYPH_WEIGHT)
+            self.face_design_weight(key.font_id).unwrap_or(NORMAL_GLYPH_WEIGHT)
         }
     }
 
     pub fn font_id_for_codepoint(&mut self, codepoint: char) -> FontId {
-        if self
-            .glyph_index_for_font(self.primary.id, codepoint)
-            .is_none()
+        if self.glyph_index_for_font(self.primary.id, codepoint).is_none()
             && !self.unsupported_codepoints.contains(&codepoint)
         {
             self.ensure_fallbacks_for_codepoint(codepoint);
         }
 
-        let (font_id, _, supported) =
-            self.font_and_glyph_for_codepoint(codepoint, NORMAL_GLYPH_WEIGHT);
+        let (font_id, _, supported) = self.font_and_glyph_for_codepoint(codepoint, NORMAL_GLYPH_WEIGHT);
         if !supported {
             self.unsupported_codepoints.insert(codepoint);
         }
@@ -1707,11 +1612,7 @@ impl GlyphRasterizer {
     /// `weight` is the OpenType `wght` the run's faces should be *designed*
     /// at, not the style's raw weight: it already carries the companion
     /// baseline — see [`Self::effective_run_weight`].
-    fn font_and_glyph_for_codepoint(
-        &mut self,
-        codepoint: char,
-        weight: u16,
-    ) -> (FontId, u16, bool) {
+    fn font_and_glyph_for_codepoint(&mut self, codepoint: char, weight: u16) -> (FontId, u16, bool) {
         if let Some(glyph_id) = self.glyph_index_for_font(self.primary.id, codepoint) {
             return (self.primary.id, glyph_id, true);
         }
@@ -1750,8 +1651,7 @@ impl GlyphRasterizer {
         let chain_is_color = chain
             .and_then(|(font_id, _, _)| self.font_record_by_id(font_id))
             .is_some_and(|record| record.is_color);
-        if let Some((font_id, glyph_id)) =
-            self.resolve_system_fallback(codepoint, requirement, weight)
+        if let Some((font_id, glyph_id)) = self.resolve_system_fallback(codepoint, requirement, weight)
             && (chain.is_none() || chain_is_color || self.face_matches_weight(font_id, weight))
         {
             return (font_id, glyph_id, true);
@@ -1855,12 +1755,7 @@ impl GlyphRasterizer {
     /// face, but a readable variable face receives the caller's standard
     /// OpenType request directly. Only platform-only faces need the companion
     /// adjustment used by Apple's private variable fonts.
-    fn glyph_weight_for_resolved_face(
-        &mut self,
-        font_id: FontId,
-        requested: FontWeight,
-        run_weight: u16,
-    ) -> u16 {
+    fn glyph_weight_for_resolved_face(&mut self, font_id: FontId, requested: FontWeight, run_weight: u16) -> u16 {
         if self.face_needs_platform_raster(font_id) {
             run_weight
         } else if self.face_has_weight_variations(font_id) {
@@ -2053,8 +1948,7 @@ impl GlyphRasterizer {
                 break;
             };
             if font_id == BUNDLED_CJK_FONT_ID
-                && (self.skip_bundled_cjk
-                    || (!script_probes(codepoint).is_empty() && self.run_skips_bundled_cjk()))
+                && (self.skip_bundled_cjk || (!script_probes(codepoint).is_empty() && self.run_skips_bundled_cjk()))
             {
                 // Noto Sans JP is the deterministic Japanese face we ship;
                 // an all-Han run without a Japanese language signal is
@@ -2238,17 +2132,10 @@ impl GlyphRasterizer {
         if font_id == self.primary.id {
             return Some(&self.primary);
         }
-        if let Some(face) = self
-            .family_faces
-            .iter()
-            .find(|face| face.record.id == font_id)
-        {
+        if let Some(face) = self.family_faces.iter().find(|face| face.record.id == font_id) {
             return Some(&face.record);
         }
-        self.fallbacks
-            .as_ref()?
-            .iter()
-            .find(|record| record.id == font_id)
+        self.fallbacks.as_ref()?.iter().find(|record| record.id == font_id)
     }
 
     fn ensure_font_data_cached(&mut self, font_id: FontId) {
@@ -2266,22 +2153,14 @@ impl GlyphRasterizer {
             return;
         }
         self.ensure_font_data_cached(font_id);
-        let state = self
-            .font_bytes_cache
-            .get(&font_id)
-            .cloned()
-            .and_then(|data| {
-                let collection_index = self.collection_index_for_font_id(font_id);
-                if font_id == self.primary.id {
-                    crate::aimer_font::primary_state(data, collection_index)
-                } else {
-                    crate::aimer_font::AimerFontState::from_font_data(
-                        data,
-                        collection_index,
-                    )
-                    .ok()
-                }
-            });
+        let state = self.font_bytes_cache.get(&font_id).cloned().and_then(|data| {
+            let collection_index = self.collection_index_for_font_id(font_id);
+            if font_id == self.primary.id {
+                crate::aimer_font::primary_state(data, collection_index)
+            } else {
+                crate::aimer_font::AimerFontState::from_font_data(data, collection_index).ok()
+            }
+        });
         self.aimer_font_cache.insert(font_id, state);
     }
 
@@ -2307,12 +2186,7 @@ impl GlyphRasterizer {
             .and_then(|state| state.as_ref())
             .filter(|state| key.variation_id != 0 || state.has_weight_variations())
             .and_then(|state| {
-                state.advance_width_for_glyph_at_variation(
-                    key.glyph_id,
-                    font_size,
-                    key.weight,
-                    key.variation_id,
-                )
+                state.advance_width_for_glyph_at_variation(key.glyph_id, font_size, key.weight, key.variation_id)
             })
     }
 
@@ -2322,12 +2196,7 @@ impl GlyphRasterizer {
             .unwrap_or(0)
     }
 
-    fn rasterize_aimer_run_into_cache(
-        &mut self,
-        font_id: FontId,
-        pending: &[GlyphKey],
-        font_size: f32,
-    ) -> bool {
+    fn rasterize_aimer_run_into_cache(&mut self, font_id: FontId, pending: &[GlyphKey], font_size: f32) -> bool {
         self.ensure_aimer_font_cached(font_id);
 
         let aimer_font_cache = &mut self.aimer_font_cache;
@@ -2353,10 +2222,7 @@ impl GlyphRasterizer {
 
     #[cfg(test)]
     fn glyph_index_cache_len(&self) -> usize {
-        self.coverage_index_cache
-            .values()
-            .map(|index| index.glyphs.len())
-            .sum()
+        self.coverage_index_cache.values().map(|index| index.glyphs.len()).sum()
     }
 
     fn select_font_for_key(&mut self, key: GlyphKey) -> &mut FontRecord {
@@ -2364,11 +2230,7 @@ impl GlyphRasterizer {
 
         if key.font_id == self.primary.id {
             &mut self.primary
-        } else if let Some(index) = self
-            .family_faces
-            .iter()
-            .position(|face| face.record.id == key.font_id)
-        {
+        } else if let Some(index) = self.family_faces.iter().position(|face| face.record.id == key.font_id) {
             &mut self.family_faces[index].record
         } else {
             self.fallbacks
@@ -2430,12 +2292,7 @@ impl GlyphRasterizer {
 
         let mut fallback = std::mem::take(&mut self.run_buffers.fallback_keys);
         fallback.clear();
-        fallback.extend(
-            pending
-                .iter()
-                .filter(|key| !self.cache.contains_key(*key))
-                .copied(),
-        );
+        fallback.extend(pending.iter().filter(|key| !self.cache.contains_key(*key)).copied());
         if fallback.is_empty() {
             self.run_buffers.fallback_keys = fallback;
             self.run_buffers.pending_keys = pending;
@@ -2478,22 +2335,16 @@ impl GlyphRasterizer {
             let fallback_advance = record
                 .advance_width_for_glyph(key.glyph_id, font_size)
                 .unwrap_or(font_size * 0.5);
-            let glyph = rasterize_platform_glyph(
-                record,
-                key.glyph_id,
-                font_size,
-                key.weight,
-                fallback_advance,
-            )
-            .unwrap_or_else(|| RasterizedGlyph {
-                bitmap: Vec::new(),
-                width: 0,
-                height: 0,
-                offset_x: 0.0,
-                offset_y: 0.0,
-                advance_width: fallback_advance,
-                is_color: record.is_color,
-            });
+            let glyph = rasterize_platform_glyph(record, key.glyph_id, font_size, key.weight, fallback_advance)
+                .unwrap_or_else(|| RasterizedGlyph {
+                    bitmap: Vec::new(),
+                    width: 0,
+                    height: 0,
+                    offset_x: 0.0,
+                    offset_y: 0.0,
+                    advance_width: fallback_advance,
+                    is_color: record.is_color,
+                });
             output.push((key, glyph));
         }
     }
@@ -2528,21 +2379,14 @@ impl GlyphRasterizer {
 
     pub fn release_bitmap(&mut self, key: GlyphKey) {
         if let Some(glyph) = self.cache.get_mut(&key) {
-            self.retained_bitmap_bytes = self
-                .retained_bitmap_bytes
-                .saturating_sub(glyph.bitmap.capacity());
+            self.retained_bitmap_bytes = self.retained_bitmap_bytes.saturating_sub(glyph.bitmap.capacity());
             glyph.bitmap.clear();
             glyph.bitmap.shrink_to_fit();
         }
     }
 
     fn insert_cached_glyph(&mut self, key: GlyphKey, glyph: RasterizedGlyph) {
-        Self::insert_cached_glyph_parts(
-            &mut self.cache,
-            &mut self.retained_bitmap_bytes,
-            key,
-            glyph,
-        );
+        Self::insert_cached_glyph_parts(&mut self.cache, &mut self.retained_bitmap_bytes, key, glyph);
     }
 
     fn insert_cached_glyph_parts(
@@ -2552,8 +2396,7 @@ impl GlyphRasterizer {
         glyph: RasterizedGlyph,
     ) {
         if let Some(previous) = cache.remove(&key) {
-            *retained_bitmap_bytes =
-                retained_bitmap_bytes.saturating_sub(previous.bitmap.capacity());
+            *retained_bitmap_bytes = retained_bitmap_bytes.saturating_sub(previous.bitmap.capacity());
         }
 
         let incoming_bytes = glyph.bitmap.capacity();
@@ -2564,11 +2407,7 @@ impl GlyphRasterizer {
 
     #[cfg(test)]
     fn make_bitmap_capacity_for(&mut self, incoming_bytes: usize) {
-        Self::make_bitmap_capacity_for_parts(
-            &mut self.cache,
-            &mut self.retained_bitmap_bytes,
-            incoming_bytes,
-        );
+        Self::make_bitmap_capacity_for_parts(&mut self.cache, &mut self.retained_bitmap_bytes, incoming_bytes);
     }
 
     fn make_bitmap_capacity_for_parts(
@@ -2576,8 +2415,7 @@ impl GlyphRasterizer {
         retained_bitmap_bytes: &mut usize,
         incoming_bytes: usize,
     ) {
-        if retained_bitmap_bytes.saturating_add(incoming_bytes) <= Self::BITMAP_CACHE_CAPACITY_BYTES
-        {
+        if retained_bitmap_bytes.saturating_add(incoming_bytes) <= Self::BITMAP_CACHE_CAPACITY_BYTES {
             return;
         }
 
@@ -2585,9 +2423,7 @@ impl GlyphRasterizer {
             *retained_bitmap_bytes = retained_bitmap_bytes.saturating_sub(glyph.bitmap.capacity());
             glyph.bitmap.clear();
             glyph.bitmap.shrink_to_fit();
-            if retained_bitmap_bytes.saturating_add(incoming_bytes)
-                <= Self::BITMAP_CACHE_CAPACITY_BYTES
-            {
+            if retained_bitmap_bytes.saturating_add(incoming_bytes) <= Self::BITMAP_CACHE_CAPACITY_BYTES {
                 break;
             }
         }
@@ -2666,12 +2502,8 @@ impl GlyphRasterizer {
     /// Remaining keys are sent through one run so the scaler, outline cache,
     /// and coverage path are reused. The callback receives one metric for each
     /// input key, including duplicates, in the original order.
-    pub(super) fn with_metrics_for_keys<F>(
-        &mut self,
-        keys: &[GlyphKey],
-        font_size: f32,
-        mut emit: F,
-    ) where
+    pub(super) fn with_metrics_for_keys<F>(&mut self, keys: &[GlyphKey], font_size: f32, mut emit: F)
+    where
         F: FnMut(GlyphMetrics),
     {
         if keys.is_empty() {
@@ -2684,7 +2516,9 @@ impl GlyphRasterizer {
         let mut metric_values = std::mem::take(&mut self.run_buffers.metric_values);
         metric_values.clear();
         for key in keys {
-            let Some(memoized) = self.metrics_memo.get(key) else { break };
+            let Some(memoized) = self.metrics_memo.get(key) else {
+                break;
+            };
             metric_values.push(Some(memoized));
         }
         if metric_values.len() == keys.len() {
@@ -2723,12 +2557,8 @@ impl GlyphRasterizer {
 
     /// Makes the pixel boxes for shaped glyphs available without constructing
     /// a temporary key vector at the call site.
-    pub(super) fn with_metrics_for_shaped_glyphs<F>(
-        &mut self,
-        glyphs: &[ShapedRunGlyph],
-        font_size: f32,
-        emit: F,
-    ) where
+    pub(super) fn with_metrics_for_shaped_glyphs<F>(&mut self, glyphs: &[ShapedRunGlyph], font_size: f32, emit: F)
+    where
         F: FnMut(GlyphMetrics),
     {
         let mut keys = std::mem::take(&mut self.run_buffers.metric_keys);
@@ -2745,13 +2575,8 @@ impl GlyphRasterizer {
     /// cloning every bitmap for consumers such as the atlas uploader that use
     /// each glyph immediately. The owned [`Self::preload_text`] API remains
     /// available for callers that need to retain the results.
-    pub fn preload_text_into<F>(
-        &mut self,
-        text: &str,
-        font_size: f32,
-        language: Option<TextLanguage>,
-        mut emit: F,
-    ) where
+    pub fn preload_text_into<F>(&mut self, text: &str, font_size: f32, language: Option<TextLanguage>, mut emit: F)
+    where
         F: FnMut(GlyphKey, &RasterizedGlyph),
     {
         // A glyph preloaded under a different face than the one shaping picks is
@@ -2816,13 +2641,11 @@ impl GlyphRasterizer {
             self.ensure_fallback_loaded(key.font_id);
         }
 
-        let width = self
-            .aimer_advance_width_for_key(key, font_size)
-            .unwrap_or_else(|| {
-                self.select_font_for_key(key)
-                    .advance_width_for_glyph(key.glyph_id, font_size)
-                    .unwrap_or(0.0)
-            });
+        let width = self.aimer_advance_width_for_key(key, font_size).unwrap_or_else(|| {
+            self.select_font_for_key(key)
+                .advance_width_for_glyph(key.glyph_id, font_size)
+                .unwrap_or(0.0)
+        });
         self.advance_cache.insert(key, width);
         width
     }
@@ -2837,13 +2660,11 @@ impl GlyphRasterizer {
             self.ensure_fallback_loaded(key.font_id);
         }
 
-        let width = self
-            .aimer_advance_width_for_key(key, font_size)
-            .unwrap_or_else(|| {
-                self.select_font_for_key(key)
-                    .advance_width_for_glyph(key.glyph_id, font_size)
-                    .unwrap_or(0.0)
-            });
+        let width = self.aimer_advance_width_for_key(key, font_size).unwrap_or_else(|| {
+            self.select_font_for_key(key)
+                .advance_width_for_glyph(key.glyph_id, font_size)
+                .unwrap_or(0.0)
+        });
         self.advance_cache.insert(key, width);
         width
     }
@@ -2851,12 +2672,7 @@ impl GlyphRasterizer {
     /// Returns line metrics (ascent, descent, line_gap) for the given font
     /// size. Uses the primary font for consistent line spacing.
     pub fn line_metrics(&self, font_size: f32) -> (f32, f32, f32) {
-        self.line_metrics_for_family(
-            font_size,
-            FontFamily::SANS_SERIF,
-            FontWeight::Normal,
-            FontStyle::Normal,
-        )
+        self.line_metrics_for_family(font_size, FontFamily::SANS_SERIF, FontWeight::Normal, FontStyle::Normal)
     }
 
     pub fn line_metrics_for_family(
@@ -2878,15 +2694,13 @@ impl GlyphRasterizer {
         let record = if stale_registered_family {
             current_record.as_ref().unwrap_or(&self.primary)
         } else {
-            self.family_record(family, weight, style)
-                .unwrap_or(&self.primary)
+            self.family_record(family, weight, style).unwrap_or(&self.primary)
         };
         if record.id == self.primary.id
             && font_size.is_finite()
             && font_size > 0.0
             && let Some(data) = record.data()
-            && let Some(metrics) =
-                crate::aimer_font::primary_metrics(data, record.collection_index)
+            && let Some(metrics) = crate::aimer_font::primary_metrics(data, record.collection_index)
         {
             return metrics.scaled_line_metrics(font_size);
         }
@@ -2911,11 +2725,7 @@ impl GlyphRasterizer {
     ///
     /// Returns a list of `(GlyphKey, advance, x_offset, y_offset)` tuples.
     /// If shaping fails or the cluster is empty, returns an empty vec.
-    pub fn shape_cluster(
-        &mut self,
-        cluster: &str,
-        font_size: f32,
-    ) -> Vec<(GlyphKey, f32, f32, f32)> {
+    pub fn shape_cluster(&mut self, cluster: &str, font_size: f32) -> Vec<(GlyphKey, f32, f32, f32)> {
         self.shape_cluster_for_family(
             cluster,
             font_size,
@@ -2935,14 +2745,7 @@ impl GlyphRasterizer {
     ) -> Vec<(GlyphKey, f32, f32, f32)> {
         self.shape_run_for_family(cluster, font_size, family, weight, style)
             .into_iter()
-            .map(|glyph| {
-                (
-                    glyph.glyph_key,
-                    glyph.advance,
-                    glyph.x_offset,
-                    glyph.y_offset,
-                )
-            })
+            .map(|glyph| (glyph.glyph_key, glyph.advance, glyph.x_offset, glyph.y_offset))
             .collect()
     }
 
@@ -2955,9 +2758,7 @@ impl GlyphRasterizer {
         style: FontStyle,
     ) -> Option<FontId> {
         let base_char = cluster.chars().find(|codepoint| !codepoint.is_control())?;
-        if let Some(emoji_face) =
-            self.emoji_presentation_face(cluster, base_char, font_size, weight)
-        {
+        if let Some(emoji_face) = self.emoji_presentation_face(cluster, base_char, font_size, weight) {
             return Some(emoji_face);
         }
         if family == FontFamily::SANS_SERIF {
@@ -3017,8 +2818,7 @@ impl GlyphRasterizer {
         weight: FontWeight,
         style: FontStyle,
     ) -> Vec<ShapedRunGlyph> {
-        let Some(font_id) = self.font_id_for_family_cluster(text, font_size, family, weight, style)
-        else {
+        let Some(font_id) = self.font_id_for_family_cluster(text, font_size, family, weight, style) else {
             return Vec::new();
         };
         self.shape_run_with_font_id(text, font_size, font_id, weight)
@@ -3037,9 +2837,8 @@ impl GlyphRasterizer {
         let Some(base_char) = text.chars().find(|codepoint| !codepoint.is_control()) else {
             return Vec::new();
         };
-        let key = self.glyph_key_for_family_codepoint_with_variations(
-            base_char, font_size, family, weight, style, axes,
-        );
+        let key =
+            self.glyph_key_for_family_codepoint_with_variations(base_char, font_size, family, weight, style, axes);
         self.shape_run_with_font_id_with_variations(text, font_size, key.font_id, weight, axes)
     }
 
@@ -3051,16 +2850,7 @@ impl GlyphRasterizer {
         weight: FontWeight,
     ) -> Vec<ShapedRunGlyph> {
         let mut output = Vec::new();
-        self.shape_run_with_font_id_into(
-            text,
-            font_size,
-            font_id,
-            weight,
-            None,
-            false,
-            None,
-            &mut output,
-        );
+        self.shape_run_with_font_id_into(text, font_size, font_id, weight, None, false, None, &mut output);
         output
     }
 
@@ -3100,9 +2890,7 @@ impl GlyphRasterizer {
         font_id: FontId,
         weight: FontWeight,
     ) -> Vec<ShapedRunGlyph> {
-        self.shape_run_with_font_id_reusing_with_options(
-            text, font_size, font_id, weight, None, false,
-        )
+        self.shape_run_with_font_id_reusing_with_options(text, font_size, font_id, weight, None, false)
     }
 
     /// Shapes a run while passing the optional CJK language and vertical
@@ -3155,10 +2943,7 @@ impl GlyphRasterizer {
     }
 
     /// Copies cached shaped output into the rasterizer's reusable buffer.
-    pub(super) fn reuse_shaped_run_from_slice(
-        &mut self,
-        glyphs: &[ShapedRunGlyph],
-    ) -> Vec<ShapedRunGlyph> {
+    pub(super) fn reuse_shaped_run_from_slice(&mut self, glyphs: &[ShapedRunGlyph]) -> Vec<ShapedRunGlyph> {
         let mut output = std::mem::take(&mut self.run_buffers.shaped_glyphs);
         output.clear();
         output.extend_from_slice(glyphs);
@@ -3218,18 +3003,13 @@ impl GlyphRasterizer {
 
         self.ensure_aimer_font_cached(font_id);
         if let Some(Some(state)) = self.aimer_font_cache.get(&font_id) {
-            if let Ok(Some(shaped)) = state.shape_run_with_options_at_variation(
-                text,
-                language,
-                vertical,
-                glyph_weight,
-                variation_id,
-            ) {
+            if let Ok(Some(shaped)) =
+                state.shape_run_with_options_at_variation(text, language, vertical, glyph_weight, variation_id)
+            {
                 let upem = f32::from(shaped.units_per_em);
                 let scale = if upem > 0.0 { font_size / upem } else { 1.0 };
                 let shaped_glyphs = shaped.glyphs;
-                let has_horizontal_metric_variations =
-                    !vertical && state.has_horizontal_metric_variations();
+                let has_horizontal_metric_variations = !vertical && state.has_horizontal_metric_variations();
                 #[cfg(any(test, feature = "test-counters"))]
                 {
                     self.shape_call_count += 1;
@@ -3257,11 +3037,7 @@ impl GlyphRasterizer {
                             #[cfg(test)]
                             HVAR_DELTA_READS.with(|count| count.set(count.get() + 1));
                             deltas[index] = state
-                                .horizontal_advance_delta_at_variation(
-                                    glyph.glyph_id,
-                                    glyph_weight,
-                                    variation_id,
-                                )
+                                .horizontal_advance_delta_at_variation(glyph.glyph_id, glyph_weight, variation_id)
                                 .unwrap_or(0);
                         }
                         deltas[index]
@@ -3341,10 +3117,7 @@ mod tests {
     /// The portable Aimer profile must not silently re-enter Core Text for a
     /// glyph the owned reader declined. Its last-resort contract is an empty
     /// bitmap with the shaped advance preserved by the caller.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        not(feature = "apple-core-text")
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), not(feature = "apple-core-text")))]
     #[test]
     fn portable_owned_font_does_not_call_the_platform_rasterizer() {
         let record = primary_font_record();
@@ -3365,27 +3138,15 @@ mod tests {
         let expected = compact_glyph_key_hash(key);
         for distinct_key in [
             GlyphKey { font_id: 8, ..key },
-            GlyphKey {
-                glyph_id: 43,
-                ..key
-            },
+            GlyphKey { glyph_id: 43, ..key },
             GlyphKey {
                 size_tenths: 170,
                 ..key
             },
-            GlyphKey {
-                subpixel_x: 2,
-                ..key
-            },
-            GlyphKey {
-                subpixel_y: 3,
-                ..key
-            },
+            GlyphKey { subpixel_x: 2, ..key },
+            GlyphKey { subpixel_y: 3, ..key },
             GlyphKey { weight: 300, ..key },
-            GlyphKey {
-                variation_id: 1,
-                ..key
-            },
+            GlyphKey { variation_id: 1, ..key },
         ] {
             assert_ne!(compact_glyph_key_hash(distinct_key), expected);
         }
@@ -3423,12 +3184,7 @@ mod tests {
                 .collect::<Vec<_>>(),
         );
         assert_eq!(rasterizer.aimer_font_cache.len(), 1);
-        assert!(
-            rasterizer
-                .aimer_font_cache
-                .get(&font_id)
-                .is_some_and(Option::is_some)
-        );
+        assert!(rasterizer.aimer_font_cache.get(&font_id).is_some_and(Option::is_some));
     }
 
     #[test]
@@ -3449,10 +3205,7 @@ mod tests {
                 .cached_glyph(*key)
                 .expect("a run rasterizes every key it is given");
             assert_eq!(actual.bitmap, expected.bitmap, "coverage must not change");
-            assert_eq!(
-                (actual.width, actual.height),
-                (expected.width, expected.height)
-            );
+            assert_eq!((actual.width, actual.height), (expected.width, expected.height));
             assert_eq!(
                 (actual.offset_x, actual.offset_y),
                 (expected.offset_x, expected.offset_y)
@@ -3492,10 +3245,7 @@ mod tests {
         );
     }
 
-    #[cfg(any(
-        not(any(target_os = "ios", target_os = "macos")),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(any(not(any(target_os = "ios", target_os = "macos")), feature = "apple-core-text"))]
     #[test]
     fn codepoints_outside_the_static_probe_groups_rasterize_to_visible_glyphs() {
         let mut rasterizer = GlyphRasterizer::new();
@@ -3506,26 +3256,15 @@ mod tests {
                 "{codepoint:?} resolved to .notdef instead of a real glyph"
             );
             let glyph = rasterizer.rasterize_key(key, 20.0);
-            assert!(
-                !glyph.bitmap.is_empty(),
-                "{codepoint:?} rasterized to an empty bitmap"
-            );
+            assert!(!glyph.bitmap.is_empty(), "{codepoint:?} rasterized to an empty bitmap");
         }
     }
 
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn apple_host_fallback_matrix_rasterizes_nonbundled_script_samples() {
         let mut rasterizer = GlyphRasterizer::new();
-        for (label, codepoint) in [
-            ("Arabic", 'م'),
-            ("Emoji", '😀'),
-            ("Korean", '한'),
-            ("Myanmar", 'မ'),
-        ] {
+        for (label, codepoint) in [("Arabic", 'م'), ("Emoji", '😀'), ("Korean", '한'), ("Myanmar", 'မ')] {
             let key = rasterizer.glyph_key_for_codepoint(codepoint, 20.0);
             assert_ne!(
                 key.glyph_id, 0,
@@ -3555,10 +3294,7 @@ mod tests {
         let actual = rasterizer.rasterize_key(key, 16.0).clone();
 
         assert_eq!(actual.bitmap, expected.bitmap);
-        assert_eq!(
-            (actual.width, actual.height),
-            (expected.width, expected.height)
-        );
+        assert_eq!((actual.width, actual.height), (expected.width, expected.height));
         assert_eq!(
             (actual.offset_x, actual.offset_y),
             (expected.offset_x, expected.offset_y)
@@ -3571,14 +3307,10 @@ mod tests {
     fn owned_font_shapes_latin_runs_with_checked_open_type_tables() {
         let mut rasterizer = GlyphRasterizer::primary_only();
         let font_id = rasterizer.primary_font_id();
-        let shaped =
-            rasterizer.shape_run_with_font_id("office", 1000.0, font_id, FontWeight::Normal);
+        let shaped = rasterizer.shape_run_with_font_id("office", 1000.0, font_id, FontWeight::Normal);
 
         assert_eq!(
-            shaped
-                .iter()
-                .map(|glyph| glyph.glyph_key.glyph_id)
-                .collect::<Vec<_>>(),
+            shaped.iter().map(|glyph| glyph.glyph_key.glyph_id).collect::<Vec<_>>(),
             vec![271, 386, 203, 213]
         );
         assert_eq!(
@@ -3592,10 +3324,7 @@ mod tests {
 
         let shaped = rasterizer.shape_run_with_font_id("AV", 1000.0, font_id, FontWeight::Normal);
         assert_eq!(
-            shaped
-                .iter()
-                .map(|glyph| glyph.glyph_key.glyph_id)
-                .collect::<Vec<_>>(),
+            shaped.iter().map(|glyph| glyph.glyph_key.glyph_id).collect::<Vec<_>>(),
             vec![1, 156]
         );
         assert_eq!(
@@ -3608,17 +3337,12 @@ mod tests {
     fn owned_font_routes_arabic_joining_forms_through_the_checked_shaper() {
         let mut rasterizer = GlyphRasterizer::primary_only();
         let font_id = rasterizer
-            .register_font_bytes(
-                crate::aimer_font::tests::arabic_joining_font_for_test(),
-            )
+            .register_font_bytes(crate::aimer_font::tests::arabic_joining_font_for_test())
             .expect("the Arabic shaping fixture must register");
         let shaped = rasterizer.shape_run_with_font_id("ببب", 1000.0, font_id, FontWeight::Normal);
 
         assert_eq!(
-            shaped
-                .iter()
-                .map(|glyph| glyph.glyph_key.glyph_id)
-                .collect::<Vec<_>>(),
+            shaped.iter().map(|glyph| glyph.glyph_key.glyph_id).collect::<Vec<_>>(),
             vec![3, 5, 4]
         );
         assert_eq!(
@@ -3632,10 +3356,7 @@ mod tests {
 
         let shaped = rasterizer.shape_run_with_font_id("بَب", 1000.0, font_id, FontWeight::Normal);
         assert_eq!(
-            shaped
-                .iter()
-                .map(|glyph| glyph.glyph_key.glyph_id)
-                .collect::<Vec<_>>(),
+            shaped.iter().map(|glyph| glyph.glyph_key.glyph_id).collect::<Vec<_>>(),
             vec![3, 8, 4]
         );
         assert_eq!(
@@ -3656,10 +3377,7 @@ mod tests {
 
         let shaped = rasterizer.shape_run_with_font_id("بََب", 1000.0, font_id, FontWeight::Normal);
         assert_eq!(
-            shaped
-                .iter()
-                .map(|glyph| glyph.glyph_key.glyph_id)
-                .collect::<Vec<_>>(),
+            shaped.iter().map(|glyph| glyph.glyph_key.glyph_id).collect::<Vec<_>>(),
             vec![3, 8, 8, 4]
         );
         assert_eq!((shaped[1].x_offset, shaped[1].y_offset), (200.0, 700.0));
@@ -3667,10 +3385,7 @@ mod tests {
 
         let shaped = rasterizer.shape_run_with_font_id("با", 1000.0, font_id, FontWeight::Normal);
         assert_eq!(
-            shaped
-                .iter()
-                .map(|glyph| glyph.glyph_key.glyph_id)
-                .collect::<Vec<_>>(),
+            shaped.iter().map(|glyph| glyph.glyph_key.glyph_id).collect::<Vec<_>>(),
             vec![3, 2]
         );
         assert_eq!((shaped[1].x_offset, shaped[1].y_offset), (100.0, 60.0));
@@ -3681,16 +3396,10 @@ mod tests {
 
         let shaped = rasterizer.shape_run_with_font_id("اب", 1000.0, font_id, FontWeight::Normal);
         assert_eq!(
-            shaped
-                .iter()
-                .map(|glyph| glyph.glyph_key.glyph_id)
-                .collect::<Vec<_>>(),
+            shaped.iter().map(|glyph| glyph.glyph_key.glyph_id).collect::<Vec<_>>(),
             vec![7, 6]
         );
-        assert_eq!(
-            shaped.iter().map(|glyph| glyph.cluster).collect::<Vec<_>>(),
-            vec![0, 2]
-        );
+        assert_eq!(shaped.iter().map(|glyph| glyph.cluster).collect::<Vec<_>>(), vec![0, 2]);
         assert_eq!(
             shaped.iter().map(|glyph| glyph.advance).collect::<Vec<_>>(),
             vec![600.0, 600.0]
@@ -3703,16 +3412,11 @@ mod tests {
         const LATIN: &[char] = &['A', 'a', 'e', 'g', 'M', 'S', '0', '@', '&', 'R'];
         const CJK: &[char] = &['あ', '你', '漢', '語', '日', '本', '々', '猫'];
 
-        let latin = FontRecord::from_static_bytes(
-            0x2000_0001,
-            include_bytes!("../fonts/JetBrainsMono-Regular.ttf"),
-        )
-        .expect("the checked-in Latin quality face must load");
-        let cjk = FontRecord::from_static_bytes(
-            0x2000_0002,
-            include_bytes!("../fonts/NotoSansJP-VariableFont_wght.ttf"),
-        )
-        .expect("the checked-in CJK quality face must load");
+        let latin = FontRecord::from_static_bytes(0x2000_0001, include_bytes!("../fonts/JetBrainsMono-Regular.ttf"))
+            .expect("the checked-in Latin quality face must load");
+        let cjk =
+            FontRecord::from_static_bytes(0x2000_0002, include_bytes!("../fonts/NotoSansJP-VariableFont_wght.ttf"))
+                .expect("the checked-in CJK quality face must load");
 
         for (label, record, codepoints) in [("Latin", latin, LATIN), ("CJK", cjk, CJK)] {
             let glyph_ids = codepoints
@@ -3730,10 +3434,7 @@ mod tests {
                 let aimer = crate::aimer_font::rasterize_font_glyphs(
                     data.as_ref(),
                     record.collection_index,
-                    &glyph_ids
-                        .iter()
-                        .map(|glyph_id| (*glyph_id, 0, 0))
-                        .collect::<Vec<_>>(),
+                    &glyph_ids.iter().map(|glyph_id| (*glyph_id, 0, 0)).collect::<Vec<_>>(),
                     *font_size,
                 );
                 let reference = glyph_ids
@@ -3762,10 +3463,7 @@ mod tests {
                 stats.samples, stats.max_edge_error, stats.missing_samples,
             );
 
-            assert_eq!(
-                stats.missing_samples, 0,
-                "{label} quality samples must draw"
-            );
+            assert_eq!(stats.missing_samples, 0, "{label} quality samples must draw");
             assert!(
                 stats.max_edge_error <= 1,
                 "{label} unhinted bounds must stay within one pixel: {}",
@@ -3823,10 +3521,8 @@ mod tests {
         let reference_y = reference.offset_y.round() as i32;
         let aimer_right = aimer_x + i32::try_from(aimer.width).expect("width fits in i32");
         let aimer_top = aimer_y + i32::try_from(aimer.height).expect("height fits in i32");
-        let reference_right =
-            reference_x + i32::try_from(reference.width).expect("width fits in i32");
-        let reference_top =
-            reference_y + i32::try_from(reference.height).expect("height fits in i32");
+        let reference_right = reference_x + i32::try_from(reference.width).expect("width fits in i32");
+        let reference_top = reference_y + i32::try_from(reference.height).expect("height fits in i32");
         stats.max_edge_error = stats.max_edge_error.max(
             (aimer_x - reference_x)
                 .abs()
@@ -3842,8 +3538,7 @@ mod tests {
         for y in bottom..top {
             for x in left..right {
                 let aimer_coverage = raster_quality_pixel(aimer, aimer_x, aimer_y, x, y);
-                let reference_coverage =
-                    raster_quality_pixel(reference, reference_x, reference_y, x, y);
+                let reference_coverage = raster_quality_pixel(reference, reference_x, reference_y, x, y);
                 stats.absolute_error += u64::from(aimer_coverage.abs_diff(reference_coverage));
             }
         }
@@ -3851,13 +3546,7 @@ mod tests {
             * u64::try_from(top - bottom).expect("height is non-negative");
     }
 
-    fn raster_quality_pixel(
-        glyph: &RasterizedGlyph,
-        origin_x: i32,
-        origin_y: i32,
-        x: i32,
-        y: i32,
-    ) -> u8 {
+    fn raster_quality_pixel(glyph: &RasterizedGlyph, origin_x: i32, origin_y: i32, x: i32, y: i32) -> u8 {
         let local_x = x - origin_x;
         let local_y = origin_y + i32::try_from(glyph.height).expect("height fits in i32") - 1 - y;
         if local_x < 0
@@ -3880,19 +3569,13 @@ mod tests {
     /// given character depends on the device's language, so the rule this face
     /// exists to test is asserted by adopting it directly rather than by
     /// hoping the cascade proposes it.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     fn japanese_only_han_face(next_id: FontId) -> FontRecord {
         use crate::apple_fonts::font_paths_for_codepoint;
         use crate::font_resolver::REGULAR_WEIGHT;
 
-        let draws = |record: &FontRecord, codepoint: char| {
-            record
-                .glyph_index(codepoint)
-                .is_some_and(|glyph_id| glyph_id != 0)
-        };
+        let draws =
+            |record: &FontRecord, codepoint: char| record.glyph_index(codepoint).is_some_and(|glyph_id| glyph_id != 0);
 
         font_paths_for_codepoint('好', REGULAR_WEIGHT)
             .into_iter()
@@ -3914,10 +3597,7 @@ mod tests {
     // simplified-only characters beside them. Loaded first for the kana of
     // `あの時は`, that face would claim the Han it happens to cover and leave
     // `你吗` to another one — one line drawn in two typefaces.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn han_keeps_one_face_when_a_japanese_face_was_loaded_first() {
         let mut rasterizer = GlyphRasterizer::new();
@@ -3946,10 +3626,7 @@ mod tests {
     // seen from the other side: `時` drawn in a Chinese face reads bolder than
     // the `あの` and `は` around it. Told which text it is resolving, the
     // rasterizer keeps the word in one face.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn a_kanji_among_kana_keeps_the_face_its_kana_use() {
         let mut rasterizer = GlyphRasterizer::new();
@@ -3972,10 +3649,7 @@ mod tests {
 
     // And a Chinese word must still elect the face covering all of it, even
     // though a Japanese face sits at the head of the chain drawing part of it.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn a_chinese_run_rejects_a_face_covering_only_half_of_it() {
         let mut rasterizer = GlyphRasterizer::new();
@@ -4004,10 +3678,7 @@ mod tests {
     // Preferring a script-wide face may not cost coverage: every character of
     // a mixed line must still resolve to a real glyph, whichever face was
     // loaded first.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn a_mixed_japanese_and_chinese_line_draws_every_character() {
         let mut rasterizer = GlyphRasterizer::new();
@@ -4024,10 +3695,7 @@ mod tests {
     }
 
     /// A face whose glyphs only the platform can draw — Apple's `hvgl` file.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     fn platform_only_chinese_face(next_id: FontId) -> FontRecord {
         use crate::apple_fonts::font_paths_for_codepoint;
         use crate::font_resolver::REGULAR_WEIGHT;
@@ -4054,10 +3722,7 @@ mod tests {
     ///
     /// The face must not cover simplified-only Han, so the Han of a mixed run
     /// falls through to the platform-only face beside it.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     fn decodable_kana_face(next_id: FontId) -> (FontRecord, u16) {
         use crate::apple_fonts::font_paths_for_codepoint;
         use crate::font_resolver::REGULAR_WEIGHT;
@@ -4075,8 +3740,7 @@ mod tests {
             })
             .find_map(|record| {
                 let maps_kana = matches!(record.glyph_index('に'), Some(glyph_id) if glyph_id != 0);
-                let maps_simplified =
-                    matches!(record.glyph_index('吗'), Some(glyph_id) if glyph_id != 0);
+                let maps_simplified = matches!(record.glyph_index('吗'), Some(glyph_id) if glyph_id != 0);
                 if !maps_kana || maps_simplified || record_outlines_unreadable(&record) {
                     return None;
                 }
@@ -4091,10 +3755,7 @@ mod tests {
     // default of 400 it stands beside kana whose face is designed at W3
     // (300). The key must carry the kana face's weight so the platform draws
     // the same stroke the reader sees around it.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn a_platform_drawn_ideograph_matches_the_weight_of_the_kana_beside_it() {
         // The chain is built by hand: `GlyphRasterizer::new()` shares a
@@ -4127,10 +3788,7 @@ mod tests {
     // line typed alone would render bolder, then snap thinner the moment a
     // kana lands beside it. The baseline therefore comes from the face kana
     // *would* resolve to, so the ideographs hold one stroke throughout.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn a_han_only_run_is_drawn_at_the_weight_kana_would_pair_with() {
         // The chain is built by hand: `GlyphRasterizer::new()` shares a
@@ -4167,10 +3825,7 @@ mod tests {
     // bold instance, carried as the style's distance from normal on top of
     // the companion baseline — W3 kana beside bold text ask for 600, Apple's
     // own W6/Semibold pairing.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn a_bold_run_addresses_the_platform_face_at_a_bold_instance() {
         // The chain is built by hand: `GlyphRasterizer::new()` shares a
@@ -4202,10 +3857,7 @@ mod tests {
     // told what weight the run asked for — the faces Cupid decodes itself
     // were chosen on coverage alone. Bold Han must reach a bolder stroke
     // whether the simplified-only character stands beside it or not.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn a_bold_han_run_is_drawn_bolder_whatever_stands_beside_it() {
         // A face Cupid decodes carries its stroke in its own design and is
@@ -4246,10 +3898,7 @@ mod tests {
     // by the `OS/2` weight it does not publish, such a face was read as regular
     // and refused for a bold run, which handed the run back to whatever lighter
     // face already covered it.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn a_face_only_the_platform_draws_answers_any_requested_weight() {
         let mut rasterizer = GlyphRasterizer::new();
@@ -4257,13 +3906,7 @@ mod tests {
         let font_id = platform.id;
         rasterizer.adopt_fallback(platform);
 
-        for weight in [
-            300,
-            NORMAL_GLYPH_WEIGHT,
-            600,
-            FontWeight::Bold.numeric(),
-            900,
-        ] {
+        for weight in [300, NORMAL_GLYPH_WEIGHT, 600, FontWeight::Bold.numeric(), 900] {
             assert!(
                 rasterizer.face_matches_weight(font_id, weight),
                 "a variable platform face was refused the weight {weight}"
@@ -4279,10 +3922,7 @@ mod tests {
     // answer was refused for publishing no matching design weight, so the run
     // kept that light cut. One word must not change stroke because a character
     // was typed beside it.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn a_bold_han_run_keeps_one_stroke_however_much_of_it_a_light_face_covers() {
         // The chain is built by hand and system lookups stay off, so the
@@ -4309,10 +3949,7 @@ mod tests {
         };
 
         let (light, on_japanese) = drawn_weight("好", FontWeight::Normal);
-        assert!(
-            on_japanese,
-            "regular text must keep the decodable face covering it"
-        );
+        assert!(on_japanese, "regular text must keep the decodable face covering it");
         let (short_run, _) = drawn_weight("好", FontWeight::Bold);
         let (long_run, _) = drawn_weight("好吗", FontWeight::Bold);
         assert_eq!(
@@ -4331,10 +3968,7 @@ mod tests {
     // synthetic stroke on top of it is what left `吗` heavier than the `你好`
     // beside it, which no reader sees at the regular weight because the
     // synthetic stroke only runs for bold.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn a_platform_glyph_drawn_bold_asks_for_no_synthetic_stroke() {
         let mut rasterizer = GlyphRasterizer::new();
@@ -4365,10 +3999,7 @@ mod tests {
     // Chinese one the moment `吗`, written only in Chinese, was typed. Saying
     // which language the text is in must settle the face before the word is
     // finished, and settle it the same way whatever the reader types next.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn a_chinese_field_keeps_one_face_while_the_word_is_being_typed() {
         // The chain is built by hand, with a Japanese face ahead of the
@@ -4416,10 +4047,7 @@ mod tests {
     // A Japanese field must not be dragged onto a Chinese face by the same
     // rule: kanji-only words are ordinary Japanese, and they stay on the face
     // the kana around them use.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn a_japanese_field_keeps_the_face_its_kana_use() {
         let face_of = |run: &str, language| {
@@ -4454,10 +4082,7 @@ mod tests {
     // agreeing, because the faces behind them reach the requested stroke by
     // different routes. Whatever route each takes, the run must be emboldened
     // by hand as a whole or not at all.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn a_bold_han_run_is_emboldened_by_hand_as_a_whole() {
         let run = "你好吗";
@@ -4539,8 +4164,7 @@ mod tests {
         // Another weight has other deltas: it must not be answered from the bold ones.
         let regular = rasterizer.shape_run_with_font_id_reusing(text, 16.0, id, FontWeight::Normal);
         assert_ne!(advances(&bold), advances(&regular));
-        let regular_again =
-            rasterizer.shape_run_with_font_id_reusing(text, 16.0, id, FontWeight::Normal);
+        let regular_again = rasterizer.shape_run_with_font_id_reusing(text, 16.0, id, FontWeight::Normal);
         assert_eq!(advances(&regular), advances(&regular_again));
         let bold_after = rasterizer.shape_run_with_font_id_reusing(text, 16.0, id, FontWeight::Bold);
         assert_eq!(advances(&bold), advances(&bold_after));
@@ -4568,13 +4192,8 @@ mod tests {
         );
 
         for weight in [FontWeight::Normal, FontWeight::Bold, FontWeight::Bolder] {
-            let key = rasterizer.glyph_key_for_family_codepoint(
-                'A',
-                20.0,
-                FontFamily::SANS_SERIF,
-                weight,
-                FontStyle::Normal,
-            );
+            let key =
+                rasterizer.glyph_key_for_family_codepoint('A', 20.0, FontFamily::SANS_SERIF, weight, FontStyle::Normal);
             assert_eq!(key.font_id, primary_id);
             assert_eq!(key.weight, weight.numeric());
             assert!(!rasterizer.glyph_needs_synthetic_bold(key, weight.numeric()));
@@ -4630,10 +4249,7 @@ mod tests {
     #[test]
     fn a_regular_fallback_cut_gets_a_small_normalization_stroke() {
         assert!(synthetic_weight_needed(NORMAL_GLYPH_WEIGHT, 300));
-        assert!(!synthetic_weight_needed(
-            NORMAL_GLYPH_WEIGHT,
-            NORMAL_GLYPH_WEIGHT
-        ));
+        assert!(!synthetic_weight_needed(NORMAL_GLYPH_WEIGHT, NORMAL_GLYPH_WEIGHT));
         assert!(!synthetic_weight_needed(300, 400));
 
         let normal_offset = synthetic_weight_offset_for(20.0, NORMAL_GLYPH_WEIGHT, 300)
@@ -4654,23 +4270,13 @@ mod tests {
         for codepoint in ['မ', '한'] {
             assert!(
                 rasterizer
-                    .synthetic_weight_offset_for_codepoint(
-                        key,
-                        NORMAL_GLYPH_WEIGHT,
-                        44.0,
-                        codepoint,
-                    )
+                    .synthetic_weight_offset_for_codepoint(key, NORMAL_GLYPH_WEIGHT, 44.0, codepoint,)
                     .is_none(),
                 "{codepoint:?} should not receive an extra regular-weight stroke"
             );
 
             let bold_plan = rasterizer
-                .synthetic_weight_plan_for_codepoint(
-                    key,
-                    FontWeight::Bold.numeric(),
-                    44.0,
-                    codepoint,
-                )
+                .synthetic_weight_plan_for_codepoint(key, FontWeight::Bold.numeric(), 44.0, codepoint)
                 .expect("bold fallback text should still receive synthetic emphasis");
             assert_eq!(bold_plan.extra_offsets().len(), 1);
         }
@@ -4684,10 +4290,7 @@ mod tests {
         );
     }
 
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn installed_myanmar_and_hangul_fallbacks_use_only_needed_weight_adjustments() {
         let mut rasterizer = GlyphRasterizer::new();
@@ -4702,20 +4305,12 @@ mod tests {
                 FontWeight::Normal,
                 FontStyle::Normal,
             );
-            assert_ne!(
-                key.font_id, primary_id,
-                "{codepoint:?} must resolve to a fallback face"
-            );
+            assert_ne!(key.font_id, primary_id, "{codepoint:?} must resolve to a fallback face");
             assert!(
                 !rasterizer.face_needs_platform_raster(key.font_id),
                 "{codepoint:?} must use a readable fallback in the owned path"
             );
-            let plan = rasterizer.synthetic_weight_plan_for_codepoint(
-                key,
-                NORMAL_GLYPH_WEIGHT,
-                44.0,
-                codepoint,
-            );
+            let plan = rasterizer.synthetic_weight_plan_for_codepoint(key, NORMAL_GLYPH_WEIGHT, 44.0, codepoint);
             assert!(
                 plan.is_none_or(|plan| plan.extra_offsets().len() == 1),
                 "{codepoint:?} must not receive a special double-stroke regular correction"
@@ -4745,9 +4340,7 @@ mod tests {
     fn an_owned_variable_face_key_tracks_the_requested_weight() {
         let mut rasterizer = GlyphRasterizer::primary_only();
         let font_id = rasterizer
-            .register_font_bytes(
-                include_bytes!("../fonts/NotoSansJP-VariableFont_wght.ttf").to_vec(),
-            )
+            .register_font_bytes(include_bytes!("../fonts/NotoSansJP-VariableFont_wght.ttf").to_vec())
             .expect("the bundled variable CJK face should register");
 
         let regular = rasterizer.glyph_key_for_family_codepoint(
@@ -4900,11 +4493,7 @@ mod tests {
         let first_bytes = first
             .fallbacks
             .as_ref()
-            .and_then(|fallbacks| {
-                fallbacks
-                    .iter()
-                    .find(|record| record.id == BUNDLED_CJK_FONT_ID)
-            })
+            .and_then(|fallbacks| fallbacks.iter().find(|record| record.id == BUNDLED_CJK_FONT_ID))
             .and_then(|record| record.bytes.as_ref())
             .expect("the bundled Japanese face must be installed")
             .clone();
@@ -4916,11 +4505,7 @@ mod tests {
         let second_bytes = second
             .fallbacks
             .as_ref()
-            .and_then(|fallbacks| {
-                fallbacks
-                    .iter()
-                    .find(|record| record.id == BUNDLED_CJK_FONT_ID)
-            })
+            .and_then(|fallbacks| fallbacks.iter().find(|record| record.id == BUNDLED_CJK_FONT_ID))
             .and_then(|record| record.bytes.as_ref())
             .expect("the bundled Japanese face must be installed")
             .clone();
@@ -4969,20 +4554,13 @@ mod tests {
         for (actual, expected) in actual_layout.iter().zip(&expected_layout) {
             assert!(actual.glyph_key == expected.glyph_key);
             assert_eq!((actual.x, actual.y), (expected.x, expected.y));
-            assert_eq!(
-                (actual.width, actual.height),
-                (expected.width, expected.height)
-            );
+            assert_eq!((actual.width, actual.height), (expected.width, expected.height));
             assert_eq!(actual.font_size, expected.font_size);
         }
     }
 
     /// The one glyph a worker prepares when handed a run holding only `key`.
-    fn prepared_glyph(
-        worker: &mut GlyphPreparationContext,
-        key: GlyphKey,
-        font_size: f32,
-    ) -> RasterizedGlyph {
+    fn prepared_glyph(worker: &mut GlyphPreparationContext, key: GlyphKey, font_size: f32) -> RasterizedGlyph {
         let run = GlyphRun {
             font_size,
             keys: vec![key],
@@ -5002,9 +4580,7 @@ mod tests {
 
         for codepoint in ['A', '界', '😀'] {
             let expected = renderer.glyph_key_for_codepoint(codepoint, 20.0);
-            let actual = worker
-                .rasterizer_mut()
-                .glyph_key_for_codepoint(codepoint, 20.0);
+            let actual = worker.rasterizer_mut().glyph_key_for_codepoint(codepoint, 20.0);
             assert!(actual == expected);
         }
     }
@@ -5018,10 +4594,7 @@ mod tests {
         let actual = prepared_glyph(&mut worker, key, 20.0);
 
         assert!(!actual.is_color);
-        assert_eq!(
-            (actual.width, actual.height),
-            (expected.width, expected.height)
-        );
+        assert_eq!((actual.width, actual.height), (expected.width, expected.height));
         assert_eq!(actual.bitmap, expected.bitmap);
     }
 
@@ -5034,10 +4607,7 @@ mod tests {
         let actual = prepared_glyph(&mut worker, key, 32.0);
 
         assert_eq!(actual.is_color, expected.is_color);
-        assert_eq!(
-            (actual.width, actual.height),
-            (expected.width, expected.height)
-        );
+        assert_eq!((actual.width, actual.height), (expected.width, expected.height));
         assert_eq!(actual.bitmap.len(), expected.bitmap.len());
         if expected.is_color {
             assert_eq!(actual.bitmap, expected.bitmap);
@@ -5077,10 +4647,7 @@ mod tests {
 
         let first = rasterizer.glyph_key_for_codepoint('A', 16.0);
         let second = rasterizer.glyph_key_for_codepoint('A', 24.0);
-        assert_eq!(
-            (first.font_id, first.glyph_id),
-            (second.font_id, second.glyph_id)
-        );
+        assert_eq!((first.font_id, first.glyph_id), (second.font_id, second.glyph_id));
         assert_eq!(rasterizer.glyph_index_cache_len(), 1);
 
         let first_miss = rasterizer.glyph_key_for_codepoint('\u{10ffff}', 16.0);
@@ -5091,11 +4658,7 @@ mod tests {
         );
         assert_eq!(rasterizer.glyph_index_cache_len(), 2);
 
-        assert!(
-            rasterizer
-                .register_font_bytes(PRIMARY_FONT.to_vec())
-                .is_some()
-        );
+        assert!(rasterizer.register_font_bytes(PRIMARY_FONT.to_vec()).is_some());
         assert_eq!(rasterizer.glyph_index_cache_len(), 0);
     }
 
@@ -5149,9 +4712,7 @@ mod tests {
             .collect::<Vec<_>>();
 
         assert_eq!(actual.len(), expected.len());
-        for ((actual_key, actual_glyph), (expected_key, expected_glyph)) in
-            actual.iter().zip(expected.iter())
-        {
+        for ((actual_key, actual_glyph), (expected_key, expected_glyph)) in actual.iter().zip(expected.iter()) {
             assert_eq!(actual_key, expected_key);
             assert_eq!(actual_glyph.bitmap, expected_glyph.bitmap);
             assert_eq!(actual_glyph.width, expected_glyph.width);
@@ -5190,10 +4751,7 @@ mod tests {
         }
     }
 
-    #[cfg(all(any(
-        not(any(target_os = "ios", target_os = "macos")),
-        feature = "apple-core-text"
-    )))]
+    #[cfg(all(any(not(any(target_os = "ios", target_os = "macos")), feature = "apple-core-text")))]
     #[test]
     fn streamed_preload_keeps_mixed_faces_in_separate_runs() {
         let mut rasterizer = GlyphRasterizer::new();
@@ -5234,8 +4792,7 @@ mod tests {
         let mut second = GlyphRasterizer::new();
         let normal = first.font_id_for_family(family, FontWeight::Normal, FontStyle::Normal);
         let bold = first.font_id_for_family(family, FontWeight::Bold, FontStyle::Normal);
-        let nearest_bold =
-            first.font_id_for_family(family, FontWeight::Value(600), FontStyle::Normal);
+        let nearest_bold = first.font_id_for_family(family, FontWeight::Value(600), FontStyle::Normal);
         let italic = first.font_id_for_family(family, FontWeight::Bold, FontStyle::Italic);
 
         assert_ne!(normal, bold);
@@ -5246,13 +4803,7 @@ mod tests {
             bold
         );
 
-        let key = first.glyph_key_for_family_codepoint(
-            'A',
-            16.0,
-            family,
-            FontWeight::Normal,
-            FontStyle::Normal,
-        );
+        let key = first.glyph_key_for_family_codepoint('A', 16.0, family, FontWeight::Normal, FontStyle::Normal);
         assert_eq!(key.font_id, normal);
     }
 
@@ -5270,13 +4821,7 @@ mod tests {
             .expect("the registered face should be resolvable")
             .face_id;
 
-        let key = rasterizer.glyph_key_for_family_codepoint(
-            'A',
-            16.0,
-            family,
-            FontWeight::Normal,
-            FontStyle::Normal,
-        );
+        let key = rasterizer.glyph_key_for_family_codepoint('A', 16.0, family, FontWeight::Normal, FontStyle::Normal);
 
         assert_eq!(
             key.font_id, registered_id,
@@ -5295,40 +4840,18 @@ mod tests {
         .expect("the original face should register");
         let replacement = include_bytes!("../fonts/GoogleSans-Regular.ttf");
         let mut rasterizer = GlyphRasterizer::primary_only();
-        let key = rasterizer.glyph_key_for_family_codepoint(
-            'A',
-            16.0,
-            family,
-            FontWeight::Normal,
-            FontStyle::Normal,
-        );
+        let key = rasterizer.glyph_key_for_family_codepoint('A', 16.0, family, FontWeight::Normal, FontStyle::Normal);
         let font_id = key.font_id;
         let original_bitmap = rasterizer.rasterize_key(key, 16.0).bitmap.clone();
         let _ = rasterizer.glyph_index_for_font(font_id, 'A');
         let _ = rasterizer.font_covers_script(font_id, ScriptRequirement::probes('你'));
         let _ = rasterizer.face_needs_platform_raster(font_id);
         let _ = rasterizer.face_design_weight(font_id);
-        let _ = rasterizer.shape_cluster_for_family(
-            "A",
-            16.0,
-            family,
-            FontWeight::Normal,
-            FontStyle::Normal,
-        );
+        let _ = rasterizer.shape_cluster_for_family("A", 16.0, family, FontWeight::Normal, FontStyle::Normal);
 
-        assert!(
-            rasterizer
-                .cache
-                .keys()
-                .any(|cached| cached.font_id == font_id)
-        );
+        assert!(rasterizer.cache.keys().any(|cached| cached.font_id == font_id));
         assert!(glyph_metrics::cached(key).is_some());
-        assert!(
-            rasterizer
-                .advance_cache
-                .keys()
-                .any(|cached| cached.font_id == font_id)
-        );
+        assert!(rasterizer.advance_cache.keys().any(|cached| cached.font_id == font_id));
         assert!(
             rasterizer
                 .coverage_index_cache
@@ -5349,32 +4872,17 @@ mod tests {
         .expect("the replacement face should register");
 
         rasterizer.refresh_registered_family_faces();
-        assert!(
-            rasterizer
-                .cache
-                .keys()
-                .all(|cached| cached.font_id != font_id)
-        );
+        assert!(rasterizer.cache.keys().all(|cached| cached.font_id != font_id));
         assert!(glyph_metrics::cached(key).is_none());
-        assert!(
-            rasterizer
-                .advance_cache
-                .keys()
-                .all(|cached| cached.font_id != font_id)
-        );
+        assert!(rasterizer.advance_cache.keys().all(|cached| cached.font_id != font_id));
         assert!(rasterizer.coverage_index_cache.get(&font_id).is_none());
         assert!(!rasterizer.platform_only_cache.contains_key(&font_id));
         assert!(!rasterizer.design_weight_cache.contains_key(&font_id));
         assert!(!rasterizer.font_bytes_cache.contains_key(&font_id));
         assert!(!rasterizer.aimer_font_cache.contains_key(&font_id));
 
-        let replacement_key = rasterizer.glyph_key_for_family_codepoint(
-            'A',
-            16.0,
-            family,
-            FontWeight::Normal,
-            FontStyle::Normal,
-        );
+        let replacement_key =
+            rasterizer.glyph_key_for_family_codepoint('A', 16.0, family, FontWeight::Normal, FontStyle::Normal);
         assert_eq!(replacement_key.font_id, font_id);
 
         rasterizer.rasterize_key(replacement_key, 16.0);
@@ -5388,11 +4896,7 @@ mod tests {
             original_bitmap,
             "replacement bytes must be used after invalidation"
         );
-        assert!(FontRegistry::remove(
-            family,
-            FontWeight::Normal,
-            FontStyle::Normal
-        ));
+        assert!(FontRegistry::remove(family, FontWeight::Normal, FontStyle::Normal));
     }
 
     #[test]
@@ -5405,57 +4909,24 @@ mod tests {
         })
         .expect("the face should register");
         let mut rasterizer = GlyphRasterizer::primary_only();
-        let key = rasterizer.glyph_key_for_family_codepoint(
-            'A',
-            16.0,
-            family,
-            FontWeight::Normal,
-            FontStyle::Normal,
-        );
+        let key = rasterizer.glyph_key_for_family_codepoint('A', 16.0, family, FontWeight::Normal, FontStyle::Normal);
         let font_id = key.font_id;
         rasterizer.rasterize_key(key, 16.0);
-        assert!(
-            rasterizer
-                .cache
-                .keys()
-                .any(|cached| cached.font_id == font_id)
-        );
+        assert!(rasterizer.cache.keys().any(|cached| cached.font_id == font_id));
 
-        assert!(FontRegistry::remove(
-            family,
-            FontWeight::Normal,
-            FontStyle::Normal
-        ));
+        assert!(FontRegistry::remove(family, FontWeight::Normal, FontStyle::Normal));
 
-        let replacement_key = rasterizer.glyph_key_for_family_codepoint(
-            'A',
-            16.0,
-            family,
-            FontWeight::Normal,
-            FontStyle::Normal,
-        );
+        let replacement_key =
+            rasterizer.glyph_key_for_family_codepoint('A', 16.0, family, FontWeight::Normal, FontStyle::Normal);
         assert_eq!(replacement_key.font_id, rasterizer.primary_font_id());
-        assert!(
-            rasterizer
-                .cache
-                .keys()
-                .all(|cached| cached.font_id != font_id)
-        );
+        assert!(rasterizer.cache.keys().all(|cached| cached.font_id != font_id));
     }
 
     #[test]
     fn generic_families_are_distinct_and_renderable() {
         let mut rasterizer = GlyphRasterizer::new();
-        let sans = rasterizer.font_id_for_family(
-            FontFamily::SANS_SERIF,
-            FontWeight::Normal,
-            FontStyle::Normal,
-        );
-        let monospace = rasterizer.font_id_for_family(
-            FontFamily::MONOSPACE,
-            FontWeight::Normal,
-            FontStyle::Normal,
-        );
+        let sans = rasterizer.font_id_for_family(FontFamily::SANS_SERIF, FontWeight::Normal, FontStyle::Normal);
+        let monospace = rasterizer.font_id_for_family(FontFamily::MONOSPACE, FontWeight::Normal, FontStyle::Normal);
 
         assert_eq!(sans, rasterizer.primary_font_id());
         assert_ne!(monospace, sans);
@@ -5517,13 +4988,7 @@ mod tests {
             None,
         );
         let shaped_width: f32 = rasterizer
-            .shape_cluster_for_family(
-                "Mi",
-                20.0,
-                FontFamily::MONOSPACE,
-                FontWeight::Normal,
-                FontStyle::Normal,
-            )
+            .shape_cluster_for_family("Mi", 20.0, FontFamily::MONOSPACE, FontWeight::Normal, FontStyle::Normal)
             .iter()
             .map(|(_, advance, _, _)| advance)
             .sum();
@@ -5534,9 +4999,7 @@ mod tests {
     fn selected_family_missing_glyph_uses_existing_unicode_fallback_chain() {
         let mut rasterizer = GlyphRasterizer::primary_only();
         let fallback_id = rasterizer
-            .register_font_bytes(
-                include_bytes!("../fonts/NotoSansJP-VariableFont_wght.ttf").to_vec(),
-            )
+            .register_font_bytes(include_bytes!("../fonts/NotoSansJP-VariableFont_wght.ttf").to_vec())
             .expect("the bundled CJK fallback should register");
 
         let key = rasterizer.glyph_key_for_family_codepoint(
@@ -5558,11 +5021,7 @@ mod tests {
 
         assert!(Arc::ptr_eq(
             first.primary.bytes.as_ref().expect("primary bytes missing"),
-            second
-                .primary
-                .bytes
-                .as_ref()
-                .expect("primary bytes missing")
+            second.primary.bytes.as_ref().expect("primary bytes missing")
         ));
     }
 
@@ -5576,10 +5035,7 @@ mod tests {
             .expect("embedded font bytes should register");
 
         assert_ne!(font_id, rasterizer.primary_font_id());
-        let fallbacks = rasterizer
-            .fallbacks
-            .as_ref()
-            .expect("registered fallback missing");
+        let fallbacks = rasterizer.fallbacks.as_ref().expect("registered fallback missing");
         let registered = fallbacks
             .iter()
             .find(|record| record.id == font_id)
@@ -5619,21 +5075,9 @@ mod tests {
         rasterizer.ensure_fallbacks_for_codepoint('😀');
 
         assert!(!rasterizer.system_fallbacks_loaded);
-        assert!(
-            rasterizer
-                .loaded_fallback_scripts
-                .contains(&FallbackScript::Emoji)
-        );
-        assert!(
-            !rasterizer
-                .loaded_fallback_scripts
-                .contains(&FallbackScript::Cjk)
-        );
-        assert!(
-            !rasterizer
-                .loaded_fallback_scripts
-                .contains(&FallbackScript::Arabic)
-        );
+        assert!(rasterizer.loaded_fallback_scripts.contains(&FallbackScript::Emoji));
+        assert!(!rasterizer.loaded_fallback_scripts.contains(&FallbackScript::Cjk));
+        assert!(!rasterizer.loaded_fallback_scripts.contains(&FallbackScript::Arabic));
     }
 
     #[test]
@@ -5642,16 +5086,8 @@ mod tests {
         rasterizer.ensure_fallbacks_for_codepoint('😀');
         rasterizer.ensure_fallbacks_for_codepoint('你');
 
-        assert!(
-            rasterizer
-                .loaded_fallback_scripts
-                .contains(&FallbackScript::Emoji)
-        );
-        assert!(
-            rasterizer
-                .loaded_fallback_scripts
-                .contains(&FallbackScript::Cjk)
-        );
+        assert!(rasterizer.loaded_fallback_scripts.contains(&FallbackScript::Emoji));
+        assert!(rasterizer.loaded_fallback_scripts.contains(&FallbackScript::Cjk));
 
         rasterizer.release_fallbacks();
 
@@ -5674,11 +5110,12 @@ mod tests {
         let cjk = rasterizer.glyph_key_for_codepoint('時', 32.0);
         rasterizer.end_script_run();
         assert_eq!(cjk.font_id, EXPECTED_BUNDLED_CJK_FONT_ID);
-        assert!(rasterizer.fallbacks.as_ref().is_some_and(|fallbacks| {
-            fallbacks
-                .iter()
-                .any(|record| record.id == EXPECTED_BUNDLED_CJK_FONT_ID)
-        }));
+        assert!(
+            rasterizer
+                .fallbacks
+                .as_ref()
+                .is_some_and(|fallbacks| { fallbacks.iter().any(|record| record.id == EXPECTED_BUNDLED_CJK_FONT_ID) })
+        );
     }
 
     #[test]
@@ -5688,8 +5125,7 @@ mod tests {
         let mut rasterizer = GlyphRasterizer::new();
         rasterizer.begin_script_run("漢字", Some(TextLanguage::Japanese));
         rasterizer.ensure_bundled_cjk_fallback();
-        let (font_id, _, supported) =
-            rasterizer.font_and_glyph_for_codepoint('漢', NORMAL_GLYPH_WEIGHT);
+        let (font_id, _, supported) = rasterizer.font_and_glyph_for_codepoint('漢', NORMAL_GLYPH_WEIGHT);
         rasterizer.end_script_run();
 
         assert!(supported);
@@ -5717,31 +5153,25 @@ mod tests {
         rasterizer.ensure_fallbacks_for_codepoint('你');
         rasterizer.end_script_run();
 
-        assert!(!rasterizer.fallbacks.as_ref().is_some_and(|fallbacks| {
-            fallbacks
-                .iter()
-                .any(|record| record.id == BUNDLED_CJK_FONT_ID)
-        }));
         assert!(
-            rasterizer
-                .loaded_fallback_scripts
-                .contains(&FallbackScript::Cjk)
+            !rasterizer
+                .fallbacks
+                .as_ref()
+                .is_some_and(|fallbacks| { fallbacks.iter().any(|record| record.id == BUNDLED_CJK_FONT_ID) })
         );
+        assert!(rasterizer.loaded_fallback_scripts.contains(&FallbackScript::Cjk));
 
         rasterizer.begin_script_run("한글", Some(TextLanguage::Korean));
         rasterizer.ensure_fallbacks_for_codepoint('한');
         rasterizer.end_script_run();
 
-        assert!(!rasterizer.fallbacks.as_ref().is_some_and(|fallbacks| {
-            fallbacks
-                .iter()
-                .any(|record| record.id == BUNDLED_CJK_FONT_ID)
-        }));
         assert!(
-            rasterizer
-                .loaded_fallback_scripts
-                .contains(&FallbackScript::Hangul)
+            !rasterizer
+                .fallbacks
+                .as_ref()
+                .is_some_and(|fallbacks| { fallbacks.iter().any(|record| record.id == BUNDLED_CJK_FONT_ID) })
         );
+        assert!(rasterizer.loaded_fallback_scripts.contains(&FallbackScript::Hangul));
     }
 
     #[test]
@@ -5901,10 +5331,7 @@ mod tests {
         }
     }
 
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn fallback_chain_keeps_both_emoji_and_cjk() {
         let mut rasterizer = GlyphRasterizer::new();
@@ -5927,10 +5354,7 @@ mod tests {
         assert!(chain.iter().any(|fallback| !fallback.is_color));
     }
 
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn emoji_glyph_rasterizes_as_color() {
         let mut rasterizer = GlyphRasterizer::new();
@@ -5956,10 +5380,7 @@ mod tests {
         );
     }
 
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn adopted_color_emoji_does_not_hijack_text_presentation_symbols() {
         let mut rasterizer = GlyphRasterizer::new();
@@ -5999,10 +5420,7 @@ mod tests {
         );
     }
 
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn apple_color_symbol_glyphs_keep_their_bitmap_near_the_text_baseline() {
         let mut rasterizer = GlyphRasterizer::new();
@@ -6046,10 +5464,7 @@ mod tests {
     /// Japanese and Korean faces that happen to cover shared ideographs, so the
     /// only face left is the system's own Chinese font, whose outlines live in
     /// a private table the owned outline decoder cannot read.
-    #[cfg(all(
-        any(target_os = "ios", target_os = "macos"),
-        feature = "apple-core-text"
-    ))]
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
     #[test]
     fn simplified_chinese_only_codepoints_rasterize_to_visible_glyphs() {
         let mut rasterizer = GlyphRasterizer::new();

@@ -1,9 +1,8 @@
 use aimer_attribute::{Dimension, Size};
-use aimer_widget::base::BuildContext;
 use aimer_widget::ContentHasher;
+use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable,
-    VisitorElement, Widget,
+    AnyElement, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, VisitorElement, Widget,
 };
 /// A leaf widget that occupies no space and paints nothing.
 ///
@@ -89,9 +88,6 @@ mod tests {
 
     #[test]
     fn zero_sized_box_is_transparent_to_event_routing() {
-        assert_eq!(
-            ZeroSizedBox.event_tree_role(),
-            aimer_widget::EventTreeRole::Transparent
-        );
+        assert_eq!(ZeroSizedBox.event_tree_role(), aimer_widget::EventTreeRole::Transparent);
     }
 }

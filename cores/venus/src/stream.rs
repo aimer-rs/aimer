@@ -76,7 +76,10 @@ pub trait StreamExt: Stream {
     where
         Self: Sized,
     {
-        Filter { stream: self, predicate }
+        Filter {
+            stream: self,
+            predicate,
+        }
     }
 
     /// Ends the stream after `count` values, without pulling a further one.
@@ -85,7 +88,10 @@ pub trait StreamExt: Stream {
     where
         Self: Sized,
     {
-        Take { stream: self, remaining: count }
+        Take {
+            stream: self,
+            remaining: count,
+        }
     }
 
     /// Runs `f` on every value until the stream ends.
@@ -121,7 +127,10 @@ pub trait StreamExt: Stream {
     where
         Self: Sized,
     {
-        CollectVec { stream: self, items: Vec::new() }
+        CollectVec {
+            stream: self,
+            items: Vec::new(),
+        }
     }
 }
 

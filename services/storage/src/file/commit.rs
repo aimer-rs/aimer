@@ -44,8 +44,7 @@ pub(super) fn current_usage<'a>(
     if slot.is_none() {
         *slot = Some(super::layout::scan_disk(&inner.root, operation)?);
     }
-    slot.as_mut()
-        .ok_or(crate::error::StorageError::Corrupt { operation })
+    slot.as_mut().ok_or(crate::error::StorageError::Corrupt { operation })
 }
 
 /// Commits `batch`: when this returns `Ok` it is durable and will be completed

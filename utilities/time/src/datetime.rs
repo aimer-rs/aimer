@@ -365,11 +365,29 @@ mod tests {
     #[test]
     fn parses_iso_8601() {
         assert_eq!("1970-01-01T00:00:00Z".parse(), Ok(DateTime::UNIX_EPOCH));
-        assert_eq!("2024-03-10T12:00:00+02:00".parse::<DateTime>().unwrap().to_string(), "2024-03-10T10:00:00Z");
-        assert_eq!("2024-03-10T00:30:00-01:30".parse::<DateTime>().unwrap().to_string(), "2024-03-10T02:00:00Z");
-        assert_eq!("2024-01-01T00:00:00+05:00".parse::<DateTime>().unwrap().to_string(), "2023-12-31T19:00:00Z");
-        assert_eq!("2024-03-10T12:00:00.123456789123Z".parse::<DateTime>().unwrap().nanosecond(), 123_456_789);
-        assert_eq!("2024-03-10T12:00:00.5Z".parse::<DateTime>().unwrap().nanosecond(), 500_000_000);
+        assert_eq!(
+            "2024-03-10T12:00:00+02:00".parse::<DateTime>().unwrap().to_string(),
+            "2024-03-10T10:00:00Z"
+        );
+        assert_eq!(
+            "2024-03-10T00:30:00-01:30".parse::<DateTime>().unwrap().to_string(),
+            "2024-03-10T02:00:00Z"
+        );
+        assert_eq!(
+            "2024-01-01T00:00:00+05:00".parse::<DateTime>().unwrap().to_string(),
+            "2023-12-31T19:00:00Z"
+        );
+        assert_eq!(
+            "2024-03-10T12:00:00.123456789123Z"
+                .parse::<DateTime>()
+                .unwrap()
+                .nanosecond(),
+            123_456_789
+        );
+        assert_eq!(
+            "2024-03-10T12:00:00.5Z".parse::<DateTime>().unwrap().nanosecond(),
+            500_000_000
+        );
     }
 
     #[test]

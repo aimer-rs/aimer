@@ -1,4 +1,3 @@
-
 use std::sync::Arc;
 
 use aimer_attribute::BoxConstraint;
@@ -79,11 +78,7 @@ pub(super) fn field_config(controller: impl Into<TextEditingController>) -> RawF
 
 /// Builds a focused, editable single-line field around `controller`.
 pub(super) fn focused_field(controller: impl Into<TextEditingController>) -> RawTextField {
-    let field = RawTextField::new(
-        field_config(controller),
-        CaretBlink::new(),
-        FocusNode::new(),
-    );
+    let field = RawTextField::new(field_config(controller), CaretBlink::new(), FocusNode::new());
     let _ = field.on_event(&ElementEvent::FocusGained);
     field
 }
@@ -113,9 +108,7 @@ pub(super) fn commit(text: &str) -> ElementEvent {
 /// The shared configuration leaves the line count open, which is the
 /// multiline shape a [`crate::TextArea`] builds; a single-line field takes
 /// a different painting path, so it needs its own fixture.
-pub(super) fn focused_single_line_field(
-    controller: impl Into<TextEditingController>,
-) -> RawTextField {
+pub(super) fn focused_single_line_field(controller: impl Into<TextEditingController>) -> RawTextField {
     let mut config = field_config(controller);
     config.min_lines = Some(1);
     config.max_lines = Some(1);
@@ -127,10 +120,7 @@ pub(super) fn focused_single_line_field(
 /// Builds a focused, editable field that reserves `min_lines` lines and
 /// grows without a line limit, the way [`crate::TextArea`] configures its
 /// element.
-pub(super) fn focused_multiline_field(
-    controller: impl Into<TextEditingController>,
-    min_lines: usize,
-) -> RawTextField {
+pub(super) fn focused_multiline_field(controller: impl Into<TextEditingController>, min_lines: usize) -> RawTextField {
     let mut config = field_config(controller);
     config.min_lines = Some(min_lines);
     config.max_lines = None;

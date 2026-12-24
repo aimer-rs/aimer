@@ -101,7 +101,10 @@ impl Client {
         writer.set_nodelay(true)?;
         writer.set_read_timeout(Some(TIMEOUT))?;
         writer.set_write_timeout(Some(TIMEOUT))?;
-        let mut client = Self { reader: BufReader::new(writer.try_clone()?), writer };
+        let mut client = Self {
+            reader: BufReader::new(writer.try_clone()?),
+            writer,
+        };
         let hello = crate::hello::line(endpoint.token(), name, role);
         client.writer.write_all(format!("{hello}\n").as_bytes())?;
         match client.reply()?.as_str() {
@@ -208,11 +211,20 @@ impl Client {
         let height: u32 = words.next().and_then(|w| w.parse().ok()).ok_or_else(bad)?;
         let scale: f32 = words.next().and_then(|w| w.parse().ok()).ok_or_else(bad)?;
         if length > crate::command::MAX_IMAGE_BYTES {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "a screenshot larger than the limit"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "a screenshot larger than the limit",
+            ));
         }
         let mut bytes = vec![0u8; length];
         self.reader.read_exact(&mut bytes)?;
-        Ok(Screenshot { mime, width, height, scale, bytes })
+        Ok(Screenshot {
+            mime,
+            width,
+            height,
+            scale,
+            bytes,
+        })
     }
 
     /// The [`PROTOCOL_VERSION`](crate::PROTOCOL_VERSION) the app speaks, or `0`

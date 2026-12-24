@@ -7,14 +7,13 @@ use crate::backend::*;
 
 use super::gl::{self, GLsizeiptr};
 use super::pipeline::{
-    self, OpenGlBindGroupInner, OpenGlBindGroupLayoutInner, OpenGlBoundResource,
-    OpenGlCommandEncoder, OpenGlPipelineLayoutInner, OpenGlRenderPass,
+    self, OpenGlBindGroupInner, OpenGlBindGroupLayoutInner, OpenGlBoundResource, OpenGlCommandEncoder,
+    OpenGlPipelineLayoutInner, OpenGlRenderPass,
 };
 use super::{
-    OpenGlBackend, OpenGlBindGroup, OpenGlBindGroupLayout, OpenGlBuffer, OpenGlBufferInner,
-    OpenGlPipelineLayout, OpenGlSampler, OpenGlSamplerInner, OpenGlShaderModule, OpenGlShared,
-    OpenGlTexture, OpenGlTextureFormat, OpenGlTextureInner, OpenGlTextureView,
-    OpenGlTextureViewInner, OpenGlViewTarget,
+    OpenGlBackend, OpenGlBindGroup, OpenGlBindGroupLayout, OpenGlBuffer, OpenGlBufferInner, OpenGlPipelineLayout,
+    OpenGlSampler, OpenGlSamplerInner, OpenGlShaderModule, OpenGlShared, OpenGlTexture, OpenGlTextureFormat,
+    OpenGlTextureInner, OpenGlTextureView, OpenGlTextureViewInner, OpenGlViewTarget,
 };
 
 impl GpuBackend for OpenGlBackend {
@@ -52,22 +51,12 @@ impl GpuBackend for OpenGlBackend {
         match shader {
             BuiltinShader::Image => crate::backend::glslpack::IMAGE,
             BuiltinShader::Text => crate::backend::glslpack::TEXT,
-            BuiltinShader::TextColor => {
-                crate::backend::glslpack::TEXT_COLOR
-            }
-            BuiltinShader::TextDecoration => {
-                crate::backend::glslpack::TEXT_DECORATION
-            }
+            BuiltinShader::TextColor => crate::backend::glslpack::TEXT_COLOR,
+            BuiltinShader::TextDecoration => crate::backend::glslpack::TEXT_DECORATION,
             BuiltinShader::Svg => crate::backend::glslpack::SVG,
-            BuiltinShader::FrameComposite => {
-                crate::backend::glslpack::FRAME_COMPOSITE
-            }
-            BuiltinShader::Material => {
-                crate::backend::glslpack::MATERIAL
-            }
-            BuiltinShader::Morph => {
-                crate::backend::glslpack::MORPH
-            }
+            BuiltinShader::FrameComposite => crate::backend::glslpack::FRAME_COMPOSITE,
+            BuiltinShader::Material => crate::backend::glslpack::MATERIAL,
+            BuiltinShader::Morph => crate::backend::glslpack::MORPH,
         }
     }
 
@@ -85,28 +74,18 @@ impl GpuBackend for OpenGlBackend {
             .unwrap_or_else(|error| panic!("{error}"))
     }
 
-    fn try_create_shader_module(
-        &self,
-        source: &[u8],
-        label: &str,
-    ) -> Result<Self::ShaderModule, BackendError> {
+    fn try_create_shader_module(&self, source: &[u8], label: &str) -> Result<Self::ShaderModule, BackendError> {
         OpenGlShaderModule::create(&self.shared, source, label)
     }
 
     fn create_buffer(&self, desc: &BufferDescriptor) -> Self::Buffer {
-        let size =
-            GLsizeiptr::try_from(desc.size).expect("OpenGL buffer size exceeds addressable range");
+        let size = GLsizeiptr::try_from(desc.size).expect("OpenGL buffer size exceeds addressable range");
         let mut raw = 0;
         let _ = self.shared.context.make_current();
         unsafe {
             (self.shared.gl.gen_buffers)(1, &mut raw);
             (self.shared.gl.bind_buffer)(gl::COPY_WRITE_BUFFER, raw);
-            (self.shared.gl.buffer_data)(
-                gl::COPY_WRITE_BUFFER,
-                size,
-                null(),
-                buffer_usage(&desc.usage),
-            );
+            (self.shared.gl.buffer_data)(gl::COPY_WRITE_BUFFER, size, null(), buffer_usage(&desc.usage));
             (self.shared.gl.bind_buffer)(gl::COPY_WRITE_BUFFER, 0);
         }
         assert_ne!(raw, 0, "glGenBuffers returned zero");
@@ -131,8 +110,7 @@ impl GpuBackend for OpenGlBackend {
         } else {
             pipeline::texture_target(desc.dimension, desc.size)
         };
-        let (internal_format, external_format, external_type, _) =
-            pipeline::format_info(desc.format);
+        let (internal_format, external_format, external_type, _) = pipeline::format_info(desc.format);
         let mut raw = 0;
         let _ = self.shared.context.make_current();
         unsafe {
@@ -220,11 +198,7 @@ impl GpuBackend for OpenGlBackend {
             (self.shared.gl.sampler_parameter_f)(raw, gl::TEXTURE_MIN_LOD, desc.lod_min_clamp);
             (self.shared.gl.sampler_parameter_f)(raw, gl::TEXTURE_MAX_LOD, desc.lod_max_clamp);
             if let Some(compare) = desc.compare {
-                (self.shared.gl.sampler_parameter_i)(
-                    raw,
-                    gl::TEXTURE_COMPARE_MODE,
-                    gl::COMPARE_REF_TO_TEXTURE as i32,
-                );
+                (self.shared.gl.sampler_parameter_i)(raw, gl::TEXTURE_COMPARE_MODE, gl::COMPARE_REF_TO_TEXTURE as i32);
                 (self.shared.gl.sampler_parameter_i)(
                     raw,
                     gl::TEXTURE_COMPARE_FUNC,
@@ -251,11 +225,7 @@ impl GpuBackend for OpenGlBackend {
         }))
     }
 
-    fn create_bind_group(
-        &self,
-        layout: &Self::BindGroupLayout,
-        entries: &[BindGroupEntry<Self>],
-    ) -> Self::BindGroup {
+    fn create_bind_group(&self, layout: &Self::BindGroupLayout, entries: &[BindGroupEntry<Self>]) -> Self::BindGroup {
         let mut resources = BTreeMap::new();
         for entry in entries {
             let layout_entry = layout
@@ -274,21 +244,14 @@ impl GpuBackend for OpenGlBackend {
                     BindingResource::TextureView(_)
                 ) | (BindingType::Sampler(_), BindingResource::Sampler(_))
             );
-            assert!(
-                compatible,
-                "OpenGL bind-group resource does not match its layout"
-            );
+            assert!(compatible, "OpenGL bind-group resource does not match its layout");
             let resource = match &entry.resource {
                 BindingResource::Buffer(buffer) => OpenGlBoundResource::Buffer((*buffer).clone()),
                 BindingResource::BufferRange(buffer, offset, size) => {
                     OpenGlBoundResource::BufferRange((*buffer).clone(), *offset, *size)
                 }
-                BindingResource::TextureView(view) => {
-                    OpenGlBoundResource::TextureView((*view).clone())
-                }
-                BindingResource::Sampler(sampler) => {
-                    OpenGlBoundResource::Sampler((*sampler).clone())
-                }
+                BindingResource::TextureView(view) => OpenGlBoundResource::TextureView((*view).clone()),
+                BindingResource::Sampler(sampler) => OpenGlBoundResource::Sampler((*sampler).clone()),
             };
             resources.insert(entry.binding, resource);
         }
@@ -304,10 +267,7 @@ impl GpuBackend for OpenGlBackend {
         }))
     }
 
-    fn create_render_pipeline(
-        &self,
-        desc: &RenderPipelineDescriptor<Self>,
-    ) -> Self::RenderPipeline {
+    fn create_render_pipeline(&self, desc: &RenderPipelineDescriptor<Self>) -> Self::RenderPipeline {
         self.try_create_render_pipeline(desc)
             .unwrap_or_else(|error| panic!("{error}"))
     }
@@ -343,10 +303,7 @@ impl GpuBackend for OpenGlBackend {
     }
 
     fn write_texture(&self, desc: &WriteTextureDescriptor<Self>) {
-        if desc.extent.width == 0
-            || desc.extent.height == 0
-            || desc.extent.depth_or_array_layers == 0
-        {
+        if desc.extent.width == 0 || desc.extent.height == 0 || desc.extent.depth_or_array_layers == 0 {
             return;
         }
         let texture = &desc.texture.0;
@@ -369,10 +326,7 @@ impl GpuBackend for OpenGlBackend {
     }
 
     fn create_command_encoder(&self, _label: &str) -> Self::CommandEncoder {
-        self.shared
-            .context
-            .make_current()
-            .expect("activate OpenGL context");
+        self.shared.context.make_current().expect("activate OpenGL context");
         OpenGlCommandEncoder {
             shared: self.shared.clone(),
             commands: Vec::new(),
@@ -396,17 +350,15 @@ impl GpuBackend for OpenGlBackend {
         dst: &TexelCopyTextureInfo<Self>,
         extent: Extent3d,
     ) {
-        encoder
-            .commands
-            .push(pipeline::OpenGlCommand::CopyBufferToTexture {
-                buffer: src.buffer.clone(),
-                texture: dst.texture.clone(),
-                mip_level: dst.mip_level,
-                origin: dst.origin,
-                aspect: dst.aspect,
-                layout: src.layout,
-                extent,
-            });
+        encoder.commands.push(pipeline::OpenGlCommand::CopyBufferToTexture {
+            buffer: src.buffer.clone(),
+            texture: dst.texture.clone(),
+            mip_level: dst.mip_level,
+            origin: dst.origin,
+            aspect: dst.aspect,
+            layout: src.layout,
+            extent,
+        });
     }
 
     fn copy_texture_to_texture(
@@ -416,19 +368,17 @@ impl GpuBackend for OpenGlBackend {
         dst: &TexelCopyTextureInfo<Self>,
         extent: Extent3d,
     ) {
-        encoder
-            .commands
-            .push(pipeline::OpenGlCommand::CopyTextureToTexture {
-                source: src.texture.clone(),
-                source_mip: src.mip_level,
-                source_origin: src.origin,
-                source_aspect: src.aspect,
-                destination: dst.texture.clone(),
-                destination_mip: dst.mip_level,
-                destination_origin: dst.origin,
-                destination_aspect: dst.aspect,
-                extent,
-            });
+        encoder.commands.push(pipeline::OpenGlCommand::CopyTextureToTexture {
+            source: src.texture.clone(),
+            source_mip: src.mip_level,
+            source_origin: src.origin,
+            source_aspect: src.aspect,
+            destination: dst.texture.clone(),
+            destination_mip: dst.mip_level,
+            destination_origin: dst.origin,
+            destination_aspect: dst.aspect,
+            extent,
+        });
     }
 
     fn copy_texture_to_buffer(
@@ -438,51 +388,34 @@ impl GpuBackend for OpenGlBackend {
         dst: &TexelCopyBufferInfo<Self>,
         extent: Extent3d,
     ) {
-        encoder
-            .commands
-            .push(pipeline::OpenGlCommand::CopyTextureToBuffer {
-                texture: src.texture.clone(),
-                mip_level: src.mip_level,
-                origin: src.origin,
-                aspect: src.aspect,
-                buffer: dst.buffer.clone(),
-                layout: dst.layout,
-                extent,
-            });
+        encoder.commands.push(pipeline::OpenGlCommand::CopyTextureToBuffer {
+            texture: src.texture.clone(),
+            mip_level: src.mip_level,
+            origin: src.origin,
+            aspect: src.aspect,
+            buffer: dst.buffer.clone(),
+            layout: dst.layout,
+            extent,
+        });
     }
 
     fn read_buffer(&self, buffer: &Self::Buffer, size: u64) -> Vec<u8> {
-        assert!(
-            size <= buffer.0.size,
-            "OpenGL buffer read exceeds its allocation"
-        );
+        assert!(size <= buffer.0.size, "OpenGL buffer read exceeds its allocation");
         let mut bytes = vec![0; size as usize];
         if size == 0 {
             return bytes;
         }
-        self.shared
-            .context
-            .make_current()
-            .expect("activate OpenGL context");
+        self.shared.context.make_current().expect("activate OpenGL context");
         unsafe {
             (self.shared.gl.bind_buffer)(gl::COPY_READ_BUFFER, buffer.0.raw);
-            (self.shared.gl.get_buffer_sub_data)(
-                gl::COPY_READ_BUFFER,
-                0,
-                size as isize,
-                bytes.as_mut_ptr().cast(),
-            );
+            (self.shared.gl.get_buffer_sub_data)(gl::COPY_READ_BUFFER, 0, size as isize, bytes.as_mut_ptr().cast());
             (self.shared.gl.bind_buffer)(gl::COPY_READ_BUFFER, 0);
         }
         bytes
     }
 
     fn submit(&self, encoder: Self::CommandEncoder) {
-        encoder
-            .shared
-            .context
-            .make_current()
-            .expect("activate OpenGL context");
+        encoder.shared.context.make_current().expect("activate OpenGL context");
         pipeline::submit_encoder(&encoder.shared, encoder.commands);
     }
 
@@ -646,14 +579,8 @@ fn upload_texture_bytes(
         (shared.gl.bind_buffer)(gl::PIXEL_UNPACK_BUFFER, 0);
         shared.bind_texture(0, target, texture);
         (shared.gl.pixel_store_i)(gl::UNPACK_ALIGNMENT, 1);
-        (shared.gl.pixel_store_i)(
-            gl::UNPACK_ROW_LENGTH,
-            if use_tight { 0 } else { row_length },
-        );
-        (shared.gl.pixel_store_i)(
-            gl::UNPACK_IMAGE_HEIGHT,
-            if use_tight { 0 } else { rows as i32 },
-        );
+        (shared.gl.pixel_store_i)(gl::UNPACK_ROW_LENGTH, if use_tight { 0 } else { row_length });
+        (shared.gl.pixel_store_i)(gl::UNPACK_IMAGE_HEIGHT, if use_tight { 0 } else { rows as i32 });
         match target {
             gl::TEXTURE_1D => (shared.gl.tex_sub_image_1d)(
                 target,
@@ -736,9 +663,7 @@ pub(super) fn execute_copy_buffer_to_texture(
     layout: TexelCopyBufferLayout,
     extent: Extent3d,
 ) {
-    let backend = OpenGlBackend {
-        shared: shared.clone(),
-    };
+    let backend = OpenGlBackend { shared: shared.clone() };
     let source = TexelCopyBufferInfo { buffer, layout };
     let destination = TexelCopyTextureInfo {
         texture,
@@ -747,15 +672,7 @@ pub(super) fn execute_copy_buffer_to_texture(
         aspect,
     };
     let (_, format, ty, texel_bytes) = pipeline::format_info(texture.0.format);
-    copy_buffer_to_texture(
-        &backend,
-        &source,
-        &destination,
-        extent,
-        format,
-        ty,
-        texel_bytes,
-    );
+    copy_buffer_to_texture(&backend, &source, &destination, extent, format, ty, texel_bytes);
 }
 
 pub(super) fn execute_copy_texture_to_texture(
@@ -770,9 +687,7 @@ pub(super) fn execute_copy_texture_to_texture(
     destination_aspect: TextureAspect,
     extent: Extent3d,
 ) {
-    let backend = OpenGlBackend {
-        shared: shared.clone(),
-    };
+    let backend = OpenGlBackend { shared: shared.clone() };
     let source_info = TexelCopyTextureInfo {
         texture: source,
         mip_level: source_mip,
@@ -798,9 +713,7 @@ pub(super) fn execute_copy_texture_to_buffer(
     layout: TexelCopyBufferLayout,
     extent: Extent3d,
 ) {
-    let backend = OpenGlBackend {
-        shared: shared.clone(),
-    };
+    let backend = OpenGlBackend { shared: shared.clone() };
     let source = TexelCopyTextureInfo {
         texture,
         mip_level,
@@ -822,12 +735,10 @@ fn copy_buffer_to_texture(
 ) {
     let texture = &dst.texture.0;
     let layout = src.layout;
-    let row_bytes = layout
-        .bytes_per_row
-        .unwrap_or(extent.width * texel_bytes as u32) as usize;
+    let row_bytes = layout.bytes_per_row.unwrap_or(extent.width * texel_bytes as u32) as usize;
     if row_bytes % texel_bytes != 0 {
-        let needed = layout.offset
-            + (row_bytes * extent.height as usize * extent.depth_or_array_layers as usize) as u64;
+        let needed =
+            layout.offset + (row_bytes * extent.height as usize * extent.depth_or_array_layers as usize) as u64;
         let bytes = backend.read_buffer(src.buffer, needed);
         let desc = WriteTextureDescriptor {
             texture: dst.texture,
@@ -931,18 +842,8 @@ fn copy_texture_to_texture(
     let (src_row, dst_row) = (storage_row(src), storage_row(dst));
     let mirror = src.texture.0.bottom_up != dst.texture.0.bottom_up;
     for layer in 0..extent.depth_or_array_layers {
-        let src_view = pipeline::subresource_view(
-            &backend.shared,
-            src.texture,
-            src.mip_level,
-            src.origin.z + layer,
-        );
-        let dst_view = pipeline::subresource_view(
-            &backend.shared,
-            dst.texture,
-            dst.mip_level,
-            dst.origin.z + layer,
-        );
+        let src_view = pipeline::subresource_view(&backend.shared, src.texture, src.mip_level, src.origin.z + layer);
+        let dst_view = pipeline::subresource_view(&backend.shared, dst.texture, dst.mip_level, dst.origin.z + layer);
         let src_fbo = pipeline::framebuffer_for_view(&backend.shared, &src_view, attachment)
             .expect("create OpenGL source framebuffer");
         let dst_fbo = pipeline::framebuffer_for_view(&backend.shared, &dst_view, attachment)
@@ -983,10 +884,7 @@ fn copy_texture_to_buffer(
     extent: Extent3d,
 ) {
     let (_, format, ty, texel_bytes) = pipeline::format_info(src.texture.0.format);
-    let row_bytes = dst
-        .layout
-        .bytes_per_row
-        .unwrap_or(extent.width * texel_bytes as u32) as usize;
+    let row_bytes = dst.layout.bytes_per_row.unwrap_or(extent.width * texel_bytes as u32) as usize;
     assert_eq!(
         row_bytes % texel_bytes,
         0,
@@ -996,12 +894,7 @@ fn copy_texture_to_buffer(
     let mask = copy_aspect_mask(src.texture.0.format, src.aspect);
     let attachment = copy_attachment(src.texture.0.format, src.aspect);
     for layer in 0..extent.depth_or_array_layers {
-        let view = pipeline::subresource_view(
-            &backend.shared,
-            src.texture,
-            src.mip_level,
-            src.origin.z + layer,
-        );
+        let view = pipeline::subresource_view(&backend.shared, src.texture, src.mip_level, src.origin.z + layer);
         let framebuffer = pipeline::framebuffer_for_view(&backend.shared, &view, attachment)
             .expect("create OpenGL readback framebuffer");
         backend
@@ -1013,10 +906,7 @@ fn copy_texture_to_buffer(
             }
             (backend.shared.gl.bind_buffer)(gl::PIXEL_PACK_BUFFER, dst.buffer.0.raw);
             (backend.shared.gl.pixel_store_i)(gl::PACK_ALIGNMENT, 1);
-            (backend.shared.gl.pixel_store_i)(
-                gl::PACK_ROW_LENGTH,
-                (row_bytes / texel_bytes) as i32,
-            );
+            (backend.shared.gl.pixel_store_i)(gl::PACK_ROW_LENGTH, (row_bytes / texel_bytes) as i32);
             let offset = dst.layout.offset + layer as u64 * row_bytes as u64 * row_count;
             (backend.shared.gl.read_pixels)(
                 src.origin.x as i32,
@@ -1053,9 +943,7 @@ fn copy_aspect_mask(format: OpenGlTextureFormat, aspect: TextureAspect) -> u32 {
         TextureAspect::DepthOnly => gl::DEPTH_BUFFER_BIT,
         TextureAspect::StencilOnly => gl::STENCIL_BUFFER_BIT,
         TextureAspect::All => match format {
-            OpenGlTextureFormat::Depth24PlusStencil8 => {
-                gl::DEPTH_BUFFER_BIT | gl::STENCIL_BUFFER_BIT
-            }
+            OpenGlTextureFormat::Depth24PlusStencil8 => gl::DEPTH_BUFFER_BIT | gl::STENCIL_BUFFER_BIT,
             OpenGlTextureFormat::Depth16Unorm
             | OpenGlTextureFormat::Depth24Plus
             | OpenGlTextureFormat::Depth32Float => gl::DEPTH_BUFFER_BIT,

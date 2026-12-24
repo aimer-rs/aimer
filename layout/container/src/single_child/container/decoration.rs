@@ -97,11 +97,7 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
             return;
         }
         state.registered_as.set(Some(element));
-        aimer_widget::watch_paint_revision(
-            element,
-            Rc::downgrade(&state.watched),
-            state.paint_revision.clone(),
-        );
+        aimer_widget::watch_paint_revision(element, Rc::downgrade(&state.watched), state.paint_revision.clone());
     }
 
     #[inline]
@@ -155,12 +151,8 @@ impl<D: Decoration> Decoration for ActiveDecoration<'_, D> {
         background: Option<Color>,
     ) {
         match self {
-            Self::Direct(decoration) => {
-                decoration.paint_with_background(canvas, origin, size, scale, background)
-            }
-            Self::Retained(decoration) => {
-                decoration.paint_with_background(canvas, origin, size, scale, background)
-            }
+            Self::Direct(decoration) => decoration.paint_with_background(canvas, origin, size, scale, background),
+            Self::Retained(decoration) => decoration.paint_with_background(canvas, origin, size, scale, background),
         }
     }
 

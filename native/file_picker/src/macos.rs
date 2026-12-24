@@ -73,10 +73,7 @@ pub(crate) fn pick(request: FilePicker) -> PickFuture<Vec<PickedFile>> {
         None => panel.beginWithCompletionHandler(&handler),
     }
 
-    let mut open = OpenPanel {
-        panel,
-        finished: false,
-    };
+    let mut open = OpenPanel { panel, finished: false };
     Box::pin(async move {
         let paths = completion.await.map_err(|_| PickError::Interrupted)?;
         open.finish();

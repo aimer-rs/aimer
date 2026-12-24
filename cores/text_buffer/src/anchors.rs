@@ -121,11 +121,18 @@ mod tests {
                 markers.push((marker, on, after));
             }
             for edit in 0..25 {
-                let marker_at: Vec<usize> = markers.iter().map(|(_, id, _)| anchors.get(*id).expect("anchored")).collect();
+                let marker_at: Vec<usize> = markers
+                    .iter()
+                    .map(|(_, id, _)| anchors.get(*id).expect("anchored"))
+                    .collect();
                 // An edit between two markers, or before the first or after the last.
                 let gap = random.below(markers.len() + 1);
                 let low = if gap == 0 { 0 } else { marker_at[gap - 1] + 1 };
-                let high = if gap == markers.len() { buffer.text().len() } else { marker_at[gap] };
+                let high = if gap == markers.len() {
+                    buffer.text().len()
+                } else {
+                    marker_at[gap]
+                };
                 let boundaries: Vec<usize> = (low..=high).filter(|&at| buffer.text().is_char_boundary(at)).collect();
                 let a = boundaries[random.below(boundaries.len())];
                 let b = boundaries[random.below(boundaries.len())];
@@ -134,8 +141,16 @@ mod tests {
                 anchors.apply(&delta);
                 for (marker, id, after) in &markers {
                     let at = anchors.get(*id).expect("anchored");
-                    assert_eq!(buffer.text().slice(at..at + 1), marker.to_string(), "round {round} edit {edit}: anchor on {marker:?}");
-                    assert_eq!(anchors.get(*after), Some(at + 1), "round {round} edit {edit}: the anchor after {marker:?}");
+                    assert_eq!(
+                        buffer.text().slice(at..at + 1),
+                        marker.to_string(),
+                        "round {round} edit {edit}: anchor on {marker:?}"
+                    );
+                    assert_eq!(
+                        anchors.get(*after),
+                        Some(at + 1),
+                        "round {round} edit {edit}: the anchor after {marker:?}"
+                    );
                 }
             }
         }

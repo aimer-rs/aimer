@@ -171,7 +171,8 @@ impl RawTextField {
         if self.max_lines == Some(1) || !self.scrolls_horizontally() {
             return false;
         }
-        let (Some(geometry), Some((content_width, _))) = (self.geometry_cache.latest(), self.caret_viewport.get()) else {
+        let (Some(geometry), Some((content_width, _))) = (self.geometry_cache.latest(), self.caret_viewport.get())
+        else {
             return false;
         };
         let extent = (geometry.text_width - content_width).max(0.0);
@@ -233,9 +234,9 @@ pub(super) fn floor_char_boundary(text: &str, byte: usize) -> usize {
 
 pub(super) fn event_pointer_key(event: &ElementEvent) -> Option<PointerKey> {
     match event {
-        ElementEvent::PointerDown(info)
-        | ElementEvent::PointerUp(info)
-        | ElementEvent::PointerMove(info) => Some(PointerKey::new(info.source, info.id)),
+        ElementEvent::PointerDown(info) | ElementEvent::PointerUp(info) | ElementEvent::PointerMove(info) => {
+            Some(PointerKey::new(info.source, info.id))
+        }
         ElementEvent::PointerExited(source, id) => Some(PointerKey::new(*source, *id)),
         _ => None,
     }
@@ -251,8 +252,8 @@ mod vertical_scroll_tests {
     use aimer_events::element::{ElementEvent, ScrollDeltaKind, TouchPhase};
     use aimer_widget::EventElement;
 
-    use super::{painted_scroll, scroll_to_reveal_line, vertical_scroll_extent, vertical_scroll_target};
     use super::test_support::focused_field;
+    use super::{painted_scroll, scroll_to_reveal_line, vertical_scroll_extent, vertical_scroll_target};
     use crate::TextEditingController;
 
     #[test]
@@ -272,7 +273,11 @@ mod vertical_scroll_tests {
         let at_rest = gaps(0.0);
         for step in 1..60 {
             let scroll = step as f32 * 0.1;
-            assert_eq!(gaps(scroll), at_rest, "at {scroll}, a line stepped out of line with the others");
+            assert_eq!(
+                gaps(scroll),
+                at_rest,
+                "at {scroll}, a line stepped out of line with the others"
+            );
         }
         assert_eq!(painted_scroll(10.4, 1.0), 10.0);
         assert_eq!(painted_scroll(10.6, 1.0), 11.0);
@@ -295,9 +300,7 @@ mod vertical_scroll_tests {
 
     #[test]
     fn scroll_events_move_only_multiline_fields_with_overflow() {
-        let mut multiline = focused_field(TextEditingController::with_text(
-            "one two three four five six",
-        ));
+        let mut multiline = focused_field(TextEditingController::with_text("one two three four five six"));
         multiline.max_lines = Some(3);
         multiline.scroll_y_extent.set(40.0);
         let scroll = ElementEvent::Scroll {
@@ -318,9 +321,7 @@ mod vertical_scroll_tests {
         let _ = multiline.on_event(&scroll);
         assert_eq!(multiline.scroll_y.get(), 12.5);
 
-        let mut single_line = focused_field(TextEditingController::with_text(
-            "one two three four five six",
-        ));
+        let mut single_line = focused_field(TextEditingController::with_text("one two three four five six"));
         single_line.max_lines = Some(1);
         single_line.scroll_y_extent.set(40.0);
         let _ = single_line.on_event(&scroll);
@@ -341,10 +342,7 @@ mod pointer_capture_tests {
     fn selection_drag_matches_pointer_source_and_id() {
         let touch = PointerKey::new(PointerSource::Touch, 0);
         let touch_move = ElementEvent::PointerMove(PointerInfo::touch(Vec2d::default(), 0));
-        let mouse_move = ElementEvent::PointerMove(PointerInfo::mouse(
-            Vec2d::default(),
-            PointerButton::Primary,
-        ));
+        let mouse_move = ElementEvent::PointerMove(PointerInfo::mouse(Vec2d::default(), PointerButton::Primary));
 
         assert!(owns_selection_pointer(Some(touch), &touch_move));
         assert!(!owns_selection_pointer(Some(touch), &mouse_move));

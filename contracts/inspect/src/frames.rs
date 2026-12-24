@@ -82,7 +82,18 @@ impl std::error::Error for FramesError {}
 impl fmt::Display for Frames {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for frame in &self.frames {
-            let Frame { index, start, rebuild, sync, draw, record, builds, encode, gpu, shown } = *frame;
+            let Frame {
+                index,
+                start,
+                rebuild,
+                sync,
+                draw,
+                record,
+                builds,
+                encode,
+                gpu,
+                shown,
+            } = *frame;
             write!(
                 f,
                 "{index} {} {} {} {} {} {builds}",
@@ -108,7 +119,10 @@ impl FromStr for Frames {
     type Err = FramesError;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        let frames = text.lines().map(|line| parse_frame(line).ok_or(FramesError)).collect::<Result<_, _>>()?;
+        let frames = text
+            .lines()
+            .map(|line| parse_frame(line).ok_or(FramesError))
+            .collect::<Result<_, _>>()?;
         Ok(Self { frames })
     }
 }
@@ -156,17 +170,32 @@ mod tests {
 
     #[test]
     fn frames_read_back_as_they_were_written() {
-        for frames in [Frames::default(), Frames { frames: vec![frame(1), frame(2)] }] {
+        for frames in [
+            Frames::default(),
+            Frames {
+                frames: vec![frame(1), frame(2)],
+            },
+        ] {
             assert_eq!(frames.to_string().parse(), Ok(frames));
         }
     }
 
     #[test]
     fn a_later_app_may_say_more_about_a_frame_but_not_less() {
-        let frames: Frames = "1 2 3 4 5 6 7 8 9 10 something-new\n".parse().expect("extra words are ignored");
-        assert_eq!((frames.frames[0].builds, frames.frames[0].shown), (7, Some(Duration::from_micros(10))));
-        let frames: Frames = "1 2 3 4 5 6 7\n".parse().expect("an app from before the GPU was told of");
-        assert_eq!((frames.frames[0].encode, frames.frames[0].gpu, frames.frames[0].shown), (None, None, None));
+        let frames: Frames = "1 2 3 4 5 6 7 8 9 10 something-new\n"
+            .parse()
+            .expect("extra words are ignored");
+        assert_eq!(
+            (frames.frames[0].builds, frames.frames[0].shown),
+            (7, Some(Duration::from_micros(10)))
+        );
+        let frames: Frames = "1 2 3 4 5 6 7\n"
+            .parse()
+            .expect("an app from before the GPU was told of");
+        assert_eq!(
+            (frames.frames[0].encode, frames.frames[0].gpu, frames.frames[0].shown),
+            (None, None, None)
+        );
         for text in ["1 2 3 4 5 6", "1 2 3 4 5 6 x", "1 2 3 4 5 6 7\n\n1 2 3 4 5 6 7"] {
             assert_eq!(text.parse::<Frames>(), Err(FramesError), "{text:?}");
         }
@@ -177,7 +206,21 @@ mod tests {
         assert_eq!(frame(1).total(), Duration::from_micros(460));
         assert_eq!(frame(1).longest(), Duration::from_micros(460));
         let micros = Duration::from_micros;
-        assert_eq!(Frame { gpu: Some(micros(900)), ..frame(1) }.longest(), micros(900));
-        assert_eq!(Frame { encode: Some(micros(800)), ..frame(1) }.longest(), micros(800));
+        assert_eq!(
+            Frame {
+                gpu: Some(micros(900)),
+                ..frame(1)
+            }
+            .longest(),
+            micros(900)
+        );
+        assert_eq!(
+            Frame {
+                encode: Some(micros(800)),
+                ..frame(1)
+            }
+            .longest(),
+            micros(800)
+        );
     }
 }

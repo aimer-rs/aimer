@@ -29,11 +29,13 @@
 #![cfg(all(feature = "markdown", feature = "markdown-syntect"))]
 
 use aimer::canvas::{FrameCanvas, InnerCanvas};
-use aimer::style::{LayoutSpacing, TextOverflow, TextStyle};
-use aimer::widget::base::WindowHandle;
-use aimer::{AnyWidget, BuildContext, Color, Column, Container, ResolvedSize, ScrollAxis, Scrollable, SizedBox, Vec2d, Widget};
 use aimer::markdown::MarkdownViewer;
+use aimer::style::{LayoutSpacing, TextOverflow, TextStyle};
 use aimer::text::Text;
+use aimer::widget::base::WindowHandle;
+use aimer::{
+    AnyWidget, BuildContext, Color, Column, Container, ResolvedSize, ScrollAxis, Scrollable, SizedBox, Vec2d, Widget,
+};
 use aimer_attribute::BoxConstraint;
 use aimer_time::Instant;
 
@@ -55,10 +57,7 @@ fn context<'a>(canvas: FrameCanvas<'a>, runtime: &tokio::runtime::Runtime) -> Bu
         1.0,
         Vec2d::default(),
         Vec2d::default(),
-        WindowHandle::headless(
-            winit::dpi::PhysicalSize::new(VIEWPORT_W as u32, VIEWPORT_H as u32),
-            1.0,
-        ),
+        WindowHandle::headless(winit::dpi::PhysicalSize::new(VIEWPORT_W as u32, VIEWPORT_H as u32), 1.0),
         runtime.handle().clone(),
     );
     ctx.box_constraint = BoxConstraint {
@@ -198,10 +197,7 @@ fn windowed(turns: usize, flavor: Flavor, extra: usize) -> AnyWidget {
             .builder(move |&turn| {
                 let grow = if turn + 1 == turns { extra } else { 0 };
                 Column::new().children([
-                    Container::new()
-                        .fit_content()
-                        .child(Text::new(user_text(turn)))
-                        .boxed(),
+                    Container::new().fit_content().child(Text::new(user_text(turn))).boxed(),
                     SizedBox::new().height(ENTRY_GAP).boxed(),
                     activity_row(),
                     SizedBox::new().height(ENTRY_GAP).boxed(),
@@ -257,12 +253,7 @@ impl Scenario {
     }
 }
 
-fn run(
-    runtime: &tokio::runtime::Runtime,
-    turns: usize,
-    flavor: Flavor,
-    scenario: Scenario,
-) -> Line {
+fn run(runtime: &tokio::runtime::Runtime, turns: usize, flavor: Flavor, scenario: Scenario) -> Line {
     let inner = InnerCanvas::new();
     let canvas = FrameCanvas::new(&inner);
     let ctx = context(canvas, runtime);

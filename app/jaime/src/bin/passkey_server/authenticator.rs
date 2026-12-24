@@ -31,9 +31,8 @@ impl SoftAuthenticator {
     pub fn new(credential_id: u8) -> Self {
         let rng = SystemRandom::new();
         let pkcs8 = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &rng).unwrap();
-        let key =
-            EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8.as_ref(), &rng)
-                .unwrap();
+        let key = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8.as_ref(), &rng)
+            .unwrap();
         Self {
             key,
             rng,
@@ -50,12 +49,23 @@ impl SoftAuthenticator {
     }
 
     fn auth_data(&self, rp_id: &str, flags: u8, attested: bool) -> Vec<u8> {
-        let mut data = digest(&SHA256, rp_id.as_bytes()).as_ref().to_vec();
+        let mut data = digest(&SHA256, rp_id.as_bytes())
+            .as_ref()
+            .to_vec();
         data.push(flags);
-        data.extend_from_slice(&self.sign_count.to_be_bytes());
+        data.extend_from_slice(
+            &self
+                .sign_count
+                .to_be_bytes(),
+        );
         if attested {
             data.extend_from_slice(&[0u8; 16]);
-            data.extend_from_slice(&(self.credential_id.len() as u16).to_be_bytes());
+            data.extend_from_slice(
+                &(self
+                    .credential_id
+                    .len() as u16)
+                    .to_be_bytes(),
+            );
             data.extend_from_slice(&self.credential_id);
             data.extend_from_slice(&self.cose_key());
         }
@@ -63,7 +73,10 @@ impl SoftAuthenticator {
     }
 
     fn cose_key(&self) -> Vec<u8> {
-        let point = self.key.public_key().as_ref();
+        let point = self
+            .key
+            .public_key()
+            .as_ref();
         let mut key = vec![0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01];
         key.extend_from_slice(&[0x21, 0x58, 0x20]);
         key.extend_from_slice(&point[1..33]);
@@ -115,7 +128,12 @@ impl SoftAuthenticator {
         let authenticator_data = self.auth_data(rp_id, 0x01, false);
         let mut signed = authenticator_data.clone();
         signed.extend_from_slice(digest(&SHA256, &client_data_json).as_ref());
-        let signature = self.key.sign(&self.rng, &signed).unwrap().as_ref().to_vec();
+        let signature = self
+            .key
+            .sign(&self.rng, &signed)
+            .unwrap()
+            .as_ref()
+            .to_vec();
         Asserted {
             client_data_json,
             authenticator_data,

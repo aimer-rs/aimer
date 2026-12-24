@@ -86,10 +86,16 @@ impl FromStr for Tree {
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let mut nodes: Vec<Node> = Vec::new();
         for (index, line) in text.split_terminator('\n').enumerate() {
-            let node = parse_node(line).map_err(|reason| ParseError { line: index + 1, reason })?;
+            let node = parse_node(line).map_err(|reason| ParseError {
+                line: index + 1,
+                reason,
+            })?;
             let deepest = nodes.last().map_or(0, |last| last.depth.saturating_add(1));
             if node.depth > deepest {
-                return Err(ParseError { line: index + 1, reason: "an element with no parent" });
+                return Err(ParseError {
+                    line: index + 1,
+                    reason: "an element with no parent",
+                });
             }
             nodes.push(node);
         }
@@ -118,14 +124,28 @@ fn parse_node(line: &str) -> Result<Node, &'static str> {
         .filter_map(|field| field.split_once('='))
         .map(|(name, value)| Ok((unescape(name)?, unescape(value)?)))
         .collect::<Result<_, &'static str>>()?;
-    Ok(Node { depth, id, name, type_name, label, value, bounds, properties })
+    Ok(Node {
+        depth,
+        id,
+        name,
+        type_name,
+        label,
+        value,
+        bounds,
+        properties,
+    })
 }
 
 fn parse_bounds(text: &str) -> Result<Bounds, &'static str> {
     let bad = "a bad rectangle";
     let mut numbers = text.split(',').map(|number| number.parse::<f32>().map_err(|_| bad));
     let mut next = || numbers.next().unwrap_or(Err(bad));
-    let bounds = Bounds { x: next()?, y: next()?, width: next()?, height: next()? };
+    let bounds = Bounds {
+        x: next()?,
+        y: next()?,
+        width: next()?,
+        height: next()?,
+    };
     if numbers.next().is_some() || !is_finite(&bounds) {
         return Err(bad);
     }
@@ -133,7 +153,9 @@ fn parse_bounds(text: &str) -> Result<Bounds, &'static str> {
 }
 
 fn is_finite(bounds: &Bounds) -> bool {
-    [bounds.x, bounds.y, bounds.width, bounds.height].iter().all(|number| number.is_finite())
+    [bounds.x, bounds.y, bounds.width, bounds.height]
+        .iter()
+        .all(|number| number.is_finite())
 }
 
 fn parse_optional(field: &str) -> Result<Option<String>, &'static str> {
@@ -187,14 +209,28 @@ mod tests {
             type_name: "StatelessElement".into(),
             label: Some("a\tb\nc\\d\r".into()),
             value: Some(String::new()),
-            bounds: Some(Bounds { x: -4.5, y: 0.0, width: 100.25, height: 20.0 }),
+            bounds: Some(Bounds {
+                x: -4.5,
+                y: 0.0,
+                width: 100.25,
+                height: 20.0,
+            }),
             properties: vec![("gap".into(), "4px".into())],
         }
     }
 
     #[test]
     fn a_tree_survives_the_round_trip_with_every_field() {
-        let tree = Tree { nodes: vec![full(), Node { depth: 1, name: "Leaf".into(), ..Node::default() }] };
+        let tree = Tree {
+            nodes: vec![
+                full(),
+                Node {
+                    depth: 1,
+                    name: "Leaf".into(),
+                    ..Node::default()
+                },
+            ],
+        };
         let text = tree.encode();
         assert_eq!(text.lines().count(), 2, "one line per node, whatever a label holds");
         assert_eq!(text.parse::<Tree>(), Ok(tree));
@@ -209,7 +245,12 @@ mod tests {
     #[test]
     fn a_bound_that_is_not_a_number_is_left_out() {
         let mut node = full();
-        node.bounds = Some(Bounds { x: f32::NAN, y: 0.0, width: 1.0, height: 1.0 });
+        node.bounds = Some(Bounds {
+            x: f32::NAN,
+            y: 0.0,
+            width: 1.0,
+            height: 1.0,
+        });
         let back: Tree = Tree { nodes: vec![node] }.encode().parse().expect("still a tree");
         assert_eq!(back.nodes[0].bounds, None);
     }
@@ -244,13 +285,23 @@ mod tests {
             ("odd = name".to_owned(), "a\tb\nc = d".to_owned()),
             ("empty".to_owned(), String::new()),
         ];
-        let tree = Tree { nodes: vec![Node { name: "Text".into(), properties, ..Node::default() }] };
+        let tree = Tree {
+            nodes: vec![Node {
+                name: "Text".into(),
+                properties,
+                ..Node::default()
+            }],
+        };
         let text = tree.encode();
         assert_eq!(text.lines().count(), 1);
         let read: Tree = text.parse().expect("read");
         // The first `=` of a field ends the name, so a name cannot hold one.
         let expected = [("font_size", "13"), ("odd : name", "a\tb\nc = d"), ("empty", "")];
-        let read: Vec<(&str, &str)> = read.nodes[0].properties.iter().map(|(name, value)| (name.as_str(), value.as_str())).collect();
+        let read: Vec<(&str, &str)> = read.nodes[0]
+            .properties
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_str()))
+            .collect();
         assert_eq!(read, expected);
     }
 

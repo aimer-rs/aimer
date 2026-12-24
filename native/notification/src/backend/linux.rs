@@ -31,8 +31,8 @@ use zbus::{MatchRule, message};
 use super::Backend;
 use crate::scheduler::Scheduler;
 use crate::{
-    Notification, NotificationActionId, NotificationError, NotificationEvent, NotificationHandler,
-    NotificationId, Permission, PermissionCallback,
+    Notification, NotificationActionId, NotificationError, NotificationEvent, NotificationHandler, NotificationId,
+    Permission, PermissionCallback,
 };
 
 const DESTINATION: &str = "org.freedesktop.Notifications";
@@ -59,7 +59,10 @@ struct Capabilities {
 impl Capabilities {
     fn from_names<S: AsRef<str>>(names: &[S]) -> Self {
         let has = |wanted: &[&str]| names.iter().any(|name| wanted.contains(&name.as_ref()));
-        Self { actions: has(&["actions"]), sound: has(&["sound", "sound-name", "suppress-sound"]) }
+        Self {
+            actions: has(&["actions"]),
+            sound: has(&["sound", "sound-name", "suppress-sound"]),
+        }
     }
 }
 
@@ -91,9 +94,10 @@ fn action_event(notification: NotificationId, key: &str) -> Option<NotificationE
     if key == DEFAULT_ACTION {
         return Some(NotificationEvent::Clicked(notification));
     }
-    key.parse::<u32>()
-        .ok()
-        .map(|action| NotificationEvent::Action { notification, action: NotificationActionId(action) })
+    key.parse::<u32>().ok().map(|action| NotificationEvent::Action {
+        notification,
+        action: NotificationActionId(action),
+    })
 }
 
 /// A `NotificationClosed` reason as an event. Expiry (1), `CloseNotification`
@@ -215,12 +219,16 @@ impl Shared {
         let Some(member) = header.member() else { return };
         let event = match member.as_str() {
             "ActionInvoked" => {
-                let Ok((server, key)) = message.body().deserialize::<(u32, String)>() else { return };
+                let Ok((server, key)) = message.body().deserialize::<(u32, String)>() else {
+                    return;
+                };
                 let notification = self.ids().resolve(server);
                 notification.and_then(|id| action_event(id, &key))
             }
             "NotificationClosed" => {
-                let Ok((server, reason)) = message.body().deserialize::<(u32, u32)>() else { return };
+                let Ok((server, reason)) = message.body().deserialize::<(u32, u32)>() else {
+                    return;
+                };
                 // Closed for good: the id is gone from the server either way.
                 let notification = self.ids().remove_server(server);
                 notification.and_then(|id| closed_event(id, reason))
@@ -347,7 +355,10 @@ mod tests {
     use super::*;
     use crate::NotificationAction;
 
-    const ALL: Capabilities = Capabilities { actions: true, sound: true };
+    const ALL: Capabilities = Capabilities {
+        actions: true,
+        sound: true,
+    };
 
     fn note() -> Notification {
         Notification::new(NotificationId(7)).title("t")
@@ -355,8 +366,20 @@ mod tests {
 
     #[test]
     fn capabilities_are_read_from_names() {
-        assert_eq!(Capabilities::from_names(&["body", "actions"]), Capabilities { actions: true, sound: false });
-        assert_eq!(Capabilities::from_names(&["sound"]), Capabilities { actions: false, sound: true });
+        assert_eq!(
+            Capabilities::from_names(&["body", "actions"]),
+            Capabilities {
+                actions: true,
+                sound: false
+            }
+        );
+        assert_eq!(
+            Capabilities::from_names(&["sound"]),
+            Capabilities {
+                actions: false,
+                sound: true
+            }
+        );
         assert!(Capabilities::from_names(&["suppress-sound"]).sound);
         assert_eq!(Capabilities::from_names::<&str>(&[]), Capabilities::default());
     }
@@ -377,26 +400,47 @@ mod tests {
     #[test]
     fn no_actions_are_sent_without_the_capability() {
         let n = note().action(NotificationAction::new(NotificationActionId(1), "Snooze"));
-        assert!(action_list(&n, Capabilities { actions: false, sound: true }).is_empty());
+        assert!(
+            action_list(
+                &n,
+                Capabilities {
+                    actions: false,
+                    sound: true
+                }
+            )
+            .is_empty()
+        );
     }
 
     #[test]
     fn sound_is_muted_only_when_asked_and_supported() {
         assert!(mutes_sound(&note().sound(false), ALL));
         assert!(!mutes_sound(&note(), ALL));
-        assert!(!mutes_sound(&note().sound(false), Capabilities { actions: true, sound: false }));
+        assert!(!mutes_sound(
+            &note().sound(false),
+            Capabilities {
+                actions: true,
+                sound: false
+            }
+        ));
     }
 
     #[test]
     fn default_key_is_a_click() {
-        assert_eq!(action_event(NotificationId(3), "default"), Some(NotificationEvent::Clicked(NotificationId(3))));
+        assert_eq!(
+            action_event(NotificationId(3), "default"),
+            Some(NotificationEvent::Clicked(NotificationId(3)))
+        );
     }
 
     #[test]
     fn numeric_key_is_an_action() {
         assert_eq!(
             action_event(NotificationId(3), "42"),
-            Some(NotificationEvent::Action { notification: NotificationId(3), action: NotificationActionId(42) })
+            Some(NotificationEvent::Action {
+                notification: NotificationId(3),
+                action: NotificationActionId(42)
+            })
         );
     }
 

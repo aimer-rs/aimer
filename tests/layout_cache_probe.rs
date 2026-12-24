@@ -3,10 +3,13 @@
 
 use aimer::canvas::{FrameCanvas, InnerCanvas};
 use aimer::style::LayoutSpacing;
+use aimer::text::Text;
 use aimer::widget::base::WindowHandle;
 use aimer::widget::layout_cache::probe;
-use aimer::{AnyWidget, BoxAlignment, BuildContext, Color, Column, Container, Drawable, LayoutElement, ResolvedSize, Vec2d, Widget};
-use aimer::text::Text;
+use aimer::{
+    AnyWidget, BoxAlignment, BuildContext, Color, Column, Container, Drawable, LayoutElement, ResolvedSize, Vec2d,
+    Widget,
+};
 use aimer::{ScrollAxis, ScrollController, Scrollable};
 use aimer_attribute::BoxConstraint;
 
@@ -23,10 +26,7 @@ fn context<'a>(canvas: FrameCanvas<'a>, runtime: &tokio::runtime::Runtime) -> Bu
         1.0,
         Vec2d::default(),
         Vec2d::default(),
-        WindowHandle::headless(
-            winit::dpi::PhysicalSize::new(VIEWPORT_W as u32, VIEWPORT_H as u32),
-            1.0,
-        ),
+        WindowHandle::headless(winit::dpi::PhysicalSize::new(VIEWPORT_W as u32, VIEWPORT_H as u32), 1.0),
         runtime.handle().clone(),
     );
     ctx.box_constraint = BoxConstraint {
@@ -72,11 +72,7 @@ fn frame_cost_while_scrolling() {
         .build()
         .expect("test runtime");
 
-    let profile = if cfg!(debug_assertions) {
-        "debug"
-    } else {
-        "release"
-    };
+    let profile = if cfg!(debug_assertions) { "debug" } else { "release" };
     println!("profile = {profile}");
     println!(
         "{:>22}  {:>10}  {:>12}  {:>26}",

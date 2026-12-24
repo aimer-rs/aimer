@@ -20,15 +20,13 @@ use std::rc::Rc;
 
 use aimer_alloc::{CollectTracked, track};
 use aimer_attribute::ResolvedSize;
-use aimer_cupid::text_layout::{
-    ParagraphMetrics, TextCluster, TextInteractionLayout, TextLine, TextWritingMode,
-};
+use aimer_cupid::text_layout::{ParagraphMetrics, TextCluster, TextInteractionLayout, TextLine, TextWritingMode};
 use aimer_style::{TextOverflow, TextStyle, TextTransform};
 use aimer_widget::text_layout_epoch;
 
 use super::{
-    BuildContext, GraphemeBox, Paragraph, PreparedFragment, PreparedLayout, PreparedLineBreak,
-    prepare_background_runs, prepare_decorations,
+    BuildContext, GraphemeBox, Paragraph, PreparedFragment, PreparedLayout, PreparedLineBreak, prepare_background_runs,
+    prepare_decorations,
 };
 use crate::TextSource;
 use crate::text_span::ResolvedTextSpan;
@@ -83,10 +81,9 @@ struct Entry {
 /// About how many bytes `layout` holds: its clusters, grapheme boxes and
 /// fragments, which is nearly all of it.
 fn layout_bytes(layout: &PreparedLayout) -> usize {
-    let clusters = layout
-        .aimer_interaction
-        .as_ref()
-        .map_or(0, |interaction| interaction.clusters.len() * std::mem::size_of::<TextCluster>());
+    let clusters = layout.aimer_interaction.as_ref().map_or(0, |interaction| {
+        interaction.clusters.len() * std::mem::size_of::<TextCluster>()
+    });
     clusters
         + layout.graphemes.len() * std::mem::size_of::<GraphemeBox>()
         + layout.fragments.len() * (std::mem::size_of::<PreparedFragment>() + 24)
@@ -137,7 +134,14 @@ impl ChunkCache {
     fn insert(&mut self, key: ChunkKey, layout: Rc<PreparedLayout>) {
         self.clock += 1;
         let bytes = layout_bytes(&layout);
-        if let Some(replaced) = self.entries.insert(key, Entry { layout, used: self.clock, bytes }) {
+        if let Some(replaced) = self.entries.insert(
+            key,
+            Entry {
+                layout,
+                used: self.clock,
+                bytes,
+            },
+        ) {
             self.bytes -= replaced.bytes;
         }
         self.bytes += bytes;
@@ -152,7 +156,13 @@ impl ChunkCache {
     }
 
     fn with_budget(budget: usize) -> Self {
-        Self { styles: Vec::new(), entries: HashMap::new(), clock: 0, bytes: 0, budget }
+        Self {
+            styles: Vec::new(),
+            entries: HashMap::new(),
+            clock: 0,
+            bytes: 0,
+            budget,
+        }
     }
 }
 
@@ -216,17 +226,11 @@ pub(super) fn chunks_laid_out() -> usize {
 ///
 /// They follow the clusters of the text, one per break unless it merged into the
 /// cluster before it, so they are found from the end, breaks last to first.
-fn first_break_cluster(
-    clusters: &[TextCluster],
-    line_breaks: &[PreparedLineBreak],
-) -> usize {
+fn first_break_cluster(clusters: &[TextCluster], line_breaks: &[PreparedLineBreak]) -> usize {
     let mut from = clusters.len();
     for line_break in line_breaks.iter().rev() {
         match clusters[..from].last() {
-            Some(cluster)
-                if cluster.line_index == line_break.line
-                    && cluster.text_range == line_break.source_range =>
-            {
+            Some(cluster) if cluster.line_index == line_break.line && cluster.text_range == line_break.source_range => {
                 from -= 1;
             }
             _ => {}
@@ -255,13 +259,25 @@ struct ChunkSpec {
 
 impl ChunkSpec {
     fn new(start: usize) -> Self {
-        Self { start, len: 0, slices: Vec::new(), content: 0, prefix: None }
+        Self {
+            start,
+            len: 0,
+            slices: Vec::new(),
+            content: 0,
+            prefix: None,
+        }
     }
 
     /// The chunk after one that ended in a line feed held by `span`, whose style
     /// (`header`) it takes part in the key of.
     fn following(start: usize, span: usize, header: u64) -> Self {
-        Self { start, len: 0, slices: Vec::new(), content: mix(1, header), prefix: Some(span) }
+        Self {
+            start,
+            len: 0,
+            slices: Vec::new(),
+            content: mix(1, header),
+            prefix: Some(span),
+        }
     }
 
     /// How many bytes of the layout's own text come before the chunk's: the line
@@ -281,7 +297,10 @@ fn mix(hash: u64, word: u64) -> u64 {
 fn hash_bytes(mut hash: u64, bytes: &[u8]) -> u64 {
     let mut words = bytes.chunks_exact(8);
     for word in &mut words {
-        hash = mix(hash, u64::from_le_bytes(word.try_into().expect("a chunk of eight bytes")));
+        hash = mix(
+            hash,
+            u64::from_le_bytes(word.try_into().expect("a chunk of eight bytes")),
+        );
     }
     let mut tail = 0u64;
     for (index, byte) in words.remainder().iter().enumerate() {
@@ -326,7 +345,10 @@ fn plan_chunks(spans: &[ResolvedTextSpan], cache: &mut ChunkCache) -> Vec<ChunkS
                     at = end;
                     if cut {
                         current.content = mix(current.content, mix(header, (end - slice_start) as u64));
-                        current.slices.push(SpanSlice { span: index, range: slice_start..end });
+                        current.slices.push(SpanSlice {
+                            span: index,
+                            range: slice_start..end,
+                        });
                         current.len = offset + end - current.start;
                         let next_start = current.start + current.len;
                         chunks.push(std::mem::replace(
@@ -344,9 +366,11 @@ fn plan_chunks(spans: &[ResolvedTextSpan], cache: &mut ChunkCache) -> Vec<ChunkS
             }
         }
         if slice_start < text.len() {
-            current.content =
-                mix(current.content, mix(header, (text.len() - slice_start) as u64));
-            current.slices.push(SpanSlice { span: index, range: slice_start..text.len() });
+            current.content = mix(current.content, mix(header, (text.len() - slice_start) as u64));
+            current.slices.push(SpanSlice {
+                span: index,
+                range: slice_start..text.len(),
+            });
         }
         offset += text.len();
     }
@@ -362,11 +386,7 @@ fn plan_chunks(spans: &[ResolvedTextSpan], cache: &mut ChunkCache) -> Vec<ChunkS
 impl Paragraph {
     /// The layout of a long paragraph made from chunk layouts, or `None` when the
     /// paragraph is one that is laid out whole.
-    pub(super) fn compute_chunked(
-        &self,
-        ctx: &BuildContext,
-        include_graphemes: bool,
-    ) -> Option<PreparedLayout> {
+    pub(super) fn compute_chunked(&self, ctx: &BuildContext, include_graphemes: bool) -> Option<PreparedLayout> {
         let min_bytes = MIN_BYTES.with(std::cell::Cell::get).unwrap_or(CHUNKING_MIN_BYTES);
         self.chunked_layout(ctx, include_graphemes, min_bytes)
     }
@@ -454,12 +474,7 @@ impl Paragraph {
     }
 
     /// Lays one chunk out as a paragraph of its own.
-    fn lay_out_chunk(
-        &self,
-        ctx: &BuildContext,
-        include_graphemes: bool,
-        chunk: &ChunkSpec,
-    ) -> PreparedLayout {
+    fn lay_out_chunk(&self, ctx: &BuildContext, include_graphemes: bool, chunk: &ChunkSpec) -> PreparedLayout {
         // The line feed above a chunk's first line comes first, so that line is
         // measured with the break metrics it has in the whole paragraph.
         let prefix = chunk.prefix.map(|span| {
@@ -481,13 +496,7 @@ impl Paragraph {
                 span
             }))
             .collect();
-        let chunk_paragraph = Paragraph::with_layout(
-            spans,
-            self.text_align,
-            self.overflow,
-            self.line_height,
-            0.0,
-        );
+        let chunk_paragraph = Paragraph::with_layout(spans, self.text_align, self.overflow, self.line_height, 0.0);
         chunk_paragraph.compute_layout_whole(ctx, include_graphemes, true)
     }
 
@@ -516,7 +525,11 @@ impl Paragraph {
         let fragment_count = parts.iter().map(|part| part.fragments.len()).sum();
         let cluster_count = parts
             .iter()
-            .map(|part| part.aimer_interaction.as_ref().map_or(0, |layout| layout.clusters.len()))
+            .map(|part| {
+                part.aimer_interaction
+                    .as_ref()
+                    .map_or(0, |layout| layout.clusters.len())
+            })
             .sum();
         let mut fragments = Vec::with_capacity(fragment_count);
         let mut graphemes = Vec::new();
@@ -527,8 +540,7 @@ impl Paragraph {
         let mut lines = Vec::new();
         let mut clusters = Vec::with_capacity(cluster_count);
         let mut break_clusters = Vec::new();
-        let (mut ascent, mut descent, mut line_gap, mut line_height) =
-            (0.0_f32, 0.0_f32, 0.0_f32, 0.0_f32);
+        let (mut ascent, mut descent, mut line_gap, mut line_height) = (0.0_f32, 0.0_f32, 0.0_f32, 0.0_f32);
         let (mut line_offset, mut y_offset) = (0usize, 0.0_f32);
         let shift = |range: &Range<usize>, base: usize| range.start + base..range.end + base;
 
@@ -630,7 +642,11 @@ impl Paragraph {
                 if !own_line(cluster.line_index) {
                     continue;
                 }
-                let target = if at >= breaks_from { &mut break_clusters } else { &mut clusters };
+                let target = if at >= breaks_from {
+                    &mut break_clusters
+                } else {
+                    &mut clusters
+                };
                 target.push(TextCluster {
                     text_range: shift(&cluster.text_range, base),
                     line_index: line_shift(cluster.line_index),
@@ -691,10 +707,7 @@ mod tests {
     use aimer_alloc::track;
     use aimer_attribute::{ResolvedSize, Vec2d};
     use aimer_canvas::{FrameCanvas, InnerCanvas};
-    use aimer_style::{
-        FontWeight, LineHeight, TextAlign, TextDecoration, TextDecorationLine, TextOverflow,
-        TextStyle,
-    };
+    use aimer_style::{FontWeight, LineHeight, TextAlign, TextDecoration, TextDecorationLine, TextOverflow, TextStyle};
     use aimer_widget::base::{BuildContext, Color, WindowHandle};
 
     use super::super::{Paragraph, PreparedLayout};
@@ -809,10 +822,18 @@ mod tests {
             near(got.ascent, want.ascent, &format!("{at} ascent"));
             near(got.descent, want.descent, &format!("{at} descent"));
         }
-        assert_eq!(chunked.decorations.len(), whole.decorations.len(), "{what}: decorations");
+        assert_eq!(
+            chunked.decorations.len(),
+            whole.decorations.len(),
+            "{what}: decorations"
+        );
         for (got, want) in chunked.decorations.iter().zip(&whole.decorations) {
             assert_eq!(got.fragment_index, want.fragment_index, "{what}: decoration fragment");
-            near(got.underline_center, want.underline_center, &format!("{what}: underline"));
+            near(
+                got.underline_center,
+                want.underline_center,
+                &format!("{what}: underline"),
+            );
         }
         assert_eq!(chunked.graphemes.len(), whole.graphemes.len(), "{what}: graphemes");
         for (got, want) in chunked.graphemes.iter().zip(&whole.graphemes) {
@@ -830,7 +851,11 @@ mod tests {
                 near(got.x, want.x, &format!("{what}: paint run x"));
             }
         }
-        assert_eq!(chunked.backgrounds.len(), whole.backgrounds.len(), "{what}: backgrounds");
+        assert_eq!(
+            chunked.backgrounds.len(),
+            whole.backgrounds.len(),
+            "{what}: backgrounds"
+        );
         for (got, want) in chunked.backgrounds.iter().zip(&whole.backgrounds) {
             assert_eq!(got.line, want.line, "{what}: background line");
             near(got.x, want.x, &format!("{what}: background x"));
@@ -838,7 +863,11 @@ mod tests {
             near(got.width, want.width, &format!("{what}: background width"));
             near(got.height, want.height, &format!("{what}: background height"));
         }
-        assert_eq!(chunked.line_breaks.len(), whole.line_breaks.len(), "{what}: line breaks");
+        assert_eq!(
+            chunked.line_breaks.len(),
+            whole.line_breaks.len(),
+            "{what}: line breaks"
+        );
         for (got, want) in chunked.line_breaks.iter().zip(&whole.line_breaks) {
             assert_eq!(got.source_range, want.source_range, "{what}: break source");
             assert_eq!(got.line, want.line, "{what}: break line");
@@ -847,7 +876,11 @@ mod tests {
             near(got.hit_width, want.hit_width, &format!("{what}: break hit width"));
             near(got.height, want.height, &format!("{what}: break height"));
         }
-        assert_eq!(chunked.line_heights.len(), whole.line_heights.len(), "{what}: line heights");
+        assert_eq!(
+            chunked.line_heights.len(),
+            whole.line_heights.len(),
+            "{what}: line heights"
+        );
         for (got, want) in chunked.line_heights.iter().zip(&whole.line_heights) {
             near(*got, *want, &format!("{what}: line height"));
         }
@@ -882,11 +915,31 @@ mod tests {
             near(got.height, want.height, &format!("{at} height"));
         }
         near(got.metrics.width, want.metrics.width, &format!("{what}: metrics width"));
-        near(got.metrics.height, want.metrics.height, &format!("{what}: metrics height"));
-        near(got.metrics.ascent, want.metrics.ascent, &format!("{what}: metrics ascent"));
-        near(got.metrics.descent, want.metrics.descent, &format!("{what}: metrics descent"));
-        near(got.metrics.line_gap, want.metrics.line_gap, &format!("{what}: metrics gap"));
-        near(got.metrics.line_height, want.metrics.line_height, &format!("{what}: metrics line height"));
+        near(
+            got.metrics.height,
+            want.metrics.height,
+            &format!("{what}: metrics height"),
+        );
+        near(
+            got.metrics.ascent,
+            want.metrics.ascent,
+            &format!("{what}: metrics ascent"),
+        );
+        near(
+            got.metrics.descent,
+            want.metrics.descent,
+            &format!("{what}: metrics descent"),
+        );
+        near(
+            got.metrics.line_gap,
+            want.metrics.line_gap,
+            &format!("{what}: metrics gap"),
+        );
+        near(
+            got.metrics.line_height,
+            want.metrics.line_height,
+            &format!("{what}: metrics line height"),
+        );
         assert_eq!(got.metrics.line_count, want.metrics.line_count, "{what}: line count");
     }
 
@@ -898,16 +951,40 @@ mod tests {
     fn chunks_assemble_to_what_laying_the_paragraph_out_whole_gives() {
         let cases = [
             ("left", TextAlign::TopLeft, LineHeight::default(), 300.0, 1.0, false),
-            ("trailing newline", TextAlign::TopLeft, LineHeight::default(), 300.0, 1.0, true),
-            ("centred", TextAlign::TopCenter, LineHeight::default(), 280.0, 1.0, false),
-            ("fixed line height", TextAlign::TopLeft, LineHeight::Px(30.0), 300.0, 1.0, false),
+            (
+                "trailing newline",
+                TextAlign::TopLeft,
+                LineHeight::default(),
+                300.0,
+                1.0,
+                true,
+            ),
+            (
+                "centred",
+                TextAlign::TopCenter,
+                LineHeight::default(),
+                280.0,
+                1.0,
+                false,
+            ),
+            (
+                "fixed line height",
+                TextAlign::TopLeft,
+                LineHeight::Px(30.0),
+                300.0,
+                1.0,
+                false,
+            ),
             ("scaled", TextAlign::TopRight, LineHeight::default(), 240.0, 2.0, true),
         ];
         for (what, align, line_height, width, scale, trailing) in cases {
             with_context(width, scale, |ctx| {
                 for include_graphemes in [false, true] {
-                    let whole = paragraph(spans(120, trailing), align, line_height)
-                        .compute_layout_whole(ctx, include_graphemes, false);
+                    let whole = paragraph(spans(120, trailing), align, line_height).compute_layout_whole(
+                        ctx,
+                        include_graphemes,
+                        false,
+                    );
                     let chunked = paragraph(spans(120, trailing), align, line_height)
                         .chunked_layout(ctx, include_graphemes, 0)
                         .unwrap_or_else(|| panic!("{what}: the paragraph was not chunked"));
@@ -927,15 +1004,32 @@ mod tests {
         // chunk or another: the chunks are laid out apart and the width is the widest of them.
         let cases = [
             ("left", TextAlign::TopLeft, LineHeight::default(), 300.0, 1.0, false),
-            ("trailing newline", TextAlign::TopLeft, LineHeight::default(), 300.0, 1.0, true),
-            ("fixed line height", TextAlign::MidLeft, LineHeight::Px(30.0), 300.0, 1.0, false),
+            (
+                "trailing newline",
+                TextAlign::TopLeft,
+                LineHeight::default(),
+                300.0,
+                1.0,
+                true,
+            ),
+            (
+                "fixed line height",
+                TextAlign::MidLeft,
+                LineHeight::Px(30.0),
+                300.0,
+                1.0,
+                false,
+            ),
             ("scaled", TextAlign::TopLeft, LineHeight::default(), 240.0, 2.0, true),
         ];
         for (what, align, line_height, width, scale, trailing) in cases {
             with_context(width, scale, |ctx| {
                 for include_graphemes in [false, true] {
-                    let whole = clipped(spans(120, trailing), align, line_height)
-                        .compute_layout_whole(ctx, include_graphemes, false);
+                    let whole = clipped(spans(120, trailing), align, line_height).compute_layout_whole(
+                        ctx,
+                        include_graphemes,
+                        false,
+                    );
                     let chunked = clipped(spans(120, trailing), align, line_height)
                         .chunked_layout(ctx, include_graphemes, 0)
                         .unwrap_or_else(|| panic!("{what}: the paragraph was not chunked"));
@@ -971,9 +1065,16 @@ mod tests {
             if index % 5 == 4 {
                 // A box whose source runs over three hard lines, tall enough to matter.
                 // Every other one is a short box in the middle of a line, with no line feed.
-                let source = if index % 2 == 0 { "\n| a | b |\n| - | - |\n| 0 | 1 |\n" } else { "[img]" };
+                let source = if index % 2 == 0 {
+                    "\n| a | b |\n| - | - |\n| 0 | 1 |\n"
+                } else {
+                    "[img]"
+                };
                 let mut boxed = ResolvedTextSpan::plain(Rc::from(source), base());
-                boxed.inline_box = Some(crate::text_span::InlineBox::new(240.0, 20.0 + (index % 4) as f32 * 30.0));
+                boxed.inline_box = Some(crate::text_span::InlineBox::new(
+                    240.0,
+                    20.0 + (index % 4) as f32 * 30.0,
+                ));
                 out.push(boxed);
             }
         }
@@ -984,18 +1085,32 @@ mod tests {
     fn a_paragraph_with_boxes_assembles_to_what_laying_it_out_whole_gives() {
         let cases = [
             ("left", TextAlign::TopLeft, LineHeight::default(), 300.0, 1.0, false),
-            ("trailing newline", TextAlign::TopLeft, LineHeight::default(), 300.0, 1.0, true),
+            (
+                "trailing newline",
+                TextAlign::TopLeft,
+                LineHeight::default(),
+                300.0,
+                1.0,
+                true,
+            ),
             ("scaled", TextAlign::TopRight, LineHeight::default(), 240.0, 2.0, true),
         ];
         for (what, align, line_height, width, scale, trailing) in cases {
             with_context(width, scale, |ctx| {
                 for include_graphemes in [false, true] {
-                    let whole = paragraph(spans_with_boxes(120, trailing), align, line_height)
-                        .compute_layout_whole(ctx, include_graphemes, false);
+                    let whole = paragraph(spans_with_boxes(120, trailing), align, line_height).compute_layout_whole(
+                        ctx,
+                        include_graphemes,
+                        false,
+                    );
                     let chunked = paragraph(spans_with_boxes(120, trailing), align, line_height)
                         .chunked_layout(ctx, include_graphemes, 0)
                         .unwrap_or_else(|| panic!("{what}: the paragraph with boxes was not chunked"));
-                    assert_same(&chunked, &whole, &format!("boxes, {what} graphemes={include_graphemes}"));
+                    assert_same(
+                        &chunked,
+                        &whole,
+                        &format!("boxes, {what} graphemes={include_graphemes}"),
+                    );
                 }
             });
         }
@@ -1018,7 +1133,9 @@ mod tests {
             }
             let mut rest = line;
             while let Some(open) = rest.find("**") {
-                let Some(close) = rest[open + 2..].find("**") else { break };
+                let Some(close) = rest[open + 2..].find("**") else {
+                    break;
+                };
                 let end = open + 2 + close + 2;
                 push(&rest[..open], base());
                 push(&rest[open..end], base().font_weight(FontWeight::Bold));
@@ -1032,7 +1149,9 @@ mod tests {
     fn note(sections: usize) -> String {
         let section = "## A section heading\nSome **bold** words and more words in a line, enough text \
             to wrap across the width of the pane a little.\n- item one\n- item two\n\n";
-        (0..sections).map(|index| section.replace("heading", &format!("heading {index}"))).collect()
+        (0..sections)
+            .map(|index| section.replace("heading", &format!("heading {index}")))
+            .collect()
     }
 
     fn whole_layout(ctx: &BuildContext, text: &str) -> PreparedLayout {
@@ -1057,23 +1176,35 @@ mod tests {
             assert_same(&before, &whole_layout(ctx, &text), "the note");
 
             let edits: [(&str, Box<dyn Fn(&str) -> String>); 4] = [
-                ("a character typed", Box::new(|text| {
-                    let mut edited = text.to_owned();
-                    edited.insert(text.len() / 2, 'x');
-                    edited
-                })),
-                ("a line inserted", Box::new(|text| {
-                    let at = text[text.len() / 3..].find('\n').unwrap() + text.len() / 3 + 1;
-                    let mut edited = text.to_owned();
-                    edited.insert_str(at, "a new line\n");
-                    edited
-                })),
-                ("a line deleted", Box::new(|text| {
-                    let from = text[text.len() / 4..].find('\n').unwrap() + text.len() / 4 + 1;
-                    let to = from + text[from..].find('\n').unwrap() + 1;
-                    format!("{}{}", &text[..from], &text[to..])
-                })),
-                ("a bold word closed", Box::new(|text| text.replacen("**bold**", "**bold*", 1))),
+                (
+                    "a character typed",
+                    Box::new(|text| {
+                        let mut edited = text.to_owned();
+                        edited.insert(text.len() / 2, 'x');
+                        edited
+                    }),
+                ),
+                (
+                    "a line inserted",
+                    Box::new(|text| {
+                        let at = text[text.len() / 3..].find('\n').unwrap() + text.len() / 3 + 1;
+                        let mut edited = text.to_owned();
+                        edited.insert_str(at, "a new line\n");
+                        edited
+                    }),
+                ),
+                (
+                    "a line deleted",
+                    Box::new(|text| {
+                        let from = text[text.len() / 4..].find('\n').unwrap() + text.len() / 4 + 1;
+                        let to = from + text[from..].find('\n').unwrap() + 1;
+                        format!("{}{}", &text[..from], &text[to..])
+                    }),
+                ),
+                (
+                    "a bold word closed",
+                    Box::new(|text| text.replacen("**bold**", "**bold*", 1)),
+                ),
             ];
             for (what, edit) in edits {
                 let edited = edit(&text);
@@ -1116,7 +1247,10 @@ mod tests {
             backgrounds: track(Vec::new()),
             line_breaks: track(Vec::new()),
             line_heights: track(Vec::new()),
-            size: ResolvedSize { width: 0.0, height: 0.0 },
+            size: ResolvedSize {
+                width: 0.0,
+                height: 0.0,
+            },
             aimer_interaction: None,
         })
     }
@@ -1158,7 +1292,13 @@ mod tests {
             }));
             Rc::new(layout)
         };
-        let key = |content: u64| ChunkKey { content, len: 1, runs: 1, has_prefix: false, paragraph: 0 };
+        let key = |content: u64| ChunkKey {
+            content,
+            len: 1,
+            runs: 1,
+            has_prefix: false,
+            paragraph: 0,
+        };
         let one = layout_bytes(&layout_of(100));
         assert!(one >= 100 * std::mem::size_of::<aimer_cupid::text_layout::TextCluster>());
 
@@ -1172,7 +1312,12 @@ mod tests {
         assert!(cache.get(&key(0)).is_some());
         cache.insert(key(10), layout_of(100));
 
-        assert!(cache.bytes <= 10 * one, "the budget holds: {} of {}", cache.bytes, 10 * one);
+        assert!(
+            cache.bytes <= 10 * one,
+            "the budget holds: {} of {}",
+            cache.bytes,
+            10 * one
+        );
         assert!(cache.get(&key(10)).is_some(), "the chunk just added stays");
         assert!(cache.get(&key(0)).is_some(), "so does the one in use");
         assert!(cache.get(&key(1)).is_none(), "the least recently used goes first");
@@ -1198,7 +1343,11 @@ mod tests {
             let paragraph = || paragraph(markdown_spans(&text), TextAlign::TopLeft, LineHeight::default());
             let laid_out = super::chunks_laid_out();
             let whole = paragraph().prepare(ctx);
-            assert_eq!(super::chunks_laid_out(), laid_out, "a short paragraph is laid out whole");
+            assert_eq!(
+                super::chunks_laid_out(),
+                laid_out,
+                "a short paragraph is laid out whole"
+            );
 
             let chunked = super::with_chunking_min_bytes(0, || paragraph().prepare(ctx));
             assert!(super::chunks_laid_out() > laid_out, "in the scope it is chunked");
@@ -1284,7 +1433,10 @@ mod tests {
             }
             let first_chunk_end = super::CACHE.with(|cache| {
                 let planned = super::plan_chunks(&all, &mut cache.borrow_mut());
-                assert!(planned.len() >= 3, "need at least 3 chunks to test chunk 1 becoming chunk 0");
+                assert!(
+                    planned.len() >= 3,
+                    "need at least 3 chunks to test chunk 1 becoming chunk 0"
+                );
                 planned[1].slices[0].span
             });
             // Lay out the full paragraph so chunk 1 is cached with `prefix: Some(...)`.
@@ -1292,7 +1444,11 @@ mod tests {
             let _ = full.chunked_layout(ctx, true, 0).expect("chunked");
 
             // Now lay out a window starting at chunk 1, where that same text is chunk 0 (`prefix: None`).
-            let shifted = paragraph(all[first_chunk_end..].to_vec(), TextAlign::TopLeft, LineHeight::default());
+            let shifted = paragraph(
+                all[first_chunk_end..].to_vec(),
+                TextAlign::TopLeft,
+                LineHeight::default(),
+            );
             let got = shifted.chunked_layout(ctx, true, 0).expect("chunked shifted window");
             let want = shifted.compute_layout_whole(ctx, true, false);
             assert_same(&got, &want, "shifted window must match whole layout without colliding");

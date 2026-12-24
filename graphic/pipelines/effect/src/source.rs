@@ -40,12 +40,8 @@ pub(crate) fn module_source(program: &Program, language: ShaderLanguage) -> Resu
     if ext.is_empty() {
         let layout = file("layout.json").ok_or("the transpiler wrote no GLSL layout")?;
         return Ok(
-            aimer_cupid_gpu::glsl_package::assemble(
-                file("vert").as_deref(),
-                file("frag").as_deref(),
-                &layout,
-            )
-            .into_bytes(),
+            aimer_cupid_gpu::glsl_package::assemble(file("vert").as_deref(), file("frag").as_deref(), &layout)
+                .into_bytes(),
         );
     }
     file(ext)
@@ -109,9 +105,21 @@ mod tests {
             let frame_blocks = package
                 .resources
                 .iter()
-                .filter(|resource| matches!(resource, GlslResource::UniformBlock { group: 0, binding: 0, .. }))
+                .filter(|resource| {
+                    matches!(
+                        resource,
+                        GlslResource::UniformBlock {
+                            group: 0,
+                            binding: 0,
+                            ..
+                        }
+                    )
+                })
                 .count();
-            assert_eq!(frame_blocks, 2, "the frame block is declared in both stages: {language:?}");
+            assert_eq!(
+                frame_blocks, 2,
+                "the frame block is declared in both stages: {language:?}"
+            );
             assert!(
                 package.resources.iter().any(|resource| matches!(
                     resource,

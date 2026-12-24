@@ -12,12 +12,12 @@ use wasm_bindgen_futures::JsFuture;
 use wasm_bindgen_test::{wasm_bindgen_test, wasm_bindgen_test_configure};
 use web_sys::{Blob, BlobPropertyBag, HtmlCanvasElement, HtmlVideoElement, Url};
 
+use crate::WebGpuBackend;
 use crate::backend::{
     BufferDescriptor, BufferUsage, Extent3d, GpuBackend, Origin3d, TexelCopyBufferInfo, TexelCopyBufferLayout,
     TexelCopyTextureInfo, TextureAspect,
 };
 use crate::pipeline::WebGpuViewTarget;
-use crate::WebGpuBackend;
 
 wasm_bindgen_test_configure!(run_in_browser);
 
@@ -68,7 +68,9 @@ async fn a_video_is_copied_into_a_texture_with_its_first_row_first() {
     let video = halves_video().await;
     let registration = web_video::register(Rc::new(video));
 
-    let view = backend.import_video(registration.id(), 1, 64, 48).expect("the picture imports");
+    let view = backend
+        .import_video(registration.id(), 1, 64, 48)
+        .expect("the picture imports");
     let WebGpuViewTarget::Texture { _texture: texture, .. } = &view.0.target else {
         panic!("a video view is a texture view");
     };
@@ -80,7 +82,12 @@ async fn a_video_is_copied_into_a_texture_with_its_first_row_first() {
     let mut encoder = backend.create_command_encoder("readback");
     backend.copy_texture_to_buffer(
         &mut encoder,
-        &TexelCopyTextureInfo { texture, mip_level: 0, origin: Origin3d::ZERO, aspect: TextureAspect::All },
+        &TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: Origin3d::ZERO,
+            aspect: TextureAspect::All,
+        },
         &TexelCopyBufferInfo {
             buffer: &buffer,
             layout: TexelCopyBufferLayout {
@@ -89,10 +96,17 @@ async fn a_video_is_copied_into_a_texture_with_its_first_row_first() {
                 rows_per_image: Some(48),
             },
         },
-        Extent3d { width: 64, height: 48, depth_or_array_layers: 1 },
+        Extent3d {
+            width: 64,
+            height: 48,
+            depth_or_array_layers: 1,
+        },
     );
     backend.submit(encoder);
-    let bytes = backend.read_buffer_async(&buffer, u64::from(ROW_BYTES) * 48).await.expect("readback");
+    let bytes = backend
+        .read_buffer_async(&buffer, u64::from(ROW_BYTES) * 48)
+        .await
+        .expect("readback");
 
     let texel = |x: usize, row: usize| {
         let at = row * ROW_BYTES as usize + x * 4;
@@ -100,8 +114,14 @@ async fn a_video_is_copied_into_a_texture_with_its_first_row_first() {
     };
     let (top, bottom) = (texel(32, 5), texel(32, 42));
     // The codec is lossy, so the colours are only close.
-    assert!(top[0] > 200 && top[2] < 60, "the top of the picture is red, got {top:?}");
-    assert!(bottom[2] > 200 && bottom[0] < 60, "the bottom of the picture is blue, got {bottom:?}");
+    assert!(
+        top[0] > 200 && top[2] < 60,
+        "the top of the picture is red, got {top:?}"
+    );
+    assert!(
+        bottom[2] > 200 && bottom[0] < 60,
+        "the bottom of the picture is blue, got {bottom:?}"
+    );
 }
 
 #[wasm_bindgen_test]
@@ -121,5 +141,8 @@ async fn a_picture_is_copied_once_per_serial_and_unknown_videos_import_nothing()
     assert_ne!(texture_of(&first), texture_of(&resized), "a new size is a new texture");
 
     assert!(backend.import_video(u32::MAX, 1, 64, 48).is_none(), "no such element");
-    assert!(backend.import_video(registration.id(), 1, 0, 0).is_none(), "no picture yet");
+    assert!(
+        backend.import_video(registration.id(), 1, 0, 0).is_none(),
+        "no picture yet"
+    );
 }

@@ -1,9 +1,7 @@
 //! UIKit input ABI. Pointer coordinates and scroll deltas are window-local points.
 
 use aimer_attribute::position::Vec2d;
-use aimer_events::element::{
-    ElementEvent, KeyAction, Modifiers, NamedKey, ScrollDeltaKind, TouchPhase,
-};
+use aimer_events::element::{ElementEvent, KeyAction, Modifiers, NamedKey, ScrollDeltaKind, TouchPhase};
 use aimer_events::pointer::{PointerButton, PointerInfo, PointerSource};
 
 fn modifiers(flags: u64) -> Modifiers {
@@ -36,9 +34,7 @@ fn key(usage: u32, text: &str) -> Option<NamedKey> {
         225 | 229 => NamedKey::Other("Shift".into()),
         226 | 230 => NamedKey::Other("Alt".into()),
         227 | 231 => NamedKey::Other("Meta".into()),
-        _ if !text.is_empty() && !text.chars().any(char::is_control) => {
-            NamedKey::Other(text.into())
-        }
+        _ if !text.is_empty() && !text.chars().any(char::is_control) => NamedKey::Other(text.into()),
         _ => return None,
     })
 }
@@ -222,14 +218,7 @@ pub extern "C" fn aimer_ios_rotation_event(x: f64, y: f64, delta: f64, phase: u3
 /// movement since the previous callback in logical points.
 #[cfg(target_os = "ios")]
 #[unsafe(no_mangle)]
-pub extern "C" fn aimer_ios_pan_event(
-    x: f64,
-    y: f64,
-    delta_x: f64,
-    delta_y: f64,
-    phase: u32,
-    flags: u64,
-) {
+pub extern "C" fn aimer_ios_pan_event(x: f64, y: f64, delta_x: f64, delta_y: f64, phase: u32, flags: u64) {
     if let Some(event) = pan_event(x, y, delta_x, delta_y, phase) {
         send(event, flags);
     }
@@ -252,13 +241,7 @@ pub extern "C" fn aimer_ios_smart_zoom_event(x: f64, y: f64, flags: u64) {
 /// pointer is allowed only for zero length. Invalid UTF-8 is rejected.
 #[cfg(target_os = "ios")]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn aimer_ios_key_event(
-    usage: u32,
-    state: u32,
-    flags: u64,
-    ptr: *const u8,
-    len: usize,
-) {
+pub unsafe extern "C" fn aimer_ios_key_event(usage: u32, state: u32, flags: u64, ptr: *const u8, len: usize) {
     let Some(action) = action(state) else { return };
     if len > isize::MAX as usize || (len != 0 && ptr.is_null()) {
         return;
@@ -282,14 +265,7 @@ pub unsafe extern "C" fn aimer_ios_key_event(
     {
         text.make_ascii_lowercase();
     }
-    send(
-        ElementEvent::KeyInput {
-            key,
-            action,
-            modifiers,
-        },
-        flags,
-    );
+    send(ElementEvent::KeyInput { key, action, modifiers }, flags);
 }
 
 #[cfg(test)]

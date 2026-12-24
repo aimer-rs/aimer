@@ -90,9 +90,7 @@ impl Shape {
         match self {
             Shape::Static => swatch(count).boxed(),
             Shape::OneAnimating if index != 0 => swatch(count).boxed(),
-            Shape::OneAnimating | Shape::AllOpacity => {
-                AnimatedPaint::new(running(), swatch(count)).opacity().boxed()
-            }
+            Shape::OneAnimating | Shape::AllOpacity => AnimatedPaint::new(running(), swatch(count)).opacity().boxed(),
             Shape::AllEffect => AnimatedPaint::new(running(), swatch(count))
                 .effect(|progress| PaintPresentation {
                     transform: Mat3::scale(1.0 + 0.1 * progress, 1.0 + 0.1 * progress),

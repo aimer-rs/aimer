@@ -11,9 +11,9 @@ pub mod render_ctx {
     use winit::dpi::PhysicalSize;
     use winit::window::Window;
 
-    use aimer_frame_stats::{FramePhase, PhaseTimer};
     use crate::render_ctx::PresentOutcome;
     use crate::render_ctx::capture_readback;
+    use aimer_frame_stats::{FramePhase, PhaseTimer};
 
     /// Quiver's inline Vulkan renderer for native windows.
     pub struct VulkanApi {
@@ -63,22 +63,16 @@ pub mod render_ctx {
         }
 
         /// Initializes a Vulkan device, swapchain, and Cupid renderer.
-        pub fn try_initialize(
-            &mut self,
-            window: &Arc<Window>,
-            size: PhysicalSize<u32>,
-        ) -> Result<(), String> {
+        pub fn try_initialize(&mut self, window: &Arc<Window>, size: PhysicalSize<u32>) -> Result<(), String> {
             if self.is_ready() {
                 self.resize(size);
                 return Ok(());
             }
 
             let window_owner = Arc::clone(window);
-            let (backend, surface) =
-                VulkanBackend::new_windowed(window_owner, (size.width, size.height))
-                    .map_err(|error| error.to_string())?;
-            let renderer =
-                RendererImpl::with_antialiasing(&backend, surface.format(), self.antialiasing);
+            let (backend, surface) = VulkanBackend::new_windowed(window_owner, (size.width, size.height))
+                .map_err(|error| error.to_string())?;
+            let renderer = RendererImpl::with_antialiasing(&backend, surface.format(), self.antialiasing);
             self.backend = Some(backend);
             self.surface = Some(surface);
             self.renderer = Some(renderer);
@@ -144,12 +138,7 @@ pub mod render_ctx {
                 damage,
             );
             build.finish(FramePhase::Build);
-            Some(FramePacket::with_render_plan(
-                frame,
-                metadata,
-                None,
-                render_plan,
-            ))
+            Some(FramePacket::with_render_plan(frame, metadata, None, render_plan))
         }
 
         pub fn present(&mut self, frame: Frame) -> PresentOutcome {
@@ -173,9 +162,9 @@ pub mod render_ctx {
         }
 
         pub(crate) fn worker_max_dimension(&self) -> u32 {
-            self.backend.as_ref().map_or(u32::MAX, |backend| {
-                backend.limits().max_texture_dimension_2d
-            })
+            self.backend
+                .as_ref()
+                .map_or(u32::MAX, |backend| backend.limits().max_texture_dimension_2d)
         }
 
         pub(crate) fn present_worker_packet(&mut self, packet: &FramePacket) -> bool {
@@ -189,11 +178,9 @@ pub mod render_ctx {
         }
 
         fn present_inner(&mut self, packet: &FramePacket) -> bool {
-            let (Some(backend), Some(surface), Some(renderer)) = (
-                self.backend.as_ref(),
-                self.surface.as_mut(),
-                self.renderer.as_mut(),
-            ) else {
+            let (Some(backend), Some(surface), Some(renderer)) =
+                (self.backend.as_ref(), self.surface.as_mut(), self.renderer.as_mut())
+            else {
                 return false;
             };
             let frame = packet.frame();
@@ -223,14 +210,7 @@ pub mod render_ctx {
             } else {
                 // A capture frame is drawn whole: a frame that changed nothing carries no
                 // damage, and the picture must be the whole window regardless.
-                renderer.render_packet_at_size(
-                    backend,
-                    drawable.view(),
-                    packet,
-                    width,
-                    height,
-                    is_srgb,
-                );
+                renderer.render_packet_at_size(backend, drawable.view(), packet, width, height, is_srgb);
             }
             // Copied out after the frame is drawn and before it is presented, on the same
             // queue, so it is in order behind the drawing and reads this frame.
@@ -244,7 +224,14 @@ pub mod render_ctx {
             // The frame is on its way; only now wait for the copy, so taking a picture
             // does not delay showing one.
             if let (Some(pending), Some(readback)) = (capture, readback) {
-                capture_readback::finish(backend, pending, &readback, (width, height), packet.metadata().device_scale(), bgra);
+                capture_readback::finish(
+                    backend,
+                    pending,
+                    &readback,
+                    (width, height),
+                    packet.metadata().device_scale(),
+                    bgra,
+                );
             }
             success
         }

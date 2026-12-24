@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use crate::motion::Pointer;
 use crate::trackpad;
 use crate::typing;
-use crate::{PROTOCOL_VERSION, Command, Endpoint, Role, env, hello, inspect_requests};
+use crate::{Command, Endpoint, PROTOCOL_VERSION, Role, env, hello, inspect_requests};
 
 /// The longest line accepted, in bytes. Room for a large paste, small enough that
 /// a misbehaving peer cannot make the app buffer without bound.
@@ -69,7 +69,11 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { bind: Ipv4Addr::LOCALHOST.into(), port: 0, token: None }
+        Self {
+            bind: Ipv4Addr::LOCALHOST.into(),
+            port: 0,
+            token: None,
+        }
     }
 }
 
@@ -208,13 +212,17 @@ impl Server {
         Self::start_with_presence(config, Command::deliver, |attached| {
             // The debug overlay shows who is attached; it reads this on the loop.
             let everyone = attached.iter().map(|a| a.name.clone()).collect();
-            let of = |role| attached.iter().filter(|a| a.role == role).map(|a| a.name.clone()).collect();
+            let of = |role| {
+                attached
+                    .iter()
+                    .filter(|a| a.role == role)
+                    .map(|a| a.name.clone())
+                    .collect()
+            };
             // Both are applied: `|`, not `||`.
             let changed = aimer_platform::attachment::set_connections(everyone, of(Role::Agent))
                 | aimer_platform::attachment::set_inspectors(of(Role::Inspector));
-            if changed
-                && let Some(proxy) = aimer_platform::EVENT_PROXY.get()
-            {
+            if changed && let Some(proxy) = aimer_platform::EVENT_PROXY.get() {
                 let _ = proxy.send_event(aimer_platform::AimerNativePlatformEvent::AttachmentChanged);
             }
         })
@@ -225,10 +233,7 @@ impl Server {
     ///
     /// This is what [`Server::start`] is built on; use it to route input
     /// somewhere other than the platform loop, such as a test double.
-    pub fn start_with(
-        config: Config,
-        sink: impl Fn(Command) -> bool + Send + Sync + 'static,
-    ) -> io::Result<Self> {
+    pub fn start_with(config: Config, sink: impl Fn(Command) -> bool + Send + Sync + 'static) -> io::Result<Self> {
         Self::start_with_presence(config, sink, |_| {})
     }
 
@@ -278,8 +283,8 @@ impl Server {
     ) -> io::Result<Self> {
         let listener = TcpListener::bind((config.bind, config.port))?;
         let token = config.token.unwrap_or_else(random_token);
-        let endpoint = Endpoint::new(listener.local_addr()?, token)
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+        let endpoint =
+            Endpoint::new(listener.local_addr()?, token).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
         let stop = Arc::new(AtomicBool::new(false));
         let shared = Arc::new(Shared {
             token: endpoint.token().to_owned(),
@@ -294,11 +299,13 @@ impl Server {
             clients: AtomicUsize::new(0),
         });
         let driver = Arc::clone(&shared);
-        let pointer = std::thread::Builder::new().name("aimer-prendre-pointer".into()).spawn(move || {
-            driver.pointer.drive(&driver.stop, |(x, y), modifiers| {
-                (driver.sink)(Command::PointerMove { x, y, modifiers })
-            });
-        })?;
+        let pointer = std::thread::Builder::new()
+            .name("aimer-prendre-pointer".into())
+            .spawn(move || {
+                driver.pointer.drive(&driver.stop, |(x, y), modifiers| {
+                    (driver.sink)(Command::PointerMove { x, y, modifiers })
+                });
+            })?;
         let accepting = Arc::clone(&shared);
         let accept = std::thread::Builder::new()
             .name("aimer-prendre-accept".into())
@@ -310,7 +317,13 @@ impl Server {
             );
         }
         aimer_utils::info!("{}", endpoint.announcement());
-        Ok(Self { endpoint, stop, shared, accept: Some(accept), pointer: Some(pointer) })
+        Ok(Self {
+            endpoint,
+            stop,
+            shared,
+            accept: Some(accept),
+            pointer: Some(pointer),
+        })
     }
 
     /// The address and token a client connects with.
@@ -374,7 +387,12 @@ impl Shared {
     /// not a press that cuts the glide short. Everything else is not held up.
     fn run(&self, command: Command) -> Result<(), &'static str> {
         match command {
-            Command::PointerGlide { x, y, millis, modifiers } => {
+            Command::PointerGlide {
+                x,
+                y,
+                millis,
+                modifiers,
+            } => {
                 if let Some((x, y)) = self.pointer.glide((x, y), millis, modifiers) {
                     // Nowhere to glide from: the mouse is simply there.
                     self.take(Command::PointerMove { x, y, modifiers })?;
@@ -382,9 +400,19 @@ impl Shared {
                 Ok(())
             }
             Command::Settle => {
-                if self.pointer.wait_settled(&self.stop, SETTLE_TIMEOUT) { Ok(()) } else { Err("timed out") }
+                if self.pointer.wait_settled(&self.stop, SETTLE_TIMEOUT) {
+                    Ok(())
+                } else {
+                    Err("timed out")
+                }
             }
-            Command::TrackpadScroll { dx, dy, millis, every, modifiers } => self.swipe((dx, dy), millis, every, modifiers),
+            Command::TrackpadScroll {
+                dx,
+                dy,
+                millis,
+                every,
+                modifiers,
+            } => self.swipe((dx, dy), millis, every, modifiers),
             Command::ResizeWindow { edge, dx, dy, millis } => self.drag_edge(edge, (dx, dy), millis),
             Command::Typing { text, millis } => self.type_out(&text, millis),
             Command::PointerMove { x, y, .. } | Command::PointerDown { x, y, .. } | Command::PointerUp { x, y, .. } => {
@@ -400,11 +428,24 @@ impl Shared {
                 if !self.pointer.wait_settled(&self.stop, SETTLE_TIMEOUT) {
                     self.pointer.cancel();
                 }
-                let (x, y) = self.pointer.current().ok_or("the mouse has not been placed: give a position")?;
+                let (x, y) = self
+                    .pointer
+                    .current()
+                    .ok_or("the mouse has not been placed: give a position")?;
                 self.take(if matches!(command, Command::PointerDownHere { .. }) {
-                    Command::PointerDown { x, y, button, modifiers }
+                    Command::PointerDown {
+                        x,
+                        y,
+                        button,
+                        modifiers,
+                    }
                 } else {
-                    Command::PointerUp { x, y, button, modifiers }
+                    Command::PointerUp {
+                        x,
+                        y,
+                        button,
+                        modifiers,
+                    }
                 })
             }
             Command::PointerLeave => {
@@ -420,7 +461,12 @@ impl Shared {
     /// connection until the drag is over, and stops at once if the app stops
     /// taking input or the server is shut down; an edge already grabbed is let go
     /// where it got to.
-    fn drag_edge(&self, edge: crate::model::WindowEdge, by: (f32, f32), millis: Option<u32>) -> Result<(), &'static str> {
+    fn drag_edge(
+        &self,
+        edge: crate::model::WindowEdge,
+        by: (f32, f32),
+        millis: Option<u32>,
+    ) -> Result<(), &'static str> {
         use crate::model::TouchPhase;
         // The same eased stream a trackpad swipe is, here the pointer's travel, at a quicker pace.
         let plan = trackpad::plan_with(by.0, by.1, millis, trackpad::RESIZE);
@@ -439,8 +485,16 @@ impl Shared {
                 // The steps sum to the distance up to rounding: the last is the distance.
                 (dx, dy) = by;
             }
-            let phase = if index == last { TouchPhase::Ended } else { TouchPhase::Moved };
-            let sent = if self.stop.load(Ordering::Acquire) { Err("app unavailable") } else { self.take(step((dx, dy), phase)) };
+            let phase = if index == last {
+                TouchPhase::Ended
+            } else {
+                TouchPhase::Moved
+            };
+            let sent = if self.stop.load(Ordering::Acquire) {
+                Err("app unavailable")
+            } else {
+                self.take(step((dx, dy), phase))
+            };
             if let Err(reason) = sent {
                 if index != last {
                     // Let go where it got to; the app may be gone, and then this is nothing.
@@ -474,14 +528,28 @@ impl Shared {
         if plan.steps.is_empty() {
             return Ok(());
         }
-        let scroll = |dx, dy, phase| Command::Scroll { dx, dy, kind: ScrollDeltaKind::Pixel, phase, modifiers };
+        let scroll = |dx, dy, phase| Command::Scroll {
+            dx,
+            dy,
+            kind: ScrollDeltaKind::Pixel,
+            phase,
+            modifiers,
+        };
         let last = plan.steps.len() - 1;
         let started = Instant::now();
         for (index, (dx, dy)) in plan.steps.into_iter().enumerate() {
             if self.stop.load(Ordering::Acquire) {
                 return Err("app unavailable");
             }
-            self.take(scroll(dx, dy, if index == 0 { TouchPhase::Started } else { TouchPhase::Moved }))?;
+            self.take(scroll(
+                dx,
+                dy,
+                if index == 0 {
+                    TouchPhase::Started
+                } else {
+                    TouchPhase::Moved
+                },
+            ))?;
             if index < last {
                 // Due times are counted from the start, so a late wake-up is made up
                 // by the next step and the cadence the app reads as a trackpad holds.
@@ -537,7 +605,13 @@ impl Shared {
                 crate::command::MAX_IMAGE_BYTES
             ));
         }
-        Ok(Shot { mime: format.mime(), bytes, width: image.width(), height: image.height(), scale: image.scale() })
+        Ok(Shot {
+            mime: format.mime(),
+            bytes,
+            width: image.width(),
+            height: image.height(),
+            scale: image.scale(),
+        })
     }
 
     /// The snapshot a `tree` asks for, as text: collected on the UI thread and
@@ -555,14 +629,24 @@ impl Shared {
     }
 
     fn take(&self, command: Command) -> Result<(), &'static str> {
-        if (self.sink)(command) { Ok(()) } else { Err("app unavailable") }
+        if (self.sink)(command) {
+            Ok(())
+        } else {
+            Err("app unavailable")
+        }
     }
 
     /// Lists `name` as attached until the returned guard is dropped.
     fn attach(&self, name: &str, role: Role) -> Attachment<'_> {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let mut attached = self.attached.lock().expect("attached mutex poisoned");
-        attached.push((id, Attached { name: name.to_owned(), role }));
+        attached.push((
+            id,
+            Attached {
+                name: name.to_owned(),
+                role,
+            },
+        ));
         self.report(&attached);
         Attachment { shared: self, id }
     }
@@ -684,7 +768,14 @@ fn serve(stream: TcpStream, slot: &Slot) {
             },
             Ok(Command::Screenshot { width, jpeg }) => match shared.screenshot(width, jpeg) {
                 Ok(shot) => {
-                    let header = format!("ok image {} {} {} {} {}\n", shot.mime, shot.bytes.len(), shot.width, shot.height, shot.scale);
+                    let header = format!(
+                        "ok image {} {} {} {} {}\n",
+                        shot.mime,
+                        shot.bytes.len(),
+                        shot.width,
+                        shot.height,
+                        shot.scale
+                    );
                     if writer.write_all(header.as_bytes()).is_err() || writer.write_all(&shot.bytes).is_err() {
                         return;
                     }
@@ -775,8 +866,8 @@ fn random_token() -> String {
 mod tests {
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpStream;
-    use std::sync::mpsc;
     use std::sync::Mutex;
+    use std::sync::mpsc;
 
     use crate::model::PointerButton;
 
@@ -811,9 +902,13 @@ mod tests {
     fn presence_with_roles(config: Config) -> (Server, mpsc::Receiver<Vec<Attached>>) {
         let (tx, rx) = mpsc::channel();
         let tx = Mutex::new(tx);
-        let server = Server::start_with_presence(config, |_| true, move |attached| {
-            let _ = tx.lock().expect("tx").send(attached.to_vec());
-        })
+        let server = Server::start_with_presence(
+            config,
+            |_| true,
+            move |attached| {
+                let _ = tx.lock().expect("tx").send(attached.to_vec());
+            },
+        )
         .expect("start");
         (server, rx)
     }
@@ -822,9 +917,16 @@ mod tests {
     fn presence(config: Config) -> (Server, mpsc::Receiver<Vec<String>>) {
         let (tx, rx) = mpsc::channel();
         let tx = Mutex::new(tx);
-        let server = Server::start_with_presence(config, |_| true, move |attached| {
-            let _ = tx.lock().expect("tx").send(attached.iter().map(|a| a.name.clone()).collect());
-        })
+        let server = Server::start_with_presence(
+            config,
+            |_| true,
+            move |attached| {
+                let _ = tx
+                    .lock()
+                    .expect("tx")
+                    .send(attached.iter().map(|a| a.name.clone()).collect());
+            },
+        )
         .expect("start");
         (server, rx)
     }
@@ -859,14 +961,33 @@ mod tests {
         let agent = Client::connect_with(server.endpoint(), "mcp:codex", Role::Agent).expect("connect");
         let plain = Client::connect_as(server.endpoint(), "script").expect("connect");
         let roles = |attached: Vec<Attached>| attached.into_iter().map(|a| (a.name, a.role)).collect::<Vec<_>>();
-        let reports: Vec<_> = (0..3).map(|_| roles(rx.recv_timeout(Duration::from_secs(3)).expect("a report"))).collect();
+        let reports: Vec<_> = (0..3)
+            .map(|_| roles(rx.recv_timeout(Duration::from_secs(3)).expect("a report")))
+            .collect();
         assert_eq!(reports[0], [("aimer-cli".to_owned(), Role::Launcher)]);
-        assert_eq!(reports[1], [("aimer-cli".to_owned(), Role::Launcher), ("mcp:codex".to_owned(), Role::Agent)]);
-        assert_eq!(reports[2].last(), Some(&("script".to_owned(), Role::Agent)), "a client that names itself with no role is an agent");
+        assert_eq!(
+            reports[1],
+            [
+                ("aimer-cli".to_owned(), Role::Launcher),
+                ("mcp:codex".to_owned(), Role::Agent)
+            ]
+        );
+        assert_eq!(
+            reports[2].last(),
+            Some(&("script".to_owned(), Role::Agent)),
+            "a client that names itself with no role is an agent"
+        );
 
         drop(agent);
         let after = roles(rx.recv_timeout(Duration::from_secs(3)).expect("a report"));
-        assert_eq!(after, [("aimer-cli".to_owned(), Role::Launcher), ("script".to_owned(), Role::Agent)], "the launcher stays when the agent goes");
+        assert_eq!(
+            after,
+            [
+                ("aimer-cli".to_owned(), Role::Launcher),
+                ("script".to_owned(), Role::Agent)
+            ],
+            "the launcher stays when the agent goes"
+        );
         drop((launcher, plain));
     }
 
@@ -876,7 +997,11 @@ mod tests {
         let first = Client::connect_as(server.endpoint(), "aimer-cli").expect("connect");
         assert_eq!(next(&rx), ["aimer-cli"]);
         let second = Client::connect(server.endpoint()).expect("connect");
-        assert_eq!(next(&rx), ["aimer-cli", "driver"], "a client that gave no name is a driver");
+        assert_eq!(
+            next(&rx),
+            ["aimer-cli", "driver"],
+            "a client that gave no name is a driver"
+        );
         drop(first);
         assert_eq!(next(&rx), ["driver"]);
         drop(second);
@@ -896,21 +1021,34 @@ mod tests {
         let (server, rx) = presence(Config::new());
         let (mut stream, mut reader) = raw(&server);
         let token = server.endpoint().token().to_owned();
-        stream.write_all(format!("hello {token} bad`name\n").as_bytes()).expect("write");
+        stream
+            .write_all(format!("hello {token} bad`name\n").as_bytes())
+            .expect("write");
         assert_eq!(line(&mut reader), "err invalid name");
         assert!(rx.recv_timeout(Duration::from_millis(300)).is_err());
-        assert!(Client::connect_as(server.endpoint(), "two words").is_err(), "refused by the client too");
+        assert!(
+            Client::connect_as(server.endpoint(), "two words").is_err(),
+            "refused by the client too"
+        );
     }
 
     fn moves(commands: &[Command]) -> Vec<(f32, f32)> {
         commands
             .iter()
-            .filter_map(|c| if let Command::PointerMove { x, y, .. } = c { Some((*x, *y)) } else { None })
+            .filter_map(|c| {
+                if let Command::PointerMove { x, y, .. } = c {
+                    Some((*x, *y))
+                } else {
+                    None
+                }
+            })
             .collect()
     }
 
     fn send(client: &mut Client, line: &str) {
-        client.send(&line.parse().expect("a command")).unwrap_or_else(|e| panic!("`{line}`: {e}"));
+        client
+            .send(&line.parse().expect("a command"))
+            .unwrap_or_else(|e| panic!("`{line}`: {e}"));
     }
 
     /// A server that stamps the time each command reaches the app.
@@ -927,7 +1065,13 @@ mod tests {
     fn scrolls(got: &[(Instant, Command)]) -> Vec<(Instant, f32, f32, crate::model::TouchPhase)> {
         got.iter()
             .filter_map(|(at, c)| match c {
-                Command::Scroll { dx, dy, kind: crate::model::ScrollDeltaKind::Pixel, phase, .. } => Some((*at, *dx, *dy, *phase)),
+                Command::Scroll {
+                    dx,
+                    dy,
+                    kind: crate::model::ScrollDeltaKind::Pixel,
+                    phase,
+                    ..
+                } => Some((*at, *dx, *dy, *phase)),
                 _ => None,
             })
             .collect()
@@ -940,7 +1084,9 @@ mod tests {
             |_| true,
             |_| {},
             move || {
-                let rgba: Vec<u8> = (0..width * height).flat_map(|i| [(i % 251) as u8, 40, 200, 255]).collect();
+                let rgba: Vec<u8> = (0..width * height)
+                    .flat_map(|i| [(i % 251) as u8, 40, 200, 255])
+                    .collect();
                 Ok(aimer_capture::Image::new(width, height, scale, rgba).expect("a picture"))
             },
         )
@@ -955,7 +1101,11 @@ mod tests {
         assert_eq!(shot.mime, "image/png");
         // 400 physical pixels at 2x is 200 logical: the picture a person can point at.
         assert_eq!((shot.width, shot.height), (200, 150));
-        assert!((shot.scale - 1.0).abs() < 0.01, "pixels in it are logical pixels: {}", shot.scale);
+        assert!(
+            (shot.scale - 1.0).abs() < 0.01,
+            "pixels in it are logical pixels: {}",
+            shot.scale
+        );
         let decoded = ::image::load_from_memory(&shot.bytes).expect("a PNG");
         assert_eq!((decoded.width(), decoded.height()), (200, 150));
     }
@@ -968,7 +1118,11 @@ mod tests {
         assert_eq!((small.width, small.height), (100, 75));
         assert!((small.scale - 0.5).abs() < 0.01, "400 to 100 at 2x: {}", small.scale);
         let full = client.screenshot(Some(0), None).expect("a picture");
-        assert_eq!((full.width, full.height, full.scale), (400, 300, 2.0), "nothing thrown away");
+        assert_eq!(
+            (full.width, full.height, full.scale),
+            (400, 300, 2.0),
+            "nothing thrown away"
+        );
     }
 
     #[test]
@@ -979,7 +1133,12 @@ mod tests {
         let jpeg = client.screenshot(Some(0), Some(60)).expect("jpeg");
         assert_eq!(jpeg.mime, "image/jpeg");
         assert_eq!(&jpeg.bytes[..2], &[0xFF, 0xD8]);
-        assert!(jpeg.bytes.len() < png.bytes.len(), "{} vs {}", jpeg.bytes.len(), png.bytes.len());
+        assert!(
+            jpeg.bytes.len() < png.bytes.len(),
+            "{} vs {}",
+            jpeg.bytes.len(),
+            png.bytes.len()
+        );
     }
 
     #[test]
@@ -1006,8 +1165,15 @@ mod tests {
     #[test]
     fn a_tree_comes_back_whole_and_the_connection_is_still_good() {
         use aimer_platform::inspect::{Node, Tree};
-        let node = |depth, name: &str| Node { depth, name: name.into(), label: Some("a\nb".into()), ..Node::default() };
-        let tree = Tree { nodes: vec![node(0, "App"), node(1, "Text")] };
+        let node = |depth, name: &str| Node {
+            depth,
+            name: name.into(),
+            label: Some("a\nb".into()),
+            ..Node::default()
+        };
+        let tree = Tree {
+            nodes: vec![node(0, "App"), node(1, "Text")],
+        };
         let server = with_tree(Ok(tree.clone()));
         let mut client = Client::connect(server.endpoint()).expect("connect");
         assert_eq!(client.tree().expect("a tree"), tree);
@@ -1026,7 +1192,9 @@ mod tests {
         let mut inspector = Client::connect_with(server.endpoint(), "inspector", Role::Inspector).expect("connect");
         assert!(inspector.frames(None).expect("none yet").frames.is_empty());
         for builds in [3, 4] {
-            frames::FrameClock::start().expect("asking starts the timing").finish(builds);
+            frames::FrameClock::start()
+                .expect("asking starts the timing")
+                .finish(builds);
         }
         let all = inspector.frames(None).expect("frames").frames;
         assert_eq!(all.iter().map(|frame| frame.builds).collect::<Vec<_>>(), [3, 4]);
@@ -1065,8 +1233,13 @@ mod tests {
 
     #[test]
     fn a_renderer_that_cannot_capture_is_reported_as_an_error_not_a_hang() {
-        let server = Server::start_with_capture(Config::new(), |_| true, |_| {}, || Err(aimer_capture::CaptureError::Unsupported))
-            .expect("start");
+        let server = Server::start_with_capture(
+            Config::new(),
+            |_| true,
+            |_| {},
+            || Err(aimer_capture::CaptureError::Unsupported),
+        )
+        .expect("start");
         let mut client = Client::connect(server.endpoint()).expect("connect");
         let err = client.screenshot(None, None).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
@@ -1077,13 +1250,20 @@ mod tests {
     #[test]
     fn a_picture_too_big_to_send_says_how_to_make_it_smaller() {
         // Wide noise that PNG cannot squeeze.
-        let server = Server::start_with_capture(Config::new(), |_| true, |_| {}, || {
-            let rgba: Vec<u8> = (0..4000u32 * 3000).flat_map(|i| {
-                let h = i.wrapping_mul(2_654_435_761);
-                [(h >> 24) as u8, (h >> 16) as u8, (h >> 8) as u8, 255]
-            }).collect();
-            Ok(aimer_capture::Image::new(4000, 3000, 1.0, rgba).expect("a picture"))
-        })
+        let server = Server::start_with_capture(
+            Config::new(),
+            |_| true,
+            |_| {},
+            || {
+                let rgba: Vec<u8> = (0..4000u32 * 3000)
+                    .flat_map(|i| {
+                        let h = i.wrapping_mul(2_654_435_761);
+                        [(h >> 24) as u8, (h >> 16) as u8, (h >> 8) as u8, 255]
+                    })
+                    .collect();
+                Ok(aimer_capture::Image::new(4000, 3000, 1.0, rgba).expect("a picture"))
+            },
+        )
         .expect("start");
         let mut client = Client::connect(server.endpoint()).expect("connect");
         let err = client.screenshot(Some(0), None).unwrap_err();
@@ -1098,21 +1278,34 @@ mod tests {
         let started = Instant::now();
         send(&mut client, "trackpad 0 -400 500");
         let took = started.elapsed();
-        assert!(took >= Duration::from_millis(430) && took <= Duration::from_millis(650), "about as long as asked: {took:?}");
+        assert!(
+            took >= Duration::from_millis(430) && took <= Duration::from_millis(650),
+            "about as long as asked: {took:?}"
+        );
 
         let got: Vec<_> = rx.try_iter().collect();
         let steps = scrolls(&got);
-        assert!(got.iter().all(|(_, c)| matches!(c, Command::Scroll { .. })), "only scrolling reaches the app");
+        assert!(
+            got.iter().all(|(_, c)| matches!(c, Command::Scroll { .. })),
+            "only scrolling reaches the app"
+        );
         assert!(steps.len() > 25, "a stream, not a pulse: {} events", steps.len());
         let (first, last) = (steps.first().unwrap(), steps.last().unwrap());
         assert_eq!(first.3, TouchPhase::Started, "the finger lands");
-        assert_eq!((last.3, last.1, last.2), (TouchPhase::Ended, 0.0, 0.0), "and lifts, carrying no distance");
+        assert_eq!(
+            (last.3, last.1, last.2),
+            (TouchPhase::Ended, 0.0, 0.0),
+            "and lifts, carrying no distance"
+        );
         assert!(steps[1..steps.len() - 1].iter().all(|s| s.3 == TouchPhase::Moved));
         let travelled: f32 = steps.iter().map(|s| s.2).sum();
         assert!((travelled + 400.0).abs() < 0.01, "exactly the distance: {travelled}");
 
         // Faster than the app's 20 ms line between a trackpad and a wheel, and never a long pause.
-        let gaps: Vec<f32> = steps.windows(2).map(|w| w[1].0.duration_since(w[0].0).as_secs_f32() * 1000.0).collect();
+        let gaps: Vec<f32> = steps
+            .windows(2)
+            .map(|w| w[1].0.duration_since(w[0].0).as_secs_f32() * 1000.0)
+            .collect();
         let mean = gaps.iter().sum::<f32>() / gaps.len() as f32;
         assert!(mean < 16.0, "mean gap {mean} ms");
         assert!(gaps.iter().cloned().fold(0.0, f32::max) < 60.0, "no stall: {gaps:?}");
@@ -1129,7 +1322,10 @@ mod tests {
         };
         let slow = count("trackpad 0 -400 400 every=19");
         let quick = count("trackpad 0 -400 400 every=4");
-        assert!(quick > 60 && slow < 40, "{quick} events 4 ms apart against {slow} 19 ms apart");
+        assert!(
+            quick > 60 && slow < 40,
+            "{quick} events 4 ms apart against {slow} 19 ms apart"
+        );
     }
 
     #[test]
@@ -1140,7 +1336,10 @@ mod tests {
         let started = Instant::now();
         send(&mut client, "resize w -240 0 500");
         let took = started.elapsed();
-        assert!(took >= Duration::from_millis(430) && took <= Duration::from_millis(650), "about as long as asked: {took:?}");
+        assert!(
+            took >= Duration::from_millis(430) && took <= Duration::from_millis(650),
+            "about as long as asked: {took:?}"
+        );
 
         let got: Vec<_> = rx.try_iter().collect();
         let steps: Vec<_> = got
@@ -1153,12 +1352,23 @@ mod tests {
         assert!(steps.len() > 20, "a stream of sizes, not one: {} steps", steps.len());
         assert!(steps.iter().all(|s| s.1 == WindowEdge::West));
         let (first, last) = (steps[0], steps[steps.len() - 1]);
-        assert_eq!((first.2, first.3, first.4), (0.0, 0.0, TouchPhase::Started), "the grab is at no distance");
-        assert_eq!((last.2, last.3, last.4), (-240.0, 0.0, TouchPhase::Ended), "the release is exactly the distance");
+        assert_eq!(
+            (first.2, first.3, first.4),
+            (0.0, 0.0, TouchPhase::Started),
+            "the grab is at no distance"
+        );
+        assert_eq!(
+            (last.2, last.3, last.4),
+            (-240.0, 0.0, TouchPhase::Ended),
+            "the release is exactly the distance"
+        );
         assert!(steps[1..steps.len() - 1].iter().all(|s| s.4 == TouchPhase::Moved));
         // Distances from the grab only ever grow toward the target: the window never jitters back.
         assert!(steps.windows(2).all(|w| w[1].2 <= w[0].2), "monotonic toward -240");
-        let gaps: Vec<f32> = steps.windows(2).map(|w| w[1].0.duration_since(w[0].0).as_secs_f32() * 1000.0).collect();
+        let gaps: Vec<f32> = steps
+            .windows(2)
+            .map(|w| w[1].0.duration_since(w[0].0).as_secs_f32() * 1000.0)
+            .collect();
         assert!(gaps.iter().cloned().fold(0.0, f32::max) < 60.0, "no stall: {gaps:?}");
     }
 
@@ -1185,10 +1395,14 @@ mod tests {
         })
         .expect("start");
         let mut client = Client::connect(server.endpoint()).expect("connect");
-        let err = client.send(&"resize se 200 100 400".parse().expect("a command")).unwrap_err();
+        let err = client
+            .send(&"resize se 200 100 400".parse().expect("a command"))
+            .unwrap_err();
         assert!(err.to_string().contains("app unavailable"), "{err}");
         let log = log.lock().expect("log");
-        let Some(Command::ResizeStep { phase, .. }) = log.last() else { panic!("steps only: {log:?}") };
+        let Some(Command::ResizeStep { phase, .. }) = log.last() else {
+            panic!("steps only: {log:?}")
+        };
         assert_eq!(*phase, TouchPhase::Ended, "the edge is let go, not left grabbed");
     }
 
@@ -1199,16 +1413,25 @@ mod tests {
         let started = Instant::now();
         send(&mut client, "typing 600 Hello, Aimer!");
         let took = started.elapsed();
-        assert!(took >= Duration::from_millis(540) && took <= Duration::from_millis(800), "about as long as asked: {took:?}");
+        assert!(
+            took >= Duration::from_millis(540) && took <= Duration::from_millis(800),
+            "about as long as asked: {took:?}"
+        );
 
         let got: Vec<_> = rx.try_iter().collect();
-        let typed: Vec<&str> = got.iter().map(|(_, c)| match c {
-            Command::Text(text) => text.as_str(),
-            other => panic!("only text reaches the app: {other:?}"),
-        }).collect();
+        let typed: Vec<&str> = got
+            .iter()
+            .map(|(_, c)| match c {
+                Command::Text(text) => text.as_str(),
+                other => panic!("only text reaches the app: {other:?}"),
+            })
+            .collect();
         assert_eq!(typed.concat(), "Hello, Aimer!");
         assert_eq!(typed.len(), 13, "a keystroke per character: {typed:?}");
-        let gaps: Vec<f32> = got.windows(2).map(|w| w[1].0.duration_since(w[0].0).as_secs_f32() * 1000.0).collect();
+        let gaps: Vec<f32> = got
+            .windows(2)
+            .map(|w| w[1].0.duration_since(w[0].0).as_secs_f32() * 1000.0)
+            .collect();
         assert!(gaps.iter().all(|g| *g > 5.0), "paced, not a burst: {gaps:?}");
         assert!(gaps.iter().any(|g| (g - gaps[0]).abs() > 3.0), "and uneven: {gaps:?}");
     }
@@ -1217,9 +1440,12 @@ mod tests {
     fn typing_stops_when_the_app_stops_taking_input() {
         let calls = Arc::new(AtomicUsize::new(0));
         let seen = calls.clone();
-        let server = Server::start_with(Config::new(), move |_| seen.fetch_add(1, Ordering::SeqCst) < 2).expect("server starts");
+        let server =
+            Server::start_with(Config::new(), move |_| seen.fetch_add(1, Ordering::SeqCst) < 2).expect("server starts");
         let mut client = Client::connect(server.endpoint()).expect("connect");
-        let err = client.send(&"typing 300 hello".parse().expect("parses")).expect_err("the app went away");
+        let err = client
+            .send(&"typing 300 hello".parse().expect("parses"))
+            .expect_err("the app went away");
         assert_eq!(err.to_string(), "app unavailable");
         assert_eq!(calls.load(Ordering::SeqCst), 3, "no keystrokes after the first refusal");
     }
@@ -1232,7 +1458,10 @@ mod tests {
         rx.try_iter().for_each(drop);
         send(&mut client, "trackpad 0 -120 200");
         let got: Vec<_> = rx.try_iter().collect();
-        assert!(got.iter().all(|(_, c)| !matches!(c, Command::PointerMove { .. })), "it scrolls where the mouse is");
+        assert!(
+            got.iter().all(|(_, c)| !matches!(c, Command::PointerMove { .. })),
+            "it scrolls where the mouse is"
+        );
     }
 
     #[test]
@@ -1264,15 +1493,26 @@ mod tests {
         send(&mut client, "move 0 0");
         let started = Instant::now();
         send(&mut client, "glide 400 0 600");
-        assert!(started.elapsed() < Duration::from_millis(100), "it did not wait: {:?}", started.elapsed());
-        assert!(moves(&rx.try_iter().collect::<Vec<_>>()).len() <= 3, "the mouse has hardly set off");
+        assert!(
+            started.elapsed() < Duration::from_millis(100),
+            "it did not wait: {:?}",
+            started.elapsed()
+        );
+        assert!(
+            moves(&rx.try_iter().collect::<Vec<_>>()).len() <= 3,
+            "the mouse has hardly set off"
+        );
 
         send(&mut client, "settle");
         let path = moves(&rx.try_iter().collect::<Vec<_>>());
         assert_eq!(path.last(), Some(&(400.0, 0.0)), "arrived, and said so");
         assert!(path.len() > 10, "a path, not a jump: {} moves", path.len());
         assert!(path.windows(2).all(|w| w[0].0 <= w[1].0), "never backwards");
-        assert!(started.elapsed() >= Duration::from_millis(300), "it took time: {:?}", started.elapsed());
+        assert!(
+            started.elapsed() >= Duration::from_millis(300),
+            "it took time: {:?}",
+            started.elapsed()
+        );
     }
 
     #[test]
@@ -1284,11 +1524,21 @@ mod tests {
         send(&mut client, "down 300 0");
         send(&mut client, "up 300 0");
         let got: Vec<Command> = rx.try_iter().collect();
-        let press = got.iter().position(|c| matches!(c, Command::PointerDown { .. })).expect("pressed");
+        let press = got
+            .iter()
+            .position(|c| matches!(c, Command::PointerDown { .. }))
+            .expect("pressed");
         let before = moves(&got[..press]);
-        assert_eq!(before.last(), Some(&(300.0, 0.0)), "the glide had arrived before the press: {before:?}");
+        assert_eq!(
+            before.last(),
+            Some(&(300.0, 0.0)),
+            "the glide had arrived before the press: {before:?}"
+        );
         assert!(before.len() > 5, "and it got there by gliding");
-        assert!(got[press + 1..].iter().all(|c| matches!(c, Command::PointerUp { .. })), "nothing glided after");
+        assert!(
+            got[press + 1..].iter().all(|c| matches!(c, Command::PointerUp { .. })),
+            "nothing glided after"
+        );
     }
 
     #[test]
@@ -1300,15 +1550,28 @@ mod tests {
         send(&mut client, "down");
         send(&mut client, "up secondary");
         let got: Vec<Command> = rx.try_iter().collect();
-        let press = got.iter().position(|c| matches!(c, Command::PointerDown { .. })).expect("pressed");
+        let press = got
+            .iter()
+            .position(|c| matches!(c, Command::PointerDown { .. }))
+            .expect("pressed");
         assert_eq!(
             got[press],
-            Command::PointerDown { x: 120.0, y: 40.0, button: PointerButton::Primary, modifiers: Default::default() },
+            Command::PointerDown {
+                x: 120.0,
+                y: 40.0,
+                button: PointerButton::Primary,
+                modifiers: Default::default()
+            },
             "at the glide's end, not where it was when the press was sent"
         );
         assert_eq!(
             got[press + 1],
-            Command::PointerUp { x: 120.0, y: 40.0, button: PointerButton::Secondary, modifiers: Default::default() }
+            Command::PointerUp {
+                x: 120.0,
+                y: 40.0,
+                button: PointerButton::Secondary,
+                modifiers: Default::default()
+            }
         );
     }
 
@@ -1316,7 +1579,9 @@ mod tests {
     fn a_press_without_a_point_before_the_mouse_was_ever_placed_says_so() {
         let (server, rx) = collecting(Config::new());
         let mut client = Client::connect(server.endpoint()).expect("connect");
-        let err = client.send(&"down".parse().expect("parses")).expect_err("nowhere to press");
+        let err = client
+            .send(&"down".parse().expect("parses"))
+            .expect_err("nowhere to press");
         assert!(err.to_string().contains("give a position"), "{err}");
         assert!(rx.try_recv().is_err(), "nothing reached the app");
     }
@@ -1343,7 +1608,11 @@ mod tests {
         let longest = steps.iter().map(|s| s.0.hypot(s.1)).fold(0.0, f32::max);
         assert!(longest < 110.0, "no jump: the longest step was {longest}");
         let furthest = path.iter().map(|p| p.0).fold(0.0, f32::max);
-        assert!(furthest > at.0 + 10.0, "it carried on before coming round: {furthest} vs {}", at.0);
+        assert!(
+            furthest > at.0 + 10.0,
+            "it carried on before coming round: {furthest} vs {}",
+            at.0
+        );
 
         let turned: f32 = steps
             .windows(2)
@@ -1367,11 +1636,19 @@ mod tests {
         let started = Instant::now();
         send(&mut client, "text hi");
         send(&mut client, "key press - enter");
-        assert!(started.elapsed() < Duration::from_millis(150), "{:?}", started.elapsed());
+        assert!(
+            started.elapsed() < Duration::from_millis(150),
+            "{:?}",
+            started.elapsed()
+        );
         let got: Vec<Command> = rx.try_iter().collect();
         let text = got.iter().position(|c| matches!(c, Command::Text(_))).expect("typed");
         let arrived = moves(&got).last().copied();
-        assert_ne!(arrived, Some((1200.0, 0.0)), "typed while the mouse was still on its way");
+        assert_ne!(
+            arrived,
+            Some((1200.0, 0.0)),
+            "typed while the mouse was still on its way"
+        );
         assert!(text < got.len() - 1 || got.len() > 1);
     }
 
@@ -1392,7 +1669,11 @@ mod tests {
         let mut client = Client::connect(server.endpoint()).expect("connect");
         send(&mut client, "glide 40 50");
         send(&mut client, "settle");
-        assert_eq!(moves(&rx.try_iter().collect::<Vec<_>>()), [(40.0, 50.0)], "nothing to glide from");
+        assert_eq!(
+            moves(&rx.try_iter().collect::<Vec<_>>()),
+            [(40.0, 50.0)],
+            "nothing to glide from"
+        );
     }
 
     #[test]
@@ -1404,7 +1685,10 @@ mod tests {
         send(&mut client, "glide 300 0 80");
         send(&mut client, "settle");
         let path = moves(&rx.try_iter().collect::<Vec<_>>());
-        assert!(path.first().is_some_and(|p| p.0 > 200.0 && p.0 < 300.0), "began at 200: {path:?}");
+        assert!(
+            path.first().is_some_and(|p| p.0 > 200.0 && p.0 < 300.0),
+            "began at 200: {path:?}"
+        );
     }
 
     #[test]
@@ -1416,20 +1700,28 @@ mod tests {
         rx.try_iter().for_each(drop);
         send(&mut client, "glide 500 0 100");
         send(&mut client, "settle");
-        assert_eq!(moves(&rx.try_iter().collect::<Vec<_>>()), [(500.0, 0.0)], "nowhere to glide from");
+        assert_eq!(
+            moves(&rx.try_iter().collect::<Vec<_>>()),
+            [(500.0, 0.0)],
+            "nowhere to glide from"
+        );
     }
 
     #[test]
     fn a_glide_stops_when_the_app_stops_taking_input() {
         let calls = Arc::new(AtomicUsize::new(0));
         let counted = Arc::clone(&calls);
-        let server = Server::start_with(Config::new(), move |_| counted.fetch_add(1, Ordering::SeqCst) < 4).expect("start");
+        let server =
+            Server::start_with(Config::new(), move |_| counted.fetch_add(1, Ordering::SeqCst) < 4).expect("start");
         let mut client = Client::connect(server.endpoint()).expect("connect");
         send(&mut client, "move 0 0");
         send(&mut client, "glide 500 0 800");
         send(&mut client, "settle");
         std::thread::sleep(Duration::from_millis(100));
-        assert!(calls.load(Ordering::SeqCst) < 12, "it gave up instead of walking the whole path");
+        assert!(
+            calls.load(Ordering::SeqCst) < 12,
+            "it gave up instead of walking the whole path"
+        );
         // The app is gone: the next thing sent says so.
         let err = client.send(&"text hi".parse().expect("command")).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
@@ -1479,7 +1771,10 @@ mod tests {
         assert_eq!(Config::from_vars(vars(&[("AIMER_PRENDRE", "0")])).expect("valid"), None);
         assert_eq!(Config::from_vars(vars(&[("AIMER_PRENDRE", "")])).expect("valid"), None);
         // Settings without the switch do nothing: a stray token must not start a server.
-        assert_eq!(Config::from_vars(vars(&[("AIMER_PRENDRE_PORT", "9")])).expect("valid"), None);
+        assert_eq!(
+            Config::from_vars(vars(&[("AIMER_PRENDRE_PORT", "9")])).expect("valid"),
+            None
+        );
         assert_eq!(
             Config::from_vars(vars(&[("AIMER_PRENDRE", "1")])).expect("valid"),
             Some(Config::new())
@@ -1496,7 +1791,13 @@ mod tests {
         ]))
         .expect("valid")
         .expect("enabled");
-        assert_eq!(config, Config::new().bind("::".parse().expect("ip")).port(9000).token("cli-made"));
+        assert_eq!(
+            config,
+            Config::new()
+                .bind("::".parse().expect("ip"))
+                .port(9000)
+                .token("cli-made")
+        );
     }
 
     #[test]
@@ -1524,10 +1825,29 @@ mod tests {
         let (server, rx) = collecting(Config::new());
         let mut client = Client::connect(server.endpoint()).expect("connect");
         let click = [
-            Command::PointerMove { x: 5.0, y: 6.0, modifiers: Default::default() },
-            Command::PointerDown { x: 5.0, y: 6.0, button: PointerButton::Primary, modifiers: Default::default() },
-            Command::PointerUp { x: 5.0, y: 6.0, button: PointerButton::Primary, modifiers: Default::default() },
-            Command::Touch { phase: crate::model::TouchPhase::Started, id: 2, x: 1.0, y: 2.0 },
+            Command::PointerMove {
+                x: 5.0,
+                y: 6.0,
+                modifiers: Default::default(),
+            },
+            Command::PointerDown {
+                x: 5.0,
+                y: 6.0,
+                button: PointerButton::Primary,
+                modifiers: Default::default(),
+            },
+            Command::PointerUp {
+                x: 5.0,
+                y: 6.0,
+                button: PointerButton::Primary,
+                modifiers: Default::default(),
+            },
+            Command::Touch {
+                phase: crate::model::TouchPhase::Started,
+                id: 2,
+                x: 1.0,
+                y: 2.0,
+            },
             Command::FileDrop("/tmp/a b.png".into()),
             Command::Quit,
             Command::Text("héllo\nworld".into()),
@@ -1559,13 +1879,17 @@ mod tests {
         let (server, rx) = collecting(Config::new());
         let mut client = Client::connect(server.endpoint()).expect("connect");
         let (mut stream, mut reader) = raw(&server);
-        stream.write_all(format!("hello {}\nmove NaN 1\nteleport\nleave\n", server.endpoint().token()).as_bytes()).expect("write");
+        stream
+            .write_all(format!("hello {}\nmove NaN 1\nteleport\nleave\n", server.endpoint().token()).as_bytes())
+            .expect("write");
         assert_eq!(line(&mut reader), "ok");
         assert_eq!(line(&mut reader), "err invalid x");
         assert_eq!(line(&mut reader), "err unknown command");
         assert_eq!(line(&mut reader), "ok");
         assert_eq!(rx.try_recv(), Ok(Command::PointerLeave));
-        client.send(&Command::PointerLeave).expect("other clients are unaffected");
+        client
+            .send(&Command::PointerLeave)
+            .expect("other clients are unaffected");
     }
 
     #[test]
@@ -1581,7 +1905,9 @@ mod tests {
     fn a_line_that_never_ends_closes_the_connection() {
         let (server, rx) = collecting(Config::new());
         let (mut stream, mut reader) = raw(&server);
-        stream.write_all(format!("hello {}\n", server.endpoint().token()).as_bytes()).expect("write");
+        stream
+            .write_all(format!("hello {}\n", server.endpoint().token()).as_bytes())
+            .expect("write");
         assert_eq!(line(&mut reader), "ok");
         let flood = vec![b'a'; MAX_LINE + 10];
         // The server may hang up mid-write; either outcome is the point.
@@ -1595,7 +1921,9 @@ mod tests {
     fn a_split_write_is_not_corrupted_by_the_poll_timeout() {
         let (server, rx) = collecting(Config::new());
         let (mut stream, mut reader) = raw(&server);
-        stream.write_all(format!("hello {}\ntext h", server.endpoint().token()).as_bytes()).expect("write");
+        stream
+            .write_all(format!("hello {}\ntext h", server.endpoint().token()).as_bytes())
+            .expect("write");
         assert_eq!(line(&mut reader), "ok");
         std::thread::sleep(POLL * 3);
         stream.write_all("\u{e9}llo\n".as_bytes()).expect("write");
@@ -1606,8 +1934,9 @@ mod tests {
     #[test]
     fn clients_beyond_the_cap_are_turned_away() {
         let (server, _rx) = collecting(Config::new());
-        let held: Vec<Client> =
-            (0..MAX_CLIENTS).map(|_| Client::connect(server.endpoint()).expect("within cap")).collect();
+        let held: Vec<Client> = (0..MAX_CLIENTS)
+            .map(|_| Client::connect(server.endpoint()).expect("within cap"))
+            .collect();
         let err = Client::connect(server.endpoint()).err().expect("over the cap");
         assert_eq!(err.kind(), io::ErrorKind::ConnectionRefused);
         drop(held);
@@ -1631,12 +1960,19 @@ mod tests {
         assert_eq!(a.len(), 32);
         assert_ne!(a, b);
         assert!(a.bytes().all(|c| c.is_ascii_hexdigit()));
-        assert!(same_token("abc", "abc") && !same_token("abd", "abc") && !same_token("ab", "abc") && !same_token("abcd", "abc"));
+        assert!(
+            same_token("abc", "abc")
+                && !same_token("abd", "abc")
+                && !same_token("ab", "abc")
+                && !same_token("abcd", "abc")
+        );
     }
 
     #[test]
     fn a_whitespace_token_is_rejected_at_start() {
-        let err = Server::start_with(Config::new().token("two words"), |_| true).err().expect("rejected");
+        let err = Server::start_with(Config::new().token("two words"), |_| true)
+            .err()
+            .expect("rejected");
         assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
     }
 }

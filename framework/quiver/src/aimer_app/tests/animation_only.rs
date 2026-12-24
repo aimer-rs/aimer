@@ -8,9 +8,7 @@ use super::*;
 
 use std::time::Duration;
 
-use aimer_animation::{
-    AnimatedBuilder, AnimatedPaint, AnimationController, curves, RotationTransition,
-};
+use aimer_animation::{AnimatedBuilder, AnimatedPaint, AnimationController, RotationTransition, curves};
 
 const PROBES: usize = 24;
 
@@ -20,10 +18,7 @@ struct Probe {
 
 impl Widget for Probe {
     fn to_element(self, _ctx: &BuildContext) -> AnyElement {
-        ProbeElement {
-            updates: self.updates,
-        }
-        .boxed()
+        ProbeElement { updates: self.updates }.boxed()
     }
 }
 
@@ -117,9 +112,7 @@ fn shown_rotation<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> (f32, f32) 
     (matrix.cols[0][0], matrix.cols[0][1].abs())
 }
 
-fn start(
-    controller: AnimationController,
-) -> (HeadlessAimerApp<impl Widget + 'static>, Rc<Cell<usize>>) {
+fn start(controller: AnimationController) -> (HeadlessAimerApp<impl Widget + 'static>, Rc<Cell<usize>>) {
     let updates = Rc::new(Cell::new(0));
     let mut app = AimerApp::start_headless_with(
         page(controller, updates.clone()),
@@ -133,23 +126,15 @@ fn start(
 }
 
 /// Renders one frame after the clock has moved, and reports its damage.
-fn next_frame<W: Widget + 'static>(
-    app: &mut HeadlessAimerApp<W>,
-) -> aimer_cupid::damage_region::DamageSet {
+fn next_frame<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>) -> aimer_cupid::damage_region::DamageSet {
     std::thread::sleep(Duration::from_millis(12));
-    assert_eq!(
-        app.pump_frames(1),
-        1,
-        "the animation keeps asking for frames"
-    );
+    assert_eq!(app.pump_frames(1), 1, "the animation keeps asking for frames");
     app.last_frame_result.take().expect("a frame was drawn").1
 }
 
 #[test]
 fn an_animation_only_frame_does_not_visit_unrelated_elements() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, updates) = start(looping());
     let settled = updates.get();
     assert!(
@@ -168,18 +153,12 @@ fn an_animation_only_frame_does_not_visit_unrelated_elements() {
             "frame {frame}: the rotation damages only its own bounds"
         );
     }
-    assert_eq!(
-        updates.get(),
-        settled,
-        "probes were revisited by animation-only frames"
-    );
+    assert_eq!(updates.get(), settled, "probes were revisited by animation-only frames");
 }
 
 #[test]
 fn an_animation_only_frame_shows_the_rotation_the_controller_reports() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let controller = looping();
     let (mut app, updates) = start(controller.clone());
     let settled = updates.get();
@@ -197,11 +176,7 @@ fn an_animation_only_frame_shows_the_rotation_the_controller_reports() {
         );
         seen.push(cos);
     }
-    assert_eq!(
-        updates.get(),
-        settled,
-        "every one of those frames took the cheap path"
-    );
+    assert_eq!(updates.get(), settled, "every one of those frames took the cheap path");
     assert!(
         seen.windows(2).any(|pair| pair[0] != pair[1]),
         "the rotation must actually move: {seen:?}"
@@ -210,9 +185,7 @@ fn an_animation_only_frame_shows_the_rotation_the_controller_reports() {
 
 #[test]
 fn any_other_frame_request_restores_the_full_walk() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, updates) = start(looping());
     for _ in 0..3 {
         next_frame(&mut app);
@@ -230,18 +203,12 @@ fn any_other_frame_request_restores_the_full_walk() {
 
     let after_full = updates.get();
     next_frame(&mut app);
-    assert_eq!(
-        updates.get(),
-        after_full,
-        "and the next animation frame is cheap again"
-    );
+    assert_eq!(updates.get(), after_full, "and the next animation frame is cheap again");
 }
 
 #[test]
 fn pointer_input_restores_the_full_walk() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, updates) = start(looping());
     for _ in 0..3 {
         next_frame(&mut app);
@@ -261,9 +228,7 @@ fn pointer_input_restores_the_full_walk() {
 
 #[test]
 fn a_finished_animation_settles_and_the_frame_loop_goes_idle() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let controller = AnimationController::new(Duration::from_millis(60), curves::LINEAR);
     controller.forward_from_first_tick();
     let (mut app, _updates) = start(controller.clone());
@@ -271,10 +236,7 @@ fn a_finished_animation_settles_and_the_frame_loop_goes_idle() {
     let mut frames = 0;
     while app.pump_frames(1) == 1 {
         frames += 1;
-        assert!(
-            frames < 100,
-            "the loop must stop once the animation has finished"
-        );
+        assert!(frames < 100, "the loop must stop once the animation has finished");
         std::thread::sleep(Duration::from_millis(12));
     }
     assert!(!controller.is_animating());
@@ -283,9 +245,7 @@ fn a_finished_animation_settles_and_the_frame_loop_goes_idle() {
 
 #[test]
 fn an_offset_spinner_keeps_its_hit_area_across_animation_only_frames() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     // The loading page centres its icon, so the icon's ancestors leave a
     // translation on the canvas that a lone revisit has to reproduce.
     let mut app = AimerApp::start_headless_with(
@@ -300,10 +260,7 @@ fn an_offset_spinner_keeps_its_hit_area_across_animation_only_frames() {
         next_frame(&mut app);
     }
     let audit = app.bounds_audit().expect("the tree is mounted");
-    assert!(
-        audit.interaction_adopted > 0,
-        "the audit must compare something"
-    );
+    assert!(audit.interaction_adopted > 0, "the audit must compare something");
 }
 
 /// A page whose only animation is an `AnimatedPaint` fade, which does not go
@@ -349,18 +306,12 @@ fn shown_paint_opacity<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> f32 {
         .app
         .render_node_for_element(child.expect("it has a child"))
         .expect("child node");
-    app.app
-        .render_tree()
-        .presentation(node)
-        .expect("the node exists")
-        .1
+    app.app.render_tree().presentation(node).expect("the node exists").1
 }
 
 #[test]
 fn an_animated_paint_frame_revisits_only_the_animated_paint() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let controller = looping();
     let updates = Rc::new(Cell::new(0));
     let mut app = AimerApp::start_headless_with(
@@ -380,14 +331,8 @@ fn an_animated_paint_frame_revisits_only_the_animated_paint() {
     let mut seen = Vec::new();
     for frame in 0..10 {
         let damage = next_frame(&mut app);
-        assert!(
-            !damage.is_empty(),
-            "frame {frame}: the fade must be presented"
-        );
-        assert!(
-            !damage.is_full(),
-            "frame {frame}: the fade damages only its own bounds"
-        );
+        assert!(!damage.is_empty(), "frame {frame}: the fade must be presented");
+        assert!(!damage.is_full(), "frame {frame}: the fade damages only its own bounds");
         let shown = shown_paint_opacity(&app);
         assert!(
             (shown - controller.value()).abs() < 1e-3,
@@ -396,11 +341,7 @@ fn an_animated_paint_frame_revisits_only_the_animated_paint() {
         );
         seen.push(shown);
     }
-    assert_eq!(
-        updates.get(),
-        settled,
-        "probes were revisited by AnimatedPaint frames"
-    );
+    assert_eq!(updates.get(), settled, "probes were revisited by AnimatedPaint frames");
     assert!(
         seen.windows(2).any(|pair| pair[0] != pair[1]),
         "the fade must actually move: {seen:?}"
@@ -449,14 +390,9 @@ fn builder_runs_over_frames(frames: usize) -> usize {
 
 #[test]
 fn an_animated_builder_keeps_rebuilding_for_as_long_as_it_animates() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let runs = builder_runs_over_frames(20);
-    assert!(
-        runs >= 15,
-        "the builder ran only {runs} times in 20 animating frames"
-    );
+    assert!(runs >= 15, "the builder ran only {runs} times in 20 animating frames");
 }
 
 fn find_element<'a>(element: &'a dyn Element, name: &str) -> Option<&'a dyn Element> {
@@ -473,10 +409,7 @@ fn find_element<'a>(element: &'a dyn Element, name: &str) -> Option<&'a dyn Elem
 }
 
 /// The render node of the first child of the element called `name`.
-fn child_node<W: Widget + 'static>(
-    app: &HeadlessAimerApp<W>,
-    name: &str,
-) -> aimer_cupid::draw_cmd::RenderNodeId {
+fn child_node<W: Widget + 'static>(app: &HeadlessAimerApp<W>, name: &str) -> aimer_cupid::draw_cmd::RenderNodeId {
     let root = app.app.widget_root.as_ref().expect("the tree is mounted");
     let parent = find_element(root.as_ref(), name).expect("the element is mounted");
     let mut child = None;
@@ -488,9 +421,7 @@ fn child_node<W: Widget + 'static>(
 
 #[test]
 fn an_animated_builder_frame_rerecords_its_own_subtree_and_nothing_else() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let controller = looping();
     let updates = Rc::new(Cell::new(0));
     let page = {
@@ -525,10 +456,7 @@ fn an_animated_builder_frame_rerecords_its_own_subtree_and_nothing_else() {
     let mut revisions = Vec::new();
     for frame in 0..10 {
         let damage = next_frame(&mut app);
-        assert!(
-            !damage.is_empty(),
-            "frame {frame}: the new colour must be presented"
-        );
+        assert!(!damage.is_empty(), "frame {frame}: the new colour must be presented");
         assert!(
             !damage.is_full(),
             "frame {frame}: only the builder's bounds are damaged"
@@ -554,9 +482,7 @@ fn an_animated_builder_frame_rerecords_its_own_subtree_and_nothing_else() {
 
 #[test]
 fn an_animated_builder_that_changes_size_moves_its_neighbours() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let controller = looping();
     let updates = Rc::new(Cell::new(0));
     let page = {
@@ -589,10 +515,7 @@ fn an_animated_builder_that_changes_size_moves_its_neighbours() {
         let probe_x = {
             let root = app.app.widget_root.as_ref().unwrap();
             let probe = find_element(root.as_ref(), "AnimationOnlyProbe").expect("probe");
-            let node = app
-                .app
-                .render_node_for_element(probe.id())
-                .expect("probe node");
+            let node = app.app.render_node_for_element(probe.id()).expect("probe node");
             app.app.render_tree().element_bounds(node).unwrap().x
         };
         let expected = 40.0 + controller.value() * 100.0;
@@ -611,9 +534,7 @@ fn an_animated_builder_that_changes_size_moves_its_neighbours() {
 
 #[test]
 fn an_animated_builder_in_a_page_of_rows_walks_only_itself() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let updates = Rc::new(Cell::new(0));
     let animated = AnimatedBuilder::new(looping(), |progress| {
         SizedBox::new()
@@ -649,18 +570,12 @@ fn an_animated_builder_in_a_page_of_rows_walks_only_itself() {
     let (walks_after, passes_after) = aimer_widget::traversal_counts();
     assert_eq!(updates.get(), settled, "the rows were revisited");
     assert_eq!(walks_after, walks, "no frame walked the whole tree");
-    assert_eq!(
-        passes_after - passes,
-        20,
-        "every frame was an animation-only pass"
-    );
+    assert_eq!(passes_after - passes, 20, "every frame was an animation-only pass");
 }
 
 #[test]
 fn a_neighbour_of_a_resizing_builder_keeps_a_hit_area_that_follows_it() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let builder = AnimatedBuilder::new(looping(), |progress| {
         SizedBox::new()
             .width(Dimension::Px(40.0 + progress * 100.0))
@@ -693,10 +608,7 @@ fn a_neighbour_of_a_resizing_builder_keeps_a_hit_area_that_follows_it() {
     }
 
     let audit = app.bounds_audit().expect("the tree is mounted");
-    assert!(
-        audit.interaction_adopted > 0,
-        "the audit must compare something"
-    );
+    assert!(audit.interaction_adopted > 0, "the audit must compare something");
     assert!(
         audit.interaction_disagreements.is_empty(),
         "the icon's hit area was left where the builder used to push it: {:?}",
@@ -706,9 +618,7 @@ fn a_neighbour_of_a_resizing_builder_keeps_a_hit_area_that_follows_it() {
 
 #[test]
 fn an_animation_only_frame_rebuilds_a_builder_once() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let runs = builder_runs_over_frames(20);
     let (walks, passes) = aimer_widget::traversal_counts();
     assert!(

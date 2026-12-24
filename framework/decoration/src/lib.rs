@@ -40,11 +40,11 @@ pub use box_decoration::border_radius::{BorderRadius, CornerStyle};
 pub use box_decoration::box_shadow::{BoxShadow, ShadowSide};
 
 pub use decoration_box::{
-    BackdropFilter, DecorationBox, Gradient, LightEdge, Magnification, MagnificationStyle,
-    ClipShape, OpacityGradient, SdfShapeDecoration, ShaderEffectDecoration, ShapeDecoration,
+    BackdropFilter, ClipShape, DecorationBox, Gradient, LightEdge, Magnification, MagnificationStyle, OpacityGradient,
+    SdfShapeDecoration, ShaderEffectDecoration, ShapeDecoration,
 };
 
-pub use decoration::{AnyDecor, Decoration};
+pub use decoration::{AnyDecor, Decoration, narrowed_clip_radii};
 pub use foreground_decoration_box::ForegroundDecorationBox;
 pub use masked_decoration_box::MaskedDecorationBox;
 pub use multi_decoration_box::MultiDecorationBox;

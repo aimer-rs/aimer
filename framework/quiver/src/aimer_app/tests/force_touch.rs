@@ -30,14 +30,21 @@ fn start() -> (HeadlessAimerApp<impl Widget + 'static>, Rc<RefCell<Vec<Vec2d>>>)
     let seen = Rc::new(RefCell::new(Vec::new()));
     let mut app = AimerApp::start_headless_with(
         Area { seen: Rc::clone(&seen) },
-        HeadlessOptions { size: PhysicalSize::new(200, 200), scale_factor: 1.0 },
+        HeadlessOptions {
+            size: PhysicalSize::new(200, 200),
+            scale_factor: 1.0,
+        },
     );
     app.pump_frames(3);
     (app, seen)
 }
 
 fn press<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, pressure: f32, stage: i64) {
-    app.send_window_event(WindowEvent::TouchpadPressure { device_id: DeviceId::dummy(), pressure, stage });
+    app.send_window_event(WindowEvent::TouchpadPressure {
+        device_id: DeviceId::dummy(),
+        pressure,
+        stage,
+    });
 }
 
 #[test]
@@ -50,7 +57,11 @@ fn a_deep_press_over_a_region_calls_it_once_with_where_the_cursor_is() {
     assert!(seen.borrow().is_empty(), "a click is not a force click");
     press(&mut app, 0.9, 2);
     press(&mut app, 1.0, 2);
-    assert_eq!(*seen.borrow(), vec![Vec2d { x: 40.0, y: 60.0 }], "once, however long it is held");
+    assert_eq!(
+        *seen.borrow(),
+        vec![Vec2d { x: 40.0, y: 60.0 }],
+        "once, however long it is held"
+    );
     press(&mut app, 0.0, 0);
     press(&mut app, 0.9, 2);
     assert_eq!(seen.borrow().len(), 2, "and again for the next deep press");
@@ -80,9 +91,18 @@ fn a_pressure_that_is_not_a_number_does_not_reach_the_region_as_one() {
 }
 
 /// A pressure that arrives as an input injected by the host that drives the app, which says where it is itself.
-fn injected<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, x: f32, y: f32, stage: aimer_events::element::PressureStage) {
+fn injected<W: Widget + 'static>(
+    app: &mut HeadlessAimerApp<W>,
+    x: f32,
+    y: f32,
+    stage: aimer_events::element::PressureStage,
+) {
     app.send_user_event(AimerNativePlatformEvent::NativeInput {
-        event: aimer_events::element::ElementEvent::Pressure { pos: Vec2d { x, y }, pressure: 1.0, stage },
+        event: aimer_events::element::ElementEvent::Pressure {
+            pos: Vec2d { x, y },
+            pressure: 1.0,
+            stage,
+        },
         modifiers: Modifiers::default(),
     });
 }

@@ -14,12 +14,18 @@ impl Clocked {
     fn new(text: &str, window: Duration) -> Self {
         let controller = TextEditingController::with_text(text);
         controller.set_undo_merge_window(window);
-        Self { controller, start: AnimInstant::now() }
+        Self {
+            controller,
+            start: AnimInstant::now(),
+        }
     }
 
     /// Types `typed` at the end of the text, `millis` after the start.
     fn type_at(&self, millis: u64, typed: &str) {
-        self.controller.core.test_now.set(Some(self.start + Duration::from_millis(millis)));
+        self.controller
+            .core
+            .test_now
+            .set(Some(self.start + Duration::from_millis(millis)));
         let end = self.controller.value().len();
         assert!(self.controller.replace_range(end..end, typed));
     }
@@ -88,7 +94,11 @@ fn a_pause_longer_than_the_window_ends_the_undo_and_the_next_edit_begins_another
     edge.type_at(1000, "b");
     edge.type_at(2001, "c");
     assert!(edge.controller.undo());
-    assert_eq!(edge.text(), "ab", "a gap of exactly the window is within it, and a little more is not");
+    assert_eq!(
+        edge.text(),
+        "ab",
+        "a gap of exactly the window is within it, and a little more is not"
+    );
 }
 
 #[test]
@@ -113,7 +123,11 @@ fn a_text_set_from_outside_is_never_taken_into_the_typing_around_it() {
     use super::TextEditingValue;
     let typing = Clocked::new("", SECOND);
     typing.type_at(0, "a");
-    typing.controller.core.test_now.set(Some(typing.start + Duration::from_millis(10)));
+    typing
+        .controller
+        .core
+        .test_now
+        .set(Some(typing.start + Duration::from_millis(10)));
     typing.controller.set_value(TextEditingValue::with_text("zz"));
     typing.type_at(20, "b");
     assert_eq!(typing.text(), "zzb");
@@ -127,7 +141,11 @@ fn a_text_set_from_outside_is_never_taken_into_the_typing_around_it() {
 fn an_edit_of_several_ranges_and_a_move_of_the_caret_are_within_the_window_like_any_other() {
     let typing = Clocked::new("a", SECOND);
     typing.type_at(0, "b");
-    typing.controller.core.test_now.set(Some(typing.start + Duration::from_millis(100)));
+    typing
+        .controller
+        .core
+        .test_now
+        .set(Some(typing.start + Duration::from_millis(100)));
     typing.controller.select_bytes(0, 0);
     typing.controller.replace_ranges(&[(0..0, "<"), (2..2, ">")], 0);
     assert_eq!(typing.text(), "<ab>");

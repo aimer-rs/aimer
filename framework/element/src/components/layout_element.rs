@@ -48,12 +48,10 @@ pub trait LayoutElement: VisitorElement {
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
         self.size()
             .map(|s| {
-                s.resolve(
-                    &ResolvedSize {
-                        width: ctx.box_constraint.max_width,
-                        height: ctx.box_constraint.max_height,
-                    },
-                )
+                s.resolve(&ResolvedSize {
+                    width: ctx.box_constraint.max_width,
+                    height: ctx.box_constraint.max_height,
+                })
             })
             .unwrap_or(ctx.parent_size)
     }

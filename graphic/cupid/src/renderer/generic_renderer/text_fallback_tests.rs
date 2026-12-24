@@ -50,8 +50,7 @@ fn monospace_line(index: usize) -> TextDrawRequest {
 #[test]
 fn a_new_line_resolves_fallback_faces_for_itself_only() {
     let backend = MetalBackend::new().expect("native GPU regression requires Metal");
-    let mut pipeline =
-        TextPipelineV2::<MetalBackend>::new(&backend, FORMAT, crate::AntiAlias::Analytic);
+    let mut pipeline = TextPipelineV2::<MetalBackend>::new(&backend, FORMAT, crate::AntiAlias::Analytic);
 
     // Eight lines fit the 300 px surface; the ninth starts at 192 px and does too.
     let mut lines: Vec<_> = (0..8).map(monospace_line).collect();

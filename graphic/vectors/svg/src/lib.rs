@@ -10,21 +10,17 @@ mod parser;
 mod resources;
 mod tessellation;
 
-pub use parser::{
-    SvgParseError, SvgParsedDocument, SvgParsedPaints, parse_svg, parse_svg_document,
-};
+pub use parser::{SvgParseError, SvgParsedDocument, SvgParsedPaints, parse_svg, parse_svg_document};
 
-pub use fit::{
-    SvgAspectAlign, SvgAspectMode, SvgFitError, SvgFitPolicy, SvgPreserveAspectRatio, SvgViewBox,
-};
+pub use fit::{SvgAspectAlign, SvgAspectMode, SvgFitError, SvgFitPolicy, SvgPreserveAspectRatio, SvgViewBox};
 pub use paint::{SvgGradient, SvgGradientStop, SvgGradientUnits, SvgPaint, SvgSpreadMethod};
 pub use resources::{
-    SvgBlendMode, SvgClipPath, SvgColorMatrix, SvgCompositeOperator, SvgFilter, SvgFilterInput,
-    SvgFilterPrimitive, SvgMask, SvgMaskType, SvgPattern, SvgResourceGraph, SvgResourceUnits,
+    SvgBlendMode, SvgClipPath, SvgColorMatrix, SvgCompositeOperator, SvgFilter, SvgFilterInput, SvgFilterPrimitive,
+    SvgMask, SvgMaskType, SvgPattern, SvgResourceGraph, SvgResourceUnits,
 };
 pub use tessellation::{
-    SvgDashPattern, SvgGeometryCache, SvgMesh, SvgMeshStyle, SvgTessellationError,
-    SvgToleranceBucket, tessellate_dashed_stroke,
+    SvgDashPattern, SvgGeometryCache, SvgMesh, SvgMeshStyle, SvgTessellationError, SvgToleranceBucket,
+    tessellate_dashed_stroke,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -92,10 +88,7 @@ impl SvgTransform {
     }
 
     pub fn transform_point(self, x: f32, y: f32) -> (f32, f32) {
-        (
-            self.sx * x + self.kx * y + self.tx,
-            self.ky * x + self.sy * y + self.ty,
-        )
+        (self.sx * x + self.kx * y + self.tx, self.ky * x + self.sy * y + self.ty)
     }
 }
 
@@ -167,9 +160,7 @@ impl SvgColor {
 
     /// Returns whether every channel is finite.
     pub fn is_finite(self) -> bool {
-        [self.r, self.g, self.b, self.a]
-            .into_iter()
-            .all(f32::is_finite)
+        [self.r, self.g, self.b, self.a].into_iter().all(f32::is_finite)
     }
 }
 
@@ -422,7 +413,11 @@ mod tests {
             .map(|n| cache.mesh_for(&square(n), style, 1.0).unwrap())
             .collect();
 
-        assert_eq!(cache.len(), 70, "81 entries against a limit of 80 settle an eighth below it");
+        assert_eq!(
+            cache.len(),
+            70,
+            "81 entries against a limit of 80 settle an eighth below it"
+        );
         let each = meshes[0].memory_bytes();
         assert_eq!(cache.memory_bytes(), 70 * each, "the byte count follows the entries");
 
@@ -430,7 +425,10 @@ mod tests {
         let newest = cache.mesh_for(&square(80), style, 1.0).unwrap();
         assert!(Arc::ptr_eq(&newest, &meshes[80]));
         let oldest = cache.mesh_for(&square(0), style, 1.0).unwrap();
-        assert!(!Arc::ptr_eq(&oldest, &meshes[0]), "the oldest was dropped and is meshed again");
+        assert!(
+            !Arc::ptr_eq(&oldest, &meshes[0]),
+            "the oldest was dropped and is meshed again"
+        );
     }
 
     #[test]
@@ -608,7 +606,11 @@ mod tests {
             miter_limit: 4.0,
         };
         let mut cache = SvgGeometryCache::new(1024 * 1024, 8);
-        let pattern = SvgDashPattern { array: &[5.0, 5.0], offset: 0.0, visible: None };
+        let pattern = SvgDashPattern {
+            array: &[5.0, 5.0],
+            offset: 0.0,
+            visible: None,
+        };
 
         let dashed = cache
             .mesh_for_dashed_with_analytic_aa(&line, style, Some(pattern), 1.0, false)
@@ -626,7 +628,11 @@ mod tests {
             .mesh_for_dashed_with_analytic_aa(
                 &line,
                 style,
-                Some(SvgDashPattern { array: &[5.0, 5.0], offset: 2.5, visible: None }),
+                Some(SvgDashPattern {
+                    array: &[5.0, 5.0],
+                    offset: 2.5,
+                    visible: None,
+                }),
                 1.0,
                 false,
             )
@@ -653,7 +659,11 @@ mod tests {
             miter_limit: 4.0,
         };
         let mut cache = SvgGeometryCache::new(1024 * 1024, 8);
-        let half = SvgDashPattern { array: &[], offset: 0.0, visible: Some([0.0, 0.5]) };
+        let half = SvgDashPattern {
+            array: &[],
+            offset: 0.0,
+            visible: Some([0.0, 0.5]),
+        };
         let mesh = cache
             .mesh_for_dashed_with_analytic_aa(&line, style, Some(half), 1.0, false)
             .unwrap();
@@ -665,14 +675,23 @@ mod tests {
             .mesh_for_dashed_with_analytic_aa(&line, style, Some(half), 1.0, false)
             .unwrap();
         assert!(Arc::ptr_eq(&mesh, &again));
-        let more = SvgDashPattern { visible: Some([0.0, 0.75]), ..half };
+        let more = SvgDashPattern {
+            visible: Some([0.0, 0.75]),
+            ..half
+        };
         let longer = cache
             .mesh_for_dashed_with_analytic_aa(&line, style, Some(more), 1.0, false)
             .unwrap();
-        assert!(!Arc::ptr_eq(&mesh, &longer), "the visible range is part of the cache key");
+        assert!(
+            !Arc::ptr_eq(&mesh, &longer),
+            "the visible range is part of the cache key"
+        );
         assert!(longer.vertices.iter().any(|v| v[0] >= 14.99));
 
-        let nothing = SvgDashPattern { visible: Some([0.5, 0.5]), ..half };
+        let nothing = SvgDashPattern {
+            visible: Some([0.5, 0.5]),
+            ..half
+        };
         let empty = cache
             .mesh_for_dashed_with_analytic_aa(&line, style, Some(nothing), 1.0, false)
             .unwrap();

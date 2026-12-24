@@ -1,6 +1,8 @@
 use aimer::style::{BoxDecoration, FontWeight, LayoutSpacing, TextAlign, TextStyle, ThemeData};
-use aimer::{AnyWidget, Column, Container, Dimension, Positioned, ScrollAxis, Scrollable, Stack, Widget};
 use aimer::text::Text;
+use aimer::{
+    AnyWidget, Column, Container, Dimension, Positioned, ScrollAxis, Scrollable, Stack, Widget,
+};
 
 use crate::theme;
 
@@ -36,12 +38,34 @@ pub fn stack_positioned_example(app_theme: ThemeData) -> impl Widget {
     )
 }
 
-fn card(label: &'static str, width: f32, height: f32, darken: f32, app_theme: ThemeData) -> AnyWidget {
-    Container::new().width(width).height(height)
-        .box_decoration(BoxDecoration::new()
-            .background_color(app_theme.primary_color.darken(darken)).border_radius(10))
-        .child(Text::new(label).text_align(TextAlign::MidCenter)
-            .text_style(TextStyle::new().font_size(16).font_weight(FontWeight::Bold)
-                .color(app_theme.on_primary_color)))
+fn card(
+    label: &'static str,
+    width: f32,
+    height: f32,
+    darken: f32,
+    app_theme: ThemeData,
+) -> AnyWidget {
+    Container::new()
+        .width(width)
+        .height(height)
+        .box_decoration(
+            BoxDecoration::new()
+                .background_color(
+                    app_theme
+                        .primary_color
+                        .darken(darken),
+                )
+                .border_radius(10),
+        )
+        .child(
+            Text::new(label)
+                .text_align(TextAlign::MidCenter)
+                .text_style(
+                    TextStyle::new()
+                        .font_size(16)
+                        .font_weight(FontWeight::Bold)
+                        .color(app_theme.on_primary_color),
+                ),
+        )
         .boxed()
 }

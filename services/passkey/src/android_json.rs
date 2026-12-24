@@ -137,9 +137,15 @@ mod tests {
             json!({ "id": "AQID", "name": "alice", "displayName": "Alice" })
         );
         assert_eq!(options["challenge"], "-_8");
-        assert_eq!(options["pubKeyCredParams"], json!([{ "type": "public-key", "alg": -7 }]));
+        assert_eq!(
+            options["pubKeyCredParams"],
+            json!([{ "type": "public-key", "alg": -7 }])
+        );
         assert_eq!(options["timeout"], 60_000);
-        assert_eq!(options["excludeCredentials"], json!([{ "type": "public-key", "id": "CQk" }]));
+        assert_eq!(
+            options["excludeCredentials"],
+            json!([{ "type": "public-key", "id": "CQk" }])
+        );
         assert_eq!(options["authenticatorSelection"]["residentKey"], "required");
         assert_eq!(options["authenticatorSelection"]["userVerification"], "required");
         assert_eq!(options["attestation"], "none");
@@ -155,7 +161,10 @@ mod tests {
         assert_eq!(options["rpId"], "example.com");
         assert_eq!(options["challenge"], "AQID");
         assert_eq!(options["userVerification"], "discouraged");
-        assert_eq!(options["allowCredentials"], json!([{ "type": "public-key", "id": "BAUG" }]));
+        assert_eq!(
+            options["allowCredentials"],
+            json!([{ "type": "public-key", "id": "BAUG" }])
+        );
         assert_eq!(options["timeout"], 300_000);
     }
 

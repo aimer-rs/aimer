@@ -7,11 +7,11 @@ use aimer_widget::{AnyElement, CreatedAt, State, StateView, StatefulElement, Wid
 
 use super::field::{FieldRuntime, PanelHooks, PickerField};
 use super::widget_helpers::default_datetime_picker;
-use super::{DatePanel, DateTimePanel, TimePanel, theme};
+use super::{DatePanel, DateTimePanel, TimePanel, TimeWheel, theme};
 use crate::locale::{format_datetime, format_selection, format_time};
 use crate::{
-    Date, DatePicker, DatePickerSemantics, DatePreset, DateSelection, DateTime, DateTimePicker, DateTimePickerSemantics, PickerLocale,
-    TimeOfDay, TimePicker, TimePickerSemantics,
+    Date, DatePicker, DatePickerSemantics, DatePreset, DateSelection, DateTime, DateTimePicker,
+    DateTimePickerSemantics, PickerLocale, TimeOfDay, TimePicker, TimePickerSemantics,
 };
 
 /// A callback invoked after a date picker confirms a selection.
@@ -75,7 +75,10 @@ macro_rules! field_view {
         impl State<$view> for $state {
             fn create(widget: $view) -> Self {
                 let runtime = FieldRuntime::new(widget.picker.clone());
-                Self { model: widget, runtime }
+                Self {
+                    model: widget,
+                    runtime,
+                }
             }
 
             fn adopt_config_from(&mut self, new: Self) {
@@ -95,7 +98,10 @@ macro_rules! field_view {
         impl Widget for $view {
             fn to_element(self, ctx: &BuildContext) -> AnyElement {
                 let created_at = self.created_at;
-                StatefulElement::new_with_name::<Self, $state>(self, ctx, $name, None).0.boxed().created_at(created_at)
+                StatefulElement::new_with_name::<Self, $state>(self, ctx, $name, None)
+                    .0
+                    .boxed()
+                    .created_at(created_at)
             }
 
             fn name(&self) -> &'static str {
@@ -172,7 +178,11 @@ impl DatePickerView {
         let (model, edited) = (self.clone(), Rc::clone(runtime));
         PickerField {
             runtime: Rc::clone(runtime),
-            text: if text.is_empty() { self.placeholder.to_string() } else { text },
+            text: if text.is_empty() {
+                self.placeholder.to_string()
+            } else {
+                text
+            },
             width: self.width,
             tokens,
             on_confirm: self.on_selection.clone(),
@@ -186,9 +196,11 @@ impl DatePickerView {
                     .tokens(tokens)
                     .autofocus(true)
                     // What the panel selected, its copy of the calendar allowed.
-                    .on_change(move |selection| edited.edit(|picker| {
-                        let _ = picker.set_draft(selection);
-                    }))
+                    .on_change(move |selection| {
+                        edited.edit(|picker| {
+                            let _ = picker.set_draft(selection);
+                        })
+                    })
                     .on_submit(move || submit())
                     .on_close(move || close());
                 if let Some(today) = model.today {
@@ -283,7 +295,9 @@ impl DateTimePickerView {
         let (model, edited) = (self.clone(), Rc::clone(runtime));
         PickerField {
             runtime: Rc::clone(runtime),
-            text: draft.map(|value| format_datetime(value, self.use_24_hours, self.seconds, &self.locale)).unwrap_or_default(),
+            text: draft
+                .map(|value| format_datetime(value, self.use_24_hours, self.seconds, &self.locale))
+                .unwrap_or_default(),
             width: self.width,
             tokens,
             on_confirm: self.on_selection.clone(),
@@ -299,9 +313,11 @@ impl DateTimePickerView {
                     .tokens(tokens)
                     .autofocus(true)
                     // What the panel selected, its policy allowed, which is that of the picker.
-                    .on_change(move |value| edited.edit(|picker| {
-                        let _ = picker.set_draft(value);
-                    }))
+                    .on_change(move |value| {
+                        edited.edit(|picker| {
+                            let _ = picker.set_draft(value);
+                        })
+                    })
                     .on_submit(move || submit())
                     .on_close(move || close());
                 if let Some(value) = picker.draft() {
@@ -316,7 +332,12 @@ impl DateTimePickerView {
     }
 }
 
-field_view!(DateTimePickerView, DateTimePickerViewState, DateTimePicker, "DateTimePickerView");
+field_view!(
+    DateTimePickerView,
+    DateTimePickerViewState,
+    DateTimePicker,
+    "DateTimePickerView"
+);
 
 impl DateTimePickerViewState {
     /// Returns the last confirmed date-time.
@@ -343,6 +364,7 @@ pub struct TimePickerView {
     locale: PickerLocale,
     use_24_hours: bool,
     seconds: bool,
+    wheel: bool,
     on_selection: Option<TimeSelectionCallback>,
     /// Where this widget was created, for an inspector.
     created_at: CreatedAt,
@@ -359,6 +381,7 @@ impl TimePickerView {
             locale: PickerLocale::new(),
             use_24_hours: false,
             seconds: true,
+            wheel: false,
             on_selection: None,
         }
     }
@@ -377,6 +400,13 @@ impl TimePickerView {
         self
     }
 
+    /// Sets whether the field opens a [`TimeWheel`], which is turned, instead of a [`TimePanel`], which is typed in.
+    #[inline]
+    pub fn wheel(mut self, wheel: bool) -> Self {
+        self.wheel = wheel;
+        self
+    }
+
     /// Registers a callback invoked after a time draft is confirmed.
     #[inline]
     pub fn on_selection(mut self, callback: impl Fn(TimeOfDay) + 'static) -> Self {
@@ -386,7 +416,12 @@ impl TimePickerView {
 
     fn field(&self, runtime: &Rc<FieldRuntime<TimePicker>>, ctx: &BuildContext) -> PickerField<TimePicker> {
         let tokens = theme::tokens(ctx);
-        let text = format_time(runtime.picker.borrow().draft(), self.use_24_hours, self.seconds, &self.locale);
+        let text = format_time(
+            runtime.picker.borrow().draft(),
+            self.use_24_hours,
+            self.seconds,
+            &self.locale,
+        );
         let (model, edited) = (self.clone(), Rc::clone(runtime));
         PickerField {
             runtime: Rc::clone(runtime),
@@ -396,19 +431,32 @@ impl TimePickerView {
             on_confirm: self.on_selection.clone(),
             panel: Box::new(move |picker, PanelHooks { submit, close }| {
                 let edited = Rc::clone(&edited);
-                TimePanel::new()
-                    .time(picker.draft())
-                    .use_24_hours(model.use_24_hours)
-                    .seconds(model.seconds)
-                    .locale(model.locale.clone())
-                    .tokens(tokens)
-                    .autofocus(true)
-                    .on_change(move |time| edited.edit(|picker| {
+                let change = move |time| {
+                    edited.edit(|picker| {
                         let _ = picker.set_time(time);
-                    }))
-                    .on_submit(move || submit())
-                    .on_close(move || close())
-                    .boxed()
+                    })
+                };
+                // Both are told the same.
+                macro_rules! set_up {
+                    ($panel:expr) => {
+                        $panel
+                            .time(picker.draft())
+                            .use_24_hours(model.use_24_hours)
+                            .seconds(model.seconds)
+                            .locale(model.locale.clone())
+                            .tokens(tokens)
+                            .autofocus(true)
+                            .on_change(change)
+                            .on_submit(move || submit())
+                            .on_close(move || close())
+                            .boxed()
+                    };
+                }
+                if model.wheel {
+                    set_up!(TimeWheel::new())
+                } else {
+                    set_up!(TimePanel::new())
+                }
             }),
         }
     }

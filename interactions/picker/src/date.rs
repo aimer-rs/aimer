@@ -251,22 +251,13 @@ impl fmt::Display for DateError {
             Self::InvalidYear { year } => write!(formatter, "year {year} is outside 1..=9999"),
             Self::InvalidMonth { month } => write!(formatter, "month {month} is outside 1..=12"),
             Self::InvalidDay { year, month, day } => {
-                write!(
-                    formatter,
-                    "day {day} does not exist in {year:04}-{month:02}"
-                )
+                write!(formatter, "day {day} does not exist in {year:04}-{month:02}")
             }
             Self::InvalidBounds { min, max } => {
-                write!(
-                    formatter,
-                    "date bounds are reversed: min={min:?}, max={max:?}"
-                )
+                write!(formatter, "date bounds are reversed: min={min:?}, max={max:?}")
             }
             Self::OutOfBounds { date, min, max } => {
-                write!(
-                    formatter,
-                    "date {date:?} is outside bounds: min={min:?}, max={max:?}"
-                )
+                write!(formatter, "date {date:?} is outside bounds: min={min:?}, max={max:?}")
             }
         }
     }
@@ -298,10 +289,7 @@ impl DateBounds {
     /// Creates an unconstrained date range.
     #[inline]
     pub const fn unbounded() -> Self {
-        Self {
-            min: None,
-            max: None,
-        }
+        Self { min: None, max: None }
     }
 
     /// Returns the inclusive lower bound, if present.
@@ -375,9 +363,7 @@ fn civil_from_days(days: i64) -> (i32, u8, u8) {
     let days = days + 719_468;
     let era = if days >= 0 { days } else { days - 146_096 }.div_euclid(146_097);
     let day_of_era = days - era * 146_097;
-    let year_of_era = (day_of_era - day_of_era / 1_460 + day_of_era / 36_524
-        - day_of_era / 146_096)
-        .div_euclid(365);
+    let year_of_era = (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096).div_euclid(365);
     let year = year_of_era + era * 400;
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_part = (5 * day_of_year + 2).div_euclid(153);

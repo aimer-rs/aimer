@@ -36,8 +36,7 @@ impl crate::Element for ScrollableLikeWrapper {
     }
 }
 
-impl crate::EventElement for ScrollableLikeWrapper {
-}
+impl crate::EventElement for ScrollableLikeWrapper {}
 
 impl crate::Drawable for ScrollableLikeWrapper {
     fn update(&self, _ctx: &BuildContext) {}
@@ -136,8 +135,7 @@ mod tests {
     impl Drawable for SplitTraversal {
         fn update(&self, _: &BuildContext) {}
     }
-    impl EventElement for SplitTraversal {
-    }
+    impl EventElement for SplitTraversal {}
     impl LayoutElement for SplitTraversal {}
     impl Rebuildable for SplitTraversal {}
     // Contract the carry-over relies on: a wrapper that only implements
@@ -167,9 +165,7 @@ mod tests {
 
     use crate::Widget;
     use crate::key::Key;
-    use crate::widget::stateful::{
-        State, StateView, StateUpdater, StatefulElement, carry_child_state,
-    };
+    use crate::widget::stateful::{State, StateUpdater, StateView, StatefulElement, carry_child_state};
 
     /// A no-op widget used as the inner child of a `StatefulElement` for tests.
     /// Its `to_element` does not touch `ctx` fields beyond borrowing them, so
@@ -308,7 +304,12 @@ mod tests {
 
     impl Widget for BuildRecordingCounterWidget {
         fn to_element(self, ctx: &BuildContext) -> AnyElement {
-            StatefulElement::from_widget::<Self, BuildRecordingCounterState>(self, ctx, "BuildRecordingCounterWidget", None)
+            StatefulElement::from_widget::<Self, BuildRecordingCounterState>(
+                self,
+                ctx,
+                "BuildRecordingCounterWidget",
+                None,
+            )
         }
     }
 
@@ -321,9 +322,8 @@ mod tests {
             }
         }
 
-
         fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
-        *this.published_updater.borrow_mut() = Some(this.updater());
+            *this.published_updater.borrow_mut() = Some(this.updater());
             this.builds.borrow_mut().push(this.counter);
             EmptyWidget
         }
@@ -341,7 +341,12 @@ mod tests {
 
     impl Widget for BuildRecordingParentWidget {
         fn to_element(self, ctx: &BuildContext) -> AnyElement {
-            StatefulElement::from_widget::<Self, BuildRecordingParentState>(self, ctx, "BuildRecordingParentWidget", None)
+            StatefulElement::from_widget::<Self, BuildRecordingParentState>(
+                self,
+                ctx,
+                "BuildRecordingParentWidget",
+                None,
+            )
         }
     }
 
@@ -451,8 +456,7 @@ mod tests {
         // leaked so the canvas reference has the `'static` lifetime
         // `BuildContext` demands.
         let canvas = {
-            let leaked: &'static aimer_canvas::InnerCanvas =
-                Box::leak(Box::new(aimer_canvas::InnerCanvas::new()));
+            let leaked: &'static aimer_canvas::InnerCanvas = Box::leak(Box::new(aimer_canvas::InnerCanvas::new()));
             aimer_canvas::FrameCanvas::new(leaked)
         };
         BuildContext::new(
@@ -527,8 +531,7 @@ mod tests {
             self.0.update(ctx);
         }
     }
-    impl EventElement for DrawWrapper {
-    }
+    impl EventElement for DrawWrapper {}
     impl LayoutElement for DrawWrapper {}
     impl Rebuildable for DrawWrapper {}
     /// Multi-child wrapper that DRAWS every child in order (like `Flex`).
@@ -559,8 +562,7 @@ mod tests {
             }
         }
     }
-    impl EventElement for DrawRow {
-    }
+    impl EventElement for DrawRow {}
     impl LayoutElement for DrawRow {}
     impl Rebuildable for DrawRow {}
 
@@ -568,8 +570,7 @@ mod tests {
     /// counter's rebuild has to reconcile a real `StatefulElement` sibling
     /// alongside the text leaf (matching jaime's flex children).
     struct NestedButtonWidget;
-    struct NestedButtonState {
-    }
+    struct NestedButtonState {}
     impl Widget for NestedButtonWidget {
         fn to_element(self, ctx: &BuildContext) -> AnyElement {
             StatefulElement::from_widget::<Self, NestedButtonState>(self, ctx, "NestedButtonWidget", None)
@@ -578,8 +579,7 @@ mod tests {
 
     impl State<NestedButtonWidget> for NestedButtonState {
         fn create(widget: NestedButtonWidget) -> Self {
-            NestedButtonState {
-            }
+            NestedButtonState {}
         }
 
         fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
@@ -620,8 +620,12 @@ mod tests {
                 drawn: this.drawn.clone(),
             }
             .boxed();
-            let (button, _ctor) =
-                StatefulElement::new_with_name::<NestedButtonWidget, NestedButtonState>(NestedButtonWidget, ctx, "NestedButton", None);
+            let (button, _ctor) = StatefulElement::new_with_name::<NestedButtonWidget, NestedButtonState>(
+                NestedButtonWidget,
+                ctx,
+                "NestedButton",
+                None,
+            );
             let row: AnyElement = DrawRow(vec![leaf, button.boxed()]).boxed();
             ElementWidget::new(DrawWrapper(row).boxed())
         }
@@ -631,14 +635,14 @@ mod tests {
     fn set_state_updates_the_drawn_subtree() {
         let ctx = dummy_build_context();
         let drawn = Rc::new(Cell::new(0usize));
-        let live_updater: Rc<RefCell<Option<StateUpdater<DrawCounterState>>>> =
-            Rc::new(RefCell::new(None));
+        let live_updater: Rc<RefCell<Option<StateUpdater<DrawCounterState>>>> = Rc::new(RefCell::new(None));
 
         let widget = DrawCounterWidget {
             drawn: drawn.clone(),
             live_updater: live_updater.clone(),
         };
-        let (root, _ctor) = StatefulElement::new_with_name::<DrawCounterWidget, DrawCounterState>(widget, &ctx, "DrawCounter", None);
+        let (root, _ctor) =
+            StatefulElement::new_with_name::<DrawCounterWidget, DrawCounterState>(widget, &ctx, "DrawCounter", None);
 
         // First frame: the initial state (counter = 1) is drawn.
         root.update(&ctx);
@@ -753,7 +757,8 @@ mod tests {
         live_updater.set_state(|state| state.counter = 7);
         live_stateful.rebuild_if_dirty(&ctx);
 
-        let (replacement, _) = StatefulElement::new_with_name::<CounterWidget, CounterState>(widget(), &ctx, "Counter", key);
+        let (replacement, _) =
+            StatefulElement::new_with_name::<CounterWidget, CounterState>(widget(), &ctx, "Counter", key);
         let old_tree = Branches(vec![stale_stateful.boxed(), live_stateful.boxed()]);
         let new_tree = Wrapper(replacement.boxed());
         carry_child_state(&old_tree, &new_tree, &ctx);
@@ -774,8 +779,10 @@ mod tests {
             builds: builds.clone(),
             child_updater: child_updater.clone(),
         };
-        let (parent, parent_updater) =
-            StatefulElement::new_with_name::<BuildRecordingParentWidget, BuildRecordingParentState>(parent_widget, &ctx, "BuildRecordingParent", None);
+        let (parent, parent_updater) = StatefulElement::new_with_name::<
+            BuildRecordingParentWidget,
+            BuildRecordingParentState,
+        >(parent_widget, &ctx, "BuildRecordingParent", None);
 
         child_updater
             .borrow()
@@ -812,7 +819,8 @@ mod tests {
         live_updater.set_state(|state| state.counter = 7);
         live_stateful.rebuild_if_dirty(&ctx);
 
-        let (replacement, _) = StatefulElement::new_with_name::<CounterWidget, CounterState>(widget(), &ctx, "Counter", key);
+        let (replacement, _) =
+            StatefulElement::new_with_name::<CounterWidget, CounterState>(widget(), &ctx, "Counter", key);
         carry_child_state(&live_stateful, &replacement, &ctx);
         assert_eq!(observer.get(), 7);
         assert!(
@@ -837,8 +845,12 @@ mod tests {
         let parent_widget = || CounterParentWidget {
             observer: observer.clone(),
         };
-        let (stale_parent, _) =
-            StatefulElement::new_with_name::<CounterParentWidget, CounterParentState>(parent_widget(), &ctx, "CounterParent", None);
+        let (stale_parent, _) = StatefulElement::new_with_name::<CounterParentWidget, CounterParentState>(
+            parent_widget(),
+            &ctx,
+            "CounterParent",
+            None,
+        );
 
         let counter_widget = CounterWidget {
             observer: observer.clone(),
@@ -852,8 +864,12 @@ mod tests {
         live_updater.set_state(|state| state.counter = 7);
         live_counter.rebuild_if_dirty(&ctx);
 
-        let (replacement_parent, _) =
-            StatefulElement::new_with_name::<CounterParentWidget, CounterParentState>(parent_widget(), &ctx, "CounterParent", None);
+        let (replacement_parent, _) = StatefulElement::new_with_name::<CounterParentWidget, CounterParentState>(
+            parent_widget(),
+            &ctx,
+            "CounterParent",
+            None,
+        );
         let old_tree = Branches(vec![stale_parent.boxed(), live_counter.boxed()]);
         let new_tree = Wrapper(replacement_parent.boxed());
         carry_child_state(&old_tree, &new_tree, &ctx);
@@ -937,10 +953,7 @@ mod tests {
         );
 
         let old_tree = Branches(vec![EmptyLeaf.boxed(), old_stateful.boxed()]);
-        let new_tree = Branches(vec![
-            Wrapper(new_stateful.boxed()).boxed(),
-            EmptyLeaf.boxed(),
-        ]);
+        let new_tree = Branches(vec![Wrapper(new_stateful.boxed()).boxed(), EmptyLeaf.boxed()]);
         carry_child_state(&old_tree, &new_tree, &ctx);
 
         assert_eq!(
@@ -1049,11 +1062,7 @@ mod tests {
         let new_tree = Wrapper(new_stateful.boxed());
         carry_child_state(&old_tree, &new_tree, &ctx);
 
-        assert_eq!(
-            observer.get(),
-            7,
-            "keyed state in the visual tree must be preserved"
-        );
+        assert_eq!(observer.get(), 7, "keyed state in the visual tree must be preserved");
     }
 
     #[test]
@@ -1087,11 +1096,7 @@ mod tests {
         let new_tree = Wrapper(new_stateful.boxed());
         carry_child_state(&old_tree, &new_tree, &ctx);
 
-        assert_eq!(
-            observer.get(),
-            1,
-            "different keys must keep independent state"
-        );
+        assert_eq!(observer.get(), 1, "different keys must keep independent state");
     }
 
     // ─── Router-shaped reconcile: keyed switcher behind a context Outlet ──
@@ -1153,9 +1158,7 @@ mod tests {
     }
     impl Widget for OutletMock {
         fn to_element(self, ctx: &BuildContext) -> AnyElement {
-            let slot = ctx
-                .get_state::<RouteKeySlot>()
-                .expect("Shell must insert RouteKeySlot");
+            let slot = ctx.get_state::<RouteKeySlot>().expect("Shell must insert RouteKeySlot");
             SwitcherMock {
                 child_key: slot.0,
                 transitions: self.transitions.clone(),
@@ -1242,11 +1245,7 @@ mod tests {
 
         // Initial frame: switcher mounts on route "home"; no transition yet.
         nav.update(&ctx);
-        assert_eq!(
-            transitions.get(),
-            0,
-            "initial mount must not start a transition"
-        );
+        assert_eq!(transitions.get(), 0, "initial mount must not start a transition");
 
         // Navigate home -> docs (like `Navigator::push`): the switcher's live
         // state must survive the shell rebuild and observe the changed key.
@@ -1270,8 +1269,7 @@ mod tests {
     /// (mirroring `NavigatorState::build` inserting its controller) and renders
     /// a nested `ConsumerWidget` below it.
     struct ProviderWidget;
-    struct ProviderState {
-    }
+    struct ProviderState {}
     impl Widget for ProviderWidget {
         fn to_element(self, ctx: &BuildContext) -> AnyElement {
             StatefulElement::from_widget::<Self, ProviderState>(self, ctx, "ProviderWidget", None)
@@ -1280,8 +1278,7 @@ mod tests {
 
     impl State<ProviderWidget> for ProviderState {
         fn create(widget: ProviderWidget) -> Self {
-            ProviderState {
-            }
+            ProviderState {}
         }
 
         fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
@@ -1298,8 +1295,7 @@ mod tests {
     /// `NavigatorController::of`, which panics with "No Navigator found in
     /// context" when the controller has not been re-provided this frame.
     struct ConsumerWidget;
-    struct ConsumerState {
-    }
+    struct ConsumerState {}
     impl Widget for ConsumerWidget {
         fn to_element(self, ctx: &BuildContext) -> AnyElement {
             StatefulElement::from_widget::<Self, ConsumerState>(self, ctx, "ConsumerWidget", None)
@@ -1308,14 +1304,12 @@ mod tests {
 
     impl State<ConsumerWidget> for ConsumerState {
         fn create(widget: ConsumerWidget) -> Self {
-            ConsumerState {
-            }
+            ConsumerState {}
         }
 
         fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
-            ctx.get_state::<ProvidedValue>().expect(
-                "No provided value in context. Ancestor provider must build before descendant.",
-            );
+            ctx.get_state::<ProvidedValue>()
+                .expect("No provided value in context. Ancestor provider must build before descendant.");
             EmptyWidget
         }
     }
@@ -1460,8 +1454,7 @@ mod tests {
             }
         }
 
-        impl EventElement for FakeContainer {
-        }
+        impl EventElement for FakeContainer {}
 
         impl LayoutElement for FakeContainer {
             fn computed_size(&self, _ctx: &BuildContext) -> ResolvedSize {
@@ -1505,10 +1498,7 @@ mod tests {
 
                     let mut is_visible = true;
                     if let Some((vx, vy, vw, vh)) = ctx.visible_rect()
-                        && (c_w < vx
-                            || 0.0 > vx + vw
-                            || current_y + c_h < vy
-                            || current_y > vy + vh)
+                        && (c_w < vx || 0.0 > vx + vw || current_y + c_h < vy || current_y > vy + vh)
                     {
                         is_visible = false;
                     }
@@ -1516,9 +1506,8 @@ mod tests {
                     if is_visible {
                         let mut child_ctx = ctx.clone();
                         child_ctx.parent_size = child_size;
-                        child_ctx.set_visible_rect(ctx
-                            .visible_rect()
-                            .map(|(vx, vy, vw, vh)| (vx, vy - current_y, vw, vh)));
+                        child_ctx
+                            .set_visible_rect(ctx.visible_rect().map(|(vx, vy, vw, vh)| (vx, vy - current_y, vw, vh)));
                         child.update(&child_ctx);
                     }
 
@@ -1527,8 +1516,7 @@ mod tests {
             }
         }
 
-        impl EventElement for FakeFlex {
-        }
+        impl EventElement for FakeFlex {}
 
         impl LayoutElement for FakeFlex {
             fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
@@ -1607,7 +1595,6 @@ mod tests {
         impl VisitorElement for FakePositioned {
             fn visit_children<'a>(&'a self, _visitor: &mut dyn FnMut(&'a dyn Element)) {}
 
-
             fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
                 visitor(self.child.as_ref());
             }
@@ -1625,8 +1612,7 @@ mod tests {
             }
         }
 
-        impl EventElement for FakePositioned {
-        }
+        impl EventElement for FakePositioned {}
 
         impl LayoutElement for FakePositioned {
             fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
@@ -1664,7 +1650,6 @@ mod tests {
                 visitor(self.child.as_ref());
             }
 
-
             fn event_children<'a>(&'a self, _visitor: &mut dyn FnMut(&'a dyn Element)) {}
         }
 
@@ -1680,8 +1665,7 @@ mod tests {
             }
         }
 
-        impl EventElement for FakeScrollable {
-        }
+        impl EventElement for FakeScrollable {}
 
         impl LayoutElement for FakeScrollable {
             fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
@@ -1703,12 +1687,13 @@ mod tests {
             observer: Rc<Cell<usize>>,
             live_updater: Rc<RefCell<Option<StateUpdater<ResizeCounterState>>>>,
         ) -> AnyElement {
-            let counter_widget = ResizeCounterWidget {
-                observer,
-                live_updater,
-            };
-            let (stateful, _updater) =
-                StatefulElement::new_with_name::<ResizeCounterWidget, ResizeCounterState>(counter_widget, ctx, "Counter", None);
+            let counter_widget = ResizeCounterWidget { observer, live_updater };
+            let (stateful, _updater) = StatefulElement::new_with_name::<ResizeCounterWidget, ResizeCounterState>(
+                counter_widget,
+                ctx,
+                "Counter",
+                None,
+            );
 
             FakeContainer::new(
                 FakeStack::new(vec![
@@ -1716,24 +1701,9 @@ mod tests {
                     FakePositioned::new(
                         FakeScrollable::new(
                             FakeFlex::new(vec![
-                                FakeContainer::new(
-                                    FakeLeaf::new("LeafA", 200.0, 100.0).boxed(),
-                                    200.0,
-                                    100.0,
-                                )
-                                .boxed(),
-                                FakeContainer::new(
-                                    FakeLeaf::new("LeafB", 200.0, 100.0).boxed(),
-                                    200.0,
-                                    100.0,
-                                )
-                                .boxed(),
-                                FakeContainer::new(
-                                    FakeLeaf::new("LeafC", 200.0, 100.0).boxed(),
-                                    200.0,
-                                    100.0,
-                                )
-                                .boxed(),
+                                FakeContainer::new(FakeLeaf::new("LeafA", 200.0, 100.0).boxed(), 200.0, 100.0).boxed(),
+                                FakeContainer::new(FakeLeaf::new("LeafB", 200.0, 100.0).boxed(), 200.0, 100.0).boxed(),
+                                FakeContainer::new(FakeLeaf::new("LeafC", 200.0, 100.0).boxed(), 200.0, 100.0).boxed(),
                                 stateful.boxed(),
                             ])
                             .boxed(),
@@ -1764,15 +1734,12 @@ mod tests {
             let observer = Rc::new(Cell::new(0usize));
             let live_updater = Rc::new(RefCell::new(None));
 
-            let initial_child =
-                build_home_page(&initial_ctx, observer.clone(), live_updater.clone());
+            let initial_child = build_home_page(&initial_ctx, observer.clone(), live_updater.clone());
             let rebuild_observer = observer.clone();
             let rebuild_live_updater = live_updater.clone();
             let driver = StatelessElement::new(
                 initial_child,
-                move |ctx| {
-                    build_home_page(ctx, rebuild_observer.clone(), rebuild_live_updater.clone())
-                },
+                move |ctx| build_home_page(ctx, rebuild_observer.clone(), rebuild_live_updater.clone()),
                 None,
                 "HomePage",
             );
@@ -1789,11 +1756,7 @@ mod tests {
             );
 
             let mut resize_ctx = initial_ctx.clone();
-            resize_ctx.set_visible_rect(if culled {
-                Some((0.0, 0.0, 500.0, 250.0))
-            } else {
-                None
-            });
+            resize_ctx.set_visible_rect(if culled { Some((0.0, 0.0, 500.0, 250.0)) } else { None });
 
             for _ in 0..resize_count {
                 driver.mark_needs_rebuild();
@@ -1809,8 +1772,7 @@ mod tests {
                     _ => "unexpected",
                 },
                 observer_after_resize: observer.get(),
-                live_counter_after_resize: current_live_updater(&live_updater)
-                    .read(|state| state.counter),
+                live_counter_after_resize: current_live_updater(&live_updater).read(|state| state.counter),
             }
         }
 
@@ -1849,9 +1811,7 @@ mod tests {
                 if result.observer_after_resize != 2 || result.live_counter_after_resize != 2 {
                     failures.push(format!(
                         "{} produced observer={} and live_counter={} (expected both 2)",
-                        result.label,
-                        result.observer_after_resize,
-                        result.live_counter_after_resize
+                        result.label, result.observer_after_resize, result.live_counter_after_resize
                     ));
                 }
             }

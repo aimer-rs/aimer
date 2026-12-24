@@ -34,13 +34,17 @@ fn a_menu_keeps_its_entries_in_order() {
     assert_eq!(menu.title(), "File");
     assert_eq!(menu.entries().len(), 3);
     assert!(matches!(menu.entries()[1], MenuEntry::Separator));
-    let MenuEntry::Item(save) = &menu.entries()[0] else { panic!("first entry is an item") };
+    let MenuEntry::Item(save) = &menu.entries()[0] else {
+        panic!("first entry is an item")
+    };
     assert_eq!((save.title(), save.chord()), ("Save", Some(ctrl('s'))));
 }
 
 #[test]
 fn every_item_gets_its_own_id() {
-    let menu = Menu::new("File").item_with("A", None, || {}).item_with("B", None, || {});
+    let menu = Menu::new("File")
+        .item_with("A", None, || {})
+        .item_with("B", None, || {});
     let ids = item_ids(&menu);
     assert_ne!(ids[0], ids[1]);
 }
@@ -95,7 +99,9 @@ fn an_action_may_replace_the_menu_that_ran_it() {
 #[test]
 fn item_str_parses_the_chord_for_the_platform() {
     let menu = Menu::new("File").item("Save", "Ctrl+S", || {});
-    let MenuEntry::Item(save) = &menu.entries()[0] else { panic!("an item") };
+    let MenuEntry::Item(save) = &menu.entries()[0] else {
+        panic!("an item")
+    };
     assert_eq!(save.chord(), Some(KeyChord::parse("Ctrl+S").unwrap()));
 }
 
@@ -111,11 +117,17 @@ fn application_items_keep_their_entries_in_order_and_apart_from_the_menus() {
         .application_item_with("Check for Updates", None, || {})
         .menu(Menu::new("File"));
 
-    assert_eq!(app.menus().len(), 1, "the application's items are not a menu of the bar");
+    assert_eq!(
+        app.menus().len(),
+        1,
+        "the application's items are not a menu of the bar"
+    );
     let entries = app.application_entries();
     assert_eq!(entries.len(), 3);
     assert!(matches!(entries[1], MenuEntry::Separator));
-    let MenuEntry::Item(settings) = &entries[0] else { panic!("first entry is an item") };
+    let MenuEntry::Item(settings) = &entries[0] else {
+        panic!("first entry is an item")
+    };
     assert_eq!((settings.title(), settings.chord()), ("Settings…", Some(comma())));
     assert!(AppMenu::new().application_entries().is_empty());
 }
@@ -124,7 +136,9 @@ fn application_items_keep_their_entries_in_order_and_apart_from_the_menus() {
 fn an_application_item_is_activatable_by_id_and_by_chord() {
     let (opened, open) = counter();
     let app = AppMenu::new().application_item_with("Settings…", Some(comma()), open);
-    let MenuEntry::Item(settings) = &app.application_entries()[0] else { panic!("an item") };
+    let MenuEntry::Item(settings) = &app.application_entries()[0] else {
+        panic!("an item")
+    };
     let id = settings.id();
     set_app_menu(app);
 
@@ -137,7 +151,9 @@ fn an_application_item_is_activatable_by_id_and_by_chord() {
 #[test]
 fn application_item_str_parses_the_chord_for_the_platform() {
     let app = AppMenu::new().application_item("Settings…", "CmdOrCtrl+,", || {});
-    let MenuEntry::Item(settings) = &app.application_entries()[0] else { panic!("an item") };
+    let MenuEntry::Item(settings) = &app.application_entries()[0] else {
+        panic!("an item")
+    };
     assert_eq!(settings.chord(), Some(KeyChord::parse("CmdOrCtrl+,").unwrap()));
 }
 

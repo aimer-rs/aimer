@@ -35,8 +35,8 @@ use std::rc::Rc;
 use aimer_attribute::BoxConstraint;
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::ResolvedSize;
-use aimer_widget::{Element, ElementId};
 use aimer_widget::base::BuildContext;
+use aimer_widget::{Element, ElementId};
 
 use crate::flex::FlexDirection;
 use crate::flex::children_source::ChildrenSource;
@@ -282,23 +282,10 @@ impl FlexLayout {
         // This phase only operates on contiguous scalar data. It deliberately
         // does not borrow or inspect a child, so a future numeric kernel can
         // replace it without crossing the dynamic element boundary.
-        Self::resolve_flex_space(
-            max_main,
-            measured.sized_main,
-            total_gap,
-            &mut measured.flex_weights,
-        );
-        Self::measure_flex_children(
-            is_row,
-            max_main,
-            max_cross,
-            children,
-            &mut child_ctx,
-            &mut measured,
-        );
+        Self::resolve_flex_space(max_main, measured.sized_main, total_gap, &mut measured.flex_weights);
+        Self::measure_flex_children(is_row, max_main, max_cross, children, &mut child_ctx, &mut measured);
 
-        let mut layout =
-            Self::from_sizes(measured.sizes, measured.absent, is_row, gap_main, has_flex);
+        let mut layout = Self::from_sizes(measured.sizes, measured.absent, is_row, gap_main, has_flex);
         layout.child_metadata = measured.child_metadata;
         layout.unstable = measured
             .stamps
@@ -391,12 +378,7 @@ impl FlexLayout {
 
     /// Resolves flex factors into main-axis shares using only scalar data.
     #[inline]
-    fn resolve_flex_space(
-        max_main: f32,
-        sized_main: f32,
-        total_gap: f32,
-        flex_weights: &mut [f32],
-    ) {
+    fn resolve_flex_space(max_main: f32, sized_main: f32, total_gap: f32, flex_weights: &mut [f32]) {
         if flex_weights.is_empty() {
             return;
         }
@@ -408,10 +390,7 @@ impl FlexLayout {
                 }
             }
         } else {
-            distribute_flex_space_in_place(
-                (max_main - sized_main - total_gap).max(0.0),
-                flex_weights,
-            );
+            distribute_flex_space_in_place((max_main - sized_main - total_gap).max(0.0), flex_weights);
         }
     }
 
@@ -467,13 +446,7 @@ impl FlexLayout {
     /// a viewport exposes are ever touched. `cross` is the extent handed to every
     /// child across the axis, which is the container's own cross-axis maximum.
     pub(crate) fn declared(len: usize, main: f32, cross: f32, is_row: bool, gap_main: f32) -> Self {
-        Self::uniform(
-            len,
-            sized(main, cross, is_row),
-            is_row,
-            gap_main,
-            Origin::Declared,
-        )
+        Self::uniform(len, sized(main, cross, is_row), is_row, gap_main, Origin::Declared)
     }
 
     /// Builds the table for a list whose children are *assumed* to occupy the
@@ -496,13 +469,7 @@ impl FlexLayout {
     ///
     /// One stored size and one stride replace the offset table entirely, so the
     /// memory is flat and [`FlexLayout::visible_range`] is a division.
-    fn uniform(
-        len: usize,
-        size: ResolvedSize,
-        is_row: bool,
-        gap_main: f32,
-        origin: Origin,
-    ) -> Self {
+    fn uniform(len: usize, size: ResolvedSize, is_row: bool, gap_main: f32, origin: Origin) -> Self {
         if len == 0 {
             return Self::from_sizes(Vec::new(), Vec::new(), is_row, gap_main, false);
         }
@@ -644,11 +611,7 @@ impl FlexLayout {
     /// Returns `false` when the table cannot be vouched for, in which case the
     /// caller measures everything. A table with flex children is never
     /// revalidated, because every share depends on what the others consumed.
-    pub(crate) fn revalidate_measured(
-        &self,
-        children: &dyn ChildrenSource,
-        ctx: &BuildContext,
-    ) -> bool {
+    pub(crate) fn revalidate_measured(&self, children: &dyn ChildrenSource, ctx: &BuildContext) -> bool {
         let mut stamps = self.stamps.borrow_mut();
         if self.has_flex || self.origin != Origin::Measured || stamps.len() != self.len {
             return false;
@@ -997,15 +960,10 @@ impl FlexLayout {
         };
         match previous.origin {
             Origin::Estimated => {
-                let corrected: Vec<(usize, ResolvedSize)> =
-                    match previous.refinement.borrow().as_ref() {
-                        Some(refinement) => refinement
-                            .sizes
-                            .iter()
-                            .map(|(&index, &size)| (index, size))
-                            .collect(),
-                        None => return,
-                    };
+                let corrected: Vec<(usize, ResolvedSize)> = match previous.refinement.borrow().as_ref() {
+                    Some(refinement) => refinement.sizes.iter().map(|(&index, &size)| (index, size)).collect(),
+                    None => return,
+                };
                 for (index, size) in corrected {
                     inherit(index, size);
                 }
@@ -1381,11 +1339,7 @@ impl FlexLayoutCache {
     /// Returns a measured table whose generation is stale but whose children
     /// may still be generation-independent.
     #[inline]
-    pub(crate) fn get_stale_stable(
-        &self,
-        constraint: BoxConstraint,
-        scale_bits: u32,
-    ) -> Option<Rc<FlexLayout>> {
+    pub(crate) fn get_stale_stable(&self, constraint: BoxConstraint, scale_bits: u32) -> Option<Rc<FlexLayout>> {
         self.tables().find_map(|cached| {
             if cached.constraint != constraint
                 || cached.scale_bits != scale_bits
@@ -1403,11 +1357,7 @@ impl FlexLayoutCache {
     /// Returns a measured table built under these inputs whose only stale part
     /// is the element-tree generation, for revalidation child by child.
     #[inline]
-    pub(crate) fn get_stale_measured(
-        &self,
-        constraint: BoxConstraint,
-        scale_bits: u32,
-    ) -> Option<Rc<FlexLayout>> {
+    pub(crate) fn get_stale_measured(&self, constraint: BoxConstraint, scale_bits: u32) -> Option<Rc<FlexLayout>> {
         self.tables().find_map(|cached| {
             if cached.constraint != constraint
                 || cached.scale_bits != scale_bits
@@ -1781,11 +1731,7 @@ impl FlexLayoutCache {
     /// range has no usable sparse index and the exact fallback should run.
     #[inline]
     pub(crate) fn hit_test_candidates(&self, range: &Range<usize>, pos: Vec2d) -> Option<&[usize]> {
-        unsafe {
-            (&*self.hit_test_index.get())
-                .as_ref()?
-                .candidates(range, pos)
-        }
+        unsafe { (&*self.hit_test_index.get()).as_ref()?.candidates(range, pos) }
     }
 }
 
@@ -1889,9 +1835,9 @@ mod tests {
     //! Tests for the cached main-axis table built in
     //! [`flex_layout`](super).
 
+    use aimer_time::Instant;
     use std::cell::Cell;
     use std::hint::black_box;
-    use aimer_time::Instant;
 
     use super::*;
     use crate::flex::JustifyContent;
@@ -1954,14 +1900,8 @@ mod tests {
         const ROUNDS: usize = 7;
 
         let cases: [(&str, Vec<ResolvedSize>); 4] = [
-            (
-                "uniform-256",
-                (0..256).map(|_| sized(800.0, 20.0, false)).collect(),
-            ),
-            (
-                "uniform-2048",
-                (0..2_048).map(|_| sized(800.0, 20.0, false)).collect(),
-            ),
+            ("uniform-256", (0..256).map(|_| sized(800.0, 20.0, false)).collect()),
+            ("uniform-2048", (0..2_048).map(|_| sized(800.0, 20.0, false)).collect()),
             (
                 "varying-256",
                 (0..256)
@@ -2083,38 +2023,17 @@ mod tests {
 
     #[test]
     fn justify_content_distributes_free_main_axis_space() {
-        assert_eq!(
-            justify_distribution(JustifyContent::Start, 60.0, 3),
-            (0.0, 0.0)
-        );
-        assert_eq!(
-            justify_distribution(JustifyContent::Center, 60.0, 3),
-            (30.0, 0.0)
-        );
-        assert_eq!(
-            justify_distribution(JustifyContent::End, 60.0, 3),
-            (60.0, 0.0)
-        );
-        assert_eq!(
-            justify_distribution(JustifyContent::SpaceBetween, 60.0, 3),
-            (0.0, 30.0)
-        );
-        assert_eq!(
-            justify_distribution(JustifyContent::SpaceAround, 60.0, 3),
-            (10.0, 20.0)
-        );
-        assert_eq!(
-            justify_distribution(JustifyContent::SpaceEvenly, 60.0, 3),
-            (15.0, 15.0)
-        );
+        assert_eq!(justify_distribution(JustifyContent::Start, 60.0, 3), (0.0, 0.0));
+        assert_eq!(justify_distribution(JustifyContent::Center, 60.0, 3), (30.0, 0.0));
+        assert_eq!(justify_distribution(JustifyContent::End, 60.0, 3), (60.0, 0.0));
+        assert_eq!(justify_distribution(JustifyContent::SpaceBetween, 60.0, 3), (0.0, 30.0));
+        assert_eq!(justify_distribution(JustifyContent::SpaceAround, 60.0, 3), (10.0, 20.0));
+        assert_eq!(justify_distribution(JustifyContent::SpaceEvenly, 60.0, 3), (15.0, 15.0));
     }
 
     #[test]
     fn space_between_falls_back_to_start_for_one_child() {
-        assert_eq!(
-            justify_distribution(JustifyContent::SpaceBetween, 60.0, 1),
-            (0.0, 0.0)
-        );
+        assert_eq!(justify_distribution(JustifyContent::SpaceBetween, 60.0, 1), (0.0, 0.0));
     }
 
     #[test]
@@ -2140,10 +2059,7 @@ mod tests {
             false,
         );
 
-        assert_eq!(
-            layout.visible_range_with_extra_space(25.0, 35.0, 0.0, 15.0),
-            1..2
-        );
+        assert_eq!(layout.visible_range_with_extra_space(25.0, 35.0, 0.0, 15.0), 1..2);
     }
 
     #[test]
@@ -2183,10 +2099,7 @@ mod tests {
 
     #[test]
     fn varying_visible_range_matches_the_uniform_result() {
-        let layout = column_of(
-            &[(10.0, 100.0), (20.0, 100.0), (10.0, 100.0), (10.0, 100.0)],
-            0.0,
-        );
+        let layout = column_of(&[(10.0, 100.0), (20.0, 100.0), (10.0, 100.0), (10.0, 100.0)], 0.0);
 
         assert_eq!(layout.visible_range(0.0, 150.0), 0..2);
         assert_eq!(layout.visible_range(150.0, 250.0), 1..3);
@@ -2275,10 +2188,7 @@ mod tests {
         let layout = column_of(&[(10.0, 80.0); 120_000], 30.0);
 
         assert_eq!(layout.offset(119_999), 119_999.0 * 110.0);
-        assert_eq!(
-            layout.visible_range(13_199_890.0, 13_199_970.0),
-            119_999..120_000
-        );
+        assert_eq!(layout.visible_range(13_199_890.0, 13_199_970.0), 119_999..120_000);
     }
 
     /// A hundred-thousand-row prediction with one 400px row somewhere inside it.
@@ -2328,10 +2238,7 @@ mod tests {
     #[test]
     fn corrections_accumulate_and_replace() {
         let layout = predicted_column();
-        let tall = |height| ResolvedSize {
-            width: 10.0,
-            height,
-        };
+        let tall = |height| ResolvedSize { width: 10.0, height };
 
         layout.refine(7, tall(300.0), false);
         layout.refine(3, tall(250.0), false);

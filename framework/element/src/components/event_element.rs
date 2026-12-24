@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use crate::CALLED;
 use crate::Element;
 use crate::components::element::{EventDispatchContext, VisitorElement};
 use crate::focus::FocusNode;
@@ -6,8 +6,8 @@ use aimer_attribute::position::Vec2d;
 use aimer_events::element::ElementEvent;
 use aimer_events::pointer::PointerSource;
 use smallvec::SmallVec;
+use std::collections::HashSet;
 use std::hash::{Hash, Hasher};
-use crate::CALLED;
 
 /// Identifies one pointer independently of pointers from other input sources.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -266,11 +266,7 @@ impl EventResult {
 impl From<bool> for EventResult {
     #[inline]
     fn from(consumed: bool) -> Self {
-        if consumed {
-            Self::consumed()
-        } else {
-            Self::ignored()
-        }
+        if consumed { Self::consumed() } else { Self::ignored() }
     }
 }
 
@@ -408,11 +404,7 @@ pub trait EventElement: VisitorElement {
     /// view can override this method and call
     /// [`EventDispatchContext::dispatch_child`] without allocating a nested
     /// dispatcher and path index.
-    fn on_event_with_context(
-        &self,
-        event: &ElementEvent,
-        _context: &mut EventDispatchContext<'_, '_>,
-    ) -> EventResult {
+    fn on_event_with_context(&self, event: &ElementEvent, _context: &mut EventDispatchContext<'_, '_>) -> EventResult {
         self.on_event(event)
     }
 
@@ -481,9 +473,7 @@ mod tests {
     #[test]
     fn capture_effect_preserves_consumption_and_redraw() {
         let pointer = PointerKey::new(PointerSource::Touch, 4);
-        let result = EventResult::consumed()
-            .with_redraw()
-            .with_pointer_capture(pointer);
+        let result = EventResult::consumed().with_redraw().with_pointer_capture(pointer);
 
         assert!(result.is_consumed());
         assert!(result.needs_redraw());

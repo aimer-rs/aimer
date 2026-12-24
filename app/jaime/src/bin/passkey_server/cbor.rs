@@ -95,8 +95,14 @@ struct Reader<'a> {
 
 impl<'a> Reader<'a> {
     fn take(&mut self, len: usize) -> Result<&'a [u8], CborError> {
-        let end = self.pos.checked_add(len).ok_or(CborError::Truncated)?;
-        let slice = self.input.get(self.pos..end).ok_or(CborError::Truncated)?;
+        let end = self
+            .pos
+            .checked_add(len)
+            .ok_or(CborError::Truncated)?;
+        let slice = self
+            .input
+            .get(self.pos..end)
+            .ok_or(CborError::Truncated)?;
         self.pos = end;
         Ok(slice)
     }
@@ -107,9 +113,21 @@ impl<'a> Reader<'a> {
         Ok(match info {
             0..=23 => u64::from(info),
             24 => u64::from(self.take(1)?[0]),
-            25 => u64::from(u16::from_be_bytes(self.take(2)?.try_into().unwrap())),
-            26 => u64::from(u32::from_be_bytes(self.take(4)?.try_into().unwrap())),
-            27 => u64::from_be_bytes(self.take(8)?.try_into().unwrap()),
+            25 => u64::from(u16::from_be_bytes(
+                self.take(2)?
+                    .try_into()
+                    .unwrap(),
+            )),
+            26 => u64::from(u32::from_be_bytes(
+                self.take(4)?
+                    .try_into()
+                    .unwrap(),
+            )),
+            27 => u64::from_be_bytes(
+                self.take(8)?
+                    .try_into()
+                    .unwrap(),
+            ),
             _ => return Err(CborError::Unsupported),
         })
     }
@@ -134,7 +152,10 @@ impl<'a> Reader<'a> {
             }
             2 => {
                 let len = self.length(info)?;
-                Ok(Value::Bytes(self.take(len)?.to_vec()))
+                Ok(Value::Bytes(
+                    self.take(len)?
+                        .to_vec(),
+                ))
             }
             3 => {
                 let len = self.length(info)?;
@@ -183,19 +204,48 @@ mod tests {
 
     #[test]
     fn decodes_the_rfc_8949_appendix_a_examples() {
-        assert_eq!(decode(&[0x18, 0x64]).unwrap().0, Value::Int(100));
-        assert_eq!(decode(&[0x20]).unwrap().0, Value::Int(-1));
-        assert_eq!(decode(&[0x38, 0x63]).unwrap().0, Value::Int(-100));
         assert_eq!(
-            decode(&[0x44, 1, 2, 3, 4]).unwrap().0,
+            decode(&[0x18, 0x64])
+                .unwrap()
+                .0,
+            Value::Int(100)
+        );
+        assert_eq!(
+            decode(&[0x20])
+                .unwrap()
+                .0,
+            Value::Int(-1)
+        );
+        assert_eq!(
+            decode(&[0x38, 0x63])
+                .unwrap()
+                .0,
+            Value::Int(-100)
+        );
+        assert_eq!(
+            decode(&[0x44, 1, 2, 3, 4])
+                .unwrap()
+                .0,
             Value::Bytes(vec![1, 2, 3, 4])
         );
-        assert_eq!(decode(b"\x64IETF").unwrap().0, Value::Text("IETF".into()));
         assert_eq!(
-            decode(&[0x83, 1, 2, 3]).unwrap().0,
+            decode(b"\x64IETF")
+                .unwrap()
+                .0,
+            Value::Text("IETF".into())
+        );
+        assert_eq!(
+            decode(&[0x83, 1, 2, 3])
+                .unwrap()
+                .0,
             Value::Array(vec![Value::Int(1), Value::Int(2), Value::Int(3)])
         );
-        assert_eq!(decode(&[0xf5]).unwrap().0, Value::Simple);
+        assert_eq!(
+            decode(&[0xf5])
+                .unwrap()
+                .0,
+            Value::Simple
+        );
     }
 
     #[test]
@@ -203,14 +253,23 @@ mod tests {
         // {1: 2} followed by trailing extension bytes.
         let (value, used) = decode(&[0xa1, 0x01, 0x02, 0xff, 0xff]).unwrap();
         assert_eq!(used, 3);
-        assert_eq!(value.get_int(1).and_then(Value::as_int), Some(2));
+        assert_eq!(
+            value
+                .get_int(1)
+                .and_then(Value::as_int),
+            Some(2)
+        );
     }
 
     #[test]
     fn looks_values_up_by_text_and_integer_key() {
         let (map, _) = decode(b"\xa2\x63fmt\x64none\x20\x41\x07").unwrap();
         assert_eq!(map.get_text("fmt"), Some(&Value::Text("none".into())));
-        assert_eq!(map.get_int(-1).and_then(Value::as_bytes), Some(&[7u8][..]));
+        assert_eq!(
+            map.get_int(-1)
+                .and_then(Value::as_bytes),
+            Some(&[7u8][..])
+        );
         assert_eq!(map.get_text("absent"), None);
     }
 

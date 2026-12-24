@@ -1,7 +1,4 @@
-use super::{
-    Edge, FlattenedGlyph, MAX_FLATTENED_POINTS, Point, SAMPLE_GRID, SMALL_GLYPH_SAMPLE_GRID,
-    edge_winding,
-};
+use super::{Edge, FlattenedGlyph, MAX_FLATTENED_POINTS, Point, SAMPLE_GRID, SMALL_GLYPH_SAMPLE_GRID, edge_winding};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum CoverageFillRule {
@@ -57,10 +54,7 @@ pub(crate) struct RasterScratch {
     active_positions: Vec<usize>,
 }
 
-pub(super) fn build_coverage_bitmap(
-    flattened: &FlattenedGlyph,
-    scratch: &mut RasterScratch,
-) -> Option<Vec<u8>> {
+pub(super) fn build_coverage_bitmap(flattened: &FlattenedGlyph, scratch: &mut RasterScratch) -> Option<Vec<u8>> {
     build_coverage_bitmap_with_fill_rule(flattened, scratch, CoverageFillRule::NonZero)
 }
 
@@ -182,17 +176,10 @@ fn build_scanline_plan_and_fill(
 
     let sample_grid_usize = usize::try_from(sample_grid).ok()?;
     let mut has_coverage = false;
-    let plan = build_scanline_plan_with(
-        edges,
-        row_edges,
-        width,
-        height,
-        sample_grid,
-        |scanline, spans| {
-            let row = scanline / sample_grid_usize;
-            has_coverage |= fill_coverage_spans(spans, row * width, width, sample_grid, bitmap);
-        },
-    )?;
+    let plan = build_scanline_plan_with(edges, row_edges, width, height, sample_grid, |scanline, spans| {
+        let row = scanline / sample_grid_usize;
+        has_coverage |= fill_coverage_spans(spans, row * width, width, sample_grid, bitmap);
+    })?;
     normalize_bitmap(&mut bitmap[..bitmap_len], sample_grid);
     Some((plan, has_coverage))
 }
@@ -261,10 +248,7 @@ where
                 winding += i32::from(intersection.winding);
                 span_start = intersection.x;
             }
-            emit_spans(
-                row * sample_grid_usize + sample_y as usize,
-                &spans[line_start..],
-            );
+            emit_spans(row * sample_grid_usize + sample_y as usize, &spans[line_start..]);
             offsets.push(spans.len());
         }
     }
@@ -301,13 +285,7 @@ fn fill_scanline_plan(plan: &ScanlinePlan, width: usize, height: usize, bitmap: 
             let scanline = row * sample_grid + sample_y;
             let start = plan.offsets[scanline];
             let end = plan.offsets[scanline + 1];
-            has_coverage |= fill_coverage_spans(
-                &plan.spans[start..end],
-                row_offset,
-                width,
-                plan.sample_grid,
-                bitmap,
-            );
+            has_coverage |= fill_coverage_spans(&plan.spans[start..end], row_offset, width, plan.sample_grid, bitmap);
         }
     }
 
@@ -377,12 +355,7 @@ fn normalize_bitmap(bitmap: &mut [u8], sample_grid: u32) {
     aimer_simd::kernels::normalize_coverage_u8(bitmap, sample_grid);
 }
 
-fn scan_convert_reference(
-    contours: &[Vec<Point>],
-    width: usize,
-    height: usize,
-    bitmap_len: usize,
-) -> Vec<u8> {
+fn scan_convert_reference(contours: &[Vec<Point>], width: usize, height: usize, bitmap_len: usize) -> Vec<u8> {
     let edges = contours
         .iter()
         .flat_map(|contour| contour.windows(2).map(|edge| (edge[0], edge[1])))
@@ -501,8 +474,7 @@ fn scan_convert_into_with_fill_rule(
             let y = height as f32 - (row as f32 + (sample_y as f32 + 0.5) / sample_grid as f32);
             update_active_edges(edges, candidates, y, scratch);
             sort_active_edges(scratch, sample_y == 0);
-            has_coverage |=
-                fill_active_scanline(row, width, sample_grid, bitmap, scratch, fill_rule);
+            has_coverage |= fill_active_scanline(row, width, sample_grid, bitmap, scratch, fill_rule);
         }
 
         for active in &scratch.active_edges {
@@ -515,12 +487,7 @@ fn scan_convert_into_with_fill_rule(
     has_coverage
 }
 
-fn update_active_edges(
-    edges: &[Edge],
-    candidates: Option<&[usize]>,
-    y: f32,
-    scratch: &mut RasterScratch,
-) {
+fn update_active_edges(edges: &[Edge], candidates: Option<&[usize]>, y: f32, scratch: &mut RasterScratch) {
     let mut active_index = 0;
     while active_index < scratch.active_edges.len() {
         let edge_index = scratch.active_edges[active_index].edge_index;
@@ -536,8 +503,7 @@ fn update_active_edges(
         // Recompute from the sample coordinate instead of accumulating a
         // slope delta. Accumulation can cross a coverage-sample boundary due
         // to float drift and change a glyph's edge by one antialiasing sample.
-        scratch.active_edges[active_index].x =
-            edge.inverse_slope * (y - edge.start.y) + edge.start.x;
+        scratch.active_edges[active_index].x = edge.inverse_slope * (y - edge.start.y) + edge.start.x;
         active_index += 1;
     }
 
@@ -639,12 +605,8 @@ fn fill_active_scanline(
 
 fn horizontal_coverage_samples(start: f32, end: f32, column_start: f32, sample_grid: u32) -> u32 {
     let grid = sample_grid as f32;
-    let first = (((start - column_start) * grid) - 0.5)
-        .ceil()
-        .clamp(0.0, grid) as u32;
-    let last = (((end - column_start) * grid) - 0.5)
-        .ceil()
-        .clamp(0.0, grid) as u32;
+    let first = (((start - column_start) * grid) - 0.5).ceil().clamp(0.0, grid) as u32;
+    let last = (((end - column_start) * grid) - 0.5).ceil().clamp(0.0, grid) as u32;
     last.saturating_sub(first)
 }
 

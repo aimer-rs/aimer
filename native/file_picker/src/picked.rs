@@ -80,12 +80,7 @@ impl PickedFile {
     /// Builds a handle from what a platform reported. Only the platforms whose
     /// files have no path (Android, the browser) build handles this way.
     #[cfg_attr(not(any(target_os = "android", target_arch = "wasm32", test)), allow(dead_code))]
-    pub(crate) fn from_parts(
-        name: String,
-        mime_type: Option<String>,
-        size: Option<u64>,
-        source: Source,
-    ) -> Self {
+    pub(crate) fn from_parts(name: String, mime_type: Option<String>, size: Option<u64>, source: Source) -> Self {
         let mime_type = mime_type
             .filter(|mime| !mime.is_empty())
             .or_else(|| mime_for_name(&name).map(str::to_owned));

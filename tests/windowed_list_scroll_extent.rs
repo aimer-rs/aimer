@@ -6,9 +6,9 @@
 //! outlives the content and the end of the page is blank.
 
 use aimer::quiver::winit::dpi::PhysicalSize;
+use aimer::quiver::{AimerApp, HeadlessOptions};
 use aimer::style::LayoutSpacing;
 use aimer::{Column, Container, ScrollController, Scrollable, SizedBox, Vec2d, Widget};
-use aimer::quiver::{AimerApp, HeadlessOptions};
 
 const VIEWPORT: f32 = 600.0;
 /// Two tall rows first, so the probe row overstates the rest.
@@ -51,7 +51,10 @@ fn walked_max_extent(page: impl Widget + 'static, controller: &ScrollController)
         offset = (offset + VIEWPORT / 2.0).min(max);
     }
     // One more pass at the end, in case the last rows moved it.
-    controller.jump_to(Vec2d { x: 0.0, y: controller.max_extent().y });
+    controller.jump_to(Vec2d {
+        x: 0.0,
+        y: controller.max_extent().y,
+    });
     app.pump_frames(4);
     controller.max_extent().y
 }
@@ -71,11 +74,9 @@ fn a_list_directly_in_a_scrollable_ends_where_its_rows_end() {
 #[test]
 fn a_list_inside_a_container_in_a_scrollable_ends_where_its_rows_end() {
     let controller = ScrollController::new();
-    let page = Scrollable::new().controller(controller.clone()).child(
-        Container::new()
-            .padding(LayoutSpacing::new().right(40))
-            .child(list()),
-    );
+    let page = Scrollable::new()
+        .controller(controller.clone())
+        .child(Container::new().padding(LayoutSpacing::new().right(40)).child(list()));
 
     assert_eq!(walked_max_extent(page, &controller), exact_max_extent());
 }
@@ -83,16 +84,13 @@ fn a_list_inside_a_container_in_a_scrollable_ends_where_its_rows_end() {
 #[test]
 fn a_list_below_a_header_in_a_column_in_a_scrollable_ends_where_its_rows_end() {
     let controller = ScrollController::new();
-    let page = Scrollable::new().controller(controller.clone()).child(
-        Container::new().child(Column::new().children([
+    let page = Scrollable::new()
+        .controller(controller.clone())
+        .child(Container::new().child(Column::new().children([
             SizedBox::new().height(60).boxed(),
             list().boxed(),
             SizedBox::new().height(10).boxed(),
-        ])),
-    );
+        ])));
 
-    assert_eq!(
-        walked_max_extent(page, &controller),
-        exact_max_extent() + 70.0
-    );
+    assert_eq!(walked_max_extent(page, &controller), exact_max_extent() + 70.0);
 }

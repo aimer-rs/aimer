@@ -17,8 +17,7 @@ pub fn read_asset_bytes(key: &str) -> Result<Vec<u8>, String> {
         use std::ffi::CString;
         use std::io::Read;
 
-        let app = aimer_events::android_app::get_android_app()
-            .ok_or("Android app handle not available")?;
+        let app = aimer_events::android_app::get_android_app().ok_or("Android app handle not available")?;
         let manager = app.asset_manager();
         let cstr = CString::new(key).map_err(|e| format!("invalid asset key '{key}': {e}"))?;
         let mut asset = manager
@@ -77,10 +76,8 @@ pub async fn fetch_bytes(url: &str) -> Result<Vec<u8>, String> {
     if !resp.ok() {
         return Err(format!("HTTP error: {}", resp.status()));
     }
-    let buf = wasm_bindgen_futures::JsFuture::from(
-        resp.array_buffer().map_err(|e| format!("{:?}", e))?,
-    )
-    .await
-    .map_err(|e| format!("{:?}", e))?;
+    let buf = wasm_bindgen_futures::JsFuture::from(resp.array_buffer().map_err(|e| format!("{:?}", e))?)
+        .await
+        .map_err(|e| format!("{:?}", e))?;
     Ok(js_sys::Uint8Array::new(&buf).to_vec())
 }

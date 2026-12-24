@@ -47,8 +47,8 @@ mod pipeline;
 mod probe;
 pub use pipeline::{PipelineTiming, pipeline_timing};
 pub use probe::{
-    GpuFrameProbe, GpuProbeGuard, acquire_gpu_probe, gpu_probe_enabled, presented_frames,
-    record_presented_frame, take_gpu_frame_probe,
+    GpuFrameProbe, GpuProbeGuard, acquire_gpu_probe, gpu_probe_enabled, presented_frames, record_presented_frame,
+    take_gpu_frame_probe,
 };
 
 /// One of the three phases a frame passes through.
@@ -57,7 +57,7 @@ pub enum FramePhase {
     /// The widget walk: build, layout and paint into a [`DrawList`].
     ///
     /// [`DrawList`]: aimer_cupid::render_list::DrawList
-  Build,
+    Build,
     /// Encoding the recorded draw list and submitting GPU work.
     Encode,
     /// Presenting the encoded image.
@@ -204,11 +204,7 @@ pub struct FrameContentStats {
 impl FrameContentStats {
     #[inline]
     fn average(value: u64, frames: u64) -> f64 {
-        if frames == 0 {
-            0.0
-        } else {
-            value as f64 / frames as f64
-        }
+        if frames == 0 { 0.0 } else { value as f64 / frames as f64 }
     }
 
     /// Average number of drawn retained elements per frame.
@@ -477,8 +473,7 @@ impl AtomicPhase {
     fn record(&self, elapsed: Duration) {
         let nanos = elapsed.as_nanos().min(u64::MAX as u128) as u64;
         #[cfg(feature = "frame-stats")]
-        let bucket = (nanos / PERCENTILE_BUCKET_WIDTH_NANOS)
-            .min((PERCENTILE_BUCKET_COUNT - 1) as u64) as usize;
+        let bucket = (nanos / PERCENTILE_BUCKET_WIDTH_NANOS).min((PERCENTILE_BUCKET_COUNT - 1) as u64) as usize;
         #[cfg(feature = "frame-stats")]
         self.percentile_buckets[bucket].fetch_add(1, Ordering::Relaxed);
         // Relaxed is enough: the counters are statistics, not a happens-before
@@ -507,10 +502,7 @@ impl AtomicPhase {
             cumulative = cumulative.saturating_add(bucket.load(Ordering::Relaxed));
             if cumulative >= rank {
                 let upper_bound = (index as u64 + 1) * PERCENTILE_BUCKET_WIDTH_NANOS;
-                return (
-                    Duration::from_nanos(upper_bound),
-                    index + 1 == PERCENTILE_BUCKET_COUNT,
-                );
+                return (Duration::from_nanos(upper_bound), index + 1 == PERCENTILE_BUCKET_COUNT);
             }
         }
         (
@@ -623,14 +615,10 @@ impl FrameContentAccumulator {
             .fetch_add(draw_list.image_draws as u64, Ordering::Relaxed);
         self.image_uploads
             .fetch_add(draw_list.image_uploads as u64, Ordering::Relaxed);
-        self.text_cache_hits
-            .fetch_add(text_cache_hits, Ordering::Relaxed);
-        self.text_cache_misses
-            .fetch_add(text_cache_misses, Ordering::Relaxed);
-        self.rebuild_visits
-            .fetch_add(rebuild.visits, Ordering::Relaxed);
-        self.rebuild_pruned
-            .fetch_add(rebuild.pruned, Ordering::Relaxed);
+        self.text_cache_hits.fetch_add(text_cache_hits, Ordering::Relaxed);
+        self.text_cache_misses.fetch_add(text_cache_misses, Ordering::Relaxed);
+        self.rebuild_visits.fetch_add(rebuild.visits, Ordering::Relaxed);
+        self.rebuild_pruned.fetch_add(rebuild.pruned, Ordering::Relaxed);
         self.stateful_rebuild_checks
             .fetch_add(rebuild.stateful_checks, Ordering::Relaxed);
         self.stateless_rebuild_checks
@@ -639,26 +627,18 @@ impl FrameContentAccumulator {
             .fetch_add(rebuild.stateful_builds, Ordering::Relaxed);
         self.stateless_builds
             .fetch_add(rebuild.stateless_builds, Ordering::Relaxed);
-        self.layout_calls
-            .fetch_add(work.layout_calls, Ordering::Relaxed);
-        self.hit_test_visits
-            .fetch_add(work.hit_test_visits, Ordering::Relaxed);
-        self.paint_calls
-            .fetch_add(work.paint_calls, Ordering::Relaxed);
+        self.layout_calls.fetch_add(work.layout_calls, Ordering::Relaxed);
+        self.hit_test_visits.fetch_add(work.hit_test_visits, Ordering::Relaxed);
+        self.paint_calls.fetch_add(work.paint_calls, Ordering::Relaxed);
         self.paint_state_syncs
             .fetch_add(work.paint_state_syncs, Ordering::Relaxed);
         self.paint_geometry_visits
             .fetch_add(work.paint_geometry_visits, Ordering::Relaxed);
-        self.root_draw_calls
-            .fetch_add(work.root_draw_calls, Ordering::Relaxed);
-        self.scroll_events
-            .fetch_add(work.scroll_events, Ordering::Relaxed);
-        self.scroll_steps
-            .fetch_add(work.scroll_steps, Ordering::Relaxed);
-        self.smoothing_steps
-            .fetch_add(work.smoothing_steps, Ordering::Relaxed);
-        self.state_updates
-            .fetch_add(work.state_updates, Ordering::Relaxed);
+        self.root_draw_calls.fetch_add(work.root_draw_calls, Ordering::Relaxed);
+        self.scroll_events.fetch_add(work.scroll_events, Ordering::Relaxed);
+        self.scroll_steps.fetch_add(work.scroll_steps, Ordering::Relaxed);
+        self.smoothing_steps.fetch_add(work.smoothing_steps, Ordering::Relaxed);
+        self.state_updates.fetch_add(work.state_updates, Ordering::Relaxed);
         self.invalidations_queued
             .fetch_add(work.invalidations_queued, Ordering::Relaxed);
         self.invalidations_coalesced
@@ -669,8 +649,7 @@ impl FrameContentAccumulator {
             .fetch_add(work.stale_element_ids, Ordering::Relaxed);
         self.scroll_offset_updates
             .fetch_add(work.scroll_offset_updates, Ordering::Relaxed);
-        self.redraw_requests
-            .fetch_add(work.redraw_requests, Ordering::Relaxed);
+        self.redraw_requests.fetch_add(work.redraw_requests, Ordering::Relaxed);
     }
 
     fn snapshot(&self) -> FrameContentStats {

@@ -128,7 +128,11 @@ struct Registry {
 
 impl Registry {
     fn new(backend: Box<dyn Backend>) -> Self {
-        Self { backend, shortcuts: HashMap::new(), next: 1 }
+        Self {
+            backend,
+            shortcuts: HashMap::new(),
+            next: 1,
+        }
     }
 
     fn register(&mut self, chord: KeyChord, action: ShortcutAction) -> Result<GlobalShortcutId, GlobalShortcutError> {
@@ -215,7 +219,11 @@ impl GlobalShortcut {
     /// See [`GlobalShortcutError`].
     pub fn register(chord: KeyChord, action: impl Fn() + 'static) -> Result<Self, GlobalShortcutError> {
         let id = with_registry(|registry| registry.register(chord, std::rc::Rc::new(action)))?;
-        Ok(Self { id, chord, _not_send: PhantomData })
+        Ok(Self {
+            id,
+            chord,
+            _not_send: PhantomData,
+        })
     }
 
     /// The identity the platform reports when the shortcut fires.

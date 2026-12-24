@@ -1,12 +1,12 @@
 //! Resize cost with formatted rich text paragraphs.
 
-use std::hint::black_box;
 use aimer_time::Instant;
+use std::hint::black_box;
 
 use aimer::quiver::winit::{dpi::PhysicalSize, event::WindowEvent};
-use aimer::{AnyWidget, FontStyle, FontWeight, Widget};
 use aimer::quiver::{AimerApp, HeadlessOptions};
 use aimer::text::{RichText, SpanStyle, TextSpan};
+use aimer::{AnyWidget, FontStyle, FontWeight, Widget};
 
 const FRAME_WIDTH: u32 = 800;
 const FRAME_HEIGHT: u32 = 700;
@@ -14,9 +14,7 @@ const PARAGRAPHS: usize = 400;
 const MEASURED: usize = 32;
 
 fn paragraph(index: usize) -> AnyWidget {
-    let lead = format!(
-        "Paragraph {index}: formatted rich text exercises the shared text measurement path. "
-    );
+    let lead = format!("Paragraph {index}: formatted rich text exercises the shared text measurement path. ");
     RichText::new(TextSpan::root([
         TextSpan::new(lead),
         TextSpan::new("Emphasis and bold spans ").style(
@@ -24,18 +22,14 @@ fn paragraph(index: usize) -> AnyWidget {
                 .font_style(FontStyle::Italic)
                 .font_weight(FontWeight::Bold),
         ),
-        TextSpan::new(
-            "are rebuilt while the available width changes, exposing repeated shaping work.",
-        ),
+        TextSpan::new("are rebuilt while the available width changes, exposing repeated shaping work."),
     ]))
     .wrapped()
     .boxed()
 }
 
 fn page() -> AnyWidget {
-    aimer::Column::new()
-        .children((0..PARAGRAPHS).map(paragraph))
-        .boxed()
+    aimer::Column::new().children((0..PARAGRAPHS).map(paragraph)).boxed()
 }
 
 fn main() {
@@ -56,11 +50,7 @@ fn main() {
 
     let mut times = Vec::with_capacity(MEASURED);
     for step in 0..MEASURED {
-        let width = if step % 2 == 0 {
-            FRAME_WIDTH - 1
-        } else {
-            FRAME_WIDTH
-        };
+        let width = if step % 2 == 0 { FRAME_WIDTH - 1 } else { FRAME_WIDTH };
         let start = Instant::now();
         black_box(&mut app);
         app.send_window_event(WindowEvent::Resized(PhysicalSize::new(width, FRAME_HEIGHT)));

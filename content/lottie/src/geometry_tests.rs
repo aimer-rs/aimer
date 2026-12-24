@@ -13,10 +13,22 @@ fn coords(cmds: &[SvgPathCommand]) -> Vec<(f32, f32)> {
     cmds.iter()
         .flat_map(|c| match *c {
             MoveTo { x, y } | LineTo { x, y } => vec![(x, y)],
-            SvgPathCommand::QuadraticTo { control_x, control_y, x, y } => {
+            SvgPathCommand::QuadraticTo {
+                control_x,
+                control_y,
+                x,
+                y,
+            } => {
                 vec![(control_x, control_y), (x, y)]
             }
-            CubicTo { control1_x, control1_y, control2_x, control2_y, x, y } => {
+            CubicTo {
+                control1_x,
+                control1_y,
+                control2_x,
+                control2_y,
+                x,
+                y,
+            } => {
                 vec![(control1_x, control1_y), (control2_x, control2_y), (x, y)]
             }
             Close => vec![],
@@ -25,10 +37,11 @@ fn coords(cmds: &[SvgPathCommand]) -> Vec<(f32, f32)> {
 }
 
 fn bounds(cmds: &[SvgPathCommand]) -> (f32, f32, f32, f32) {
-    coords(cmds).into_iter().fold(
-        (f32::MAX, f32::MAX, f32::MIN, f32::MIN),
-        |(x0, y0, x1, y1), (x, y)| (x0.min(x), y0.min(y), x1.max(x), y1.max(y)),
-    )
+    coords(cmds)
+        .into_iter()
+        .fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |(x0, y0, x1, y1), (x, y)| {
+            (x0.min(x), y0.min(y), x1.max(x), y1.max(y))
+        })
 }
 
 #[test]
@@ -65,7 +78,10 @@ fn roundness_is_clamped_to_half_the_short_side() {
 fn degenerate_rects_do_not_produce_nan() {
     for size in [[0.0, 0.0], [10.0, 0.0], [-4.0, 8.0]] {
         let cmds = out(|o| rect([0.0, 0.0], size, 2.0, o));
-        assert!(coords(&cmds).iter().all(|(x, y)| x.is_finite() && y.is_finite()), "{size:?}");
+        assert!(
+            coords(&cmds).iter().all(|(x, y)| x.is_finite() && y.is_finite()),
+            "{size:?}"
+        );
     }
 }
 
@@ -79,7 +95,12 @@ fn ellipse_touches_its_box_with_four_arcs() {
 }
 
 fn path(closed: bool, v: &[[f32; 2]], i: &[[f32; 2]], o: &[[f32; 2]]) -> Bezier {
-    Bezier { closed, vertices: v.to_vec(), in_tangents: i.to_vec(), out_tangents: o.to_vec() }
+    Bezier {
+        closed,
+        vertices: v.to_vec(),
+        in_tangents: i.to_vec(),
+        out_tangents: o.to_vec(),
+    }
 }
 
 #[test]
@@ -88,7 +109,11 @@ fn straight_segments_become_lines() {
     let cmds = out(|o| bezier(&path(false, &[[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], &z, &z), o));
     assert_eq!(
         cmds,
-        [MoveTo { x: 0.0, y: 0.0 }, LineTo { x: 10.0, y: 0.0 }, LineTo { x: 10.0, y: 10.0 }]
+        [
+            MoveTo { x: 0.0, y: 0.0 },
+            LineTo { x: 10.0, y: 0.0 },
+            LineTo { x: 10.0, y: 10.0 }
+        ]
     );
 }
 

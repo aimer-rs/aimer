@@ -36,7 +36,9 @@ pub(super) fn paint_panel(canvas: &Canvas, ctx: &BuildContext, core: &PanelCore)
     stroke(canvas, whole, tokens.colors.outline, 1.0, tokens.shape.medium);
 
     // White to the hue across, and to black down, over it: which is what saturation and brightness are.
-    let hue = Hsva::from_color(Color::RED).with_channel(ColorChannel::Hue, color.hue()).to_color();
+    let hue = Hsva::from_color(Color::RED)
+        .with_channel(ColorChannel::Hue, color.hue())
+        .to_color();
     ramp(canvas, area, small, 90.0, [Color::WHITE, hue]);
     ramp(canvas, area, small, 180.0, [Color::BLACK.with_opacity(0), Color::BLACK]);
 
@@ -90,7 +92,11 @@ pub(super) fn paint_panel(canvas: &Canvas, ctx: &BuildContext, core: &PanelCore)
 /// The name of the notation, in the middle of its button.
 fn label(canvas: &Canvas, ctx: &BuildContext, core: &PanelCore, button: Rect) {
     let style = core.text_style();
-    let size = if style.font_size == 0 { 14.0 } else { style.font_size as f32 } * 0.85;
+    let size = if style.font_size == 0 {
+        14.0
+    } else {
+        style.font_size as f32
+    } * 0.85;
     let text = core.runtime.notation.get().label();
     let metrics = ctx.canvas.measure_text_metrics_styled(
         text,
@@ -136,11 +142,19 @@ fn swatch(canvas: &Canvas, rect: Rect, color: Color, edge: Color, radius: f32) {
 
 fn checker(canvas: &Canvas, rect: Rect) {
     fill(canvas, rect, CHECKER[0], 0.0);
-    let (columns, rows) = ((rect.width / CHECKER_SIZE).ceil() as usize, (rect.height / CHECKER_SIZE).ceil() as usize);
+    let (columns, rows) = (
+        (rect.width / CHECKER_SIZE).ceil() as usize,
+        (rect.height / CHECKER_SIZE).ceil() as usize,
+    );
     for row in 0..rows {
         for column in (row % 2..columns).step_by(2) {
             let (x, y) = (column as f32 * CHECKER_SIZE, row as f32 * CHECKER_SIZE);
-            let square = Rect::new(rect.x + x, rect.y + y, CHECKER_SIZE.min(rect.width - x), CHECKER_SIZE.min(rect.height - y));
+            let square = Rect::new(
+                rect.x + x,
+                rect.y + y,
+                CHECKER_SIZE.min(rect.width - x),
+                CHECKER_SIZE.min(rect.height - y),
+            );
             fill(canvas, square, CHECKER[1], 0.0);
         }
     }
@@ -157,8 +171,17 @@ fn thumb(canvas: &Canvas, (x, y): (f32, f32), color: Color) {
 
 fn ramp(canvas: &Canvas, rect: Rect, radius: f32, angle: f32, colors: impl IntoIterator<Item = Color>) {
     canvas.set_corner_radii([radius; 4]);
-    let (origin, size) = (Vec2d { x: rect.x, y: rect.y }, ResolvedSize { width: rect.width, height: rect.height });
-    Gradient::linear().angle(angle).colors(colors).paint(canvas, origin, size, 1.0);
+    let (origin, size) = (
+        Vec2d { x: rect.x, y: rect.y },
+        ResolvedSize {
+            width: rect.width,
+            height: rect.height,
+        },
+    );
+    Gradient::linear()
+        .angle(angle)
+        .colors(colors)
+        .paint(canvas, origin, size, 1.0);
     canvas.set_corner_radii([0.0; 4]);
 }
 

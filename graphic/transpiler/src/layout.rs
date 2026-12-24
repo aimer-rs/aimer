@@ -32,7 +32,9 @@ fn std140(g: &Globals, ty: &Ty, path: &str) -> Result<(u32, u32)> {
             "{path}: `mat{n}` has a different column stride in std140 and WGSL; use `mat4` or `vec4` fields in a uniform block"
         ),
         Ty::Array(elem, n) => {
-            let Some(count) = g.const_int(n) else { bail!("{path}: uniform array size must be a constant") };
+            let Some(count) = g.const_int(n) else {
+                bail!("{path}: uniform array size must be a constant")
+            };
             let (_, es) = std140(g, elem, path)?;
             let stride = round_up(es, 16);
             if stride != es {
@@ -52,7 +54,9 @@ fn std140(g: &Globals, ty: &Ty, path: &str) -> Result<(u32, u32)> {
 
 /// (alignment, size, fields as (name, offset, size)) of a struct, with no implicit padding allowed.
 fn struct_layout(g: &Globals, name: &str) -> Result<(u32, u32, Vec<(String, u32, u32)>)> {
-    let Some(fields) = g.structs.get(name) else { bail!("unknown struct `{name}`") };
+    let Some(fields) = g.structs.get(name) else {
+        bail!("unknown struct `{name}`")
+    };
     let mut offset = 0u32;
     let mut align = 16u32;
     let mut out = Vec::new();
@@ -88,18 +92,29 @@ pub fn uniform_size(g: &Globals, name: &str) -> Result<u32> {
 /// Check every uniform struct and every vertex input struct of the program.
 pub fn check(p: &Program) -> Result<()> {
     for it in &p.items {
-        if let ItemKind::Resource { kind: ResourceKind::Uniform, name, .. } = &it.kind {
+        if let ItemKind::Resource {
+            kind: ResourceKind::Uniform,
+            name,
+            ..
+        } = &it.kind
+        {
             if let Some(Ty::Struct(s)) = p.globals.resources.get(name) {
                 struct_layout(&p.globals, s).map_err(|e| e.context(format!("uniform `{name}`")))?;
             }
         }
-        if let ItemKind::Struct { name, fields, uniform, .. } = &it.kind {
+        if let ItemKind::Struct {
+            name, fields, uniform, ..
+        } = &it.kind
+        {
             if *uniform {
                 struct_layout(&p.globals, name)?;
             }
             if it.attr("input").is_none() {
                 if let Some(f) = fields.iter().find(|f| f.format.is_some()) {
-                    bail!("field `{name}.{}`: `as <format>` is only valid in an `#[input]` struct", f.name);
+                    bail!(
+                        "field `{name}.{}`: `as <format>` is only valid in an `#[input]` struct",
+                        f.name
+                    );
                 }
             }
         }
@@ -130,11 +145,23 @@ pub struct Format {
 impl Format {
     pub fn parse(name: &str) -> Option<Format> {
         if name == "unorm10_10_10_2" {
-            return Some(Format { name: name.into(), kind: Kind::Unorm, bits: 10, count: 4, packed: true });
+            return Some(Format {
+                name: name.into(),
+                kind: Kind::Unorm,
+                bits: 10,
+                count: 4,
+                packed: true,
+            });
         }
-        let (kind, rest) = [("unorm", Kind::Unorm), ("snorm", Kind::Snorm), ("uint", Kind::Uint), ("sint", Kind::Sint), ("float", Kind::Float)]
-            .iter()
-            .find_map(|(p, k)| name.strip_prefix(p).map(|r| (*k, r)))?;
+        let (kind, rest) = [
+            ("unorm", Kind::Unorm),
+            ("snorm", Kind::Snorm),
+            ("uint", Kind::Uint),
+            ("sint", Kind::Sint),
+            ("float", Kind::Float),
+        ]
+        .iter()
+        .find_map(|(p, k)| name.strip_prefix(p).map(|r| (*k, r)))?;
         let (bits, count) = match rest.split_once('x') {
             Some((b, c)) => (b.parse::<u32>().ok()?, c.parse::<u32>().ok()?),
             None => (rest.parse::<u32>().ok()?, 1),
@@ -150,7 +177,13 @@ impl Format {
         if rest.contains("x1") || !ok {
             return None;
         }
-        Some(Format { name: name.into(), kind, bits, count, packed: false })
+        Some(Format {
+            name: name.into(),
+            kind,
+            bits,
+            count,
+            packed: false,
+        })
     }
 
     /// The format a field gets without `as`.
@@ -166,7 +199,11 @@ impl Format {
             Scalar::I32 => "sint32",
             Scalar::Bool => return None,
         };
-        Format::parse(&if n == 1 { base.to_string() } else { format!("{base}x{n}") })
+        Format::parse(&if n == 1 {
+            base.to_string()
+        } else {
+            format!("{base}x{n}")
+        })
     }
 
     pub fn size(&self) -> u32 {
@@ -185,7 +222,11 @@ impl Format {
             Kind::Sint => Scalar::I32,
             _ => Scalar::F32,
         };
-        if self.count == 1 { Ty::Scalar(s) } else { Ty::Vec(self.count as u8, s) }
+        if self.count == 1 {
+            Ty::Scalar(s)
+        } else {
+            Ty::Vec(self.count as u8, s)
+        }
     }
 
     pub fn metal(&self) -> String {
@@ -203,7 +244,11 @@ impl Format {
             (Kind::Uint | Kind::Unorm, _) => "UInt",
             _ => "Int",
         };
-        let count = if self.count > 1 { self.count.to_string() } else { String::new() };
+        let count = if self.count > 1 {
+            self.count.to_string()
+        } else {
+            String::new()
+        };
         format!("MTLVertexFormat{base}{count}{}", if norm { "Normalized" } else { "" })
     }
 
@@ -211,7 +256,11 @@ impl Format {
         if self.packed {
             return "DXGI_FORMAT_R10G10B10A2_UNORM".into();
         }
-        let comps: String = "RGBA".chars().take(self.count as usize).map(|c| format!("{c}{}", self.bits)).collect();
+        let comps: String = "RGBA"
+            .chars()
+            .take(self.count as usize)
+            .map(|c| format!("{c}{}", self.bits))
+            .collect();
         let suffix = match self.kind {
             Kind::Uint => "UINT",
             Kind::Sint => "SINT",
@@ -245,13 +294,27 @@ pub struct VertexBuffer {
 
 /// One buffer per `#[input]` struct taken by the vertex entry point, fields packed in declaration order.
 pub fn vertex_layout(p: &Program) -> Result<Vec<VertexBuffer>> {
-    let Some(Item { kind: ItemKind::Fn { params, .. }, .. }) = p.entry(Stage::Vertex) else { return Ok(Vec::new()) };
+    let Some(Item {
+        kind: ItemKind::Fn { params, .. },
+        ..
+    }) = p.entry(Stage::Vertex)
+    else {
+        return Ok(Vec::new());
+    };
     let g = &p.globals;
     let locations = assign_locations(p, g)?;
     let mut buffers: Vec<VertexBuffer> = Vec::new();
     for prm in params {
-        let Ok(Ty::Struct(s)) = g.resolve_type(&prm.ty) else { continue };
-        let Some(item) = p.items.iter().find(|i| matches!(&i.kind, ItemKind::Struct { name, .. } if *name == s)) else { continue };
+        let Ok(Ty::Struct(s)) = g.resolve_type(&prm.ty) else {
+            continue;
+        };
+        let Some(item) = p
+            .items
+            .iter()
+            .find(|i| matches!(&i.kind, ItemKind::Struct { name, .. } if *name == s))
+        else {
+            continue;
+        };
         let Some(attr) = item.attr("input") else { continue };
         if buffers.iter().any(|b| b.struct_name == s) {
             continue;
@@ -264,7 +327,9 @@ pub fn vertex_layout(p: &Program) -> Result<Vec<VertexBuffer>> {
             let path = format!("input `{s}.{}`", f.name);
             let format = match &f.format {
                 Some(n) => {
-                    let Some(fmt) = Format::parse(n) else { bail!("{path}: unknown vertex format `{n}`") };
+                    let Some(fmt) = Format::parse(n) else {
+                        bail!("{path}: unknown vertex format `{n}`")
+                    };
                     if fmt.shader_ty() != ty {
                         bail!(
                             "{path}: format `{n}` is read as {} but the field is {}",
@@ -283,10 +348,20 @@ pub fn vertex_layout(p: &Program) -> Result<Vec<VertexBuffer>> {
                 },
             };
             offset = round_up(offset, format.align());
-            attributes.push(VertexAttribute { location: loc.expect("input location"), field: f.name.clone(), offset, format: format.clone() });
+            attributes.push(VertexAttribute {
+                location: loc.expect("input location"),
+                field: f.name.clone(),
+                offset,
+                format: format.clone(),
+            });
             offset += format.size();
         }
-        buffers.push(VertexBuffer { struct_name: s, per_instance, stride: round_up(offset, 4), attributes });
+        buffers.push(VertexBuffer {
+            struct_name: s,
+            per_instance,
+            stride: round_up(offset, 4),
+            attributes,
+        });
     }
     Ok(buffers)
 }
@@ -328,9 +403,19 @@ pub fn json(p: &Program) -> Result<String> {
     s.push_str("  \"uniform_blocks\": [");
     let mut blocks = Vec::new();
     for it in &p.items {
-        if let ItemKind::Resource { kind: ResourceKind::Uniform, name, .. } = &it.kind {
+        if let ItemKind::Resource {
+            kind: ResourceKind::Uniform,
+            name,
+            ..
+        } = &it.kind
+        {
             if let Some(Ty::Struct(st)) = p.globals.resources.get(name) {
-                let bind = it.attr("bind").map(|a| a.args.iter().filter_map(|t| if let Tok::Int(n) = t { Some(n.clone()) } else { None }).collect::<Vec<_>>());
+                let bind = it.attr("bind").map(|a| {
+                    a.args
+                        .iter()
+                        .filter_map(|t| if let Tok::Int(n) = t { Some(n.clone()) } else { None })
+                        .collect::<Vec<_>>()
+                });
                 let (g_, b_) = match bind.as_deref() {
                     Some([g, b]) => (g.clone(), b.clone()),
                     _ => ("0".into(), "0".into()),
@@ -353,10 +438,27 @@ mod tests {
 
     #[test]
     fn formats_parse() {
-        for ok in ["float32", "float32x3", "unorm8x4", "uint16x2", "sint32x4", "float16x4", "unorm10_10_10_2", "snorm16x2"] {
+        for ok in [
+            "float32",
+            "float32x3",
+            "unorm8x4",
+            "uint16x2",
+            "sint32x4",
+            "float16x4",
+            "unorm10_10_10_2",
+            "snorm16x2",
+        ] {
             assert!(Format::parse(ok).is_some(), "{ok}");
         }
-        for bad in ["float32x1", "unorm8", "unorm8x3", "float8x2", "uint", "unorm32x2", "foo"] {
+        for bad in [
+            "float32x1",
+            "unorm8",
+            "unorm8x3",
+            "float8x2",
+            "uint",
+            "unorm32x2",
+            "foo",
+        ] {
             assert!(Format::parse(bad).is_none(), "{bad}");
         }
     }

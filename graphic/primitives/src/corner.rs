@@ -33,7 +33,14 @@ pub fn clamp_radius_to_box(radius: f32, width: f32, height: f32) -> f32 {
     if !(width > 0.0 && height > 0.0) {
         return 0.0;
     }
-    clamp_radius(radius, if radius < 0.0 { width.max(height) } else { width.min(height) * 0.5 })
+    clamp_radius(
+        radius,
+        if radius < 0.0 {
+            width.max(height)
+        } else {
+            width.min(height) * 0.5
+        },
+    )
 }
 
 /// Shrinks the size of `radius` by `inset`, stopping at square and keeping its

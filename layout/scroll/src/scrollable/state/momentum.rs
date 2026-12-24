@@ -48,8 +48,7 @@ fn spring_stretched_axis(offset: f32, edge: f32, spring: f32, dt: f32) -> (f32, 
 /// against) through to `after` (the edge of the position it landed on).
 #[inline]
 fn crossed_edge(before: f32, offset: f32, after: f32) -> bool {
-    offset != before
-        && ((before >= offset && offset >= after) || (before <= offset && offset <= after))
+    offset != before && ((before >= offset && offset >= after) || (before <= offset && offset <= after))
 }
 
 /// One frame of spring-back for an axis with no momentum left.
@@ -192,13 +191,7 @@ impl ScrollState {
 
         let eased = match self.fling.curve.borrow().as_ref() {
             Some(curve) => curve.transform(u),
-            None => cubic_bezier_ease(
-                u,
-                FLING_BEZIER_X1,
-                FLING_BEZIER_Y1,
-                FLING_BEZIER_X2,
-                FLING_BEZIER_Y2,
-            ),
+            None => cubic_bezier_ease(u, FLING_BEZIER_X1, FLING_BEZIER_Y1, FLING_BEZIER_X2, FLING_BEZIER_Y2),
         };
         let start = self.fling.start_offset.get();
         let target = self.fling.target_offset.get();
@@ -280,11 +273,7 @@ impl ScrollState {
             velocity.y *= pow_f32(fade_friction, ratio);
         }
 
-        let friction = self
-            .fling
-            .friction
-            .get()
-            .unwrap_or(self.scroll_behavior.friction);
+        let friction = self.fling.friction.get().unwrap_or(self.scroll_behavior.friction);
         let decay = pow_f32(friction, ratio);
         offset.x += velocity.x * ratio;
         offset.y += velocity.y * ratio;
@@ -394,22 +383,13 @@ mod tests {
         } else {
             ScrollBehavior::no_bounce()
         };
-        state.cached_max_scroll.set(Vec2d {
-            x: 1000.0,
-            y: 1000.0,
-        });
+        state.cached_max_scroll.set(Vec2d { x: 1000.0, y: 1000.0 });
         state.cached_viewport.set((400.0, 800.0));
         state
     }
 
     /// Runs `dts_us` frames, repeating the pattern, starting from `offset`.
-    fn run(
-        state: &ScrollState,
-        start: AnimInstant,
-        mut offset: Vec2d,
-        frames: usize,
-        dts_us: &[u64],
-    ) -> Trace {
+    fn run(state: &ScrollState, start: AnimInstant, mut offset: Vec2d, frames: usize, dts_us: &[u64]) -> Trace {
         let mut at = start;
         let mut trace = Trace {
             hash: 0xcbf2_9ce4_8422_2325,
@@ -468,17 +448,26 @@ mod tests {
 
         let s = engine(ScrollAxis::Vertical, false);
         coast(&s, v(0.0, -30.0));
-        out.push(("rigid coast into the end edge", run(&s, t0, v(0.0, -950.0), 400, STEADY_60)));
+        out.push((
+            "rigid coast into the end edge",
+            run(&s, t0, v(0.0, -950.0), 400, STEADY_60),
+        ));
 
         let s = engine(ScrollAxis::Vertical, true);
         out.push(("spring back past the start", run(&s, t0, v(0.0, 60.0), 300, STEADY_60)));
 
         let s = engine(ScrollAxis::Vertical, true);
-        out.push(("spring back past the end", run(&s, t0, v(0.0, -1060.0), 300, STEADY_120)));
+        out.push((
+            "spring back past the end",
+            run(&s, t0, v(0.0, -1060.0), 300, STEADY_120),
+        ));
 
         let s = engine(ScrollAxis::Vertical, true);
         s.fling.spring_velocity.set(v(0.0, -500.0));
-        out.push(("spring with initial velocity", run(&s, t0, v(0.0, 20.0), 300, STEADY_60)));
+        out.push((
+            "spring with initial velocity",
+            run(&s, t0, v(0.0, 20.0), 300, STEADY_60),
+        ));
 
         let s = engine(ScrollAxis::Vertical, false);
         s.start_fling(v(0.0, -20.0), t0);
@@ -486,7 +475,10 @@ mod tests {
 
         let s = engine(ScrollAxis::Vertical, true);
         s.start_fling(v(0.0, -40.0), t0);
-        out.push(("bouncy fling into the end edge", run(&s, t0, v(0.0, -900.0), 600, STEADY_60)));
+        out.push((
+            "bouncy fling into the end edge",
+            run(&s, t0, v(0.0, -900.0), 600, STEADY_60),
+        ));
 
         let s = engine(ScrollAxis::Vertical, true);
         s.start_fling(v(0.0, -20.0), t0);
@@ -507,11 +499,17 @@ mod tests {
 
         let s = engine(ScrollAxis::Vertical, true);
         s.hold_overscroll_recovery_at(t0);
-        out.push(("held overscroll then recovery", run(&s, t0, v(0.0, 40.0), 60, STEADY_60)));
+        out.push((
+            "held overscroll then recovery",
+            run(&s, t0, v(0.0, 40.0), 60, STEADY_60),
+        ));
 
         let s = engine(ScrollAxis::Horizontal, true);
         coast(&s, v(-30.0, 5.0));
-        out.push(("horizontal coast into the end edge", run(&s, t0, v(-950.0, -20.0), 400, STEADY_60)));
+        out.push((
+            "horizontal coast into the end edge",
+            run(&s, t0, v(-950.0, -20.0), 400, STEADY_60),
+        ));
 
         let s = engine(ScrollAxis::Vertical, true);
         coast(&s, v(0.0, -25.0));

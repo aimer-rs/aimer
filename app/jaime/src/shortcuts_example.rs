@@ -22,12 +22,12 @@
 
 use std::cell::{Cell, RefCell};
 
-use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::shortcut::KeyChord;
 use aimer::shortcut::global::GlobalShortcut;
 use aimer::shortcut::menu::{AppMenu, Menu, set_app_menu};
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 /// How many log lines the page keeps.
@@ -81,13 +81,17 @@ fn label(chord: &str) -> String {
 /// Call it on the UI thread before the app runs, so the native menu bar is
 /// built from the menu.
 pub fn install_app_shortcuts() {
-    set_app_menu(AppMenu::new().menu(
-        Menu::new("Shortcuts")
-            .item("Ping from the menu", "CmdOrCtrl+Shift+M", || record("menu: Ping"))
-            .item("Say hello", "CmdOrCtrl+Shift+U", || record("menu: Hello"))
-            .separator()
-            .item("Clear the log", "CmdOrCtrl+Shift+L", clear_log),
-    ));
+    set_app_menu(
+        AppMenu::new().menu(
+            Menu::new("Shortcuts")
+                .item("Ping from the menu", "CmdOrCtrl+Shift+M", || {
+                    record("menu: Ping")
+                })
+                .item("Say hello", "CmdOrCtrl+Shift+U", || record("menu: Hello"))
+                .separator()
+                .item("Clear the log", "CmdOrCtrl+Shift+L", clear_log),
+        ),
+    );
 
     let status = match GlobalShortcut::register(
         KeyChord::parse(GLOBAL_CHORD).expect("the global chord is a valid literal"),
@@ -168,7 +172,9 @@ impl ShortcutsExampleState {
                         Text::new(name)
                             .text_align(TextAlign::MidCenter)
                             .text_style(
-                                TextStyle::new().font_size(18).color(app_theme.on_surface_color),
+                                TextStyle::new()
+                                    .font_size(18)
+                                    .color(app_theme.on_surface_color),
                             ),
                     ),
             )
@@ -177,7 +183,11 @@ impl ShortcutsExampleState {
     /// A line of text in the page's body style.
     fn line(text: impl Into<String>, color: Color, size: u32) -> AnyWidget {
         Text::new(text.into())
-            .text_style(TextStyle::new().font_size(size).color(color))
+            .text_style(
+                TextStyle::new()
+                    .font_size(size)
+                    .color(color),
+            )
             .boxed()
     }
 
@@ -210,7 +220,9 @@ impl ShortcutsExampleState {
                         Text::new("Clear the log")
                             .text_align(TextAlign::MidCenter)
                             .text_style(
-                                TextStyle::new().font_size(14).color(app_theme.on_primary_color),
+                                TextStyle::new()
+                                    .font_size(14)
+                                    .color(app_theme.on_primary_color),
                             ),
                     ),
             )
@@ -231,19 +243,23 @@ impl State<ShortcutsExample> for ShortcutsExampleState {
         }
     }
 
-
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
         PAGE.set(Some(this.updater()));
         let app_theme = ThemeData::copied(ctx);
         let muted = crate::theme::muted_text(&app_theme);
         let body = app_theme.on_background_color;
-        let focused = this.focused.unwrap_or("nothing");
+        let focused = this
+            .focused
+            .unwrap_or("nothing");
 
         let log: Vec<AnyWidget> = LOG.with_borrow(|log| {
             if log.is_empty() {
                 vec![Self::line("Nothing yet. Press a shortcut.", muted, 14)]
             } else {
-                log.iter().rev().map(|entry| Self::line(entry.as_str(), body, 14)).collect()
+                log.iter()
+                    .rev()
+                    .map(|entry| Self::line(entry.as_str(), body, 14))
+                    .collect()
             }
         });
         let global_status = GLOBAL_STATUS.with_borrow(|status| status.clone());
@@ -339,10 +355,19 @@ mod tests {
         LOG.with_borrow(Clone::clone)
     }
 
-    fn press(app: &mut aimer::quiver::aimer_app::HeadlessAimerApp<impl Widget + 'static>, key: &str, shift: bool) {
+    fn press(
+        app: &mut aimer::quiver::aimer_app::HeadlessAimerApp<impl Widget + 'static>,
+        key: &str,
+        shift: bool,
+    ) {
         // `CmdOrCtrl` is Command on macOS and Control elsewhere.
         let primary = cfg!(target_os = "macos");
-        let modifiers = Modifiers { ctrl: !primary, meta: primary, shift, ..Modifiers::default() };
+        let modifiers = Modifiers {
+            ctrl: !primary,
+            meta: primary,
+            shift,
+            ..Modifiers::default()
+        };
         app.send_user_event(AimerNativePlatformEvent::NativeInput {
             event: ElementEvent::KeyInput {
                 key: NamedKey::Other(key.into()),
@@ -361,8 +386,16 @@ mod tests {
         }
         let log = log();
         assert_eq!(log.len(), LOG_LINES);
-        assert_eq!(log.first().map(String::as_str), Some("entry 3"));
-        assert_eq!(log.last().map(String::as_str), Some(format!("entry {}", LOG_LINES + 2).as_str()));
+        assert_eq!(
+            log.first()
+                .map(String::as_str),
+            Some("entry 3")
+        );
+        assert_eq!(
+            log.last()
+                .map(String::as_str),
+            Some(format!("entry {}", LOG_LINES + 2).as_str())
+        );
     }
 
     #[test]
@@ -374,7 +407,8 @@ mod tests {
     #[test]
     fn page_shortcuts_run_and_the_clear_chord_empties_the_log() {
         LOG.with_borrow_mut(Vec::clear);
-        let mut app = AimerApp::start_headless(crate::theme::provide(ShortcutsExample::new().boxed()));
+        let mut app =
+            AimerApp::start_headless(crate::theme::provide(ShortcutsExample::new().boxed()));
         app.render_frame();
 
         press(&mut app, "k", false);

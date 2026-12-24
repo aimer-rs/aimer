@@ -99,11 +99,7 @@ mod tests {
 
     #[test]
     fn ignores_public_and_unknown_tags() {
-        let tables = ApplePrivateTables::from_records(&[
-            record(*b"glyf"),
-            record(*b"sbix"),
-            record(*b"xxxx"),
-        ]);
+        let tables = ApplePrivateTables::from_records(&[record(*b"glyf"), record(*b"sbix"), record(*b"xxxx")]);
 
         assert_eq!(tables, ApplePrivateTables::default());
         assert!(!tables.has_private_color());

@@ -96,8 +96,7 @@ impl SelectionParticipant {
     ) {
         self.geometry.bounds.set_bounds(bounds);
         self.geometry.regions.borrow_mut().clear();
-        self.geometry
-            .set_shared_interaction_layout(Some(layout), transform);
+        self.geometry.set_shared_interaction_layout(Some(layout), transform);
         self.slot.stamp();
     }
 
@@ -130,10 +129,8 @@ impl SelectionParticipant {
     /// Starts a shared selection gesture at `offset`.
     #[inline]
     pub fn begin(&self, offset: usize, pointer: PointerKey) {
-        self.session.begin(
-            crate::SelectionPoint::new(Rc::clone(&self.slot), offset),
-            pointer,
-        );
+        self.session
+            .begin(crate::SelectionPoint::new(Rc::clone(&self.slot), offset), pointer);
     }
 
     /// Starts a shared selection gesture with an existing range.

@@ -32,9 +32,9 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use aimer::{AnyElement, BuildContext, Column, State, StateView, StateUpdater, StatefulElement, Widget};
 use aimer::quiver::{AimerApp, ExitPolicy, NewWindow, Window, WindowAttr, WindowId};
 use aimer::text::{Text, TextButton};
+use aimer::{AnyElement, BuildContext, Column, State, StateUpdater, StateView, StatefulElement, Widget};
 
 /// What every window shares: how many have been opened, for their titles.
 #[derive(Clone, Default)]
@@ -94,11 +94,7 @@ impl State<Panel> for PanelState {
         let controls = this.controls.clone();
 
         let mut children = vec![
-            Text::new(format!(
-                "Window {} - clicked {} times",
-                this.number, this.clicks
-            ))
-            .boxed(),
+            Text::new(format!("Window {} - clicked {} times", this.number, this.clicks)).boxed(),
             TextButton::new("Click")
                 .on_press(move || updater.set_state(|state| state.clicks += 1))
                 .boxed(),
@@ -122,15 +118,11 @@ impl State<Panel> for PanelState {
         if this.settings {
             let shown = this.settings_open;
             children.push(
-                TextButton::new(if shown {
-                    "Hide settings"
-                } else {
-                    "Show settings"
-                })
-                .on_press(move || {
-                    updater.set_state(|state| state.settings_open = !state.settings_open);
-                })
-                .boxed(),
+                TextButton::new(if shown { "Hide settings" } else { "Show settings" })
+                    .on_press(move || {
+                        updater.set_state(|state| state.settings_open = !state.settings_open);
+                    })
+                    .boxed(),
             );
             // Declared here, shown by the state above. When the user closes the
             // window itself, the state is told so the button stays truthful.
@@ -158,9 +150,7 @@ impl Widget for Panel {
 }
 
 fn attr(number: usize) -> WindowAttr {
-    WindowAttr::new()
-        .title(format!("Window {number}"))
-        .inner_size(420, 260)
+    WindowAttr::new().title(format!("Window {number}")).inner_size(420, 260)
 }
 
 /// Opens window `number`, the way a button handler would.
@@ -347,10 +337,7 @@ fn main() {
         controls: controls.clone(),
         settings: true,
     };
-    let app = AimerApp::new()
-        .window(attr(1))
-        .exit_policy(policy)
-        .child(first);
+    let app = AimerApp::new().window(attr(1)).exit_policy(policy).child(first);
 
     if let Some(mode) = mode {
         app.run_with_setup(move || {

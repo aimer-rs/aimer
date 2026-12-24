@@ -38,7 +38,10 @@ pub struct Spring {
 /// be positive; `damping_ratio` is dimensionless and must not be negative.
 /// [`is_valid`](Motion::is_valid) reports whether both are usable.
 pub const fn spring(stiffness: f32, damping_ratio: f32) -> Spring {
-    Spring { stiffness, damping_ratio }
+    Spring {
+        stiffness,
+        damping_ratio,
+    }
 }
 
 /// A critically damped spring: quick, and never overshoots.
@@ -62,7 +65,6 @@ impl Spring {
     pub const fn damping_ratio(&self) -> f32 {
         self.damping_ratio
     }
-
 }
 
 impl Motion for Spring {
@@ -157,7 +159,10 @@ mod tests {
 
     #[test]
     fn zero_time_changes_nothing() {
-        let state = MotionState { value: 0.3, velocity: 2.0 };
+        let state = MotionState {
+            value: 0.3,
+            velocity: 2.0,
+        };
         assert_eq!(BOUNCY.step(state, 1.0, 0.0), state);
     }
 
@@ -190,17 +195,29 @@ mod tests {
         // The first overshoot of a damped oscillator is exp(-pi z / sqrt(1 - z^2)).
         let zeta = BOUNCY.damping_ratio();
         let expected = (-std::f32::consts::PI * zeta / (1.0 - zeta * zeta).sqrt()).exp();
-        assert!((peak - 1.0 - expected).abs() < 1.0e-3, "peak {peak}, expected {expected}");
+        assert!(
+            (peak - 1.0 - expected).abs() < 1.0e-3,
+            "peak {peak}, expected {expected}"
+        );
     }
 
     #[test]
     fn the_result_does_not_depend_on_the_frame_rate() {
-        let start = MotionState { value: 0.2, velocity: -1.5 };
+        let start = MotionState {
+            value: 0.2,
+            velocity: -1.5,
+        };
         for preset in [SMOOTH, BOUNCY, spring(300.0, 1.6)] {
             let one = preset.step(start, 1.0, 0.25);
             let many = run(preset, start, 1.0, 1.0 / 240.0, 0.25).pop().unwrap();
-            assert!((one.value - many.value).abs() < 1.0e-4, "{preset:?}: {one:?} vs {many:?}");
-            assert!((one.velocity - many.velocity).abs() < 1.0e-3, "{preset:?}: {one:?} vs {many:?}");
+            assert!(
+                (one.value - many.value).abs() < 1.0e-4,
+                "{preset:?}: {one:?} vs {many:?}"
+            );
+            assert!(
+                (one.velocity - many.velocity).abs() < 1.0e-3,
+                "{preset:?}: {one:?} vs {many:?}"
+            );
         }
     }
 
@@ -208,7 +225,10 @@ mod tests {
     fn a_retarget_keeps_the_speed_it_had() {
         // Moving up at 4/s, the target is pulled back below the value. The value
         // must keep rising for a moment instead of reversing instantly.
-        let moving = MotionState { value: 0.5, velocity: 4.0 };
+        let moving = MotionState {
+            value: 0.5,
+            velocity: 4.0,
+        };
         let next = BOUNCY.step(moving, 0.0, 0.002);
         assert!(next.value > moving.value, "the value reversed at once: {next:?}");
         assert!(next.velocity < moving.velocity, "the pull must slow it down: {next:?}");
@@ -219,11 +239,20 @@ mod tests {
         let target = 1.0;
         assert!(BOUNCY.is_settled(MotionState::at_rest(target), target));
         assert!(BOUNCY.is_settled(
-            MotionState { value: target + REST_DISPLACEMENT * 0.5, velocity: REST_VELOCITY * 0.5 },
+            MotionState {
+                value: target + REST_DISPLACEMENT * 0.5,
+                velocity: REST_VELOCITY * 0.5
+            },
             target
         ));
         // At the target but still moving fast: about to overshoot.
-        assert!(!BOUNCY.is_settled(MotionState { value: target, velocity: 1.0 }, target));
+        assert!(!BOUNCY.is_settled(
+            MotionState {
+                value: target,
+                velocity: 1.0
+            },
+            target
+        ));
         // Stopped but far away.
         assert!(!BOUNCY.is_settled(MotionState::at_rest(0.0), target));
     }
@@ -238,18 +267,27 @@ mod tests {
             spring(100.0, f32::INFINITY),
         ] {
             assert!(!broken.is_valid());
-            let state = MotionState { value: 0.25, velocity: 3.0 };
+            let state = MotionState {
+                value: 0.25,
+                velocity: 3.0,
+            };
             assert_eq!(broken.step(state, 1.0, FRAME), MotionState::at_rest(1.0), "{broken:?}");
         }
     }
 
     #[test]
     fn non_finite_input_never_poisons_the_state() {
-        let state = MotionState { value: 0.25, velocity: 1.0 };
+        let state = MotionState {
+            value: 0.25,
+            velocity: 1.0,
+        };
         assert_eq!(BOUNCY.step(state, 1.0, f32::NAN), state);
         assert_eq!(BOUNCY.step(state, 1.0, f32::INFINITY), MotionState::at_rest(1.0));
         assert_eq!(BOUNCY.step(state, 1.0, -1.0), state);
-        let poisoned = MotionState { value: f32::NAN, velocity: 0.0 };
+        let poisoned = MotionState {
+            value: f32::NAN,
+            velocity: 0.0,
+        };
         assert_eq!(BOUNCY.step(poisoned, 1.0, FRAME), MotionState::at_rest(1.0));
         assert_eq!(BOUNCY.step(state, f32::NAN, FRAME), state);
     }

@@ -19,15 +19,14 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{AllocAnyThread, MainThreadMarker, MainThreadOnly};
 use objc2_av_foundation::{
-    AVPlayer, AVPlayerItem, AVPlayerItemOutput, AVPlayerItemStatus, AVPlayerItemVideoOutput,
-    AVPlayerStatus, AVPlayerTimeControlStatus, NSValueAVFoundationExtensions,
+    AVPlayer, AVPlayerItem, AVPlayerItemOutput, AVPlayerItemStatus, AVPlayerItemVideoOutput, AVPlayerStatus,
+    AVPlayerTimeControlStatus, NSValueAVFoundationExtensions,
 };
 use objc2_core_foundation::CFRetained;
 use objc2_core_media::CMTime;
 use objc2_core_video::{
-    CVMetalTexture, CVMetalTextureCache, CVMetalTextureGetTexture, CVPixelBufferGetHeight,
-    CVPixelBufferGetWidth, kCVPixelBufferMetalCompatibilityKey,
-    kCVPixelBufferPixelFormatTypeKey, kCVPixelFormatType_32BGRA, kCVReturnSuccess,
+    CVMetalTexture, CVMetalTextureCache, CVMetalTextureGetTexture, CVPixelBufferGetHeight, CVPixelBufferGetWidth,
+    kCVPixelBufferMetalCompatibilityKey, kCVPixelBufferPixelFormatTypeKey, kCVPixelFormatType_32BGRA, kCVReturnSuccess,
 };
 use objc2_foundation::{NSDictionary, NSNumber, NSString, NSURL};
 use objc2_metal::{MTLCreateSystemDefaultDevice, MTLPixelFormat, MTLTexture};
@@ -56,8 +55,7 @@ pub(crate) fn open(source: &VideoSource) -> Result<Box<dyn PlatformVideo>, Video
         AVPlayer::initWithURL(AVPlayer::alloc(mtm), &url)
     };
     // SAFETY: `player` is a valid, freshly initialised player.
-    let item = unsafe { player.currentItem() }
-        .ok_or_else(|| VideoError::Playback("AVPlayer has no item".into()))?;
+    let item = unsafe { player.currentItem() }.ok_or_else(|| VideoError::Playback("AVPlayer has no item".into()))?;
     let output = video_output();
     // SAFETY: `item` and `output` are valid; an item accepts outputs until it
     // is released.
@@ -115,10 +113,7 @@ fn video_output() -> Retained<AVPlayerItemVideoOutput> {
     // SAFETY: the dictionary holds only valid pixel-buffer attribute keys
     // with values of their documented types.
     unsafe {
-        AVPlayerItemVideoOutput::initWithPixelBufferAttributes(
-            AVPlayerItemVideoOutput::alloc(),
-            Some(&attributes),
-        )
+        AVPlayerItemVideoOutput::initWithPixelBufferAttributes(AVPlayerItemVideoOutput::alloc(), Some(&attributes))
     }
 }
 
@@ -134,9 +129,7 @@ fn texture_cache() -> Result<SharedCache, VideoError> {
             let mut cache: *mut CVMetalTextureCache = std::ptr::null_mut();
             // SAFETY: `cache` receives a +1 reference on success; the device
             // is valid for the call.
-            let status = unsafe {
-                CVMetalTextureCache::create(None, None, &device, None, NonNull::from(&mut cache))
-            };
+            let status = unsafe { CVMetalTextureCache::create(None, None, &device, None, NonNull::from(&mut cache)) };
             if status != kCVReturnSuccess {
                 return None;
             }
@@ -240,8 +233,7 @@ impl PlatformVideo for AppleVideo {
         for index in 0..ranges.len() {
             // SAFETY: the array holds `NSValue`s wrapping `CMTimeRange`s.
             let range = unsafe { ranges.objectAtIndex(index).CMTimeRangeValue() };
-            let (Some(start), Some(stop)) =
-                (finite_seconds(range.start), finite_seconds(unsafe { range.end() }))
+            let (Some(start), Some(stop)) = (finite_seconds(range.start), finite_seconds(unsafe { range.end() }))
             else {
                 continue;
             };
@@ -274,7 +266,11 @@ impl PlatformVideo for AppleVideo {
         if !item_failed && !player_failed {
             return None;
         }
-        let error = if item_failed { unsafe { self.item.error() } } else { unsafe { self.player.error() } };
+        let error = if item_failed {
+            unsafe { self.item.error() }
+        } else {
+            unsafe { self.player.error() }
+        };
         let why = error
             .map(|error| error.localizedDescription().to_string())
             .unwrap_or_else(|| "the video could not be played".into());

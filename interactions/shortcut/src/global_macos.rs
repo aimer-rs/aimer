@@ -108,7 +108,10 @@ impl Carbon {
         if self.handler_installed {
             return Ok(());
         }
-        let spec = EventTypeSpec { event_class: EVENT_CLASS_KEYBOARD, event_kind: EVENT_HOT_KEY_PRESSED };
+        let spec = EventTypeSpec {
+            event_class: EVENT_CLASS_KEYBOARD,
+            event_kind: EVENT_HOT_KEY_PRESSED,
+        };
         // SAFETY: the target is the process-wide application target, `spec`
         // outlives the call (Carbon copies it), and the handler is a plain
         // function that stays valid for the life of the process.
@@ -123,7 +126,9 @@ impl Carbon {
             )
         };
         if status != 0 {
-            return Err(GlobalShortcutError::Platform(format!("InstallEventHandler failed ({status})")));
+            return Err(GlobalShortcutError::Platform(format!(
+                "InstallEventHandler failed ({status})"
+            )));
         }
         self.handler_installed = true;
         Ok(())
@@ -141,7 +146,10 @@ impl Backend for Carbon {
             RegisterEventHotKey(
                 key,
                 carbon_mods(chord.mods()),
-                EventHotKeyID { signature: SIGNATURE, id: id.as_raw() },
+                EventHotKeyID {
+                    signature: SIGNATURE,
+                    id: id.as_raw(),
+                },
                 GetApplicationEventTarget(),
                 0,
                 &raw mut hot_key,
@@ -153,7 +161,9 @@ impl Backend for Carbon {
                 Ok(())
             }
             HOT_KEY_EXISTS => Err(GlobalShortcutError::Taken),
-            other => Err(GlobalShortcutError::Platform(format!("RegisterEventHotKey failed ({other})"))),
+            other => Err(GlobalShortcutError::Platform(format!(
+                "RegisterEventHotKey failed ({other})"
+            ))),
         }
     }
 
@@ -176,7 +186,10 @@ impl Drop for Carbon {
 }
 
 pub(super) fn backend() -> Box<dyn Backend> {
-    Box::new(Carbon { handler_installed: false, keys: HashMap::new() })
+    Box::new(Carbon {
+        handler_installed: false,
+        keys: HashMap::new(),
+    })
 }
 
 #[cfg(test)]
@@ -192,22 +205,32 @@ mod tests {
     #[test]
     #[ignore = "needs a macOS login session"]
     fn the_system_accepts_a_hot_key_and_refuses_a_second_claim_on_it() {
-        let mut carbon = Carbon { handler_installed: false, keys: HashMap::new() };
+        let mut carbon = Carbon {
+            handler_installed: false,
+            keys: HashMap::new(),
+        };
         let unlikely = chord("Ctrl+Alt+Shift+Meta+F19");
 
-        carbon.register(GlobalShortcutId::from_raw(1), &unlikely).expect("a free chord registers");
+        carbon
+            .register(GlobalShortcutId::from_raw(1), &unlikely)
+            .expect("a free chord registers");
         assert_eq!(
             carbon.register(GlobalShortcutId::from_raw(2), &unlikely),
             Err(GlobalShortcutError::Taken)
         );
 
         carbon.unregister(GlobalShortcutId::from_raw(1));
-        carbon.register(GlobalShortcutId::from_raw(3), &unlikely).expect("released chords are free");
+        carbon
+            .register(GlobalShortcutId::from_raw(3), &unlikely)
+            .expect("released chords are free");
     }
 
     #[test]
     fn a_key_without_a_carbon_code_is_refused_before_the_system_is_asked() {
-        let mut carbon = Carbon { handler_installed: false, keys: HashMap::new() };
+        let mut carbon = Carbon {
+            handler_installed: false,
+            keys: HashMap::new(),
+        };
         assert_eq!(
             carbon.register(GlobalShortcutId::from_raw(1), &chord("Cmd+Plus")),
             Err(GlobalShortcutError::KeyNotSupported)

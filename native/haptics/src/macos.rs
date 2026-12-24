@@ -10,8 +10,7 @@
 use crate::{HapticPattern, ImpactStyle, NotificationStyle};
 use objc2::MainThreadMarker;
 use objc2_app_kit::{
-    NSHapticFeedbackManager, NSHapticFeedbackPattern, NSHapticFeedbackPerformanceTime,
-    NSHapticFeedbackPerformer,
+    NSHapticFeedbackManager, NSHapticFeedbackPattern, NSHapticFeedbackPerformanceTime, NSHapticFeedbackPerformer,
 };
 
 /// The weakest of the three: a plain tick.
@@ -46,10 +45,8 @@ fn perform(pattern: NSHapticFeedbackPattern) {
     // `Now` rather than `Default`: `Default` lets AppKit hold the feedback
     // until the next draw to line it up with what the user sees, but the
     // framework's callers fire it in response to an input event.
-    NSHapticFeedbackManager::defaultPerformer().performFeedbackPattern_performanceTime(
-        pattern,
-        NSHapticFeedbackPerformanceTime::Now,
-    );
+    NSHapticFeedbackManager::defaultPerformer()
+        .performFeedbackPattern_performanceTime(pattern, NSHapticFeedbackPerformanceTime::Now);
 }
 
 /// The trackpad has no warm-up latency to hide.

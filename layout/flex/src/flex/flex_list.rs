@@ -44,8 +44,8 @@ use aimer_style::LayoutSpacing;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{AnyElement, Element, Key, Widget};
 
-use crate::flex::list_items::ListItems;
 use crate::flex::children_source::{ChildrenSource, EagerChildren, KeyMapper, WindowedChildren};
+use crate::flex::list_items::ListItems;
 use crate::flex::raw_flex::RawFlex;
 use crate::flex::{BoxAlignment, FlexDirection, JustifyContent, OverflowBehavior};
 
@@ -433,12 +433,8 @@ where
     fn children_source(&self, ctx: &BuildContext) -> Box<dyn ChildrenSource> {
         if self.overflow != OverflowBehavior::Wrap {
             return Box::new(
-                WindowedChildren::new(
-                    self.items.clone(),
-                    Rc::clone(&self.builder),
-                    self.keyed.clone(),
-                )
-                .reusing_rows(self.rows_follow_items),
+                WindowedChildren::new(self.items.clone(), Rc::clone(&self.builder), self.keyed.clone())
+                    .reusing_rows(self.rows_follow_items),
             );
         }
 
@@ -495,13 +491,12 @@ mod tests {
 
     use aimer_attribute::size::ResolvedSize;
     use aimer_widget::{
-        Drawable, Key, LayoutElement, State, StateView, StateUpdater, StatefulElement, VisitorElement, Widget, carry_element_state,
+        Drawable, Key, LayoutElement, State, StateUpdater, StateView, StatefulElement, VisitorElement, Widget,
+        carry_element_state,
     };
 
     use super::*;
-    use crate::flex::test_support::{
-        CountingChild, dummy_build_context, replace_a_generated_subtree,
-    };
+    use crate::flex::test_support::{CountingChild, dummy_build_context, replace_a_generated_subtree};
     use crate::flex::{Column, Row};
 
     /// Main-axis extent shared by the declared-extent tests.
@@ -541,12 +536,7 @@ mod tests {
     impl Widget for Counting {
         fn to_element(self, _ctx: &BuildContext) -> AnyElement {
             self.counters.built.set(self.counters.built.get() + 1);
-            CountingChild::boxed_new(
-                10.0,
-                self.extent,
-                &self.counters.measured,
-                &self.counters.drawn,
-            )
+            CountingChild::boxed_new(10.0, self.extent, &self.counters.measured, &self.counters.drawn)
         }
     }
 
@@ -572,32 +562,20 @@ mod tests {
     /// rest, so a prediction taken from row zero is wrong.
     fn varying_column(counters: &Counters, tall: u32, len: u32) -> impl Widget + use<> {
         let counters = counters.clone();
-        Column::new()
-            .list(0..len)
-            .builder(move |index: &u32| Counting {
-                counters: counters.clone(),
-                extent: if *index == tall {
-                    2.0 * ROW_EXTENT
-                } else {
-                    ROW_EXTENT
-                },
-            })
+        Column::new().list(0..len).builder(move |index: &u32| Counting {
+            counters: counters.clone(),
+            extent: if *index == tall { 2.0 * ROW_EXTENT } else { ROW_EXTENT },
+        })
     }
 
     /// A column whose first row is three times as tall as every other, so a
     /// prediction taken from row zero is wrong for all the rest.
     fn tall_first_row_column(counters: &Counters, len: u32) -> impl Widget + use<> {
         let counters = counters.clone();
-        Column::new()
-            .list(0..len)
-            .builder(move |index: &u32| Counting {
-                counters: counters.clone(),
-                extent: if *index == 0 {
-                    3.0 * ROW_EXTENT
-                } else {
-                    ROW_EXTENT
-                },
-            })
+        Column::new().list(0..len).builder(move |index: &u32| Counting {
+            counters: counters.clone(),
+            extent: if *index == 0 { 3.0 * ROW_EXTENT } else { ROW_EXTENT },
+        })
     }
 
     /// The context a `Scrollable` hands its child: an unbounded main axis, plus
@@ -729,13 +707,11 @@ mod tests {
         /// A list of `items` whose rows each own state.
         fn column(&self, items: Vec<u32>) -> impl Widget + use<> {
             let observed = self.clone();
-            Column::new()
-                .list(items)
-                .builder(move |item: &u32| StatefulRow {
-                    item: *item,
-                    seen: observed.seen.clone(),
-                    updaters: observed.updaters.clone(),
-                })
+            Column::new().list(items).builder(move |item: &u32| StatefulRow {
+                item: *item,
+                seen: observed.seen.clone(),
+                updaters: observed.updaters.clone(),
+            })
         }
 
         /// The same list, with the datum itself as the reconciliation key.
@@ -765,11 +741,7 @@ mod tests {
         old.update(&ctx);
         observed.bump(1, 7);
         old.update(&ctx);
-        assert_eq!(
-            observed.counter_of(1),
-            Some(7),
-            "the row kept no state at all"
-        );
+        assert_eq!(observed.counter_of(1), Some(7), "the row kept no state at all");
 
         // Exactly what a rebuild above the list does: build the replacement, hand
         // the live state over, then drop the old tree.
@@ -839,11 +811,7 @@ mod tests {
             Some(7),
             "the state stayed on the index instead of following the datum"
         );
-        assert_eq!(
-            observed.counter_of(900),
-            Some(0),
-            "the inserted row must start fresh"
-        );
+        assert_eq!(observed.counter_of(900), Some(0), "the inserted row must start fresh");
     }
 
     #[test]
@@ -926,11 +894,7 @@ mod tests {
         // Three 200px rows fill a 600px viewport, plus the row that starts
         // exactly on its bottom edge.
         assert_eq!(counters.drawn.get(), 4);
-        assert_eq!(
-            counters.measured.get(),
-            0,
-            "painting must not measure either"
-        );
+        assert_eq!(counters.measured.get(), 0, "painting must not measure either");
     }
 
     /// The cold-start freeze: building the element tree must not create one
@@ -1522,16 +1486,11 @@ mod tests {
     fn empty_list_is_a_valid_widget() {
         let ctx = dummy_build_context(100.0, 100.0, None);
 
-        let column = Column::new()
-            .list(Vec::<f32>::new())
-            .builder(|height| Leaf(*height));
+        let column = Column::new().list(Vec::<f32>::new()).builder(|height| Leaf(*height));
 
         assert!(column.is_empty());
         assert_eq!(column.len(), 0);
-        assert_eq!(
-            column.to_element(&ctx).computed_size(&ctx),
-            ResolvedSize::default()
-        );
+        assert_eq!(column.to_element(&ctx).computed_size(&ctx), ResolvedSize::default());
     }
 
     /// A datum that is not `Clone`, so a list that accepts it can only have been
@@ -1694,7 +1653,10 @@ mod tests {
 
         rebuilt(&old, shared_column(&counters, second, true), &ctx);
 
-        assert!(counters.built.get() > built, "a different allocation was treated as unchanged");
+        assert!(
+            counters.built.get() > built,
+            "a different allocation was treated as unchanged"
+        );
     }
 
     /// A list that changed shape must show the new data, declaration or not.
@@ -1714,7 +1676,10 @@ mod tests {
 
         let new = rebuilt(&old, shared_column(&counters, shorter, true), &ctx);
 
-        assert!(counters.built.get() > built, "a slice of another length was treated as unchanged");
+        assert!(
+            counters.built.get() > built,
+            "a slice of another length was treated as unchanged"
+        );
         assert_eq!(new.computed_size(&ctx).height, 999.0 * ROW_EXTENT);
     }
 
@@ -1814,7 +1779,9 @@ mod tests {
 
     impl aimer_widget::Widget for Mounting {
         fn to_element(self, ctx: &aimer_widget::base::BuildContext) -> aimer_widget::AnyElement {
-            aimer_widget::StatefulElement::new_with_name::<Self, MountingState>(self, ctx, "Mounting", None).0.boxed()
+            aimer_widget::StatefulElement::new_with_name::<Self, MountingState>(self, ctx, "Mounting", None)
+                .0
+                .boxed()
         }
     }
 
@@ -1827,7 +1794,10 @@ mod tests {
             self.0.set(self.0.get() + 1);
         }
 
-        fn build(_this: aimer_widget::StateView<Self>, _ctx: &aimer_widget::base::BuildContext) -> impl aimer_widget::Widget {
+        fn build(
+            _this: aimer_widget::StateView<Self>,
+            _ctx: &aimer_widget::base::BuildContext,
+        ) -> impl aimer_widget::Widget {
             MountingLeaf
         }
     }

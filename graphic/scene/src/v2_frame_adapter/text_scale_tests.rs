@@ -4,9 +4,9 @@
 
 use std::sync::Arc;
 
-use crate::render_list::DrawCommand as LegacyDrawCommand;
 use crate::draw_cmd::{DrawCommand, Rect, RenderOp, RenderPaintSource, RenderTree};
 use crate::frame::RetainedV2Item;
+use crate::render_list::DrawCommand as LegacyDrawCommand;
 use crate::utilities::{Color, Mat3, Vec2d};
 
 const DEVICE_SCALE: f32 = 2.0;
@@ -41,8 +41,7 @@ fn lowered_text(transform: Mat3) -> (f32, Option<f32>, Option<f32>) {
 fn lowered_text_with_cell(transform: Mat3) -> (f32, Option<f32>, Option<f32>, Option<f32>) {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 64.0, 64.0)).unwrap();
-    tree.set_paint_source(root, RenderPaintSource::LocalV2)
-        .unwrap();
+    tree.set_paint_source(root, RenderPaintSource::LocalV2).unwrap();
     tree.context(root)
         .unwrap()
         .begin_recording()
@@ -87,14 +86,8 @@ fn lowered_text_with_cell(transform: Mat3) -> (f32, Option<f32>, Option<f32>, Op
 
 #[test]
 fn unscaled_nodes_keep_the_device_scaled_text_size() {
-    assert_eq!(
-        lowered_text(Mat3::identity()),
-        (16.0, Some(20.0), Some(40.0))
-    );
-    assert_eq!(
-        lowered_text(Mat3::translate(5.0, 7.0)),
-        (16.0, Some(20.0), Some(40.0))
-    );
+    assert_eq!(lowered_text(Mat3::identity()), (16.0, Some(20.0), Some(40.0)));
+    assert_eq!(lowered_text(Mat3::translate(5.0, 7.0)), (16.0, Some(20.0), Some(40.0)));
 }
 
 #[test]
@@ -105,10 +98,7 @@ fn the_cells_of_a_run_are_scaled_with_its_font() {
 
 #[test]
 fn a_scaled_node_scales_its_text_and_text_bounds() {
-    assert_eq!(
-        lowered_text(Mat3::scale(1.5, 1.5)),
-        (24.0, Some(30.0), Some(60.0))
-    );
+    assert_eq!(lowered_text(Mat3::scale(1.5, 1.5)), (24.0, Some(30.0), Some(60.0)));
     // Scaling about a pivot is a scale plus a translation.
     let about_center = Mat3::translate(32.0, 32.0)
         .mul(&Mat3::scale(0.5, 0.5))

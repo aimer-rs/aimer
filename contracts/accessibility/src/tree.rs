@@ -117,9 +117,7 @@ impl SemanticSnapshot {
         action: &SemanticAction,
         handler: &mut H,
     ) -> Result<(), ActionDispatchError> {
-        let node = self
-            .node(node_id)
-            .ok_or(ActionDispatchError::NodeNotFound(node_id))?;
+        let node = self.node(node_id).ok_or(ActionDispatchError::NodeNotFound(node_id))?;
         if !node.actions().iter().any(|published| published == action) {
             return Err(ActionDispatchError::ActionUnavailable {
                 node_id,
@@ -258,13 +256,7 @@ fn write_canonical_node(node: &SemanticNode, output: &mut String) {
     if !output.is_empty() {
         output.push('\n');
     }
-    write!(
-        output,
-        "id={};role={};",
-        node.id().get(),
-        node.role().canonical_name()
-    )
-    .unwrap();
+    write!(output, "id={};role={};", node.id().get(), node.role().canonical_name()).unwrap();
     write_optional(output, "name", node.name());
     write_optional(output, "description", node.description());
     write_optional(output, "value", node.value());
@@ -275,9 +267,7 @@ fn write_canonical_node(node: &SemanticNode, output: &mut String) {
             range.min(),
             range.max(),
             range.current(),
-            range
-                .step()
-                .map_or_else(|| "-".to_owned(), |step| step.to_string())
+            range.step().map_or_else(|| "-".to_owned(), |step| step.to_string())
         )
         .unwrap(),
         None => output.push_str("range=-;"),

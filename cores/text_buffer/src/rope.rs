@@ -5,8 +5,8 @@ use std::sync::Arc;
 use aimer_simd::kernels::{count_byte, find_byte, find_nth_byte};
 use aimer_sum_tree::{Bias, Items, SumTree};
 
-use crate::summary::{ByteAndLines, Chunk, LinesAndBytes, SharedText};
 use crate::CHUNK_TARGET;
+use crate::summary::{ByteAndLines, Chunk, LinesAndBytes, SharedText};
 
 /// An immutable view of the text at one moment.
 ///
@@ -20,7 +20,11 @@ pub struct TextSnapshot {
 
 impl std::fmt::Debug for TextSnapshot {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.debug_struct("TextSnapshot").field("len", &self.len()).field("lines", &self.line_count()).finish()
+        formatter
+            .debug_struct("TextSnapshot")
+            .field("len", &self.len())
+            .field("lines", &self.line_count())
+            .finish()
     }
 }
 
@@ -65,7 +69,9 @@ impl TextSnapshot {
 
     /// The text of `text`, copied once into chunks.
     pub fn from_text(text: &str) -> Self {
-        Self { rope: chunks_of(text).into_iter().collect() }
+        Self {
+            rope: chunks_of(text).into_iter().collect(),
+        }
     }
 
     /// The text of `text`, with no copy of it: the chunks are slices of `text`, which they keep alive
@@ -78,7 +84,9 @@ impl TextSnapshot {
     pub fn from_shared(text: SharedText) -> Self {
         let whole: &str = (*text).as_ref();
         let chunks: Vec<Chunk> = chunk_ranges(whole).map(|range| Chunk::slice_of(&text, range)).collect();
-        Self { rope: chunks.into_iter().collect() }
+        Self {
+            rope: chunks.into_iter().collect(),
+        }
     }
 
     /// This text with `range` replaced by the text of `with`, as a new snapshot that shares the
@@ -170,7 +178,9 @@ impl TextSnapshot {
     /// at or past the end.
     pub(crate) fn chunk_containing(&self, byte: usize) -> Option<(&str, usize)> {
         let position = self.rope.seek(&ByteAndLines { bytes: byte, lines: 0 }, Bias::Right);
-        self.rope.get(position.index).map(|chunk| (chunk.as_str(), position.start.bytes))
+        self.rope
+            .get(position.index)
+            .map(|chunk| (chunk.as_str(), position.start.bytes))
     }
 
     /// The chunk that ends at or after `byte` (the one holding the byte before it), and where
@@ -180,7 +190,9 @@ impl TextSnapshot {
             return None;
         }
         let position = self.rope.seek(&ByteAndLines { bytes: byte, lines: 0 }, Bias::Left);
-        self.rope.get(position.index).map(|chunk| (chunk.as_str(), position.start.bytes))
+        self.rope
+            .get(position.index)
+            .map(|chunk| (chunk.as_str(), position.start.bytes))
     }
 
     /// The byte at `byte`, or `None` at or past the end.
@@ -207,7 +219,9 @@ impl TextSnapshot {
         if range.is_empty() {
             return Cow::Borrowed("");
         }
-        let (chunk, start) = self.chunk_containing(range.start).expect("the range starts inside the text");
+        let (chunk, start) = self
+            .chunk_containing(range.start)
+            .expect("the range starts inside the text");
         if range.end <= start + chunk.len() {
             return Cow::Borrowed(&chunk[range.start - start..range.end - start]);
         }
@@ -225,8 +239,18 @@ impl TextSnapshot {
     /// Panics if `range` is reversed or past the end, or an end is not on a character boundary.
     pub fn chunks(&self, range: Range<usize>) -> Chunks<'_> {
         self.check(&range);
-        let position = self.rope.seek(&ByteAndLines { bytes: range.start, lines: 0 }, Bias::Right);
-        Chunks { items: self.rope.iter_from(position.index), at: position.start.bytes, range }
+        let position = self.rope.seek(
+            &ByteAndLines {
+                bytes: range.start,
+                lines: 0,
+            },
+            Bias::Right,
+        );
+        Chunks {
+            items: self.rope.iter_from(position.index),
+            at: position.start.bytes,
+            range,
+        }
     }
 
     /// This text with `range` replaced by `text`, as a new snapshot that shares every chunk the
@@ -263,7 +287,10 @@ impl TextSnapshot {
         let (mut a_end, mut b_end) = (self.len(), other.len());
         let (mut a_chunks, mut b_chunks) = (self.rope.len(), other.rope.len());
         while a_chunks > 0 && b_chunks > 0 {
-            let (a, b) = (self.rope.get(a_chunks - 1).expect("a chunk"), other.rope.get(b_chunks - 1).expect("a chunk"));
+            let (a, b) = (
+                self.rope.get(a_chunks - 1).expect("a chunk"),
+                other.rope.get(b_chunks - 1).expect("a chunk"),
+            );
             if !a.same(b) || a_end - a.len() < prefix || b_end - b.len() < prefix {
                 break;
             }
@@ -300,11 +327,17 @@ impl TextSnapshot {
     ///
     /// Panics if `range` is reversed or past the end.
     pub fn bytes(&self, range: Range<usize>) -> Cow<'_, [u8]> {
-        assert!(range.start <= range.end && range.end <= self.len(), "{range:?} is not in 0..{}", self.len());
+        assert!(
+            range.start <= range.end && range.end <= self.len(),
+            "{range:?} is not in 0..{}",
+            self.len()
+        );
         if range.is_empty() {
             return Cow::Borrowed(&[]);
         }
-        let (chunk, start) = self.chunk_containing(range.start).expect("the range starts inside the text");
+        let (chunk, start) = self
+            .chunk_containing(range.start)
+            .expect("the range starts inside the text");
         if range.end <= start + chunk.len() {
             return Cow::Borrowed(&chunk.as_bytes()[range.start - start..range.end - start]);
         }
@@ -326,15 +359,29 @@ impl TextSnapshot {
         if range.is_empty() {
             return Self::new();
         }
-        let first = self.rope.seek(&ByteAndLines { bytes: range.start, lines: 0 }, Bias::Right);
-        let last = self.rope.seek(&ByteAndLines { bytes: range.end, lines: 0 }, Bias::Left);
+        let first = self.rope.seek(
+            &ByteAndLines {
+                bytes: range.start,
+                lines: 0,
+            },
+            Bias::Right,
+        );
+        let last = self.rope.seek(
+            &ByteAndLines {
+                bytes: range.end,
+                lines: 0,
+            },
+            Bias::Left,
+        );
         let first_chunk = &self.rope.get(first.index).expect("a chunk holds the start");
         let last_chunk = &self.rope.get(last.index).expect("a chunk holds the end");
         let (first_start, last_start) = (first.start.bytes, last.start.bytes);
         if first.index == last.index {
             return Self::from_text(&first_chunk[range.start - first_start..range.end - first_start]);
         }
-        let mut rope: SumTree<Chunk> = chunks_of(&first_chunk[range.start - first_start..]).into_iter().collect();
+        let mut rope: SumTree<Chunk> = chunks_of(&first_chunk[range.start - first_start..])
+            .into_iter()
+            .collect();
         rope.append(self.rope.slice(first.index + 1..last.index));
         rope.extend(chunks_of(&last_chunk[..range.end - last_start]));
         Self { rope }
@@ -378,8 +425,15 @@ impl TextSnapshot {
             (self.rope.get(0), 0, 0)
         } else {
             let position = self.rope.seek(&LinesAndBytes { lines: line, bytes: 0 }, Bias::Left);
-            let chunk = self.rope.get(position.index).expect("a chunk holds the line feed before the line");
-            (Some(chunk), position.start.bytes, after_line_feed(chunk.as_bytes(), line - position.start.lines))
+            let chunk = self
+                .rope
+                .get(position.index)
+                .expect("a chunk holds the line feed before the line");
+            (
+                Some(chunk),
+                position.start.bytes,
+                after_line_feed(chunk.as_bytes(), line - position.start.lines),
+            )
         };
         let start = chunk_start + at;
         // Most lines end in the chunk they start in, and then the text is not searched again.
@@ -391,8 +445,15 @@ impl TextSnapshot {
 
     #[track_caller]
     fn check(&self, range: &Range<usize>) {
-        assert!(range.start <= range.end && range.end <= self.len(), "{range:?} is not in 0..{}", self.len());
-        assert!(self.is_char_boundary(range.start) && self.is_char_boundary(range.end), "{range:?} is not on character boundaries");
+        assert!(
+            range.start <= range.end && range.end <= self.len(),
+            "{range:?} is not in 0..{}",
+            self.len()
+        );
+        assert!(
+            self.is_char_boundary(range.start) && self.is_char_boundary(range.end),
+            "{range:?} is not on character boundaries"
+        );
     }
 }
 
@@ -413,9 +474,23 @@ impl TextSnapshot {
     ///
     /// Panics if `range` is reversed or past the end.
     pub fn byte_chunks(&self, range: Range<usize>) -> ByteChunks<'_> {
-        assert!(range.start <= range.end && range.end <= self.len(), "{range:?} is not in 0..{}", self.len());
-        let position = self.rope.seek(&ByteAndLines { bytes: range.start, lines: 0 }, Bias::Right);
-        ByteChunks { items: self.rope.iter_from(position.index), at: position.start.bytes, range }
+        assert!(
+            range.start <= range.end && range.end <= self.len(),
+            "{range:?} is not in 0..{}",
+            self.len()
+        );
+        let position = self.rope.seek(
+            &ByteAndLines {
+                bytes: range.start,
+                lines: 0,
+            },
+            Bias::Right,
+        );
+        ByteChunks {
+            items: self.rope.iter_from(position.index),
+            at: position.start.bytes,
+            range,
+        }
     }
 }
 

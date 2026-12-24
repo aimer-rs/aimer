@@ -11,17 +11,20 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use aimer::ResolvedSize;
 use aimer::animation::{AnimatedBuilder, AnimationController, curves};
+use aimer::canvas::Canvas;
 use aimer::effects::{self, EffectCommand, ParamWriter, ShaderEffect};
+use aimer::quiver::AimerApp;
 use aimer::range::{Slider, SliderThumb, SliderTrail};
 use aimer::style::{
     BoxDecoration, FontWeight, LayoutSpacing, TextDecoration, TextStyle, Theme, ThemeData,
 };
-use aimer::{AnyWidget, BuildContext, CanvasPainter, Column, Container, CustomPaint, Row, ScrollAxis, Scrollable, State, StateView, StateUpdater, StatefulWidget, Widget};
-use aimer::quiver::AimerApp;
 use aimer::text::{Text, TextButton};
-use aimer::ResolvedSize;
-use aimer::canvas::Canvas;
+use aimer::{
+    AnyWidget, BuildContext, CanvasPainter, Column, Container, CustomPaint, Row, ScrollAxis,
+    Scrollable, State, StateUpdater, StateView, StatefulWidget, Widget,
+};
 use aimer_time::Instant;
 
 use crate::theme;
@@ -197,7 +200,9 @@ impl Props {
             contrast: fit(self.contrast, CONTRAST, Self::DEFAULT.contrast),
             radius: fit(self.radius, RADIUS, Self::DEFAULT.radius),
             grain: fit(self.grain, GRAIN, Self::DEFAULT.grain),
-            palette: self.palette.min(PALETTES.len() - 1),
+            palette: self
+                .palette
+                .min(PALETTES.len() - 1),
         }
     }
 
@@ -210,7 +215,10 @@ impl Props {
             contrast: self.contrast,
             radius: self.radius,
             grain: self.grain,
-            colors: PALETTES[self.palette.min(PALETTES.len() - 1)].colors,
+            colors: PALETTES[self
+                .palette
+                .min(PALETTES.len() - 1)]
+            .colors,
         }
     }
 }
@@ -241,7 +249,8 @@ impl MeltClock {
     fn advance(&self, seconds: f64, speed: f32) -> f32 {
         // A step that is not a plain forward amount of time adds nothing.
         if seconds.is_finite() && seconds > 0.0 && speed.is_finite() && speed > 0.0 {
-            self.time.set(self.time.get() + seconds * f64::from(speed));
+            self.time
+                .set(self.time.get() + seconds * f64::from(speed));
         }
         self.time.get() as f32
     }
@@ -251,7 +260,11 @@ impl MeltClock {
         let step = self
             .last
             .replace(Some(now))
-            .map_or(0.0, |last| now.duration_since(last).as_secs_f64().min(MAX_STEP));
+            .map_or(0.0, |last| {
+                now.duration_since(last)
+                    .as_secs_f64()
+                    .min(MAX_STEP)
+            });
         self.advance(step, speed)
     }
 }
@@ -358,7 +371,11 @@ impl State<ColorMeltExample> for ColorMeltExampleState {
                 let updater = this.updater();
                 let style = TextStyle::new()
                     .font_size(16)
-                    .font_weight(if selected { FontWeight::Bolder } else { FontWeight::Normal })
+                    .font_weight(if selected {
+                        FontWeight::Bolder
+                    } else {
+                        FontWeight::Normal
+                    })
                     .color(if selected {
                         app_theme.primary_color
                     } else {
@@ -371,7 +388,13 @@ impl State<ColorMeltExample> for ColorMeltExampleState {
                     });
                 TextButton::new(palette.name)
                     .style(style.clone())
-                    .hover_style(style.color(app_theme.primary_color.lighten(0.22)))
+                    .hover_style(
+                        style.color(
+                            app_theme
+                                .primary_color
+                                .lighten(0.22),
+                        ),
+                    )
                     .on_press(move || {
                         let mut props = shared.get();
                         props.palette = index;
@@ -422,7 +445,9 @@ impl State<ColorMeltExample> for ColorMeltExampleState {
                         slider("Edge contrast", props.contrast, CONTRAST, 0.1, |p, v| {
                             p.contrast = v
                         }),
-                        slider("Corner radius", props.radius, RADIUS, 0.01, |p, v| p.radius = v),
+                        slider("Corner radius", props.radius, RADIUS, 0.01, |p, v| {
+                            p.radius = v
+                        }),
                         slider("Grain", props.grain, GRAIN, 0.05, |p, v| p.grain = v),
                     ]),
             )
@@ -430,7 +455,12 @@ impl State<ColorMeltExample> for ColorMeltExampleState {
 }
 
 /// A row: the label and its value above a control.
-fn labelled(label: &'static str, value: String, control: AnyWidget, app_theme: ThemeData) -> AnyWidget {
+fn labelled(
+    label: &'static str,
+    value: String,
+    control: AnyWidget,
+    app_theme: ThemeData,
+) -> AnyWidget {
     Container::new()
         .padding(LayoutSpacing::all(12))
         .box_decoration(

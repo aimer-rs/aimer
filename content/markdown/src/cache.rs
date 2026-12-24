@@ -29,7 +29,10 @@ pub(crate) type ParsedDocument = Shared<Result<Document, MarkdownError>>;
 
 enum CacheKey {
     Document(ShareRef<str>),
-    Highlight { code: Box<str>, language: Option<Box<str>> },
+    Highlight {
+        code: Box<str>,
+        language: Option<Box<str>>,
+    },
     /// The text of a piece, which the piece shares.
     Piece(Rc<str>),
 }
@@ -93,7 +96,9 @@ pub(crate) fn with_cache<R>(work: impl FnOnce(&mut MarkdownCache) -> R) -> R {
 
 impl MarkdownCache {
     pub(crate) fn new(budget: usize) -> Self {
-        Self { pool: CachePool::new(budget) }
+        Self {
+            pool: CachePool::new(budget),
+        }
     }
 
     /// The bytes the kept entries are charged.
@@ -148,7 +153,10 @@ impl MarkdownCache {
                     })
                     .sum();
                 let bytes = code.len() + language.map_or(0, str::len) + size_of_val(&*spans) + names;
-                let key = CacheKey::Highlight { code: code.into(), language: language.map(Into::into) };
+                let key = CacheKey::Highlight {
+                    code: code.into(),
+                    language: language.map(Into::into),
+                };
                 (key, CacheValue::Highlight(spans), bytes)
             },
         );
@@ -180,7 +188,10 @@ impl MarkdownCache {
             || {
                 let piece = make(text);
                 let (key, bytes) = match &piece {
-                    Some(piece) => (Rc::clone(&piece.text), size_of::<Piece>() + piece_bytes(&piece.root, text)),
+                    Some(piece) => (
+                        Rc::clone(&piece.text),
+                        size_of::<Piece>() + piece_bytes(&piece.root, text),
+                    ),
                     None => (Rc::from(text), 0),
                 };
                 (CacheKey::Piece(key), CacheValue::Piece(piece), text.len() + bytes)
@@ -309,9 +320,18 @@ mod tests {
         let mut cache = MarkdownCache::new(CACHE_BUDGET);
 
         let original = captures(&mut cache, "fn main() {}", Some("rust"));
-        assert!(Rc::ptr_eq(&original, &captures(&mut cache, "fn main() {}", Some("rust"))));
-        assert!(!Rc::ptr_eq(&original, &captures(&mut cache, "fn other() {}", Some("rust"))));
-        assert!(!Rc::ptr_eq(&original, &captures(&mut cache, "fn main() {}", Some("python"))));
+        assert!(Rc::ptr_eq(
+            &original,
+            &captures(&mut cache, "fn main() {}", Some("rust"))
+        ));
+        assert!(!Rc::ptr_eq(
+            &original,
+            &captures(&mut cache, "fn other() {}", Some("rust"))
+        ));
+        assert!(!Rc::ptr_eq(
+            &original,
+            &captures(&mut cache, "fn main() {}", Some("python"))
+        ));
         assert!(!Rc::ptr_eq(&original, &captures(&mut cache, "fn main() {}", None)));
     }
 
@@ -335,7 +355,10 @@ mod tests {
 
         captures(&mut cache, "x", None);
 
-        assert!(!Shared::ptr_eq(&first, &document(&mut cache, "First")), "the captures took the room");
+        assert!(
+            !Shared::ptr_eq(&first, &document(&mut cache, "First")),
+            "the captures took the room"
+        );
     }
 
     fn piece(cache: &mut MarkdownCache, round: u64, text: &str) -> Rc<Piece> {

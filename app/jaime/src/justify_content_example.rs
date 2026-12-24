@@ -1,10 +1,10 @@
-use aimer::style::{
-    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing,
-    TextAlign, TextStyle, ThemeData,
-};
-use aimer::{AnyWidget, Column, Container, JustifyContent, Row, Widget};
 use aimer::quiver::AimerApp;
+use aimer::style::{
+    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing, TextAlign,
+    TextStyle, ThemeData,
+};
 use aimer::text::Text;
+use aimer::{AnyWidget, Column, Container, JustifyContent, Row, Widget};
 
 use crate::theme;
 

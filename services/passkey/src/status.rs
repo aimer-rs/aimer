@@ -134,7 +134,9 @@ mod tests {
     fn an_unknown_hresult_keeps_its_code() {
         assert_eq!(
             from_hresult(0x8007_0005_u32 as i32),
-            PasskeyError::Backend { code: 0x8007_0005_u32 as i32 }
+            PasskeyError::Backend {
+                code: 0x8007_0005_u32 as i32
+            }
         );
     }
 
@@ -142,8 +144,16 @@ mod tests {
     fn apple_codes_map_to_typed_errors() {
         for (code, message, expected) in [
             (1001, "", PasskeyError::Cancelled),
-            (1004, "Application with identifier X is not associated with domain Y", PasskeyError::NotAssociated),
-            (1004, "missing the com.apple.developer.associated-domains Entitlement", PasskeyError::MissingEntitlement),
+            (
+                1004,
+                "Application with identifier X is not associated with domain Y",
+                PasskeyError::NotAssociated,
+            ),
+            (
+                1004,
+                "missing the com.apple.developer.associated-domains Entitlement",
+                PasskeyError::MissingEntitlement,
+            ),
             // Verbatim from an unsigned binary on macOS.
             (
                 1004,
@@ -156,7 +166,9 @@ mod tests {
             (
                 1010,
                 "",
-                PasskeyError::Unavailable { capability: PasskeyCapability::PlatformAuthenticator },
+                PasskeyError::Unavailable {
+                    capability: PasskeyCapability::PlatformAuthenticator,
+                },
             ),
             (1002, "", PasskeyError::Failed),
             (1003, "", PasskeyError::Failed),
@@ -183,7 +195,9 @@ mod tests {
             ("NoCredentialException", PasskeyError::NoCredential),
             (
                 "NoActivity",
-                PasskeyError::Unavailable { capability: PasskeyCapability::Window },
+                PasskeyError::Unavailable {
+                    capability: PasskeyCapability::Window,
+                },
             ),
             ("Dom.InvalidStateError", PasskeyError::AlreadyRegistered),
             ("Dom.TimeoutError", PasskeyError::TimedOut),
@@ -193,7 +207,9 @@ mod tests {
             ("GetCredentialInterruptedException", PasskeyError::Interrupted),
             (
                 "CreateCredentialNoCreateOptionException",
-                PasskeyError::Unavailable { capability: PasskeyCapability::PlatformAuthenticator },
+                PasskeyError::Unavailable {
+                    capability: PasskeyCapability::PlatformAuthenticator,
+                },
             ),
             ("CreateCredentialUnknownException", PasskeyError::Failed),
             ("Dom.UnknownError", PasskeyError::Failed),

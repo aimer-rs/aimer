@@ -9,13 +9,31 @@ fn timestamps_with_and_without_hours_and_both_separators() {
     assert_eq!(parse_timestamp("00:01.500"), Some(ms(1_500)));
     assert_eq!(parse_timestamp("01:02:03.004"), Some(ms(3_723_004)));
     assert_eq!(parse_timestamp("01:02:03,004"), Some(ms(3_723_004)));
-    assert_eq!(parse_timestamp("10:00:00.1"), Some(ms(36_000_100)), "a short fraction is tenths");
-    assert_eq!(parse_timestamp("100:00:00.000"), Some(ms(360_000_000)), "hours may exceed two digits");
+    assert_eq!(
+        parse_timestamp("10:00:00.1"),
+        Some(ms(36_000_100)),
+        "a short fraction is tenths"
+    );
+    assert_eq!(
+        parse_timestamp("100:00:00.000"),
+        Some(ms(360_000_000)),
+        "hours may exceed two digits"
+    );
 }
 
 #[test]
 fn malformed_timestamps_are_rejected() {
-    for bad in ["", "1.000", "00:60.000", "00:00:61.000", "aa:00.000", "00:01.1234", "00:01.", "0:1:2:3.000", "-1:00.000"] {
+    for bad in [
+        "",
+        "1.000",
+        "00:60.000",
+        "00:00:61.000",
+        "aa:00.000",
+        "00:01.1234",
+        "00:01.",
+        "0:1:2:3.000",
+        "-1:00.000",
+    ] {
         assert_eq!(parse_timestamp(bad), None, "{bad:?}");
     }
 }
@@ -47,7 +65,10 @@ fn an_srt_file_parses_and_drops_its_positioning_tags() {
     .unwrap();
     assert_eq!(
         track.cues(),
-        &[Cue::new(ms(1_000), ms(2_500), "Top line"), Cue::new(ms(3_000), ms(4_000), "Second")]
+        &[
+            Cue::new(ms(1_000), ms(2_500), "Top line"),
+            Cue::new(ms(3_000), ms(4_000), "Second")
+        ]
     );
 }
 
@@ -71,7 +92,10 @@ fn text_that_is_not_captions_is_invalid_but_an_empty_vtt_is_fine() {
 fn entities_decode_and_unknown_ones_stay_as_written() {
     assert_eq!(clean_line("a &lt;b&gt; &amp; c&nbsp;d"), "a <b> & c\u{a0}d");
     assert_eq!(clean_line("Q&A &copy; & alone"), "Q&A &copy; & alone");
-    assert_eq!(clean_line("<c.yellow.bg_blue>styled</c> <00:00:01.000>karaoke"), "styled karaoke");
+    assert_eq!(
+        clean_line("<c.yellow.bg_blue>styled</c> <00:00:01.000>karaoke"),
+        "styled karaoke"
+    );
 }
 
 #[test]
@@ -82,9 +106,17 @@ fn the_text_showing_follows_the_playhead_and_joins_overlapping_cues() {
         Cue::new(ms(10_000), ms(11_000), "later"),
     ]);
     assert_eq!(track.text_at(ms(500)), None);
-    assert_eq!(track.text_at(ms(1_000)).as_deref(), Some("first"), "the start is inclusive");
+    assert_eq!(
+        track.text_at(ms(1_000)).as_deref(),
+        Some("first"),
+        "the start is inclusive"
+    );
     assert_eq!(track.text_at(ms(3_500)).as_deref(), Some("first\nsecond"));
-    assert_eq!(track.text_at(ms(4_000)).as_deref(), Some("second"), "the end is exclusive");
+    assert_eq!(
+        track.text_at(ms(4_000)).as_deref(),
+        Some("second"),
+        "the end is exclusive"
+    );
     assert_eq!(track.text_at(ms(8_000)), None);
     assert_eq!(track.text_at(ms(10_500)).as_deref(), Some("later"));
 }

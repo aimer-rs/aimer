@@ -27,12 +27,7 @@ pub(super) use self::registry::revision;
 
 /// Fenced-code tags that are neither a name nor a file extension of the
 /// syntax they conventionally mean. Compared ASCII case-insensitively.
-const LANGUAGE_ALIASES: &[(&str, &str)] = &[
-    ("jsx", "js"),
-    ("csharp", "cs"),
-    ("golang", "go"),
-    ("shell", "sh"),
-];
+const LANGUAGE_ALIASES: &[(&str, &str)] = &[("jsx", "js"), ("csharp", "cs"), ("golang", "go"), ("shell", "sh")];
 
 /// The syntect backed highlighting backend.
 ///

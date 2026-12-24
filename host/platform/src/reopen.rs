@@ -68,7 +68,10 @@ impl Drop for ReopenSubscription {
 pub fn subscribe(handler: impl Fn(bool) + 'static) -> ReopenSubscription {
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     HANDLERS.with_borrow_mut(|handlers| handlers.push((id, Rc::new(handler))));
-    ReopenSubscription { id, _not_send: PhantomData }
+    ReopenSubscription {
+        id,
+        _not_send: PhantomData,
+    }
 }
 
 /// Hands a reopen request to the event loop, from any thread.
@@ -133,9 +136,8 @@ pub fn install() {
         let class = (*delegate).class() as *const _ as *mut objc::runtime::Class;
         let boolean = BOOL::encode();
         let types = format!("{0}@:@{0}\0", boolean.as_str());
-        let implementation: objc::runtime::Imp = std::mem::transmute(
-            should_handle_reopen as extern "C" fn(&Object, Sel, *mut Object, BOOL) -> BOOL,
-        );
+        let implementation: objc::runtime::Imp =
+            std::mem::transmute(should_handle_reopen as extern "C" fn(&Object, Sel, *mut Object, BOOL) -> BOOL);
         let added = class_addMethod(
             class,
             sel!(applicationShouldHandleReopen:hasVisibleWindows:),

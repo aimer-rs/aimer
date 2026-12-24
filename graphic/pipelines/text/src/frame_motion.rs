@@ -24,7 +24,10 @@ pub(crate) struct FrameMotion {
 
 impl FrameMotion {
     pub(crate) fn new() -> Self {
-        Self { positions: [(0, 0); SAMPLES], requests: None }
+        Self {
+            positions: [(0, 0); SAMPLES],
+            requests: None,
+        }
     }
 
     /// Takes `requests` as the current frame and returns whether they moved since
@@ -36,8 +39,7 @@ impl FrameMotion {
             *position = (request.x.to_bits(), request.y.to_bits());
         }
         let previous = self.requests.replace(requests.len());
-        let moved = previous
-            .is_some_and(|count| count != requests.len() || self.positions != positions);
+        let moved = previous.is_some_and(|count| count != requests.len() || self.positions != positions);
         self.positions = positions;
         moved
     }

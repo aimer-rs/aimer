@@ -246,15 +246,12 @@ impl RunAdvances {
         // Checked here, once per distinct character, rather than in `advance`,
         // where it would cost every character of every run in a debug build.
         debug_assert!(
-            self.shared.is_none_or(|(key, _)| {
-                key == AsciiAdvanceKey::new(font_size, family, weight, style)
-            }),
+            self.shared
+                .is_none_or(|(key, _)| { key == AsciiAdvanceKey::new(font_size, family, weight, style) }),
             "a run's advances are for the style it began with"
         );
         if self.shared.is_some() {
-            if let Some(width) =
-                rasterizer.family_face_advance(codepoint, font_size, family, weight, style)
-            {
+            if let Some(width) = rasterizer.family_face_advance(codepoint, font_size, family, weight, style) {
                 return width;
             }
             // Answered by the fallback chain: this table is no longer one other
@@ -365,7 +362,12 @@ impl GlyphRasterizer {
         } else {
             Some(self.first_face_covering_run(run_weight)?)
         };
-        let key = WideAdvanceKey { style, run_weight, script_face, skips_bundled_cjk: self.run_skips_bundled_cjk() };
+        let key = WideAdvanceKey {
+            style,
+            run_weight,
+            script_face,
+            skips_bundled_cjk: self.run_skips_bundled_cjk(),
+        };
         let table = match self.wide_advances.iter().position(|(known, _)| *known == key) {
             Some(index) => self.wide_advances.remove(index).1,
             None => WideAdvances::new(),
@@ -390,8 +392,11 @@ impl GlyphRasterizer {
     fn first_face_covering_run(&mut self, run_weight: u16) -> Option<FontId> {
         let bundled_is_skipped = self.run_skips_bundled_cjk();
         let mut index = 0;
-        while let Some((id, is_color)) =
-            self.fallbacks.as_ref().and_then(|faces| faces.get(index)).map(|face| (face.id, face.is_color))
+        while let Some((id, is_color)) = self
+            .fallbacks
+            .as_ref()
+            .and_then(|faces| faces.get(index))
+            .map(|face| (face.id, face.is_color))
         {
             index += 1;
             if !is_color
@@ -408,7 +413,9 @@ impl GlyphRasterizer {
     /// Whether every run that agrees on `key` has `codepoint` drawn by `font_id`, the face
     /// this run resolved it to.
     fn answer_is_shared(&mut self, codepoint: char, font_id: FontId, key: &WideAdvanceKey) -> bool {
-        let AsciiAdvanceKey { family, weight, style, .. } = key.style;
+        let AsciiAdvanceKey {
+            family, weight, style, ..
+        } = key.style;
         let family_face = self.family_record(family, weight, style).map(|record| record.id);
         if let Some(own) = family_face
             && self.glyph_index_for_font(own, codepoint).is_some()
@@ -503,10 +510,7 @@ mod tests {
     fn a_run_resolves_each_ascii_character_once() {
         let mut rasterizer = GlyphRasterizer::new();
         let mut run = RunAdvances::new();
-        let distinct = PROSE
-            .chars()
-            .collect::<std::collections::BTreeSet<_>>()
-            .len();
+        let distinct = PROSE.chars().collect::<std::collections::BTreeSet<_>>().len();
         rasterizer.begin_script_run(PROSE, None);
 
         let before = key_lookups();
@@ -524,7 +528,8 @@ mod tests {
         rasterizer.end_script_run();
 
         assert_eq!(
-            lookups, distinct,
+            lookups,
+            distinct,
             "{lookups} glyph lookups for {} characters with {distinct} distinct ones",
             PROSE.chars().count()
         );
@@ -551,13 +556,7 @@ mod tests {
         width
     }
 
-    fn measure(
-        rasterizer: &mut GlyphRasterizer,
-        text: &str,
-        size: f32,
-        weight: FontWeight,
-        style: FontStyle,
-    ) -> f32 {
+    fn measure(rasterizer: &mut GlyphRasterizer, text: &str, size: f32, weight: FontWeight, style: FontStyle) -> f32 {
         rasterizer.measure_text_for_family(text, size, SANS, weight, style, None)
     }
 
@@ -626,16 +625,14 @@ mod tests {
     #[test]
     fn a_registered_font_makes_the_rasterizer_resolve_again() {
         let mut rasterizer = GlyphRasterizer::new();
-        let before_registration =
-            measure(&mut rasterizer, PROSE, 16.0, FontWeight::Normal, FontStyle::Normal);
+        let before_registration = measure(&mut rasterizer, PROSE, 16.0, FontWeight::Normal, FontStyle::Normal);
 
         rasterizer
             .register_font_bytes(super::super::PRIMARY_FONT.to_vec())
             .expect("the bundled primary face is a valid font");
 
         let before = key_lookups();
-        let after_registration =
-            measure(&mut rasterizer, PROSE, 16.0, FontWeight::Normal, FontStyle::Normal);
+        let after_registration = measure(&mut rasterizer, PROSE, 16.0, FontWeight::Normal, FontStyle::Normal);
         assert!(
             key_lookups() > before,
             "a registration changes what faces exist; remembered answers must not survive it"
@@ -658,8 +655,14 @@ mod tests {
         for step in 0..(3 * MAX_REMEMBERED_STYLES) {
             let size = 10.0 + step as f32;
             let measured = measure(&mut rasterizer, PROSE, size, FontWeight::Normal, FontStyle::Normal);
-            let direct =
-                direct_width(&mut rasterizer, PROSE, size, SANS, FontWeight::Normal, FontStyle::Normal);
+            let direct = direct_width(
+                &mut rasterizer,
+                PROSE,
+                size,
+                SANS,
+                FontWeight::Normal,
+                FontStyle::Normal,
+            );
             assert_eq!(measured, direct);
             assert!(rasterizer.ascii_advances.len() <= MAX_REMEMBERED_STYLES);
         }
@@ -676,15 +679,11 @@ mod tests {
         let before = key_lookups();
         let mixed = "abc あ";
         let measured = measure(&mut rasterizer, mixed, 16.0, FontWeight::Bold, FontStyle::Normal);
-        assert!(key_lookups() - before >= 4, "a, b, c and the kana are resolved in the run");
-        let direct = direct_width(
-            &mut rasterizer,
-            mixed,
-            16.0,
-            SANS,
-            FontWeight::Bold,
-            FontStyle::Normal,
+        assert!(
+            key_lookups() - before >= 4,
+            "a, b, c and the kana are resolved in the run"
         );
+        let direct = direct_width(&mut rasterizer, mixed, 16.0, SANS, FontWeight::Bold, FontStyle::Normal);
         assert_eq!(measured, direct);
 
         // Plain text afterwards still gets exactly what it got before.
@@ -711,9 +710,19 @@ mod tests {
         let lookups = key_lookups() - before;
 
         // The first fallback character of a run is what tells which memory it may use.
-        assert!(lookups <= 2, "{lookups} characters of {} were resolved again", reversed.chars().count());
-        let direct =
-            direct_width(&mut rasterizer, &reversed, 16.0, SANS, FontWeight::Normal, FontStyle::Normal);
+        assert!(
+            lookups <= 2,
+            "{lookups} characters of {} were resolved again",
+            reversed.chars().count()
+        );
+        let direct = direct_width(
+            &mut rasterizer,
+            &reversed,
+            16.0,
+            SANS,
+            FontWeight::Normal,
+            FontStyle::Normal,
+        );
         assert_eq!(measured, direct);
     }
 
@@ -724,8 +733,24 @@ mod tests {
 
         // The long one alone fills a script requirement, so what follows it is not part of it.
         const PIECES: [&str; 18] = [
-            "一二三四五六七八九十人大", "们说", "峠働", "骨吗",
-            "你好", "吗这顶", "时時", "直骨角", "漢字", "あの", "カナ", "한국어", "abc 12", "é ü ñ", "Привет", "，。「」", "😀⏺", "ไทย",
+            "一二三四五六七八九十人大",
+            "们说",
+            "峠働",
+            "骨吗",
+            "你好",
+            "吗这顶",
+            "时時",
+            "直骨角",
+            "漢字",
+            "あの",
+            "カナ",
+            "한국어",
+            "abc 12",
+            "é ü ñ",
+            "Привет",
+            "，。「」",
+            "😀⏺",
+            "ไทย",
         ];
         let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
         let mut next = |bound: usize| {
@@ -770,7 +795,12 @@ mod tests {
                 [FontStyle::Normal, FontStyle::Italic][pick(2)],
             );
             let size = [14.0, 17.5][pick(2)];
-            let language = [None, Some(TextLanguage::Chinese), Some(TextLanguage::Japanese), Some(TextLanguage::Korean)][next(4)];
+            let language = [
+                None,
+                Some(TextLanguage::Chinese),
+                Some(TextLanguage::Japanese),
+                Some(TextLanguage::Korean),
+            ][next(4)];
 
             remembering.begin_script_run(&text, language);
             let mut run = RunAdvances::begin(&mut remembering, size, family, weight, style);
@@ -788,7 +818,8 @@ mod tests {
             remembering.end_script_run();
 
             plain.begin_script_run(&text, language);
-            let context = format!("seed {seed} step {step}: {text:?} {family:?} {size} {weight:?} {style:?} {language:?}");
+            let context =
+                format!("seed {seed} step {step}: {text:?} {family:?} {size} {weight:?} {style:?} {language:?}");
             let mut direct = Vec::new();
             for (c, glyph) in text.chars().zip(glyphs) {
                 direct.push(plain.advance_width_for_family(c, size, family, weight, style));

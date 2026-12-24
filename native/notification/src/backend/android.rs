@@ -41,10 +41,7 @@ use jni::{jni_sig, jni_str};
 
 use super::Backend;
 use crate::scheduler::Scheduler;
-use crate::{
-    Notification, NotificationError, NotificationHandler, NotificationId, Permission,
-    PermissionCallback,
-};
+use crate::{Notification, NotificationError, NotificationHandler, NotificationId, Permission, PermissionCallback};
 
 /// First release with notification channels.
 const CHANNEL_API: i32 = 26;
@@ -136,7 +133,11 @@ fn needs_runtime_permission(sdk_int: i32) -> bool {
 /// "never asked" from "refused", so anything not granted is
 /// [`Permission::Denied`].
 fn resolve_permission(runtime_granted: bool, enabled: bool) -> Permission {
-    if runtime_granted && enabled { Permission::Granted } else { Permission::Denied }
+    if runtime_granted && enabled {
+        Permission::Granted
+    } else {
+        Permission::Denied
+    }
 }
 
 /// The application's `Activity`, as a JNI global reference, or null before the
@@ -176,9 +177,7 @@ struct Android {
 /// A Java exception left pending by a failed call would poison every later JNI
 /// call on the thread, so it is printed (to logcat) and cleared before the error
 /// returns.
-fn with_env<T>(
-    call: impl FnOnce(&mut jni::Env) -> Result<T, jni::errors::Error>,
-) -> Result<T, Failure> {
+fn with_env<T>(call: impl FnOnce(&mut jni::Env) -> Result<T, jni::errors::Error>) -> Result<T, Failure> {
     let context = ndk_context::android_context();
     let vm_ptr = context.vm() as *mut jni::sys::JavaVM;
     if vm_ptr.is_null() {
@@ -223,11 +222,7 @@ impl Android {
             return Err(jni::errors::Error::NullPtr("notification service"));
         }
         let sdk_int = env
-            .get_static_field(
-                jni_str!("android/os/Build$VERSION"),
-                jni_str!("SDK_INT"),
-                jni_sig!("I"),
-            )?
+            .get_static_field(jni_str!("android/os/Build$VERSION"), jni_str!("SDK_INT"), jni_sig!("I"))?
             .i()?;
         let android = Self {
             context: env.new_global_ref(&context)?,
@@ -362,18 +357,13 @@ impl Android {
         if info.is_null() {
             return Ok(FALLBACK_ICON);
         }
-        let icon = env
-            .get_field(&info, jni_str!("icon"), jni_sig!("I"))?
-            .i()?;
+        let icon = env.get_field(&info, jni_str!("icon"), jni_sig!("I"))?.i()?;
         Ok(if icon == 0 { FALLBACK_ICON } else { icon })
     }
 
     /// A `PendingIntent` that opens the launcher activity of this package, or
     /// `None` when the package has none.
-    fn launch_intent<'local>(
-        &self,
-        env: &mut jni::Env<'local>,
-    ) -> Result<Option<JObject<'local>>, jni::errors::Error> {
+    fn launch_intent<'local>(&self, env: &mut jni::Env<'local>) -> Result<Option<JObject<'local>>, jni::errors::Error> {
         let package_manager = env
             .call_method(
                 &self.context,
@@ -430,13 +420,8 @@ impl Android {
     /// Reads the current state without prompting.
     fn read_permission(&self, env: &mut jni::Env) -> Result<Permission, jni::errors::Error> {
         let enabled = if self.sdk_int >= ARE_ENABLED_API {
-            env.call_method(
-                &self.manager,
-                jni_str!("areNotificationsEnabled"),
-                jni_sig!("()Z"),
-                &[],
-            )?
-            .z()?
+            env.call_method(&self.manager, jni_str!("areNotificationsEnabled"), jni_sig!("()Z"), &[])?
+                .z()?
         } else {
             true
         };
@@ -495,14 +480,12 @@ impl Backend for AndroidBackend {
             self.scheduler.schedule(notification.clone(), delay);
             return Ok(());
         }
-        with_env(|env| self.android.post(env, notification))
-            .map_err(|failure| platform("Notification post", &failure))
+        with_env(|env| self.android.post(env, notification)).map_err(|failure| platform("Notification post", &failure))
     }
 
     fn close(&self, id: NotificationId) -> Result<(), NotificationError> {
         self.scheduler.cancel(id);
-        with_env(|env| self.android.cancel(env, id))
-            .map_err(|failure| platform("NotificationManager.cancel", &failure))
+        with_env(|env| self.android.cancel(env, id)).map_err(|failure| platform("NotificationManager.cancel", &failure))
     }
 
     fn permission(&self, done: PermissionCallback) {
@@ -517,9 +500,7 @@ impl Backend for AndroidBackend {
     /// the user has responded: it carries the old state. Read the real answer
     /// with [`Backend::permission`] afterwards.
     fn request_permission(&self, done: PermissionCallback) {
-        if needs_runtime_permission(self.android.sdk_int)
-            && self.current_permission() != Permission::Granted
-        {
+        if needs_runtime_permission(self.android.sdk_int) && self.current_permission() != Permission::Granted {
             match with_env(|env| self.android.prompt(env)) {
                 Ok(true) => {}
                 Ok(false) => eprintln!(
@@ -554,9 +535,7 @@ impl AndroidBackend {
 ///
 /// Click and action events are never sent to `_handler`; see the module docs.
 pub(super) fn create(_handler: NotificationHandler) -> Result<Box<dyn Backend>, NotificationError> {
-    let android = Arc::new(
-        with_env(Android::connect).map_err(|failure| platform("NotificationManager", &failure))?,
-    );
+    let android = Arc::new(with_env(Android::connect).map_err(|failure| platform("NotificationManager", &failure))?);
     let fire = Arc::clone(&android);
     let scheduler = Scheduler::new(move |notification| {
         if let Err(failure) = with_env(|env| fire.post(env, &notification)) {

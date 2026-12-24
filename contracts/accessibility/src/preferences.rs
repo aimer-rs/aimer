@@ -80,11 +80,7 @@ impl AccessibilityPreferences {
 
     /// Applies the reduced-motion policy to a duration.
     pub const fn motion_duration(self, normal: Duration) -> Duration {
-        if self.reduced_motion {
-            Duration::ZERO
-        } else {
-            normal
-        }
+        if self.reduced_motion { Duration::ZERO } else { normal }
     }
 }
 

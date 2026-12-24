@@ -22,12 +22,9 @@ const SPIRV_MAGIC: u32 = 0x0723_0203;
 /// Returns the parser's, validator's or writer's message.
 pub fn compile_wgsl_to_spirv(source: &str) -> Result<Vec<u8>, String> {
     let module = naga::front::wgsl::parse_str(source).map_err(|error| error.to_string())?;
-    let info = naga::valid::Validator::new(
-        naga::valid::ValidationFlags::all(),
-        naga::valid::Capabilities::all(),
-    )
-    .validate(&module)
-    .map_err(|error| error.to_string())?;
+    let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+        .validate(&module)
+        .map_err(|error| error.to_string())?;
     // ADJUST_COORDINATE_SPACE flips Y so WGSL's clip space matches Vulkan's.
     let options = naga::back::spv::Options {
         flags: naga::back::spv::WriterFlags::ADJUST_COORDINATE_SPACE
@@ -35,8 +32,7 @@ pub fn compile_wgsl_to_spirv(source: &str) -> Result<Vec<u8>, String> {
             | naga::back::spv::WriterFlags::CLAMP_FRAG_DEPTH,
         ..Default::default()
     };
-    let words = naga::back::spv::write_vec(&module, &info, &options, None)
-        .map_err(|error| error.to_string())?;
+    let words = naga::back::spv::write_vec(&module, &info, &options, None).map_err(|error| error.to_string())?;
     let mut bytes = Vec::with_capacity(words.len() * 4);
     for word in words {
         bytes.extend_from_slice(&word.to_le_bytes());
@@ -65,8 +61,7 @@ pub(crate) fn resolve_spirv<'a>(source: &'a [u8], label: &str) -> Result<Cow<'a,
         }
         return Ok(Cow::Borrowed(source));
     }
-    let text = std::str::from_utf8(source)
-        .map_err(|_| format!("{label} has an invalid SPIR-V magic number"))?;
+    let text = std::str::from_utf8(source).map_err(|_| format!("{label} has an invalid SPIR-V magic number"))?;
     compile_wgsl_to_spirv(text)
         .map(Cow::Owned)
         .map_err(|error| format!("{label} is not SPIR-V and did not compile as WGSL: {error}"))
@@ -102,10 +97,8 @@ mod tests {
 
     #[test]
     fn a_shader_that_fails_validation_is_rejected() {
-        let error = compile_wgsl_to_spirv(
-            "@fragment fn fs_main() -> @location(0) vec4<f32> { return 1.0; }",
-        )
-        .unwrap_err();
+        let error =
+            compile_wgsl_to_spirv("@fragment fn fs_main() -> @location(0) vec4<f32> { return 1.0; }").unwrap_err();
         assert!(!error.is_empty());
     }
 

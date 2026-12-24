@@ -35,7 +35,9 @@ fn quantize(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut number = String::new();
     let flush = |number: &mut String, out: &mut String| {
-        if number.contains('.') && let Ok(value) = number.parse::<f64>() {
+        if number.contains('.')
+            && let Ok(value) = number.parse::<f64>()
+        {
             out.push_str(&format!("{value:.0}"));
         } else {
             out.push_str(number);
@@ -55,7 +57,10 @@ fn quantize(text: &str) -> String {
 }
 
 fn plan<W: Widget + 'static>(app: &aimer::quiver::HeadlessAimerApp<W>) -> Vec<String> {
-    app.render_plan().iter().map(|line| quantize(line)).collect()
+    app.render_plan()
+        .iter()
+        .map(|line| quantize(line))
+        .collect()
 }
 
 fn move_cursor<W: Widget + 'static>(app: &mut aimer::quiver::HeadlessAimerApp<W>, x: f64, y: f64) {
@@ -88,7 +93,12 @@ fn resize<W: Widget + 'static>(app: &mut aimer::quiver::HeadlessAimerApp<W>, hei
 
 /// One pass over every reachable page: its label, what it drew at each step of
 /// the script, and whether it was still asking for frames when it was read.
-fn run(skip: bool) -> (Vec<(&'static str, Frames, bool)>, aimer_widget::CleanSkipStats) {
+fn run(
+    skip: bool,
+) -> (
+    Vec<(&'static str, Frames, bool)>,
+    aimer_widget::CleanSkipStats,
+) {
     let (pages, stats, _) = run_with(skip, false);
     (pages, stats)
 }
@@ -116,9 +126,13 @@ fn run_with(
         },
     );
     app.pump_frames(8);
-    labels.capture.set(true);
+    labels
+        .capture
+        .set(true);
     app.render_frame();
-    labels.capture.set(false);
+    labels
+        .capture
+        .set(false);
     let sidebar: Vec<(String, f32, f32)> = labels
         .found
         .borrow()
@@ -129,7 +143,10 @@ fn run_with(
 
     let mut pages = Vec::new();
     for example in EXAMPLES {
-        let Some((_, x, y)) = sidebar.iter().find(|(text, _, _)| text == example.label()) else {
+        let Some((_, x, y)) = sidebar
+            .iter()
+            .find(|(text, _, _)| text == example.label())
+        else {
             continue;
         };
         click_at(&mut app, *x, *y, 1.0);
@@ -166,11 +183,19 @@ fn run_with(
 
 /// The first step whose frame differs, and the first line of it that does.
 fn first_difference(a: &Frames, b: &Frames) -> Option<String> {
-    for (step, (x, y)) in a.iter().zip(b).enumerate() {
+    for (step, (x, y)) in a
+        .iter()
+        .zip(b)
+        .enumerate()
+    {
         if x == y {
             continue;
         }
-        let line = x.iter().zip(y).position(|(p, q)| p != q).unwrap_or(x.len().min(y.len()));
+        let line = x
+            .iter()
+            .zip(y)
+            .position(|(p, q)| p != q)
+            .unwrap_or(x.len().min(y.len()));
         return Some(format!(
             "step {step}: {} lines against {}; first difference at line {line}:\n    without: {:?}\n    with:    {:?}",
             x.len(),
@@ -197,8 +222,10 @@ fn clean_skip_pages_draw_the_same_frames_with_the_skip() {
     let mut held = 0;
     let mut unstable = Vec::new();
     let mut differing = Vec::new();
-    for (((label, a, a_animating), (_, b, b_animating)), (_, c, c_animating)) in
-        baseline.iter().zip(&again).zip(&skipping)
+    for (((label, a, a_animating), (_, b, b_animating)), (_, c, c_animating)) in baseline
+        .iter()
+        .zip(&again)
+        .zip(&skipping)
     {
         if *a_animating || *b_animating || *c_animating || a != b {
             unstable.push(*label);
@@ -216,9 +243,18 @@ fn clean_skip_pages_draw_the_same_frames_with_the_skip() {
     );
     println!("with the skip: {stats:?}");
 
-    assert!(held * 2 >= baseline.len(), "most pages were too unstable to compare");
-    assert!(differing.is_empty(), "frames differ with the skip: {differing:#?}");
-    assert!(stats.skips > 0, "the skip never applied, so the comparison proves nothing");
+    assert!(
+        held * 2 >= baseline.len(),
+        "most pages were too unstable to compare"
+    );
+    assert!(
+        differing.is_empty(),
+        "frames differ with the skip: {differing:#?}"
+    );
+    assert!(
+        stats.skips > 0,
+        "the skip never applied, so the comparison proves nothing"
+    );
 }
 
 /// Verify mode over every page, animating ones included: each subtree the skip
@@ -229,12 +265,23 @@ fn clean_skip_pages_draw_the_same_frames_with_the_skip() {
 #[ignore = "slow whole-app check: one pass over every showcase page in verify mode"]
 fn clean_skip_pages_lose_nothing_when_verified() {
     let (pages, stats, violations) = run_with(true, true);
-    assert!(pages.len() > 20, "too few pages were reachable: {}", pages.len());
+    assert!(
+        pages.len() > 20,
+        "too few pages were reachable: {}",
+        pages.len()
+    );
 
     let mut by_element = std::collections::BTreeMap::<String, usize>::new();
     for violation in &violations {
-        let name = violation.detail.split(' ').next().unwrap_or("?").to_owned();
-        *by_element.entry(name).or_default() += 1;
+        let name = violation
+            .detail
+            .split(' ')
+            .next()
+            .unwrap_or("?")
+            .to_owned();
+        *by_element
+            .entry(name)
+            .or_default() += 1;
     }
     println!(
         "pages {}: verified {} subtrees, {} violations {by_element:?}",
@@ -242,9 +289,18 @@ fn clean_skip_pages_lose_nothing_when_verified() {
         stats.verified,
         violations.len()
     );
-    for violation in violations.iter().take(15) {
+    for violation in violations
+        .iter()
+        .take(15)
+    {
         println!("  {}", violation.detail);
     }
-    assert!(stats.verified > 0, "nothing was verified, so the run proves nothing");
-    assert!(violations.is_empty(), "walks changed what a skip would have left alone: {violations:#?}");
+    assert!(
+        stats.verified > 0,
+        "nothing was verified, so the run proves nothing"
+    );
+    assert!(
+        violations.is_empty(),
+        "walks changed what a skip would have left alone: {violations:#?}"
+    );
 }

@@ -24,8 +24,7 @@ impl Widget for SkeletonRow {
             let bar = Color::Rgb(255, 146, 110).with_alpha(0.12 + 0.18 * value);
             aimer_container::Container::new()
                 .padding(aimer_style::LayoutSpacing::vertical(12))
-                .child(
-                    Row::new().children(vec![
+                .child(Row::new().children(vec![
                         SizedBox::new().width(4).boxed(),
                         aimer_container::Container::new()
                             .width(Dimension::Px(110.0))
@@ -37,8 +36,7 @@ impl Widget for SkeletonRow {
                             )
                             .child(aimer_container::ZeroSizedBox)
                             .boxed(),
-                    ]),
-                )
+                    ]))
         })
         .to_element(ctx)
     }
@@ -60,10 +58,7 @@ impl Widget for Screen {
                     .child(|_snapshot| {
                         aimer_collapsible::CollapsibleList::new()
                             .animation_millis(120)
-                            .header(
-                                aimer_collapsible::ListHeader::new()
-                                    .child(aimer_text::Text::new("Categories")),
-                            )
+                            .header(aimer_collapsible::ListHeader::new().child(aimer_text::Text::new("Categories")))
                             .body(
                                 aimer_collapsible::ListBody::new().child(
                                     Column::new()
@@ -81,11 +76,7 @@ impl Widget for Screen {
 
 /// The distinct translucent fills the render tree holds for the pulsing bars.
 fn bar_fills<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<String> {
-    fn walk<W: Widget + 'static>(
-        app: &HeadlessAimerApp<W>,
-        element: &dyn Element,
-        out: &mut Vec<String>,
-    ) {
+    fn walk<W: Widget + 'static>(app: &HeadlessAimerApp<W>, element: &dyn Element, out: &mut Vec<String>) {
         if let Some(node) = app.app.render_node_for_element(element.id())
             && let Ok(snapshot) = app.app.render_tree().draw_list_snapshot(node)
         {
@@ -101,11 +92,7 @@ fn bar_fills<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<String> {
         element.visit_children(&mut |child| walk(app, child, out));
     }
     let mut out = Vec::new();
-    walk(
-        app,
-        app.app.widget_root.as_ref().unwrap().as_ref(),
-        &mut out,
-    );
+    walk(app, app.app.widget_root.as_ref().unwrap().as_ref(), &mut out);
     out
 }
 
@@ -121,9 +108,7 @@ impl Widget for LoneRow {
 
 #[test]
 fn a_placeholder_nested_below_its_builder_keeps_pulsing() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = AimerApp::start_headless_with(
         LoneRow,
         HeadlessOptions {
@@ -147,9 +132,7 @@ fn a_placeholder_nested_below_its_builder_keeps_pulsing() {
 
 #[test]
 fn placeholders_keep_pulsing_with_no_input() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = AimerApp::start_headless_with(
         Screen,
         HeadlessOptions {

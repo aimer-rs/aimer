@@ -51,8 +51,7 @@ impl RawPanViewport {
     /// Tells the controller what the layout of this frame says, in logical pixels.
     fn record(&self, ctx: &BuildContext, size: ResolvedSize) {
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.controller
-            .set_viewport((x, y), (size.width, size.height));
+        self.controller.set_viewport((x, y), (size.width, size.height));
     }
 }
 

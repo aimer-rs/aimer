@@ -236,8 +236,14 @@ fn the_ramp_runs_where_the_request_is_drawn() {
     let ramp = ramp_from_resolved(&resolved([30.0, 50.0, 200.0, 20.0], 1.0)).unwrap();
     assert_eq!(ramp.line, [30.0, 50.0, 230.0, 50.0]);
     assert_eq!(ramp.rect, [30.0, 50.0, 200.0, 20.0]);
-    assert!((ramp.alpha_at(100.0, 60.0) - 1.0).abs() < 1e-3, "opaque before the fade");
-    assert!((ramp.alpha_at(204.0, 60.0) - 0.5).abs() < 0.01, "halfway through the fade");
+    assert!(
+        (ramp.alpha_at(100.0, 60.0) - 1.0).abs() < 1e-3,
+        "opaque before the fade"
+    );
+    assert!(
+        (ramp.alpha_at(204.0, 60.0) - 0.5).abs() < 0.01,
+        "halfway through the fade"
+    );
     assert_eq!(ramp.alpha_at(20.0, 60.0), 0.0, "nothing outside the box");
 }
 

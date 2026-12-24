@@ -32,12 +32,7 @@ fn ready_rgba(rgba: &RgbaPixels) -> LoadResult {
 /// Starts loading `source` for the entry `key`. Returns the result at once
 /// when there is nothing to wait for, else posts it when it is done.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn start(
-    key: SlotKey,
-    source: &ImageSource,
-    target: Target,
-    ctx: &BuildContext,
-) -> Option<LoadResult> {
+pub(crate) fn start(key: SlotKey, source: &ImageSource, target: Target, ctx: &BuildContext) -> Option<LoadResult> {
     use aimer_venus::Venus;
 
     if let SourceKind::Rgba(rgba) = source.kind() {
@@ -67,9 +62,8 @@ pub(crate) fn load_blocking(source: &ImageSource, target: Target, limit: u32) ->
 
     match source.kind() {
         SourceKind::File(path) => {
-            let bytes = std::fs::read(path).map_err(|error| {
-                Arc::<str>::from(format!("Failed to read {}: {error}", path.display()))
-            })?;
+            let bytes = std::fs::read(path)
+                .map_err(|error| Arc::<str>::from(format!("Failed to read {}: {error}", path.display())))?;
             decode(&bytes, None, target, limit)
         }
         SourceKind::Asset(key) => {
@@ -128,21 +122,14 @@ fn download(url: &str, headers: &[(Box<str>, Box<str>)]) -> Result<(Vec<u8>, boo
         .read_to_end(&mut bytes)
         .map_err(|error| Arc::<str>::from(format!("Failed to download {url}: {error}")))?;
     if bytes.len() as u64 > MAX_DOWNLOAD_BYTES {
-        return Err(Arc::from(format!(
-            "{url} is larger than {MAX_DOWNLOAD_BYTES} bytes"
-        )));
+        return Err(Arc::from(format!("{url} is larger than {MAX_DOWNLOAD_BYTES} bytes")));
     }
     Ok((bytes, storable))
 }
 
 /// Starts loading `source` for the entry `key` in the browser.
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn start(
-    key: SlotKey,
-    source: &ImageSource,
-    target: Target,
-    ctx: &BuildContext,
-) -> Option<LoadResult> {
+pub(crate) fn start(key: SlotKey, source: &ImageSource, target: Target, ctx: &BuildContext) -> Option<LoadResult> {
     if let SourceKind::Rgba(rgba) = source.kind() {
         return Some(ready_rgba(rgba));
     }
@@ -165,8 +152,7 @@ mod web {
 
     use crate::cache::LoadResult;
     use crate::decode::{
-        BROWSER_MAX_DIMENSION, Decoded, animation_bytes, image_mime_type, resource_from_rgba,
-        upload_size,
+        BROWSER_MAX_DIMENSION, Decoded, animation_bytes, image_mime_type, resource_from_rgba, upload_size,
     };
     use crate::source::{ImageSource, SourceKind, Target};
 
@@ -193,8 +179,7 @@ mod web {
         let promise = if headers.is_empty() {
             window.fetch_with_str(url)
         } else {
-            let js_headers =
-                web_sys::Headers::new().map_err(|error| js_error("Headers", error))?;
+            let js_headers = web_sys::Headers::new().map_err(|error| js_error("Headers", error))?;
             for (name, value) in headers {
                 js_headers
                     .append(name, value)
@@ -245,8 +230,7 @@ mod web {
         .dyn_into()
         .map_err(|error| js_error("Image bitmap cast failed", error))?;
         let (width, height) = (bitmap.width(), bitmap.height());
-        let (upload_width, upload_height) =
-            upload_size(width, height, target, BROWSER_MAX_DIMENSION);
+        let (upload_width, upload_height) = upload_size(width, height, target, BROWSER_MAX_DIMENSION);
 
         let bitmap = if (upload_width, upload_height) == (width, height) {
             bitmap
@@ -257,9 +241,7 @@ mod web {
             options.set_resize_quality(web_sys::ResizeQuality::High);
             let resized: web_sys::ImageBitmap = wasm_bindgen_futures::JsFuture::from(
                 window
-                    .create_image_bitmap_with_image_bitmap_and_image_bitmap_options(
-                        &bitmap, &options,
-                    )
+                    .create_image_bitmap_with_image_bitmap_and_image_bitmap_options(&bitmap, &options)
                     .map_err(|error| js_error("Image bitmap resize failed", error))?,
             )
             .await
@@ -347,20 +329,10 @@ mod tests {
         let path = dir.join("photo.png");
         std::fs::write(&path, png(400, 200)).expect("the file is written");
 
-        let decoded = load_blocking(
-            &ImageSource::file(&path),
-            Target {
-                width: 48,
-                height: 48,
-            },
-            u32::MAX,
-        )
-        .expect("the file decodes");
+        let decoded = load_blocking(&ImageSource::file(&path), Target { width: 48, height: 48 }, u32::MAX)
+            .expect("the file decodes");
         // Covering 48x48 needs a 96x48 image.
-        assert_eq!(
-            (decoded.resource.width(), decoded.resource.height()),
-            (96, 48)
-        );
+        assert_eq!((decoded.resource.width(), decoded.resource.height()), (96, 48));
         assert_eq!(decoded.resource.intrinsic_width(), 400);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -378,11 +350,7 @@ mod tests {
 
     #[test]
     fn undecodable_memory_fails() {
-        let result = load_blocking(
-            &ImageSource::memory(vec![1_u8, 2, 3]),
-            Target::UNBOUNDED,
-            u32::MAX,
-        );
+        let result = load_blocking(&ImageSource::memory(vec![1_u8, 2, 3]), Target::UNBOUNDED, u32::MAX);
         assert!(result.is_err());
     }
 
@@ -400,12 +368,8 @@ mod tests {
                 .expect("a frame encodes");
         }
         let shared: Arc<[u8]> = Arc::from(bytes);
-        let decoded = load_blocking(
-            &ImageSource::memory(shared.clone()),
-            Target::UNBOUNDED,
-            u32::MAX,
-        )
-        .expect("the GIF decodes");
+        let decoded =
+            load_blocking(&ImageSource::memory(shared.clone()), Target::UNBOUNDED, u32::MAX).expect("the GIF decodes");
         assert!(Arc::ptr_eq(
             decoded.animation.as_ref().expect("a GIF is playable"),
             &shared
@@ -415,8 +379,7 @@ mod tests {
     #[test]
     fn network_requests_forward_their_headers() {
         let (url, server) = serve_once(png(1, 1), "");
-        let (bytes, storable) =
-            download(&url, &[("X-Aimer-Test".into(), "venus".into())]).expect("the download works");
+        let (bytes, storable) = download(&url, &[("X-Aimer-Test".into(), "venus".into())]).expect("the download works");
         let request = server.join().expect("the server ends");
         assert_eq!(bytes, png(1, 1));
         assert!(storable);

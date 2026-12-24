@@ -13,24 +13,23 @@ use crate::bundled_assets_example::bundled_assets_example;
 use crate::clip_shape_example::clip_shape_example;
 use crate::collapsible_list_example::collapsible_list_example;
 use crate::color_melt_example::color_melt_example;
-use crate::sdf_morph_example::sdf_morph_example;
 use crate::color_sync::ColorSync;
 use crate::container_transform_example::container_transform_example;
+use crate::cursors_example::CursorsExample;
 use crate::custom_animated_theme::custom_animated_theme_example;
 use crate::custom_font::custom_font_example;
 use crate::custom_paint_example::custom_paint_example;
 use crate::custom_shape_example::custom_shape_example;
 use crate::custom_text_field_caret_example::CustomTextFieldCaretExample;
+use crate::daemon_example::DaemonExample;
 use crate::data_view_example::data_view_example;
 use crate::dnd_completion_example::dnd_completion_example;
 use crate::drag_and_drop::DragBoard;
 use crate::feedback_example::feedback_example;
 use crate::file_drop_zone::FileDropShowcase;
 use crate::file_picker_example::file_picker_example;
-use crate::opened_files_example::opened_files_example;
 use crate::fire_button_example::fire_button_example;
 use crate::floating::FloatingShowcase;
-use crate::cursors_example::CursorsExample;
 use crate::focus_node_example::FocusNodeExample;
 use crate::foreground_decoration_example::foreground_decoration_example;
 use crate::form_example::form_example;
@@ -40,8 +39,10 @@ use crate::gradient_example::gradient_example;
 use crate::http_request_button::http_request_button_example;
 use crate::i18n_example::i18n_example;
 use crate::justify_content_example::justify_content_example;
+use crate::keyboard_avoiding_example::KeyboardAvoidingExample;
 use crate::light_edge_example::light_edge_example;
 use crate::liquid_tab_bar_example::liquid_tab_bar_example;
+use crate::live_activity_timer_example::LiveActivityTimerExample;
 use crate::loading_animation::loading_animation_example;
 use crate::lottie_example::lottie_example;
 use crate::lucide_icons_example::lucide_icons_example;
@@ -52,6 +53,8 @@ use crate::morph_transition_example::morph_transition_example;
 use crate::multi_decoration_box_example::multi_decoration_box_example;
 use crate::navigation_example::navigation_example;
 use crate::navigation_transitions_example::navigation_transitions_example;
+use crate::notification_example::NotificationExample;
+use crate::opened_files_example::opened_files_example;
 use crate::overflow_behavior_example::overflow_behavior_example;
 use crate::panic_recovery::panic_recovery_example;
 use crate::passkey_example::passkey_example;
@@ -60,38 +63,35 @@ use crate::range_controls_example::RangeControlsExample;
 use crate::resizable_example::ResizableShowcase;
 use crate::routing::state_router_widget;
 use crate::routing_context_example::routing_context_example;
+use crate::sdf_morph_example::sdf_morph_example;
 use crate::selectable_text::selectable_text_example;
 use crate::selection_controls_example::selection_controls_example;
 use crate::shortcuts_example::ShortcutsExample;
 use crate::stack_positioned_example::stack_positioned_example;
 use crate::stateful::CounterWidget;
-use crate::sticky_box_example::sticky_box_example;
-use crate::live_activity_timer_example::LiveActivityTimerExample;
-use crate::notification_example::NotificationExample;
-use crate::tray_example::TrayExample;
-use crate::daemon_example::DaemonExample;
 use crate::stateful_2::MyList;
+use crate::sticky_box_example::sticky_box_example;
 use crate::storage_example::storage_example;
 use crate::style_tokens_example::style_tokens_example;
 use crate::svg_example::svg_example as svg_completion_example;
 use crate::svg_test::svg_example;
 use crate::system_theme::SystemThemeExample;
 use crate::test_animation::TestFadingAnimation;
-use crate::keyboard_avoiding_example::KeyboardAvoidingExample;
 use crate::text_area_example::TextAreaExample;
 use crate::text_field_example::TextFieldExample;
 use crate::text_properties_example::text_properties_example;
 use crate::theme;
+use crate::tray_example::TrayExample;
 use crate::tween_keyframe_example::tween_keyframe_example;
 use crate::video_example::video_example;
 use crate::window_example::WindowShowcase;
 use aimer::image::Image;
-use aimer::quiver::{WindowBackdrop, WindowMaterial};
-use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::macros::{Router, StatefulWidget, StatelessWidget};
+use aimer::quiver::{WindowBackdrop, WindowMaterial};
 use aimer::router::{Navigator, NavigatorController, Router, SlideTransition};
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 pub(crate) const SIDEBAR_WIDTH: f32 = 292.0;
@@ -109,7 +109,9 @@ const SIDEBAR_TINT: f32 = 0.66;
 /// blur, or the plain surface where the window has no blur.
 fn sidebar_color(app_theme: &ThemeData) -> Color {
     if NATIVE_BACKDROP {
-        app_theme.surface_color.with_alpha(SIDEBAR_TINT)
+        app_theme
+            .surface_color
+            .with_alpha(SIDEBAR_TINT)
     } else {
         app_theme.surface_color
     }
@@ -215,7 +217,11 @@ impl ExampleShowcaseState {
 
 impl State<ExampleShowcase> for ExampleShowcaseState {
     fn create(widget: ExampleShowcase) -> Self {
-        ExampleShowcaseState::with_selected(widget.selected.unwrap_or(EXAMPLES[0]))
+        ExampleShowcaseState::with_selected(
+            widget
+                .selected
+                .unwrap_or(EXAMPLES[0]),
+        )
     }
 
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
@@ -430,13 +436,14 @@ impl StatelessWidget for BackBar {
 }
 
 fn sidebar(app_theme: ThemeData, width: Dimension) -> AnyWidget {
-    
-    let compact = BuildContext::current().get().select_window_metrics(|window| {
-        window
-            .logical_size()
-            .width
-            < COMPACT_WIDTH
-    });
+    let compact = BuildContext::current()
+        .get()
+        .select_window_metrics(|window| {
+            window
+                .logical_size()
+                .width
+                < COMPACT_WIDTH
+        });
     Container::new()
         .width(width)
         .height(Dimension::Percent(100.0))
@@ -730,7 +737,9 @@ fn build_example(example: ExampleId, app_theme: ThemeData) -> AnyWidget {
         ExampleId::TextArea => TextAreaExample::new().boxed(),
         // This demo pins its composer instead of scrolling it, so it is the one page that
         // makes room for the keyboard rather than letting it float.
-        ExampleId::KeyboardAvoiding => KeyboardAvoiding::new().child(KeyboardAvoidingExample::new()).boxed(),
+        ExampleId::KeyboardAvoiding => KeyboardAvoiding::new()
+            .child(KeyboardAvoidingExample::new())
+            .boxed(),
         ExampleId::TextField => TextFieldExample::new().boxed(),
         ExampleId::CustomTextFieldCaret => CustomTextFieldCaretExample::new().boxed(),
         ExampleId::AnimatedTextField => AnimatedTextFieldExample::new().boxed(),

@@ -76,11 +76,7 @@ impl Clone for Handlers {
 }
 
 /// Writes one flag and requests a rebuild only if it changed.
-fn update_flags<S: Controlled>(
-    flags: &Cell<Flags>,
-    updater: StateUpdater<S>,
-    change: impl FnOnce(&mut Flags),
-) {
+fn update_flags<S: Controlled>(flags: &Cell<Flags>, updater: StateUpdater<S>, change: impl FnOnce(&mut Flags)) {
     let before = flags.get();
     let mut after = before;
     change(&mut after);
@@ -196,9 +192,7 @@ impl Handlers {
                                 .on_tap(move || tap())
                                 .on_gesture(move |event: GestureEvent| match event {
                                     GestureEvent::TapDown { .. } => press(true),
-                                    GestureEvent::TapUp { .. } | GestureEvent::TapCancel => {
-                                        press(false)
-                                    }
+                                    GestureEvent::TapUp { .. } | GestureEvent::TapCancel => press(false),
                                     _ => {}
                                 })
                                 .child(child),

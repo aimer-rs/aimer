@@ -66,11 +66,8 @@ impl Topology {
             return;
         }
         self.roots.clear();
-        self.roots.extend(
-            tree.roots
-                .iter()
-                .filter_map(|root| tree.indices.get(root).copied()),
-        );
+        self.roots
+            .extend(tree.roots.iter().filter_map(|root| tree.indices.get(root).copied()));
         self.parent.clear();
         self.child_start.clear();
         self.children.clear();
@@ -94,7 +91,11 @@ impl Topology {
     /// order of the listing: `parents[i]` is the position of the parent of the node at position `i`,
     /// which always comes before it. The positions are the listing's own, so no node is looked up by
     /// identity, which is what [`Self::refresh`] pays a hash lookup for on every link.
-    pub(super) fn assign_from_listing(&mut self, revision: u64, parents: impl ExactSizeIterator<Item = Option<usize>> + Clone) {
+    pub(super) fn assign_from_listing(
+        &mut self,
+        revision: u64,
+        parents: impl ExactSizeIterator<Item = Option<usize>> + Clone,
+    ) {
         let count = parents.len();
         self.roots.clear();
         self.parent.clear();
@@ -332,11 +333,7 @@ impl RenderWorkspace {
     }
 
     fn prepare(&mut self, tree: &DrawCommandList) {
-        let revisions = (
-            tree.geometry_revision,
-            tree.topology_revision,
-            tree.nodes.len(),
-        );
+        let revisions = (tree.geometry_revision, tree.topology_revision, tree.nodes.len());
         if self.prepared_for == Some(revisions) {
             return;
         }
@@ -352,8 +349,7 @@ impl RenderWorkspace {
 
     /// Derives every node of the tree.
     fn prepare_all(&mut self, tree: &DrawCommandList, topology: &Topology) {
-        self.states
-            .resize_with(tree.nodes.len(), NodeFrameState::default);
+        self.states.resize_with(tree.nodes.len(), NodeFrameState::default);
         self.visit_stack.clear();
         self.node_order.clear();
 
@@ -378,12 +374,7 @@ impl RenderWorkspace {
     /// node's subtree, and the visible bounds of its ancestors for as long as
     /// they keep changing. Anything this cannot account for returns `false`
     /// and leaves the states untouched for [`Self::prepare_all`].
-    fn prepare_edited(
-        &mut self,
-        tree: &DrawCommandList,
-        topology: &Topology,
-        revisions: (u64, u64, usize),
-    ) -> bool {
+    fn prepare_edited(&mut self, tree: &DrawCommandList, topology: &Topology, revisions: (u64, u64, usize)) -> bool {
         // The structure is the one the states were derived against, and the
         // log names every node edited since.
         let Some((_, topology_revision, count)) = self.prepared_for else {
@@ -419,11 +410,7 @@ impl RenderWorkspace {
             // Under a node that is not drawn nothing is reached, so there is
             // nothing to derive until that node is.
             let parent = topology.parent[edited];
-            if self
-                .states
-                .get(parent)
-                .is_some_and(|parent| parent.bounds.is_none())
-            {
+            if self.states.get(parent).is_some_and(|parent| parent.bounds.is_none()) {
                 continue;
             }
             self.visit_stack.clear();
@@ -446,12 +433,7 @@ impl RenderWorkspace {
     /// The states of the nodes under such a node are not to be trusted, so one of
     /// them may look clipped out when it is not. That can only happen under a node
     /// that is, which this finds first, so the answer is right either way.
-    fn under_clipped_out_node(
-        &self,
-        tree: &DrawCommandList,
-        topology: &Topology,
-        mut index: usize,
-    ) -> bool {
+    fn under_clipped_out_node(&self, tree: &DrawCommandList, topology: &Topology, mut index: usize) -> bool {
         loop {
             index = topology.parent[index];
             if index == NO_PARENT || index == ORPHAN_PARENT {
@@ -497,19 +479,12 @@ impl RenderWorkspace {
             PLAN_NODES_DERIVED.with(|count| count.set(count.get() + 1));
             // Read in place: copying a parent's frame out only to read three
             // fields of it costs more than the reads.
-            let parent = self
-                .states
-                .get(topology.parent[index])
-                .unwrap_or(&ROOT_STATE);
-            let origin = (
-                parent.origin.0 + node.bounds.x,
-                parent.origin.1 + node.bounds.y,
-            );
+            let parent = self.states.get(topology.parent[index]).unwrap_or(&ROOT_STATE);
+            let origin = (parent.origin.0 + node.bounds.x, parent.origin.1 + node.bounds.y);
             // A node without its own transforms leaves the parent's transform
             // untouched: translating to the origin and back is the identity,
             // so the four products that would rebuild it are skipped.
-            let moves_itself =
-                !node.presentation_transform.is_identity() || !node.transform.is_identity();
+            let moves_itself = !node.presentation_transform.is_identity() || !node.transform.is_identity();
             let transform = if moves_itself {
                 parent
                     .transform
@@ -530,17 +505,28 @@ impl RenderWorkspace {
                 continue;
             };
 
-            let mut clip = if node.escapes_clip { ClipState::Unclipped } else { parent.clip };
-            let mut clip_radius = if node.escapes_clip { [0.0; 4] } else { parent.clip_radius };
-            if !node.escapes_clip && let Some(local_clip) = node.clip {
-                let world_clip =
-                    transform_rect(transform, local_clip.translated(origin.0, origin.1));
+            let mut clip = if node.escapes_clip {
+                ClipState::Unclipped
+            } else {
+                parent.clip
+            };
+            let mut clip_radius = if node.escapes_clip {
+                [0.0; 4]
+            } else {
+                parent.clip_radius
+            };
+            if !node.escapes_clip
+                && let Some(local_clip) = node.clip
+            {
+                let world_clip = transform_rect(transform, local_clip.translated(origin.0, origin.1));
                 clip = clip.intersect(world_clip);
                 if let Some(world_clip) = world_clip {
                     clip_radius = world_clip_radius(node.clip_radius, local_clip, world_clip);
                 }
             }
-            if !node.escapes_clip && let Some(local_clip) = node.animation_clip {
+            if !node.escapes_clip
+                && let Some(local_clip) = node.animation_clip
+            {
                 // An animation clip is placed before the animation's own
                 // transform, and only nodes that have one need this matrix.
                 let transform_before_animation = if node.presentation_transform.is_identity() {
@@ -552,10 +538,7 @@ impl RenderWorkspace {
                         .mul(&node.presentation_transform)
                         .mul(&Mat3::translate(-origin.0, -origin.1))
                 };
-                let world_clip = transform_rect(
-                    transform_before_animation,
-                    local_clip.translated(origin.0, origin.1),
-                );
+                let world_clip = transform_rect(transform_before_animation, local_clip.translated(origin.0, origin.1));
                 clip = clip.intersect(world_clip);
             }
 
@@ -594,10 +577,7 @@ impl RenderWorkspace {
             let Some(parent_state) = self.states.get_mut(topology.parent[index]) else {
                 continue;
             };
-            union_bounds(
-                &mut parent_state.visible_subtree_bounds,
-                child_visible_bounds,
-            );
+            union_bounds(&mut parent_state.visible_subtree_bounds, child_visible_bounds);
         }
     }
 
@@ -649,9 +629,7 @@ impl RenderWorkspace {
                         continue;
                     };
                     let state = &self.states[index];
-                    let (Some(_), Some(visible_subtree)) =
-                        (state.bounds, state.visible_subtree_bounds)
-                    else {
+                    let (Some(_), Some(visible_subtree)) = (state.bounds, state.visible_subtree_bounds) else {
                         continue;
                     };
                     // A source the damage misses paints nothing inside it, so
@@ -676,8 +654,7 @@ impl RenderWorkspace {
                         fade: false,
                         morph: Some(role),
                     });
-                    self.render_stack
-                        .push(RenderTraversal::EndOpacityGroup(node.id));
+                    self.render_stack.push(RenderTraversal::EndOpacityGroup(node.id));
                     self.render_stack.push(RenderTraversal::Node(index));
                     continue;
                 }
@@ -747,8 +724,7 @@ impl RenderWorkspace {
                 let &[from, to] = topology.children_of(index) else {
                     unreachable!("a morph host has exactly two children");
                 };
-                self.render_stack
-                    .push(RenderTraversal::MorphSource(to, MorphGroup::To));
+                self.render_stack.push(RenderTraversal::MorphSource(to, MorphGroup::To));
                 self.render_stack
                     .push(RenderTraversal::MorphSource(from, MorphGroup::From));
                 continue;
@@ -795,8 +771,7 @@ impl RenderWorkspace {
             let mut next = children.len();
             while next > 0 {
                 next -= 1;
-                self.render_stack
-                    .push(RenderTraversal::Node(children[next]));
+                self.render_stack.push(RenderTraversal::Node(children[next]));
             }
         }
 
@@ -838,11 +813,7 @@ impl RenderTree {
     /// Plans every node after forgetting the geometry kept from earlier plans.
     #[cfg(test)]
     pub(super) fn render_all_from_scratch(&self) -> Vec<RenderOp> {
-        self.draw_cmd
-            .borrow()
-            .render_workspace
-            .borrow_mut()
-            .forget_geometry();
+        self.draw_cmd.borrow().render_workspace.borrow_mut().forget_geometry();
         self.render_all()
     }
 

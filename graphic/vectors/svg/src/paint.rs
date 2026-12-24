@@ -151,12 +151,7 @@ impl SvgGradient {
     /// Returns the normalized spread-adjusted gradient coordinate at a point.
     pub fn position_at(&self, x: f32, y: f32, bounds: [f32; 4]) -> Option<f32> {
         let (transform, units) = match self {
-            Self::Linear {
-                transform, units, ..
-            }
-            | Self::Radial {
-                transform, units, ..
-            } => (*transform, *units),
+            Self::Linear { transform, units, .. } | Self::Radial { transform, units, .. } => (*transform, *units),
         };
         let (mut x, mut y) = match units {
             SvgGradientUnits::UserSpaceOnUse => (x, y),
@@ -170,12 +165,7 @@ impl SvgGradient {
         (x, y) = transform.inverse()?.transform_point(x, y);
         let (position, spread) = match self {
             Self::Linear {
-                x1,
-                y1,
-                x2,
-                y2,
-                spread,
-                ..
+                x1, y1, x2, y2, spread, ..
             } => {
                 let dx = x2 - x1;
                 let dy = y2 - y1;
@@ -245,27 +235,13 @@ impl SvgGradient {
     }
 }
 
-fn radial_position(
-    x: f32,
-    y: f32,
-    cx: f32,
-    cy: f32,
-    radius: f32,
-    fx: f32,
-    fy: f32,
-    focal_radius: f32,
-) -> Option<f32> {
+fn radial_position(x: f32, y: f32, cx: f32, cy: f32, radius: f32, fx: f32, fy: f32, focal_radius: f32) -> Option<f32> {
     let center_delta = [cx - fx, cy - fy];
     let point_delta = [x - fx, y - fy];
     let radius_delta = radius - focal_radius;
-    let a = center_delta[0] * center_delta[0] + center_delta[1] * center_delta[1]
-        - radius_delta * radius_delta;
-    let b = -2.0
-        * (point_delta[0] * center_delta[0]
-            + point_delta[1] * center_delta[1]
-            + focal_radius * radius_delta);
-    let c = point_delta[0] * point_delta[0] + point_delta[1] * point_delta[1]
-        - focal_radius * focal_radius;
+    let a = center_delta[0] * center_delta[0] + center_delta[1] * center_delta[1] - radius_delta * radius_delta;
+    let b = -2.0 * (point_delta[0] * center_delta[0] + point_delta[1] * center_delta[1] + focal_radius * radius_delta);
+    let c = point_delta[0] * point_delta[0] + point_delta[1] * point_delta[1] - focal_radius * focal_radius;
     if ![a, b, c].into_iter().all(f32::is_finite) {
         return None;
     }

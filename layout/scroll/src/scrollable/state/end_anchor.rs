@@ -59,7 +59,6 @@ impl ScrollState {
         })
     }
 
-
     /// Converts an app position in logical pixels into an internal offset.
     ///
     /// A forward engine counts from the start (`-position * scale`); a reverse
@@ -99,10 +98,7 @@ impl ScrollState {
     pub(crate) fn logical_position(&self, offset: Vec2d) -> Vec2d {
         let o = Self::axis_only(self.axis, offset);
         if !self.reverse {
-            return Vec2d {
-                x: -o.x,
-                y: -o.y,
-            };
+            return Vec2d { x: -o.x, y: -o.y };
         }
         let max = self.cached_max_scroll.get();
         Self::axis_only(

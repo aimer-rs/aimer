@@ -60,14 +60,22 @@ impl RawTextField {
         for row in rows {
             let start = geometry.visual_lines[row].byte_start.min(text.len());
             if !bytes.contains(&start) {
-                let next = if bytes.is_empty() { None } else { Some((line + 1, text.line_range(line + 1))) };
+                let next = if bytes.is_empty() {
+                    None
+                } else {
+                    Some((line + 1, text.line_range(line + 1)))
+                };
                 (line, bytes) = next.filter(|(_, bytes)| bytes.contains(&start)).unwrap_or_else(|| {
                     // The first row, one past lines that are not shown, or the empty line at the end.
                     let line = text.byte_to_line(start);
                     (line, text.line_range(line))
                 });
             }
-            found.push(RowInView { row, line, starts_line: bytes.start == geometry.visual_lines[row].byte_start });
+            found.push(RowInView {
+                row,
+                line,
+                starts_line: bytes.start == geometry.visual_lines[row].byte_start,
+            });
         }
         found
     }
@@ -114,7 +122,10 @@ mod tests {
                 0 => {}
                 1 => text.push_str(&"many words that wrap ".repeat(1 + random.below(6) as usize)),
                 // One, two or three lines that are not shown, after the one the widget stands on.
-                2 => text.push_str(&format!("@{line} of\n{}@@ of lines", "@@ a block\n".repeat(random.below(3) as usize))),
+                2 => text.push_str(&format!(
+                    "@{line} of\n{}@@ of lines",
+                    "@@ a block\n".repeat(random.below(3) as usize)
+                )),
                 _ => text.push_str(&format!("line {line}")),
             }
             text.push('\n');
@@ -126,13 +137,22 @@ mod tests {
         config.max_lines = Some(6 + random.below(8) as usize);
         config.min_lines = Some(3);
         config.line_numbers = Some(LineNumbers::new());
-        config.line_bars = Some(LineBars::new(2, |line, _| Some(LineBar::new(Color::Rgba(line as u8, 1, 2, 255), 4))));
+        config.line_bars = Some(LineBars::new(2, |line, _| {
+            Some(LineBar::new(Color::Rgba(line as u8, 1, 2, 255), 4))
+        }));
         config.embedder = Some(TextEmbedder::new(|text, _| {
             let mut embeds = Vec::new();
-            for (at, _) in text.match_indices('@').filter(|(at, _)| text[..*at].ends_with('\n') && !text[*at..].starts_with("@@")) {
-                let end = text[at..].find("of lines").map_or(text.len(), |found| at + found + "of lines".len());
+            for (at, _) in text
+                .match_indices('@')
+                .filter(|(at, _)| text[..*at].ends_with('\n') && !text[*at..].starts_with("@@"))
+            {
+                let end = text[at..]
+                    .find("of lines")
+                    .map_or(text.len(), |found| at + found + "of lines".len());
                 let height = 30.0 + (at % 7) as f32 * 20.0;
-                embeds.push(TextEmbed::new(at..end, at as u64 + 1, move || Probe::new(height, Rc::default())));
+                embeds.push(TextEmbed::new(at..end, at as u64 + 1, move || {
+                    Probe::new(height, Rc::default())
+                }));
             }
             embeds
         }));
@@ -164,7 +184,11 @@ mod tests {
                 for row in &rows {
                     let start = layout.geometry.visual_lines[row.row].byte_start;
                     let line = text.byte_to_line(start.min(text.len()));
-                    let should = RowInView { row: row.row, line, starts_line: text.line_to_byte(line) == start };
+                    let should = RowInView {
+                        row: row.row,
+                        line,
+                        starts_line: text.line_to_byte(line) == start,
+                    };
                     assert_eq!(*row, should, "seed {seed}, step {step}");
                 }
                 left_out += layout.geometry.visual_lines.len() - rows.len();
@@ -173,9 +197,15 @@ mod tests {
                 EVERY_ROW.set(true);
                 let should = drawn(&field, &ctx);
                 EVERY_ROW.set(false);
-                assert!(is == should, "seed {seed}, step {step}: something in view was not drawn");
+                assert!(
+                    is == should,
+                    "seed {seed}, step {step}: something in view was not drawn"
+                );
             }
         }
-        assert!(left_out > 5_000, "premise: most rows are out of view, {left_out} were left out");
+        assert!(
+            left_out > 5_000,
+            "premise: most rows are out of view, {left_out} were left out"
+        );
     }
 }

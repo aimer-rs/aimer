@@ -1,15 +1,13 @@
-use aimer_widget::CreatedAt;
 use aimer_attribute::BoxConstraint;
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_macro::{EventElement, Rebuildable};
 use aimer_style::TextAlign;
+use aimer_widget::CreatedAt;
 use aimer_widget::base::BuildContext;
+use aimer_widget::{AnyElement, AnyWidget, Drawable, Element, LayoutElement, RequiredChild, VisitorElement, Widget};
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::Hash;
-use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, LayoutElement, RequiredChild, VisitorElement, Widget,
-};
 
 use super::hug::hugged_size;
 
@@ -140,10 +138,7 @@ struct RawAlign {
 }
 
 impl RawAlign {
-    fn retained_child_layout<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-    ) -> Option<(Vec2d, BuildContext<'a>)> {
+    fn retained_child_layout<'a>(&self, ctx: &BuildContext<'a>) -> Option<(Vec2d, BuildContext<'a>)> {
         if !ctx.device_scale.is_finite()
             || ctx.device_scale <= 0.0
             || !ctx.parent_size.width.is_finite()
@@ -213,34 +208,22 @@ impl Drawable for RawAlign {
 
     fn paint(&self, _ctx: &BuildContext) {}
 
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        _child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
-        self.retained_child_layout(ctx)
-            .map(|(_, child_ctx)| child_ctx)
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, _child: &dyn Element) -> Option<BuildContext<'a>> {
+        self.retained_child_layout(ctx).map(|(_, child_ctx)| child_ctx)
     }
 
     fn child_geometry(
         &self,
         ctx: &BuildContext,
         child: &dyn Element,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         let (offset, child_ctx) = self.retained_child_layout(ctx)?;
         let position = child.pos().unwrap_or_default();
         let size = child
             .paint_bounds(&child_ctx)
             .unwrap_or_else(|| child.content_size(&child_ctx));
-        let bounds = aimer_cupid::draw_cmd::Rect::new(
-            offset.x + position.x,
-            offset.y + position.y,
-            size.width,
-            size.height,
-        );
+        let bounds =
+            aimer_cupid::draw_cmd::Rect::new(offset.x + position.x, offset.y + position.y, size.width, size.height);
         if !bounds.x.is_finite()
             || !bounds.y.is_finite()
             || !bounds.width.is_finite()
@@ -278,9 +261,10 @@ impl Drawable for RawAlign {
             let mut child_ctx = ctx.clone();
             child_ctx.parent_size = child_size;
             child_ctx.box_constraint = child_constraint;
-            child_ctx.set_visible_rect(ctx
-                .visible_rect()
-                .map(|(x, y, width, height)| (x - offset_x, y - offset_y, width, height)));
+            child_ctx.set_visible_rect(
+                ctx.visible_rect()
+                    .map(|(x, y, width, height)| (x - offset_x, y - offset_y, width, height)),
+            );
 
             ctx.canvas.translate(Vec2d {
                 x: offset_x,
@@ -356,22 +340,10 @@ mod tests {
             height: 10.0,
         };
 
-        assert_eq!(
-            alignment_offset(Alignment::TopLeft, parent, child),
-            (0.0, 0.0)
-        );
-        assert_eq!(
-            alignment_offset(Alignment::TopCenter, parent, child),
-            (40.0, 0.0)
-        );
-        assert_eq!(
-            alignment_offset(Alignment::MidCenter, parent, child),
-            (40.0, 35.0)
-        );
-        assert_eq!(
-            alignment_offset(Alignment::BotRight, parent, child),
-            (80.0, 70.0)
-        );
+        assert_eq!(alignment_offset(Alignment::TopLeft, parent, child), (0.0, 0.0));
+        assert_eq!(alignment_offset(Alignment::TopCenter, parent, child), (40.0, 0.0));
+        assert_eq!(alignment_offset(Alignment::MidCenter, parent, child), (40.0, 35.0));
+        assert_eq!(alignment_offset(Alignment::BotRight, parent, child), (80.0, 70.0));
     }
 
     #[test]
@@ -385,10 +357,7 @@ mod tests {
             height: 30.0,
         };
 
-        assert_eq!(
-            alignment_offset(Alignment::MidCenter, parent, child),
-            (0.0, 0.0)
-        );
+        assert_eq!(alignment_offset(Alignment::MidCenter, parent, child), (0.0, 0.0));
     }
 
     #[test]

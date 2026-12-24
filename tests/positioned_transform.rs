@@ -1,9 +1,7 @@
 use aimer::canvas::{FrameCanvas, InnerCanvas};
-use aimer_cupid::draw_cmd::{
-    DrawCommand as V2DrawCommand, Rect, RenderOp, RenderPaintSource, RenderTree,
-};
 use aimer::widget::base::WindowHandle;
 use aimer::{BuildContext, Positioned, ResolvedSize, SizedBox, Transform, Vec2d, Widget};
+use aimer_cupid::draw_cmd::{DrawCommand as V2DrawCommand, Rect, RenderOp, RenderPaintSource, RenderTree};
 
 fn context<'a>(canvas: FrameCanvas<'a>, runtime: &tokio::runtime::Runtime) -> BuildContext<'a> {
     BuildContext::new(
@@ -38,11 +36,8 @@ fn child_transform(transform: Transform) -> Option<aimer_cupid::utilities::Mat3>
 
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 100.0, 100.0)).unwrap();
-    let child = tree
-        .add_child(root, Rect::new(10.0, 10.0, 20.0, 20.0))
-        .unwrap();
-    tree.set_paint_source(child, RenderPaintSource::LocalV2)
-        .unwrap();
+    let child = tree.add_child(root, Rect::new(10.0, 10.0, 20.0, 20.0)).unwrap();
+    tree.set_paint_source(child, RenderPaintSource::LocalV2).unwrap();
     tree.context(child)
         .unwrap()
         .begin_recording()
@@ -75,8 +70,8 @@ fn child_transform(transform: Transform) -> Option<aimer_cupid::utilities::Mat3>
 
 #[test]
 fn a_scale_transform_scales_the_positioned_child_node() {
-    let transform = child_transform(Transform::Scale(2.0, 3.0))
-        .expect("a scaled Positioned still paints through the render tree");
+    let transform =
+        child_transform(Transform::Scale(2.0, 3.0)).expect("a scaled Positioned still paints through the render tree");
 
     // Scale about the child's own origin: the diagonal carries the factors.
     assert!((transform.cols[0][0] - 2.0).abs() < 1e-5, "{transform:?}");
@@ -89,10 +84,7 @@ fn a_rotate_transform_rotates_the_positioned_child_node() {
         .expect("a rotated Positioned still paints through the render tree");
 
     assert!(transform.cols[0][0].abs() < 1e-5, "{transform:?}");
-    assert!(
-        (transform.cols[0][1].abs() - 1.0).abs() < 1e-5,
-        "{transform:?}"
-    );
+    assert!((transform.cols[0][1].abs() - 1.0).abs() < 1e-5, "{transform:?}");
 }
 
 #[test]

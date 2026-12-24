@@ -325,8 +325,7 @@ impl Widget for ContextMenu {
             .element(ctx),
             None => self.rows().to_element(ctx),
         };
-        RawContextMenuPanel::element(content, style)
-        .created_at(self.created_at)
+        RawContextMenuPanel::element(content, style).created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -359,14 +358,8 @@ mod tests {
         let pill = ContextMenu::new().shape(ContextMenuShape::Pill);
         let list = ContextMenu::new().shape(ContextMenuShape::List);
 
-        assert_eq!(
-            pill.style_value().row_height,
-            ContextMenuStyle::pill().row_height
-        );
-        assert_eq!(
-            list.style_value().row_height,
-            ContextMenuStyle::list().row_height
-        );
+        assert_eq!(pill.style_value().row_height, ContextMenuStyle::pill().row_height);
+        assert_eq!(list.style_value().row_height, ContextMenuStyle::list().row_height);
     }
 
     #[test]
@@ -394,20 +387,14 @@ mod tests {
     fn a_point_anchor_is_the_click_itself() {
         let menu = ContextMenu::new().at(Vec2d { x: 40.0, y: 60.0 });
 
-        assert_eq!(
-            menu.anchor_value().bounds(),
-            Some(Bounds::new(40.0, 60.0, 0.0, 0.0))
-        );
+        assert_eq!(menu.anchor_value().bounds(), Some(Bounds::new(40.0, 60.0, 0.0, 0.0)));
     }
 
     #[test]
     fn a_rectangle_anchor_is_kept_clear_of() {
         let menu = ContextMenu::new().around(Bounds::new(10.0, 20.0, 100.0, 16.0));
 
-        assert_eq!(
-            menu.anchor_value().bounds(),
-            Some(Bounds::new(10.0, 20.0, 100.0, 16.0))
-        );
+        assert_eq!(menu.anchor_value().bounds(), Some(Bounds::new(10.0, 20.0, 100.0, 16.0)));
     }
 
     #[test]
@@ -450,19 +437,14 @@ mod tests {
 
         let handle = menu.show();
 
-        assert!(
-            dismiss.is_claimed(),
-            "so a row chosen inside the menu can close it"
-        );
+        assert!(dismiss.is_claimed(), "so a row chosen inside the menu can close it");
         assert!(handle.dismiss());
         assert!(!dismiss.dismiss(), "and it closes only once");
     }
 
     #[test]
     fn a_menu_with_custom_content_is_presented_the_same_way() {
-        let menu = ContextMenu::new()
-            .at(Vec2d { x: 10.0, y: 10.0 })
-            .child(ZeroSizedBox);
+        let menu = ContextMenu::new().at(Vec2d { x: 10.0, y: 10.0 }).child(ZeroSizedBox);
         let dismiss = menu.dismiss_handle();
 
         let handle = menu.show();
@@ -470,6 +452,4 @@ mod tests {
         assert!(dismiss.is_claimed());
         assert!(handle.dismiss());
     }
-
 }
-

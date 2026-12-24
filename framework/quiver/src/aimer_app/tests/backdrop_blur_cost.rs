@@ -63,19 +63,36 @@ fn read(gpu: &Gpu, texture: &wgpu::Texture) -> Vec<u8> {
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
-    let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+    let mut encoder = gpu
+        .device
+        .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
     encoder.copy_texture_to_buffer(
-        wgpu::TexelCopyTextureInfo { texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+        wgpu::TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
         wgpu::TexelCopyBufferInfo {
             buffer: &buffer,
-            layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(padded), rows_per_image: Some(HEIGHT) },
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(padded),
+                rows_per_image: Some(HEIGHT),
+            },
         },
-        wgpu::Extent3d { width: WIDTH, height: HEIGHT, depth_or_array_layers: 1 },
+        wgpu::Extent3d {
+            width: WIDTH,
+            height: HEIGHT,
+            depth_or_array_layers: 1,
+        },
     );
     gpu.queue.submit(Some(encoder.finish()));
     let slice = buffer.slice(..);
     slice.map_async(wgpu::MapMode::Read, |result| result.expect("map readback"));
-    gpu.device.poll(wgpu::PollType::wait_indefinitely()).expect("wait for readback");
+    gpu.device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("wait for readback");
     let mapped = slice.get_mapped_range().expect("mapped range");
     let mut pixels = Vec::with_capacity((unpadded * HEIGHT) as usize);
     for row in 0..HEIGHT as usize {
@@ -88,17 +105,20 @@ fn read(gpu: &Gpu, texture: &wgpu::Texture) -> Vec<u8> {
 }
 
 fn target(gpu: &Gpu) -> (wgpu::Texture, wgpu::TextureView) {
-    let texture = gpu.device
-        .create_texture(&wgpu::TextureDescriptor {
-            label: Some("Aimer backdrop blur cost target"),
-            size: wgpu::Extent3d { width: WIDTH, height: HEIGHT, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        });
+    let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("Aimer backdrop blur cost target"),
+        size: wgpu::Extent3d {
+            width: WIDTH,
+            height: HEIGHT,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     (texture, view)
 }
@@ -117,7 +137,10 @@ fn scene(radius: f32) -> impl Widget {
         .collect();
     let pill = if radius > 0.0 {
         DecorationBox::new()
-            .decoration([BorderRadius::from(32.0).notype(), BackdropFilter::new().blur_radius(radius).notype()])
+            .decoration([
+                BorderRadius::from(32.0).notype(),
+                BackdropFilter::new().blur_radius(radius).notype(),
+            ])
             .box_child(SizedBox::new().width(Dimension::Px(370.0)).height(Dimension::Px(64.0)))
     } else {
         DecorationBox::new()
@@ -126,7 +149,12 @@ fn scene(radius: f32) -> impl Widget {
     };
     aimer_space::Stack::new().children(vec![
         Column::new().children(rows).boxed(),
-        aimer_space::Positioned::new().layer(3).left(10).top(700).box_child(pill).boxed(),
+        aimer_space::Positioned::new()
+            .layer(3)
+            .left(10)
+            .top(700)
+            .box_child(pill)
+            .boxed(),
     ])
 }
 
@@ -140,7 +168,9 @@ fn reference_column(page: &[u8], x: usize, rows: std::ops::Range<usize>, radius:
     let sigma = support as f32 / 3.0;
     let capture_top = (rows.start as i64 - support).max(0);
     let capture_bottom = (rows.end as i64 + support).min(HEIGHT as i64);
-    let weights: Vec<f32> = (-support..=support).map(|d| (-(d * d) as f32 / (2.0 * sigma * sigma)).exp()).collect();
+    let weights: Vec<f32> = (-support..=support)
+        .map(|d| (-(d * d) as f32 / (2.0 * sigma * sigma)).exp())
+        .collect();
     let total: f32 = weights.iter().sum();
     rows.map(|y| {
         let mut sum = [0.0f32; 3];
@@ -165,7 +195,10 @@ fn blur_error(gpu: &Gpu, backend: &aimer_cupid::WgpuBackend, radius: f32) -> f32
         let mut renderer = aimer_cupid::renderer::Renderer::new(backend, wgpu::TextureFormat::Rgba8Unorm);
         let mut app = AimerApp::start_headless_with(
             scene(blur),
-            HeadlessOptions { size: PhysicalSize::new(WIDTH, HEIGHT), scale_factor: SCALE },
+            HeadlessOptions {
+                size: PhysicalSize::new(WIDTH, HEIGHT),
+                scale_factor: SCALE,
+            },
         );
         for _ in 0..3 {
             let (_, packet) = direct_headless_frame_packet(&mut app);
@@ -225,7 +258,10 @@ fn profile_backdrop_blur_cost() {
         let mut renderer = aimer_cupid::renderer::Renderer::new(&backend, wgpu::TextureFormat::Rgba8Unorm);
         let mut app = AimerApp::start_headless_with(
             scene(radius),
-            HeadlessOptions { size: PhysicalSize::new(WIDTH, HEIGHT), scale_factor: SCALE },
+            HeadlessOptions {
+                size: PhysicalSize::new(WIDTH, HEIGHT),
+                scale_factor: SCALE,
+            },
         );
         // Warm the pipelines and textures.
         for _ in 0..3 {
@@ -237,7 +273,9 @@ fn profile_backdrop_blur_cost() {
             let (_, packet) = direct_headless_frame_packet(&mut app);
             let started = aimer_time::Instant::now();
             renderer.render_packet(&backend, &view, &packet, false);
-            gpu.device.poll(wgpu::PollType::wait_indefinitely()).expect("wait for the GPU");
+            gpu.device
+                .poll(wgpu::PollType::wait_indefinitely())
+                .expect("wait for the GPU");
             samples.push(started.elapsed().as_secs_f64() * 1000.0);
         }
         samples.sort_by(|a, b| a.total_cmp(b));

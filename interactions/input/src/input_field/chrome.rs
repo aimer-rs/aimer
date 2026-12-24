@@ -15,9 +15,7 @@ use aimer_container::Container;
 use aimer_decoration::Decoration;
 use aimer_style::BoxDecoration;
 use aimer_widget::base::BuildContext;
-use aimer_widget::{
-    AnyElement, AnyWidget, ChildBuilder, State, StateView, StateUpdater, StatefulElement, Widget,
-};
+use aimer_widget::{AnyElement, AnyWidget, ChildBuilder, State, StateUpdater, StateView, StatefulElement, Widget};
 
 /// Builds the chrome of a field from its interaction state.
 pub(crate) type VisualBuilder = Rc<dyn Fn(TextFieldVisualState) -> AnyWidget>;
@@ -122,20 +120,13 @@ impl Chrome {
             .clone()
             .unwrap_or_else(|| Rc::new(BoxDecoration::default()));
         let builder = move |state: TextFieldVisualState| {
-            let by_state = [
-                (!state.is_enabled, 3),
-                (state.is_focused, 2),
-                (state.is_hovered, 1),
-            ];
+            let by_state = [(!state.is_enabled, 3), (state.is_focused, 2), (state.is_hovered, 1)];
             let chosen = by_state
                 .into_iter()
                 .filter(|(active, _)| *active)
                 .find_map(|(_, slot)| decorations[slot].clone())
                 .unwrap_or_else(|| normal.clone());
-            Container::new()
-                .decoration(chosen)
-                .child(state.input())
-                .boxed()
+            Container::new().decoration(chosen).child(state.input()).boxed()
         };
         Self {
             builder: Rc::new(builder),
@@ -166,12 +157,8 @@ impl Chrome {
 /// A [`BoxDecoration`] stays a plain value, because the field paints it with
 /// its text and its public fields are read directly. Any
 /// other decoration is erased once, here, and never while painting.
-pub(crate) fn split<D: Decoration + 'static>(
-    mut decoration: D,
-) -> (Option<BoxDecoration>, Option<Rc<dyn Decoration>>) {
-    if let Some(decoration) =
-        (&mut decoration as &mut dyn std::any::Any).downcast_mut::<BoxDecoration>()
-    {
+pub(crate) fn split<D: Decoration + 'static>(mut decoration: D) -> (Option<BoxDecoration>, Option<Rc<dyn Decoration>>) {
+    if let Some(decoration) = (&mut decoration as &mut dyn std::any::Any).downcast_mut::<BoxDecoration>() {
         (Some(std::mem::take(decoration)), None)
     } else {
         (None, Some(Rc::new(decoration)))
@@ -202,11 +189,8 @@ impl Widget for Visual {
 
 impl State<Visual> for VisualState {
     fn create(widget: Visual) -> Self {
-        VisualState {
-            visual: widget,
-        }
+        VisualState { visual: widget }
     }
-
 
     fn adopt_config_from(&mut self, new: Self) {
         // A rebuild builds a candidate state first, and the candidate's `build`
@@ -242,9 +226,7 @@ mod tests {
         let flags = Rc::new(VisualFlags::new(true));
         let chrome = Chrome::from_builder(Rc::new(|state| state.input().boxed()));
         let input = ChildBuilder::new(|| aimer_widget::ErrorWidget::new("input").boxed());
-        let element = chrome
-            .mount(input, flags.clone(), true, false)
-            .to_element(&ctx);
+        let element = chrome.mount(input, flags.clone(), true, false).to_element(&ctx);
         drop(element);
 
         flags.sync(true, true, false);

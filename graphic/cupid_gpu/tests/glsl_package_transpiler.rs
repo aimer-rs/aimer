@@ -61,12 +61,7 @@ fn sampler_slots(resources: &[GlslResource]) -> BTreeSet<(u32, u32, u32, u32)> {
                 sampler_group,
                 sampler_binding,
                 ..
-            } => Some((
-                *texture_group,
-                *texture_binding,
-                *sampler_group,
-                *sampler_binding,
-            )),
+            } => Some((*texture_group, *texture_binding, *sampler_group, *sampler_binding)),
             _ => None,
         })
         .collect()
@@ -84,19 +79,11 @@ fn transpiled_glsl_covers_every_binding_of_the_legacy_packs() {
 
         for (dialect, output) in [
             ("glsl", aimer_transpiler::compile_glsl(&source, name, &loader)),
-            (
-                "glsl-es",
-                aimer_transpiler::compile_glsl_es(&source, name, &loader),
-            ),
+            ("glsl-es", aimer_transpiler::compile_glsl_es(&source, name, &loader)),
         ] {
             let output = output.unwrap_or_else(|error| panic!("{name} ({dialect}): {error}"));
-            let blob = glsl_package::assemble(
-                output.vertex.as_deref(),
-                output.fragment.as_deref(),
-                &output.layout,
-            );
-            let package = glsl_package::parse(&blob)
-                .unwrap_or_else(|error| panic!("{name} ({dialect}): {error}"));
+            let blob = glsl_package::assemble(output.vertex.as_deref(), output.fragment.as_deref(), &output.layout);
+            let package = glsl_package::parse(&blob).unwrap_or_else(|error| panic!("{name} ({dialect}): {error}"));
             let label = format!("{name} ({dialect})");
 
             assert!(!package.vertex.is_empty(), "{label}: vertex stage");
@@ -122,8 +109,7 @@ fn transpiled_glsl_covers_every_binding_of_the_legacy_packs() {
                     | GlslResource::Sampler { name, .. }
                     | GlslResource::Texture { name, .. } => (
                         name,
-                        package.vertex.contains(name.as_str())
-                            || package.fragment.contains(name.as_str()),
+                        package.vertex.contains(name.as_str()) || package.fragment.contains(name.as_str()),
                     ),
                 };
                 assert!(in_text, "{label}: `{name}` is not declared in the GLSL");

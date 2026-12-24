@@ -160,7 +160,10 @@ mod tests {
 
     #[test]
     fn a_handle_steps_exactly_like_the_motion_it_wraps() {
-        let state = MotionState { value: 0.1, velocity: 1.0 };
+        let state = MotionState {
+            value: 0.1,
+            velocity: 1.0,
+        };
         assert_eq!(
             motions::BOUNCY.into_any().step(state, 1.0, 0.01),
             motions::BOUNCY.step(state, 1.0, 0.01)
@@ -185,7 +188,10 @@ mod tests {
 
     #[test]
     fn a_broken_custom_motion_snaps_instead_of_sticking() {
-        let state = MotionState { value: 0.0, velocity: 5.0 };
+        let state = MotionState {
+            value: 0.0,
+            velocity: 5.0,
+        };
         let any = Broken.into_any();
         assert!(!any.is_valid());
         assert_eq!(any.step(state, 2.0, 0.01), MotionState::at_rest(2.0));
@@ -193,7 +199,10 @@ mod tests {
 
     #[test]
     fn a_non_finite_target_leaves_a_custom_motion_where_it_was() {
-        let state = MotionState { value: 0.5, velocity: 5.0 };
+        let state = MotionState {
+            value: 0.5,
+            velocity: 5.0,
+        };
         assert_eq!(Jump.into_any().step(state, f32::NAN, 0.01), MotionState::at_rest(0.5));
     }
 }

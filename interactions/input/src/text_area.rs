@@ -6,16 +6,16 @@ use std::sync::Arc;
 use aimer_decoration::Decoration;
 use aimer_style::{LayoutSpacing, TextAlign, TextStyle};
 use aimer_widget::base::{BuildContext, Color, Colors};
-use aimer_widget::{
-    AnyElement, FocusNode, Key, State, StateView, StateUpdater, StatefulElement, Widget,
-};
+use aimer_widget::{AnyElement, FocusNode, Key, State, StateUpdater, StateView, StatefulElement, Widget};
 
 use crate::TextEditingController;
 use crate::input_field::caret::CaretContext;
 use crate::input_field::chrome::TextFieldVisualState;
 use crate::input_field::gutter::{GutterMarkers, LineBars, LineNumbers};
 use crate::input_field::highlight::TextHighlighter;
-use crate::input_field::raw_fields::{CommandClick, ExpandDirection, ForceClick, LinkRange, InputType, PointerHoles, TextFieldCallback};
+use crate::input_field::raw_fields::{
+    CommandClick, ExpandDirection, ForceClick, InputType, LinkRange, PointerHoles, TextFieldCallback,
+};
 use crate::input_field::{TextField, TextFieldState};
 
 /// A multiline text input widget.
@@ -279,7 +279,10 @@ impl TextArea {
     /// Like [`on_force_click`](Self::on_force_click), and told where the pointer was as well, as a point of the field:
     /// for what opens beside the name that was pressed. Both are called, if both are set.
     #[inline]
-    pub fn on_force_click_at(mut self, on_force_click_at: impl Fn(usize, crate::input_field::line_labels::FieldSpot) + 'static) -> Self {
+    pub fn on_force_click_at(
+        mut self,
+        on_force_click_at: impl Fn(usize, crate::input_field::line_labels::FieldSpot) + 'static,
+    ) -> Self {
         self.on_force_click_at = Some(std::rc::Rc::new(on_force_click_at));
         self
     }
@@ -299,7 +302,10 @@ impl TextArea {
     /// opens beside the name that was clicked, as [`on_force_click_at`](Self::on_force_click_at) is. Both are called, if both are set,
     /// and the name under the pointer is a link while the jump key is held if either is.
     #[inline]
-    pub fn on_command_click_at(mut self, on_command_click_at: impl Fn(usize, crate::input_field::line_labels::FieldSpot) + 'static) -> Self {
+    pub fn on_command_click_at(
+        mut self,
+        on_command_click_at: impl Fn(usize, crate::input_field::line_labels::FieldSpot) + 'static,
+    ) -> Self {
         self.on_command_click_at = Some(std::rc::Rc::new(on_command_click_at));
         self
     }
@@ -318,7 +324,10 @@ impl TextArea {
     #[track_caller]
     pub fn context_menu_items(
         mut self,
-        items: impl Fn(&crate::input_field::context_menu::ContextMenuRequest) -> crate::input_field::context_menu::ContextMenuExtras + 'static,
+        items: impl Fn(
+            &crate::input_field::context_menu::ContextMenuRequest,
+        ) -> crate::input_field::context_menu::ContextMenuExtras
+        + 'static,
     ) -> Self {
         self.context_menu_extras = Some(std::rc::Rc::new(items));
         self
@@ -517,10 +526,7 @@ impl TextArea {
     /// every other setting still apply.
     #[inline]
     #[track_caller]
-    pub fn builder<W: Widget + 'static>(
-        mut self,
-        build: impl Fn(TextFieldVisualState) -> W + 'static,
-    ) -> Self {
+    pub fn builder<W: Widget + 'static>(mut self, build: impl Fn(TextFieldVisualState) -> W + 'static) -> Self {
         self.field = self.field.builder(build);
         self
     }
@@ -788,13 +794,13 @@ impl Widget for TextArea {
 
 #[cfg(test)]
 mod tests {
-    use aimer_widget::CreateState;
+    use crate::input_field::TextFieldState;
+    use crate::input_field::highlight::TextHighlighter;
     use aimer_attribute::Vec2d;
     use aimer_events::element::ElementEvent;
     use aimer_events::pointer::{PointerButton, PointerInfo};
     use aimer_style::{BoxDecoration, LayoutSpacing, TextAlign, TextStyle};
-    use crate::input_field::TextFieldState;
-    use crate::input_field::highlight::TextHighlighter;
+    use aimer_widget::CreateState;
     use aimer_widget::base::{Color, Colors};
     use aimer_widget::{AnyElement, Drawable, EventDispatcher, FocusNode, Key, Widget};
 
@@ -834,18 +840,27 @@ mod tests {
 
         let state = TextArea::new().tab_spaces(4).create_state::<TextFieldState>();
         assert_eq!(state.config().tab_spaces, Some(4));
-        let state = TextArea::new().tab_spaces(4).tab_spaces(None).create_state::<TextFieldState>();
+        let state = TextArea::new()
+            .tab_spaces(4)
+            .tab_spaces(None)
+            .create_state::<TextFieldState>();
         assert_eq!(state.config().tab_spaces, None);
     }
 
     #[test]
     fn the_text_is_clipped_to_the_padding_unless_asked_not_to() {
         let state = TextArea::new().create_state::<TextFieldState>();
-        assert!(state.config().clip_to_padding, "the padding is where the text is cut, as it always was");
+        assert!(
+            state.config().clip_to_padding,
+            "the padding is where the text is cut, as it always was"
+        );
 
         let state = TextArea::new().clip_to_padding(false).create_state::<TextFieldState>();
         assert!(!state.config().clip_to_padding);
-        let state = TextArea::new().clip_to_padding(false).clip_to_padding(true).create_state::<TextFieldState>();
+        let state = TextArea::new()
+            .clip_to_padding(false)
+            .clip_to_padding(true)
+            .create_state::<TextFieldState>();
         assert!(state.config().clip_to_padding);
     }
 
@@ -860,7 +875,13 @@ mod tests {
         let filter = state.config().key_filter.as_ref().expect("it was set").clone();
         assert!(filter(&NamedKey::Backspace, &Modifiers::default()));
         assert!(!filter(&NamedKey::Delete, &Modifiers::default()));
-        assert!(TextArea::new().create_state::<TextFieldState>().config().key_filter.is_none());
+        assert!(
+            TextArea::new()
+                .create_state::<TextFieldState>()
+                .config()
+                .key_filter
+                .is_none()
+        );
     }
 
     #[test]
@@ -935,9 +956,7 @@ mod tests {
     fn drag_selection(text: &str, from: f32, to: f32) -> (usize, usize) {
         let controller = TextEditingController::with_text(text);
         let ctx = dummy_build_context(200.0, 80.0);
-        let element: AnyElement = TextArea::new()
-            .controller(controller.clone())
-            .to_element(&ctx);
+        let element: AnyElement = TextArea::new().controller(controller.clone()).to_element(&ctx);
         element.update(&ctx);
         let mut dispatcher = EventDispatcher::new();
         let start = Vec2d { x: from, y: 12.0 };
@@ -1002,9 +1021,7 @@ mod tests {
     fn drag_along(text: &str, start: Vec2d, path: &[Vec2d]) -> (usize, usize) {
         let controller = TextEditingController::with_text(text);
         let ctx = dummy_build_context(200.0, 80.0);
-        let element: AnyElement = TextArea::new()
-            .controller(controller.clone())
-            .to_element(&ctx);
+        let element: AnyElement = TextArea::new().controller(controller.clone()).to_element(&ctx);
         element.update(&ctx);
         let mut dispatcher = EventDispatcher::new();
 
@@ -1055,11 +1072,7 @@ mod tests {
         const TEXT: &str = "first line\nsecond line";
         let length = TEXT.chars().count();
 
-        let selection = drag_along(
-            TEXT,
-            Vec2d { x: 1.0, y: 12.0 },
-            &[Vec2d { x: 900.0, y: 600.0 }],
-        );
+        let selection = drag_along(TEXT, Vec2d { x: 1.0, y: 12.0 }, &[Vec2d { x: 900.0, y: 600.0 }]);
 
         assert_eq!(selection, (0, length));
     }

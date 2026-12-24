@@ -15,15 +15,27 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 impl Error {
     pub fn new(msg: impl Into<String>) -> Self {
-        Error { line: 0, span: None, msg: msg.into() }
+        Error {
+            line: 0,
+            span: None,
+            msg: msg.into(),
+        }
     }
 
     pub fn at(line: usize, msg: impl Into<String>) -> Self {
-        Error { line, span: None, msg: msg.into() }
+        Error {
+            line,
+            span: None,
+            msg: msg.into(),
+        }
     }
 
     pub fn spanned(line: usize, start: usize, end: usize, msg: impl Into<String>) -> Self {
-        Error { line, span: Some((start, end)), msg: msg.into() }
+        Error {
+            line,
+            span: Some((start, end)),
+            msg: msg.into(),
+        }
     }
 
     pub fn context(mut self, ctx: impl fmt::Display) -> Self {
@@ -46,7 +58,11 @@ impl std::error::Error for Error {}
 
 impl From<LexError> for Error {
     fn from(e: LexError) -> Self {
-        Error { line: e.line, span: Some((e.start, e.end)), msg: e.msg }
+        Error {
+            line: e.line,
+            span: Some((e.start, e.end)),
+            msg: e.msg,
+        }
     }
 }
 

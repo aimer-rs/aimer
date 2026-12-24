@@ -3,14 +3,14 @@ use aimer_cupid::AntiAlias;
 use aimer_cupid::canvas::CupidCanvas;
 use aimer_cupid::damage_region::DamageSet;
 use aimer_cupid::frame::{Frame, FramePacket, FrameRenderMetadata};
-use winit::dpi::PhysicalSize;
 use std::sync::Arc;
+use winit::dpi::PhysicalSize;
 use winit::window::Window;
 
 use super::{InlineRenderContext, PresentOutcome};
 use crate::RenderMode;
-use aimer_frame_stats::{FramePhase, PhaseTimer};
 use crate::raster::{FrameWorker, WorkerEvent};
+use aimer_frame_stats::{FramePhase, PhaseTimer};
 
 #[cfg(all(not(feature = "wgpu"), any(target_os = "macos", target_os = "ios")))]
 use super::metal_worker::{MetalHost, MetalSeed};
@@ -133,10 +133,7 @@ impl NativeRenderContext {
     /// to stall or script the render thread.
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
-    pub fn with_test_worker(
-        worker: FrameWorker<BackendOutput>,
-        size: PhysicalSize<u32>,
-    ) -> Self {
+    pub fn with_test_worker(worker: FrameWorker<BackendOutput>, size: PhysicalSize<u32>) -> Self {
         let mut context = Self::default();
         context.worker = Some(worker);
         context.canvas = Some(CupidCanvas::new());
@@ -226,10 +223,7 @@ impl NativeRenderContext {
                 self.antialiasing,
             ));
         }
-        #[cfg(all(
-            not(feature = "wgpu"),
-            not(any(target_os = "macos", target_os = "ios"))
-        ))]
+        #[cfg(all(not(feature = "wgpu"), not(any(target_os = "macos", target_os = "ios"))))]
         {
             let antialiasing = self.antialiasing;
             // The worker owns the window for as long as it presents into it.
@@ -264,10 +258,7 @@ impl NativeRenderContext {
         }
         #[cfg(not(feature = "wgpu"))]
         {
-            PhysicalSize::new(
-                size.width.min(self.max_dimension),
-                size.height.min(self.max_dimension),
-            )
+            PhysicalSize::new(size.width.min(self.max_dimension), size.height.min(self.max_dimension))
         }
     }
 
@@ -361,8 +352,7 @@ impl NativeRenderContext {
             DamageSet::full(width, height)
         };
         let frame = Frame::new(canvas.take_draw_list(), width, height);
-        let metadata =
-            FrameRenderMetadata::new(scale, 1, 1, self.generation, self.generation, damage);
+        let metadata = FrameRenderMetadata::new(scale, 1, 1, self.generation, self.generation, damage);
         #[cfg(feature = "wgpu")]
         let scene = render_plan.is_none().then(|| {
             aimer_cupid::compositor::CompositorScene::from_draw_list(
@@ -375,19 +365,14 @@ impl NativeRenderContext {
         #[cfg(not(feature = "wgpu"))]
         let scene = None;
         build.finish(FramePhase::Build);
-        Some(FramePacket::with_render_plan(
-            frame,
-            metadata,
-            scene,
-            render_plan,
-        ).recorded_as(aimer_platform::frames::take_finished()))
+        Some(
+            FramePacket::with_render_plan(frame, metadata, scene, render_plan)
+                .recorded_as(aimer_platform::frames::take_finished()),
+        )
     }
 
     /// Submits without waiting, returning the original packet when the pipeline is full.
-    pub fn try_present_packet(
-        &mut self,
-        packet: FramePacket,
-    ) -> Result<PresentOutcome, FramePacket> {
+    pub fn try_present_packet(&mut self, packet: FramePacket) -> Result<PresentOutcome, FramePacket> {
         if let Some(inline) = &mut self.inline {
             return Ok(inline.present_packet(packet));
         }
@@ -449,19 +434,11 @@ impl NativeRenderContext {
         let deadline = aimer_time::Instant::now() + RESIZE_PRESENT_TIMEOUT;
         let mut status = std::mem::take(&mut self.carried);
         let mut consumed = false;
-        while self
-            .worker
-            .as_ref()
-            .is_some_and(|worker| worker.outstanding() > 0)
-        {
+        while self.worker.as_ref().is_some_and(|worker| worker.outstanding() > 0) {
             let Some(remaining) = deadline.checked_duration_since(aimer_time::Instant::now()) else {
                 break;
             };
-            let Some(event) = self
-                .worker
-                .as_mut()
-                .and_then(|worker| worker.wait(remaining))
-            else {
+            let Some(event) = self.worker.as_mut().and_then(|worker| worker.wait(remaining)) else {
                 break;
             };
             self.apply_event(event, &mut status);
@@ -517,9 +494,7 @@ impl NativeRenderContext {
     /// Finishes one worker event on the UI thread, including presentation.
     fn apply_event(&mut self, event: WorkerEvent<BackendOutput>, status: &mut CompletionStatus) {
         match event {
-            WorkerEvent::Ready {
-                max_texture_dimension,
-            } => {
+            WorkerEvent::Ready { max_texture_dimension } => {
                 self.max_dimension = max_texture_dimension;
                 self.size = self.clamp(self.size);
                 self.ready = true;
@@ -527,18 +502,13 @@ impl NativeRenderContext {
             WorkerEvent::Completed(frame) => {
                 aimer_utils::frame_trace("completion_applied", 0.0, 0.0);
                 let presented = match frame.output {
-                    BackendOutput::Presented(presented) => {
-                        presented && !self.suspended && !self.closing
-                    }
+                    BackendOutput::Presented(presented) => presented && !self.suspended && !self.closing,
                     #[cfg(all(not(feature = "wgpu"), any(target_os = "macos", target_os = "ios")))]
                     BackendOutput::Metal(drawable) => {
                         !self.suspended
                             && !self.closing
                             && frame.generation == self.generation
-                            && self
-                                .host
-                                .as_mut()
-                                .is_some_and(|host| host.present(drawable))
+                            && self.host.as_mut().is_some_and(|host| host.present(drawable))
                     }
                 };
                 // a: 1 when the frame went on screen.
@@ -611,22 +581,13 @@ pub(super) fn wake_event_loop() {
 
 #[cfg(all(not(feature = "wgpu"), any(target_os = "macos", target_os = "ios")))]
 fn start_metal(seed: MetalSeed) -> FrameWorker<BackendOutput> {
-    FrameWorker::spawn(
-        move || objc2::rc::autoreleasepool(|_| seed.create()),
-        wake_event_loop,
-    )
+    FrameWorker::spawn(move || objc2::rc::autoreleasepool(|_| seed.create()), wake_event_loop)
 }
 
-#[cfg(all(
-    not(feature = "wgpu"),
-    not(any(target_os = "macos", target_os = "ios"))
-))]
+#[cfg(all(not(feature = "wgpu"), not(any(target_os = "macos", target_os = "ios"))))]
 struct NativePresenter(InlineRenderContext);
 
-#[cfg(all(
-    not(feature = "wgpu"),
-    not(any(target_os = "macos", target_os = "ios"))
-))]
+#[cfg(all(not(feature = "wgpu"), not(any(target_os = "macos", target_os = "ios"))))]
 impl crate::raster::WorkerPresenter for NativePresenter {
     type Output = BackendOutput;
     fn resize(&mut self, size: PhysicalSize<u32>) {

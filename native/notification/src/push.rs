@@ -19,7 +19,10 @@ struct Sink {
     token: Option<String>,
 }
 
-static SINK: Mutex<Sink> = Mutex::new(Sink { handler: None, token: None });
+static SINK: Mutex<Sink> = Mutex::new(Sink {
+    handler: None,
+    token: None,
+});
 
 fn lock() -> MutexGuard<'static, Sink> {
     SINK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -41,7 +44,11 @@ pub(crate) fn attach(handler: &NotificationHandler) {
 /// Stops delivering to `handler`, unless another one has taken over.
 pub(crate) fn detach(handler: &NotificationHandler) {
     let mut sink = lock();
-    if sink.handler.as_ref().is_some_and(|current| Arc::ptr_eq(current, handler)) {
+    if sink
+        .handler
+        .as_ref()
+        .is_some_and(|current| Arc::ptr_eq(current, handler))
+    {
         sink.handler = None;
     }
 }
@@ -121,7 +128,10 @@ pub(crate) mod tests {
         let (handler, seen) = collector();
         attach(&handler);
         report_token("abc");
-        report_message(PushMessage { title: Some("t".into()), ..PushMessage::default() });
+        report_message(PushMessage {
+            title: Some("t".into()),
+            ..PushMessage::default()
+        });
         report_failure("nope");
         assert_eq!(
             *seen.lock().unwrap(),
@@ -145,7 +155,10 @@ pub(crate) mod tests {
         report_token("early");
         let (handler, seen) = collector();
         attach(&handler);
-        assert_eq!(*seen.lock().unwrap(), vec![NotificationEvent::PushToken("early".into())]);
+        assert_eq!(
+            *seen.lock().unwrap(),
+            vec![NotificationEvent::PushToken("early".into())]
+        );
         detach(&handler);
         reset();
     }

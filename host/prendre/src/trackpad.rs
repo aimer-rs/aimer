@@ -33,15 +33,23 @@ pub(crate) struct Pacing {
 ///
 /// A step is under twenty milliseconds, with room to spare for a late wake-up,
 /// which is what the receiving side needs to call the stream a trackpad.
-pub(crate) const TRACKPAD: Pacing =
-    Pacing { step: Duration::from_millis(12), min_auto_millis: 300.0, max_auto_millis: 2400.0, millis_per_pixel: 0.8 };
+pub(crate) const TRACKPAD: Pacing = Pacing {
+    step: Duration::from_millis(12),
+    min_auto_millis: 300.0,
+    max_auto_millis: 2400.0,
+    millis_per_pixel: 0.8,
+};
 
 /// A window edge pulled briskly, the way a hand drags a border: 200 pixels take
 /// about a quarter of a second and nothing takes more than 0.6 s. A step a frame
 /// at 60 Hz, because every step is a whole layout of the window and the loop
 /// cannot take them faster than it draws.
-pub(crate) const RESIZE: Pacing =
-    Pacing { step: Duration::from_millis(16), min_auto_millis: 120.0, max_auto_millis: 600.0, millis_per_pixel: 0.45 };
+pub(crate) const RESIZE: Pacing = Pacing {
+    step: Duration::from_millis(16),
+    min_auto_millis: 120.0,
+    max_auto_millis: 600.0,
+    millis_per_pixel: 0.45,
+};
 
 /// Less than this is no scroll at all.
 const MIN_DISTANCE: f32 = 0.5;
@@ -65,7 +73,10 @@ pub(crate) fn plan(dx: f32, dy: f32, millis: Option<u32>) -> Plan {
 /// cadence without one.
 pub(crate) fn plan_every(dx: f32, dy: f32, millis: Option<u32>, every: Option<u32>) -> Plan {
     let pacing = match every {
-        Some(every) => Pacing { step: Duration::from_millis(u64::from(every.max(1))), ..TRACKPAD },
+        Some(every) => Pacing {
+            step: Duration::from_millis(u64::from(every.max(1))),
+            ..TRACKPAD
+        },
         None => TRACKPAD,
     };
     plan_with(dx, dy, millis, pacing)
@@ -75,7 +86,10 @@ pub(crate) fn plan_every(dx: f32, dy: f32, millis: Option<u32>, every: Option<u3
 pub(crate) fn plan_with(dx: f32, dy: f32, millis: Option<u32>, pacing: Pacing) -> Plan {
     let distance = dx.hypot(dy);
     if distance < MIN_DISTANCE {
-        return Plan { steps: Vec::new(), interval: Duration::ZERO };
+        return Plan {
+            steps: Vec::new(),
+            interval: Duration::ZERO,
+        };
     }
     let total = match millis {
         Some(millis) => millis.clamp(1, MAX_MILLIS) as f32,
@@ -98,7 +112,10 @@ pub(crate) fn plan_with(dx: f32, dy: f32, millis: Option<u32>, pacing: Pacing) -
             (now.0 - before.0, now.1 - before.1)
         })
         .collect();
-    Plan { steps, interval: Duration::from_secs_f32(total / count as f32 / 1000.0) }
+    Plan {
+        steps,
+        interval: Duration::from_secs_f32(total / count as f32 / 1000.0),
+    }
 }
 
 /// Slow out of the start, fastest in the middle, slow into the end: a finger

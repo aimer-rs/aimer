@@ -7,9 +7,7 @@ use std::rc::Rc;
 
 use aimer_cupid::draw_cmd::Rect;
 use aimer_widget::base::{BuildContext, ResolvedSize};
-use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget,
-};
+use aimer_widget::{AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget};
 
 use crate::flex::test_support::dummy_build_context;
 use crate::flex::{OverflowBehavior, Row};
@@ -115,10 +113,7 @@ fn a_stranger_is_not_given_wrapped_geometry() {
     let row = wrapped_row(&ctx);
     let stranger = Fixed(1.0, 1.0).to_element(&ctx);
 
-    assert!(
-        row.child_geometry_at(&ctx, stranger.as_ref(), 0)
-            .is_none()
-    );
+    assert!(row.child_geometry_at(&ctx, stranger.as_ref(), 0).is_none());
 }
 
 /// A leaf that counts how often it is measured.
@@ -171,10 +166,8 @@ fn syncing_every_wrapped_child_measures_the_list_once() {
     let mut children = Vec::new();
     row.visit_retained_children(&mut |index, child| children.push((index, child)));
     for (index, child) in &children {
-        row.child_geometry_at(&ctx, *child, *index)
-            .unwrap();
-        row.child_context_at(&ctx, *child, *index)
-            .unwrap();
+        row.child_geometry_at(&ctx, *child, *index).unwrap();
+        row.child_context_at(&ctx, *child, *index).unwrap();
     }
 
     assert!(
@@ -205,14 +198,34 @@ fn a_flex_places_each_child_in_one_answer_that_matches_the_separate_hooks() {
             let placement = row
                 .child_placement_at(&ctx, child, index)
                 .unwrap_or_else(|| panic!("wrap {wrap}: child {index} has no placement"));
-            let context = row.child_context_at(&ctx, child, index).expect("a placed child has a context");
-            assert_eq!(placement.geometry, row.child_geometry_at(&ctx, child, index), "wrap {wrap}, child {index}");
-            assert_eq!(placement.clip_radius, row.child_clip_radius(&ctx, child), "wrap {wrap}, child {index}");
-            assert_eq!(placement.context.box_constraint, context.box_constraint, "wrap {wrap}, child {index}");
-            assert_eq!(placement.context.visible_rect(), context.visible_rect(), "wrap {wrap}, child {index}");
+            let context = row
+                .child_context_at(&ctx, child, index)
+                .expect("a placed child has a context");
+            assert_eq!(
+                placement.geometry,
+                row.child_geometry_at(&ctx, child, index),
+                "wrap {wrap}, child {index}"
+            );
+            assert_eq!(
+                placement.clip_radius,
+                row.child_clip_radius(&ctx, child),
+                "wrap {wrap}, child {index}"
+            );
+            assert_eq!(
+                placement.context.box_constraint, context.box_constraint,
+                "wrap {wrap}, child {index}"
+            );
+            assert_eq!(
+                placement.context.visible_rect(),
+                context.visible_rect(),
+                "wrap {wrap}, child {index}"
+            );
         }
         let stranger = Fixed(1.0, 1.0).to_element(&ctx);
-        assert!(row.child_placement_at(&ctx, stranger.as_ref(), 0).is_none(), "wrap {wrap}");
+        assert!(
+            row.child_placement_at(&ctx, stranger.as_ref(), 0).is_none(),
+            "wrap {wrap}"
+        );
     }
 }
 
@@ -230,7 +243,9 @@ fn children_start_on_whole_device_pixels() {
                 .to_element(&ctx);
             let mut starts = Vec::new();
             row.visit_retained_children(&mut |index, child| {
-                let (bounds, _) = row.child_geometry_at(&ctx, child, index).expect("a child of a flex has a place");
+                let (bounds, _) = row
+                    .child_geometry_at(&ctx, child, index)
+                    .expect("a child of a flex has a place");
                 starts.push(bounds.x);
                 for value in [bounds.x * scale, bounds.y * scale] {
                     assert!((value - value.round()).abs() < 1e-3, "{name} at {scale}: {bounds:?}");

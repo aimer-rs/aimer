@@ -14,14 +14,12 @@
 //! cargo run -p aimer_laboratory --example framework_baseline --release
 //! ```
 
+use aimer_time::Instant;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::hint::black_box;
-use aimer_time::Instant;
 
-use aimer::animation::{
-    Animated, AnimatedBuilder, AnimatedPaint, AnimationController, AnimationEffect, curves,
-};
+use aimer::animation::{Animated, AnimatedBuilder, AnimatedPaint, AnimationController, AnimationEffect, curves};
 use aimer::events::element::{ElementEvent, KeyAction, Modifiers, NamedKey};
 use aimer::events::pointer::{PointerButton, PointerInfo};
 use aimer::input::button::Button;
@@ -30,8 +28,12 @@ use aimer::quiver::winit::{
     dpi::{PhysicalPosition, PhysicalSize},
     event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent},
 };
-use aimer::{Align, AnyElement, AnyWidget, BuildContext, Color, Column, Container, Drawable, Element, EventDispatcher, EventElement, Expanded, FocusBehavior, FocusNode, Focusable, LayoutElement, OverflowBehavior, Positioned, Rebuildable, Scrollable, SizedBox, Stack, Vec2d, VisitorElement, Widget};
 use aimer::quiver::{AimerApp, HeadlessOptions};
+use aimer::{
+    Align, AnyElement, AnyWidget, BuildContext, Color, Column, Container, Drawable, Element, EventDispatcher,
+    EventElement, Expanded, FocusBehavior, FocusNode, Focusable, LayoutElement, OverflowBehavior, Positioned,
+    Rebuildable, Scrollable, SizedBox, Stack, Vec2d, VisitorElement, Widget,
+};
 
 const ROUNDS: usize = 7;
 const WARMUP_FRAMES: usize = 8;
@@ -91,11 +93,7 @@ fn reset_allocations() {
 /// uniform-stride fast path.
 fn row(index: usize) -> AnyWidget {
     let height = 20.0 + (index % 5) as f32;
-    let color = if index % 2 == 0 {
-        Color::WHITE
-    } else {
-        Color::BLACK
-    };
+    let color = if index % 2 == 0 { Color::WHITE } else { Color::BLACK };
     Container::new()
         .color(color)
         .box_child(SizedBox::new().width(800.0).height(height))
@@ -129,11 +127,7 @@ fn scrollable_wrapped_column(count: usize) -> AnyWidget {
 
 fn focusable_column(count: usize) -> AnyWidget {
     Column::new()
-        .children((0..count).map(|index| {
-            Focusable::new()
-                .behavior(FocusBehavior::OnPress)
-                .child(row(index))
-        }))
+        .children((0..count).map(|index| Focusable::new().behavior(FocusBehavior::OnPress).child(row(index))))
         .boxed()
 }
 
@@ -145,11 +139,7 @@ fn stateful_column(count: usize) -> AnyWidget {
 
 fn animated_row(index: usize, value: f32) -> AnyWidget {
     let height = 20.0 + (index % 5) as f32 + value * 0.25;
-    let color = if index % 2 == 0 {
-        Color::WHITE
-    } else {
-        Color::BLACK
-    };
+    let color = if index % 2 == 0 { Color::WHITE } else { Color::BLACK };
     Container::new()
         .color(color)
         .box_child(SizedBox::new().width(800.0).height(height))
@@ -188,9 +178,7 @@ fn retained_paint_probe() -> AnyWidget {
 fn retained_paint_column(count: usize) -> AnyWidget {
     let controller = AnimationController::with_millis(1_000, curves::LINEAR);
     controller.forward_from_first_tick();
-    AnimatedPaint::new(controller, stable_column(count))
-        .opacity()
-        .boxed()
+    AnimatedPaint::new(controller, stable_column(count)).opacity().boxed()
 }
 
 /// A fixed visual animation whose stable child can be retained while opacity
@@ -224,9 +212,7 @@ fn stable_column(count: usize) -> AnyWidget {
 }
 
 fn stable_column_with_animation(count: usize) -> AnyWidget {
-    Stack::new()
-        .children([stable_column(count), animated_probe()])
-        .boxed()
+    Stack::new().children([stable_column(count), animated_probe()]).boxed()
 }
 
 /// A direct-child uniform column that exercises the compact stride table.
@@ -240,11 +226,7 @@ fn uniform_size_column(count: usize) -> AnyWidget {
 /// adding container, color, or application drawing work.
 fn varying_size_column(count: usize) -> AnyWidget {
     Column::new()
-        .children((0..count).map(|index| {
-            SizedBox::new()
-                .width(800.0)
-                .height(20.0 + (index % 5) as f32)
-        }))
+        .children((0..count).map(|index| SizedBox::new().width(800.0).height(20.0 + (index % 5) as f32)))
         .boxed()
 }
 
@@ -257,9 +239,7 @@ fn expanded_column(count: usize) -> AnyWidget {
             if index % 4 == 0 {
                 row(index)
             } else {
-                Expanded::new()
-                    .flex((index % 3 + 1) as f32)
-                    .box_child(row(index))
+                Expanded::new().flex((index % 3 + 1) as f32).box_child(row(index))
             }
         }))
         .boxed()
@@ -267,21 +247,13 @@ fn expanded_column(count: usize) -> AnyWidget {
 
 fn layered_column(count: usize) -> AnyWidget {
     Column::new()
-        .children((0..count).map(|index| {
-            Align::new()
-                .layer((count - index) as u32)
-                .box_child(row(index))
-        }))
+        .children((0..count).map(|index| Align::new().layer((count - index) as u32).box_child(row(index))))
         .boxed()
 }
 
 fn layered_stack(count: usize) -> AnyWidget {
     Stack::new()
-        .children((0..count).map(|index| {
-            Align::new()
-                .layer((count - index) as u32)
-                .box_child(row(index))
-        }))
+        .children((0..count).map(|index| Align::new().layer((count - index) as u32).box_child(row(index))))
         .boxed()
 }
 
@@ -292,11 +264,7 @@ fn sparse_layered_stack(count: usize) -> AnyWidget {
     Stack::new()
         .children((0..count).map(|index| {
             let height = 20.0 + (index % 5) as f32;
-            let color = if index % 2 == 0 {
-                Color::WHITE
-            } else {
-                Color::BLACK
-            };
+            let color = if index % 2 == 0 { Color::WHITE } else { Color::BLACK };
             Positioned::new()
                 .top(index as f32 * 24.0)
                 .layer((count - index) as u32)
@@ -329,7 +297,6 @@ impl VisitorElement for TraversalElement {
             visitor(child.as_ref());
         }
     }
-
 
     #[inline]
     fn structural_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
@@ -381,14 +348,7 @@ fn traversal_tree(count: usize, focusable: bool) -> (AnyElement, Option<FocusNod
         })
         .collect();
 
-    (
-        TraversalElement {
-            children,
-            node: None,
-        }
-        .boxed(),
-        first_node,
-    )
+    (TraversalElement { children, node: None }.boxed(), first_node)
 }
 
 fn windowed_list() -> AnyWidget {
@@ -423,9 +383,7 @@ fn print_measurement(name: &str, samples: &mut [f64], allocations_per_frame: f64
     );
 }
 
-fn start_headless(
-    build: impl FnOnce() -> AnyWidget,
-) -> aimer::quiver::HeadlessAimerApp<ModalHost<AnyWidget>> {
+fn start_headless(build: impl FnOnce() -> AnyWidget) -> aimer::quiver::HeadlessAimerApp<ModalHost<AnyWidget>> {
     AimerApp::start_headless_with(
         build(),
         HeadlessOptions {
@@ -450,11 +408,7 @@ fn measure_cold_frames(name: &str, build: impl Fn() -> AnyWidget) {
     }
 
     allocations_per_frame /= ROUNDS as f64;
-    print_measurement(
-        &format!("{name} (cold frame)"),
-        &mut samples,
-        allocations_per_frame,
-    );
+    print_measurement(&format!("{name} (cold frame)"), &mut samples, allocations_per_frame);
 }
 
 fn measure_cached_frames(name: &str, build: impl Fn() -> AnyWidget) {
@@ -495,11 +449,7 @@ fn cursor_move(index: usize, device_id: DeviceId) -> WindowEvent {
 }
 
 fn resize(index: usize) -> WindowEvent {
-    let width = if index % 2 == 0 {
-        FRAME_WIDTH - 1
-    } else {
-        FRAME_WIDTH
-    };
+    let width = if index % 2 == 0 { FRAME_WIDTH - 1 } else { FRAME_WIDTH };
     WindowEvent::Resized(PhysicalSize::new(width, FRAME_HEIGHT))
 }
 
@@ -534,11 +484,7 @@ fn measure_pointer_moves(name: &str, build: impl Fn() -> AnyWidget) {
     }
 
     allocations_per_event /= ROUNDS as f64;
-    print_measurement(
-        &format!("{name} (pointer move)"),
-        &mut samples,
-        allocations_per_event,
-    );
+    print_measurement(&format!("{name} (pointer move)"), &mut samples, allocations_per_event);
 }
 
 fn measure_resizes(name: &str, build: impl Fn() -> AnyWidget) {
@@ -563,11 +509,7 @@ fn measure_resizes(name: &str, build: impl Fn() -> AnyWidget) {
     }
 
     allocations_per_resize /= ROUNDS as f64;
-    print_measurement(
-        &format!("{name} (resize)"),
-        &mut samples,
-        allocations_per_resize,
-    );
+    print_measurement(&format!("{name} (resize)"), &mut samples, allocations_per_resize);
 }
 
 /// Measures a wheel event together with the frame it schedules. The headless
@@ -649,11 +591,7 @@ fn measure_framework_dispatch(name: &str, count: usize, focusable: bool) {
 }
 
 fn main() {
-    let profile = if cfg!(debug_assertions) {
-        "debug"
-    } else {
-        "release"
-    };
+    let profile = if cfg!(debug_assertions) { "debug" } else { "release" };
     println!(
         "framework baseline ({profile} profile, {ROUNDS} rounds, \
          {MEASURED_FRAMES} measured operations)"
@@ -681,15 +619,9 @@ fn main() {
 
     println!("\nresize workloads");
     for count in [256, 2_048] {
-        measure_resizes(&format!("eager column: {count} rows"), move || {
-            eager_column(count)
-        });
-        measure_resizes(&format!("layered column: {count} rows"), move || {
-            layered_column(count)
-        });
-        measure_resizes(&format!("layered stack: {count} rows"), move || {
-            layered_stack(count)
-        });
+        measure_resizes(&format!("eager column: {count} rows"), move || eager_column(count));
+        measure_resizes(&format!("layered column: {count} rows"), move || layered_column(count));
+        measure_resizes(&format!("layered stack: {count} rows"), move || layered_stack(count));
     }
     measure_resizes(&windowed_name, windowed_list);
 
@@ -721,15 +653,9 @@ fn main() {
 
     println!("\npointer hit-test workloads");
     for count in EAGER_COUNTS {
-        measure_pointer_moves(&format!("eager column: {count} rows"), move || {
-            eager_column(count)
-        });
-        measure_pointer_moves(&format!("layered column: {count} rows"), move || {
-            layered_column(count)
-        });
-        measure_pointer_moves(&format!("layered stack: {count} rows"), move || {
-            layered_stack(count)
-        });
+        measure_pointer_moves(&format!("eager column: {count} rows"), move || eager_column(count));
+        measure_pointer_moves(&format!("layered column: {count} rows"), move || layered_column(count));
+        measure_pointer_moves(&format!("layered stack: {count} rows"), move || layered_stack(count));
         if count != 32 {
             measure_pointer_moves(&format!("sparse layered stack: {count} rows"), move || {
                 sparse_layered_stack(count)
@@ -746,10 +672,9 @@ fn main() {
     }
     println!("\nwrapped-column regression");
     for count in [256, 2_048] {
-        measure_scrolls(
-            &format!("scrollable wrapped column: {count} rows"),
-            move || scrollable_wrapped_column(count),
-        );
+        measure_scrolls(&format!("scrollable wrapped column: {count} rows"), move || {
+            scrollable_wrapped_column(count)
+        });
     }
     measure_scrolls(&windowed_name, windowed_list);
 
@@ -772,24 +697,19 @@ fn main() {
     println!("\nanimation workloads");
     measure_cached_frames("animation framework shell", animated_probe);
     measure_cached_frames("retained paint framework shell", retained_paint_probe);
-    measure_cached_frames(
-        "compositor animation framework shell",
-        compositor_animation_probe,
-    );
+    measure_cached_frames("compositor animation framework shell", compositor_animation_probe);
     for count in [256, 2_048] {
         measure_cached_frames(&format!("animated column: {count} rows"), move || {
             animated_column(count)
         });
-        measure_cached_frames(
-            &format!("stable column + animation: {count} rows"),
-            move || stable_column_with_animation(count),
-        );
+        measure_cached_frames(&format!("stable column + animation: {count} rows"), move || {
+            stable_column_with_animation(count)
+        });
         measure_cached_frames(&format!("retained paint column: {count} rows"), move || {
             retained_paint_column(count)
         });
-        measure_cached_frames(
-            &format!("compositor animation column: {count} rows"),
-            move || compositor_animation_column(count),
-        );
+        measure_cached_frames(&format!("compositor animation column: {count} rows"), move || {
+            compositor_animation_column(count)
+        });
     }
 }

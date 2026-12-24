@@ -39,7 +39,9 @@ impl Hasher for FastHasher {
         }
         if len - at >= 4 {
             // SAFETY: the four bytes from `at` are in `bytes`.
-            self.mix(u64::from(u32::from_le(unsafe { start.add(at).cast::<u32>().read_unaligned() })));
+            self.mix(u64::from(u32::from_le(unsafe {
+                start.add(at).cast::<u32>().read_unaligned()
+            })));
             at += 4;
         }
         let mut last = 0u64;
@@ -95,7 +97,9 @@ impl Default for FastBuildHasher {
     #[inline]
     fn default() -> Self {
         static ANCHOR: u8 = 0;
-        Self { seed: (&raw const ANCHOR).addr() as u64 }
+        Self {
+            seed: (&raw const ANCHOR).addr() as u64,
+        }
     }
 }
 
@@ -152,7 +156,9 @@ mod tests {
     fn counters_and_similar_strings_spread_over_both_ends_of_the_hash() {
         let build = FastBuildHasher::default();
         let counters: Vec<u64> = (0..4096u64).map(|n| build.hash_one(n)).collect();
-        let lines: Vec<u64> = (0..4096).map(|n| build.hash_one(format!("let value_{n} = {n};"))).collect();
+        let lines: Vec<u64> = (0..4096)
+            .map(|n| build.hash_one(format!("let value_{n} = {n};")))
+            .collect();
         for hashes in [counters, lines] {
             assert_eq!(distinct(hashes.clone()), 4096);
             assert!(distinct(hashes.iter().map(|hash| hash & 0xfff).collect()) > 2400);

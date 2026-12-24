@@ -1,10 +1,10 @@
 //! A focused showcase for keeping a field clear of the on-screen keyboard.
 
-use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::input::TextEditingController;
 use aimer::input::input::{InputType, TextField};
+use aimer::quiver::AimerApp;
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 /// Starts the keyboard-avoiding showcase on its own.
@@ -13,7 +13,9 @@ use aimer::*;
 /// wraps it too.
 pub fn start_keyboard_avoiding_example() {
     AimerApp::start(crate::theme::provide(
-        KeyboardAvoiding::new().child(KeyboardAvoidingExample::new()).boxed(),
+        KeyboardAvoiding::new()
+            .child(KeyboardAvoidingExample::new())
+            .boxed(),
     ))
 }
 
@@ -53,8 +55,14 @@ impl Widget for KeyboardAvoidingExample {
                 Container::new()
                     .padding(LayoutSpacing::all(8))
                     .child(
-                        Text::new(format!("Message {index}: the list scrolls above the composer."))
-                            .text_style(TextStyle::new().font_size(16).color(theme.on_background_color)),
+                        Text::new(format!(
+                            "Message {index}: the list scrolls above the composer."
+                        ))
+                        .text_style(
+                            TextStyle::new()
+                                .font_size(16)
+                                .color(theme.on_background_color),
+                        ),
                     )
                     .boxed()
             })

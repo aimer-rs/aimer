@@ -51,10 +51,7 @@ fn coverage_spans_match_sample_counting_across_pixel_and_vector_boundaries() {
                 let mut actual = vec![0_u8; width + 2];
                 let spans = [CoverageSpan { start, end }];
                 let written = fill_coverage_spans(&spans, 1, width, grid, &mut actual);
-                assert_eq!(
-                    actual, expected,
-                    "grid {grid}, width {width}, span {start}..{end}"
-                );
+                assert_eq!(actual, expected, "grid {grid}, width {width}, span {start}..{end}");
                 assert_eq!(written, expected.iter().any(|&x| x != 0));
             }
         }
@@ -64,8 +61,8 @@ fn coverage_spans_match_sample_counting_across_pixel_and_vector_boundaries() {
 #[test]
 #[ignore = "manual uncached scan-conversion benchmark"]
 fn profile_scan_conversion() {
-    use std::hint::black_box;
     use aimer_time::Instant;
+    use std::hint::black_box;
 
     for size in [8, 16, 32, 64, 128] {
         let extent = size as f32;
@@ -141,10 +138,7 @@ fn profile_scan_conversion() {
 fn disjoint_spans_share_partial_pixels_without_losing_coverage() {
     for grid in [4_u32, 8] {
         let spans = [
-            CoverageSpan {
-                start: 0.0,
-                end: 0.375,
-            },
+            CoverageSpan { start: 0.0, end: 0.375 },
             CoverageSpan {
                 start: 0.625,
                 end: 17.375,
@@ -218,15 +212,7 @@ fn scan_conversion_validates_storage_and_preserves_zero_coverage() {
         &mut scratch
     ));
     assert_eq!(bitmap, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 99]);
-    assert!(!scan_convert_into_with_rows(
-        &[],
-        None,
-        0,
-        1,
-        8,
-        &mut [],
-        &mut scratch
-    ));
+    assert!(!scan_convert_into_with_rows(&[], None, 0, 1, 8, &mut [], &mut scratch));
 }
 
 #[test]
@@ -289,10 +275,7 @@ fn scan_conversion_keeps_overlapping_contours_filled() {
         &mut RasterScratch::default(),
     );
 
-    assert_eq!(
-        bitmap[5], 255,
-        "overlapping contours must not create a hole"
-    );
+    assert_eq!(bitmap[5], 255, "overlapping contours must not create a hole");
 }
 
 #[test]
@@ -361,9 +344,7 @@ fn default_scan_conversion_preserves_fine_edge_coverage() {
 
     assert!(
         bitmap.iter().any(|coverage| {
-            *coverage > 0
-                && *coverage < 255
-                && !matches!(*coverage, 63 | 64 | 127 | 128 | 191 | 192)
+            *coverage > 0 && *coverage < 255 && !matches!(*coverage, 63 | 64 | 127 | 128 | 191 | 192)
         }),
         "the diagonal edge should contain coverage finer than a 2x2 grid: {bitmap:?}"
     );
@@ -384,26 +365,10 @@ fn optimized_scan_conversion_reuses_scratch_and_matches_reference() {
     let mut actual = vec![0; 16];
     let mut scratch = RasterScratch::default();
 
-    scan_convert_into_with_rows(
-        &edges,
-        Some(&row_edges),
-        4,
-        4,
-        SAMPLE_GRID,
-        &mut actual,
-        &mut scratch,
-    );
+    scan_convert_into_with_rows(&edges, Some(&row_edges), 4, 4, SAMPLE_GRID, &mut actual, &mut scratch);
     let active_capacity = scratch.active_edges.capacity();
     let position_capacity = scratch.active_positions.capacity();
-    scan_convert_into_with_rows(
-        &edges,
-        Some(&row_edges),
-        4,
-        4,
-        SAMPLE_GRID,
-        &mut actual,
-        &mut scratch,
-    );
+    scan_convert_into_with_rows(&edges, Some(&row_edges), 4, 4, SAMPLE_GRID, &mut actual, &mut scratch);
 
     assert_eq!(actual, expected);
     assert!(active_capacity > 0);
@@ -457,8 +422,7 @@ fn precomputed_scanline_plan_matches_reference_for_slanted_holes() {
     ];
     let edges = contours_to_edges(&contours);
     let row_edges = edge_rows(&edges, 5).expect("the test rows should build");
-    let plan = build_scanline_plan(&edges, &row_edges, 5, 5, SAMPLE_GRID)
-        .expect("the bounded test plan should build");
+    let plan = build_scanline_plan(&edges, &row_edges, 5, 5, SAMPLE_GRID).expect("the bounded test plan should build");
     let mut actual = vec![0; 25];
 
     assert!(fill_scanline_plan(&plan, 5, 5, &mut actual));
@@ -485,8 +449,8 @@ fn active_edge_coverage_matches_reference_for_a_slanted_outline() {
         ],
     };
     let flattened = flattened_path(&path, 1.0, 0, 0, 0.0).expect("the test path should flatten");
-    let actual = build_coverage_bitmap(&flattened, &mut RasterScratch::default())
-        .expect("the active-edge bitmap should build");
+    let actual =
+        build_coverage_bitmap(&flattened, &mut RasterScratch::default()).expect("the active-edge bitmap should build");
 
     assert_eq!(actual, scan_convert_reference(&contours, 5, 5, 25));
 }

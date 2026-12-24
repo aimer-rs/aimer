@@ -94,10 +94,7 @@ impl Linear {
     /// bar whose content is padded. Non-finite values are treated as zero.
     #[inline]
     pub const fn inset(mut self, x: f32, y: f32) -> Self {
-        self.inset = (
-            if x.is_finite() { x } else { 0.0 },
-            if y.is_finite() { y } else { 0.0 },
-        );
+        self.inset = (if x.is_finite() { x } else { 0.0 }, if y.is_finite() { y } else { 0.0 });
         self
     }
 
@@ -124,7 +121,11 @@ impl IndicatorTrack for Linear {
 
     #[inline]
     fn origin(&self, position: f32) -> (f32, f32) {
-        let along = if position.is_finite() { position * self.pitch() } else { 0.0 };
+        let along = if position.is_finite() {
+            position * self.pitch()
+        } else {
+            0.0
+        };
         match self.axis {
             Axis::Horizontal => (self.inset.0 + along, self.inset.1),
             Axis::Vertical => (self.inset.0, self.inset.1 + along),
@@ -138,7 +139,11 @@ impl IndicatorTrack for Linear {
             Axis::Vertical => (point.1, self.inset.1, self.slot.height),
         };
         let pitch = self.pitch();
-        if along.is_finite() && pitch > 0.0 { (along - inset - slot * 0.5) / pitch } else { 0.0 }
+        if along.is_finite() && pitch > 0.0 {
+            (along - inset - slot * 0.5) / pitch
+        } else {
+            0.0
+        }
     }
 
     #[inline]
@@ -151,7 +156,11 @@ impl IndicatorTrack for Linear {
             Axis::Vertical => delta.1,
         };
         let pitch = self.pitch();
-        if along.is_finite() && pitch > 0.0 { position + along / pitch } else { position }
+        if along.is_finite() && pitch > 0.0 {
+            position + along / pitch
+        } else {
+            position
+        }
     }
 
     #[inline]
@@ -191,7 +200,11 @@ pub mod tracks {
             count,
             slot: ResolvedSize {
                 width: if width >= 0.0 && width.is_finite() { width } else { 0.0 },
-                height: if height >= 0.0 && height.is_finite() { height } else { 0.0 },
+                height: if height >= 0.0 && height.is_finite() {
+                    height
+                } else {
+                    0.0
+                },
             },
             gap: 0.0,
             inset: (0.0, 0.0),
@@ -341,7 +354,13 @@ mod tests {
     #[test]
     fn unusable_numbers_fall_back_instead_of_poisoning_layout() {
         let track = tracks::row(2, f32::NAN, -5.0).gap(f32::INFINITY).inset(f32::NAN, 2.0);
-        assert_eq!(track.slot_size(), ResolvedSize { width: 0.0, height: 0.0 });
+        assert_eq!(
+            track.slot_size(),
+            ResolvedSize {
+                width: 0.0,
+                height: 0.0
+            }
+        );
         assert_eq!(track.origin(1.0), (0.0, 2.0));
         assert_eq!(tracks::row(2, 10.0, 10.0).origin(f32::NAN), (0.0, 0.0));
         assert_eq!(tracks::row(2, 10.0, 10.0).gap(-3.0).origin(1.0), (10.0, 0.0));
@@ -428,7 +447,10 @@ mod tests {
         }
 
         fn slot_size(&self) -> ResolvedSize {
-            ResolvedSize { width: 8.0, height: 8.0 }
+            ResolvedSize {
+                width: 8.0,
+                height: 8.0,
+            }
         }
 
         fn origin(&self, position: f32) -> (f32, f32) {

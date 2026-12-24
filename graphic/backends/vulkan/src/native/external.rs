@@ -208,10 +208,8 @@ mod android {
         buffer: *mut vk::AHardwareBuffer,
         size: (u32, u32),
     ) -> Option<VulkanTexture> {
-        let loader = ash::android::external_memory_android_hardware_buffer::Device::new(
-            &core._owner.instance,
-            &core.device,
-        );
+        let loader =
+            ash::android::external_memory_android_hardware_buffer::Device::new(&core._owner.instance, &core.device);
         let mut format = vk::AndroidHardwareBufferFormatPropertiesANDROID::default();
         let mut properties = vk::AndroidHardwareBufferPropertiesANDROID::default().push_next(&mut format);
         // SAFETY: a valid buffer and out-structures.
@@ -317,7 +315,10 @@ mod tests {
 
     #[test]
     fn extensions_already_in_a_list_are_recognised() {
-        let list = [vk::KHR_MAINTENANCE1_NAME.as_ptr(), vk::KHR_EXTERNAL_MEMORY_NAME.as_ptr()];
+        let list = [
+            vk::KHR_MAINTENANCE1_NAME.as_ptr(),
+            vk::KHR_EXTERNAL_MEMORY_NAME.as_ptr(),
+        ];
         assert!(contains(&list, vk::KHR_EXTERNAL_MEMORY_NAME));
         assert!(!contains(&list, vk::KHR_BIND_MEMORY2_NAME));
     }

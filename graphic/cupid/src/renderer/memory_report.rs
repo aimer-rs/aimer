@@ -18,7 +18,11 @@ struct Mailbox {
 
 impl Mailbox {
     const fn new() -> Self {
-        Self { asked: AtomicU64::new(0), answered: AtomicU64::new(0), answer: Mutex::new(None) }
+        Self {
+            asked: AtomicU64::new(0),
+            answered: AtomicU64::new(0),
+            answer: Mutex::new(None),
+        }
     }
 
     /// Makes a request and returns its number. Numbers only grow, so a newer answer serves an older
@@ -75,7 +79,10 @@ mod tests {
     use super::*;
 
     fn stats(bytes: u64) -> RendererMemoryStats {
-        RendererMemoryStats { render_target_bytes: bytes, ..Default::default() }
+        RendererMemoryStats {
+            render_target_bytes: bytes,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -95,6 +102,10 @@ mod tests {
         assert_eq!(mailbox.since(first), Some(stats(1)));
         mailbox.answer_if_asked(|| stats(2));
         assert_eq!(mailbox.since(second), Some(stats(2)));
-        assert_eq!(mailbox.since(first), Some(stats(2)), "a newer answer serves an older request");
+        assert_eq!(
+            mailbox.since(first),
+            Some(stats(2)),
+            "a newer answer serves an older request"
+        );
     }
 }

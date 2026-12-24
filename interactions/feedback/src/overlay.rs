@@ -384,12 +384,7 @@ impl ResolvedPlacement {
 }
 
 /// Resolves an anchored overlay placement and applies the requested collision policy.
-pub fn resolve_placement(
-    anchor: Rect,
-    overlay: Size,
-    viewport: Rect,
-    spec: PlacementSpec,
-) -> ResolvedPlacement {
+pub fn resolve_placement(anchor: Rect, overlay: Size, viewport: Rect, spec: PlacementSpec) -> ResolvedPlacement {
     let preferred = candidate(anchor, overlay, spec.side, spec.align, spec.gap);
     let (rect, side) = match spec.overflow {
         OverflowPolicy::Fixed => (preferred, spec.side),
@@ -405,11 +400,7 @@ pub fn resolve_placement(
         }
     };
     let clipped = !fits(rect, viewport);
-    ResolvedPlacement {
-        rect,
-        side,
-        clipped,
-    }
+    ResolvedPlacement { rect, side, clipped }
 }
 
 /// A request passed to the application's overlay host.
@@ -696,13 +687,7 @@ fn finite_or_zero(value: f32) -> f32 {
     if value.is_finite() { value } else { 0.0 }
 }
 
-fn candidate(
-    anchor: Rect,
-    overlay: Size,
-    side: OverlaySide,
-    align: PlacementAlign,
-    gap: f32,
-) -> Rect {
+fn candidate(anchor: Rect, overlay: Size, side: OverlaySide, align: PlacementAlign, gap: f32) -> Rect {
     let cross_x = match align {
         PlacementAlign::Start => anchor.x(),
         PlacementAlign::Center => anchor.x() + (anchor.width() - overlay.width()) * 0.5,
@@ -720,24 +705,14 @@ fn candidate(
             overlay.width(),
             overlay.height(),
         ),
-        OverlaySide::Bottom => Rect::new(
-            cross_x,
-            anchor.bottom() + gap,
-            overlay.width(),
-            overlay.height(),
-        ),
+        OverlaySide::Bottom => Rect::new(cross_x, anchor.bottom() + gap, overlay.width(), overlay.height()),
         OverlaySide::Left => Rect::new(
             anchor.x() - gap - overlay.width(),
             cross_y,
             overlay.width(),
             overlay.height(),
         ),
-        OverlaySide::Right => Rect::new(
-            anchor.right() + gap,
-            cross_y,
-            overlay.width(),
-            overlay.height(),
-        ),
+        OverlaySide::Right => Rect::new(anchor.right() + gap, cross_y, overlay.width(), overlay.height()),
     }
 }
 
@@ -752,16 +727,12 @@ fn shift_into(rect: Rect, viewport: Rect) -> Rect {
     let x = if rect.width() >= viewport.width() {
         viewport.x()
     } else {
-        rect.x()
-            .max(viewport.x())
-            .min(viewport.right() - rect.width())
+        rect.x().max(viewport.x()).min(viewport.right() - rect.width())
     };
     let y = if rect.height() >= viewport.height() {
         viewport.y()
     } else {
-        rect.y()
-            .max(viewport.y())
-            .min(viewport.bottom() - rect.height())
+        rect.y().max(viewport.y()).min(viewport.bottom() - rect.height())
     };
     Rect::new(x, y, rect.width(), rect.height())
 }

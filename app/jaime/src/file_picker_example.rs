@@ -17,12 +17,12 @@
 use std::future::Future;
 use std::pin::Pin;
 
-use aimer::quiver::AimerApp;
-use aimer::text::Text;
 use aimer::file_picker::{FileFilter, FilePicker, PickError, PickedFile};
 use aimer::image_picker::{ImagePicker, MediaKind};
 use aimer::input::button::Button;
+use aimer::quiver::AimerApp;
 use aimer::style::{FontWeight, LayoutSpacing, TextAlign, TextStyle, Theme, ThemeData};
+use aimer::text::Text;
 use aimer::*;
 
 /// Lines of the log kept on screen.
@@ -66,8 +66,20 @@ impl Operation {
     /// Shows the picker this operation stands for.
     async fn pick(self) -> Result<Vec<PickedFile>, PickError> {
         match self {
-            Self::OneFile => FilePicker::new().title("Pick a file").pick().await,
-            Self::SeveralFiles => FilePicker::new().title("Pick up to five files").multiple(true).limit(5).pick().await,
+            Self::OneFile => {
+                FilePicker::new()
+                    .title("Pick a file")
+                    .pick()
+                    .await
+            }
+            Self::SeveralFiles => {
+                FilePicker::new()
+                    .title("Pick up to five files")
+                    .multiple(true)
+                    .limit(5)
+                    .pick()
+                    .await
+            }
             Self::Documents => {
                 FilePicker::new()
                     .title("Pick a document")
@@ -75,9 +87,19 @@ impl Operation {
                     .pick()
                     .await
             }
-            Self::Photos => ImagePicker::new().multiple(true).limit(9).pick().await,
+            Self::Photos => {
+                ImagePicker::new()
+                    .multiple(true)
+                    .limit(9)
+                    .pick()
+                    .await
+            }
             Self::PhotosAndVideos => {
-                ImagePicker::new().media(MediaKind::ImagesAndVideos).multiple(true).pick().await
+                ImagePicker::new()
+                    .media(MediaKind::ImagesAndVideos)
+                    .multiple(true)
+                    .pick()
+                    .await
             }
         }
     }
@@ -117,7 +139,10 @@ fn operation_callback(
 ) -> impl FnOnce() -> Pin<Box<dyn Future<Output = ()> + 'static>> {
     move || {
         Box::pin(async move {
-            if updater.read_state().busy {
+            if updater
+                .read_state()
+                .busy
+            {
                 return;
             }
             updater.set_state(|state| {
@@ -125,8 +150,13 @@ fn operation_callback(
                 state.log.clear();
             });
 
-            let lines = match operation.pick().await {
-                Ok(files) if files.is_empty() => vec!["Nothing chosen: the picker was dismissed.".to_owned()],
+            let lines = match operation
+                .pick()
+                .await
+            {
+                Ok(files) if files.is_empty() => {
+                    vec!["Nothing chosen: the picker was dismissed.".to_owned()]
+                }
                 Ok(files) => {
                     let mut lines = vec![format!("✓ {} chosen", files.len())];
                     for file in &files {
@@ -151,19 +181,28 @@ async fn describe(file: &PickedFile) -> Vec<String> {
     let mut lines = vec![format!(
         "• {} ({}, {})",
         file.name(),
-        file.mime_type().unwrap_or("unknown type"),
-        file.size().map_or_else(|| "unknown size".to_owned(), format_size),
+        file.mime_type()
+            .unwrap_or("unknown type"),
+        file.size()
+            .map_or_else(|| "unknown size".to_owned(), format_size),
     )];
     lines.push(match file.path() {
         Some(path) => format!("    path: {}", path.display()),
         None => "    path: none on this platform; read through the handle".to_owned(),
     });
-    if file.size().is_some_and(|size| size > MAX_READ_BYTES) {
+    if file
+        .size()
+        .is_some_and(|size| size > MAX_READ_BYTES)
+    {
         lines.push("    read: skipped, larger than 16 MiB".to_owned());
         return lines;
     }
     lines.push(match file.read().await {
-        Ok(bytes) => format!("    read: {} bytes, starts {}", bytes.len(), hex_prefix(&bytes)),
+        Ok(bytes) => format!(
+            "    read: {} bytes, starts {}",
+            bytes.len(),
+            hex_prefix(&bytes)
+        ),
         Err(error) => format!("    read failed: {error}"),
     });
     lines
@@ -190,8 +229,16 @@ fn hex_prefix(bytes: &[u8]) -> String {
     if bytes.is_empty() {
         return "(empty)".to_owned();
     }
-    let shown: Vec<String> = bytes.iter().take(PREVIEW_BYTES).map(|byte| format!("{byte:02x}")).collect();
-    let more = if bytes.len() > PREVIEW_BYTES { " …" } else { "" };
+    let shown: Vec<String> = bytes
+        .iter()
+        .take(PREVIEW_BYTES)
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let more = if bytes.len() > PREVIEW_BYTES {
+        " …"
+    } else {
+        ""
+    };
     format!("{}{more}", shown.join(" "))
 }
 
@@ -343,7 +390,13 @@ mod tests {
         }
 
         assert_eq!(state.log.len(), MAX_LOG_LINES);
-        assert_eq!(state.log.first().unwrap(), "line 5");
+        assert_eq!(
+            state
+                .log
+                .first()
+                .unwrap(),
+            "line 5"
+        );
     }
 
     #[test]

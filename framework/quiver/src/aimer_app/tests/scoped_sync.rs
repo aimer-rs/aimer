@@ -54,14 +54,10 @@ impl State<StatefulBox> for BoxState {
             // The same elements, a different size.
             2 => swatch(80.0, 20),
             // More elements than before.
-            3 => Column::new()
-                .children(vec![swatch(40.0, 20), swatch(40.0, 60)])
-                .boxed(),
+            3 => Column::new().children(vec![swatch(40.0, 20), swatch(40.0, 60)]).boxed(),
             // Two columns of the same shape whose first swatch differs in colour:
             // the change is below the rebuilt root, not in it.
-            5 => Column::new()
-                .children(vec![swatch(40.0, 30), swatch(40.0, 60)])
-                .boxed(),
+            5 => Column::new().children(vec![swatch(40.0, 30), swatch(40.0, 60)]).boxed(),
             6 => Column::new()
                 .children(vec![swatch(40.0, 220), swatch(40.0, 60)])
                 .boxed(),
@@ -106,9 +102,7 @@ impl Widget for Page {
         };
         let mut rows = vec![
             boxed(false),
-            Row::new()
-                .children(vec![blue(), boxed(false), blue()])
-                .boxed(),
+            Row::new().children(vec![blue(), boxed(false), blue()]).boxed(),
             boxed(true),
         ];
         rows.extend((0..20).map(|_| {
@@ -214,21 +208,13 @@ fn run(steps: &[&[(usize, u8)]], scoped_sync_disabled: bool) -> (Vec<Layout>, (u
 /// they show the same layout after every step. Returns the scoped application's
 /// (full, scoped) synchronization counts gained over the steps.
 fn compare(steps: &[&[(usize, u8)]]) -> (u64, u64) {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (scoped_layouts, counts) = run(steps, false);
     let (full_layouts, reference) = run(steps, true);
     for (number, (scoped, full)) in scoped_layouts.iter().zip(&full_layouts).enumerate() {
-        assert_eq!(
-            scoped, full,
-            "after step {number} the scoped application diverged"
-        );
+        assert_eq!(scoped, full, "after step {number} the scoped application diverged");
     }
-    assert_eq!(
-        reference.1, 0,
-        "the reference application never takes the scoped path"
-    );
+    assert_eq!(reference.1, 0, "the reference application never takes the scoped path");
     counts
 }
 
@@ -255,10 +241,7 @@ fn a_rebuild_that_changes_size_climbs_to_what_it_moved_instead_of_synchronizing_
 #[test]
 fn a_rebuild_that_adds_elements_falls_back_to_the_full_synchronization() {
     let (full, _) = compare(&[&[(0, 3)], &[(0, 0)]]);
-    assert!(
-        full >= 2,
-        "new nodes must be fully synchronized, saw {full}"
-    );
+    assert!(full >= 2, "new nodes must be fully synchronized, saw {full}");
 }
 
 #[test]
@@ -309,20 +292,13 @@ impl State<PressableBox> for PressableState {
         }
     }
 
-
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         *this.handle.borrow_mut() = Some(this.updater());
         let presses = this.presses.clone();
         aimer_input::button::Button::new()
             .on_press(move || presses.set(presses.get() + 1))
-            .decoration(
-                aimer_style::BoxDecoration::new().background_color(Color::Rgb(this.shade, 80, 80)),
-            )
-            .child(
-                SizedBox::new()
-                    .width(Dimension::Px(60.0))
-                    .height(Dimension::Px(30.0)),
-            )
+            .decoration(aimer_style::BoxDecoration::new().background_color(Color::Rgb(this.shade, 80, 80)))
+            .child(SizedBox::new().width(Dimension::Px(60.0)).height(Dimension::Px(30.0)))
     }
 }
 
@@ -386,9 +362,7 @@ fn presses_after_rebuilds(index_patching: bool) -> (Vec<usize>, (u64, u64)) {
 
 #[test]
 fn presses_reach_a_button_in_a_patched_subtree_exactly_as_they_do_after_a_rebuild() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (rebuilt_counts, rebuilt_work) = presses_after_rebuilds(false);
     let (patched_counts, patched_work) = presses_after_rebuilds(true);
 
@@ -432,16 +406,11 @@ fn run_counted(steps: &[&[(usize, u8)]], incremental: bool) -> (Vec<Layout>, Vec
 /// Runs `steps` scoped and unscoped, asserts the layouts agree, and returns the
 /// scoped run's per-step (walks, passes).
 fn compare_counted(steps: &[&[(usize, u8)]]) -> Vec<(u64, u64)> {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (scoped_layouts, counts) = run_counted(steps, true);
     let (full_layouts, reference) = run_counted(steps, false);
     for (number, (scoped, full)) in scoped_layouts.iter().zip(&full_layouts).enumerate() {
-        assert_eq!(
-            scoped, full,
-            "after step {number} the scoped application diverged"
-        );
+        assert_eq!(scoped, full, "after step {number} the scoped application diverged");
     }
     // The reference walks the tree for every rebuild; the frame that follows a
     // state update with nothing left to do may still be an empty pass.
@@ -502,17 +471,12 @@ fn a_rebuild_that_changes_size_in_a_scoped_frame_falls_back() {
     let counts = compare_counted(&[&[(1, 1)], &[(1, 0)], &[(1, 2)], &[(1, 0)]]);
 
     assert!(counts[1].0 == 0 && counts[1].1 >= 1, "{counts:?}");
-    assert!(
-        counts[2].0 >= 1,
-        "growing the box moves its neighbours: {counts:?}"
-    );
+    assert!(counts[2].0 >= 1, "growing the box moves its neighbours: {counts:?}");
 }
 
 #[test]
 fn a_pointer_move_costs_one_full_walk_and_then_updates_are_cheap_again() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut scene = Scene::new(false);
     scene.set_modes(&[(0, 1)]);
     let before = walks();
@@ -576,11 +540,7 @@ fn child_revision(scene: &Scene, name: &str, nth: usize) -> u64 {
         element.visit_children(&mut |child| collect(child, name, out));
     }
     let mut owners = Vec::new();
-    collect(
-        scene.app.app.widget_root.as_ref().unwrap().as_ref(),
-        name,
-        &mut owners,
-    );
+    collect(scene.app.app.widget_root.as_ref().unwrap().as_ref(), name, &mut owners);
     let mut child = None;
     owners[nth].visit_children(&mut |c| child = Some(c.id()));
     let node = scene
@@ -588,19 +548,12 @@ fn child_revision(scene: &Scene, name: &str, nth: usize) -> u64 {
         .app
         .render_node_for_element(child.unwrap())
         .expect("child node");
-    scene
-        .app
-        .app
-        .render_tree()
-        .draw_list_revision(node)
-        .unwrap()
+    scene.app.app.render_tree().draw_list_revision(node).unwrap()
 }
 
 #[test]
 fn a_scoped_state_frame_re_records_the_rebuilt_paint() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut scene = Scene::new(false);
     scene.set_modes(&[(0, 1)]);
     let (walks_before, passes_before) = walks();
@@ -623,9 +576,7 @@ fn a_scoped_state_frame_re_records_the_rebuilt_paint() {
 
 #[test]
 fn a_scoped_state_frame_re_records_paint_below_the_rebuilt_root() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     // The root of the rebuild is the column; its first swatch is what changes.
     fn swatch_revision(scene: &Scene) -> u64 {
         fn collect<'a>(element: &'a dyn Element, out: &mut Vec<&'a dyn Element>) {
@@ -635,10 +586,7 @@ fn a_scoped_state_frame_re_records_paint_below_the_rebuilt_root() {
             element.visit_children(&mut |child| collect(child, out));
         }
         let mut owners = Vec::new();
-        collect(
-            scene.app.app.widget_root.as_ref().unwrap().as_ref(),
-            &mut owners,
-        );
+        collect(scene.app.app.widget_root.as_ref().unwrap().as_ref(), &mut owners);
         let mut column = None;
         owners[0].visit_children(&mut |c| column = Some(c));
         let mut swatch = None;
@@ -652,12 +600,7 @@ fn a_scoped_state_frame_re_records_paint_below_the_rebuilt_root() {
             .app
             .render_node_for_element(swatch.unwrap())
             .expect("swatch node");
-        scene
-            .app
-            .app
-            .render_tree()
-            .draw_list_revision(node)
-            .unwrap()
+        scene.app.app.render_tree().draw_list_revision(node).unwrap()
     }
 
     let mut scene = Scene::new(false);
@@ -683,9 +626,7 @@ fn a_scoped_state_frame_re_records_paint_below_the_rebuilt_root() {
 
 #[test]
 fn a_synchronous_state_update_keeps_its_full_frame() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut scene = Scene::new(false);
     scene.set_modes(&[(0, 1)]);
     scene.set_modes(&[(0, 0)]);
@@ -698,9 +639,6 @@ fn a_synchronous_state_update_keeps_its_full_frame() {
     scene.app.pump_frames(3);
 
     let (walks_after, passes_after) = walks();
-    assert!(
-        walks_after > walks_before,
-        "a direct set_state walks the whole tree"
-    );
+    assert!(walks_after > walks_before, "a direct set_state walks the whole tree");
     assert_eq!(passes_after, passes_before, "and takes no pass");
 }

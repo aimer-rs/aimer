@@ -1,11 +1,7 @@
 use super::*;
 use crate::{GradientShape, MaterialGradient};
 
-fn gradient_request(
-    shape: GradientShape,
-    geometry: [f32; 4],
-    stops: &[(f32, [u8; 4])],
-) -> MaterialRequest {
+fn gradient_request(shape: GradientShape, geometry: [f32; 4], stops: &[(f32, [u8; 4])]) -> MaterialRequest {
     let mut request = MaterialRequest::new(MaterialKind::Gradient, [16.0, 16.0, 96.0, 96.0]);
     request.opacity = 1.0;
     request.corner_radii = [0.0; 4];
@@ -50,20 +46,13 @@ fn gradient_uniform_reuses_slots_without_growing_and_needs_no_capture() {
         [0, 1, 2, 3].map(|index| request.gradient.colors[index]),
         "colors travel as untouched bit patterns"
     );
-    assert_eq!(
-        color_bits(uniform.shadow)[0],
-        request.gradient.colors[4],
-        "colors 4..8"
-    );
+    assert_eq!(color_bits(uniform.shadow)[0], request.gradient.colors[4], "colors 4..8");
     assert_eq!(request.gradient.colors[3], u32::from_le_bytes([9, 8, 7, 6]));
 }
 
 // These read `MaterialPipeline`'s private state, so they stay in this crate; the
 // Metal backend is a dev-dependency.
-#[cfg(all(
-    not(feature = "wgpu"),
-    any(target_os = "macos", target_os = "ios")
-))]
+#[cfg(all(not(feature = "wgpu"), any(target_os = "macos", target_os = "ios")))]
 mod metal_pipeline_state {
     use super::*;
     use aimer_cupid_gpu::*;
@@ -75,20 +64,14 @@ mod metal_pipeline_state {
     fn a_gradient_does_not_force_a_backdrop_capture() {
         use aimer_pipeline_core::custom_pipeline::{CustomPipelineGeneric, RenderContextGeneric};
         let backend = MetalBackend::new().expect("gradient pipeline regression requires Metal");
-        let mut pipeline = MaterialPipeline::new(
-            &backend,
-            MTLPixelFormat::RGBA8Unorm,
-            crate::AntiAlias::Analytic,
-        );
+        let mut pipeline = MaterialPipeline::new(&backend, MTLPixelFormat::RGBA8Unorm, crate::AntiAlias::Analytic);
         pipeline.begin_frame();
         let request = gradient_request(
             GradientShape::Linear,
             [0.0, 0.0, 48.0, 0.0],
             &[(0.0, [0; 4]), (1.0, [255; 4])],
         );
-        let index = pipeline
-            .prepare_command(&request)
-            .expect("analytic material accepted");
+        let index = pipeline.prepare_command(&request).expect("analytic material accepted");
         pipeline.prepare(&RenderContextGeneric {
             backend: &backend,
             width: SIZE,

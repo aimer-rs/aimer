@@ -1,9 +1,7 @@
-use aimer_material_pipeline::{
-    MATERIAL_PIPELINE_NAME, MaterialKind, MaterialPipeline, MaterialRequest,
-};
 use crate::backend::{metal::MetalBackend, *};
 use crate::render_list::DrawList;
 use crate::renderer::RendererImpl;
+use aimer_material_pipeline::{MATERIAL_PIPELINE_NAME, MaterialKind, MaterialPipeline, MaterialRequest};
 use objc2_metal::MTLPixelFormat;
 
 const SIZE: u32 = 128;
@@ -15,11 +13,7 @@ fn pixel(bytes: &[u8], x: u32, y: u32) -> [u8; 4] {
     bytes[offset..offset + 4].try_into().unwrap()
 }
 
-fn render(
-    backend: &MetalBackend,
-    renderer: &mut RendererImpl<MetalBackend>,
-    draw: &DrawList,
-) -> Vec<u8> {
+fn render(backend: &MetalBackend, renderer: &mut RendererImpl<MetalBackend>, draw: &DrawList) -> Vec<u8> {
     let target = backend.create_texture(&TextureDescriptor {
         label: None,
         size: (SIZE, SIZE, 1),
@@ -162,10 +156,7 @@ fn light_edge_pixels_blend_inward_and_reflect_on_the_opposite_edge() {
         );
         assert_eq!(alpha[4], 0);
         let reflection = pixel(&pixels, 64, 110)[3];
-        assert!(
-            reflection > 0 && reflection < alpha[0],
-            "weaker opposing reflection"
-        );
+        assert!(reflection > 0 && reflection < alpha[0], "weaker opposing reflection");
         assert_eq!(pixel(&pixels, 64, 64), [0; 4]);
     }
 }
@@ -187,14 +178,8 @@ fn light_edge_pixels_are_directional_transparent_and_confined() {
     assert_eq!(pixel(&first, 64, 64), [0; 4], "transparent interior");
     assert_eq!(pixel(&first, 15, 64), [0; 4], "rim stays inside bounds");
     assert_eq!(pixel(&first, 16, 32), [0; 4], "rounded corner stays empty");
-    assert!(
-        pixel(&first, 64, 32)[3] > 40,
-        "top catches upper-left light"
-    );
-    assert!(
-        pixel(&first, 16, 64)[3] > 40,
-        "left catches upper-left light"
-    );
+    assert!(pixel(&first, 64, 32)[3] > 40, "top catches upper-left light");
+    assert!(pixel(&first, 16, 64)[3] > 40, "left catches upper-left light");
     assert!(
         pixel(&first, 64, 95)[3] < pixel(&first, 64, 32)[3],
         "opposing reflection is weaker"
@@ -205,10 +190,7 @@ fn light_edge_pixels_are_directional_transparent_and_confined() {
     draw.draw_custom(MATERIAL_PIPELINE_NAME, edge.encode_for_test());
     let reversed = render(&backend, &mut renderer, &draw);
     assert!(pixel(&reversed, 64, 32)[3] < pixel(&first, 64, 32)[3]);
-    assert!(
-        pixel(&reversed, 64, 95)[3] > 40,
-        "rotated light reaches bottom"
-    );
+    assert!(pixel(&reversed, 64, 95)[3] > 40, "rotated light reaches bottom");
 }
 
 #[test]
@@ -241,11 +223,7 @@ fn light_edge_pixels_respect_scale_clip_alpha_and_premultiplied_composition() {
         let pixels = render(&backend, &mut renderer, &draw);
         let highlighted = pixel(&pixels, 48, 24);
         // 8.5 device pixels into a 32-pixel blend: (1 - 8.5 / 32)^3 * 0.5 * 0.5.
-        let expected = if background {
-            [25, 0, 230, 255]
-        } else {
-            [25, 0, 0, 25]
-        };
+        let expected = if background { [25, 0, 230, 255] } else { [25, 0, 0, 25] };
         for (actual, expected) in highlighted.into_iter().zip(expected) {
             assert!(
                 actual.abs_diff(expected) <= 1,

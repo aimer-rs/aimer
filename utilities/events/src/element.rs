@@ -35,7 +35,11 @@ impl Modifiers {
     /// click, and Control everywhere else. It is the key of "go to what is under the pointer" in an editor.
     #[inline]
     pub const fn command(self) -> bool {
-        if cfg!(target_vendor = "apple") { self.meta } else { self.ctrl }
+        if cfg!(target_vendor = "apple") {
+            self.meta
+        } else {
+            self.ctrl
+        }
     }
 
     /// The modifier keys that are held now, as the application's event loop last saw them.
@@ -462,7 +466,11 @@ mod tests {
 
     #[test]
     fn a_pressure_event_says_where_how_hard_and_what_stage() {
-        let event = ElementEvent::Pressure { pos: Vec2d { x: 3.0, y: 4.0 }, pressure: 0.5, stage: PressureStage::Click };
+        let event = ElementEvent::Pressure {
+            pos: Vec2d { x: 3.0, y: 4.0 },
+            pressure: 0.5,
+            stage: PressureStage::Click,
+        };
         assert!(matches!(
             event,
             ElementEvent::Pressure { pos, pressure, stage: PressureStage::Click } if pos == (Vec2d { x: 3.0, y: 4.0 }) && pressure == 0.5

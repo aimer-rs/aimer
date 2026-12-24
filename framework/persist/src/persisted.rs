@@ -63,10 +63,7 @@ impl<T: StorageValue + Clone + 'static> Persisted<T> {
     /// Any [`PersistError`] from [`Document::load`], including a stored value
     /// that cannot be decoded. Use [`load_or_default`](Self::load_or_default) to
     /// start over instead in that case.
-    pub fn load(
-        document: Document<T>,
-        default: impl FnOnce() -> T + 'static,
-    ) -> PersistFuture<Self> {
+    pub fn load(document: Document<T>, default: impl FnOnce() -> T + 'static) -> PersistFuture<Self> {
         let load = document.load();
         Box::pin(async move {
             let value = load.await?.unwrap_or_else(default);
@@ -81,10 +78,7 @@ impl<T: StorageValue + Clone + 'static> Persisted<T> {
     /// ([`PersistError::NewerVersion`]) and storage failures are still errors,
     /// because overwriting them would destroy data that is merely unreadable
     /// *right now*.
-    pub fn load_or_default(
-        document: Document<T>,
-        default: impl FnOnce() -> T + 'static,
-    ) -> PersistFuture<Self> {
+    pub fn load_or_default(document: Document<T>, default: impl FnOnce() -> T + 'static) -> PersistFuture<Self> {
         let load = document.load();
         Box::pin(async move {
             let value = match load.await {

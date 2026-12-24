@@ -242,11 +242,9 @@ impl ShapeSdf {
     /// It is baked on first use and every later call returns the same
     /// allocation, so a renderer can recognise a field by identity.
     pub fn preset(preset: ShapePreset) -> Arc<Self> {
-        static FIELDS: [OnceLock<Arc<ShapeSdf>>; ShapePreset::COUNT] =
-            [const { OnceLock::new() }; ShapePreset::COUNT];
+        static FIELDS: [OnceLock<Arc<ShapeSdf>>; ShapePreset::COUNT] = [const { OnceLock::new() }; ShapePreset::COUNT];
         Arc::clone(FIELDS[preset.index()].get_or_init(|| {
-            Self::shared(&preset.shared())
-                .expect("preset outlines are finite closed contours that fit the unit square")
+            Self::shared(&preset.shared()).expect("preset outlines are finite closed contours that fit the unit square")
         }))
     }
 
@@ -324,7 +322,10 @@ mod tests {
         for step in -10..=10 {
             let distance = SDF_SPREAD * step as f32 / 10.0;
             let back = decode_distance(encode_distance(distance));
-            assert!((back - distance).abs() <= SDF_SPREAD / 255.0 + 1e-6, "{distance} -> {back}");
+            assert!(
+                (back - distance).abs() <= SDF_SPREAD / 255.0 + 1e-6,
+                "{distance} -> {back}"
+            );
         }
         assert_eq!(encode_distance(SDF_SPREAD * 4.0), 255);
         assert_eq!(encode_distance(-SDF_SPREAD * 4.0), 0);
@@ -339,8 +340,7 @@ mod tests {
         // Radius 0.5 around (0.5, 0.5).
         for (x, y) in [(0.5, 0.5), (0.5, 0.1), (0.9, 0.5), (0.5, 0.97), (0.2, 0.3)] {
             // Past the spread the field saturates.
-            let expected = (((x - 0.5f32).powi(2) + (y - 0.5f32).powi(2)).sqrt() - 0.5)
-                .clamp(-SDF_SPREAD, SDF_SPREAD);
+            let expected = (((x - 0.5f32).powi(2) + (y - 0.5f32).powi(2)).sqrt() - 0.5).clamp(-SDF_SPREAD, SDF_SPREAD);
             let got = sdf.distance(x, y);
             assert!((got - expected).abs() < 0.004, "({x}, {y}): {got} vs {expected}");
         }
@@ -426,7 +426,12 @@ mod tests {
     #[test]
     #[ignore = "timing harness"]
     fn bake_cost() {
-        for preset in [ShapePreset::Circle, ShapePreset::Cookie9, ShapePreset::Boom, ShapePreset::Heart] {
+        for preset in [
+            ShapePreset::Circle,
+            ShapePreset::Cookie9,
+            ShapePreset::Boom,
+            ShapePreset::Heart,
+        ] {
             let path = preset.path();
             let start = std::time::Instant::now();
             for _ in 0..10 {

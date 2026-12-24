@@ -84,11 +84,7 @@ impl Default for ModalAnimation {
 }
 
 fn normalize_scale(scale: f32) -> f32 {
-    if scale.is_nan() {
-        1.0
-    } else {
-        scale.clamp(0.0, 1.0)
-    }
+    if scale.is_nan() { 1.0 } else { scale.clamp(0.0, 1.0) }
 }
 
 pub(crate) fn visual_values(progress: f32, scale_from: f32) -> (f32, f32) {

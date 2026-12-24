@@ -1,11 +1,14 @@
 //! Typed and runtime decoration stacks sharing one retained child.
 
 use aimer::decoration::{Decoration, LightEdge, MultiDecorationBox};
+use aimer::quiver::AimerApp;
 use aimer::selection::{Checkbox, CheckboxValue};
 use aimer::style::{BoxDecoration, Color, FontWeight, LayoutSpacing, TextStyle};
-use aimer::{BuildContext, ChildBuilder, Column, Container, Row, State, StateView, StateUpdater, StatefulWidget, Widget};
-use aimer::quiver::AimerApp;
 use aimer::text::Text;
+use aimer::{
+    BuildContext, ChildBuilder, Column, Container, Row, State, StateUpdater, StateView,
+    StatefulWidget, Widget,
+};
 
 use crate::theme;
 

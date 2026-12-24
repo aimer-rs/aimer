@@ -214,11 +214,7 @@ impl DragReturnAnimation {
     #[inline]
     pub fn scale_to(self, scale: f32) -> Self {
         let mut timed = self.into_timed();
-        timed.scale_to = if scale.is_finite() {
-            scale.clamp(0.0, 2.0)
-        } else {
-            1.0
-        };
+        timed.scale_to = if scale.is_finite() { scale.clamp(0.0, 2.0) } else { 1.0 };
         Self {
             kind: DragReturnKind::Timed(timed),
         }
@@ -246,12 +242,7 @@ impl DragReturnAnimation {
     pub fn evaluate_step(&self, frame: DragReturnFrame) -> Option<DragReturnStep> {
         match &self.kind {
             DragReturnKind::Timed(timed) => {
-                let duration = duration_for_distance(
-                    timed.min_duration,
-                    timed.max_duration,
-                    frame.from,
-                    frame.to,
-                );
+                let duration = duration_for_distance(timed.min_duration, timed.max_duration, frame.from, frame.to);
                 if duration.is_zero() {
                     return None;
                 }
@@ -343,14 +334,8 @@ impl DragAxis {
     pub fn constrain(self, start: Vec2d, pos: Vec2d) -> Vec2d {
         match self {
             Self::Free => pos,
-            Self::Vertical => Vec2d {
-                x: start.x,
-                y: pos.y,
-            },
-            Self::Horizontal => Vec2d {
-                x: pos.x,
-                y: start.y,
-            },
+            Self::Vertical => Vec2d { x: start.x, y: pos.y },
+            Self::Horizontal => Vec2d { x: pos.x, y: start.y },
         }
     }
 }
@@ -527,12 +512,7 @@ impl DragOverlay {
     /// `grab_offset` is the vector from the feedback's top-left corner to the
     /// pointer, and `start` is where the pointer was when the drag began — the
     /// point a refused drop returns to.
-    pub fn show(
-        build: Option<Rc<dyn Fn() -> AnyWidget>>,
-        grab_offset: Vec2d,
-        start: Vec2d,
-        axis: DragAxis,
-    ) {
+    pub fn show(build: Option<Rc<dyn Fn() -> AnyWidget>>, grab_offset: Vec2d, start: Vec2d, axis: DragAxis) {
         Self::builder()
             .feedback_rc(build)
             .grab_offset(grab_offset)
@@ -566,9 +546,7 @@ impl DragOverlay {
             y: config.start.y - config.grab_offset.y,
         };
         let previous_finished = OVERLAY.with_borrow_mut(|overlay| {
-            let prev = overlay
-                .take()
-                .and_then(|mut state| state.on_finished.take());
+            let prev = overlay.take().and_then(|mut state| state.on_finished.take());
             *overlay = Some(OverlayState {
                 build: config.build,
                 scope: config.scope,
@@ -600,11 +578,7 @@ impl DragOverlay {
     /// Removes the feedback immediately, as an accepted drop does.
     pub fn hide() {
         clear_hover();
-        let finished = OVERLAY.with_borrow_mut(|overlay| {
-            overlay
-                .take()
-                .and_then(|mut state| state.on_finished.take())
-        });
+        let finished = OVERLAY.with_borrow_mut(|overlay| overlay.take().and_then(|mut state| state.on_finished.take()));
         if let Some(finished) = finished {
             finished();
         }
@@ -818,18 +792,9 @@ fn tick(ctx: &BuildContext) -> bool {
             state.hosted = Some(match &state.scope {
                 Some(scope) => {
                     let element = scope.with(ctx, |ctx| build().to_element(ctx));
-                    OverlayLayer::host_element_in_with_presentation(
-                        element,
-                        position,
-                        presentation,
-                        scope.clone(),
-                    )
+                    OverlayLayer::host_element_in_with_presentation(element, position, presentation, scope.clone())
                 }
-                None => OverlayLayer::host_element_with_presentation(
-                    build().to_element(ctx),
-                    position,
-                    presentation,
-                ),
+                None => OverlayLayer::host_element_with_presentation(build().to_element(ctx), position, presentation),
             });
         }
         (completed_cb, finished_cb)
@@ -897,9 +862,8 @@ mod tests {
 
     /// Where the hosted feedback asks to be placed.
     fn hosted_corner() -> Vec2d {
-        let last = OVERLAY.with_borrow(|overlay| {
-            Rc::clone(&overlay.as_ref().expect("the overlay is showing").last_position)
-        });
+        let last =
+            OVERLAY.with_borrow(|overlay| Rc::clone(&overlay.as_ref().expect("the overlay is showing").last_position));
         follower_position(&last)()
     }
 
@@ -918,11 +882,7 @@ mod tests {
         assert!(DragSession::begin(pointer, DragPayload::new(7u32), start));
         DragOverlay::show(
             Some(Rc::new(|| {
-                Container::new()
-                    .width(120)
-                    .height(60)
-                    .child(ZeroSizedBox)
-                    .boxed()
+                Container::new().width(120).height(60).child(ZeroSizedBox).boxed()
             })),
             grab_offset,
             start,
@@ -962,14 +922,8 @@ mod tests {
         let start = Vec2d { x: 3.0, y: 4.0 };
         let now = Vec2d { x: 30.0, y: 40.0 };
 
-        assert_eq!(
-            DragAxis::Vertical.constrain(start, now),
-            Vec2d { x: 3.0, y: 40.0 }
-        );
-        assert_eq!(
-            DragAxis::Horizontal.constrain(start, now),
-            Vec2d { x: 30.0, y: 4.0 }
-        );
+        assert_eq!(DragAxis::Vertical.constrain(start, now), Vec2d { x: 3.0, y: 40.0 });
+        assert_eq!(DragAxis::Horizontal.constrain(start, now), Vec2d { x: 30.0, y: 4.0 });
     }
 
     #[test]
@@ -986,13 +940,7 @@ mod tests {
 
         assert!(DragSession::begin(pointer, DragPayload::new(7u32), start));
         DragOverlay::builder()
-            .feedback(|| {
-                Container::new()
-                    .width(120)
-                    .height(60)
-                    .child(ZeroSizedBox)
-                    .boxed()
-            })
+            .feedback(|| Container::new().width(120).height(60).child(ZeroSizedBox).boxed())
             .grab_offset(grab_offset)
             .start(start)
             .axis(DragAxis::Free)
@@ -1028,8 +976,16 @@ mod tests {
             "spring-back must start from the release position, not the origin"
         );
         let mid = mid.expect("mid-flight position should be present");
-        assert!(mid.x < 280.0 && mid.x > 80.0, "expected mid.x between 80 and 280, got {}", mid.x);
-        assert!(mid.y < 240.0 && mid.y > 90.0, "expected mid.y between 90 and 240, got {}", mid.y);
+        assert!(
+            mid.x < 280.0 && mid.x > 80.0,
+            "expected mid.x between 80 and 280, got {}",
+            mid.x
+        );
+        assert!(
+            mid.y < 240.0 && mid.y > 90.0,
+            "expected mid.y between 90 and 240, got {}",
+            mid.y
+        );
         assert!(end.is_none(), "spring-back should finish at DEFAULT_DURATION");
 
         DragOverlay::hide();
@@ -1050,11 +1006,7 @@ mod tests {
         assert!(DragSession::begin(pointer, DragPayload::new(7u32), start));
         DragOverlay::show(
             Some(Rc::new(|| {
-                Container::new()
-                    .width(120)
-                    .height(60)
-                    .child(ZeroSizedBox)
-                    .boxed()
+                Container::new().width(120).height(60).child(ZeroSizedBox).boxed()
             })),
             grab_offset,
             start,
@@ -1163,8 +1115,15 @@ mod tests {
             })
             .expect("mid step");
         assert!((mid.position.x - 100.0).abs() < 0.01);
-        assert!((mid.opacity - 1.0).abs() < 0.001, "opacity should hold at 1.0 before fade_start");
-        assert!((mid.scale - 0.95).abs() < 0.01, "scale should be halfway to 0.9, got {}", mid.scale);
+        assert!(
+            (mid.opacity - 1.0).abs() < 0.001,
+            "opacity should hold at 1.0 before fade_start"
+        );
+        assert!(
+            (mid.scale - 0.95).abs() < 0.01,
+            "scale should be halfway to 0.9, got {}",
+            mid.scale
+        );
 
         // At 80% (past DEFAULT_FADE_START): fading out smoothly and continuing to scale down.
         let late = anim
@@ -1174,7 +1133,11 @@ mod tests {
                 elapsed: Duration::from_millis(160),
             })
             .expect("late step");
-        assert!(late.opacity > 0.0 && late.opacity < 1.0, "expected fading opacity, got {}", late.opacity);
+        assert!(
+            late.opacity > 0.0 && late.opacity < 1.0,
+            "expected fading opacity, got {}",
+            late.opacity
+        );
         assert!(late.scale < mid.scale && late.scale > 0.9);
 
         assert!(

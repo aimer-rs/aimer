@@ -7,8 +7,8 @@ use aimer_attribute::size::ResolvedSize;
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::*;
 use aimer_widget::{
-    AnyElement, Element, EventDispatcher, Rebuildable, layout_reset_generation,
-    layout_tree_generation, layout_tree_generation_to_store,
+    AnyElement, Element, EventDispatcher, Rebuildable, layout_reset_generation, layout_tree_generation,
+    layout_tree_generation_to_store,
 };
 
 pub use crate::scrollable::controller::DragMode;
@@ -117,15 +117,11 @@ impl<E: Element + 'static> Rebuildable for RawScrollableContainer<E> {
     /// elements in the pass that follows this one, so the carried capture
     /// resolves once reconciliation completes.
     fn adopt_runtime_state_from(&self, old: &dyn Element) {
-        let Some(old) = old
-            .option_any()
-            .and_then(|value| value.downcast_ref::<Self>())
-        else {
+        let Some(old) = old.option_any().and_then(|value| value.downcast_ref::<Self>()) else {
             return;
         };
 
-        *self.event_dispatcher.borrow_mut() =
-            std::mem::take(&mut *old.event_dispatcher.borrow_mut());
+        *self.event_dispatcher.borrow_mut() = std::mem::take(&mut *old.event_dispatcher.borrow_mut());
     }
 }
 
@@ -165,13 +161,7 @@ impl<E: Element> RawScrollableContainer<E> {
 
     /// Resolves the scroll-axis extent against the active constraints.
     #[inline]
-    fn constrained_extent(
-        viewport: f32,
-        bar_extent: f32,
-        min: f32,
-        max: f32,
-        parent: f32,
-    ) -> (f32, f32) {
+    fn constrained_extent(viewport: f32, bar_extent: f32, min: f32, max: f32, parent: f32) -> (f32, f32) {
         let total = if max.is_finite() && max < f32::MAX {
             max
         } else if parent.is_finite() && parent < f32::MAX {
@@ -198,12 +188,7 @@ impl<E: Element> RawScrollableContainer<E> {
     /// `content` is only invoked on the unbounded path, so the common bounded
     /// case never measures the child.
     #[inline]
-    fn cross_extent(
-        content: impl FnOnce() -> f32,
-        bar_extent: f32,
-        min: f32,
-        max: f32,
-    ) -> (f32, f32) {
+    fn cross_extent(content: impl FnOnce() -> f32, bar_extent: f32, min: f32, max: f32) -> (f32, f32) {
         let total = if max.is_finite() && max < f32::MAX {
             max
         } else {
@@ -331,12 +316,7 @@ impl<E: Element> RawScrollableContainer<E> {
 
     /// Measures the child with the exact constraints used by the draw pass.
     #[inline]
-    fn measure_content_size(
-        &self,
-        ctx: &BuildContext,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> ResolvedSize {
+    fn measure_content_size(&self, ctx: &BuildContext, viewport_w: f32, viewport_h: f32) -> ResolvedSize {
         let mut child_ctx = ctx.clone();
         child_ctx.box_constraint.min_width = child_ctx.box_constraint.min_width.min(viewport_w);
         child_ctx.box_constraint.min_height = child_ctx.box_constraint.min_height.min(viewport_h);
@@ -491,8 +471,7 @@ mod tests {
     use aimer_events::element::{ElementEvent, ScrollDeltaKind, TouchPhase};
     use aimer_events::pointer::{PointerButton, PointerInfo, PointerSource};
     use aimer_widget::{
-        AnyElement, CaptureRequest, Drawable, EventElement, EventResult, LayoutElement, PointerKey,
-        VisitorElement,
+        AnyElement, CaptureRequest, Drawable, EventElement, EventResult, LayoutElement, PointerKey, VisitorElement,
     };
 
     use super::*;
@@ -522,10 +501,12 @@ mod tests {
         fn on_event(&self, event: &ElementEvent) -> EventResult {
             self.events.set(self.events.get() + 1);
             match event {
-                ElementEvent::PointerDown(pointer) => EventResult::consumed()
-                    .with_pointer_capture(PointerKey::new(pointer.source, pointer.id)),
-                ElementEvent::PointerUp(pointer) => EventResult::consumed()
-                    .with_pointer_release(PointerKey::new(pointer.source, pointer.id)),
+                ElementEvent::PointerDown(pointer) => {
+                    EventResult::consumed().with_pointer_capture(PointerKey::new(pointer.source, pointer.id))
+                }
+                ElementEvent::PointerUp(pointer) => {
+                    EventResult::consumed().with_pointer_release(PointerKey::new(pointer.source, pointer.id))
+                }
                 _ => EventResult::consumed(),
             }
         }
@@ -579,7 +560,6 @@ mod tests {
         fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
             visitor(self.child.as_ref());
         }
-
 
         fn structural_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
             visitor(self.child.as_ref());
@@ -736,8 +716,7 @@ mod tests {
         }
 
         fn update(&self, ctx: &BuildContext) {
-            self.painted_y
-                .set(Some(ctx.canvas.get_transform_translation().1));
+            self.painted_y.set(Some(ctx.canvas.get_transform_translation().1));
             self.size.set(self.refined_size);
         }
     }
@@ -770,8 +749,7 @@ mod tests {
     impl LayoutElement for PrepareBeforeMeasureChild {
         fn computed_size(&self, _ctx: &BuildContext) -> ResolvedSize {
             if !self.prepared.get() {
-                self.measured_before_prepare
-                    .set(self.measured_before_prepare.get() + 1);
+                self.measured_before_prepare.set(self.measured_before_prepare.get() + 1);
                 self.unprepared_size
             } else {
                 self.prepared_size
@@ -823,6 +801,68 @@ mod tests {
         }
     }
 
+    /// What scrolls behind a retained child comes back without its redraw, which that child asked for itself.
+    #[test]
+    fn a_scroll_that_the_content_used_does_not_move_what_is_around_it() {
+        use aimer_events::pointer::{note_scroll_used, take_scroll_used};
+
+        struct Used {
+            is_used: Rc<Cell<bool>>,
+        }
+        impl VisitorElement for Used {}
+        impl Element for Used {
+            fn name(&self) -> &'static str {
+                "Used"
+            }
+        }
+        impl EventElement for Used {
+            fn event_tree_role(&self) -> aimer_widget::EventTreeRole {
+                aimer_widget::EventTreeRole::IndexedHitTestBoundary
+            }
+
+            fn on_event(&self, event: &ElementEvent) -> EventResult {
+                if self.is_used.get() && matches!(event, ElementEvent::Scroll { .. }) {
+                    note_scroll_used();
+                }
+                EventResult::consumed()
+            }
+        }
+        impl LayoutElement for Used {
+            fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> {
+                Some((Vec2d::ZERO, Vec2d { x: 100.0, y: 100.0 }))
+            }
+        }
+        impl Drawable for Used {}
+        impl Rebuildable for Used {}
+
+        let is_used = Rc::new(Cell::new(true));
+        let outer = raw_scrollable(
+            Used {
+                is_used: Rc::clone(&is_used),
+            }
+            .boxed(),
+        );
+        outer.ctrl.cached_max_scroll.set(Vec2d { x: 0.0, y: 100.0 });
+        outer.bounds.save(0.0, 0.0, 100.0, 100.0);
+        outer.ctrl.cursor_pos.set(Some(Vec2d { x: 50.0, y: 50.0 }));
+        let scroll = ElementEvent::Scroll {
+            delta: Vec2d { x: 0.0, y: 10.0 },
+            phase: TouchPhase::Moved,
+            kind: ScrollDeltaKind::Pixel,
+            is_direct_manipulation: true,
+        };
+        let _ = take_scroll_used();
+        let before = outer.ctrl.scroll_offset.get();
+        assert!(outer.on_event(&scroll).is_consumed());
+        assert_eq!(outer.ctrl.scroll_offset.get(), before);
+        assert!(take_scroll_used(), "and what is around this one is told too");
+
+        // One that only stands in front of it is passed.
+        is_used.set(false);
+        let _ = outer.on_event(&scroll);
+        assert_ne!(outer.ctrl.scroll_offset.get(), before);
+    }
+
     #[test]
     fn a_scrollable_that_moves_for_a_scroll_says_so_and_one_that_ignores_it_does_not() {
         use aimer_events::pointer::take_scroll_used;
@@ -840,7 +880,10 @@ mod tests {
         let horizontal = |room: f32| {
             let scrollable = sized_scrollable(
                 crate::ScrollAxis::Horizontal,
-                ResolvedSize { width: 200.0, height: 100.0 },
+                ResolvedSize {
+                    width: 200.0,
+                    height: 100.0,
+                },
             );
             scrollable.ctrl.cached_max_scroll.set(Vec2d { x: room, y: 0.0 });
             scrollable.bounds.save(0.0, 0.0, 100.0, 100.0);
@@ -896,10 +939,7 @@ mod tests {
         .boxed();
         let scrollable = raw_scrollable(child);
 
-        assert_eq!(
-            scrollable.event_tree_role(),
-            aimer_widget::EventTreeRole::IndexedTarget
-        );
+        assert_eq!(scrollable.event_tree_role(), aimer_widget::EventTreeRole::IndexedTarget);
         assert_eq!(scrollable.event_tree_bounds(), None);
 
         let mut event_children = 0;
@@ -985,9 +1025,7 @@ mod tests {
         inner.bounds.save(0.0, 0.0, 100.0, 100.0);
         inner.ctrl.cursor_pos.set(Some(Vec2d { x: 50.0, y: 50.0 }));
 
-        let wrapper = ScrollBlockingWrapper {
-            child: inner.boxed(),
-        };
+        let wrapper = ScrollBlockingWrapper { child: inner.boxed() };
         let outer = raw_scrollable(wrapper.boxed());
         outer.ctrl.cached_max_scroll.set(Vec2d { x: 0.0, y: 100.0 });
         outer.bounds.save(0.0, 0.0, 100.0, 100.0);
@@ -1045,7 +1083,10 @@ mod tests {
     fn a_content_drag_that_moves_the_content_claims_the_pointer() {
         let scrollable = sized_scrollable(
             crate::ScrollAxis::Horizontal,
-            ResolvedSize { width: 300.0, height: 100.0 },
+            ResolvedSize {
+                width: 300.0,
+                height: 100.0,
+            },
         );
         scrollable.ctrl.cached_max_scroll.set(Vec2d { x: 200.0, y: 0.0 });
         scrollable.bounds.save(0.0, 0.0, 100.0, 100.0);
@@ -1058,7 +1099,10 @@ mod tests {
         let _ = scrollable.on_event(&ElementEvent::PointerMove(pointer(40.0)));
 
         assert_ne!(scrollable.ctrl.scroll_offset.get().x, 0.0, "the content moved");
-        assert!(aimer_widget::is_pointer_claimed(finger), "so the scroller owns this touch");
+        assert!(
+            aimer_widget::is_pointer_claimed(finger),
+            "so the scroller owns this touch"
+        );
         aimer_widget::release_pointer(finger);
     }
 
@@ -1067,7 +1111,10 @@ mod tests {
         // At its start, dragging right: nothing to reveal, and no rubber band.
         let mut scrollable = sized_scrollable(
             crate::ScrollAxis::Horizontal,
-            ResolvedSize { width: 300.0, height: 100.0 },
+            ResolvedSize {
+                width: 300.0,
+                height: 100.0,
+            },
         );
         Rc::get_mut(&mut scrollable.ctrl)
             .expect("the test state is not shared yet")
@@ -1084,8 +1131,10 @@ mod tests {
         let _ = scrollable.on_event(&ElementEvent::PointerMove(pointer(90.0)));
 
         assert_eq!(scrollable.ctrl.scroll_offset.get().x, 0.0);
-        assert!(!aimer_widget::is_pointer_claimed(finger),
-            "an ancestor may take a gesture this scroller cannot use");
+        assert!(
+            !aimer_widget::is_pointer_claimed(finger),
+            "an ancestor may take a gesture this scroller cannot use"
+        );
         aimer_widget::release_pointer(finger);
     }
 
@@ -1177,10 +1226,7 @@ mod tests {
 
     /// A scrollable along `axis` holding a child of a fixed intrinsic size,
     /// used to observe how the container resolves its own extents.
-    fn sized_scrollable(
-        axis: crate::ScrollAxis,
-        child: ResolvedSize,
-    ) -> RawScrollableContainer<AnyElement> {
+    fn sized_scrollable(axis: crate::ScrollAxis, child: ResolvedSize) -> RawScrollableContainer<AnyElement> {
         let mut state = ScrollState::for_test_at(Vec2d::default());
         state.axis = axis;
         // These extent tests explicitly model the legacy reserved-space mode.
@@ -1280,10 +1326,7 @@ mod tests {
         assert_eq!(scrollable.content_size(&ctx).height, 400.0);
         assert_eq!(measures.get(), 1);
 
-        scrollable
-            .ctrl
-            .scroll_offset
-            .set(Vec2d { x: 0.0, y: -80.0 });
+        scrollable.ctrl.scroll_offset.set(Vec2d { x: 0.0, y: -80.0 });
 
         assert_eq!(scrollable.content_size(&ctx).height, 400.0);
         assert_eq!(scrollable.computed_size(&ctx).height, 100.0);
@@ -1723,10 +1766,7 @@ mod tests {
     /// A container laid out over the top-left 100x100 corner, wrapping a child
     /// that captures the pointer it is pressed with. Both elements of a rebuild
     /// share `ctrl`, exactly as the live scroll engine is shared across one.
-    fn capturing_scrollable(
-        events: Rc<Cell<usize>>,
-        ctrl: Rc<ScrollState>,
-    ) -> RawScrollableContainer<AnyElement> {
+    fn capturing_scrollable(events: Rc<Cell<usize>>, ctrl: Rc<ScrollState>) -> RawScrollableContainer<AnyElement> {
         let bounds = InteractionBounds::new();
         bounds.save(0.0, 0.0, 100.0, 100.0);
 
@@ -1910,11 +1950,7 @@ mod tests {
             pointer.id,
         )));
 
-        assert_eq!(
-            events.get(),
-            2,
-            "the child must hear the release it is owed"
-        );
+        assert_eq!(events.get(), 2, "the child must hear the release it is owed");
         assert_eq!(up.capture_request(), CaptureRequest::Release(pointer));
     }
 
@@ -2007,10 +2043,7 @@ mod tests {
     }
 
     /// The same, with the viewport's top-left at `origin` in the window.
-    fn scrollable_with_bar_at(
-        ctrl: Rc<ScrollState>,
-        origin: Vec2d,
-    ) -> RawScrollableContainer<AnyElement> {
+    fn scrollable_with_bar_at(ctrl: Rc<ScrollState>, origin: Vec2d) -> RawScrollableContainer<AnyElement> {
         let bounds = InteractionBounds::new();
         bounds.save(origin.x, origin.y, 100.0, 100.0);
         use crate::ScrollAxis;
@@ -2188,10 +2221,7 @@ mod tests {
 
         let _ = scrollable.on_event(&ElementEvent::PointerDown(mouse_at(grab_x, grab_y)));
         for step in 1..=4 {
-            let _ = scrollable.on_event(&ElementEvent::PointerMove(mouse_at(
-                grab_x,
-                grab_y + 5.0 * step as f32,
-            )));
+            let _ = scrollable.on_event(&ElementEvent::PointerMove(mouse_at(grab_x, grab_y + 5.0 * step as f32)));
         }
         let dragged = ctrl.scroll_offset.get().y;
         assert!(
@@ -2202,7 +2232,10 @@ mod tests {
 
         let _ = scrollable.on_event(&ElementEvent::PointerUp(mouse_at(grab_x, grab_y + 20.0)));
         assert_eq!(ctrl.drag_mode.get(), DragMode::None);
-        assert!((ctrl.scroll_offset.get().y - dragged).abs() < 0.01, "release does not move it");
+        assert!(
+            (ctrl.scroll_offset.get().y - dragged).abs() < 0.01,
+            "release does not move it"
+        );
     }
 
     /// A drag that leaves the viewport keeps following the pointer.
@@ -2260,7 +2293,6 @@ mod tests {
         assert!((got - expected).abs() < 0.01, "expected {expected}, got {got}");
     }
 
-
     fn key_press(key: aimer_events::element::NamedKey) -> ElementEvent {
         ElementEvent::KeyInput {
             key,
@@ -2279,7 +2311,10 @@ mod tests {
         let _ = scrollable.on_event(&key_press(aimer_events::element::NamedKey::ArrowDown));
 
         assert_eq!(ctrl.scroll_offset.get().y, 0.0, "it has not jumped");
-        assert!(ctrl.fling.start_time.get().is_none(), "it is momentum, not a timed slide");
+        assert!(
+            ctrl.fling.start_time.get().is_none(),
+            "it is momentum, not a timed slide"
+        );
         assert!(ctrl.fling.friction.get().is_some());
         let launch = ctrl.pointer_velocity.get().y;
         let expected = -crate::scrollable::constants::KEYBOARD_SCROLL_STEP
@@ -2319,7 +2354,10 @@ mod tests {
             x: BAR_ORIGIN.x + thumb.0 + thumb.2 / 2.0,
             y: BAR_ORIGIN.y + thumb.1 + thumb.3 / 2.0,
         };
-        assert!(ctrl.thumb_at(at, true).is_some(), "the fixture puts a finger on the thumb");
+        assert!(
+            ctrl.thumb_at(at, true).is_some(),
+            "the fixture puts a finger on the thumb"
+        );
         at
     }
 
@@ -2366,9 +2404,15 @@ mod tests {
 
         let _ = scrollable.on_event(&touch_down(at));
 
-        assert!(ctrl.thumb_holding(), "the press starts a hold even though nothing is showing");
         assert!(
-            !scrollable.settle_thumb_hold(after_the_hold(), crate::scrollable::input::thumb_grab::HoldTrigger::Frame),
+            ctrl.thumb_holding(),
+            "the press starts a hold even though nothing is showing"
+        );
+        assert!(
+            !scrollable.settle_thumb_hold(
+                after_the_hold(),
+                crate::scrollable::input::thumb_grab::HoldTrigger::Frame
+            ),
             "and the hold cannot finish while the bar is hidden"
         );
         assert!(ctrl.thumb_holding());
@@ -2389,11 +2433,17 @@ mod tests {
         let at = touch_on_the_thumb(&ctrl, thumb);
         let _ = scrollable.on_event(&touch_down(at));
 
-        assert!(scrollable.settle_thumb_hold(after_the_hold(), crate::scrollable::input::thumb_grab::HoldTrigger::Frame));
+        assert!(scrollable.settle_thumb_hold(
+            after_the_hold(),
+            crate::scrollable::input::thumb_grab::HoldTrigger::Frame
+        ));
         assert_eq!(ctrl.drag_mode.get(), DragMode::VerticalScrollbar);
         assert!(ctrl.thumb_armed());
 
-        let _ = scrollable.on_event(&touch_move(Vec2d { x: at.x, y: at.y + 10.0 }));
+        let _ = scrollable.on_event(&touch_move(Vec2d {
+            x: at.x,
+            y: at.y + 10.0,
+        }));
 
         let multiplier = ctrl.v_scroll_multiplier.get();
         assert!(multiplier > 1.0, "the fixture's content is taller than its viewport");
@@ -2410,12 +2460,18 @@ mod tests {
         let at = touch_on_the_thumb(&ctrl, thumb);
         let _ = scrollable.on_event(&touch_down(at));
 
-        let _ = scrollable.on_event(&touch_move(Vec2d { x: at.x, y: at.y + 30.0 }));
+        let _ = scrollable.on_event(&touch_move(Vec2d {
+            x: at.x,
+            y: at.y + 30.0,
+        }));
 
         assert!(!ctrl.thumb_holding());
         assert_eq!(ctrl.drag_mode.get(), DragMode::Content);
         assert!(
-            !scrollable.settle_thumb_hold(after_the_hold(), crate::scrollable::input::thumb_grab::HoldTrigger::Frame),
+            !scrollable.settle_thumb_hold(
+                after_the_hold(),
+                crate::scrollable::input::thumb_grab::HoldTrigger::Frame
+            ),
             "a hold the swipe cancelled never completes"
         );
         assert_eq!(ctrl.drag_mode.get(), DragMode::Content);
@@ -2431,7 +2487,10 @@ mod tests {
         let _ = scrollable.on_event(&touch_up(at));
 
         assert!(!ctrl.thumb_holding() && !ctrl.thumb_armed());
-        assert!(!scrollable.settle_thumb_hold(after_the_hold(), crate::scrollable::input::thumb_grab::HoldTrigger::Frame));
+        assert!(!scrollable.settle_thumb_hold(
+            after_the_hold(),
+            crate::scrollable::input::thumb_grab::HoldTrigger::Frame
+        ));
         assert_eq!(ctrl.drag_mode.get(), DragMode::None);
     }
 
@@ -2441,7 +2500,10 @@ mod tests {
         let (scrollable, ctrl, thumb) = scrollable_with_published_thumb();
         let at = touch_on_the_thumb(&ctrl, thumb);
         let _ = scrollable.on_event(&touch_down(at));
-        assert!(scrollable.settle_thumb_hold(after_the_hold(), crate::scrollable::input::thumb_grab::HoldTrigger::Frame));
+        assert!(scrollable.settle_thumb_hold(
+            after_the_hold(),
+            crate::scrollable::input::thumb_grab::HoldTrigger::Frame
+        ));
 
         let _ = scrollable.on_event(&touch_up(at));
 
@@ -2480,10 +2542,7 @@ mod tests {
             !ctrl.overscroll_recovery_held_at(aimer_utils::AnimInstant::now()),
             "the lift releases the hold"
         );
-        assert!(
-            requests.get() > 0,
-            "and asks for the frame that springs the edge back"
-        );
+        assert!(requests.get() > 0, "and asks for the frame that springs the edge back");
 
         // Those frames then carry the content home.
         let mut at = aimer_utils::AnimInstant::now();

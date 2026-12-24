@@ -128,14 +128,8 @@ pub(super) fn resolve(
     // A relative base would resolve against whatever the working directory
     // happens to be, which is how data ends up scattered. XDG says to ignore
     // it, and so does everything else here.
-    let absolute = |name: &str| {
-        env(name)
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute())
-    };
-    let home = |parts: &[&str]| {
-        absolute("HOME").map(|home| parts.iter().fold(home, |path, part| path.join(part)))
-    };
+    let absolute = |name: &str| env(name).map(PathBuf::from).filter(|path| path.is_absolute());
+    let home = |parts: &[&str]| absolute("HOME").map(|home| parts.iter().fold(home, |path, part| path.join(part)));
     let base = match (os, location) {
         (HostOs::Apple, Data | Roaming) => home(&["Library", "Application Support"]),
         (HostOs::Apple, Cache) => home(&["Library", "Caches"]),
@@ -147,13 +141,9 @@ pub(super) fn resolve(
         (HostOs::Windows, Temp) => absolute("TEMP").or_else(|| absolute("TMP")),
 
         (HostOs::Android, Data | Roaming) => android_dir.map(Path::to_path_buf),
-        (HostOs::Android, Cache | Temp) => android_dir
-            .and_then(Path::parent)
-            .map(|package| package.join("cache")),
+        (HostOs::Android, Cache | Temp) => android_dir.and_then(Path::parent).map(|package| package.join("cache")),
 
-        (HostOs::Unix, Data | Roaming) => {
-            absolute("XDG_DATA_HOME").or_else(|| home(&[".local", "share"]))
-        }
+        (HostOs::Unix, Data | Roaming) => absolute("XDG_DATA_HOME").or_else(|| home(&[".local", "share"])),
         (HostOs::Unix, Cache) => absolute("XDG_CACHE_HOME").or_else(|| home(&[".cache"])),
         (HostOs::Unix, Temp) => absolute("TMPDIR").or_else(|| Some(PathBuf::from("/tmp"))),
     };
@@ -229,10 +219,7 @@ mod tests {
     #[test]
     fn windows_temp_falls_back_to_tmp() {
         let env = env_of(vec![("TMP", base("tmp"))]);
-        assert_eq!(
-            resolve(ID, Temp, HostOs::Windows, &env, None),
-            Ok(base("tmp").join(ID))
-        );
+        assert_eq!(resolve(ID, Temp, HostOs::Windows, &env, None), Ok(base("tmp").join(ID)));
     }
 
     #[test]
@@ -251,10 +238,7 @@ mod tests {
 
         let home_only = env_of(vec![("HOME", base("home"))]);
         let at = |location| resolve(ID, location, HostOs::Unix, &home_only, None);
-        assert_eq!(
-            at(Data),
-            Ok(base("home").join(".local").join("share").join(ID))
-        );
+        assert_eq!(at(Data), Ok(base("home").join(".local").join("share").join(ID)));
         assert_eq!(at(Cache), Ok(base("home").join(".cache").join(ID)));
         assert_eq!(at(Temp), Ok(PathBuf::from("/tmp").join(ID)));
     }
@@ -272,10 +256,7 @@ mod tests {
         assert_eq!(at(Temp), Ok(package.join("cache").join(ID).join("tmp")));
 
         for location in [Data, Roaming, Cache, Temp] {
-            assert_eq!(
-                resolve(ID, location, HostOs::Android, &env, None),
-                unavailable()
-            );
+            assert_eq!(resolve(ID, location, HostOs::Android, &env, None), unavailable());
         }
     }
 
@@ -289,16 +270,10 @@ mod tests {
         }
 
         let relative = |name: &str| (name == "HOME").then(|| OsString::from("relative/home"));
-        assert_eq!(
-            resolve(ID, Data, HostOs::Unix, &relative, None),
-            unavailable()
-        );
+        assert_eq!(resolve(ID, Data, HostOs::Unix, &relative, None), unavailable());
 
         let empty = |name: &str| (name == "HOME").then(OsString::new);
-        assert_eq!(
-            resolve(ID, Cache, HostOs::Apple, &empty, None),
-            unavailable()
-        );
+        assert_eq!(resolve(ID, Cache, HostOs::Apple, &empty, None), unavailable());
     }
 
     #[test]

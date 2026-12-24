@@ -129,10 +129,7 @@ mod tests {
     fn packed_framework_argb_is_explicitly_swizzled_to_rgba() {
         let color = AimerColor::Rgba(0x11, 0x22, 0x33, 0x44);
 
-        assert_eq!(
-            Rgba8::from_aimer_color(color).as_array(),
-            [0x11, 0x22, 0x33, 0x44]
-        );
+        assert_eq!(Rgba8::from_aimer_color(color).as_array(), [0x11, 0x22, 0x33, 0x44]);
     }
 
     #[test]

@@ -314,21 +314,14 @@ mod tests {
         let full = FrameBudget::new(start, Duration::from_millis(8), Duration::ZERO);
         let margined = FrameBudget::new(start, Duration::from_millis(8), Duration::from_millis(1));
 
-        assert_eq!(
-            full.deadline() - margined.deadline(),
-            Duration::from_millis(1)
-        );
+        assert_eq!(full.deadline() - margined.deadline(), Duration::from_millis(1));
     }
 
     // A margin larger than the frame must not underflow the deadline; it simply
     // means there is no room at all.
     #[test]
     fn an_oversized_safety_margin_leaves_an_empty_budget() {
-        let budget = FrameBudget::new(
-            Instant::now(),
-            Duration::from_millis(2),
-            Duration::from_millis(8),
-        );
+        let budget = FrameBudget::new(Instant::now(), Duration::from_millis(2), Duration::from_millis(8));
 
         assert!(budget.is_exhausted());
     }
@@ -380,8 +373,7 @@ mod tests {
 
     #[test]
     fn a_governor_withholds_idle_time_after_an_overrun() {
-        let mut governor =
-            FrameGovernor::new(Duration::from_millis(1)).safety_margin(Duration::ZERO);
+        let mut governor = FrameGovernor::new(Duration::from_millis(1)).safety_margin(Duration::ZERO);
 
         governor.begin_frame();
         assert!(governor.idle_budget().time_remaining() > Duration::ZERO);

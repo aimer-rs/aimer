@@ -148,9 +148,11 @@ impl RawEmbedPlacement {
             max_width: placement.size.width,
             max_height: placement.size.height,
         };
-        child_ctx.set_visible_rect(placement.seen(ctx.visible_rect()).map(|(x, y, width, height)| {
-            (x - placement.offset.x, y - placement.offset.y, width, height)
-        }));
+        child_ctx.set_visible_rect(
+            placement
+                .seen(ctx.visible_rect())
+                .map(|(x, y, width, height)| (x - placement.offset.x, y - placement.offset.y, width, height)),
+        );
         child_ctx
     }
 }
@@ -211,7 +213,10 @@ pub(crate) struct EmbedPress {
 impl EmbedPress {
     #[inline]
     pub(crate) fn of(press: &PointerInfo) -> Self {
-        Self { button: press.button, at: press.pos }
+        Self {
+            button: press.button,
+            at: press.pos,
+        }
     }
 
     /// Whether `release` ends this press as a click that asks to edit what the widget shows: both of the primary
@@ -334,7 +339,10 @@ impl EmbedStore {
         }
         let child = self.ensure(embed, ctx);
         let mut measuring = ctx.clone();
-        measuring.parent_size = ResolvedSize { width, height: f32::INFINITY };
+        measuring.parent_size = ResolvedSize {
+            width,
+            height: f32::INFINITY,
+        };
         measuring.box_constraint = aimer_attribute::BoxConstraint {
             min_width: 0.0,
             min_height: 0.0,
@@ -378,7 +386,10 @@ impl EmbedStore {
                 .find(|embed| embed.key == child.key)
                 .map(|embed| EmbedPlacement {
                     offset: Vec2d { x: embed.x, y: embed.y },
-                    size: ResolvedSize { width: embed.width, height: embed.height },
+                    size: ResolvedSize {
+                        width: embed.width,
+                        height: embed.height,
+                    },
                     clip: (embed.clip.0, embed.clip.1, embed.clip.2, embed.clip.3),
                 })
                 .unwrap_or_default();
@@ -395,8 +406,7 @@ impl EmbedStore {
         if alive != self.children().len() {
             // No visitor is running: this is the update pass, which nothing
             // else's visit is part of.
-            unsafe { &mut *self.children.get() }
-                .retain(|child| published.iter().any(|embed| embed.key == child.key));
+            unsafe { &mut *self.children.get() }.retain(|child| published.iter().any(|embed| embed.key == child.key));
             self.measured
                 .borrow_mut()
                 .retain(|measured, _| published.iter().any(|embed| u128::from(embed.key) == measured >> 32));
@@ -416,11 +426,13 @@ impl EmbedStore {
     /// Where the embed whose element is `child` is, for the render tree: its bounds, in logical
     /// pixels local to the field, and the clip to the box of the text, in logical pixels local to the
     /// embed. `None` for any other child.
-    pub(crate) fn geometry_of(
-        &self,
-        child: &dyn Element,
-    ) -> Option<(Rect, Rect)> {
-        let placement = self.children().iter().find(|embed| embed.wrapper.id() == child.id())?.placement.get();
+    pub(crate) fn geometry_of(&self, child: &dyn Element) -> Option<(Rect, Rect)> {
+        let placement = self
+            .children()
+            .iter()
+            .find(|embed| embed.wrapper.id() == child.id())?
+            .placement
+            .get();
         Some(placement.node_place())
     }
 
@@ -458,7 +470,10 @@ impl EmbedStore {
     /// The clip of the embed `key`, for tests.
     #[cfg(test)]
     pub(crate) fn clip_of(&self, key: u64) -> Option<(f32, f32, f32, f32)> {
-        self.children().iter().find(|child| child.key == key).map(|child| child.placement.get().clip)
+        self.children()
+            .iter()
+            .find(|child| child.key == key)
+            .map(|child| child.placement.get().clip)
     }
 
     /// The placement of the embed `key`, for tests.

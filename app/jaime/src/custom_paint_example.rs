@@ -1,8 +1,8 @@
 //! A showcase of `CustomPaint` and `CanvasPainter`.
 
-use aimer::text::Text;
 use aimer::canvas::{Canvas, RenderColor};
 use aimer::style::*;
+use aimer::text::Text;
 use aimer::*;
 
 use crate::theme;
@@ -100,7 +100,11 @@ impl CanvasPainter for BarChart {
         let slot = size.width / self.values.len() as f32;
         let width = slot * 0.6;
 
-        for (index, value) in self.values.iter().enumerate() {
+        for (index, value) in self
+            .values
+            .iter()
+            .enumerate()
+        {
             let height = plot_height * value;
             let x = slot * index as f32 + (slot - width) / 2.0;
             canvas.fill_rect_styled(
@@ -133,7 +137,9 @@ struct ColorRamp {
 
 impl CanvasPainter for ColorRamp {
     fn paint(&self, canvas: &Canvas, size: ResolvedSize) {
-        let count = ((size.width + self.gap) / (self.cell + self.gap)).floor().max(1.0) as usize;
+        let count = ((size.width + self.gap) / (self.cell + self.gap))
+            .floor()
+            .max(1.0) as usize;
         for index in 0..count {
             let hue = index as f32 / count as f32 * 300.0;
             canvas.fill_rect_styled(

@@ -41,7 +41,12 @@ fn an_icon_picks_the_look_a_person_would_expect() {
 
 #[test]
 fn an_icon_without_a_drawing_of_its_own_is_the_arrow() {
-    for icon in [CursorIcon::ContextMenu, CursorIcon::Cell, CursorIcon::Alias, CursorIcon::Help] {
+    for icon in [
+        CursorIcon::ContextMenu,
+        CursorIcon::Cell,
+        CursorIcon::Alias,
+        CursorIcon::Help,
+    ] {
         assert_eq!(Look::of(icon), Look::Arrow, "{icon:?}");
     }
 }
@@ -50,9 +55,18 @@ fn an_icon_without_a_drawing_of_its_own_is_the_arrow() {
 fn every_look_parses_and_draws_something() {
     for look in EVERY_LOOK {
         let glyph = look.glyph();
-        let drawn = glyph.scene.nodes.iter().filter(|n| n.geometry.is_some() && !n.is_definition).count();
+        let drawn = glyph
+            .scene
+            .nodes
+            .iter()
+            .filter(|n| n.geometry.is_some() && !n.is_definition)
+            .count();
         assert!(drawn > 0, "{look:?} draws nothing");
-        assert_eq!(glyph.overrides(None, 1.0).len(), drawn, "{look:?} overrides every drawn part");
+        assert_eq!(
+            glyph.overrides(None, 1.0).len(),
+            drawn,
+            "{look:?} overrides every drawn part"
+        );
     }
 }
 
@@ -60,7 +74,10 @@ fn every_look_parses_and_draws_something() {
 fn a_hotspot_is_inside_the_icon_box() {
     for look in EVERY_LOOK {
         let (x, y) = look.glyph().hotspot;
-        assert!((0.0..=ICON_VIEWBOX).contains(&x) && (0.0..=ICON_VIEWBOX).contains(&y), "{look:?}: ({x}, {y})");
+        assert!(
+            (0.0..=ICON_VIEWBOX).contains(&x) && (0.0..=ICON_VIEWBOX).contains(&y),
+            "{look:?}: ({x}, {y})"
+        );
     }
 }
 
@@ -68,21 +85,45 @@ fn a_hotspot_is_inside_the_icon_box() {
 fn the_arrow_keeps_its_own_colours_and_its_tip_is_the_hotspot() {
     let arrow = Look::Arrow.glyph();
     assert_eq!(arrow.hotspot, (ICON_TIP_UNITS, ICON_TIP_UNITS));
-    assert!(arrow.overrides(None, 1.0).iter().all(|o| o.fill.is_none() && o.stroke.is_none()));
+    assert!(
+        arrow
+            .overrides(None, 1.0)
+            .iter()
+            .all(|o| o.fill.is_none() && o.stroke.is_none())
+    );
 }
 
 #[test]
 fn a_halo_icon_has_a_white_line_under_a_dark_one() {
     let scene = &Look::PointingHand.glyph().scene;
-    let strokes: Vec<_> = scene.nodes.iter().filter(|n| n.geometry.is_some()).filter_map(|n| n.stroke.as_ref()).collect();
+    let strokes: Vec<_> = scene
+        .nodes
+        .iter()
+        .filter(|n| n.geometry.is_some())
+        .filter_map(|n| n.stroke.as_ref())
+        .collect();
     // The hand is five paths, each drawn once in each colour.
     assert_eq!(strokes.len(), 10, "{strokes:?}");
-    let white = strokes.iter().filter(|s| s.color.r > 0.9 && s.color.g > 0.9 && s.color.b > 0.9).count();
-    let dark = strokes.iter().filter(|s| s.color.r < 0.25 && s.color.g < 0.25 && s.color.b < 0.25).count();
+    let white = strokes
+        .iter()
+        .filter(|s| s.color.r > 0.9 && s.color.g > 0.9 && s.color.b > 0.9)
+        .count();
+    let dark = strokes
+        .iter()
+        .filter(|s| s.color.r < 0.25 && s.color.g < 0.25 && s.color.b < 0.25)
+        .count();
     assert_eq!((white, dark), (5, 5));
     let widths: Vec<f32> = strokes.iter().map(|s| s.width).collect();
-    let widest_white = strokes.iter().filter(|s| s.color.r > 0.9).map(|s| s.width).fold(0.0, f32::max);
-    let widest_dark = strokes.iter().filter(|s| s.color.r < 0.25).map(|s| s.width).fold(0.0, f32::max);
+    let widest_white = strokes
+        .iter()
+        .filter(|s| s.color.r > 0.9)
+        .map(|s| s.width)
+        .fold(0.0, f32::max);
+    let widest_dark = strokes
+        .iter()
+        .filter(|s| s.color.r < 0.25)
+        .map(|s| s.width)
+        .fold(0.0, f32::max);
     assert!(widest_white > widest_dark, "the halo is the wider line: {widths:?}");
 }
 
@@ -115,7 +156,10 @@ fn a_turn_leaves_the_hotspot_where_it_was() {
     let (px, py) = (glyph.hotspot.0 * unit, glyph.hotspot.1 * unit);
     let t = rotation_about(glyph.turn, px, py);
     let (x, y) = (t.sx * px + t.kx * py + t.tx, t.ky * px + t.sy * py + t.ty);
-    assert!((x - px).abs() < 1e-3 && (y - py).abs() < 1e-3, "({x}, {y}) vs ({px}, {py})");
+    assert!(
+        (x - px).abs() < 1e-3 && (y - py).abs() < 1e-3,
+        "({x}, {y}) vs ({px}, {py})"
+    );
 }
 
 #[test]

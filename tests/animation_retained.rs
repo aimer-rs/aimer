@@ -12,13 +12,16 @@ use std::time::Duration;
 
 use aimer::animation::layout::AnimatedLayout;
 use aimer::animation::{
-    AnimatedPaint, AnimatedSwitcher, AnimationController, curves, FadeTransition,
-    ImplicitAnimatedBuilder, MorphTransition, RotationTransition, ScaleTransition, SlideTransition,
+    AnimatedPaint, AnimatedSwitcher, AnimationController, FadeTransition, ImplicitAnimatedBuilder, MorphTransition,
+    RotationTransition, ScaleTransition, SlideTransition, curves,
 };
 use aimer::canvas::Canvas;
-use aimer_cupid::utilities::{Color as V2Color, Rect};
-use aimer::{AnyElement, BuildContext, Color, Drawable, Element, EventElement, LayoutElement, Rebuildable, ResolvedSize, Size, State, StateView, StateUpdater, StatefulElement, VisitorElement, Widget};
 use aimer::quiver::AimerApp;
+use aimer::{
+    AnyElement, BuildContext, Color, Drawable, Element, EventElement, LayoutElement, Rebuildable, ResolvedSize, Size,
+    State, StateUpdater, StateView, StatefulElement, VisitorElement, Widget,
+};
+use aimer_cupid::utilities::{Color as V2Color, Rect};
 
 /// Renders `frames` direct frames, checking after each one that nothing in the
 /// tree fell back to the legacy paint path. A fallback can last a single frame
@@ -30,9 +33,7 @@ fn render_staying_retained<W: Widget + 'static>(
 ) {
     for frame in 0..frames {
         app.render_frame();
-        let census = app
-            .paint_source_census()
-            .expect("a mounted page has a root");
+        let census = app.paint_source_census().expect("a mounted page has a root");
         assert!(
             census.drawn_unmapped.is_empty(),
             "{what}: frame {frame} drew an element the tree does not know: {census:?}"
@@ -116,11 +117,8 @@ struct PageState {
 
 impl State<Page> for PageState {
     fn create(widget: Page) -> Self {
-        PageState {
-            showing_second: false,
-        }
+        PageState { showing_second: false }
     }
-
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         PAGE.replace(Some(this.updater()));
@@ -129,8 +127,7 @@ impl State<Page> for PageState {
         } else {
             ("first", Color::Rgb(255, 0, 0))
         };
-        AnimatedSwitcher::new(Duration::from_millis(400), curves::LINEAR, Swatch { color })
-            .child_key(key)
+        AnimatedSwitcher::new(Duration::from_millis(400), curves::LINEAR, Swatch { color }).child_key(key)
     }
 }
 
@@ -176,7 +173,6 @@ impl State<ImplicitPage> for ImplicitPageState {
     fn create(widget: ImplicitPage) -> Self {
         ImplicitPageState { target: 0.0 }
     }
-
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         IMPLICIT.replace(Some(this.updater()));
@@ -250,11 +246,8 @@ struct MorphPageState {
 
 impl State<MorphPage> for MorphPageState {
     fn create(widget: MorphPage) -> Self {
-        MorphPageState {
-            showing_second: false,
-        }
+        MorphPageState { showing_second: false }
     }
-
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         MORPH.replace(Some(this.updater()));
@@ -263,8 +256,7 @@ impl State<MorphPage> for MorphPageState {
         } else {
             ("first", Color::Rgb(255, 0, 0))
         };
-        MorphTransition::new(Duration::from_millis(400), curves::LINEAR, Swatch { color })
-            .child_key(key)
+        MorphTransition::new(Duration::from_millis(400), curves::LINEAR, Swatch { color }).child_key(key)
     }
 }
 

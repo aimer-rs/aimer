@@ -36,7 +36,11 @@ impl ChordMods {
     /// `Command` on macOS and `Control` everywhere else.
     #[inline]
     pub const fn primary() -> Self {
-        if cfg!(target_os = "macos") { Self::META } else { Self::CTRL }
+        if cfg!(target_os = "macos") {
+            Self::META
+        } else {
+            Self::CTRL
+        }
     }
 
     /// Whether every modifier of `other` is also held here.
@@ -117,9 +121,7 @@ impl Key {
     /// The double tap of `modifier`, or `None` unless it is exactly one modifier.
     pub const fn double_tap(modifier: ChordMods) -> Option<Self> {
         match modifier {
-            ChordMods::CTRL | ChordMods::ALT | ChordMods::SHIFT | ChordMods::META => {
-                Some(Self::DoubleTap(modifier))
-            }
+            ChordMods::CTRL | ChordMods::ALT | ChordMods::SHIFT | ChordMods::META => Some(Self::DoubleTap(modifier)),
             _ => None,
         }
     }
@@ -199,8 +201,7 @@ impl Key {
                     (Some(c), None) => (!c.is_control() && !c.is_whitespace())
                         .then(|| Self::Char(c.to_lowercase().next().unwrap_or(c))),
                     _ if name == "Space" => Some(Self::Space),
-                    _ => Self::double_tap_named(name)
-                        .or_else(|| Self::function_key(&name.to_ascii_lowercase())),
+                    _ => Self::double_tap_named(name).or_else(|| Self::function_key(&name.to_ascii_lowercase())),
                 };
             }
         })
@@ -315,8 +316,7 @@ impl KeyChord {
                     mods = mods | modifier;
                 }
                 None => {
-                    let parsed = Key::from_name(part)
-                        .ok_or_else(|| ParseChordError::UnknownKey(part.to_owned()))?;
+                    let parsed = Key::from_name(part).ok_or_else(|| ParseChordError::UnknownKey(part.to_owned()))?;
                     key = Some((parsed, part));
                 }
             }
@@ -341,7 +341,10 @@ impl KeyChord {
     /// The chord a key event stands for, or `None` for a key that cannot be
     /// part of a shortcut (a bare modifier, an unnamed key).
     pub fn from_event(key: &NamedKey, modifiers: &Modifiers) -> Option<Self> {
-        Some(Self { mods: ChordMods::from_event(modifiers), key: Key::from_named(key)? })
+        Some(Self {
+            mods: ChordMods::from_event(modifiers),
+            key: Key::from_named(key)?,
+        })
     }
 
     /// The chord as macOS menus write it: `⇧⌘K`.

@@ -11,8 +11,8 @@ use aimer_text::{SpanStyle, StyledRange};
 use aimer_widget::base::{BuildContext, Color};
 use aimer_widget::{Drawable, LayoutElement};
 
-use super::test_support::{dummy_build_context, focused_multiline_field};
 use super::RawTextField;
+use super::test_support::{dummy_build_context, focused_multiline_field};
 use crate::input_field::controller::TextFieldController;
 use crate::input_field::highlight::TextHighlighter;
 
@@ -57,9 +57,7 @@ fn painted_runs(field: &RawTextField, ctx: &BuildContext<'_>) -> Vec<(String, [u
         .commands
         .iter()
         .filter_map(|command| match command {
-            DrawCommand::DrawText { text, color, .. } => {
-                Some((text.to_string(), color.to_rgba8().0))
-            }
+            DrawCommand::DrawText { text, color, .. } => Some((text.to_string(), color.to_rgba8().0)),
             _ => None,
         })
         .collect()
@@ -132,11 +130,7 @@ fn highlighting_does_not_change_hit_testing_or_line_breaks() {
     // Shaping the runs apart loses kerning across a range edge, a fraction of
     // a pixel; where the lines break must not move at all.
     assert_eq!(plain_geometry.visual_lines.len(), styled_geometry.visual_lines.len());
-    for (plain_line, styled_line) in plain_geometry
-        .visual_lines
-        .iter()
-        .zip(&styled_geometry.visual_lines)
-    {
+    for (plain_line, styled_line) in plain_geometry.visual_lines.iter().zip(&styled_geometry.visual_lines) {
         assert_eq!(
             (plain_line.byte_start, plain_line.byte_end),
             (styled_line.byte_start, styled_line.byte_end)
@@ -228,13 +222,11 @@ fn the_highlighter_sees_the_text_without_an_uncommitted_composition() {
     });
     let field = field("", Some(highlighter));
     let ctx = dummy_build_context(400.0, 200.0);
-    field.controller.set_value(
-        TextEditingValue::new(
-            "ab\u{3042}cd",
-            TextSelection::collapsed(5),
-            Some(TextRange::new(2, 5)),
-        ),
-    );
+    field.controller.set_value(TextEditingValue::new(
+        "ab\u{3042}cd",
+        TextSelection::collapsed(5),
+        Some(TextRange::new(2, 5)),
+    ));
 
     field.update(&ctx);
 
@@ -314,7 +306,10 @@ fn a_new_text_colour_is_painted_after_a_retained_frame() {
     field.update(&ctx);
     let runs = painted_runs(&field, &ctx);
 
-    let plain_run = runs.iter().find(|run| run.0.contains('x')).expect("the rest of the line");
+    let plain_run = runs
+        .iter()
+        .find(|run| run.0.contains('x'))
+        .expect("the rest of the line");
     assert_eq!(plain_run.1, [9, 99, 199, 255], "{runs:?}");
     assert_eq!(runs[0].1, KEYWORD, "the keyword keeps its own colour");
 }
@@ -361,7 +356,9 @@ fn highlight_cost_profile() {
         painted_runs(&field, &ctx);
         let started = Instant::now();
         for round in 0..ROUNDS {
-            field.controller.set_text(format!("{text}{}", "x".repeat(round as usize % 3 + 1)));
+            field
+                .controller
+                .set_text(format!("{text}{}", "x".repeat(round as usize % 3 + 1)));
             field.update(&ctx);
             painted_runs(&field, &ctx);
         }
@@ -652,7 +649,10 @@ fn a_click_lands_on_the_line_the_user_clicked_even_when_it_reflows_the_text() {
 
     // The user clicks the `body` line as it is drawn.
     let _ = field.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(
-        Vec2d { x: 24.0, y: 4.0 + body_top + 6.0 },
+        Vec2d {
+            x: 24.0,
+            y: 4.0 + body_top + 6.0,
+        },
         PointerButton::Primary,
     )));
     // The shared selection area has already moved the cursor there by the time
@@ -674,16 +674,38 @@ fn the_highlight_context_follows_the_cursor_and_the_text() {
     field.cursor.set_offset(5);
     let on_two = field.highlight_context(&|| std::borrow::Cow::Borrowed("one\ntwo\nthree"), None);
     assert_eq!(on_two.active_lines(), Some(4..7));
-    assert_eq!(field.highlight_context(&|| std::borrow::Cow::Borrowed("one\ntwo\nthree"), None), on_two, "asked again, it is the same");
+    assert_eq!(
+        field.highlight_context(&|| std::borrow::Cow::Borrowed("one\ntwo\nthree"), None),
+        on_two,
+        "asked again, it is the same"
+    );
 
     field.cursor.set_offset(9);
-    assert_eq!(field.highlight_context(&|| std::borrow::Cow::Borrowed("one\ntwo\nthree"), None).active_lines(), Some(8..13), "a moved cursor is not served from the memo");
+    assert_eq!(
+        field
+            .highlight_context(&|| std::borrow::Cow::Borrowed("one\ntwo\nthree"), None)
+            .active_lines(),
+        Some(8..13),
+        "a moved cursor is not served from the memo"
+    );
 
     field.cursor.set_selection_anchor(Some(1));
-    assert_eq!(field.highlight_context(&|| std::borrow::Cow::Borrowed("one\ntwo\nthree"), None).active_lines(), Some(0..13), "nor a new selection");
+    assert_eq!(
+        field
+            .highlight_context(&|| std::borrow::Cow::Borrowed("one\ntwo\nthree"), None)
+            .active_lines(),
+        Some(0..13),
+        "nor a new selection"
+    );
 
     field.set_focused(false);
-    assert_eq!(field.highlight_context(&|| std::borrow::Cow::Borrowed("one\ntwo\nthree"), None).active_lines(), None, "nor a lost focus");
+    assert_eq!(
+        field
+            .highlight_context(&|| std::borrow::Cow::Borrowed("one\ntwo\nthree"), None)
+            .active_lines(),
+        None,
+        "nor a lost focus"
+    );
 }
 
 /// Reserves a 48 px tall, 18 px wide box over the first `[ ]`, the way an
@@ -692,7 +714,10 @@ fn checkbox_embed() -> TextHighlighter {
     TextHighlighter::new(|text| {
         text.find("[ ]")
             .map(|start| {
-                StyledRange::new(start..start + 3, SpanStyle::new().inline_box(aimer_text::InlineBox::new(18.0, 48.0)))
+                StyledRange::new(
+                    start..start + 3,
+                    SpanStyle::new().inline_box(aimer_text::InlineBox::new(18.0, 48.0)),
+                )
             })
             .into_iter()
             .collect()
@@ -711,7 +736,10 @@ fn a_reserved_box_makes_the_field_as_tall_as_the_box_asks() {
 
     assert!(boxed_height >= plain_height + 25.0, "{plain_height} -> {boxed_height}");
     let stacked = stacked_height(&boxed, &ctx, 392.0);
-    assert!((boxed_height - (stacked + 8.0)).abs() < 1.0, "the field asks for the real stacked height");
+    assert!(
+        (boxed_height - (stacked + 8.0)).abs() < 1.0,
+        "the field asks for the real stacked height"
+    );
 }
 
 #[test]
@@ -721,7 +749,10 @@ fn the_box_is_not_painted_as_text_and_the_caret_jumps_across_it() {
     field.update(&ctx);
 
     let runs = painted_runs(&field, &ctx);
-    assert!(!runs.iter().any(|run| run.0.contains('[') || run.0.contains(']')), "the source of the box is not drawn: {runs:?}");
+    assert!(
+        !runs.iter().any(|run| run.0.contains('[') || run.0.contains(']')),
+        "the source of the box is not drawn: {runs:?}"
+    );
 
     let geometry = field.editable_geometry(&ctx, 392.0);
     let before = geometry.caret_geometry(2).expect("the caret can stand before the box");
@@ -739,7 +770,11 @@ fn the_scroll_extent_counts_the_height_of_a_box() {
 
     let viewport = 40.0 - 8.0;
     assert!(stacked > 48.0);
-    assert!((field.scroll_y_extent.get() - (stacked - viewport)).abs() < 1.0, "{} for {stacked} in {viewport}", field.scroll_y_extent.get());
+    assert!(
+        (field.scroll_y_extent.get() - (stacked - viewport)).abs() < 1.0,
+        "{} for {stacked} in {viewport}",
+        field.scroll_y_extent.get()
+    );
 }
 
 #[test]

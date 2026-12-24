@@ -112,8 +112,14 @@ fn placing_a_retained_child_again_does_not_build_it_again() {
     let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (builds, calls, _) = run();
 
-    assert!(calls >= FRAMES - 5, "the builder ran only {calls} times in {FRAMES} frames");
-    assert_eq!(builds, 0, "the retained child was built {builds} times over {calls} frames");
+    assert!(
+        calls >= FRAMES - 5,
+        "the builder ran only {calls} times in {FRAMES} frames"
+    );
+    assert_eq!(
+        builds, 0,
+        "the retained child was built {builds} times over {calls} frames"
+    );
 }
 
 #[test]
@@ -146,9 +152,12 @@ struct SwitchState {
 
 impl State<Switch> for SwitchState {
     fn create(widget: Switch) -> Self {
-        SwitchState { on: false, builds: widget.builds, updater: widget.updater }
+        SwitchState {
+            on: false,
+            builds: widget.builds,
+            updater: widget.updater,
+        }
     }
-
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         *this.updater.borrow_mut() = Some(this.updater());
@@ -156,13 +165,19 @@ impl State<Switch> for SwitchState {
         SizedBox::new()
             .width(Dimension::Px(40.0))
             .height(Dimension::Px(8.0))
-            .color(if this.on { Color::Rgb(0, 200, 0) } else { Color::Rgb(200, 0, 0) })
+            .color(if this.on {
+                Color::Rgb(0, 200, 0)
+            } else {
+                Color::Rgb(200, 0, 0)
+            })
     }
 }
 
 impl Widget for Switch {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        StatefulElement::new_with_name::<Self, SwitchState>(self, ctx, "Switch", None).0.boxed()
+        StatefulElement::new_with_name::<Self, SwitchState>(self, ctx, "Switch", None)
+            .0
+            .boxed()
     }
 }
 
@@ -171,7 +186,10 @@ fn a_retained_child_still_rebuilds_when_its_own_state_changes_during_the_animati
     let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let builds = Rc::new(Cell::new(0usize));
     let updater = Rc::new(RefCell::new(None));
-    let retained = ChildBuilder::from_widget(Switch { builds: builds.clone(), updater: updater.clone() });
+    let retained = ChildBuilder::from_widget(Switch {
+        builds: builds.clone(),
+        updater: updater.clone(),
+    });
     let animated = AnimatedBuilder::new(looping(), move |progress| {
         Column::new().children([
             SizedBox::new()
@@ -184,7 +202,10 @@ fn a_retained_child_still_rebuilds_when_its_own_state_changes_during_the_animati
     });
     let mut app = AimerApp::start_headless_with(
         aimer_container::Container::new().color(Color::WHITE).child(animated),
-        HeadlessOptions { size: PhysicalSize::new(200, 200), scale_factor: 1.0 },
+        HeadlessOptions {
+            size: PhysicalSize::new(200, 200),
+            scale_factor: 1.0,
+        },
     );
     app.pump_frames(4);
     for _ in 0..6 {
@@ -202,7 +223,10 @@ fn a_retained_child_still_rebuilds_when_its_own_state_changes_during_the_animati
         next_frame(&mut app);
     }
 
-    assert!(after_change > before, "the switch was not rebuilt after its state changed");
+    assert!(
+        after_change > before,
+        "the switch was not rebuilt after its state changed"
+    );
     assert_eq!(
         builds.get(),
         after_change,
@@ -245,7 +269,10 @@ fn an_animator_inside_a_retained_child_keeps_running_after_the_child_moves() {
     });
     let mut app = AimerApp::start_headless_with(
         aimer_container::Container::new().color(Color::WHITE).child(animated),
-        HeadlessOptions { size: PhysicalSize::new(200, 200), scale_factor: 1.0 },
+        HeadlessOptions {
+            size: PhysicalSize::new(200, 200),
+            scale_factor: 1.0,
+        },
     );
     app.pump_frames(4);
     while calls.get() < 14 {
@@ -271,23 +298,22 @@ fn an_animator_inside_a_retained_child_keeps_running_after_the_child_moves() {
 fn with_child_builds_the_child_once_however_many_steps_the_animation_takes() {
     let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let builds = Rc::new(Cell::new(0usize));
-    let animated = AnimatedBuilder::with_child(
-        looping(),
-        Counted { builds: builds.clone() },
-        |progress, child| {
-            Column::new().children([
-                SizedBox::new()
-                    .width(Dimension::Px(48.0))
-                    .height(Dimension::Px(8.0))
-                    .color(Color::Rgb((progress * 255.0) as u8, 0, 0))
-                    .boxed(),
-                child.boxed(),
-            ])
-        },
-    );
+    let animated = AnimatedBuilder::with_child(looping(), Counted { builds: builds.clone() }, |progress, child| {
+        Column::new().children([
+            SizedBox::new()
+                .width(Dimension::Px(48.0))
+                .height(Dimension::Px(8.0))
+                .color(Color::Rgb((progress * 255.0) as u8, 0, 0))
+                .boxed(),
+            child.boxed(),
+        ])
+    });
     let mut app = AimerApp::start_headless_with(
         aimer_container::Container::new().color(Color::WHITE).child(animated),
-        HeadlessOptions { size: PhysicalSize::new(200, 800), scale_factor: 1.0 },
+        HeadlessOptions {
+            size: PhysicalSize::new(200, 800),
+            scale_factor: 1.0,
+        },
     );
     app.pump_frames(4);
 

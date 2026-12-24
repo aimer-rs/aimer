@@ -37,13 +37,7 @@ fn backdrop_filter_records_a_plain_filter_in_logical_coordinates() {
         );
     canvas.finish();
     let list = tree.draw_list_snapshot(root).unwrap();
-    let [
-        DrawCommand::DrawCustom {
-            pipeline_name,
-            data,
-        },
-    ] = list.commands.as_ref()
-    else {
+    let [DrawCommand::DrawCustom { pipeline_name, data }] = list.commands.as_ref() else {
         panic!("a filter records one material command without a painted fallback");
     };
     assert_eq!(pipeline_name.as_ref(), "aimer.material");
@@ -194,14 +188,11 @@ async fn decoration_box_revision_repaints_only_its_background() {
         .to_element(&ctx);
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 24.0, 12.0)).unwrap();
-    let child_node = tree
-        .add_child(root, Rect::new(0.0, 0.0, 24.0, 12.0))
-        .unwrap();
+    let child_node = tree.add_child(root, Rect::new(0.0, 0.0, 24.0, 12.0)).unwrap();
     let sibling_node = tree.add_root(Rect::new(40.0, 0.0, 16.0, 10.0)).unwrap();
-    let mut nodes =
-        [(element.id(), root), (sibling.id(), sibling_node)]
-            .into_iter()
-            .collect::<aimer_widget::ElementNodeMap>();
+    let mut nodes = [(element.id(), root), (sibling.id(), sibling_node)]
+        .into_iter()
+        .collect::<aimer_widget::ElementNodeMap>();
     let mut child_id = None;
     element.visit_children(&mut |child| {
         nodes.insert(child.id(), child_node);
@@ -237,10 +228,8 @@ async fn decoration_box_revision_repaints_only_its_background() {
     assert_eq!(tree.draw_list_revision(child_node).unwrap(), 1);
     assert_eq!(tree.draw_list_revision(sibling_node).unwrap(), 1);
     assert_eq!(tree.take_damage(), vec![Rect::new(0.0, 0.0, 24.0, 12.0)]);
-    assert!(
-        matches!(tree.draw_list_snapshot(root).unwrap().commands.as_ref(),
-        [DrawCommand::FillRect { color, .. }] if color.a == 255 && color.r == 0)
-    );
+    assert!(matches!(tree.draw_list_snapshot(root).unwrap().commands.as_ref(),
+        [DrawCommand::FillRect { color, .. }] if color.a == 255 && color.r == 0));
     element.visit_children(&mut |child| assert_eq!(Some(child.id()), child_id));
 }
 
@@ -259,9 +248,7 @@ async fn decoration_box_paints_the_childs_size_without_border_insets() {
     let ctx = context(2.0);
     let decoration = BoxDecoration::new()
         .background_color(Color::RED)
-        .border(BoxBorder::all(
-            BorderSlice::new().style(BorderStyle::Solid).stroke(3.0),
-        ))
+        .border(BoxBorder::all(BorderSlice::new().style(BorderStyle::Solid).stroke(3.0)))
         .border_radius(4.0);
     let element = DecorationBox::new()
         .decoration(decoration)
@@ -293,13 +280,7 @@ async fn decoration_box_paints_the_childs_size_without_border_insets() {
     }] if *rect == Rect::new(0.0, 0.0, 24.0, 12.0)
         && (color.r, color.g, color.b, color.a) == (255, 0, 0, 255)
         && *border_width == [3.0; 4] && *border_radius == [4.0; 4]));
-    assert!(
-        ctx.canvas
-            .get_inner_canvas()
-            .draw_list()
-            .commands()
-            .is_empty()
-    );
+    assert!(ctx.canvas.get_inner_canvas().draw_list().commands().is_empty());
 }
 
 #[tokio::test]
@@ -312,21 +293,12 @@ async fn decoration_box_shadow_and_outline_bounds_keep_the_box_at_its_layout_ori
                 .outline(BoxOutline::all(
                     BorderSlice::new().style(BorderStyle::Solid).stroke(3.0),
                 ))
-                .add_shadow(
-                    BoxShadow::new()
-                        .blur(2.0)
-                        .spread(2.0)
-                        .offset_x(4.0)
-                        .offset_y(-2.0),
-                ),
+                .add_shadow(BoxShadow::new().blur(2.0).spread(2.0).offset_x(4.0).offset_y(-2.0)),
         )
         .child(SizedBox::new().width(24.0).height(12.0))
         .to_element(&ctx);
 
-    assert_eq!(
-        element.paint_outsets(&ctx),
-        Some([3.0, 5.0, 6.0, 3.0])
-    );
+    assert_eq!(element.paint_outsets(&ctx), Some([3.0, 5.0, 6.0, 3.0]));
     assert_eq!(
         element.paint_bounds(&ctx),
         Some(ResolvedSize {
@@ -414,17 +386,13 @@ impl Decoration for OutsetBackground {
 #[tokio::test]
 async fn decoration_box_invalid_outsets_do_not_poison_the_paint_origin() {
     let ctx = context(1.0);
-    let decoration: Rc<dyn Decoration> =
-        Rc::new(OutsetBackground([f32::NAN, -1.0, f32::INFINITY, 3.0]));
+    let decoration: Rc<dyn Decoration> = Rc::new(OutsetBackground([f32::NAN, -1.0, f32::INFINITY, 3.0]));
     let element = DecorationBox::new()
         .decoration(decoration)
         .child(SizedBox::new().width(24.0).height(12.0))
         .to_element(&ctx);
 
-    assert_eq!(
-        element.paint_outsets(&ctx),
-        Some([0.0, 0.0, 0.0, 3.0])
-    );
+    assert_eq!(element.paint_outsets(&ctx), Some([0.0, 0.0, 0.0, 3.0]));
     assert!(matches!(record(&element, &ctx).as_slice(),
         [DrawCommand::FillRect { rect, .. }] if *rect == Rect::new(0.0, 0.0, 24.0, 12.0)));
 }
@@ -467,9 +435,7 @@ async fn decoration_box_nested_wrappers_preserve_spacing_and_flex_layout() {
 #[tokio::test]
 async fn decoration_box_empty_and_zero_sized_children_are_supported() {
     let ctx = context(1.0);
-    let empty = DecorationBox::default()
-        .child(ZeroSizedBox)
-        .to_element(&ctx);
+    let empty = DecorationBox::default().child(ZeroSizedBox).to_element(&ctx);
     assert_eq!(empty.layout(&ctx), ResolvedSize::default());
     assert!(record(&empty, &ctx).is_empty());
     assert!(!empty.paint_needs_recording(&ctx));

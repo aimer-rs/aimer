@@ -5,9 +5,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use aimer_cupid_gpu::*;
-use aimer_pipeline_core::{
-    AntiAlias, CommandContext, CustomPipelineGeneric, RenderContextGeneric, multisample_state,
-};
+use aimer_pipeline_core::{AntiAlias, CommandContext, CustomPipelineGeneric, RenderContextGeneric, multisample_state};
 
 use crate::EffectSpec;
 use crate::effect::decode_payload;
@@ -116,7 +114,10 @@ impl<B: GpuBackend> EffectPipeline<B> {
     }
 
     fn fail(&mut self, message: &str) {
-        eprintln!("aimer effect `{}`: {message}; the effect will not draw", self.spec.name());
+        eprintln!(
+            "aimer effect `{}`: {message}; the effect will not draw",
+            self.spec.name()
+        );
         self.state = State::Failed;
     }
 
@@ -517,9 +518,15 @@ mod tests {
 
     #[test]
     fn the_backdrop_copy_is_clamped_to_the_target() {
-        assert_eq!(backdrop_copy([10.2, 20.7, 30.0, 40.0], 200, 200), Some((10, 20, 31, 41)));
+        assert_eq!(
+            backdrop_copy([10.2, 20.7, 30.0, 40.0], 200, 200),
+            Some((10, 20, 31, 41))
+        );
         assert_eq!(backdrop_copy([-5.0, -5.0, 20.0, 20.0], 100, 100), Some((0, 0, 15, 15)));
-        assert_eq!(backdrop_copy([90.0, 90.0, 50.0, 50.0], 100, 100), Some((90, 90, 10, 10)));
+        assert_eq!(
+            backdrop_copy([90.0, 90.0, 50.0, 50.0], 100, 100),
+            Some((90, 90, 10, 10))
+        );
     }
 
     #[test]

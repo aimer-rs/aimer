@@ -48,9 +48,7 @@ fn pinch<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, delta: f64, phase: 
 
 #[test]
 fn the_region_tells_its_controller_how_large_it_is_once_it_is_laid_out() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (_app, controller) = start();
     assert_eq!(controller.size(), (200.0, 200.0));
     assert!(controller.is_fitted());
@@ -58,9 +56,7 @@ fn the_region_tells_its_controller_how_large_it_is_once_it_is_laid_out() {
 
 #[test]
 fn a_pinch_zooms_about_the_cursor_and_keeps_what_is_under_it_under_it() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, controller) = start();
     app.app.cursor_pos = Vec2d { x: 150.0, y: 50.0 };
 
@@ -94,9 +90,7 @@ fn press<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, state: ElementState
 
 #[test]
 fn the_cursor_over_the_region_is_an_open_hand() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, _controller) = start();
     move_cursor(&mut app, 100.0, 100.0);
     assert_eq!(app.cursor_icon(), CursorIcon::Grab);
@@ -104,9 +98,7 @@ fn the_cursor_over_the_region_is_an_open_hand() {
 
 #[test]
 fn the_cursor_is_a_closed_hand_for_as_long_as_the_child_is_dragged() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, controller) = start();
     controller.zoom_by(2.0);
     app.pump_frames(2);
@@ -115,16 +107,18 @@ fn the_cursor_is_a_closed_hand_for_as_long_as_the_child_is_dragged() {
     move_cursor(&mut app, 60.0, 100.0);
     move_cursor(&mut app, 40.0, 100.0);
     assert_eq!(app.cursor_icon(), CursorIcon::Grabbing);
-    assert!(controller.offset().0 < -100.0, "it was dragged: {:?}", controller.offset());
+    assert!(
+        controller.offset().0 < -100.0,
+        "it was dragged: {:?}",
+        controller.offset()
+    );
     press(&mut app, ElementState::Released);
     assert_eq!(app.cursor_icon(), CursorIcon::Grab);
 }
 
 #[test]
 fn the_cursor_is_a_magnifier_that_follows_the_direction_of_a_pinch_and_is_a_hand_again_after_it() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, _controller) = start();
     app.app.cursor_pos = Vec2d { x: 100.0, y: 100.0 };
     move_cursor(&mut app, 100.0, 100.0);

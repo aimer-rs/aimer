@@ -70,7 +70,10 @@ fn overshoot_curves_leave_the_unit_range() {
     let lowest = (1..100)
         .map(|i| cubic_bezier([0.2, -0.6], [0.3, 1.8], i as f32 / 100.0))
         .fold(f32::MAX, f32::min);
-    assert!(lowest < 0.0, "a negative control point must dip below zero, got {lowest}");
+    assert!(
+        lowest < 0.0,
+        "a negative control point must dip below zero, got {lowest}"
+    );
 }
 
 #[test]

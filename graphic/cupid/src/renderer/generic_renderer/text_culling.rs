@@ -65,10 +65,7 @@ impl TextView {
         }
         let one_line = font_size * SINGLE_LINE_EMS;
         let top = if self.clip[2] > 0.0 { self.clip[1].max(0.0) } else { 0.0 };
-        if y + one_line < top
-            && overflow != TextOverflowMode::Wrap
-            && !text.as_bytes().contains(&b'\n')
-        {
+        if y + one_line < top && overflow != TextOverflowMode::Wrap && !text.as_bytes().contains(&b'\n') {
             one_line
         } else {
             rest
@@ -78,12 +75,7 @@ impl TextView {
     /// Whether text in `rect` shows in this frame, or is close enough to that to be
     /// prepared by it.
     #[inline]
-    pub(super) fn is_near(
-        &self,
-        rect: [f32; 4],
-        font_size: f32,
-        shadow: Option<TextShadowRequest>,
-    ) -> bool {
+    pub(super) fn is_near(&self, rect: [f32; 4], font_size: f32, shadow: Option<TextShadowRequest>) -> bool {
         #[cfg(test)]
         if self.keeps_all {
             return true;

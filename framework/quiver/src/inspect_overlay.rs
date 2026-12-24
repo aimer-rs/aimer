@@ -47,19 +47,35 @@ impl InspectOverlay {
     /// # Errors
     ///
     /// Returns the render tree's error when the node cannot be updated.
-    pub(crate) fn prepare(&mut self, tree: &RenderTree, window: Rect, target: Option<Target>) -> Result<(), RenderTreeError> {
+    pub(crate) fn prepare(
+        &mut self,
+        tree: &RenderTree,
+        window: Rect,
+        target: Option<Target>,
+    ) -> Result<(), RenderTreeError> {
         let Some(target) = target else {
             self.drawn = None;
             return self.node.release(tree);
         };
-        if self.drawn.as_ref().is_some_and(|(drawn, at)| *drawn == target && *at == window) {
+        if self
+            .drawn
+            .as_ref()
+            .is_some_and(|(drawn, at)| *drawn == target && *at == window)
+        {
             return Ok(());
         }
-        let text = format!("{}  {:.0} × {:.0}", target.name, target.bounds.width, target.bounds.height);
+        let text = format!(
+            "{}  {:.0} × {:.0}",
+            target.name, target.bounds.width, target.bounds.height
+        );
         let width = text.chars().count() as f32 * CHAR_WIDTH + 2.0 * LABEL_PADDING;
         let bounds = target.bounds;
         // Above the box, or inside its top where there is no room above.
-        let top = if bounds.y >= LABEL_HEIGHT { bounds.y - LABEL_HEIGHT } else { bounds.y.max(0.0) };
+        let top = if bounds.y >= LABEL_HEIGHT {
+            bounds.y - LABEL_HEIGHT
+        } else {
+            bounds.y.max(0.0)
+        };
         let label = Rect::new(bounds.x.min(window.width - width).max(0.0), top, width, LABEL_HEIGHT);
         let area = bounds.union(label);
         let local = |rect: Rect| Rect::new(rect.x - area.x, rect.y - area.y, rect.width, rect.height);
@@ -69,7 +85,11 @@ impl InspectOverlay {
             color,
             border_radius: [0.0; 4],
             border_width: [border; 4],
-            border_color: if border > 0.0 { fill(EDGE, 255) } else { Color::transparent() },
+            border_color: if border > 0.0 {
+                fill(EDGE, 255)
+            } else {
+                Color::transparent()
+            },
             outline_width: [0.0; 4],
             outline_color: Color::transparent(),
         };
@@ -77,7 +97,10 @@ impl InspectOverlay {
             rect(local(bounds), fill(COLOR, 56), BORDER),
             rect(local(label), fill(COLOR, 255), 0.0),
             DrawCommand::DrawText {
-                position: Vec2d { x: label.x - area.x + LABEL_PADDING, y: label.y - area.y + FONT_SIZE + 1.0 },
+                position: Vec2d {
+                    x: label.x - area.x + LABEL_PADDING,
+                    y: label.y - area.y + FONT_SIZE + 1.0,
+                },
                 text: text.into(),
                 font_size: FONT_SIZE,
                 color: Color::rgba8(255, 255, 255, 255),

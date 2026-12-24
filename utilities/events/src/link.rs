@@ -110,8 +110,14 @@ pub fn claim_waiting_link(accept: impl FnOnce(&str) -> bool) -> bool {
 pub fn deliver_link(url: &str) -> bool {
     // A snapshot, so a handler may register or unregister while it is offered
     // the link.
-    let handlers: Vec<_> =
-        HANDLERS.with(|handlers| handlers.borrow().iter().rev().map(|(_, handler)| handler.clone()).collect());
+    let handlers: Vec<_> = HANDLERS.with(|handlers| {
+        handlers
+            .borrow()
+            .iter()
+            .rev()
+            .map(|(_, handler)| handler.clone())
+            .collect()
+    });
     let opened = handlers.iter().any(|handler| handler.on_link(url));
     // Whatever was waiting is older than this, and the user's latest intent is
     // the one that counts, whether it was served now or is still waiting.
@@ -142,7 +148,11 @@ mod tests {
     }
 
     fn probe(name: &'static str, log: &Log, accepts: bool) -> Probe {
-        Probe { name, log: log.clone(), accepts }
+        Probe {
+            name,
+            log: log.clone(),
+            accepts,
+        }
     }
 
     #[test]

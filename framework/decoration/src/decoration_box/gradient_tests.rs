@@ -15,10 +15,7 @@ fn request(gradient: Gradient) -> MaterialRequest {
 
 fn close(actual: [f32; 4], expected: [f32; 4]) {
     for (actual, expected) in actual.into_iter().zip(expected) {
-        assert!(
-            (actual - expected).abs() < 0.001,
-            "{actual:?} vs {expected:?}"
-        );
+        assert!((actual - expected).abs() < 0.001, "{actual:?} vs {expected:?}");
     }
 }
 
@@ -43,7 +40,10 @@ fn a_gradient_records_one_ramp_material_in_logical_coordinates() {
 fn linear_angles_follow_css_and_span_the_box_corner_to_corner() {
     let stops = |gradient: Gradient| gradient.stop(0.0, Color::RED).stop(1.0, Color::BLUE);
     // The default points to the bottom: down the middle of an 80x40 box.
-    close(request(stops(Gradient::linear())).gradient.geometry, [40.0, 0.0, 40.0, 40.0]);
+    close(
+        request(stops(Gradient::linear())).gradient.geometry,
+        [40.0, 0.0, 40.0, 40.0],
+    );
     close(
         request(stops(Gradient::linear().angle(90.0))).gradient.geometry,
         [0.0, 20.0, 80.0, 20.0],
@@ -63,10 +63,7 @@ fn linear_angles_follow_css_and_span_the_box_corner_to_corner() {
         request(stops(Gradient::linear().angle(450.0))).gradient.geometry,
         request(stops(Gradient::linear().angle(90.0))).gradient.geometry,
     );
-    assert_eq!(
-        stops(Gradient::linear().angle(f32::NAN)),
-        stops(Gradient::linear())
-    );
+    assert_eq!(stops(Gradient::linear().angle(f32::NAN)), stops(Gradient::linear()));
 }
 
 #[test]
@@ -80,7 +77,12 @@ fn radial_defaults_to_the_farthest_corner_ellipse_around_the_center() {
     let corner = request(stops(Gradient::radial().center(0.0, 0.0)));
     close(
         corner.gradient.geometry,
-        [0.0, 0.0, 80.0 * std::f32::consts::SQRT_2, 40.0 * std::f32::consts::SQRT_2],
+        [
+            0.0,
+            0.0,
+            80.0 * std::f32::consts::SQRT_2,
+            40.0 * std::f32::consts::SQRT_2,
+        ],
     );
     let half = request(stops(Gradient::radial().radius(0.5)));
     close(half.gradient.geometry, [40.0, 20.0, rx * 0.5, ry * 0.5]);
@@ -139,10 +141,7 @@ fn colors_spread_evenly_and_replace_earlier_stops() {
     let rainbow = request(Gradient::rainbow()).gradient;
     assert_eq!(rainbow.stop_count, 7);
     assert_eq!(rainbow.shape, GradientShape::Linear);
-    close(
-        request(Gradient::rainbow()).gradient.geometry,
-        [0.0, 20.0, 80.0, 20.0],
-    );
+    close(request(Gradient::rainbow()).gradient.geometry, [0.0, 20.0, 80.0, 20.0]);
 }
 
 #[test]
@@ -160,8 +159,14 @@ fn an_empty_gradient_and_an_empty_box_paint_nothing() {
     let drawn = Gradient::linear().colors([Color::RED, Color::BLUE]);
     assert!(!drawn.is_empty());
     for size in [
-        ResolvedSize { width: 0.0, height: 40.0 },
-        ResolvedSize { width: 80.0, height: 0.0 },
+        ResolvedSize {
+            width: 0.0,
+            height: 40.0,
+        },
+        ResolvedSize {
+            width: 80.0,
+            height: 0.0,
+        },
     ] {
         assert!(record(drawn, size).is_empty(), "{size:?}");
     }
@@ -175,10 +180,7 @@ fn an_empty_gradient_and_an_empty_box_paint_nothing() {
 fn a_gradient_takes_its_corners_from_preceding_shape_layers() {
     let gradient = Gradient::linear().colors([Color::RED, Color::BLUE]);
     assert_eq!(stacked(&[&gradient]).corner_radii, [0.0; 4]);
-    assert_eq!(
-        stacked(&[&BorderRadius::from(12.0), &gradient]).corner_radii,
-        [12.0; 4]
-    );
+    assert_eq!(stacked(&[&BorderRadius::from(12.0), &gradient]).corner_radii, [12.0; 4]);
     // Radii fit the shorter side of the 80x40 box.
     assert_eq!(
         stacked(&[&BorderRadius::from(2000.0), &gradient]).corner_radii,
@@ -196,13 +198,22 @@ fn a_gradient_takes_its_corners_from_preceding_shape_layers() {
 #[test]
 fn a_gradient_declares_no_geometry_of_its_own() {
     let gradient = Gradient::radial().colors([Color::RED, Color::BLUE]);
-    let size = ResolvedSize { width: 80.0, height: 40.0 };
+    let size = ResolvedSize {
+        width: 80.0,
+        height: 40.0,
+    };
     assert_eq!(gradient.paint_outsets(size, 2.0), [0.0; 4]);
     assert_eq!(gradient.content_insets(size, 2.0), [0.0; 4]);
     assert_eq!(gradient.child_clip_radius(size, 2.0), None);
     assert_eq!(gradient.background_color(), None);
     assert_eq!(gradient.revision(), 0);
     // Layout does not depend on the gradient: a larger box just re-resolves it.
-    let wide = stacked_in(ResolvedSize { width: 160.0, height: 40.0 }, &[&gradient]);
+    let wide = stacked_in(
+        ResolvedSize {
+            width: 160.0,
+            height: 40.0,
+        },
+        &[&gradient],
+    );
     assert_eq!(wide.bounds, [3.0, 4.0, 160.0, 40.0]);
 }

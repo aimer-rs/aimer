@@ -44,7 +44,9 @@ pub(crate) fn browser_replace_state(path: &str) {
 pub(super) fn browser_current_path() -> Option<String> {
     let location = web_sys::window()?.location();
     let mut path = location.pathname().ok()?;
-    if let Ok(query) = location.search() { path.push_str(&query); }
+    if let Ok(query) = location.search() {
+        path.push_str(&query);
+    }
     Some(path)
 }
 

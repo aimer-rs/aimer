@@ -63,9 +63,7 @@ pub(super) fn caret_x(app: &HeadlessAimerApp<impl Widget + 'static>) -> f32 {
 
 #[test]
 fn the_caret_follows_text_typed_into_a_field() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = AimerApp::start_headless_with(
         Column::new().children([TextField::new()
             .controller(TextEditingController::with_text("Hello"))
@@ -98,9 +96,7 @@ fn the_caret_follows_text_typed_into_a_field() {
 /// of a field that animates while focused measure the whole tree again.
 #[test]
 fn moving_the_caret_leaves_the_layout_caches_alone() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = AimerApp::start_headless_with(
         Column::new().children([TextField::new()
             .controller(TextEditingController::with_text("Hello"))

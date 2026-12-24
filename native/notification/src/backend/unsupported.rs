@@ -1,10 +1,7 @@
 //! Platforms with no notification service this library can reach.
 
 use super::Backend;
-use crate::{
-    Notification, NotificationError, NotificationHandler, NotificationId, Permission,
-    PermissionCallback,
-};
+use crate::{Notification, NotificationError, NotificationHandler, NotificationId, Permission, PermissionCallback};
 
 struct Unsupported;
 

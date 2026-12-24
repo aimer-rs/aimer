@@ -58,7 +58,11 @@ impl RawTextField {
         let text_left = layout.outline_left + layout.padding_left - layout.scroll_x;
         let (clip_top, clip_height) = self.clip_rows(layout);
         let rows = &layout.geometry.visual_lines;
-        let base_size = if self.text_style.font_size == 0 { 14.0 } else { self.text_style.font_size as f32 };
+        let base_size = if self.text_style.font_size == 0 {
+            14.0
+        } else {
+            self.text_style.font_size as f32
+        };
         for (index, (row, line)) in rows.iter().zip(&interaction.lines).enumerate() {
             // A window holds many more rows than are in view, and a row that is clipped away is not asked about.
             let row_height = (line.ascent - line.descent + line.line_gap).max(1.0);
@@ -108,9 +112,7 @@ impl RawTextField {
                     let inlay_end = layout
                         .geometry
                         .inlay_origin(place)
-                        .map_or(line.width + place.gap, |(gap_left, _)| {
-                            gap_left + place.gap
-                        });
+                        .map_or(line.width + place.gap, |(gap_left, _)| gap_left + place.gap);
                     line_end = line_end.max(inlay_end);
                 }
             }

@@ -22,10 +22,10 @@
 
 use std::cell::{Cell, RefCell};
 
-use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::style::*;
 use aimer::svg::SvgColor;
+use aimer::text::Text;
 use aimer::tray::{self, AppTray, Tray, TrayButton, TrayEvent, TrayIcon, TrayItemId, TrayMenu};
 use aimer::*;
 
@@ -40,7 +40,12 @@ const ABOUT: TrayItemId = TrayItemId(5);
 const REMOVE: TrayItemId = TrayItemId(6);
 
 /// The colors the icon cycles through.
-const PALETTE: [[u8; 3]; 4] = [[40, 120, 255], [235, 90, 90], [60, 190, 120], [240, 180, 40]];
+const PALETTE: [[u8; 3]; 4] = [
+    [40, 120, 255],
+    [235, 90, 90],
+    [60, 190, 120],
+    [240, 180, 40],
+];
 
 /// What the menu and the icon are built from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,7 +56,11 @@ struct Settings {
     clicks: u32,
 }
 
-const INITIAL: Settings = Settings { notifications: true, color: 0, clicks: 0 };
+const INITIAL: Settings = Settings {
+    notifications: true,
+    color: 0,
+    clicks: 0,
+};
 
 /// What an event asks the tray and the page to do.
 #[derive(Default, Debug, PartialEq, Eq)]
@@ -101,31 +110,53 @@ fn set_status(status: impl Into<String>) {
 fn update(settings: &mut Settings, event: TrayEvent) -> Outcome {
     match event {
         TrayEvent::Click(button) => {
-            settings.clicks = settings.clicks.saturating_add(1);
-            Outcome { log: Some(format!("click: {button:?}")), tooltip: true, ..Outcome::default() }
+            settings.clicks = settings
+                .clicks
+                .saturating_add(1);
+            Outcome {
+                log: Some(format!("click: {button:?}")),
+                tooltip: true,
+                ..Outcome::default()
+            }
         }
-        TrayEvent::DoubleClick(button) => {
-            Outcome { log: Some(format!("double click: {button:?}")), ..Outcome::default() }
-        }
-        TrayEvent::MenuItem(SAY_HELLO) => {
-            Outcome { log: Some("menu: Say hello".into()), ..Outcome::default() }
-        }
+        TrayEvent::DoubleClick(button) => Outcome {
+            log: Some(format!("double click: {button:?}")),
+            ..Outcome::default()
+        },
+        TrayEvent::MenuItem(SAY_HELLO) => Outcome {
+            log: Some("menu: Say hello".into()),
+            ..Outcome::default()
+        },
         TrayEvent::MenuItem(NOTIFICATIONS) => {
             settings.notifications = !settings.notifications;
             let state = if settings.notifications { "on" } else { "off" };
-            Outcome { log: Some(format!("menu: Notifications {state}")), menu: true, ..Outcome::default() }
+            Outcome {
+                log: Some(format!("menu: Notifications {state}")),
+                menu: true,
+                ..Outcome::default()
+            }
         }
         TrayEvent::MenuItem(NEXT_COLOR) => {
             settings.color = (settings.color + 1) % PALETTE.len();
-            Outcome { log: Some("menu: Next icon color".into()), icon: true, ..Outcome::default() }
+            Outcome {
+                log: Some("menu: Next icon color".into()),
+                icon: true,
+                ..Outcome::default()
+            }
         }
         TrayEvent::MenuItem(RESET_CLICKS) => {
             settings.clicks = 0;
-            Outcome { log: Some("menu: Reset the click count".into()), tooltip: true, ..Outcome::default() }
+            Outcome {
+                log: Some("menu: Reset the click count".into()),
+                tooltip: true,
+                ..Outcome::default()
+            }
         }
-        TrayEvent::MenuItem(REMOVE) => {
-            Outcome { log: Some("menu: Remove the tray icon".into()), remove: true, ..Outcome::default() }
-        }
+        TrayEvent::MenuItem(REMOVE) => Outcome {
+            log: Some("menu: Remove the tray icon".into()),
+            remove: true,
+            ..Outcome::default()
+        },
         TrayEvent::MenuItem(_) => Outcome::default(),
     }
 }
@@ -148,7 +179,10 @@ fn menu(settings: &Settings) -> TrayMenu {
         .item(NEXT_COLOR, "Next icon color")
         .item(RESET_CLICKS, "Reset the click count")
         .separator()
-        .submenu("More", TrayMenu::new().disabled_item(ABOUT, "Aimer tray example"))
+        .submenu(
+            "More",
+            TrayMenu::new().disabled_item(ABOUT, "Aimer tray example"),
+        )
         .separator()
         .item(REMOVE, "Remove the tray icon")
 }
@@ -185,7 +219,10 @@ fn show_tray() {
         return;
     }
     SETTINGS.set(INITIAL);
-    let tray = Tray::new().icon(icon(INITIAL.color)).tooltip(tooltip(INITIAL.clicks)).menu(menu(&INITIAL));
+    let tray = Tray::new()
+        .icon(icon(INITIAL.color))
+        .tooltip(tooltip(INITIAL.clicks))
+        .menu(menu(&INITIAL));
     match tray::install(tray, on_tray_event) {
         Ok(installed) => {
             TRAY.with_borrow_mut(|slot| *slot = Some(installed));
@@ -234,14 +271,23 @@ pub struct TrayExampleState {
 impl TrayExampleState {
     /// A line of text in the page's body style.
     fn line(text: impl Into<String>, color: Color, size: u32) -> AnyWidget {
-        Text::new(text.into()).text_style(TextStyle::new().font_size(size).color(color)).boxed()
+        Text::new(text.into())
+            .text_style(
+                TextStyle::new()
+                    .font_size(size)
+                    .color(color),
+            )
+            .boxed()
     }
 
     /// A heading above one group of the page.
     fn heading(text: &'static str, app_theme: &ThemeData) -> AnyWidget {
         Text::new(text)
             .text_style(
-                TextStyle::new().font_size(18).font_weight(FontWeight::Bold).color(app_theme.on_background_color),
+                TextStyle::new()
+                    .font_size(18)
+                    .font_weight(FontWeight::Bold)
+                    .color(app_theme.on_background_color),
             )
             .boxed()
     }
@@ -254,12 +300,18 @@ impl TrayExampleState {
                 Button::new()
                     .on_press(on_press)
                     .decoration(
-                        BoxDecoration::new().background_color(app_theme.primary_color).border_radius((8, 8, 8, 8)),
+                        BoxDecoration::new()
+                            .background_color(app_theme.primary_color)
+                            .border_radius((8, 8, 8, 8)),
                     )
                     .child(
                         Text::new(label)
                             .text_align(TextAlign::MidCenter)
-                            .text_style(TextStyle::new().font_size(14).color(app_theme.on_primary_color)),
+                            .text_style(
+                                TextStyle::new()
+                                    .font_size(14)
+                                    .color(app_theme.on_primary_color),
+                            ),
                     ),
             )
             .boxed()
@@ -272,9 +324,10 @@ impl State<TrayExample> for TrayExampleState {
     }
 
     fn create(widget: TrayExample) -> Self {
-        TrayExampleState { updater: StateUpdater::empty() }
+        TrayExampleState {
+            updater: StateUpdater::empty(),
+        }
     }
-
 
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
         PAGE.set(Some(this.updater()));
@@ -284,13 +337,24 @@ impl State<TrayExample> for TrayExampleState {
 
         let log: Vec<AnyWidget> = LOG.with_borrow(|log| {
             if log.is_empty() {
-                vec![Self::line("Nothing yet. Click the icon or choose a menu item.", muted, 14)]
+                vec![Self::line(
+                    "Nothing yet. Click the icon or choose a menu item.",
+                    muted,
+                    14,
+                )]
             } else {
-                log.iter().rev().map(|entry| Self::line(entry.as_str(), body, 14)).collect()
+                log.iter()
+                    .rev()
+                    .map(|entry| Self::line(entry.as_str(), body, 14))
+                    .collect()
             }
         });
         let status = STATUS.with_borrow(|status| {
-            if status.is_empty() { "The tray icon is not shown.".to_owned() } else { status.clone() }
+            if status.is_empty() {
+                "The tray icon is not shown.".to_owned()
+            } else {
+                status.clone()
+            }
         });
         let settings = SETTINGS.get();
 
@@ -361,12 +425,20 @@ mod tests {
         let outcome = run(&mut settings, TrayEvent::Click(TrayButton::Left));
         assert_eq!(settings.clicks, 1);
         assert!(outcome.tooltip && !outcome.icon && !outcome.menu);
-        assert_eq!(outcome.log.as_deref(), Some("click: Left"));
+        assert_eq!(
+            outcome
+                .log
+                .as_deref(),
+            Some("click: Left")
+        );
     }
 
     #[test]
     fn the_click_count_does_not_overflow() {
-        let mut settings = Settings { clicks: u32::MAX, ..INITIAL };
+        let mut settings = Settings {
+            clicks: u32::MAX,
+            ..INITIAL
+        };
         run(&mut settings, TrayEvent::Click(TrayButton::Right));
         assert_eq!(settings.clicks, u32::MAX);
     }
@@ -376,10 +448,22 @@ mod tests {
         let mut settings = INITIAL;
         let outcome = run(&mut settings, TrayEvent::MenuItem(NOTIFICATIONS));
         assert!(!settings.notifications && outcome.menu);
-        assert_eq!(menu(&settings).find(NOTIFICATIONS).unwrap().checked, Some(false));
+        assert_eq!(
+            menu(&settings)
+                .find(NOTIFICATIONS)
+                .unwrap()
+                .checked,
+            Some(false)
+        );
 
         run(&mut settings, TrayEvent::MenuItem(NOTIFICATIONS));
-        assert_eq!(menu(&settings).find(NOTIFICATIONS).unwrap().checked, Some(true));
+        assert_eq!(
+            menu(&settings)
+                .find(NOTIFICATIONS)
+                .unwrap()
+                .checked,
+            Some(true)
+        );
     }
 
     #[test]
@@ -395,7 +479,10 @@ mod tests {
 
     #[test]
     fn reset_zeroes_the_count_and_remove_asks_to_leave() {
-        let mut settings = Settings { clicks: 5, ..INITIAL };
+        let mut settings = Settings {
+            clicks: 5,
+            ..INITIAL
+        };
         assert!(run(&mut settings, TrayEvent::MenuItem(RESET_CLICKS)).tooltip);
         assert_eq!(settings.clicks, 0);
         assert!(run(&mut settings, TrayEvent::MenuItem(REMOVE)).remove);
@@ -404,7 +491,10 @@ mod tests {
     #[test]
     fn unknown_items_and_the_disabled_one_change_nothing() {
         let mut settings = INITIAL;
-        assert_eq!(run(&mut settings, TrayEvent::MenuItem(TrayItemId(99))), Outcome::default());
+        assert_eq!(
+            run(&mut settings, TrayEvent::MenuItem(TrayItemId(99))),
+            Outcome::default()
+        );
         assert_eq!(settings, INITIAL);
     }
 
@@ -412,9 +502,24 @@ mod tests {
     fn every_menu_item_is_one_the_handler_knows() {
         let mut seen = Vec::new();
         menu(&INITIAL).for_each_item(&mut |item| seen.push(item.id));
-        assert_eq!(seen, [SAY_HELLO, NOTIFICATIONS, NEXT_COLOR, RESET_CLICKS, ABOUT, REMOVE]);
+        assert_eq!(
+            seen,
+            [
+                SAY_HELLO,
+                NOTIFICATIONS,
+                NEXT_COLOR,
+                RESET_CLICKS,
+                ABOUT,
+                REMOVE
+            ]
+        );
         // The disabled item can never be chosen, so it needs no behaviour.
-        assert!(!menu(&INITIAL).find(ABOUT).unwrap().enabled);
+        assert!(
+            !menu(&INITIAL)
+                .find(ABOUT)
+                .unwrap()
+                .enabled
+        );
     }
 
     #[test]
@@ -422,8 +527,18 @@ mod tests {
         for color in 0..PALETTE.len() {
             let icon = icon(color);
             assert_eq!((icon.width(), icon.height()), (64, 64));
-            assert!(icon.rgba().chunks(4).all(|px| px[..3] == PALETTE[color]), "every pixel is the palette color");
-            assert!(icon.rgba().chunks(4).any(|px| px[3] == 255), "the bell has solid ink");
+            assert!(
+                icon.rgba()
+                    .chunks(4)
+                    .all(|px| px[..3] == PALETTE[color]),
+                "every pixel is the palette color"
+            );
+            assert!(
+                icon.rgba()
+                    .chunks(4)
+                    .any(|px| px[3] == 255),
+                "the bell has solid ink"
+            );
             assert_eq!(icon.rgba()[3], 0, "the corner is transparent");
         }
     }
@@ -445,7 +560,15 @@ mod tests {
             event: TrayEvent::MenuItem(SAY_HELLO),
         });
 
-        assert_eq!(LOG.with_borrow(Clone::clone), ["click: Left", "menu: Say hello"]);
-        assert_eq!(SETTINGS.get().clicks, 1);
+        assert_eq!(
+            LOG.with_borrow(Clone::clone),
+            ["click: Left", "menu: Say hello"]
+        );
+        assert_eq!(
+            SETTINGS
+                .get()
+                .clicks,
+            1
+        );
     }
 }

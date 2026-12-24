@@ -1,8 +1,6 @@
 #![cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
 
-use crate::simd_traits::{
-    Simd, SimdAdd, SimdCompare, SimdEq, SimdMask, SimdMul, SimdSelect, SimdSub,
-};
+use crate::simd_traits::{Simd, SimdAdd, SimdCompare, SimdEq, SimdMask, SimdMul, SimdSelect, SimdSub};
 
 #[cfg(target_arch = "aarch64")]
 use super::Neon as Native;
@@ -14,17 +12,9 @@ use super::Sse2 as Native;
 fn native_unsigned_vectors_transfer_add_compare_and_select() {
     macro_rules! verify {
         ($number:ty, $lanes:expr) => {{
-            let left: [$number; $lanes] = core::array::from_fn(|i| {
-                [
-                    0,
-                    1,
-                    <$number>::MAX / 2,
-                    <$number>::MAX / 2 + 1,
-                    <$number>::MAX,
-                ][i % 5]
-            });
-            let right: [$number; $lanes] =
-                core::array::from_fn(|i| [<$number>::MAX, 1, 1, 0, 0][i % 5]);
+            let left: [$number; $lanes] =
+                core::array::from_fn(|i| [0, 1, <$number>::MAX / 2, <$number>::MAX / 2 + 1, <$number>::MAX][i % 5]);
+            let right: [$number; $lanes] = core::array::from_fn(|i| [<$number>::MAX, 1, 1, 0, 0][i % 5]);
             let a = <Native as Simd<$number, $lanes>>::load(&left);
             let b = <Native as Simd<$number, $lanes>>::load(&right);
             let mut output = [0; $lanes];
@@ -55,27 +45,15 @@ fn native_unsigned_vectors_transfer_add_compare_and_select() {
 
             // Scalar alignment is sufficient: neither array has to be SIMD-aligned.
             let mut storage = [0 as $number; $lanes + 16];
-            let offset = (0..16)
-                .find(|&i| storage[i..].as_ptr() as usize % 16 != 0)
-                .unwrap();
+            let offset = (0..16).find(|&i| storage[i..].as_ptr() as usize % 16 != 0).unwrap();
             storage[offset..offset + $lanes].copy_from_slice(&left);
             let input = storage[offset..offset + $lanes].try_into().unwrap();
             let value = <Native as Simd<$number, $lanes>>::load(input);
             let mut target = [9 as $number; $lanes + 16];
-            let start = (0..16)
-                .find(|&i| target[i..].as_ptr() as usize % 16 != 0)
-                .unwrap();
-            <Native as Simd<$number, $lanes>>::store(
-                value,
-                (&mut target[start..start + $lanes]).try_into().unwrap(),
-            );
+            let start = (0..16).find(|&i| target[i..].as_ptr() as usize % 16 != 0).unwrap();
+            <Native as Simd<$number, $lanes>>::store(value, (&mut target[start..start + $lanes]).try_into().unwrap());
             assert_eq!(&target[start..start + $lanes], &left);
-            assert!(
-                target[..start]
-                    .iter()
-                    .chain(&target[start + $lanes..])
-                    .all(|&x| x == 9)
-            );
+            assert!(target[..start].iter().chain(&target[start + $lanes..]).all(|&x| x == 9));
         }};
     }
 
@@ -93,9 +71,7 @@ fn native_unsigned_overflow_matches_scalar_in_every_lane() {
         ($number:ty, $lanes:expr) => {{
             let add_panics = catch_unwind(|| black_box(<$number>::MAX) + black_box(1)).is_err();
             let sub_panics = catch_unwind(|| black_box(0 as $number) - black_box(1)).is_err();
-            let mul_panics = catch_unwind(|| {
-                black_box(<$number>::MAX) * black_box(<$number>::MAX)
-            }).is_err();
+            let mul_panics = catch_unwind(|| black_box(<$number>::MAX) * black_box(<$number>::MAX)).is_err();
 
             for lane in 0..$lanes {
                 macro_rules! check {
@@ -112,7 +88,12 @@ fn native_unsigned_overflow_matches_scalar_in_every_lane() {
                             <Native as Simd<$number, $lanes>>::store(value, &mut output);
                             output
                         });
-                        assert_eq!(result.is_err(), $panics, "{} lane {lane}", stringify!($method));
+                        assert_eq!(
+                            result.is_err(),
+                            $panics,
+                            "{} lane {lane}",
+                            stringify!($method)
+                        );
                         if let Ok(output) = result {
                             let mut expected = [0; $lanes];
                             expected[lane] = $expected;
@@ -174,21 +155,10 @@ fn native_u8_operations_match_scalar_for_all_operand_pairs() {
 fn native_unsigned_vectors_subtract_and_multiply_at_boundaries() {
     macro_rules! verify {
         ($number:ty, $lanes:expr) => {{
-            let left: [$number; $lanes] = core::array::from_fn(|i| {
-                [0, <$number>::MAX, <$number>::MAX / 2 + 1, 15, 16, 1, 2, 3][i % 8]
-            });
-            let factors: [$number; $lanes] = core::array::from_fn(|i| {
-                [
-                    <$number>::MAX,
-                    1,
-                    1,
-                    15,
-                    15,
-                    <$number>::MAX,
-                    <$number>::MAX / 2,
-                    0,
-                ][i % 8]
-            });
+            let left: [$number; $lanes] =
+                core::array::from_fn(|i| [0, <$number>::MAX, <$number>::MAX / 2 + 1, 15, 16, 1, 2, 3][i % 8]);
+            let factors: [$number; $lanes] =
+                core::array::from_fn(|i| [<$number>::MAX, 1, 1, 15, 15, <$number>::MAX, <$number>::MAX / 2, 0][i % 8]);
             let subtrahends: [$number; $lanes] =
                 core::array::from_fn(|i| [0, <$number>::MAX, 1, 1, 15, 1, 1, 3][i % 8]);
             let a = <Native as Simd<$number, $lanes>>::load(&left);
@@ -234,7 +204,11 @@ fn native_u8_equality_masks_reduce_to_one_bit_per_true_lane() {
         let lanes: [u8; 16] = core::array::from_fn(|lane| if pattern >> lane & 1 == 1 { 0xFF } else { 0x00 });
         let vector = <Native as Simd<u8, 16>>::load(&lanes);
         let mask = <Native as SimdEq<u8, 16>>::eq(vector, ones);
-        assert_eq!(<Native as SimdMask<u8, 16>>::bitmask(mask), u32::from(pattern), "{lanes:?}");
+        assert_eq!(
+            <Native as SimdMask<u8, 16>>::bitmask(mask),
+            u32::from(pattern),
+            "{lanes:?}"
+        );
         assert_eq!(<Native as SimdMask<u8, 16>>::any(mask), pattern != 0, "{lanes:?}");
         // ORed with its mirror image, which is a different mask for most patterns.
         let mirror = pattern.reverse_bits();
@@ -265,9 +239,18 @@ fn native_u8_equality_matches_scalar_for_all_operand_pairs() {
 #[test]
 fn the_scalar_backend_reduces_its_one_lane_mask() {
     use super::Scalar;
-    assert_eq!(<Scalar as SimdMask<u8, 1>>::bitmask(<Scalar as SimdEq<u8, 1>>::eq(7, 7)), 1);
-    assert_eq!(<Scalar as SimdMask<u8, 1>>::bitmask(<Scalar as SimdEq<u8, 1>>::eq(7, 8)), 0);
+    assert_eq!(
+        <Scalar as SimdMask<u8, 1>>::bitmask(<Scalar as SimdEq<u8, 1>>::eq(7, 7)),
+        1
+    );
+    assert_eq!(
+        <Scalar as SimdMask<u8, 1>>::bitmask(<Scalar as SimdEq<u8, 1>>::eq(7, 8)),
+        0
+    );
     assert!(<Scalar as SimdMask<u8, 1>>::any(true) && !<Scalar as SimdMask<u8, 1>>::any(false));
     assert!(<Scalar as SimdMask<u8, 1>>::or(false, true) && !<Scalar as SimdMask<u8, 1>>::or(false, false));
-    assert_eq!(<Scalar as SimdMask<f32, 1>>::bitmask(<Scalar as SimdEq<f32, 1>>::eq(f32::NAN, f32::NAN)), 0);
+    assert_eq!(
+        <Scalar as SimdMask<f32, 1>>::bitmask(<Scalar as SimdEq<f32, 1>>::eq(f32::NAN, f32::NAN)),
+        0
+    );
 }

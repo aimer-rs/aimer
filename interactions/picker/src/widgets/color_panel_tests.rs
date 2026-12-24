@@ -8,7 +8,10 @@ use crate::SwatchId;
 
 fn context(scale: f32) -> BuildContext<'static> {
     let canvas = aimer_canvas::FrameCanvas::new(Box::leak(Box::new(aimer_canvas::InnerCanvas::new())));
-    let size = ResolvedSize { width: 600.0, height: 600.0 };
+    let size = ResolvedSize {
+        width: 600.0,
+        height: 600.0,
+    };
     let mut ctx = BuildContext::new(
         canvas,
         size,
@@ -18,7 +21,12 @@ fn context(scale: f32) -> BuildContext<'static> {
         WindowHandle::headless(Default::default(), f64::from(scale)),
         tokio::runtime::Handle::current(),
     );
-    ctx.box_constraint = BoxConstraint { min_width: 0.0, min_height: 0.0, max_width: size.width, max_height: size.height };
+    ctx.box_constraint = BoxConstraint {
+        min_width: 0.0,
+        min_height: 0.0,
+        max_width: size.width,
+        max_height: size.height,
+    };
     ctx
 }
 
@@ -28,8 +36,17 @@ fn core(panel: ColorPanel) -> (Rc<PanelCore>, Rc<RefCell<Vec<Color>>>) {
     let seen = Rc::clone(&said);
     let panel = panel.on_change(move |color| seen.borrow_mut().push(color));
     let state = ColorPanelState::create(panel);
-    let layout = PanelLayout { width: state.model.width, alpha: state.model.alpha, swatches: state.model.swatches.len() };
-    let core = PanelCore { layout, runtime: state.runtime, model: state.model, tokens: ThemeTokens::light() };
+    let layout = PanelLayout {
+        width: state.model.width,
+        alpha: state.model.alpha,
+        swatches: state.model.swatches.len(),
+    };
+    let core = PanelCore {
+        layout,
+        runtime: state.runtime,
+        model: state.model,
+        tokens: ThemeTokens::light(),
+    };
     (Rc::new(core), said)
 }
 
@@ -83,7 +100,13 @@ fn a_panel_without_alpha_has_no_bar_for_it_and_makes_what_is_typed_opaque() {
 #[test]
 fn the_arrows_move_the_part_that_tab_went_to() {
     let (core, _) = core(ColorPanel::new().color(Hsva::try_new(10, 50, 50, 50).unwrap()));
-    let (plain, shift) = (Modifiers::default(), Modifiers { shift: true, ..Modifiers::default() });
+    let (plain, shift) = (
+        Modifiers::default(),
+        Modifiers {
+            shift: true,
+            ..Modifiers::default()
+        },
+    );
     core.key(&NamedKey::ArrowRight, &plain);
     core.key(&NamedKey::ArrowDown, &shift);
     assert_eq!(core.runtime.color.get(), Hsva::try_new(10, 51, 40, 50).unwrap());
@@ -106,12 +129,18 @@ fn a_new_color_from_outside_is_taken_over_and_the_same_one_leaves_what_was_picke
 
 #[test]
 fn the_swatches_go_on_in_a_new_row_and_the_panel_is_as_tall_as_they_are() {
-    let layout = |swatches| PanelLayout { width: ColorPanel::DEFAULT_WIDTH, alpha: true, swatches };
+    let layout = |swatches| PanelLayout {
+        width: ColorPanel::DEFAULT_WIDTH,
+        alpha: true,
+        swatches,
+    };
     let one_row = layout(1).swatches_in_row();
     assert!(layout(0).height() < layout(1).height());
     assert_eq!(layout(1).height(), layout(one_row).height());
     assert!(layout(one_row).height() < layout(one_row + 1).height());
-    assert!(layout(one_row).swatch(one_row - 1).x + PanelLayout::SWATCH <= ColorPanel::DEFAULT_WIDTH - PanelLayout::PADDING);
+    assert!(
+        layout(one_row).swatch(one_row - 1).x + PanelLayout::SWATCH <= ColorPanel::DEFAULT_WIDTH - PanelLayout::PADDING
+    );
 }
 
 #[tokio::test]
@@ -150,12 +179,23 @@ async fn only_the_text_is_moved_in_the_panel_and_not_the_panel_in_what_builds_it
     ctx.set_parent_pos(Vec2d { x: 100.0, y: 50.0 });
     let (core, _) = core(ColorPanel::new());
     let field = PanelCore::field(&core).to_element(&ctx);
-    let panel = ColorPanelElement { core, field, bounds: InteractionBounds::new() };
+    let panel = ColorPanelElement {
+        core,
+        field,
+        bounds: InteractionBounds::new(),
+    };
     let rect = panel.core.layout.field();
-    let (geometry, _) = panel.child_geometry_at(&ctx, panel.field.as_ref(), 0).expect("the text has a place");
+    let (geometry, _) = panel
+        .child_geometry_at(&ctx, panel.field.as_ref(), 0)
+        .expect("the text has a place");
     assert_eq!((geometry.x, geometry.y), (rect.x, rect.y));
-    let inside = panel.child_context_at(&ctx, panel.field.as_ref(), 0).expect("the text has a place");
-    assert_eq!((inside.parent_pos().x, inside.parent_pos().y), (100.0 + rect.x, 50.0 + rect.y));
+    let inside = panel
+        .child_context_at(&ctx, panel.field.as_ref(), 0)
+        .expect("the text has a place");
+    assert_eq!(
+        (inside.parent_pos().x, inside.parent_pos().y),
+        (100.0 + rect.x, 50.0 + rect.y)
+    );
     // What builds the panel asks it for the place of the panel too.
     assert!(panel.child_geometry_at(&ctx, &panel, 0).is_none());
     assert!(panel.child_context_at(&ctx, &panel, 0).is_none());
@@ -182,18 +222,29 @@ async fn only_a_bar_the_keyboard_is_on_has_a_ring() {
             })
             .count()
     };
-    let layout = PanelLayout { width: ColorPanel::DEFAULT_WIDTH, alpha: true, swatches: 0 };
+    let layout = PanelLayout {
+        width: ColorPanel::DEFAULT_WIDTH,
+        alpha: true,
+        swatches: 0,
+    };
     let mut dispatcher = EventDispatcher::new();
     let mut send = |at: Vec2d, event: ElementEvent| {
         let _ = dispatcher.dispatch(element.as_ref(), at, &event);
     };
     let mut click = |rect: Rect, send: &mut dyn FnMut(Vec2d, ElementEvent)| {
-        let at = Vec2d { x: rect.x + rect.width / 3.0, y: rect.y + rect.height / 2.0 };
+        let at = Vec2d {
+            x: rect.x + rect.width / 3.0,
+            y: rect.y + rect.height / 2.0,
+        };
         let info = PointerInfo::mouse(at, PointerButton::Primary);
         send(at, ElementEvent::PointerDown(info));
         send(at, ElementEvent::PointerUp(info));
     };
-    let key = |key: NamedKey| ElementEvent::KeyInput { key, action: KeyAction::Pressed, modifiers: Modifiers::default() };
+    let key = |key: NamedKey| ElementEvent::KeyInput {
+        key,
+        action: KeyAction::Pressed,
+        modifiers: Modifiers::default(),
+    };
 
     assert_eq!(rings(), 0, "it has just opened");
     click(layout.area(), &mut send);

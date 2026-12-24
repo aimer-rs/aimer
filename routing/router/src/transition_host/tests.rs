@@ -12,18 +12,43 @@ fn playback_starts_on_first_tick_and_releases_outgoing_content_at_completion() {
     controller.forward_from_first_tick();
     let effect = ResolvedNavigationTransition::new(Duration::from_millis(100), curves::LINEAR, |p, _| {
         NavigationTransitionFrame {
-            incoming: crate::PaintPresentation { transform: Mat3::identity(), opacity: p, corner_radius: 0.0, reveal: None },
-            outgoing: crate::PaintPresentation { transform: Mat3::identity(), opacity: 1.0 - p, corner_radius: 0.0, reveal: None },
+            incoming: crate::PaintPresentation {
+                transform: Mat3::identity(),
+                opacity: p,
+                corner_radius: 0.0,
+                reveal: None,
+            },
+            outgoing: crate::PaintPresentation {
+                transform: Mat3::identity(),
+                opacity: 1.0 - p,
+                corner_radius: 0.0,
+                reveal: None,
+            },
         }
-    }).unwrap();
-    let playback = Playback { controller, effect, finished: Cell::new(false), swipe: None,
-        outgoing: RefCell::new(Some(ChildBuilder::from_widget(ErrorWidget::new("outgoing")))) };
-    let size = ResolvedSize { width: 100.0, height: 100.0 };
+    })
+    .unwrap();
+    let playback = Playback {
+        controller,
+        effect,
+        finished: Cell::new(false),
+        swipe: None,
+        outgoing: RefCell::new(Some(ChildBuilder::from_widget(ErrorWidget::new("outgoing")))),
+    };
+    let size = ResolvedSize {
+        width: 100.0,
+        height: 100.0,
+    };
     let now = AnimInstant::now();
     assert_eq!(playback.sample(now, size).incoming.opacity, 0.0);
-    assert_eq!(playback.sample(now + Duration::from_millis(50), size).incoming.opacity, 0.5);
+    assert_eq!(
+        playback.sample(now + Duration::from_millis(50), size).incoming.opacity,
+        0.5
+    );
     assert!(!playback.finished.get());
-    assert_eq!(playback.sample(now + Duration::from_millis(100), size), NavigationTransitionFrame::FINISHED);
+    assert_eq!(
+        playback.sample(now + Duration::from_millis(100), size),
+        NavigationTransitionFrame::FINISHED
+    );
     assert!(playback.finished.get());
     assert!(!playback.controller.is_animating());
     assert!(playback.outgoing.borrow().is_none());
@@ -33,22 +58,40 @@ fn playback_starts_on_first_tick_and_releases_outgoing_content_at_completion() {
 fn progress_effect(on_top: bool) -> ResolvedNavigationTransition {
     ResolvedNavigationTransition::new(Duration::from_millis(100), curves::LINEAR, |p, _| {
         NavigationTransitionFrame {
-            incoming: crate::PaintPresentation { transform: Mat3::identity(), opacity: p, corner_radius: 0.0, reveal: None },
-            outgoing: crate::PaintPresentation { transform: Mat3::identity(), opacity: 1.0 - p, corner_radius: 0.0, reveal: None },
+            incoming: crate::PaintPresentation {
+                transform: Mat3::identity(),
+                opacity: p,
+                corner_radius: 0.0,
+                reveal: None,
+            },
+            outgoing: crate::PaintPresentation {
+                transform: Mat3::identity(),
+                opacity: 1.0 - p,
+                corner_radius: 0.0,
+                reveal: None,
+            },
         }
-    }).unwrap().outgoing_on_top(on_top)
+    })
+    .unwrap()
+    .outgoing_on_top(on_top)
 }
 
 fn swipe_playback() -> (Playback, Rc<SwipeDrive>, Rc<Cell<u32>>) {
     let commits = Rc::new(Cell::new(0));
     let counter = commits.clone();
     let drive = SwipeDrive::new(move || counter.set(counter.get() + 1));
-    let playback = Playback::swipe(progress_effect(true), drive.clone(),
-        ChildBuilder::from_widget(ErrorWidget::new("underlay")));
+    let playback = Playback::swipe(
+        progress_effect(true),
+        drive.clone(),
+        ChildBuilder::from_widget(ErrorWidget::new("underlay")),
+    );
     (playback, drive, commits)
 }
 
-const SIZE: ResolvedSize = ResolvedSize { width: 100.0, height: 100.0 };
+const SIZE: ResolvedSize = ResolvedSize {
+    width: 100.0,
+    height: 100.0,
+};
 
 #[test]
 fn a_swipe_follows_the_finger_and_ignores_the_clock() {
@@ -56,11 +99,20 @@ fn a_swipe_follows_the_finger_and_ignores_the_clock() {
     let now = AnimInstant::now();
     drive.drag(0.25);
     assert_eq!(playback.sample(now, SIZE).incoming.opacity, 0.25);
-    assert_eq!(playback.sample(now + Duration::from_secs(5), SIZE).incoming.opacity, 0.25);
+    assert_eq!(
+        playback.sample(now + Duration::from_secs(5), SIZE).incoming.opacity,
+        0.25
+    );
     drive.drag(0.8);
-    assert_eq!(playback.sample(now + Duration::from_secs(5), SIZE).incoming.opacity, 0.8);
+    assert_eq!(
+        playback.sample(now + Duration::from_secs(5), SIZE).incoming.opacity,
+        0.8
+    );
     assert!(!playback.finished.get());
-    assert!(playback.outgoing.borrow().is_some(), "the page beneath stays while the finger is down");
+    assert!(
+        playback.outgoing.borrow().is_some(),
+        "the page beneath stays while the finger is down"
+    );
 }
 
 #[test]
@@ -71,16 +123,25 @@ fn a_committed_swipe_settles_to_the_end_from_where_the_finger_lifted() {
     drive.release(true);
     // Half the distance is left, so half the duration: 50 ms.
     assert_eq!(playback.sample(now, SIZE).incoming.opacity, 0.5);
-    assert_eq!(playback.sample(now + Duration::from_millis(25), SIZE).incoming.opacity, 0.75);
+    assert_eq!(
+        playback.sample(now + Duration::from_millis(25), SIZE).incoming.opacity,
+        0.75
+    );
     assert!(!playback.finished.get());
     assert_eq!(drive.take_settled(), None);
 
     let end = playback.sample(now + Duration::from_millis(60), SIZE);
-    assert_eq!(end.incoming.opacity, 1.0, "it ends at the destination, not at a blank frame");
+    assert_eq!(
+        end.incoming.opacity, 1.0,
+        "it ends at the destination, not at a blank frame"
+    );
     assert!(playback.finished.get());
     assert_eq!(drive.take_settled(), Some(true));
     assert_eq!(drive.take_settled(), None, "the outcome is reported once");
-    assert_eq!(playback.sample(now + Duration::from_millis(90), SIZE).incoming.opacity, 1.0);
+    assert_eq!(
+        playback.sample(now + Duration::from_millis(90), SIZE).incoming.opacity,
+        1.0
+    );
 }
 
 #[test]
@@ -92,7 +153,10 @@ fn a_cancelled_swipe_returns_to_the_start() {
     assert_eq!(playback.sample(now, SIZE).incoming.opacity, 0.4);
     assert!((playback.sample(now + Duration::from_millis(20), SIZE).incoming.opacity - 0.2).abs() < 1e-6);
     // 40 ms is the exact boundary and f32 rounding puts it a hair short; 45 is past it.
-    assert_eq!(playback.sample(now + Duration::from_millis(45), SIZE).incoming.opacity, 0.0);
+    assert_eq!(
+        playback.sample(now + Duration::from_millis(45), SIZE).incoming.opacity,
+        0.0
+    );
     assert!(playback.finished.get());
     assert_eq!(drive.take_settled(), Some(false));
 }
@@ -109,8 +173,13 @@ fn a_timed_transition_that_finishes_asks_for_the_frame_that_cleans_up_after_it()
 
     let controller = AnimationController::new(Duration::from_millis(100), curves::LINEAR);
     controller.forward_from_first_tick();
-    let playback = Playback { controller, effect: progress_effect(false), finished: Cell::new(false), swipe: None,
-        outgoing: RefCell::new(Some(ChildBuilder::from_widget(ErrorWidget::new("outgoing")))) };
+    let playback = Playback {
+        controller,
+        effect: progress_effect(false),
+        finished: Cell::new(false),
+        swipe: None,
+        outgoing: RefCell::new(Some(ChildBuilder::from_widget(ErrorWidget::new("outgoing")))),
+    };
     let now = AnimInstant::now();
     playback.sample(now, SIZE);
     let while_running = requests.get();
@@ -143,7 +212,11 @@ fn a_swipe_that_finishes_asks_for_the_frame_that_cleans_up_after_it() {
     playback.sample(now, SIZE);
     let while_settling = requests.get();
     playback.sample(now + Duration::from_millis(20), SIZE);
-    assert_eq!(requests.get(), while_settling, "nothing is asked for while it is still settling");
+    assert_eq!(
+        requests.get(),
+        while_settling,
+        "nothing is asked for while it is still settling"
+    );
 
     playback.sample(now + Duration::from_millis(500), SIZE);
     assert!(playback.finished.get());
@@ -162,8 +235,13 @@ fn an_effect_is_told_once_when_it_ends_by_the_clock_or_by_a_swipe() {
     let counted = ended.clone();
     let controller = AnimationController::new(Duration::from_millis(100), curves::LINEAR);
     controller.forward_from_first_tick();
-    let playback = Playback { controller, effect: progress_effect(false).on_finish(move || counted.set(counted.get() + 1)),
-        finished: Cell::new(false), swipe: None, outgoing: RefCell::new(None) };
+    let playback = Playback {
+        controller,
+        effect: progress_effect(false).on_finish(move || counted.set(counted.get() + 1)),
+        finished: Cell::new(false),
+        swipe: None,
+        outgoing: RefCell::new(None),
+    };
     let now = AnimInstant::now();
     playback.sample(now, SIZE);
     playback.sample(now + Duration::from_millis(50), SIZE);
@@ -175,8 +253,11 @@ fn an_effect_is_told_once_when_it_ends_by_the_clock_or_by_a_swipe() {
 
     let counted = ended.clone();
     let drive = SwipeDrive::new(|| {});
-    let playback = Playback::swipe(progress_effect(true).on_finish(move || counted.set(counted.get() + 1)),
-        drive.clone(), ChildBuilder::from_widget(ErrorWidget::new("underlay")));
+    let playback = Playback::swipe(
+        progress_effect(true).on_finish(move || counted.set(counted.get() + 1)),
+        drive.clone(),
+        ChildBuilder::from_widget(ErrorWidget::new("underlay")),
+    );
     drive.drag(0.4);
     drive.release(false);
     playback.sample(now, SIZE);
@@ -203,7 +284,8 @@ mod swipe_host {
             child: ChildBuilder::from_widget(ErrorWidget::new("current")),
             playback: Some(Rc::clone(playback)),
             swipe: None,
-        }.to_element(ctx)
+        }
+        .to_element(ctx)
     }
 
     /// An effect whose layer between the pages records the progress it is built with.
@@ -224,7 +306,9 @@ mod swipe_host {
         let seen = Rc::new(RefCell::new(Vec::new()));
         let drive = SwipeDrive::new(|| {});
         let playback = Rc::new(Playback::swipe(
-            veiled_effect(&seen), drive.clone(), ChildBuilder::from_widget(ErrorWidget::new("underlay")),
+            veiled_effect(&seen),
+            drive.clone(),
+            ChildBuilder::from_widget(ErrorWidget::new("underlay")),
         ));
         drive.drag(0.3);
         playback.sample(AnimInstant::now(), SIZE);
@@ -249,7 +333,9 @@ mod swipe_host {
         let seen = Rc::new(RefCell::new(Vec::new()));
         let drive = SwipeDrive::new(|| {});
         let playback = Rc::new(Playback::swipe(
-            veiled_effect(&seen), drive.clone(), ChildBuilder::from_widget(ErrorWidget::new("underlay")),
+            veiled_effect(&seen),
+            drive.clone(),
+            ChildBuilder::from_widget(ErrorWidget::new("underlay")),
         ));
         let element = element(&playback, &ctx);
         let now = AnimInstant::now();
@@ -264,26 +350,41 @@ mod swipe_host {
     }
 
     use aimer_attribute::Vec2d;
-    use aimer_widget::{Drawable, EventElement, LayoutElement, Rebuildable, Element, VisitorElement};
+    use aimer_widget::{Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
 
     /// A page 200 wide that has been presented `offset` further along, as a page is
     /// that is sliding away, and then `shift` more, as the page it uncovers is.
-    struct Sliding { offset: Rc<Cell<f32>>, shift: f32 }
+    struct Sliding {
+        offset: Rc<Cell<f32>>,
+        shift: f32,
+    }
     impl Widget for Sliding {
-        fn to_element(self, _: &BuildContext) -> AnyElement { aimer_widget::Element::boxed(self) }
+        fn to_element(self, _: &BuildContext) -> AnyElement {
+            aimer_widget::Element::boxed(self)
+        }
     }
     impl VisitorElement for Sliding {}
 
     impl Element for Sliding {
- fn name(&self) -> &'static str { "Sliding" }
+        fn name(&self) -> &'static str {
+            "Sliding"
+        }
     }
-    impl Drawable for Sliding { fn update(&self, _: &BuildContext) {} }
+    impl Drawable for Sliding {
+        fn update(&self, _: &BuildContext) {}
+    }
     impl Rebuildable for Sliding {}
     impl EventElement for Sliding {}
     impl LayoutElement for Sliding {
         fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> {
             let left = self.offset.get() + self.shift;
-            Some((Vec2d { x: left, y: 0.0 }, Vec2d { x: left + 200.0, y: 100.0 }))
+            Some((
+                Vec2d { x: left, y: 0.0 },
+                Vec2d {
+                    x: left + 200.0,
+                    y: 100.0,
+                },
+            ))
         }
     }
 
@@ -299,19 +400,31 @@ mod swipe_host {
         let playback = Rc::new(Playback::swipe(
             progress_effect(true),
             drive,
-            ChildBuilder::from_widget(Sliding { offset: offset.clone(), shift: -200.0 }),
+            ChildBuilder::from_widget(Sliding {
+                offset: offset.clone(),
+                shift: -200.0,
+            }),
         ));
         let element = NavigationFrame {
-            child: ChildBuilder::from_widget(Sliding { offset: offset.clone(), shift: 0.0 }),
+            child: ChildBuilder::from_widget(Sliding {
+                offset: offset.clone(),
+                shift: 0.0,
+            }),
             playback: Some(playback),
             swipe: None,
-        }.to_element(&ctx);
+        }
+        .to_element(&ctx);
 
         for slid in [0.0, 50.0, 120.0, 199.0, 200.0] {
             offset.set(slid);
             let (start, end) = element.pos_start_end().expect("the host has an area");
             // The host's own 0..200, which the cursor was over, is covered throughout.
-            assert!(start.x <= 0.0 && end.x >= 200.0, "slid {slid}: covers {}..{}", start.x, end.x);
+            assert!(
+                start.x <= 0.0 && end.x >= 200.0,
+                "slid {slid}: covers {}..{}",
+                start.x,
+                end.x
+            );
             assert!(start.y <= 0.0 && end.y >= 100.0);
         }
     }
@@ -320,10 +433,14 @@ mod swipe_host {
     fn the_host_covers_just_its_page_when_there_is_only_one() {
         let ctx = presentation::context();
         let element = NavigationFrame {
-            child: ChildBuilder::from_widget(Sliding { offset: Rc::new(Cell::new(30.0)), shift: 0.0 }),
+            child: ChildBuilder::from_widget(Sliding {
+                offset: Rc::new(Cell::new(30.0)),
+                shift: 0.0,
+            }),
             playback: None,
             swipe: None,
-        }.to_element(&ctx);
+        }
+        .to_element(&ctx);
 
         let (start, end) = element.pos_start_end().unwrap();
 
@@ -378,7 +495,11 @@ mod swipe_host {
         assert_eq!(commits.get(), 1, "the pop is requested exactly once");
         let mut remaining = Vec::new();
         element.visit_retained_children(&mut |index, _| remaining.push(index));
-        assert_eq!(remaining.len(), 2, "removing the page beneath now would flash an empty frame");
+        assert_eq!(
+            remaining.len(),
+            2,
+            "removing the page beneath now would flash an empty frame"
+        );
     }
 
     #[test]
@@ -408,9 +529,7 @@ mod swipe_touch {
     use aimer_attribute::Vec2d;
     use aimer_events::element::{ElementEvent, ScrollDeltaKind, TouchPhase};
     use aimer_events::pointer::{PointerButton, PointerInfo, PointerSource};
-    use aimer_widget::{
-        Drawable, EventDispatcher, EventElement, LayoutElement, Rebuildable, VisitorElement,
-    };
+    use aimer_widget::{Drawable, EventDispatcher, EventElement, LayoutElement, Rebuildable, VisitorElement};
 
     use super::*;
     use crate::SwipeBack;
@@ -421,17 +540,25 @@ mod swipe_touch {
     /// A page that records what reaches it, 200 wide.
     struct Probe(Log);
     impl Widget for Probe {
-        fn to_element(self, _: &BuildContext) -> AnyElement { aimer_widget::Element::boxed(self) }
+        fn to_element(self, _: &BuildContext) -> AnyElement {
+            aimer_widget::Element::boxed(self)
+        }
     }
     impl VisitorElement for Probe {}
 
     impl Element for Probe {
- fn name(&self) -> &'static str { "Probe" }
+        fn name(&self) -> &'static str {
+            "Probe"
+        }
     }
-    impl Drawable for Probe { fn update(&self, _: &BuildContext) {} }
+    impl Drawable for Probe {
+        fn update(&self, _: &BuildContext) {}
+    }
     impl Rebuildable for Probe {}
     impl LayoutElement for Probe {
-        fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> { Some((Vec2d::ZERO, Vec2d { x: 200.0, y: 100.0 })) }
+        fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> {
+            Some((Vec2d::ZERO, Vec2d { x: 200.0, y: 100.0 }))
+        }
     }
     impl EventElement for Probe {
         fn event_tree_role(&self) -> aimer_widget::EventTreeRole {
@@ -460,17 +587,25 @@ mod swipe_touch {
     /// still move does.
     struct Scroller(Log);
     impl Widget for Scroller {
-        fn to_element(self, _: &BuildContext) -> AnyElement { aimer_widget::Element::boxed(self) }
+        fn to_element(self, _: &BuildContext) -> AnyElement {
+            aimer_widget::Element::boxed(self)
+        }
     }
     impl VisitorElement for Scroller {}
 
     impl Element for Scroller {
- fn name(&self) -> &'static str { "Scroller" }
+        fn name(&self) -> &'static str {
+            "Scroller"
+        }
     }
-    impl Drawable for Scroller { fn update(&self, _: &BuildContext) {} }
+    impl Drawable for Scroller {
+        fn update(&self, _: &BuildContext) {}
+    }
     impl Rebuildable for Scroller {}
     impl LayoutElement for Scroller {
-        fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> { Some((Vec2d::ZERO, Vec2d { x: 200.0, y: 100.0 })) }
+        fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> {
+            Some((Vec2d::ZERO, Vec2d { x: 200.0, y: 100.0 }))
+        }
     }
     impl EventElement for Scroller {
         fn event_tree_role(&self) -> aimer_widget::EventTreeRole {
@@ -478,7 +613,9 @@ mod swipe_touch {
         }
 
         fn on_event(&self, event: &ElementEvent) -> aimer_widget::EventResult {
-            if !matches!(event, ElementEvent::Scroll { .. }) { return aimer_widget::EventResult::ignored(); }
+            if !matches!(event, ElementEvent::Scroll { .. }) {
+                return aimer_widget::EventResult::ignored();
+            }
             self.0.borrow_mut().push("scroll");
             aimer_events::pointer::note_scroll_used();
             aimer_widget::EventResult::consumed()
@@ -490,17 +627,25 @@ mod swipe_touch {
     /// redraw: nothing moved.
     struct Occluder(Log);
     impl Widget for Occluder {
-        fn to_element(self, _: &BuildContext) -> AnyElement { aimer_widget::Element::boxed(self) }
+        fn to_element(self, _: &BuildContext) -> AnyElement {
+            aimer_widget::Element::boxed(self)
+        }
     }
     impl VisitorElement for Occluder {}
 
     impl Element for Occluder {
- fn name(&self) -> &'static str { "Occluder" }
+        fn name(&self) -> &'static str {
+            "Occluder"
+        }
     }
-    impl Drawable for Occluder { fn update(&self, _: &BuildContext) {} }
+    impl Drawable for Occluder {
+        fn update(&self, _: &BuildContext) {}
+    }
     impl Rebuildable for Occluder {}
     impl LayoutElement for Occluder {
-        fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> { Some((Vec2d::ZERO, Vec2d { x: 200.0, y: 100.0 })) }
+        fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> {
+            Some((Vec2d::ZERO, Vec2d { x: 200.0, y: 100.0 }))
+        }
     }
     impl EventElement for Occluder {
         fn event_tree_role(&self) -> aimer_widget::EventTreeRole {
@@ -508,7 +653,9 @@ mod swipe_touch {
         }
 
         fn on_event(&self, event: &ElementEvent) -> aimer_widget::EventResult {
-            if !matches!(event, ElementEvent::Scroll { .. }) { return aimer_widget::EventResult::ignored(); }
+            if !matches!(event, ElementEvent::Scroll { .. }) {
+                return aimer_widget::EventResult::ignored();
+            }
             self.0.borrow_mut().push("scroll");
             aimer_widget::EventResult::consumed()
         }
@@ -518,17 +665,25 @@ mod swipe_touch {
     /// its end.
     struct UsesOnce(Log, Cell<bool>);
     impl Widget for UsesOnce {
-        fn to_element(self, _: &BuildContext) -> AnyElement { aimer_widget::Element::boxed(self) }
+        fn to_element(self, _: &BuildContext) -> AnyElement {
+            aimer_widget::Element::boxed(self)
+        }
     }
     impl VisitorElement for UsesOnce {}
 
     impl Element for UsesOnce {
- fn name(&self) -> &'static str { "UsesOnce" }
+        fn name(&self) -> &'static str {
+            "UsesOnce"
+        }
     }
-    impl Drawable for UsesOnce { fn update(&self, _: &BuildContext) {} }
+    impl Drawable for UsesOnce {
+        fn update(&self, _: &BuildContext) {}
+    }
     impl Rebuildable for UsesOnce {}
     impl LayoutElement for UsesOnce {
-        fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> { Some((Vec2d::ZERO, Vec2d { x: 200.0, y: 100.0 })) }
+        fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> {
+            Some((Vec2d::ZERO, Vec2d { x: 200.0, y: 100.0 }))
+        }
     }
     impl EventElement for UsesOnce {
         fn event_tree_role(&self) -> aimer_widget::EventTreeRole {
@@ -536,7 +691,9 @@ mod swipe_touch {
         }
 
         fn on_event(&self, event: &ElementEvent) -> aimer_widget::EventResult {
-            if !matches!(event, ElementEvent::Scroll { .. }) { return aimer_widget::EventResult::ignored(); }
+            if !matches!(event, ElementEvent::Scroll { .. }) {
+                return aimer_widget::EventResult::ignored();
+            }
             self.0.borrow_mut().push("scroll");
             if self.1.replace(true) {
                 aimer_widget::EventResult::ignored()
@@ -550,19 +707,30 @@ mod swipe_touch {
     /// A page like a button: it captures on press, so it must be told when the
     /// touch is taken from it. `consume_moves` makes it a draggable that claims the
     /// pointer when it moves.
-    struct Pressable { log: Log, consume_moves: bool }
+    struct Pressable {
+        log: Log,
+        consume_moves: bool,
+    }
     impl Widget for Pressable {
-        fn to_element(self, _: &BuildContext) -> AnyElement { aimer_widget::Element::boxed(self) }
+        fn to_element(self, _: &BuildContext) -> AnyElement {
+            aimer_widget::Element::boxed(self)
+        }
     }
     impl VisitorElement for Pressable {}
 
     impl Element for Pressable {
- fn name(&self) -> &'static str { "Pressable" }
+        fn name(&self) -> &'static str {
+            "Pressable"
+        }
     }
-    impl Drawable for Pressable { fn update(&self, _: &BuildContext) {} }
+    impl Drawable for Pressable {
+        fn update(&self, _: &BuildContext) {}
+    }
     impl Rebuildable for Pressable {}
     impl LayoutElement for Pressable {
-        fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> { Some((Vec2d::ZERO, Vec2d { x: 200.0, y: 100.0 })) }
+        fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> {
+            Some((Vec2d::ZERO, Vec2d { x: 200.0, y: 100.0 }))
+        }
     }
     impl EventElement for Pressable {
         fn event_tree_role(&self) -> aimer_widget::EventTreeRole {
@@ -616,7 +784,9 @@ mod swipe_touch {
 
     /// A host over a [`Pressable`] page.
     fn pressable_rig(allow: bool, consume_moves: bool) -> Rig {
-        rig_over(allow, move |log| ChildBuilder::from_widget(Pressable { log, consume_moves }))
+        rig_over(allow, move |log| {
+            ChildBuilder::from_widget(Pressable { log, consume_moves })
+        })
     }
 
     fn rig_over(allow: bool, page: impl FnOnce(Log) -> ChildBuilder) -> Rig {
@@ -645,17 +815,29 @@ mod swipe_touch {
             child: page(log.clone()),
             playback: None,
             swipe: Some(link.clone()),
-        }.to_element(&ctx);
+        }
+        .to_element(&ctx);
         let mut dispatcher = EventDispatcher::new();
         // A tree is indexed before its root has an identity, and again once it
         // has one. Real trees have it from the start, so settle that first: an
         // identity that changed under a held capture would drop the capture.
         for _ in 0..2 {
             let away = Vec2d { x: 900.0, y: 900.0 };
-            let _ = dispatcher.dispatch(element.as_ref(), away,
-                &ElementEvent::PointerMove(PointerInfo::mouse(away, PointerButton::Primary)));
+            let _ = dispatcher.dispatch(
+                element.as_ref(),
+                away,
+                &ElementEvent::PointerMove(PointerInfo::mouse(away, PointerButton::Primary)),
+            );
         }
-        Rig { element, dispatcher, log, clock, drive, begun, link }
+        Rig {
+            element,
+            dispatcher,
+            log,
+            clock,
+            drive,
+            begun,
+            link,
+        }
     }
 
     fn touch(x: f32, y: f32) -> PointerInfo {
@@ -667,10 +849,20 @@ mod swipe_touch {
             let pos = event.get_pointer_pos().unwrap_or_default();
             let _ = self.dispatcher.dispatch(self.element.as_ref(), pos, &event);
         }
-        fn down(&mut self, x: f32, y: f32) { self.send(ElementEvent::PointerDown(touch(x, y))); }
-        fn mv(&mut self, x: f32, y: f32, at: f64) { self.clock.set(at); self.send(ElementEvent::PointerMove(touch(x, y))); }
-        fn up(&mut self, x: f32, y: f32, at: f64) { self.clock.set(at); self.send(ElementEvent::PointerUp(touch(x, y))); }
-        fn seen(&self) -> Vec<&'static str> { self.log.borrow().clone() }
+        fn down(&mut self, x: f32, y: f32) {
+            self.send(ElementEvent::PointerDown(touch(x, y)));
+        }
+        fn mv(&mut self, x: f32, y: f32, at: f64) {
+            self.clock.set(at);
+            self.send(ElementEvent::PointerMove(touch(x, y)));
+        }
+        fn up(&mut self, x: f32, y: f32, at: f64) {
+            self.clock.set(at);
+            self.send(ElementEvent::PointerUp(touch(x, y)));
+        }
+        fn seen(&self) -> Vec<&'static str> {
+            self.log.borrow().clone()
+        }
         /// One scroll event of a trackpad gesture, over the middle of the page.
         fn scroll(&mut self, dx: f32, dy: f32, phase: TouchPhase, direct: bool, at: f64) -> aimer_widget::EventResult {
             self.clock.set(at);
@@ -680,11 +872,19 @@ mod swipe_touch {
                 kind: ScrollDeltaKind::Pixel,
                 is_direct_manipulation: direct,
             };
-            self.dispatcher.dispatch(self.element.as_ref(), Vec2d { x: 100.0, y: 50.0 }, &event)
+            self.dispatcher
+                .dispatch(self.element.as_ref(), Vec2d { x: 100.0, y: 50.0 }, &event)
         }
         /// A scroll in `kind`, which a notched wheel and the unclassified opening
         /// pulses of a trackpad gesture both report as lines.
-        fn scroll_as(&mut self, kind: ScrollDeltaKind, dx: f32, phase: TouchPhase, direct: bool, at: f64) -> aimer_widget::EventResult {
+        fn scroll_as(
+            &mut self,
+            kind: ScrollDeltaKind,
+            dx: f32,
+            phase: TouchPhase,
+            direct: bool,
+            at: f64,
+        ) -> aimer_widget::EventResult {
             self.clock.set(at);
             let event = ElementEvent::Scroll {
                 delta: Vec2d { x: dx, y: 0.0 },
@@ -692,13 +892,16 @@ mod swipe_touch {
                 kind,
                 is_direct_manipulation: direct,
             };
-            self.dispatcher.dispatch(self.element.as_ref(), Vec2d { x: 100.0, y: 50.0 }, &event)
+            self.dispatcher
+                .dispatch(self.element.as_ref(), Vec2d { x: 100.0, y: 50.0 }, &event)
         }
         /// A trackpad gesture that has begun: fingers down and moved right.
         fn trackpad_swipe(&mut self) {
             let _ = self.scroll(30.0, 0.0, TouchPhase::Started, true, 0.0);
         }
-        fn finger(&self) -> f32 { self.drive.borrow().as_ref().expect("a swipe began").finger.get() }
+        fn finger(&self) -> f32 {
+            self.drive.borrow().as_ref().expect("a swipe began").finger.get()
+        }
     }
 
     /// A host over an [`Occluder`] page.
@@ -715,7 +918,11 @@ mod swipe_touch {
         let result = rig.scroll(30.0, 0.0, TouchPhase::Started, true, 0.0);
 
         assert!(result.is_consumed());
-        assert_eq!(rig.begun.get(), 1, "the swipe began though the page absorbed the scroll");
+        assert_eq!(
+            rig.begun.get(),
+            1,
+            "the swipe began though the page absorbed the scroll"
+        );
         assert!((rig.finger() - 0.25).abs() < 1e-4, "{}", rig.finger());
     }
 
@@ -730,7 +937,11 @@ mod swipe_touch {
         }
 
         assert_eq!(rig.seen().len(), before, "the page sees nothing more of this gesture");
-        assert!((rig.finger() - 0.5).abs() < 1e-4, "while the swipe follows it: {}", rig.finger());
+        assert!(
+            (rig.finger() - 0.5).abs() < 1e-4,
+            "while the swipe follows it: {}",
+            rig.finger()
+        );
     }
 
     #[test]
@@ -821,7 +1032,10 @@ mod swipe_touch {
         let _ = rig.scroll(10.0, 0.0, TouchPhase::Moved, true, 0.55);
         let lift = rig.scroll(0.0, 0.0, TouchPhase::Ended, true, 0.58);
         assert!(lift.is_consumed());
-        assert!(rig.drive.borrow().as_ref().unwrap().release.get().is_none(), "not yet let go: a glide is to come");
+        assert!(
+            rig.drive.borrow().as_ref().unwrap().release.get().is_none(),
+            "not yet let go: a glide is to come"
+        );
         rig
     }
 
@@ -833,11 +1047,22 @@ mod swipe_touch {
 
         let _ = rig.scroll(6.0, 0.0, TouchPhase::Moved, false, 0.60);
         let _ = rig.scroll(6.0, 0.0, TouchPhase::Moved, false, 0.62);
-        assert!(rig.finger() > 0.5, "the glide carried it past half way: {}", rig.finger());
-        assert!(rig.drive.borrow().as_ref().unwrap().release.get().is_none(), "still going");
+        assert!(
+            rig.finger() > 0.5,
+            "the glide carried it past half way: {}",
+            rig.finger()
+        );
+        assert!(
+            rig.drive.borrow().as_ref().unwrap().release.get().is_none(),
+            "still going"
+        );
 
         let _ = rig.scroll(0.0, 0.0, TouchPhase::Ended, false, 0.64);
-        assert_eq!(rig.drive.borrow().as_ref().unwrap().release.get(), Some(true), "and completes");
+        assert_eq!(
+            rig.drive.borrow().as_ref().unwrap().release.get(),
+            Some(true),
+            "and completes"
+        );
     }
 
     #[test]
@@ -864,7 +1089,10 @@ mod swipe_touch {
         rig.clock.set(5.0);
         rig.link.poll_trackpad(200.0);
 
-        assert!(rig.drive.borrow().as_ref().unwrap().release.get().is_none(), "fingers still down");
+        assert!(
+            rig.drive.borrow().as_ref().unwrap().release.get().is_none(),
+            "fingers still down"
+        );
     }
 
     #[test]
@@ -879,10 +1107,16 @@ mod swipe_touch {
         let line = rig.scroll_as(ScrollDeltaKind::Line, 0.4, TouchPhase::Moved, true, 0.01);
         let _ = rig.scroll(30.0, 0.0, TouchPhase::Moved, true, 0.02);
 
-        assert!(line.is_consumed(), "the host holds the gesture, so the page is not scrolled by it");
+        assert!(
+            line.is_consumed(),
+            "the host holds the gesture, so the page is not scrolled by it"
+        );
         assert_eq!(rig.begun.get(), 1, "one swipe throughout");
         assert!((rig.finger() - 0.5).abs() < 1e-4, "and it went on: {}", rig.finger());
-        assert!(rig.drive.borrow().as_ref().unwrap().release.get().is_none(), "never let go");
+        assert!(
+            rig.drive.borrow().as_ref().unwrap().release.get().is_none(),
+            "never let go"
+        );
     }
 
     #[test]
@@ -897,12 +1131,20 @@ mod swipe_touch {
         let end = rig.scroll_as(ScrollDeltaKind::Line, 0.0, TouchPhase::Ended, false, 2.0);
 
         assert!(end.is_consumed());
-        assert_eq!(rig.drive.borrow().as_ref().unwrap().release.get(), Some(true), "far enough, so it pops");
+        assert_eq!(
+            rig.drive.borrow().as_ref().unwrap().release.get(),
+            Some(true),
+            "far enough, so it pops"
+        );
 
         let mut rig = self::rig(true);
         rig.trackpad_swipe();
         let _ = rig.scroll_as(ScrollDeltaKind::Line, 0.0, TouchPhase::Ended, true, 2.0);
-        assert_eq!(rig.drive.borrow().as_ref().unwrap().release.get(), Some(false), "and short of it, it does not");
+        assert_eq!(
+            rig.drive.borrow().as_ref().unwrap().release.get(),
+            Some(false),
+            "and short of it, it does not"
+        );
     }
 
     #[test]
@@ -1027,7 +1269,10 @@ mod swipe_touch {
         rig.mv(30.0, 52.0, 0.02);
         assert_eq!(rig.begun.get(), 1, "the swipe starts exactly once");
         rig.mv(130.0, 52.0, 0.04);
-        assert!((rig.finger() - 0.5).abs() < 1e-6, "progress is measured from where the swipe began: (130-30)/200");
+        assert!(
+            (rig.finger() - 0.5).abs() < 1e-6,
+            "progress is measured from where the swipe began: (130-30)/200"
+        );
         rig.mv(150.0, 52.0, 0.06);
         assert!((rig.finger() - 0.6).abs() < 1e-6);
         assert_eq!(rig.seen(), Vec::<&str>::new());
@@ -1100,12 +1345,26 @@ mod swipe_touch {
         rig.down(60.0, 50.0);
         rig.mv(85.0, 52.0, 0.02);
         assert_eq!(rig.begun.get(), 1, "a swipe began");
-        assert_eq!(rig.seen(), ["down", "move", "cancel"], "the button that was pressed lets go");
+        assert_eq!(
+            rig.seen(),
+            ["down", "move", "cancel"],
+            "the button that was pressed lets go"
+        );
         rig.mv(145.0, 52.0, 0.04);
-        assert!((rig.finger() - 0.3).abs() < 1e-6, "progress counts from where the swipe began: (145-85)/200");
+        assert!(
+            (rig.finger() - 0.3).abs() < 1e-6,
+            "progress counts from where the swipe began: (145-85)/200"
+        );
         rig.up(145.0, 52.0, 2.0);
-        assert_eq!(rig.seen(), ["down", "move", "cancel"], "the page sees nothing more of this touch");
-        assert!(rig.drive.borrow().as_ref().unwrap().release.get().is_some(), "and the swipe was released");
+        assert_eq!(
+            rig.seen(),
+            ["down", "move", "cancel"],
+            "the page sees nothing more of this touch"
+        );
+        assert!(
+            rig.drive.borrow().as_ref().unwrap().release.get().is_some(),
+            "and the swipe was released"
+        );
     }
 
     #[test]
@@ -1149,7 +1408,12 @@ mod swipe_touch {
     fn a_second_finger_is_routed_to_the_page_as_usual() {
         let mut rig = rig(true);
         rig.down(60.0, 50.0);
-        let second = PointerInfo::new(Vec2d { x: 150.0, y: 50.0 }, PointerSource::Touch, 2, PointerButton::Primary);
+        let second = PointerInfo::new(
+            Vec2d { x: 150.0, y: 50.0 },
+            PointerSource::Touch,
+            2,
+            PointerButton::Primary,
+        );
         rig.send(ElementEvent::PointerDown(second));
         assert_eq!(rig.seen(), ["down", "down"]);
     }
@@ -1158,9 +1422,12 @@ mod swipe_touch {
     fn edge_only_leaves_the_middle_of_the_page_alone() {
         let mut rig = pressable_rig(true, false);
         let NavigationFrame { swipe: Some(link), .. } = (NavigationFrame {
-            child: ChildBuilder::from_widget(Probe(Log::default())), playback: None,
+            child: ChildBuilder::from_widget(Probe(Log::default())),
+            playback: None,
             swipe: Some(SwipeLink::new(|| None, || 0.0)),
-        }) else { unreachable!() };
+        }) else {
+            unreachable!()
+        };
         drop(link);
         // Rebuild the rig's link as edge-only through the public setter.
         let ctx = presentation::context();
@@ -1169,9 +1436,14 @@ mod swipe_touch {
         link.set_enabled(true);
         link.set_anywhere(false);
         let element = NavigationFrame {
-            child: ChildBuilder::from_widget(Pressable { log: log.clone(), consume_moves: false }),
-            playback: None, swipe: Some(link),
-        }.to_element(&ctx);
+            child: ChildBuilder::from_widget(Pressable {
+                log: log.clone(),
+                consume_moves: false,
+            }),
+            playback: None,
+            swipe: Some(link),
+        }
+        .to_element(&ctx);
         let mut dispatcher = EventDispatcher::new();
         let mut send = |event: ElementEvent| {
             let pos = event.get_pointer_pos().unwrap_or_default();
@@ -1191,7 +1463,11 @@ mod swipe_touch {
         rig.send(ElementEvent::Cancel);
         assert_eq!(rig.seen(), ["down", "cancel"]);
         rig.down(100.0, 50.0);
-        assert_eq!(rig.seen(), ["down", "cancel", "down"], "and the next touch is ordinary again");
+        assert_eq!(
+            rig.seen(),
+            ["down", "cancel", "down"],
+            "and the next touch is ordinary again"
+        );
     }
 
     /// What the host costs a touch that is not a swipe: a vertical drag the page
@@ -1208,7 +1484,10 @@ mod swipe_touch {
             rig.down(100.0, 10.0);
             let started = aimer_time::Instant::now();
             for n in 0..MOVES {
-                rig.send(ElementEvent::PointerMove(touch(100.0 + (n % 3) as f32, 10.0 + (n % 80) as f32)));
+                rig.send(ElementEvent::PointerMove(touch(
+                    100.0 + (n % 3) as f32,
+                    10.0 + (n % 80) as f32,
+                )));
             }
             let per_move = started.elapsed().as_secs_f64() * 1e6 / MOVES as f64;
             eprintln!("{label}: {per_move:.2} us per move");
@@ -1230,7 +1509,11 @@ mod swipe_touch {
         let mut dispatcher = EventDispatcher::new();
         let down = ElementEvent::PointerDown(touch(5.0, 50.0));
         let _ = dispatcher.dispatch(element.as_ref(), Vec2d { x: 5.0, y: 50.0 }, &down);
-        assert_eq!(*log.borrow(), ["down"], "a navigator with nothing to go back to leaves its edge to the page");
+        assert_eq!(
+            *log.borrow(),
+            ["down"],
+            "a navigator with nothing to go back to leaves its edge to the page"
+        );
     }
 }
 
@@ -1247,24 +1530,38 @@ mod presentation {
     pub(super) fn context() -> BuildContext<'static> {
         static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
         let runtime = RUNTIME.get_or_init(|| {
-            tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap()
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
         });
         let inner = Box::leak(Box::new(aimer_canvas::InnerCanvas::new()));
         let mut context = BuildContext::new(
             aimer_canvas::FrameCanvas::new(inner),
-            ResolvedSize { width: 100.0, height: 100.0 },
+            ResolvedSize {
+                width: 100.0,
+                height: 100.0,
+            },
             1.0,
             Vec2d::default(),
             Vec2d::default(),
             WindowHandle::headless(Default::default(), 1.0),
             runtime.handle().clone(),
         );
-        context.box_constraint = BoxConstraint { min_width: 0.0, min_height: 0.0, max_width: 100.0, max_height: 100.0 };
+        context.box_constraint = BoxConstraint {
+            min_width: 0.0,
+            min_height: 0.0,
+            max_width: 100.0,
+            max_height: 100.0,
+        };
         context
     }
 
     fn opacity(value: f32) -> PaintPresentation {
-        PaintPresentation { opacity: value, ..PaintPresentation::IDENTITY_OPAQUE }
+        PaintPresentation {
+            opacity: value,
+            ..PaintPresentation::IDENTITY_OPAQUE
+        }
     }
 
     /// A host mid-transition with an outgoing page whose effect was built by `effect`.
@@ -1294,7 +1591,10 @@ mod presentation {
 
     fn fixed_effect(on_top: bool) -> ResolvedNavigationTransition {
         ResolvedNavigationTransition::new(Duration::from_millis(100), curves::LINEAR, |_, _| {
-            NavigationTransitionFrame { outgoing: opacity(0.25), incoming: opacity(0.75) }
+            NavigationTransitionFrame {
+                outgoing: opacity(0.25),
+                incoming: opacity(0.75),
+            }
         })
         .unwrap()
         .outgoing_on_top(on_top)
@@ -1310,7 +1610,12 @@ mod presentation {
     }
 
     /// One frame's synchronization of the host's layers.
-    pub(super) fn sync_frame(element: &AnyElement, tree: &RenderTree, root: RenderNodeId, context: &BuildContext) -> bool {
+    pub(super) fn sync_frame(
+        element: &AnyElement,
+        tree: &RenderTree,
+        root: RenderNodeId,
+        context: &BuildContext,
+    ) -> bool {
         let retained = tree.context(root).unwrap();
         context.with_local_v2_paint_context(retained, |context| element.sync_paint_state(context))
     }
@@ -1378,9 +1683,18 @@ mod presentation {
         ResolvedNavigationTransition::anchored(
             Duration::from_millis(100),
             curves::LINEAR,
-            AnchorContent::new(content, ResolvedSize { width: 40.0, height: 30.0 }),
+            AnchorContent::new(
+                content,
+                ResolvedSize {
+                    width: 40.0,
+                    height: 30.0,
+                },
+            ),
             |_, _, _| AnchoredFrame {
-                frame: NavigationTransitionFrame { outgoing: opacity(0.25), incoming: opacity(0.75) },
+                frame: NavigationTransitionFrame {
+                    outgoing: opacity(0.25),
+                    incoming: opacity(0.75),
+                },
                 anchor: opacity(0.5),
             },
         )
@@ -1437,7 +1751,10 @@ mod presentation {
         outgoing_on_top: bool,
     ) -> ResolvedNavigationTransition {
         let effect = ResolvedNavigationTransition::new(Duration::from_millis(100), curves::LINEAR, |_, _| {
-            NavigationTransitionFrame { outgoing: opacity(0.25), incoming: window() }
+            NavigationTransitionFrame {
+                outgoing: opacity(0.25),
+                incoming: window(),
+            }
         })
         .unwrap()
         .outgoing_on_top(outgoing_on_top);
@@ -1478,7 +1795,10 @@ mod presentation {
     #[test]
     fn a_veil_above_follows_the_arriving_page_window_at_full_strength() {
         let context = context();
-        let element = host(veiled_window_effect(true, Some(crate::TransitionPage::Incoming), false), &context);
+        let element = host(
+            veiled_window_effect(true, Some(crate::TransitionPage::Incoming), false),
+            &context,
+        );
         let (tree, root, nodes) = veiled_tree();
 
         assert!(sync(&element, &tree, root, &context));
@@ -1493,20 +1813,31 @@ mod presentation {
             (Some(Rect::new(10.0, 20.0, 40.0, 30.0)), [8.0; 4]),
             "clipped to the window, with its corners"
         );
-        assert_eq!(tree.presentation(nodes[1]).unwrap().1, 0.75, "the page keeps its own opacity");
+        assert_eq!(
+            tree.presentation(nodes[1]).unwrap().1,
+            0.75,
+            "the page keeps its own opacity"
+        );
     }
 
     #[test]
     fn a_veil_can_follow_the_departing_page_instead() {
         let context = context();
-        let element = host(veiled_window_effect(true, Some(crate::TransitionPage::Outgoing), false), &context);
+        let element = host(
+            veiled_window_effect(true, Some(crate::TransitionPage::Outgoing), false),
+            &context,
+        );
         let (tree, root, nodes) = veiled_tree();
 
         assert!(sync(&element, &tree, root, &context));
 
         let veil = nodes[2];
         assert_eq!(tree.presentation(veil).unwrap(), (Mat3::identity(), 1.0));
-        assert_eq!(clip_of(&tree, veil), (None, [0.0; 4]), "the departing page here has no window to follow");
+        assert_eq!(
+            clip_of(&tree, veil),
+            (None, [0.0; 4]),
+            "the departing page here has no window to follow"
+        );
     }
 
     #[test]
@@ -1519,7 +1850,10 @@ mod presentation {
             reveal: None,
         };
         let effect = ResolvedNavigationTransition::new(Duration::from_millis(100), curves::LINEAR, move |_, _| {
-            NavigationTransitionFrame { outgoing: opacity(0.25), incoming: stretched }
+            NavigationTransitionFrame {
+                outgoing: opacity(0.25),
+                incoming: stretched,
+            }
         })
         .unwrap();
         let element = host(effect, &context);
@@ -1532,14 +1866,23 @@ mod presentation {
         let (clip, radius) = clip_of(&tree, nodes[1]);
         let clip = clip.expect("the stretched page is clipped to where it is shown");
         assert!((clip.x - 10.0).abs() < 1e-3 && (clip.y - 20.0).abs() < 1e-3, "{clip:?}");
-        assert!((clip.width - 40.0).abs() < 1e-3 && (clip.height - 30.0).abs() < 1e-3, "{clip:?}");
-        assert!(radius.iter().all(|corner| (corner - 8.0).abs() < 0.5), "corners as shown: {radius:?}");
+        assert!(
+            (clip.width - 40.0).abs() < 1e-3 && (clip.height - 30.0).abs() < 1e-3,
+            "{clip:?}"
+        );
+        assert!(
+            radius.iter().all(|corner| (corner - 8.0).abs() < 0.5),
+            "corners as shown: {radius:?}"
+        );
     }
 
     #[test]
     fn a_veil_between_the_pages_follows_a_page_too() {
         let context = context();
-        let element = host(veiled_window_effect(false, Some(crate::TransitionPage::Incoming), false), &context);
+        let element = host(
+            veiled_window_effect(false, Some(crate::TransitionPage::Incoming), false),
+            &context,
+        );
         let (tree, root, nodes) = veiled_tree();
 
         assert!(sync(&element, &tree, root, &context));
@@ -1570,9 +1913,18 @@ mod presentation {
         let effect = ResolvedNavigationTransition::anchored(
             Duration::from_millis(100),
             curves::LINEAR,
-            AnchorContent::new(content, ResolvedSize { width: 40.0, height: 30.0 }),
+            AnchorContent::new(
+                content,
+                ResolvedSize {
+                    width: 40.0,
+                    height: 30.0,
+                },
+            ),
             |_, _, _| AnchoredFrame {
-                frame: NavigationTransitionFrame { outgoing: opacity(0.25), incoming: window() },
+                frame: NavigationTransitionFrame {
+                    outgoing: opacity(0.25),
+                    incoming: window(),
+                },
                 anchor: opacity(0.5),
             },
         )
@@ -1589,7 +1941,11 @@ mod presentation {
         assert!(sync(&element, &tree, root, &context));
 
         // Painted: departing page, arriving page, the item's copy, the veil.
-        assert_eq!(tree.presentation(nodes[2]).unwrap().1, 0.5, "the copy keeps its own presentation");
+        assert_eq!(
+            tree.presentation(nodes[2]).unwrap().1,
+            0.5,
+            "the copy keeps its own presentation"
+        );
         assert_eq!(tree.presentation(nodes[3]).unwrap(), (Mat3::translate(10.0, 20.0), 1.0));
     }
 
@@ -1621,12 +1977,12 @@ mod presentation {
 
     const BACKING: aimer_widget::base::Color = aimer_widget::base::Color::Rgba(10, 20, 30, 255);
 
-    fn backed_effect(
-        page: crate::TransitionPage,
-        outgoing_on_top: bool,
-    ) -> ResolvedNavigationTransition {
+    fn backed_effect(page: crate::TransitionPage, outgoing_on_top: bool) -> ResolvedNavigationTransition {
         ResolvedNavigationTransition::new(Duration::from_millis(100), curves::LINEAR, |_, _| {
-            NavigationTransitionFrame { outgoing: opacity(0.25), incoming: window() }
+            NavigationTransitionFrame {
+                outgoing: opacity(0.25),
+                incoming: window(),
+            }
         })
         .unwrap()
         .outgoing_on_top(outgoing_on_top)
@@ -1660,9 +2016,17 @@ mod presentation {
         assert_eq!(tree.presentation(nodes[1]).unwrap().1, 0.0, "hidden on the first frame");
 
         assert!(sync_frame(&element, &tree, root, &context));
-        assert_eq!(tree.presentation(nodes[1]).unwrap(), (onto_window(), 1.0), "and shown from the second");
+        assert_eq!(
+            tree.presentation(nodes[1]).unwrap(),
+            (onto_window(), 1.0),
+            "and shown from the second"
+        );
         assert!(sync_frame(&element, &tree, root, &context));
-        assert_eq!(tree.presentation(nodes[1]).unwrap(), (onto_window(), 1.0), "and after it");
+        assert_eq!(
+            tree.presentation(nodes[1]).unwrap(),
+            (onto_window(), 1.0),
+            "and after it"
+        );
     }
 
     #[test]
@@ -1679,9 +2043,21 @@ mod presentation {
         assert!(sync(&element, &tree, root, &context));
 
         // Paint order: the departing page, the backing, the arriving page.
-        assert_eq!(tree.presentation(nodes[1]).unwrap(), (onto_window(), 1.0), "the host, onto the window, and opaque");
-        assert_eq!(tree.presentation(nodes[0]).unwrap().1, 0.25, "the page below is presented");
-        assert_eq!(tree.presentation(nodes[2]).unwrap(), (Mat3::translate(10.0, 20.0), 0.75), "and so is the page on top");
+        assert_eq!(
+            tree.presentation(nodes[1]).unwrap(),
+            (onto_window(), 1.0),
+            "the host, onto the window, and opaque"
+        );
+        assert_eq!(
+            tree.presentation(nodes[0]).unwrap().1,
+            0.25,
+            "the page below is presented"
+        );
+        assert_eq!(
+            tree.presentation(nodes[2]).unwrap(),
+            (Mat3::translate(10.0, 20.0), 0.75),
+            "and so is the page on top"
+        );
     }
 
     /// The 100 x 100 host moved and scaled onto `window()`: 40 x 30 at (10, 20), by
@@ -1701,10 +2077,15 @@ mod presentation {
         });
 
         // Slot 4 is the backing: the host's own box, and no clip of its own.
-        let backing = geometry.iter().find(|(index, _)| *index == 4).expect("the backing is visited");
+        let backing = geometry
+            .iter()
+            .find(|(index, _)| *index == 4)
+            .expect("the backing is visited");
         assert_eq!(backing.1, Some((Rect::new(0.0, 0.0, 100.0, 100.0), None)));
         for (index, geometry) in &geometry {
-            if *index != 4 { assert_eq!(*geometry, None, "slot {index} keeps the geometry it has"); }
+            if *index != 4 {
+                assert_eq!(*geometry, None, "slot {index} keeps the geometry it has");
+            }
         }
     }
 
@@ -1714,7 +2095,11 @@ mod presentation {
         let (element, playback) = host_with_playback(backed_effect(crate::TransitionPage::Incoming, false), &context);
         let (tree, root, nodes) = veiled_tree();
         assert!(sync(&element, &tree, root, &context));
-        assert_eq!(tree.presentation(nodes[1]).unwrap().1, 1.0, "shown while the transition runs");
+        assert_eq!(
+            tree.presentation(nodes[1]).unwrap().1,
+            1.0,
+            "shown while the transition runs"
+        );
 
         // The frame that ends it is not the frame that removes the layers, and the
         // layer must not go on showing the window it was last given.
@@ -1728,7 +2113,10 @@ mod presentation {
     fn a_backing_follows_the_departing_page_when_that_is_the_one_on_top() {
         let context = context();
         let effect = ResolvedNavigationTransition::new(Duration::from_millis(100), curves::LINEAR, |_, _| {
-            NavigationTransitionFrame { outgoing: window(), incoming: opacity(0.5) }
+            NavigationTransitionFrame {
+                outgoing: window(),
+                incoming: opacity(0.5),
+            }
         })
         .unwrap()
         .outgoing_on_top(true)
@@ -1740,8 +2128,16 @@ mod presentation {
 
         // Paint order: the arriving page, the backing, the departing page.
         assert_eq!(tree.presentation(nodes[0]).unwrap().1, 0.5, "the arriving page below");
-        assert_eq!(tree.presentation(nodes[1]).unwrap(), (onto_window(), 1.0), "the window of the departing page");
-        assert_eq!(tree.presentation(nodes[2]).unwrap(), (Mat3::translate(10.0, 20.0), 0.75), "the departing page on top");
+        assert_eq!(
+            tree.presentation(nodes[1]).unwrap(),
+            (onto_window(), 1.0),
+            "the window of the departing page"
+        );
+        assert_eq!(
+            tree.presentation(nodes[2]).unwrap(),
+            (Mat3::translate(10.0, 20.0), 0.75),
+            "the departing page on top"
+        );
     }
 
     #[test]
@@ -1751,9 +2147,18 @@ mod presentation {
         let effect = ResolvedNavigationTransition::anchored(
             Duration::from_millis(100),
             curves::LINEAR,
-            AnchorContent::new(content, ResolvedSize { width: 40.0, height: 30.0 }),
+            AnchorContent::new(
+                content,
+                ResolvedSize {
+                    width: 40.0,
+                    height: 30.0,
+                },
+            ),
             |_, _, _| AnchoredFrame {
-                frame: NavigationTransitionFrame { outgoing: opacity(0.25), incoming: window() },
+                frame: NavigationTransitionFrame {
+                    outgoing: opacity(0.25),
+                    incoming: window(),
+                },
                 anchor: opacity(0.5),
             },
         )
@@ -1771,10 +2176,26 @@ mod presentation {
         assert!(sync(&element, &tree, root, &context));
 
         // Painted: departing page, backing, arriving page, the item's copy, the veil.
-        assert_eq!(tree.presentation(nodes[1]).unwrap(), (onto_window(), 1.0), "the backing");
-        assert_eq!(tree.presentation(nodes[2]).unwrap(), (Mat3::translate(10.0, 20.0), 0.75), "the arriving page");
-        assert_eq!(tree.presentation(nodes[3]).unwrap().1, 0.5, "the copy keeps its own presentation");
-        assert_eq!(tree.presentation(nodes[4]).unwrap(), (Mat3::translate(10.0, 20.0), 1.0), "veil");
+        assert_eq!(
+            tree.presentation(nodes[1]).unwrap(),
+            (onto_window(), 1.0),
+            "the backing"
+        );
+        assert_eq!(
+            tree.presentation(nodes[2]).unwrap(),
+            (Mat3::translate(10.0, 20.0), 0.75),
+            "the arriving page"
+        );
+        assert_eq!(
+            tree.presentation(nodes[3]).unwrap().1,
+            0.5,
+            "the copy keeps its own presentation"
+        );
+        assert_eq!(
+            tree.presentation(nodes[4]).unwrap(),
+            (Mat3::translate(10.0, 20.0), 1.0),
+            "veil"
+        );
     }
 
     #[test]

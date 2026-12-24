@@ -269,8 +269,7 @@ mod tests {
         let peak = Rc::new(Cell::new(0));
         let finished = Rc::new(Cell::new(0));
         for _ in 0..10 {
-            let (gate, running, peak, finished) =
-                (gate.clone(), running.clone(), peak.clone(), finished.clone());
+            let (gate, running, peak, finished) = (gate.clone(), running.clone(), peak.clone(), finished.clone());
             venus.spawn(async move {
                 let _permit = gate.acquire().await;
                 running.set(running.get() + 1);

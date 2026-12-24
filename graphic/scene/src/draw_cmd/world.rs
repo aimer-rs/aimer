@@ -55,12 +55,7 @@ impl RenderNode {
         NodeWorld {
             bounds: transform_rect(
                 frame.transform,
-                Rect::new(
-                    frame.origin.0,
-                    frame.origin.1,
-                    self.bounds.width,
-                    self.bounds.height,
-                ),
+                Rect::new(frame.origin.0, frame.origin.1, self.bounds.width, self.bounds.height),
             ),
             frame,
         }
@@ -75,10 +70,7 @@ impl RenderNode {
     pub(super) fn frame(&self, parent: &WorldFrame) -> WorldFrame {
         #[cfg(test)]
         FRAME_DERIVATIONS.with(|count| count.set(count.get() + 1));
-        let (x, y) = (
-            parent.origin.0 + self.bounds.x,
-            parent.origin.1 + self.bounds.y,
-        );
+        let (x, y) = (parent.origin.0 + self.bounds.x, parent.origin.1 + self.bounds.y);
         // A node without transforms of its own passes its parent's transform on
         // untouched: translating to its origin and back is the identity
         // exactly, so the four products that would rebuild it are skipped.
@@ -98,11 +90,19 @@ impl RenderNode {
 
         // The clip stored on an escaping node comes from its parent geometry.
         // Drop it together with inherited clips; descendants keep their own clips.
-        let mut clip = if self.escapes_clip { ClipState::Unclipped } else { parent.clip };
-        if !self.escapes_clip && let Some(local_clip) = self.clip {
+        let mut clip = if self.escapes_clip {
+            ClipState::Unclipped
+        } else {
+            parent.clip
+        };
+        if !self.escapes_clip
+            && let Some(local_clip) = self.clip
+        {
             clip = clip.intersect(transform_rect(transform, local_clip.translated(x, y)));
         }
-        if !self.escapes_clip && let Some(local_clip) = self.animation_clip {
+        if !self.escapes_clip
+            && let Some(local_clip) = self.animation_clip
+        {
             // An animation clip is placed before the animation's own transform.
             let before_animation = if presents {
                 parent.transform.mul(
@@ -113,10 +113,7 @@ impl RenderNode {
             } else {
                 parent.transform
             };
-            let world_clip = transform_rect(
-                before_animation,
-                local_clip.translated(x, y),
-            );
+            let world_clip = transform_rect(before_animation, local_clip.translated(x, y));
             clip = clip.intersect(world_clip);
         }
 
@@ -217,7 +214,11 @@ impl DrawCommandList {
                 (node.bounds.height - by.1).max(0.0),
             ),
         )?;
-        if clipped { frame.clip.intersect_bounds(bounds) } else { Some(bounds) }
+        if clipped {
+            frame.clip.intersect_bounds(bounds)
+        } else {
+            Some(bounds)
+        }
     }
 
     /// The union of the node's and its descendants' world bounds. `None` if
@@ -272,12 +273,7 @@ impl DrawCommandList {
                     .frame
                     .transform
                     .transform_point(world.frame.origin.0, world.frame.origin.1);
-                LocalVisibleRegion::Within(Rect::new(
-                    clip.x - x,
-                    clip.y - y,
-                    clip.width,
-                    clip.height,
-                ))
+                LocalVisibleRegion::Within(Rect::new(clip.x - x, clip.y - y, clip.width, clip.height))
             }
         })
     }
@@ -362,9 +358,7 @@ impl DrawCommandList {
         // alone.
         if world.bounds.is_some() {
             for &child in topology.children_of(index) {
-                if let Some(child_bounds) =
-                    self.visible_subtree_bounds_known(child, &world.frame, known, topology)
-                {
+                if let Some(child_bounds) = self.visible_subtree_bounds_known(child, &world.frame, known, topology) {
                     bounds = Some(bounds.map_or(child_bounds, |bounds| bounds.union(child_bounds)));
                 }
             }
@@ -417,9 +411,7 @@ impl DrawCommandList {
             let Some(child) = self.nodes.get(child_index) else {
                 continue;
             };
-            if let Some(child_bounds) =
-                self.subtree_damage_bounds_from::<SHORTCUT>(child_index, child, &world.frame)
-            {
+            if let Some(child_bounds) = self.subtree_damage_bounds_from::<SHORTCUT>(child_index, child, &world.frame) {
                 bounds = Some(bounds.map_or(child_bounds, |bounds| bounds.union(child_bounds)));
             }
         }

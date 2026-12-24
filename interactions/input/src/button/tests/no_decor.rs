@@ -1,5 +1,5 @@
-use super::*;
 use super::retained::{button_context, find_element, mounted_elements};
+use super::*;
 use aimer_decoration::{BackdropFilter, LightEdge};
 
 #[tokio::test]
@@ -12,15 +12,21 @@ async fn no_decor_ignores_state_decorations_and_retains_the_child_on_feedback() 
         if before_configuration {
             button = button.no_decor();
         }
-        let button = button.decoration(LightEdge::new())
+        let button = button
+            .decoration(LightEdge::new())
             .hover_decoration(BoxDecoration::new().background_color(Color::BLUE))
             .press_decoration(BackdropFilter::new())
             .disable_decoration(BoxDecoration::new().background_color(Color::RED))
             .on_press({
                 let presses = presses.clone();
                 move || presses.set(presses.get() + 1)
-            }).child(Probe { builds: builds.clone() });
-        let button = if before_configuration { button } else { button.no_decor() };
+            })
+            .child(Probe { builds: builds.clone() });
+        let button = if before_configuration {
+            button
+        } else {
+            button.no_decor()
+        };
         let root = button.to_element(&ctx);
         root.update(&ctx);
         assert!(find_element(root.as_ref(), "Container").is_none());
@@ -29,8 +35,11 @@ async fn no_decor_ignores_state_decorations_and_retains_the_child_on_feedback() 
         aimer_widget::reset_frame_work_stats();
         let mut dispatcher = aimer_widget::EventDispatcher::new();
         let pointer = PointerInfo::mouse((1.0, 1.0).into(), PointerButton::Primary);
-        for event in [ElementEvent::PointerMove(pointer), ElementEvent::PointerDown(pointer),
-            ElementEvent::PointerUp(pointer)] {
+        for event in [
+            ElementEvent::PointerMove(pointer),
+            ElementEvent::PointerDown(pointer),
+            ElementEvent::PointerUp(pointer),
+        ] {
             let _ = dispatcher.dispatch(root.as_ref(), pointer.pos, &event);
             root.rebuild_if_dirty(&ctx);
             assert!(find_element(root.as_ref(), "Container").is_none());
@@ -47,14 +56,19 @@ async fn no_decor_disabled_button_keeps_the_child_without_input_or_background() 
     let ctx = button_context();
     let presses = Rc::new(Cell::new(0));
     let builds = Rc::new(Cell::new(0));
-    let root = Button::new().no_decor().disabled(true)
+    let root = Button::new()
+        .no_decor()
+        .disabled(true)
         .on_press({
             let presses = presses.clone();
             move || presses.set(presses.get() + 1)
-        }).on_right_press({
+        })
+        .on_right_press({
             let presses = presses.clone();
             move || presses.set(presses.get() + 1)
-        }).child(Probe { builds: builds.clone() }).to_element(&ctx);
+        })
+        .child(Probe { builds: builds.clone() })
+        .to_element(&ctx);
     root.update(&ctx);
     assert!(find_element(root.as_ref(), "Container").is_none());
     assert!(find_element(root.as_ref(), "MouseRegion").is_none());
@@ -69,4 +83,3 @@ async fn no_decor_disabled_button_keeps_the_child_without_input_or_background() 
     assert_eq!(presses.get(), 0);
     assert_eq!(builds.get(), 1);
 }
-

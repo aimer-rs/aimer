@@ -7,8 +7,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use aimer_animation::{
-    AnimatedPaint, AnimationController, AnimationStatus, AnyCurve, ContainerTransformSpec, Curve,
-    ElementBounds, curves, PaintPresentation, SharedContent, StageSpans, StatusListener, last_shared_element,
+    AnimatedPaint, AnimationController, AnimationStatus, AnyCurve, ContainerTransformSpec, Curve, ElementBounds,
+    PaintPresentation, SharedContent, StageSpans, StatusListener, curves, last_shared_element,
     last_shared_element_bounds,
 };
 use aimer_attribute::Dimension;
@@ -16,8 +16,7 @@ use aimer_container::SizedBox;
 use aimer_space::Stack;
 use aimer_widget::base::{BuildContext, ResolvedSize};
 use aimer_widget::{
-    AnyElement, AnyWidget, ChildBuilder, Key, RequiredChild, State, StateView, StateUpdater, StatefulElement,
-    Widget,
+    AnyElement, AnyWidget, ChildBuilder, Key, RequiredChild, State, StateUpdater, StateView, StatefulElement, Widget,
 };
 
 /// How a page grows out of one tagged item: shared by the router transition and
@@ -405,7 +404,10 @@ impl<W> ContainerTransformState<W> {
             let content = snapshot.content?;
             Some(Anchor {
                 content,
-                size: ResolvedSize { width: snapshot.bounds.width, height: snapshot.bounds.height },
+                size: ResolvedSize {
+                    width: snapshot.bounds.width,
+                    height: snapshot.bounds.height,
+                },
             })
         });
         self.show_anchor = self.anchor.is_some();
@@ -441,9 +443,10 @@ impl<W: Widget + 'static> State<ContainerTransform<W>> for ContainerTransformSta
         }
         ContainerTransformState {
             base: ChildBuilder::from_widget(widget.base),
-            page: widget
-                .page
-                .map(|(tag, page)| OpenPage { tag, child: ChildBuilder::from_widget(page) }),
+            page: widget.page.map(|(tag, page)| OpenPage {
+                tag,
+                child: ChildBuilder::from_widget(page),
+            }),
             wanted_open: open,
             controller,
             source_radius: widget.source_radius,
@@ -465,8 +468,7 @@ impl<W: Widget + 'static> State<ContainerTransform<W>> for ContainerTransformSta
     }
 
     fn on_mount(&mut self, updater: StateUpdater<Self>) {
-        self.controller
-            .add_status_listener(Rc::new(MotionListener { updater }));
+        self.controller.add_status_listener(Rc::new(MotionListener { updater }));
     }
 
     fn adopt_config_from(&mut self, new: Self) {
@@ -518,7 +520,10 @@ impl<W: Widget + 'static> State<ContainerTransform<W>> for ContainerTransformSta
         let scrim = this.scrim.clamp(0.0, 1.0);
         let base = AnimatedPaint::new(this.controller.clone(), this.base.clone()).effect(move |progress| {
             // The base dims as the page comes up.
-            PaintPresentation { opacity: 1.0 - scrim * progress.clamp(0.0, 1.0), ..PaintPresentation::IDENTITY_OPAQUE }
+            PaintPresentation {
+                opacity: 1.0 - scrim * progress.clamp(0.0, 1.0),
+                ..PaintPresentation::IDENTITY_OPAQUE
+            }
         });
 
         let mut layers: Vec<AnyWidget> = vec![base.boxed()];
@@ -533,7 +538,10 @@ impl<W: Widget + 'static> State<ContainerTransform<W>> for ContainerTransformSta
                         match page_motion.spec(size, origin) {
                             Some(spec) => spec.sample(progress).page,
                             // No item to grow from: fade the page in place.
-                            None => PaintPresentation { opacity: progress.clamp(0.0, 1.0), ..PaintPresentation::IDENTITY_OPAQUE },
+                            None => PaintPresentation {
+                                opacity: progress.clamp(0.0, 1.0),
+                                ..PaintPresentation::IDENTITY_OPAQUE
+                            },
                         }
                     })
                     .boxed(),
@@ -552,7 +560,10 @@ impl<W: Widget + 'static> State<ContainerTransform<W>> for ContainerTransformSta
                     .inert()
                     .geometry_effect(move |progress, _, origin| {
                         // The copy is as big as the item, so the area is the page's.
-                        let hidden = PaintPresentation { opacity: 0.0, ..PaintPresentation::IDENTITY_OPAQUE };
+                        let hidden = PaintPresentation {
+                            opacity: 0.0,
+                            ..PaintPresentation::IDENTITY_OPAQUE
+                        };
                         viewport
                             .get()
                             .and_then(|size| motion.spec(size, origin))
@@ -582,7 +593,10 @@ mod tests {
     }
 
     fn state(page: Option<(Key, AnyWidget)>) -> ContainerTransformState<ErrorWidget> {
-        ContainerTransform::new().page(page).child(ErrorWidget::new("base")).create_state::<ContainerTransformState<_>>()
+        ContainerTransform::new()
+            .page(page)
+            .child(ErrorWidget::new("base"))
+            .create_state::<ContainerTransformState<_>>()
     }
 
     /// What a parent rebuild does: build the new configuration's state and
@@ -695,19 +709,29 @@ mod tests {
 
         live.adopt_config_from(next);
 
-        assert_eq!((live.anchor_curve.clone(), live.page_curve.clone()), (curves::EASE_OUT.into_any(), curves::EASE_IN.into_any()));
+        assert_eq!(
+            (live.anchor_curve.clone(), live.page_curve.clone()),
+            (curves::EASE_OUT.into_any(), curves::EASE_IN.into_any())
+        );
     }
 
     #[test]
     fn the_element_curves_reach_the_motion() {
         let mut live = state(None);
         live.adopt_config_from(
-            ContainerTransform::new().anchor_curve(curves::EASE_OUT).page_curve(curves::EASE_IN).child(ErrorWidget::new("base")).create_state::<ContainerTransformState<_>>(),
+            ContainerTransform::new()
+                .anchor_curve(curves::EASE_OUT)
+                .page_curve(curves::EASE_IN)
+                .child(ErrorWidget::new("base"))
+                .create_state::<ContainerTransformState<_>>(),
         );
 
         let motion = live.motion(tag("curved"));
 
-        assert_eq!((motion.anchor_curve, motion.page_curve), (curves::EASE_OUT.into_any(), curves::EASE_IN.into_any()));
+        assert_eq!(
+            (motion.anchor_curve, motion.page_curve),
+            (curves::EASE_OUT.into_any(), curves::EASE_IN.into_any())
+        );
     }
 
     mod anchor {
@@ -715,36 +739,53 @@ mod tests {
 
         use aimer_attribute::BoxConstraint;
         use aimer_cupid::draw_cmd::{Rect, RenderTree};
-        use aimer_widget::base::WindowHandle;
         use aimer_widget::ErrorWidget;
+        use aimer_widget::base::WindowHandle;
 
         use super::*;
 
         fn context() -> BuildContext<'static> {
             static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
             let runtime = RUNTIME.get_or_init(|| {
-                tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap()
+                tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap()
             });
             let inner = Box::leak(Box::new(aimer_canvas::InnerCanvas::new()));
             let mut context = BuildContext::new(
                 aimer_canvas::FrameCanvas::new(inner),
-                aimer_attribute::ResolvedSize { width: 100.0, height: 100.0 },
+                aimer_attribute::ResolvedSize {
+                    width: 100.0,
+                    height: 100.0,
+                },
                 1.0,
                 Default::default(),
                 Default::default(),
                 WindowHandle::headless(Default::default(), 1.0),
                 runtime.handle().clone(),
             );
-            context.box_constraint = BoxConstraint { min_width: 0.0, min_height: 0.0, max_width: 100.0, max_height: 100.0 };
+            context.box_constraint = BoxConstraint {
+                min_width: 0.0,
+                min_height: 0.0,
+                max_width: 100.0,
+                max_height: 100.0,
+            };
             context
         }
 
         /// A tile on screen at `bounds`, repeatable or not. Keep it alive.
         fn tile(tag: &str, repeatable: bool, bounds: Rect, context: &BuildContext) -> (AnyElement, RenderTree) {
             let element = if repeatable {
-                aimer_animation::SharedElement::new().tag(tag).child_with(|| ErrorWidget::new("tile")).to_element(context)
+                aimer_animation::SharedElement::new()
+                    .tag(tag)
+                    .child_with(|| ErrorWidget::new("tile"))
+                    .to_element(context)
             } else {
-                aimer_animation::SharedElement::new().tag(tag).child(ErrorWidget::new("tile")).to_element(context)
+                aimer_animation::SharedElement::new()
+                    .tag(tag)
+                    .child(ErrorWidget::new("tile"))
+                    .to_element(context)
             };
             let tree = RenderTree::new();
             let node = tree.add_root(bounds).unwrap();

@@ -6,10 +6,7 @@
 
 /// How the swapchain treats the 8-bit color values a shader writes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(
-    not(any(target_os = "linux", target_os = "android")),
-    allow(dead_code)
-)]
+#[cfg_attr(not(any(target_os = "linux", target_os = "android")), allow(dead_code))]
 pub(crate) enum SurfaceFormatClass {
     /// An 8-bit `*_SRGB` format in the sRGB non-linear color space: the
     /// hardware encodes linear shader output.
@@ -29,10 +26,7 @@ pub(crate) enum SurfaceFormatClass {
 /// would encode them a second time and wash every color out; it asks for
 /// `*_UNORM` instead. If no preferred format exists the surface's first format
 /// is used.
-#[cfg_attr(
-    not(any(target_os = "linux", target_os = "android")),
-    allow(dead_code)
-)]
+#[cfg_attr(not(any(target_os = "linux", target_os = "android")), allow(dead_code))]
 pub(crate) fn select_surface_format<T: Copy>(
     offered: &[T],
     prefer_srgb: bool,

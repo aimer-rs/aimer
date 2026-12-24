@@ -22,7 +22,9 @@ fn field_in_an_area() -> (RawTextField, SelectionParticipant) {
         aimer_widget::base::Color::Rgba(51, 153, 255, 96),
     );
     let participant = context
-        .with_state(SelectionScope(session), |inner| SelectionParticipant::from_context(inner, Rc::from(TEXT)))
+        .with_state(SelectionScope(session), |inner| {
+            SelectionParticipant::from_context(inner, Rc::from(TEXT))
+        })
         .expect("the context is inside a selection area");
     let caret = CaretBlink::new();
     let field = RawTextField::with_caret_context(
@@ -47,7 +49,11 @@ fn a_backwards_selection_leaves_the_caret_at_its_start() {
     field.sync_cursor_from_area();
 
     assert_eq!(field.cursor.offset(), 2, "the caret is where the pointer went");
-    assert_eq!(field.cursor.selection_anchor(), Some(8), "and the selection is anchored where it began");
+    assert_eq!(
+        field.cursor.selection_anchor(),
+        Some(8),
+        "and the selection is anchored where it began"
+    );
     assert_eq!(field.cursor.selection_range(), Some((2, 8)));
 }
 
@@ -85,7 +91,10 @@ fn mirroring_a_selection_that_is_already_the_cursors_does_not_scroll_back_to_it(
     field.reveal_caret.set(false);
     field.sync_cursor_from_area();
     field.sync_cursor_from_area();
-    assert!(!field.reveal_caret.get(), "the same selection, mirrored again, asked for the caret to be shown");
+    assert!(
+        !field.reveal_caret.get(),
+        "the same selection, mirrored again, asked for the caret to be shown"
+    );
 
     // A selection that moves the caret is shown again.
     participant.set_range(2, 8);
@@ -106,7 +115,11 @@ fn a_jump_ends_the_press_the_area_holds_and_the_caret_stays_where_it_went() {
     participant.begin(8, pointer);
     field.sync_cursor_from_area();
     assert_eq!(field.cursor.offset(), 8, "the press put the caret where it was");
-    assert_eq!(participant.active_pointer(), Some(pointer), "and the area is holding it");
+    assert_eq!(
+        participant.active_pointer(),
+        Some(pointer),
+        "and the area is holding it"
+    );
 
     field.controller.locate(2..4);
     let ctx = dummy_build_context(400.0, 200.0);
@@ -114,8 +127,16 @@ fn a_jump_ends_the_press_the_area_holds_and_the_caret_stays_where_it_went() {
     let _ = super::marker_tests::commands(&field, &ctx);
 
     assert_eq!(participant.active_pointer(), None, "the jump ended the press");
-    assert_eq!(field.controller.value().selection().range(), 2..2, "the caret is on the name");
-    assert_eq!((field.cursor.offset(), field.cursor.selection_anchor()), (2, None), "and so is the field's, with nothing selected");
+    assert_eq!(
+        field.controller.value().selection().range(),
+        2..2,
+        "the caret is on the name"
+    );
+    assert_eq!(
+        (field.cursor.offset(), field.cursor.selection_anchor()),
+        (2, None),
+        "and so is the field's, with nothing selected"
+    );
     // The area says the same, so that mirroring it into the field on a later frame keeps the caret where it is.
     field.update(&ctx);
     field.sync_cursor_from_area();

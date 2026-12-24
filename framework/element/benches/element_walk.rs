@@ -28,9 +28,7 @@ use std::hint::black_box;
 use std::time::Duration;
 
 use aimer_element::base::BuildContext;
-use aimer_element::{
-    AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement,
-};
+use aimer_element::{AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 
 /// A node with children and some state of its own, so its block is larger than a bare pointer.

@@ -96,8 +96,16 @@ impl WindowEdge {
     pub fn dragged(self, origin: (f64, f64, f64, f64), delta: (f64, f64), min: (f64, f64)) -> (f64, f64, f64, f64) {
         let (_, _, width, height) = origin;
         let size = (
-            if self.moves_x() { (width + if self.left() { -delta.0 } else { delta.0 }).max(min.0) } else { width },
-            if self.moves_y() { (height + if self.top() { -delta.1 } else { delta.1 }).max(min.1) } else { height },
+            if self.moves_x() {
+                (width + if self.left() { -delta.0 } else { delta.0 }).max(min.0)
+            } else {
+                width
+            },
+            if self.moves_y() {
+                (height + if self.top() { -delta.1 } else { delta.1 }).max(min.1)
+            } else {
+                height
+            },
         );
         let (x, y) = self.anchored(origin, size);
         (x, y, size.0, size.1)
@@ -128,7 +136,10 @@ mod tests {
 
     #[test]
     fn the_east_edge_widens_the_window_and_leaves_its_left_side() {
-        assert_eq!(WindowEdge::East.dragged(ORIGIN, (40.0, 0.0), MIN), (100.0, 50.0, 840.0, 600.0));
+        assert_eq!(
+            WindowEdge::East.dragged(ORIGIN, (40.0, 0.0), MIN),
+            (100.0, 50.0, 840.0, 600.0)
+        );
     }
 
     #[test]
@@ -140,7 +151,10 @@ mod tests {
 
     #[test]
     fn the_north_and_south_edges_change_the_height_only() {
-        assert_eq!(WindowEdge::South.dragged(ORIGIN, (0.0, -30.0), MIN), (100.0, 50.0, 800.0, 570.0));
+        assert_eq!(
+            WindowEdge::South.dragged(ORIGIN, (0.0, -30.0), MIN),
+            (100.0, 50.0, 800.0, 570.0)
+        );
         let (_, y, _, height) = WindowEdge::North.dragged(ORIGIN, (0.0, 30.0), MIN);
         assert_eq!((y, height), (80.0, 570.0));
         assert_eq!(y + height, 50.0 + 600.0, "the bottom did not move");
@@ -148,23 +162,45 @@ mod tests {
 
     #[test]
     fn a_distance_along_an_axis_the_edge_does_not_move_is_ignored() {
-        assert_eq!(WindowEdge::East.dragged(ORIGIN, (10.0, 999.0), MIN), (100.0, 50.0, 810.0, 600.0));
-        assert_eq!(WindowEdge::North.dragged(ORIGIN, (999.0, 10.0), MIN), (100.0, 60.0, 800.0, 590.0));
+        assert_eq!(
+            WindowEdge::East.dragged(ORIGIN, (10.0, 999.0), MIN),
+            (100.0, 50.0, 810.0, 600.0)
+        );
+        assert_eq!(
+            WindowEdge::North.dragged(ORIGIN, (999.0, 10.0), MIN),
+            (100.0, 60.0, 800.0, 590.0)
+        );
     }
 
     #[test]
     fn each_corner_moves_both_of_its_sides() {
-        assert_eq!(WindowEdge::SouthEast.dragged(ORIGIN, (10.0, 20.0), MIN), (100.0, 50.0, 810.0, 620.0));
-        assert_eq!(WindowEdge::NorthWest.dragged(ORIGIN, (-10.0, -20.0), MIN), (90.0, 30.0, 810.0, 620.0));
-        assert_eq!(WindowEdge::NorthEast.dragged(ORIGIN, (10.0, -20.0), MIN), (100.0, 30.0, 810.0, 620.0));
-        assert_eq!(WindowEdge::SouthWest.dragged(ORIGIN, (-10.0, 20.0), MIN), (90.0, 50.0, 810.0, 620.0));
+        assert_eq!(
+            WindowEdge::SouthEast.dragged(ORIGIN, (10.0, 20.0), MIN),
+            (100.0, 50.0, 810.0, 620.0)
+        );
+        assert_eq!(
+            WindowEdge::NorthWest.dragged(ORIGIN, (-10.0, -20.0), MIN),
+            (90.0, 30.0, 810.0, 620.0)
+        );
+        assert_eq!(
+            WindowEdge::NorthEast.dragged(ORIGIN, (10.0, -20.0), MIN),
+            (100.0, 30.0, 810.0, 620.0)
+        );
+        assert_eq!(
+            WindowEdge::SouthWest.dragged(ORIGIN, (-10.0, 20.0), MIN),
+            (90.0, 50.0, 810.0, 620.0)
+        );
     }
 
     #[test]
     fn the_window_stops_at_its_minimum_and_the_far_side_stays_put() {
         let (x, _, width, _) = WindowEdge::West.dragged(ORIGIN, (5000.0, 0.0), MIN);
         assert_eq!(width, 200.0);
-        assert_eq!(x + width, 900.0, "pushed past the minimum, the right side still did not move");
+        assert_eq!(
+            x + width,
+            900.0,
+            "pushed past the minimum, the right side still did not move"
+        );
         let (_, _, _, height) = WindowEdge::South.dragged(ORIGIN, (0.0, -5000.0), MIN);
         assert_eq!(height, 150.0);
     }

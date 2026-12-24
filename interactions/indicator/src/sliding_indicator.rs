@@ -189,8 +189,7 @@ impl<W: Widget + 'static> Widget for SlidingIndicator<W> {
         let stack = stack.to_element(ctx);
         match self.on_select {
             Some(on_select) => {
-                let surface =
-                    IndicatorSurfaceElement::new(stack, self.controller, self.track, on_select);
+                let surface = IndicatorSurfaceElement::new(stack, self.controller, self.track, on_select);
                 match self.on_long_press {
                     Some(on_long_press) => surface
                         .on_long_press(on_long_press, aimer_gesture::LONG_PRESS_DURATION)

@@ -44,7 +44,13 @@ impl Rig {
         });
         let view = backend.create_texture_view(&target, "text scroll pixels");
         let renderer = Renderer::new(&backend, format);
-        Self { backend, renderer, target, view, generation: 0 }
+        Self {
+            backend,
+            renderer,
+            target,
+            view,
+            generation: 0,
+        }
     }
 
     fn render(&mut self, draw: DrawList) {
@@ -90,7 +96,11 @@ impl Rig {
                     rows_per_image: Some(HEIGHT),
                 },
             },
-            Extent3d { width: WIDTH, height: HEIGHT, depth_or_array_layers: 1 },
+            Extent3d {
+                width: WIDTH,
+                height: HEIGHT,
+                depth_or_array_layers: 1,
+            },
         );
         self.backend.submit(encoder);
         self.backend.read_buffer(&readback, bytes)
@@ -105,7 +115,10 @@ fn lines(count: usize, scroll: f32) -> DrawList {
     let mut draw = DrawList::new();
     for index in 0..count {
         draw.draw_text(
-            Vec2d { x: 8.0, y: index as f32 * LINE_HEIGHT - scroll },
+            Vec2d {
+                x: 8.0,
+                y: index as f32 * LINE_HEIGHT - scroll,
+            },
             Arc::from(format!("line {index}").as_str()),
             14.0,
             WHITE,
@@ -170,7 +183,13 @@ fn a_tall_paragraph_that_starts_far_above_the_view_is_still_drawn() {
     let mut rig = Rig::new();
     let paragraph = vec!["paragraph"; 80].join("\n");
     let mut draw = DrawList::new();
-    draw.draw_text(Vec2d { x: 8.0, y: -700.0 }, Arc::from(paragraph.as_str()), 14.0, WHITE, 400);
+    draw.draw_text(
+        Vec2d { x: 8.0, y: -700.0 },
+        Arc::from(paragraph.as_str()),
+        14.0,
+        WHITE,
+        400,
+    );
     rig.render(draw);
 
     assert!(lit(&rig.pixels()) > 200, "the paragraph reaches the view and must show");
@@ -211,7 +230,10 @@ fn document() -> Vec<Item> {
 }
 
 fn draw_item(draw: &mut DrawList, item: &Item, scroll: f32) {
-    let position = Vec2d { x: 8.0, y: item.y - scroll };
+    let position = Vec2d {
+        x: 8.0,
+        y: item.y - scroll,
+    };
     let (family, style) = (FontFamily::SANS_SERIF, FontStyle::Normal);
     match &item.kind {
         Kind::Line(text, size) => draw.draw_text(position, text.clone(), *size, WHITE, 400),
@@ -369,7 +391,8 @@ impl Pipeline {
     /// Prepares lines `0..count`, all of them on screen.
     fn frame(&mut self, count: usize, scroll: f32) -> aimer_text_pipeline::TextPreparationProfile {
         let requests: Vec<_> = (0..count).map(|index| request(index, scroll)).collect();
-        self.text.prepare_profiled(&self.backend, WIDTH, HEIGHT, false, &requests, &[])
+        self.text
+            .prepare_profiled(&self.backend, WIDTH, HEIGHT, false, &requests, &[])
     }
 }
 
@@ -395,7 +418,10 @@ fn a_line_that_arrives_is_drawn_and_found_again_under_one_set_of_keys() {
 
     let settled = pipeline.frame(9, 2.0);
     assert_eq!((settled.shaping_jobs, settled.layout_jobs), (0, 0));
-    assert_eq!(settled.paint_cache_misses, 0, "the line is found under the keys it was drawn by");
+    assert_eq!(
+        settled.paint_cache_misses, 0,
+        "the line is found under the keys it was drawn by"
+    );
     assert_eq!(settled.span_keys_built, 9);
 }
 
@@ -407,7 +433,10 @@ fn a_moving_frame_is_not_kept_and_the_first_still_one_is() {
 
     for step in 1..4 {
         let moving = pipeline.frame(8, step as f32);
-        assert!(!moving.cache_hit && !moving.frame_stored, "step {step} of a scroll was kept");
+        assert!(
+            !moving.cache_hit && !moving.frame_stored,
+            "step {step} of a scroll was kept"
+        );
     }
 
     let still = pipeline.frame(8, 3.0);

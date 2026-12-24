@@ -30,11 +30,16 @@ fn matted_source() -> String {
 }
 
 fn matted() -> Arc<LottieScene> {
-    Arc::new(LottieScene::new(Composition::parse(matted_source()).expect("valid document")))
+    Arc::new(LottieScene::new(
+        Composition::parse(matted_source()).expect("valid document"),
+    ))
 }
 
 fn mattes(element: &AnyElement) -> &RawMattes {
-    element.option_any().and_then(|any| any.downcast_ref::<RawMattes>()).expect("a matte wrapper")
+    element
+        .option_any()
+        .and_then(|any| any.downcast_ref::<RawMattes>())
+        .expect("a matte wrapper")
 }
 
 fn names(element: &dyn Element) -> Vec<&'static str> {
@@ -55,7 +60,10 @@ fn clock() -> Rc<Clock> {
 
 #[test]
 fn the_fixture_has_the_blocks_the_tests_assume() {
-    assert_eq!(matted().blocks(), [Block::Matted { content: 0, matte: 1 }, Block::Plain(2)]);
+    assert_eq!(
+        matted().blocks(),
+        [Block::Matted { content: 0, matte: 1 }, Block::Plain(2)]
+    );
 }
 
 #[tokio::test]
@@ -90,21 +98,49 @@ async fn a_scene_without_a_matte_stays_one_element() {
 async fn the_wrapper_is_sized_like_a_plain_lottie() {
     let ctx = context(2.0);
     let natural = Lottie::new().animation(matted()).to_element(&ctx);
-    assert_eq!(natural.computed_size(&ctx), ResolvedSize { width: 100.0, height: 80.0 });
+    assert_eq!(
+        natural.computed_size(&ctx),
+        ResolvedSize {
+            width: 100.0,
+            height: 80.0
+        }
+    );
     let by_width = Lottie::new().width(50.0).animation(matted()).to_element(&ctx);
-    assert_eq!(by_width.computed_size(&ctx), ResolvedSize { width: 50.0, height: 40.0 });
-    let fixed = Lottie::new().width(10.0).height(10.0).animation(matted()).to_element(&ctx);
+    assert_eq!(
+        by_width.computed_size(&ctx),
+        ResolvedSize {
+            width: 50.0,
+            height: 40.0
+        }
+    );
+    let fixed = Lottie::new()
+        .width(10.0)
+        .height(10.0)
+        .animation(matted())
+        .to_element(&ctx);
     assert!(fixed.is_layout_stable());
-    let relative = Lottie::new().width(aimer_attribute::dimension::Dimension::Percent(50.0)).animation(matted()).to_element(&ctx);
+    let relative = Lottie::new()
+        .width(aimer_attribute::dimension::Dimension::Percent(50.0))
+        .animation(matted())
+        .to_element(&ctx);
     assert!(!relative.is_layout_stable(), "a percentage depends on the parent");
 }
 
 #[tokio::test]
 async fn a_plane_fills_the_space_it_is_given_and_draws_its_own_nodes() {
     let mut ctx = context(1.0);
-    ctx.parent_size = ResolvedSize { width: 100.0, height: 80.0 };
+    ctx.parent_size = ResolvedSize {
+        width: 100.0,
+        height: 80.0,
+    };
     let element = PlaneWidget::new(matted(), 0, LottieFit::Contain, clock()).to_element(&ctx);
-    assert_eq!(element.computed_size(&ctx), ResolvedSize { width: 100.0, height: 80.0 });
+    assert_eq!(
+        element.computed_size(&ctx),
+        ResolvedSize {
+            width: 100.0,
+            height: 80.0
+        }
+    );
     let commands = paint(&ctx, &element, 100.0, 80.0);
     let draws = svg_draws(&commands);
     assert_eq!(draws.len(), 1);
@@ -115,11 +151,17 @@ async fn a_plane_fills_the_space_it_is_given_and_draws_its_own_nodes() {
 #[tokio::test]
 async fn a_plane_follows_the_shared_clock_and_is_recorded_once_per_frame() {
     let mut ctx = context(1.0);
-    ctx.parent_size = ResolvedSize { width: 100.0, height: 80.0 };
+    ctx.parent_size = ResolvedSize {
+        width: 100.0,
+        height: 80.0,
+    };
     let clock = clock();
     let element = PlaneWidget::new(matted(), 0, LottieFit::Contain, clock.clone()).to_element(&ctx);
     let _ = paint(&ctx, &element, 100.0, 80.0);
-    assert!(!element.paint_needs_recording(&ctx), "nothing moved since it was recorded");
+    assert!(
+        !element.paint_needs_recording(&ctx),
+        "nothing moved since it was recorded"
+    );
 
     let mut playback = clock.playback.get();
     playback.advance(Duration::from_secs(1));
@@ -127,7 +169,12 @@ async fn a_plane_follows_the_shared_clock_and_is_recorded_once_per_frame() {
     assert!(element.paint_needs_recording(&ctx), "the shared clock moved");
     let commands = paint(&ctx, &element, 100.0, 80.0);
     let draws = svg_draws(&commands);
-    let moved = draws[0].2.iter().find(|o| o.node_id.0 == 0).and_then(|o| o.transform).expect("moved");
+    let moved = draws[0]
+        .2
+        .iter()
+        .find(|o| o.node_id.0 == 0)
+        .and_then(|o| o.transform)
+        .expect("moved");
     assert_eq!(moved.tx, 50.0, "frame 30 of a slide from 0 to 100 over 60 frames");
 }
 
@@ -149,7 +196,10 @@ async fn the_wrapper_advances_the_clock_the_planes_share() {
     let ctx = context(1.0);
     let playing = Lottie::new().animation(matted()).to_element(&ctx);
     assert!(playing.sync_paint_state(&ctx));
-    assert!(mattes(&playing).clock.last_tick.get().is_some(), "playing needs the next tick's start");
+    assert!(
+        mattes(&playing).clock.last_tick.get().is_some(),
+        "playing needs the next tick's start"
+    );
 
     let paused = Lottie::new().playing(false).animation(matted()).to_element(&ctx);
     assert!(paused.sync_paint_state(&ctx));

@@ -4,10 +4,8 @@
 use std::sync::Arc;
 
 use crate::damage_region::{DamageRect, DamageSet};
+use crate::draw_cmd::{DrawCommand as V2DrawCommand, Mat3, MorphGroup, Rect as V2Rect, RenderNodeId};
 use crate::render_list::DrawList;
-use crate::draw_cmd::{
-    DrawCommand as V2DrawCommand, Mat3, MorphGroup, Rect as V2Rect, RenderNodeId,
-};
 
 /// Ordered local lists for damage-limited replay.
 #[doc(hidden)]
@@ -56,16 +54,10 @@ pub struct RetainedV2Item {
 
 impl RetainedRenderPlan {
     pub(crate) fn new(operations: Vec<RetainedRenderOperation>, complete: bool) -> Self {
-        Self {
-            operations,
-            complete,
-        }
+        Self { operations, complete }
     }
 
-    pub(crate) fn local_v2_operation(
-        item: RetainedV2Item,
-        bounds: DamageRect,
-    ) -> RetainedRenderOperation {
+    pub(crate) fn local_v2_operation(item: RetainedV2Item, bounds: DamageRect) -> RetainedRenderOperation {
         RetainedRenderOperation {
             kind: RetainedRenderOperationKind::LocalV2(item),
             bounds,
@@ -92,10 +84,7 @@ impl RetainedRenderPlan {
         }
     }
 
-    pub(crate) fn opacity_group_end_operation(
-        element: u64,
-        bounds: DamageRect,
-    ) -> RetainedRenderOperation {
+    pub(crate) fn opacity_group_end_operation(element: u64, bounds: DamageRect) -> RetainedRenderOperation {
         RetainedRenderOperation {
             kind: RetainedRenderOperationKind::OpacityGroupEnd { element },
             bounds,
@@ -111,23 +100,16 @@ impl RetainedRenderPlan {
     /// Returns the retained list revision for one local-v2 node, if submitted.
     #[doc(hidden)]
     pub fn local_v2_revision(&self, element: RenderNodeId) -> Option<u64> {
-        self.operations
-            .iter()
-            .find_map(|operation| match &operation.kind {
-                RetainedRenderOperationKind::LocalV2(item) if item.element == element => {
-                    Some(item.revision)
-                }
-                RetainedRenderOperationKind::OpacityGroupBegin { .. }
-                | RetainedRenderOperationKind::OpacityGroupEnd { .. }
-                | RetainedRenderOperationKind::LocalV2(_) => None,
-            })
+        self.operations.iter().find_map(|operation| match &operation.kind {
+            RetainedRenderOperationKind::LocalV2(item) if item.element == element => Some(item.revision),
+            RetainedRenderOperationKind::OpacityGroupBegin { .. }
+            | RetainedRenderOperationKind::OpacityGroupEnd { .. }
+            | RetainedRenderOperationKind::LocalV2(_) => None,
+        })
     }
 
     #[doc(hidden)]
-    pub fn operations_for_region(
-        &self,
-        region: DamageRect,
-    ) -> impl Iterator<Item = &RetainedRenderOperation> {
+    pub fn operations_for_region(&self, region: DamageRect) -> impl Iterator<Item = &RetainedRenderOperation> {
         self.operations
             .iter()
             .filter(move |operation| rects_intersect(operation.bounds, region))
@@ -338,11 +320,7 @@ impl FramePacket {
     /// Wraps a frame, metadata, and immutable compositor scene.
     #[doc(hidden)]
     #[inline]
-    pub fn with_scene(
-        frame: Frame,
-        metadata: FrameRenderMetadata,
-        scene: crate::compositor::CompositorScene,
-    ) -> Self {
+    pub fn with_scene(frame: Frame, metadata: FrameRenderMetadata, scene: crate::compositor::CompositorScene) -> Self {
         Self {
             frame,
             metadata,
@@ -492,9 +470,7 @@ mod tests {
         );
 
         assert_eq!(
-            packet
-                .scene()
-                .map(crate::compositor::CompositorScene::target_size),
+            packet.scene().map(crate::compositor::CompositorScene::target_size),
             Some((12, 8))
         );
     }
@@ -516,14 +492,8 @@ mod tests {
         };
         let plan = RetainedRenderPlan::new(
             vec![
-                RetainedRenderPlan::local_v2_operation(
-                    item(left_node),
-                    DamageRect::new(0, 0, 8, 8),
-                ),
-                RetainedRenderPlan::local_v2_operation(
-                    item(right_node),
-                    DamageRect::new(16, 0, 8, 8),
-                ),
+                RetainedRenderPlan::local_v2_operation(item(left_node), DamageRect::new(0, 0, 8, 8)),
+                RetainedRenderPlan::local_v2_operation(item(right_node), DamageRect::new(16, 0, 8, 8)),
             ],
             true,
         );

@@ -51,10 +51,7 @@ pub(crate) struct Vertex {
 
 impl Vertex {
     pub const fn new(x: f32, y: f32, rounding: Rounding) -> Self {
-        Self {
-            at: (x, y),
-            rounding,
-        }
+        Self { at: (x, y), rounding }
     }
 }
 
@@ -71,11 +68,7 @@ pub(crate) fn star(points: usize, inner: f32, outer: Rounding, valley: Rounding)
     (0..points * 2)
         .map(|k| {
             let angle = -FRAC_PI_2 + k as f32 * PI / points as f32;
-            let (radius, rounding) = if k % 2 == 0 {
-                (1.0, outer)
-            } else {
-                (inner, valley)
-            };
+            let (radius, rounding) = if k % 2 == 0 { (1.0, outer) } else { (inner, valley) };
             Vertex::new(radius * angle.cos(), radius * angle.sin(), rounding)
         })
         .collect()
@@ -249,8 +242,7 @@ pub(crate) fn rounded_polygon(vertices: &[Vertex]) -> Vec<ShapeCommand> {
             let next = vertices[(i + 1) % n].at;
             let towards_prev = unit((prev.0 - at.0, prev.1 - at.1));
             let towards_next = unit((next.0 - at.0, next.1 - at.1));
-            let cos = (towards_prev.0 * towards_next.0 + towards_prev.1 * towards_next.1)
-                .clamp(-1.0, 1.0);
+            let cos = (towards_prev.0 * towards_next.0 + towards_prev.1 * towards_next.1).clamp(-1.0, 1.0);
             let theta = cos.acos();
             let radius = vertices[i].rounding.radius;
             // A straight or razor-thin corner cannot be rounded.
@@ -282,11 +274,7 @@ pub(crate) fn rounded_polygon(vertices: &[Vertex]) -> Vec<ShapeCommand> {
         let wanted = fit
             * (corners[a].arc_cut * vertices[a].rounding.smoothing
                 + corners[b].arc_cut * vertices[b].rounding.smoothing);
-        let ease = if wanted > 1e-9 {
-            (spare / wanted).min(1.0)
-        } else {
-            1.0
-        };
+        let ease = if wanted > 1e-9 { (spare / wanted).min(1.0) } else { 1.0 };
         for index in [a, b] {
             radius_scale[index] = radius_scale[index].min(fit);
             smoothing_scale[index] = smoothing_scale[index].min(ease);
@@ -301,8 +289,7 @@ pub(crate) fn rounded_polygon(vertices: &[Vertex]) -> Vec<ShapeCommand> {
         // Tangent handle of the circular arc that spans the turn `pi - theta`.
         let radius = rounding.radius * scale;
         let theta = {
-            let cos = (corner.towards_prev.0 * corner.towards_next.0
-                + corner.towards_prev.1 * corner.towards_next.1)
+            let cos = (corner.towards_prev.0 * corner.towards_next.0 + corner.towards_prev.1 * corner.towards_next.1)
                 .clamp(-1.0, 1.0);
             cos.acos()
         };
@@ -465,7 +452,11 @@ mod tests {
             Vertex::new(1.0, 1.0, Rounding::SHARP),
         ];
         let path = build(rounded_polygon(&vertices));
-        assert!(path.commands().iter().all(|c| !matches!(c, ShapeCommand::CubicTo { .. })));
+        assert!(
+            path.commands()
+                .iter()
+                .all(|c| !matches!(c, ShapeCommand::CubicTo { .. }))
+        );
     }
 
     #[test]

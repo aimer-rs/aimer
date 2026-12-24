@@ -23,7 +23,20 @@ use crate::html::{Token, tokenize};
 const REJECTED: [&str; 5] = ["script", "style", "iframe", "object", "embed"];
 /// The elements that hold blocks and are plain boxes of them: what is in one is as it would be outside it, and after it a new block begins.
 const BOXES: [&str; 14] = [
-    "p", "div", "section", "article", "header", "footer", "main", "nav", "aside", "figure", "figcaption", "address", "dl", "dd",
+    "p",
+    "div",
+    "section",
+    "article",
+    "header",
+    "footer",
+    "main",
+    "nav",
+    "aside",
+    "figure",
+    "figcaption",
+    "address",
+    "dl",
+    "dd",
 ];
 /// The elements of a table that say nothing a table does not already say.
 const TABLE_PARTS: [&str; 5] = ["thead", "tbody", "tfoot", "colgroup", "col"];
@@ -92,7 +105,9 @@ fn plain_text(inlines: &[Inline], output: &mut String) {
             Inline::Text(text) | Inline::Code(text) => output.push_str(text),
             Inline::SoftBreak => output.push(' '),
             Inline::HardBreak => output.push('\n'),
-            Inline::Emphasis(children) | Inline::Strong(children) | Inline::Delete(children) => plain_text(children, output),
+            Inline::Emphasis(children) | Inline::Strong(children) | Inline::Delete(children) => {
+                plain_text(children, output)
+            }
             Inline::Link { content, .. } => plain_text(content, output),
             Inline::Image { alt, .. } => output.push_str(alt),
             Inline::Highlight { content, .. } => plain_text(content, output),
@@ -108,7 +123,10 @@ enum InlineKind {
     Emphasis,
     Delete,
     Code,
-    Link { url: ShareRef<str>, title: Option<ShareRef<str>> },
+    Link {
+        url: ShareRef<str>,
+        title: Option<ShareRef<str>>,
+    },
     /// A tag with no meaning here: what is in it is kept.
     Plain,
 }
@@ -128,7 +146,13 @@ pub(crate) struct InlineBuilder {
 
 impl InlineBuilder {
     pub(crate) fn new() -> Self {
-        Self { frames: vec![InlineFrame { tag: String::new(), kind: InlineKind::Root, children: Vec::new() }] }
+        Self {
+            frames: vec![InlineFrame {
+                tag: String::new(),
+                kind: InlineKind::Root,
+                children: Vec::new(),
+            }],
+        }
     }
 
     /// Where the inlines that are made now go.
@@ -168,7 +192,11 @@ impl InlineBuilder {
         for token in tokens {
             match token {
                 Token::Text(text) => self.text(&text),
-                Token::Open { name, attributes, self_closing } => {
+                Token::Open {
+                    name,
+                    attributes,
+                    self_closing,
+                } => {
                     self.open(&name, &attributes)?;
                     if self_closing {
                         self.close(&name);
@@ -212,13 +240,21 @@ impl InlineBuilder {
             },
             _ => InlineKind::Plain,
         };
-        self.frames.push(InlineFrame { tag: name.to_owned(), kind, children: Vec::new() });
+        self.frames.push(InlineFrame {
+            tag: name.to_owned(),
+            kind,
+            children: Vec::new(),
+        });
         Ok(())
     }
 
     /// An end tag: it closes the tag it names and every tag that was opened after that one. One that names nothing that is open is passed over.
     pub(crate) fn close(&mut self, name: &str) {
-        let Some(index) = self.frames.iter().rposition(|frame| frame.tag == name && !frame.tag.is_empty()) else {
+        let Some(index) = self
+            .frames
+            .iter()
+            .rposition(|frame| frame.tag == name && !frame.tag.is_empty())
+        else {
             return;
         };
         while self.frames.len() > index {
@@ -244,7 +280,11 @@ impl InlineBuilder {
                 plain_text(&children, &mut code);
                 Inline::Code(ShareRef::from(code))
             }
-            InlineKind::Link { url, title } => Inline::Link { url, title, content: children },
+            InlineKind::Link { url, title } => Inline::Link {
+                url,
+                title,
+                content: children,
+            },
         };
         self.push(inline);
     }
@@ -264,16 +304,37 @@ enum BlockKind {
     /// A box of blocks: what is in it is as it would be outside it.
     Plain,
     Aligned(Alignment),
-    Heading { depth: u8, alignment: Option<Alignment> },
-    Details { open: bool, summary: Option<Vec<Inline>> },
+    Heading {
+        depth: u8,
+        alignment: Option<Alignment>,
+    },
+    Details {
+        open: bool,
+        summary: Option<Vec<Inline>>,
+    },
     Summary,
     Quote,
-    List { ordered: bool, start: Option<u32>, items: Vec<ListItem> },
+    List {
+        ordered: bool,
+        start: Option<u32>,
+        items: Vec<ListItem>,
+    },
     Item,
-    Table { rows: Vec<TableRow>, alignments: Vec<Alignment> },
-    Row { cells: Vec<Vec<Inline>>, alignments: Vec<Alignment> },
-    Cell { alignment: Alignment },
-    Pre { text: String, language: Option<String> },
+    Table {
+        rows: Vec<TableRow>,
+        alignments: Vec<Alignment>,
+    },
+    Row {
+        cells: Vec<Vec<Inline>>,
+        alignments: Vec<Alignment>,
+    },
+    Cell {
+        alignment: Alignment,
+    },
+    Pre {
+        text: String,
+        language: Option<String>,
+    },
 }
 
 impl BlockKind {
@@ -294,7 +355,12 @@ struct BlockFrame {
 
 impl BlockFrame {
     fn new(tag: &'static str, kind: BlockKind) -> Self {
-        Self { tag, kind, blocks: Vec::new(), inline: InlineBuilder::new() }
+        Self {
+            tag,
+            kind,
+            blocks: Vec::new(),
+            inline: InlineBuilder::new(),
+        }
     }
 }
 
@@ -307,7 +373,9 @@ pub(crate) struct BlockBuilder {
 
 impl BlockBuilder {
     pub(crate) fn new() -> Self {
-        Self { frames: vec![BlockFrame::new("", BlockKind::Root)] }
+        Self {
+            frames: vec![BlockFrame::new("", BlockKind::Root)],
+        }
     }
 
     fn top(&mut self) -> &mut BlockFrame {
@@ -345,7 +413,11 @@ impl BlockBuilder {
         }
         match token {
             Token::Text(text) => self.top().inline.text(&text),
-            Token::Open { name, attributes, self_closing } => {
+            Token::Open {
+                name,
+                attributes,
+                self_closing,
+            } => {
                 self.open(&name, &attributes)?;
                 if self_closing {
                     self.close(&name);
@@ -365,7 +437,11 @@ impl BlockBuilder {
             }
             Token::Open { name, attributes, .. } if name == "code" => {
                 let language = Token::attribute(&attributes, "class")
-                    .and_then(|class| class.split_whitespace().find_map(|class| class.strip_prefix("language-")))
+                    .and_then(|class| {
+                        class
+                            .split_whitespace()
+                            .find_map(|class| class.strip_prefix("language-"))
+                    })
                     .map(str::to_owned);
                 if let BlockKind::Pre { language: kept, .. } = &mut self.top().kind {
                     *kept = kept.take().or(language);
@@ -390,7 +466,13 @@ impl BlockBuilder {
             "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
                 let depth = name.as_bytes()[1] - b'0';
                 let tag = ["h1", "h2", "h3", "h4", "h5", "h6"][usize::from(depth) - 1];
-                self.push_frame(tag, BlockKind::Heading { depth, alignment: alignment_of(attributes) });
+                self.push_frame(
+                    tag,
+                    BlockKind::Heading {
+                        depth,
+                        alignment: alignment_of(attributes),
+                    },
+                );
             }
             "hr" => {
                 self.flush();
@@ -400,7 +482,14 @@ impl BlockBuilder {
             "ul" | "ol" => {
                 let ordered = name == "ol";
                 let start = Token::attribute(attributes, "start").and_then(|start| start.trim().parse().ok());
-                self.push_frame(if ordered { "ol" } else { "ul" }, BlockKind::List { ordered, start, items: Vec::new() });
+                self.push_frame(
+                    if ordered { "ol" } else { "ul" },
+                    BlockKind::List {
+                        ordered,
+                        start,
+                        items: Vec::new(),
+                    },
+                );
             }
             "li" => {
                 if matches!(self.top().kind, BlockKind::Item) {
@@ -419,26 +508,55 @@ impl BlockBuilder {
                     self.push_frame("summary", BlockKind::Summary);
                 }
             }
-            "table" => self.push_frame("table", BlockKind::Table { rows: Vec::new(), alignments: Vec::new() }),
+            "table" => self.push_frame(
+                "table",
+                BlockKind::Table {
+                    rows: Vec::new(),
+                    alignments: Vec::new(),
+                },
+            ),
             "tr" => {
                 self.close_cell();
                 if matches!(self.top().kind, BlockKind::Row { .. }) {
                     self.pop();
                 }
                 if matches!(self.top().kind, BlockKind::Table { .. }) {
-                    self.push_frame("tr", BlockKind::Row { cells: Vec::new(), alignments: Vec::new() });
+                    self.push_frame(
+                        "tr",
+                        BlockKind::Row {
+                            cells: Vec::new(),
+                            alignments: Vec::new(),
+                        },
+                    );
                 }
             }
             "td" | "th" => {
                 self.close_cell();
                 if matches!(self.top().kind, BlockKind::Table { .. }) {
-                    self.push_frame("tr", BlockKind::Row { cells: Vec::new(), alignments: Vec::new() });
+                    self.push_frame(
+                        "tr",
+                        BlockKind::Row {
+                            cells: Vec::new(),
+                            alignments: Vec::new(),
+                        },
+                    );
                 }
                 if matches!(self.top().kind, BlockKind::Row { .. }) {
-                    self.push_frame("td", BlockKind::Cell { alignment: cell_alignment(attributes) });
+                    self.push_frame(
+                        "td",
+                        BlockKind::Cell {
+                            alignment: cell_alignment(attributes),
+                        },
+                    );
                 }
             }
-            "pre" => self.push_frame("pre", BlockKind::Pre { text: String::new(), language: None }),
+            "pre" => self.push_frame(
+                "pre",
+                BlockKind::Pre {
+                    text: String::new(),
+                    language: None,
+                },
+            ),
             _ if TABLE_PARTS.contains(&name) || name == "caption" => {}
             _ => self.top().inline.open(name, attributes)?,
         }
@@ -523,7 +641,10 @@ impl BlockBuilder {
                 blocks.drain(..).for_each(|block| self.emit(block));
                 let heading = Block::Heading { depth, content: words };
                 self.emit(match alignment {
-                    Some(alignment) => Block::Aligned { alignment, blocks: vec![heading] },
+                    Some(alignment) => Block::Aligned {
+                        alignment,
+                        blocks: vec![heading],
+                    },
                     None => heading,
                 });
             }
@@ -559,7 +680,11 @@ impl BlockBuilder {
             }
             BlockKind::Row { cells, alignments } => {
                 blocks.drain(..).for_each(|block| self.emit(block));
-                if let BlockKind::Table { rows, alignments: table } = &mut self.top().kind {
+                if let BlockKind::Table {
+                    rows,
+                    alignments: table,
+                } = &mut self.top().kind
+                {
                     // A table is aligned as its first row is.
                     if rows.is_empty() {
                         *table = alignments;
@@ -575,7 +700,11 @@ impl BlockBuilder {
                 }
             }
             BlockKind::Pre { text, language } => {
-                self.emit(Block::Code { value: ShareRef::from(text), language: language.map(ShareRef::from), meta: None });
+                self.emit(Block::Code {
+                    value: ShareRef::from(text),
+                    language: language.map(ShareRef::from),
+                    meta: None,
+                });
             }
         }
     }

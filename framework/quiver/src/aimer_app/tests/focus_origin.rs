@@ -30,13 +30,11 @@ fn click(app: &mut HeadlessAimerApp<impl Widget + 'static>, x: f64, y: f64) {
 fn recording(auto_focus: bool) -> (HeadlessAimerApp<impl Widget + 'static>, Rc<RefCell<Vec<bool>>>) {
     let seen = Rc::new(RefCell::new(Vec::new()));
     let record = Rc::clone(&seen);
-    let field = TextField::new()
-        .auto_focus(auto_focus)
-        .on_focus(move |_: String| {
-            record
-                .borrow_mut()
-                .push(aimer_widget::focus_is_settling_between_events());
-        });
+    let field = TextField::new().auto_focus(auto_focus).on_focus(move |_: String| {
+        record
+            .borrow_mut()
+            .push(aimer_widget::focus_is_settling_between_events());
+    });
     let app = AimerApp::start_headless_with(
         Column::new().children([field.boxed()]),
         HeadlessOptions {
@@ -49,9 +47,7 @@ fn recording(auto_focus: bool) -> (HeadlessAimerApp<impl Widget + 'static>, Rc<R
 
 #[test]
 fn an_autofocused_field_learns_focus_was_settled_between_events() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, seen) = recording(true);
 
     app.pump_frames(3);
@@ -61,9 +57,7 @@ fn an_autofocused_field_learns_focus_was_settled_between_events() {
 
 #[test]
 fn a_tapped_field_learns_focus_came_from_the_user() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, seen) = recording(false);
     app.pump_frames(3);
     assert!(seen.borrow().is_empty(), "nothing focuses the field yet");

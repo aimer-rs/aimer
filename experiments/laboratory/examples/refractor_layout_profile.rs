@@ -47,8 +47,12 @@ use aimer::input::gesture::gesture_detector::GestureDetector;
 use aimer::input::mouse_region::MouseRegion;
 use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer::style::LayoutSpacing;
-use aimer::{AnyElement, AnyWidget, BuildContext, Color, Column, Container, Dimension, Direction, Element, Expanded, Key, Opacity, Rebuildable, Resizable, Row, ScrollAxis, ScrollController, Scrollable, SizedBox, Stack, State, StateUpdater, StateView, StatefulElement, StatelessElement, Vec2d, Widget};
 use aimer::text::Text;
+use aimer::{
+    AnyElement, AnyWidget, BuildContext, Color, Column, Container, Dimension, Direction, Element, Expanded, Key,
+    Opacity, Rebuildable, Resizable, Row, ScrollAxis, ScrollController, Scrollable, SizedBox, Stack, State,
+    StateUpdater, StateView, StatefulElement, StatelessElement, Vec2d, Widget,
+};
 use aimer::{Drawable, EventElement, LayoutElement, VisitorElement};
 use aimer_canvas::{FrameCanvas, InnerCanvas};
 use aimer_widget::base::WindowHandle;
@@ -70,7 +74,6 @@ const SIDEBAR: Color = Color::Rgb(37, 38, 42);
 const BAR: Color = Color::Rgb(43, 45, 48);
 const DIVIDER: Color = Color::Rgb(57, 59, 64);
 const HOVER: Color = Color::Rgb(60, 63, 70);
-
 
 /// Which row a scenario drives, so its updater can be found again.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -123,14 +126,21 @@ fn trace_build(row: &FileRow) {
         let mut chain: Vec<&str> = Vec::new();
         for line in text.lines() {
             let line = line.trim();
-            let Some((_, name)) = line.split_once(": ") else { continue };
+            let Some((_, name)) = line.split_once(": ") else {
+                continue;
+            };
             for known in NAMES {
                 if name.contains(known) && chain.last() != Some(&known) {
                     chain.push(known);
                 }
             }
         }
-        let key = format!("depth {} {}: {}", row.depth, if row.is_dir { "dir " } else { "file" }, chain.join(" < "));
+        let key = format!(
+            "depth {} {}: {}",
+            row.depth,
+            if row.is_dir { "dir " } else { "file" },
+            chain.join(" < ")
+        );
         *counts.entry(key).or_default() += 1;
     });
 }
@@ -216,18 +226,16 @@ fn row_line(
                     .on_hover_enter(move || enter())
                     .on_hover_exit(move || exit())
                     .child(
-                        GestureDetector::new()
-                            .on_gesture(|_: GestureEvent| {})
-                            .child(
-                                Container::new()
-                                    .color(background)
-                                    .padding(LayoutSpacing::new().left(depth * 12 + 6).right(8))
-                                    .child(Row::new().children([
-                                        SizedBox::new().width(14.0).height(14.0).boxed(),
-                                        SizedBox::new().width(16.0).height(16.0).boxed(),
-                                        Expanded::new().child(Text::new(name)).boxed(),
-                                    ])),
-                            ),
+                        GestureDetector::new().on_gesture(|_: GestureEvent| {}).child(
+                            Container::new()
+                                .color(background)
+                                .padding(LayoutSpacing::new().left(depth * 12 + 6).right(8))
+                                .child(Row::new().children([
+                                    SizedBox::new().width(14.0).height(14.0).boxed(),
+                                    SizedBox::new().width(16.0).height(16.0).boxed(),
+                                    Expanded::new().child(Text::new(name)).boxed(),
+                                ])),
+                        ),
                     ),
             )
         })
@@ -361,18 +369,20 @@ fn tab(name: Rc<str>, active: bool) -> Lazy {
                     Container::new()
                         .color(background)
                         .padding(LayoutSpacing::new().left(12).right(6))
-                        .child(Row::new().children([
-                            SizedBox::new().width(16.0).height(16.0).boxed(),
-                            Text::new(name.to_string()).boxed(),
-                            lazy("TabAction", || {
-                                MouseRegion::new()
-                                    .on_hover_enter(|| {})
-                                    .on_hover_exit(|| {})
-                                    .child(SizedBox::new().width(13.0).height(13.0))
-                                    .boxed()
-                            })
-                            .boxed(),
-                        ])),
+                        .child(
+                            Row::new().children([
+                                SizedBox::new().width(16.0).height(16.0).boxed(),
+                                Text::new(name.to_string()).boxed(),
+                                lazy("TabAction", || {
+                                    MouseRegion::new()
+                                        .on_hover_enter(|| {})
+                                        .on_hover_exit(|| {})
+                                        .child(SizedBox::new().width(13.0).height(13.0))
+                                        .boxed()
+                                })
+                                .boxed(),
+                            ]),
+                        ),
                 ),
             )
             .boxed()
@@ -483,7 +493,13 @@ impl Generator {
 
 fn levels(rows: &[FileRow]) -> u32 {
     rows.iter()
-        .map(|row| if row.children.is_empty() { 0 } else { 1 + levels(&row.children) })
+        .map(|row| {
+            if row.children.is_empty() {
+                0
+            } else {
+                1 + levels(&row.children)
+            }
+        })
         .max()
         .unwrap_or(0)
 }
@@ -533,11 +549,7 @@ fn side_panel(content: &Content) -> Lazy {
                             .controller(scroll.clone())
                             .vertical_scroll_bar(None)
                             .horizontal_scroll_bar(None)
-                            .child(
-                                Column::new().children(
-                                    tree.iter().cloned().map(Widget::boxed).collect::<Vec<_>>(),
-                                ),
-                            ),
+                            .child(Column::new().children(tree.iter().cloned().map(Widget::boxed).collect::<Vec<_>>())),
                     )
                     .boxed(),
             ])
@@ -549,16 +561,18 @@ fn breadcrumb() -> Lazy {
     lazy("Breadcrumb", || {
         Container::new()
             .padding(LayoutSpacing::all(6))
-            .box_child(Row::new().children(
-                (0..6)
-                    .flat_map(|i| {
-                        [
-                            Text::new(format!("segment_{i}")).boxed(),
-                            SizedBox::new().width(10.0).height(10.0).boxed(),
-                        ]
-                    })
-                    .collect::<Vec<_>>(),
-            ))
+            .box_child(
+                Row::new().children(
+                    (0..6)
+                        .flat_map(|i| {
+                            [
+                                Text::new(format!("segment_{i}")).boxed(),
+                                SizedBox::new().width(10.0).height(10.0).boxed(),
+                            ]
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+            )
             .boxed()
     })
 }
@@ -575,13 +589,15 @@ fn problems_panel(content: &Content) -> Lazy {
                 lazy("ProblemRow", move || {
                     Container::new()
                         .padding(LayoutSpacing::new().left(12).right(12).top(3).bottom(3))
-                        .box_child(Row::new().children([
-                            SizedBox::new().width(16.0).height(16.0).boxed(),
-                            Expanded::new()
-                                .child(Text::new(format!("unused variable `value_{i}` in this scope")))
-                                .boxed(),
-                            Text::new(format!("src/module_{i}.rs:{}", i + 3)).boxed(),
-                        ]))
+                        .box_child(
+                            Row::new().children([
+                                SizedBox::new().width(16.0).height(16.0).boxed(),
+                                Expanded::new()
+                                    .child(Text::new(format!("unused variable `value_{i}` in this scope")))
+                                    .boxed(),
+                                Text::new(format!("src/module_{i}.rs:{}", i + 3)).boxed(),
+                            ]),
+                        )
                         .boxed()
                 })
                 .boxed()
@@ -660,30 +676,30 @@ fn shell(content: &Content) -> AnyWidget {
         .child(
             Column::new().children([
                 Expanded::new()
-                    .child(Row::new().children([
-                        Container::new()
-                            .color(SIDEBAR)
-                            .child(
-                                Resizable::new()
-                                    .width(250.0)
-                                    .height(f32::MAX)
-                                    .min_width(160.0)
-                                    .max_width(560.0)
-                                    .handle_thickness(14.0)
-                                    .handle_outset(6.0)
-                                    .direction(Direction::RIGHT)
-                                    .child(side_panel(content)),
-                            )
-                            .boxed(),
-                        Container::new()
-                            .color(DIVIDER)
-                            .box_child(SizedBox::new().width(1.0).height(Dimension::Percent(100.0)))
-                            .boxed(),
-                        Expanded::new()
-                            .child(
-                                SizedBox::new()
-                                    .height(Dimension::Percent(100.0))
-                                    .box_child(lazy("EditorArea", {
+                    .child(
+                        Row::new().children([
+                            Container::new()
+                                .color(SIDEBAR)
+                                .child(
+                                    Resizable::new()
+                                        .width(250.0)
+                                        .height(f32::MAX)
+                                        .min_width(160.0)
+                                        .max_width(560.0)
+                                        .handle_thickness(14.0)
+                                        .handle_outset(6.0)
+                                        .direction(Direction::RIGHT)
+                                        .child(side_panel(content)),
+                                )
+                                .boxed(),
+                            Container::new()
+                                .color(DIVIDER)
+                                .box_child(SizedBox::new().width(1.0).height(Dimension::Percent(100.0)))
+                                .boxed(),
+                            Expanded::new()
+                                .child(SizedBox::new().height(Dimension::Percent(100.0)).box_child(lazy(
+                                    "EditorArea",
+                                    {
                                         let tabs = Rc::clone(&content.tabs);
                                         let problems = content.problems;
                                         let panel_scroll = content.panel_scroll.clone();
@@ -698,10 +714,11 @@ fn shell(content: &Content) -> AnyWidget {
                                                 levels: 0,
                                             })
                                         }
-                                    })),
-                            )
-                            .boxed(),
-                    ]))
+                                    },
+                                )))
+                                .boxed(),
+                        ]),
+                    )
                     .boxed(),
                 GestureDetector::new()
                     .on_gesture(|_: GestureEvent| {})
@@ -723,10 +740,7 @@ fn context(runtime: &tokio::runtime::Runtime) -> BuildContext<'static> {
         1.0,
         Vec2d::default(),
         Vec2d::default(),
-        WindowHandle::headless(
-            PhysicalSize::new(FRAME_WIDTH as u32, FRAME_HEIGHT as u32),
-            1.0,
-        ),
+        WindowHandle::headless(PhysicalSize::new(FRAME_WIDTH as u32, FRAME_HEIGHT as u32), 1.0),
         runtime.handle().clone(),
     );
     context.box_constraint.max_width = FRAME_WIDTH;
@@ -843,9 +857,7 @@ fn measure(
             trigger(&root);
             root.rebuild_if_dirty(&context);
         }
-        let (files_before, others_before) = PROBES.with(|probes| {
-            (probes.file_builds.get(), probes.other_builds.get())
-        });
+        let (files_before, others_before) = PROBES.with(|probes| (probes.file_builds.get(), probes.other_builds.get()));
         let (visits_before, descents_before) = (
             aimer_widget::rebuild_visit_count(),
             aimer_widget::rebuild_descent_count(),
@@ -891,7 +903,12 @@ fn trace_full_dirty(runtime: &tokio::runtime::Runtime, target: usize, max_depth:
     TRACE.with(|trace| *trace.borrow_mut() = Some(Default::default()));
     root.rebuild_if_dirty(&context);
     let counts = TRACE.with(|trace| trace.borrow_mut().take()).expect("trace was set");
-    println!("{} rows, {} levels, {} file row builds", content.rows, content.levels, counts.values().sum::<usize>());
+    println!(
+        "{} rows, {} levels, {} file row builds",
+        content.rows,
+        content.levels,
+        counts.values().sum::<usize>()
+    );
     for (chain, count) in counts {
         println!("{count:>6}  {chain}");
     }
@@ -960,7 +977,10 @@ fn creation_costs(runtime: &tokio::runtime::Runtime) {
     // `create <part> <times>`: only the variants whose label has `part`, `times` as many
     // iterations, so a profiler has something to look at.
     let part = std::env::args().nth(2).unwrap_or_default();
-    let scale = std::env::args().nth(3).and_then(|n| n.parse::<usize>().ok()).unwrap_or(1);
+    let scale = std::env::args()
+        .nth(3)
+        .and_then(|n| n.parse::<usize>().ok())
+        .unwrap_or(1);
     let iterations = ITERATIONS * scale;
     let measure = |label: &str, make: &dyn Fn()| {
         if !label.contains(&part) {
@@ -1055,10 +1075,7 @@ fn creation_costs(runtime: &tokio::runtime::Runtime) {
         );
     });
     measure("a stateless element building a SizedBox", &|| {
-        black_box(
-            lazy("Trivial", || SizedBox::new().width(14.0).height(14.0).boxed())
-                .to_element(&context),
-        );
+        black_box(lazy("Trivial", || SizedBox::new().width(14.0).height(14.0).boxed()).to_element(&context));
     });
     measure("a stateful element building a SizedBox", &|| {
         black_box(TrivialStateful.to_element(&context));
@@ -1198,7 +1215,10 @@ fn layout_frames(target: usize, frames: usize) {
     for _ in 0..6 {
         app.render_frame();
     }
-    println!("{} rows, {} deep, headless 1100x720, {frames} frames per scenario", content.rows, content.levels);
+    println!(
+        "{} rows, {} deep, headless 1100x720, {frames} frames per scenario",
+        content.rows, content.levels
+    );
     let drag_step = std::cell::Cell::new(0_u32);
     // Window events a scenario asks for, sent before its frame.
     let events = std::cell::RefCell::new(Vec::new());
@@ -1265,7 +1285,10 @@ fn layout_frames(target: usize, frames: usize) {
         }),
     ];
     for (label, trigger) in scenarios {
-        if std::env::args().nth(4).is_some_and(|only| !label.contains(only.as_str())) {
+        if std::env::args()
+            .nth(4)
+            .is_some_and(|only| !label.contains(only.as_str()))
+        {
             continue;
         }
         for _ in 0..4 {
@@ -1328,25 +1351,51 @@ fn main() {
         trace_full_dirty(&runtime, target, depth);
         return;
     }
-    println!(
-        "refractor layout profile (debug, {ROUNDS} rounds, {MEASURED_OPERATIONS} measured operations)"
-    );
+    println!("refractor layout profile (debug, {ROUNDS} rounds, {MEASURED_OPERATIONS} measured operations)");
     for target in TREE_SIZES {
         let content = content(target, 4);
-        measure("full dirty", Effort::HEAVY, Root::Stateless, &content, &runtime, |root| root.mark_needs_rebuild());
-        measure("full dirty, stateful root", Effort::HEAVY, Root::Stateful, &content, &runtime, |root| root.mark_needs_rebuild());
-        measure("hover one row", Effort::LIGHT, Root::Stateless, &content, &runtime, |_| {
-            PROBES
-                .with(|probes| probes.leaf.get())
-                .expect("a leaf row was built")
-                .set_state(|state| state.revision = state.revision.wrapping_add(1));
-        });
-        measure("toggle one folder", Effort::LIGHT, Root::Stateless, &content, &runtime, |_| {
-            PROBES
-                .with(|probes| probes.folder.get())
-                .expect("a folder row was built")
-                .set_state(|state| state.revision = state.revision.wrapping_add(1));
-        });
+        measure(
+            "full dirty",
+            Effort::HEAVY,
+            Root::Stateless,
+            &content,
+            &runtime,
+            |root| root.mark_needs_rebuild(),
+        );
+        measure(
+            "full dirty, stateful root",
+            Effort::HEAVY,
+            Root::Stateful,
+            &content,
+            &runtime,
+            |root| root.mark_needs_rebuild(),
+        );
+        measure(
+            "hover one row",
+            Effort::LIGHT,
+            Root::Stateless,
+            &content,
+            &runtime,
+            |_| {
+                PROBES
+                    .with(|probes| probes.leaf.get())
+                    .expect("a leaf row was built")
+                    .set_state(|state| state.revision = state.revision.wrapping_add(1));
+            },
+        );
+        measure(
+            "toggle one folder",
+            Effort::LIGHT,
+            Root::Stateless,
+            &content,
+            &runtime,
+            |_| {
+                PROBES
+                    .with(|probes| probes.folder.get())
+                    .expect("a folder row was built")
+                    .set_state(|state| state.revision = state.revision.wrapping_add(1));
+            },
+        );
         measure("switch tab", Effort::LIGHT, Root::Stateless, &content, &runtime, |_| {
             PROBES
                 .with(|probes| probes.tabs.get())
@@ -1359,12 +1408,22 @@ fn main() {
     // The same project, nested deeper: how a full rebuild grows with the folders a row sits in.
     // Only on a run that selects nothing, or asks for it, so a profiler sees one scenario.
     let first = std::env::args().nth(1);
-    if first.as_deref().is_some_and(|argument| argument != "sweep" && argument != "all") {
+    if first
+        .as_deref()
+        .is_some_and(|argument| argument != "sweep" && argument != "all")
+    {
         return;
     }
     println!("nesting sweep, {} target rows", DEPTH_SWEEP_ROWS);
     for max_depth in 0..=5 {
         let content = content(DEPTH_SWEEP_ROWS, max_depth);
-        measure("full dirty", Effort::HEAVY, Root::Stateless, &content, &runtime, |root| root.mark_needs_rebuild());
+        measure(
+            "full dirty",
+            Effort::HEAVY,
+            Root::Stateless,
+            &content,
+            &runtime,
+            |root| root.mark_needs_rebuild(),
+        );
     }
 }

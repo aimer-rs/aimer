@@ -10,9 +10,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use aimer_widget::base::BuildContext;
-use aimer_widget::{
-    AnyElement, AnyWidget, State, StateView, StateUpdater, StatefulElement, Widget,
-};
+use aimer_widget::{AnyElement, AnyWidget, State, StateUpdater, StateView, StatefulElement, Widget};
 
 /// Builds the content of a window.
 pub(crate) type ContentFn = dyn Fn(&BuildContext) -> AnyWidget;
@@ -65,7 +63,6 @@ impl State<LiveRoot> for LiveRootState {
         LiveRootState { content: widget.0 }
     }
 
-
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
         this.content.refresh.set(Some(this.updater()));
         // Cloned out first: the content may build something that replaces it.
@@ -81,4 +78,3 @@ impl Widget for LiveRoot {
             .boxed()
     }
 }
-

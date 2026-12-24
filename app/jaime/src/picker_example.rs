@@ -17,7 +17,7 @@ use aimer::picker::{
     DateBounds, DatePanel, DatePicker, DatePickerView, DatePreset, DateRangePolicy, DateSelection,
     DateSelectionMode, DateTime, DateTimePanel, DateTimePicker, DateTimePickerPolicy,
     DateTimePickerView, Hsva, PickerLocale, Swatch, SwatchId, TimeOfDay, TimePanel, TimePicker,
-    TimePickerView, TimeZonePolicy, Weekday,
+    TimePickerView, TimeWheel, TimeZonePolicy, Weekday,
 };
 use aimer::quiver::AimerApp;
 use aimer::selection::Switch;
@@ -27,9 +27,8 @@ use aimer::style::{
 };
 use aimer::text::Text;
 use aimer::{
-    AnyWidget, BuildContext, Color, Column, Container, Dimension, OverflowBehavior, Row, ScrollAxis, Scrollable,
-    SizedBox, State, StateUpdater, StateView,
-    StatefulWidget, Widget,
+    AnyWidget, BuildContext, Color, Column, Container, Dimension, Row, ScrollAxis, Scrollable,
+    SizedBox, State, StateUpdater, StateView, StatefulWidget, Widget,
 };
 
 use crate::showcase::{COMPACT_WIDTH, SIDEBAR_WIDTH};
@@ -65,7 +64,11 @@ struct Options {
 impl Options {
     /// `locale` with the weeks beginning on the chosen day.
     fn week(self, locale: PickerLocale) -> PickerLocale {
-        locale.first_weekday(if self.sunday_first { Weekday::Sunday } else { Weekday::Monday })
+        locale.first_weekday(if self.sunday_first {
+            Weekday::Sunday
+        } else {
+            Weekday::Monday
+        })
     }
 }
 
@@ -95,7 +98,13 @@ pub struct PickerExampleState {
 
 impl State<PickerExample> for PickerExampleState {
     fn create(_widget: PickerExample) -> Self {
-        Self { options: Options { use_24_hours: false, seconds: true, sunday_first: false } }
+        Self {
+            options: Options {
+                use_24_hours: false,
+                seconds: true,
+                sunday_first: false,
+            },
+        }
     }
 
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
@@ -103,8 +112,16 @@ impl State<PickerExample> for PickerExampleState {
         // Only what the layout is made from, so that a resize rebuilds the page
         // when a column comes or goes and not at every width.
         let (padding, columns, switches) = ctx.select_window_metrics(|window| {
-            let (padding, room) = room_for_cards(window.logical_size().width);
-            (padding, fitting(room, CARD_WIDTH, CARD_GAP), fitting(room, 190.0, CARD_GAP).min(3))
+            let (padding, room) = room_for_cards(
+                window
+                    .logical_size()
+                    .width,
+            );
+            (
+                padding,
+                fitting(room, CARD_WIDTH, CARD_GAP),
+                fitting(room, 190.0, CARD_GAP).min(3),
+            )
         });
         let options = this.options;
         let section = |title, about, cards| section(title, about, cards, columns, &app_theme);
@@ -157,7 +174,11 @@ impl State<PickerExample> for PickerExampleState {
 /// The padding of the page in a window of `width`, and the width that is left
 /// for the cards beside the showcase's sidebar.
 fn room_for_cards(width: f32) -> (u32, f32) {
-    let (padding, pane) = if width < COMPACT_WIDTH { (16, width) } else { (32, width - SIDEBAR_WIDTH) };
+    let (padding, pane) = if width < COMPACT_WIDTH {
+        (16, width)
+    } else {
+        (32, width - SIDEBAR_WIDTH)
+    };
     (padding, pane - 2.0 * padding as f32)
 }
 
@@ -185,7 +206,9 @@ fn options_bar(
         .width(Dimension::Percent(100.0))
         .padding(LayoutSpacing::all(CARD_PADDING as u32))
         .box_decoration(
-            BoxDecoration::new().background_color(app_theme.surface_color).border_radius(12),
+            BoxDecoration::new()
+                .background_color(app_theme.surface_color)
+                .border_radius(12),
         )
         .child(
             Grid::new()
@@ -193,11 +216,17 @@ fn options_bar(
                 .gap(CARD_GAP)
                 .horizontal_alignment(GridAlignment::Start)
                 .children([
-                    switch("24-hour clock", options.use_24_hours, |options, on| options.use_24_hours = on),
-                    switch("Seconds", options.seconds, |options, on| options.seconds = on),
-                    switch("Weeks begin on Sunday", options.sunday_first, |options, on| {
-                        options.sunday_first = on
+                    switch("24-hour clock", options.use_24_hours, |options, on| {
+                        options.use_24_hours = on
                     }),
+                    switch("Seconds", options.seconds, |options, on| {
+                        options.seconds = on
+                    }),
+                    switch(
+                        "Weeks begin on Sunday",
+                        options.sunday_first,
+                        |options, on| options.sunday_first = on,
+                    ),
                 ]),
         )
         .boxed()
@@ -213,7 +242,11 @@ fn section(
     columns: usize,
     app_theme: &ThemeData,
 ) -> AnyWidget {
-    let track = if columns == 1 { GridTrack::Fr(1.0) } else { GridTrack::Px(CARD_WIDTH) };
+    let track = if columns == 1 {
+        GridTrack::Fr(1.0)
+    } else {
+        GridTrack::Px(CARD_WIDTH)
+    };
     Column::new()
         .horizontal_alignment(BoxAlignment::Start)
         .gaps(LayoutSpacing::new().bottom(8))
@@ -223,11 +256,11 @@ fn section(
             Grid::new()
                 .columns(vec![track; columns])
                 .gap(CARD_GAP)
-                // Stretched, a card would hand the size of its cell down to its picker
-                // without taking off its padding.
-                .horizontal_alignment(GridAlignment::Start)
-                .vertical_alignment(GridAlignment::Start)
-                .children(cards.into_iter().map(GridItem::new))
+                .children(
+                    cards
+                        .into_iter()
+                        .map(GridItem::new),
+                )
                 .boxed(),
         ])
         .boxed()
@@ -235,7 +268,12 @@ fn section(
 
 fn text(text: impl Into<String>, size: u32, color: Color, weight: FontWeight) -> AnyWidget {
     Text::new(text.into())
-        .text_style(TextStyle::new().font_size(size).font_weight(weight).color(color))
+        .text_style(
+            TextStyle::new()
+                .font_size(size)
+                .font_weight(weight)
+                .color(color),
+        )
         // After the style, which has an overflow of its own.
         .wrapped()
         .boxed()
@@ -269,8 +307,12 @@ fn field_cards(options: Options) -> Vec<PickerCard> {
         move |report| {
             DatePickerView::new()
                 .picker(
-                    DatePicker::try_range(NO_RANGE, DateBounds::unbounded(), DateRangePolicy::inclusive())
-                        .expect("an empty range is in any bounds"),
+                    DatePicker::try_range(
+                        NO_RANGE,
+                        DateBounds::unbounded(),
+                        DateRangePolicy::inclusive(),
+                    )
+                    .expect("an empty range is in any bounds"),
                 )
                 .today(today())
                 .locale(locale.clone())
@@ -296,6 +338,22 @@ fn field_cards(options: Options) -> Vec<PickerCard> {
                 .boxed()
         },
     ));
+    cards.push(PickerCard::new(
+        "Time on a wheel",
+        "The same field, with a wheel in it.",
+        options,
+        Picked::Time(morning()),
+        move |report| {
+            TimePickerView::new()
+                .picker(TimePicker::new(Some(morning())))
+                .use_24_hours(options.use_24_hours)
+                .seconds(options.seconds)
+                .wheel(true)
+                .width(CONTROL_WIDTH)
+                .on_selection(move |time| report.set(Picked::Time(time)))
+                .boxed()
+        },
+    ));
     let week = options.week(PickerLocale::new());
     cards.push(PickerCard::new(
         "Date and time",
@@ -305,8 +363,11 @@ fn field_cards(options: Options) -> Vec<PickerCard> {
         move |report| {
             DateTimePickerView::new()
                 .picker(
-                    DateTimePicker::try_new(Some(moment()), DateTimePickerPolicy::unbounded(time_zone()))
-                        .expect("the moment is in the time zone of the policy"),
+                    DateTimePicker::try_new(
+                        Some(moment()),
+                        DateTimePickerPolicy::unbounded(time_zone()),
+                    )
+                    .expect("the moment is in the time zone of the policy"),
                 )
                 .today(today())
                 .locale(week.clone())
@@ -415,15 +476,36 @@ fn time_cards(options: Options) -> Vec<PickerCard> {
                     .boxed()
             },
         ),
-        PickerCard::new("Time", "The time alone.", options, Picked::Time(morning()), move |report| {
-            TimePanel::new()
-                .time(morning())
-                .use_24_hours(options.use_24_hours)
-                .seconds(options.seconds)
-                .width(CONTROL_WIDTH)
-                .on_change(move |time| report.set(Picked::Time(time)))
-                .boxed()
-        }),
+        PickerCard::new(
+            "Time",
+            "The time alone.",
+            options,
+            Picked::Time(morning()),
+            move |report| {
+                TimePanel::new()
+                    .time(morning())
+                    .use_24_hours(options.use_24_hours)
+                    .seconds(options.seconds)
+                    .width(CONTROL_WIDTH)
+                    .on_change(move |time| report.set(Picked::Time(time)))
+                    .boxed()
+            },
+        ),
+        PickerCard::new(
+            "Time wheel",
+            "Drag or throw a drum, or press a row of it.",
+            options,
+            Picked::Time(morning()),
+            move |report| {
+                TimeWheel::new()
+                    .time(morning())
+                    .use_24_hours(options.use_24_hours)
+                    .seconds(options.seconds)
+                    .width(CONTROL_WIDTH)
+                    .on_change(move |time| report.set(Picked::Time(time)))
+                    .boxed()
+            },
+        ),
     ]
 }
 
@@ -461,11 +543,21 @@ impl Picked {
                 "Nothing yet".to_owned()
             }
             Self::Days(DateSelection::Single(Some(date))) => describe_date(date, locale),
-            Self::Days(DateSelection::Range { start: Some(start), end: None }) => {
+            Self::Days(DateSelection::Range {
+                start: Some(start),
+                end: None,
+            }) => {
                 format!("{} – …", describe_date(start, locale))
             }
-            Self::Days(DateSelection::Range { start: Some(start), end: Some(end) }) => {
-                format!("{} – {}", short_date(start, locale), short_date(end, locale))
+            Self::Days(DateSelection::Range {
+                start: Some(start),
+                end: Some(end),
+            }) => {
+                format!(
+                    "{} – {}",
+                    short_date(start, locale),
+                    short_date(end, locale)
+                )
             }
             Self::Time(time) => describe_time(time, options, locale),
             Self::Moment(moment) => format!(
@@ -480,16 +572,29 @@ impl Picked {
 
 /// `We 15 May 2024`, in the words of `locale`.
 fn describe_date(date: Date, locale: &PickerLocale) -> String {
-    format!("{} {}", locale.weekday_name(date.weekday()), short_date(date, locale))
+    format!(
+        "{} {}",
+        locale.weekday_name(date.weekday()),
+        short_date(date, locale)
+    )
 }
 
 /// `15 May 2024`, in the words of `locale`.
 fn short_date(date: Date, locale: &PickerLocale) -> String {
-    format!("{} {} {}", date.day(), locale.month_name(date.month()), date.year())
+    format!(
+        "{} {} {}",
+        date.day(),
+        locale.month_name(date.month()),
+        date.year()
+    )
 }
 
 fn describe_time(time: TimeOfDay, options: Options, locale: &PickerLocale) -> String {
-    let hour = if options.use_24_hours { time.hour() } else { (time.hour() + 11) % 12 + 1 };
+    let hour = if options.use_24_hours {
+        time.hour()
+    } else {
+        (time.hour() + 11) % 12 + 1
+    };
     let mut text = format!("{hour:02}:{:02}", time.minute());
     if options.seconds {
         text.push_str(&format!(":{:02}", time.second()));
@@ -507,7 +612,8 @@ struct Report(StateUpdater<PickerCardState>);
 
 impl Report {
     fn set(self, picked: Picked) {
-        self.0.set_state(move |card| card.picked = picked);
+        self.0
+            .set_state(move |card| card.picked = picked);
     }
 }
 
@@ -534,7 +640,14 @@ impl PickerCard {
         picked: Picked,
         control: impl Fn(Report) -> AnyWidget + 'static,
     ) -> Self {
-        Self { title, about, options, locale: PickerLocale::new(), picked, control: Rc::new(control) }
+        Self {
+            title,
+            about,
+            options,
+            locale: PickerLocale::new(),
+            picked,
+            control: Rc::new(control),
+        }
     }
 
     /// Sets the words the value is described in.
@@ -551,7 +664,10 @@ struct PickerCardState {
 
 impl State<PickerCard> for PickerCardState {
     fn create(card: PickerCard) -> Self {
-        Self { picked: card.picked, card }
+        Self {
+            picked: card.picked,
+            card,
+        }
     }
 
     /// Follows the options of the page, and keeps what was picked.
@@ -563,7 +679,8 @@ impl State<PickerCard> for PickerCardState {
         let app_theme = ThemeData::copied(ctx);
         let card = &this.card;
         let value = text(
-            this.picked.describe(card.options, &card.locale),
+            this.picked
+                .describe(card.options, &card.locale),
             15,
             app_theme.primary_color,
             FontWeight::Bold,
@@ -581,20 +698,26 @@ impl State<PickerCard> for PickerCardState {
             .width(Dimension::Percent(100.0))
             .padding(LayoutSpacing::all(CARD_PADDING as u32))
             .box_decoration(
-                BoxDecoration::new().background_color(theme::raised_surface(&app_theme)).border_radius(12),
+                BoxDecoration::new()
+                    .background_color(theme::raised_surface(&app_theme))
+                    .border_radius(12),
             )
             .child(
                 Column::new()
-                    // Clipped to the column, the corners of the card would cut
-                    // into the title and the panel.
-                    .overflow(OverflowBehavior::Visible)
                     .horizontal_alignment(BoxAlignment::Start)
                     .gaps(LayoutSpacing::new().bottom(6))
                     .children([
                         text(card.title, 16, app_theme.on_surface_color, FontWeight::Bold),
-                        text(card.about, 13, theme::muted_text(&app_theme), FontWeight::Normal),
+                        text(
+                            card.about,
+                            13,
+                            theme::muted_text(&app_theme),
+                            FontWeight::Normal,
+                        ),
                         value,
-                        SizedBox::new().height(Dimension::Px(4.0)).boxed(),
+                        SizedBox::new()
+                            .height(Dimension::Px(4.0))
+                            .boxed(),
                         (card.control)(Report(this.updater())),
                     ]),
             )
@@ -606,18 +729,24 @@ fn color_sample(color: Color, app_theme: &ThemeData) -> AnyWidget {
         .width(Dimension::Px(18.0))
         .height(Dimension::Px(18.0))
         .box_decoration(
-            BoxDecoration::new().background_color(color).border_radius(5).border(BoxBorder::all(
-                BorderSlice::new()
-                    .style(BorderStyle::Solid)
-                    .stroke(Stroke::Px(1.0))
-                    .color(theme::divider(app_theme)),
-            )),
+            BoxDecoration::new()
+                .background_color(color)
+                .border_radius(5)
+                .border(BoxBorder::all(
+                    BorderSlice::new()
+                        .style(BorderStyle::Solid)
+                        .stroke(Stroke::Px(1.0))
+                        .color(theme::divider(app_theme)),
+                )),
         )
         .child(SizedBox::new())
         .boxed()
 }
 
-const NO_RANGE: DateSelection = DateSelection::Range { start: None, end: None };
+const NO_RANGE: DateSelection = DateSelection::Range {
+    start: None,
+    end: None,
+};
 
 fn date(year: i32, month: u8, day: u8) -> Date {
     Date::try_new(year, month, day).expect("the example's dates are valid")
@@ -646,10 +775,13 @@ fn sky() -> Hsva {
 }
 
 fn swatches() -> impl Iterator<Item = Swatch> {
-    [0, 30, 60, 130, 180, 210, 260, 310].into_iter().zip(0..).map(|(hue, id)| {
-        let color = Hsva::try_new(hue, 75, 90, 100).expect("the example's swatches are valid");
-        Swatch::new(SwatchId::new(id), color, false)
-    })
+    [0, 30, 60, 130, 180, 210, 260, 310]
+        .into_iter()
+        .zip(0..)
+        .map(|(hue, id)| {
+            let color = Hsva::try_new(hue, 75, 90, 100).expect("the example's swatches are valid");
+            Swatch::new(SwatchId::new(id), color, false)
+        })
 }
 
 fn presets() -> [DatePreset; 3] {
@@ -661,28 +793,36 @@ fn presets() -> [DatePreset; 3] {
 }
 
 fn trip() -> DateSelection {
-    DateSelection::Range { start: Some(date(2024, 5, 9)), end: Some(date(2024, 5, 15)) }
+    DateSelection::Range {
+        start: Some(date(2024, 5, 9)),
+        end: Some(date(2024, 5, 15)),
+    }
 }
 
 fn range_calendar() -> Calendar {
     let mode = DateSelectionMode::Range(DateRangePolicy::inclusive());
-    let mut calendar = Calendar::try_new(today(), DateBounds::unbounded(), mode)
-        .expect("any day is in no bounds");
-    calendar.set_selection(trip()).expect("the example's range is in order");
+    let mut calendar =
+        Calendar::try_new(today(), DateBounds::unbounded(), mode).expect("any day is in no bounds");
+    calendar
+        .set_selection(trip())
+        .expect("the example's range is in order");
     calendar
 }
 
 fn one_day(bounds: DateBounds) -> Calendar {
     let mut calendar = Calendar::try_new(today(), bounds, DateSelectionMode::Single)
         .expect("today is in the example's bounds");
-    calendar.select(today()).expect("today is a working day");
+    calendar
+        .select(today())
+        .expect("today is a working day");
     calendar
 }
 
 /// A calendar of the days from Monday to Friday in eight weeks.
 fn working_days() -> Calendar {
     let (first, last) = (date(2024, 5, 6), date(2024, 6, 28));
-    let bounds = DateBounds::new(Some(first), Some(last)).expect("the example's bounds are in order");
+    let bounds =
+        DateBounds::new(Some(first), Some(last)).expect("the example's bounds are in order");
     let weekends = std::iter::successors(Some(first), |day| day.add_days(1))
         .take_while(|day| *day <= last)
         .filter(|day| matches!(day.weekday(), Weekday::Saturday | Weekday::Sunday));
@@ -692,8 +832,18 @@ fn working_days() -> Calendar {
 fn french() -> PickerLocale {
     PickerLocale::new()
         .months([
-            "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
-            "octobre", "novembre", "décembre",
+            "janvier",
+            "février",
+            "mars",
+            "avril",
+            "mai",
+            "juin",
+            "juillet",
+            "août",
+            "septembre",
+            "octobre",
+            "novembre",
+            "décembre",
         ])
         .weekdays(["lu", "ma", "me", "je", "ve", "sa", "di"])
 }
@@ -701,18 +851,50 @@ fn french() -> PickerLocale {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use aimer::modal::ModalHost;
+    use aimer::quiver::HeadlessOptions;
+    use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
+    use aimer::quiver::winit::event::{
+        DeviceId, ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent,
+    };
+    use std::cell::Cell;
 
-    const OPTIONS: Options = Options { use_24_hours: false, seconds: true, sunday_first: false };
+    const OPTIONS: Options = Options {
+        use_24_hours: false,
+        seconds: true,
+        sunday_first: false,
+    };
 
     #[test]
     fn a_value_is_described_as_the_options_say() {
         let plain = PickerLocale::new();
         let time = Picked::Time(TimeOfDay::try_new(17, 5, 9, 0).unwrap());
         assert_eq!(time.describe(OPTIONS, &plain), "05:05:09 PM");
-        assert_eq!(time.describe(Options { use_24_hours: true, ..OPTIONS }, &plain), "17:05:09");
-        assert_eq!(time.describe(Options { seconds: false, ..OPTIONS }, &plain), "05:05 PM");
+        assert_eq!(
+            time.describe(
+                Options {
+                    use_24_hours: true,
+                    ..OPTIONS
+                },
+                &plain
+            ),
+            "17:05:09"
+        );
+        assert_eq!(
+            time.describe(
+                Options {
+                    seconds: false,
+                    ..OPTIONS
+                },
+                &plain
+            ),
+            "05:05 PM"
+        );
         // Both twelves.
-        assert_eq!(Picked::Time(TimeOfDay::midnight()).describe(OPTIONS, &plain), "12:00:00 AM");
+        assert_eq!(
+            Picked::Time(TimeOfDay::midnight()).describe(OPTIONS, &plain),
+            "12:00:00 AM"
+        );
         let noon = Picked::Time(TimeOfDay::try_new(12, 0, 0, 0).unwrap());
         assert_eq!(noon.describe(OPTIONS, &plain), "12:00:00 PM");
     }
@@ -722,7 +904,13 @@ mod tests {
         let plain = PickerLocale::new();
         let describe = |days| Picked::Days(days).describe(OPTIONS, &plain);
         assert_eq!(describe(NO_RANGE), "Nothing yet");
-        assert_eq!(describe(DateSelection::Range { start: Some(today()), end: None }), "We 15 May 2024 – …");
+        assert_eq!(
+            describe(DateSelection::Range {
+                start: Some(today()),
+                end: None
+            }),
+            "We 15 May 2024 – …"
+        );
         assert_eq!(describe(trip()), "9 May 2024 – 15 May 2024");
         let day = Picked::Days(DateSelection::Single(Some(today())));
         assert_eq!(day.describe(OPTIONS, &french()), "me 15 mai 2024");
@@ -746,46 +934,118 @@ mod tests {
         assert!(calendar.is_date_disabled(date(2024, 5, 18)));
         assert!(calendar.is_date_disabled(date(2024, 6, 23)));
         assert!(!calendar.is_date_disabled(date(2024, 5, 17)));
-        assert!(working_days().select(date(2024, 7, 1)).is_err());
+        assert!(
+            working_days()
+                .select(date(2024, 7, 1))
+                .is_err()
+        );
     }
 
     /// A picker that begins below the window takes a press once the page has been
     /// scrolled to it.
     #[test]
     fn a_picker_is_pressed_where_the_page_was_scrolled_to() {
-        use std::cell::Cell;
-
-        use aimer::modal::ModalHost;
-        use aimer::quiver::HeadlessOptions;
-        use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
-        use aimer::quiver::winit::event::{
-            DeviceId, ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent,
-        };
-
         type Build = fn(Rc<Cell<bool>>) -> AnyWidget;
         // Each with how far across it something is that changes its value, or opens it.
-        let pickers: [(&str, Build, f64); 6] = [
-            ("DatePanel", |told| DatePanel::new().calendar(one_day(DateBounds::unbounded())).on_change(move |_| told.set(true)).boxed(), 30.0),
-            ("CalendarView", |told| CalendarView::new().calendar(one_day(DateBounds::unbounded())).width(280.0).on_selection(move |_| told.set(true)).boxed(), 20.0),
-            ("DateTimePanel", |told| DateTimePanel::new().policy(DateTimePickerPolicy::unbounded(time_zone())).value(moment()).on_change(move |_| told.set(true)).boxed(), 30.0),
-            ("ColorPanel", |told| ColorPanel::new().color(sky()).on_change(move |_| told.set(true)).boxed(), 60.0),
+        let pickers: [(&str, Build, f64); 7] = [
+            (
+                "DatePanel",
+                |told| {
+                    DatePanel::new()
+                        .calendar(one_day(DateBounds::unbounded()))
+                        .on_change(move |_| told.set(true))
+                        .boxed()
+                },
+                30.0,
+            ),
+            (
+                "CalendarView",
+                |told| {
+                    CalendarView::new()
+                        .calendar(one_day(DateBounds::unbounded()))
+                        .width(280.0)
+                        .on_selection(move |_| told.set(true))
+                        .boxed()
+                },
+                20.0,
+            ),
+            (
+                "DateTimePanel",
+                |told| {
+                    DateTimePanel::new()
+                        .policy(DateTimePickerPolicy::unbounded(time_zone()))
+                        .value(moment())
+                        .on_change(move |_| told.set(true))
+                        .boxed()
+                },
+                30.0,
+            ),
+            (
+                "TimeWheel",
+                |told| {
+                    TimeWheel::new()
+                        .time(morning())
+                        .on_change(move |_| told.set(true))
+                        .boxed()
+                },
+                60.0,
+            ),
+            (
+                "ColorPanel",
+                |told| {
+                    ColorPanel::new()
+                        .color(sky())
+                        .on_change(move |_| told.set(true))
+                        .boxed()
+                },
+                60.0,
+            ),
             // A press opens these, and the next one is outside, which keeps what is in them.
-            ("DatePickerView", |told| DatePickerView::new().picker(DatePicker::new(Some(today()))).on_selection(move |_| told.set(true)).boxed(), 30.0),
-            ("ColorPickerView", |told| ColorPickerView::new().on_selection(move |_| told.set(true)).boxed(), 30.0),
+            (
+                "DatePickerView",
+                |told| {
+                    DatePickerView::new()
+                        .picker(DatePicker::new(Some(today())))
+                        .on_selection(move |_| told.set(true))
+                        .boxed()
+                },
+                30.0,
+            ),
+            (
+                "ColorPickerView",
+                |told| {
+                    ColorPickerView::new()
+                        .on_selection(move |_| told.set(true))
+                        .boxed()
+                },
+                30.0,
+            ),
         ];
         let mut missed = Vec::new();
         for (name, build, x) in pickers {
             let told = Rc::new(Cell::new(false));
-            let page = Scrollable::new().axis(ScrollAxis::Vertical).vertical_scroll_bar(None).child(
-                Column::new().horizontal_alignment(BoxAlignment::Start).children([
-                    SizedBox::new().height(Dimension::Px(900.0)).boxed(),
-                    build(told.clone()),
-                    SizedBox::new().height(Dimension::Px(900.0)).boxed(),
-                ]),
-            );
+            let page = Scrollable::new()
+                .axis(ScrollAxis::Vertical)
+                .vertical_scroll_bar(None)
+                .child(
+                    Column::new()
+                        .horizontal_alignment(BoxAlignment::Start)
+                        .children([
+                            SizedBox::new()
+                                .height(Dimension::Px(900.0))
+                                .boxed(),
+                            build(told.clone()),
+                            SizedBox::new()
+                                .height(Dimension::Px(900.0))
+                                .boxed(),
+                        ]),
+                );
             let mut app = AimerApp::start_headless_with(
                 theme::provide(ModalHost::new().child(page)),
-                HeadlessOptions { size: PhysicalSize::new(600, 600), scale_factor: 1.0 },
+                HeadlessOptions {
+                    size: PhysicalSize::new(600, 600),
+                    scale_factor: 1.0,
+                },
             );
             app.pump_frames(8);
             let device_id = DeviceId::dummy();
@@ -812,20 +1072,120 @@ mod tests {
                 missed.push(name);
             }
         }
-        assert!(missed.is_empty(), "these did not take the press: {missed:?}");
+        assert!(
+            missed.is_empty(),
+            "these did not take the press: {missed:?}"
+        );
+    }
 
-        fn press_at<W: Widget + 'static>(
-            app: &mut aimer::quiver::HeadlessAimerApp<W>,
-            device_id: DeviceId,
-            x: f64,
-            y: f64,
-        ) {
-            app.send_window_event(WindowEvent::CursorMoved { device_id, position: PhysicalPosition::new(x, y) });
-            app.render_frame();
-            for state in [ElementState::Pressed, ElementState::Released] {
-                app.send_window_event(WindowEvent::MouseInput { device_id, state, button: MouseButton::Left });
-                app.render_frame();
+    /// A page that scrolls stays where it is while a scroll turns a wheel, also when each row is told to a card, which is built
+    /// again with it.
+    #[test]
+    fn a_scroll_that_turns_a_wheel_does_not_move_the_page() {
+        let mut moved = Vec::new();
+        for phases in [false, true] {
+            let places = Rc::new(std::cell::RefCell::new(None));
+            let kept = places.clone();
+            let page = Scrollable::new()
+                .axis(ScrollAxis::Vertical)
+                .vertical_scroll_bar(None)
+                .child(
+                    Column::new()
+                        .horizontal_alignment(BoxAlignment::Start)
+                        .children([
+                            PickerCard::new(
+                                "Wheel",
+                                "In a card.",
+                                Options {
+                                    use_24_hours: false,
+                                    seconds: false,
+                                    sunday_first: false,
+                                },
+                                Picked::Time(morning()),
+                                move |report| {
+                                    let kept = kept.clone();
+                                    TimeWheel::new()
+                                        .time(morning())
+                                        .on_change(move |time| {
+                                            *kept.borrow_mut() = Some(time);
+                                            report.set(Picked::Time(time));
+                                        })
+                                        .boxed()
+                                },
+                            )
+                            .boxed(),
+                            SizedBox::new()
+                                .height(Dimension::Px(2000.0))
+                                .boxed(),
+                        ]),
+                );
+            let mut app = AimerApp::start_headless_with(
+                theme::provide(ModalHost::new().child(page)),
+                HeadlessOptions {
+                    size: PhysicalSize::new(600, 600),
+                    scale_factor: 1.0,
+                },
+            );
+            app.pump_frames(8);
+            let device_id = DeviceId::dummy();
+            // The minutes are in the middle of three drums; the band is about 200 down.
+            let wheel_at = |rects: Vec<(&'static str, Option<[f32; 4]>)>| {
+                rects
+                    .into_iter()
+                    .find(|(name, _)| *name == "RawTimeWheel")
+                    .and_then(|(_, rect)| rect)
+                    .expect("there is a wheel")
+            };
+            let before = wheel_at(app.interaction_rects());
+            let (x, y) = (f64::from(before[0]) + 120.0, f64::from(before[1]) + 100.0);
+            press_at(&mut app, device_id, x, y);
+            app.pump_frames(30);
+            for step in 0..20 {
+                let phase = match step {
+                    0 if phases => TouchPhase::Started,
+                    19 if phases => TouchPhase::Ended,
+                    _ => TouchPhase::Moved,
+                };
+                app.send_window_event(WindowEvent::MouseWheel {
+                    device_id,
+                    delta: MouseScrollDelta::PixelDelta(PhysicalPosition::new(0.0, -10.0)),
+                    phase,
+                });
+                if step % 2 == 0 {
+                    app.render_frame();
+                }
             }
+            app.pump_frames(60);
+            let after = wheel_at(app.interaction_rects());
+            if before != after
+                || places
+                    .borrow()
+                    .is_none()
+            {
+                moved.push((phases, before, after, *places.borrow()));
+            }
+        }
+        assert!(moved.is_empty(), "{moved:#?}");
+    }
+
+    fn press_at<W: Widget + 'static>(
+        app: &mut aimer::quiver::HeadlessAimerApp<W>,
+        device_id: DeviceId,
+        x: f64,
+        y: f64,
+    ) {
+        app.send_window_event(WindowEvent::CursorMoved {
+            device_id,
+            position: PhysicalPosition::new(x, y),
+        });
+        app.render_frame();
+        for state in [ElementState::Pressed, ElementState::Released] {
+            app.send_window_event(WindowEvent::MouseInput {
+                device_id,
+                state,
+                button: MouseButton::Left,
+            });
+            app.render_frame();
         }
     }
 }

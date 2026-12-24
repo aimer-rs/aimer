@@ -3,17 +3,17 @@ pub mod cursor;
 pub mod handles;
 mod participant;
 pub mod selectable;
-pub mod session;
-pub mod touch_hold;
-pub mod ui;
 mod selection_area;
+pub mod session;
 mod text_accessibility;
 mod text_source;
+pub mod touch_hold;
+pub mod ui;
 
 pub use selection_area::{SelectionArea, SelectionAreaElement};
 pub use text_accessibility::{
-    TextAccessibilityCaret, TextAccessibilityCluster, TextAccessibilityLine,
-    TextAccessibilitySelectionRect, TextAccessibilitySnapshot,
+    TextAccessibilityCaret, TextAccessibilityCluster, TextAccessibilityLine, TextAccessibilitySelectionRect,
+    TextAccessibilitySnapshot,
 };
 pub use text_source::TextSource;
 
@@ -43,10 +43,7 @@ impl SelectionRegion {
     /// Creates a selectable range occupying `bounds`.
     #[inline]
     pub const fn new(source_range: Range<usize>, bounds: Bounds) -> Self {
-        Self {
-            source_range,
-            bounds,
-        }
+        Self { source_range, bounds }
     }
 }
 
@@ -65,10 +62,7 @@ impl From<SelectionRegion> for TextHitRegion {
 
 impl TextHitRegion {
     pub const fn new(source_range: Range<usize>, bounds: Bounds) -> Self {
-        Self {
-            source_range,
-            bounds,
-        }
+        Self { source_range, bounds }
     }
 }
 
@@ -76,9 +70,7 @@ pub fn text_offset_at(regions: &[TextHitRegion], x: f32, y: f32) -> Option<usize
     let region = regions.iter().min_by(|left, right| {
         vertical_distance(left.bounds, y)
             .total_cmp(&vertical_distance(right.bounds, y))
-            .then_with(|| {
-                distance_squared(left.bounds, x, y).total_cmp(&distance_squared(right.bounds, x, y))
-            })
+            .then_with(|| distance_squared(left.bounds, x, y).total_cmp(&distance_squared(right.bounds, x, y)))
     })?;
     let midpoint = region.bounds.x + region.bounds.width / 2.0;
     Some(if x < midpoint {

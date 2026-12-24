@@ -10,9 +10,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use aimer_cupid_gpu::*;
-use aimer_pipeline_core::{
-    AntiAlias, CommandContext, CustomPipelineGeneric, RenderContextGeneric, multisample_state,
-};
+use aimer_pipeline_core::{AntiAlias, CommandContext, CustomPipelineGeneric, RenderContextGeneric, multisample_state};
 use aimer_shape::{SDF_SPREAD, ShapePathId, ShapeSdf};
 use aimer_transpiler::resolve::Program;
 
@@ -97,11 +95,12 @@ impl SdfDraw {
         if payload.len() != SDF_PAYLOAD_SIZE {
             return None;
         }
-        let float = |index: usize| {
-            f32::from_le_bytes(payload[index * 4..index * 4 + 4].try_into().expect("four bytes"))
-        };
+        let float =
+            |index: usize| f32::from_le_bytes(payload[index * 4..index * 4 + 4].try_into().expect("four bytes"));
         let id = |offset: usize| {
-            ShapePathId(u64::from_le_bytes(payload[offset..offset + 8].try_into().expect("eight bytes")))
+            ShapePathId(u64::from_le_bytes(
+                payload[offset..offset + 8].try_into().expect("eight bytes"),
+            ))
         };
         let quad = |first: usize| [float(first), float(first + 1), float(first + 2), float(first + 3)];
         let draw = Self {
@@ -131,7 +130,12 @@ impl SdfDraw {
 /// keeps past it, `[x, y, width, height]` in target pixels.
 pub(crate) fn field_quad(shape_box: [f32; 4]) -> [f32; 4] {
     let (mx, my) = (shape_box[2] * SDF_SPREAD, shape_box[3] * SDF_SPREAD);
-    [shape_box[0] - mx, shape_box[1] - my, shape_box[2] + 2.0 * mx, shape_box[3] + 2.0 * my]
+    [
+        shape_box[0] - mx,
+        shape_box[1] - my,
+        shape_box[2] + 2.0 * mx,
+        shape_box[3] + 2.0 * my,
+    ]
 }
 
 /// The shader, checked and ready to translate.
@@ -377,9 +381,11 @@ impl<B: GpuBackend> CustomPipelineGeneric<B> for SdfPipeline<B> {
         if matches!(self.state, State::Failed) || self.requests.len() >= MAX_REQUESTS_PER_FRAME {
             return None;
         }
-        let draw = SdfDraw::decode(data.downcast_ref::<Arc<[u8]>>().map(|bytes| &bytes[..]).or_else(|| {
-            data.downcast_ref::<Vec<u8>>().map(Vec::as_slice)
-        })?)?;
+        let draw = SdfDraw::decode(
+            data.downcast_ref::<Arc<[u8]>>()
+                .map(|bytes| &bytes[..])
+                .or_else(|| data.downcast_ref::<Vec<u8>>().map(Vec::as_slice))?,
+        )?;
         // A shape nobody holds any more has no field to draw.
         let from = ShapeSdf::lookup(draw.from)?;
         let to = ShapeSdf::lookup(draw.to)?;
@@ -429,10 +435,7 @@ impl<B: GpuBackend> CustomPipelineGeneric<B> for SdfPipeline<B> {
         if rebuild {
             match self.build(ctx) {
                 Ok(gpu) => {
-                    self.stride = uniform_stride(
-                        PARAMS_SIZE,
-                        ctx.backend.limits().min_uniform_buffer_offset_alignment,
-                    );
+                    self.stride = uniform_stride(PARAMS_SIZE, ctx.backend.limits().min_uniform_buffer_offset_alignment);
                     // The old groups were laid out for the old pipeline.
                     self.pairs.clear();
                     self.state = State::Ready(gpu);
@@ -483,7 +486,13 @@ impl<B: GpuBackend> CustomPipelineGeneric<B> for SdfPipeline<B> {
                     },
                 ],
             );
-            self.pairs.insert(key, Pair { group, last_used: frame });
+            self.pairs.insert(
+                key,
+                Pair {
+                    group,
+                    last_used: frame,
+                },
+            );
         }
 
         let stride = stride as usize;
@@ -620,7 +629,13 @@ mod tests {
             assert!(
                 package.resources.iter().any(|resource| matches!(
                     resource,
-                    GlslResource::Sampler { texture_group: 1, texture_binding: 0, sampler_group: 1, sampler_binding: 2, .. }
+                    GlslResource::Sampler {
+                        texture_group: 1,
+                        texture_binding: 0,
+                        sampler_group: 1,
+                        sampler_binding: 2,
+                        ..
+                    }
                 )),
                 "{language:?}: {:?}",
                 package.resources
@@ -628,7 +643,13 @@ mod tests {
             assert!(
                 package.resources.iter().any(|resource| matches!(
                     resource,
-                    GlslResource::Sampler { texture_group: 1, texture_binding: 1, sampler_group: 1, sampler_binding: 2, .. }
+                    GlslResource::Sampler {
+                        texture_group: 1,
+                        texture_binding: 1,
+                        sampler_group: 1,
+                        sampler_binding: 2,
+                        ..
+                    }
                 )),
                 "{language:?}: {:?}",
                 package.resources

@@ -47,7 +47,11 @@ pub(super) enum Navigation {
 pub(super) fn navigation_for(key: &NamedKey, modifiers: &Modifiers, mac: bool) -> Option<Navigation> {
     use Navigation::{Delete, Move};
     // Option on macOS, Control elsewhere: the key that makes a movement a word at a time.
-    let by_word = if mac { modifiers.alt && !modifiers.meta } else { modifiers.ctrl && !modifiers.alt };
+    let by_word = if mac {
+        modifiers.alt && !modifiers.meta
+    } else {
+        modifiers.ctrl && !modifiers.alt
+    };
     // Command on macOS: to the ends of the line and of the text.
     let command = mac && modifiers.meta;
     Some(match key {
@@ -115,15 +119,27 @@ pub(super) fn line_edge(
     end: bool,
     trailing_spaces: impl Fn(&VisualLine) -> usize,
 ) -> Option<usize> {
-    let index = lines.iter().rposition(|line| current >= line.grapheme_start && current <= line.grapheme_end)?;
+    let index = lines
+        .iter()
+        .rposition(|line| current >= line.grapheme_start && current <= line.grapheme_end)?;
     let line = &lines[index];
     if !end {
         return Some(line.grapheme_start);
     }
-    let wraps = lines.get(index + 1).is_some_and(|next| next.grapheme_start == line.grapheme_end);
-    let spaces = if wraps { trailing_spaces(line).min(line.grapheme_end - line.grapheme_start) } else { 0 };
+    let wraps = lines
+        .get(index + 1)
+        .is_some_and(|next| next.grapheme_start == line.grapheme_end);
+    let spaces = if wraps {
+        trailing_spaces(line).min(line.grapheme_end - line.grapheme_start)
+    } else {
+        0
+    };
     // A line of nothing but spaces keeps them: there is no word to stop after.
-    Some(if spaces == line.grapheme_end - line.grapheme_start { line.grapheme_end } else { line.grapheme_end - spaces })
+    Some(if spaces == line.grapheme_end - line.grapheme_start {
+        line.grapheme_end
+    } else {
+        line.grapheme_end - spaces
+    })
 }
 
 /// How far either way, in bytes, a word is looked for from the caret: a word is not longer than
@@ -178,7 +194,11 @@ impl RawTextField {
     /// it was, or at the caret if nothing was selected.
     fn move_caret_to(&self, target: usize, extend: bool) {
         let focus = self.cursor.offset();
-        let anchor = if extend { self.cursor.selection_anchor().unwrap_or(focus) } else { target };
+        let anchor = if extend {
+            self.cursor.selection_anchor().unwrap_or(focus)
+        } else {
+            target
+        };
         self.controller.set_selection_graphemes(anchor, target);
         self.sync_cursor_from_controller();
     }
@@ -210,7 +230,8 @@ impl RawTextField {
     fn line_target(&self, focus: usize, end: bool) -> usize {
         let value = self.controller.value();
         let spaces = |line: &VisualLine| {
-            let text = value.slice(value.byte_of_grapheme(line.grapheme_start)..value.byte_of_grapheme(line.grapheme_end));
+            let text =
+                value.slice(value.byte_of_grapheme(line.grapheme_start)..value.byte_of_grapheme(line.grapheme_end));
             text.chars().rev().take_while(|c| *c == ' ' || *c == '\t').count()
         };
         let found = match self.geometry_cache.latest() {

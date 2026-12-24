@@ -155,7 +155,10 @@ pub enum Interpolation {
     Hold,
     /// A cubic bezier easing curve from `(0, 0)` to `(1, 1)` whose control
     /// points are `ease_out` and `ease_in`, in Lottie's `o` and `i` order.
-    Bezier { ease_out: Vec2, ease_in: Vec2 },
+    Bezier {
+        ease_out: Vec2,
+        ease_in: Vec2,
+    },
 }
 
 /// A shape-layer item, in file order.

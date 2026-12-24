@@ -9,9 +9,7 @@ use aimer_canvas::{FrameCanvas, InnerCanvas};
 use aimer_color::prelude::Color;
 use aimer_container::SizedBox;
 use aimer_cupid::draw_cmd::{Rect, RenderTree};
-use aimer_decoration::{
-    DecorationBox, ForegroundDecorationBox, Gradient, MaskedDecorationBox, OpacityGradient,
-};
+use aimer_decoration::{DecorationBox, ForegroundDecorationBox, Gradient, MaskedDecorationBox, OpacityGradient};
 use aimer_widget::base::{BuildContext, WindowHandle};
 use aimer_widget::{Drawable, Element, Widget};
 
@@ -71,9 +69,7 @@ fn context(inner: &InnerCanvas) -> BuildContext<'_> {
 fn assert_unchanged_checks_allocate_nothing(element: &dyn Element, ctx: &BuildContext, what: &str) {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 24.0, 12.0)).unwrap();
-    ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| {
-        element.paint(ctx)
-    });
+    ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| element.paint(ctx));
     let revision = tree.draw_list_revision(root).unwrap();
     let before = ALLOCATIONS.with(Cell::get);
     let unchanged = (0..1_024).all(|_| !element.paint_needs_recording(ctx));

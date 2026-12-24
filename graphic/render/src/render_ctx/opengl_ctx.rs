@@ -11,9 +11,9 @@ pub mod render_ctx {
     use winit::dpi::PhysicalSize;
     use winit::window::Window;
 
-    use aimer_frame_stats::{FramePhase, PhaseTimer};
     use crate::render_ctx::PresentOutcome;
     use crate::render_ctx::capture_readback;
+    use aimer_frame_stats::{FramePhase, PhaseTimer};
 
     /// Quiver's inline OpenGL renderer for Windows/Linux and GLES 3 on Android.
     ///
@@ -74,22 +74,16 @@ pub mod render_ctx {
         }
 
         /// Attempts to create the native OpenGL context and renderer.
-        pub fn try_initialize(
-            &mut self,
-            window: &Arc<Window>,
-            size: PhysicalSize<u32>,
-        ) -> Result<(), String> {
+        pub fn try_initialize(&mut self, window: &Arc<Window>, size: PhysicalSize<u32>) -> Result<(), String> {
             if self.is_ready() {
                 self.resize(size);
                 return Ok(());
             }
 
             let window_owner = Arc::clone(window);
-            let (backend, surface) =
-                OpenGlBackend::new_windowed(window_owner, (size.width, size.height))
-                    .map_err(|error| error.to_string())?;
-            let renderer =
-                RendererImpl::with_antialiasing(&backend, surface.format(), self.antialiasing);
+            let (backend, surface) = OpenGlBackend::new_windowed(window_owner, (size.width, size.height))
+                .map_err(|error| error.to_string())?;
+            let renderer = RendererImpl::with_antialiasing(&backend, surface.format(), self.antialiasing);
 
             self.backend = Some(backend);
             self.surface = Some(surface);
@@ -116,10 +110,7 @@ pub mod render_ctx {
         }
 
         /// Records and presents a full-damage frame.
-        pub fn render_frame(
-            &mut self,
-            draw_fn: impl FnOnce(&CupidCanvas, u32, u32),
-        ) -> PresentOutcome {
+        pub fn render_frame(&mut self, draw_fn: impl FnOnce(&CupidCanvas, u32, u32)) -> PresentOutcome {
             self.render_frame_packet(|canvas, width, height| {
                 draw_fn(canvas, width, height);
                 (1.0, DamageSet::full(width, height))
@@ -138,10 +129,7 @@ pub mod render_ctx {
         }
 
         /// Records a full-damage frame without acquiring a drawable.
-        pub fn build_frame(
-            &mut self,
-            draw_fn: impl FnOnce(&CupidCanvas, u32, u32),
-        ) -> Option<Frame> {
+        pub fn build_frame(&mut self, draw_fn: impl FnOnce(&CupidCanvas, u32, u32)) -> Option<Frame> {
             self.build_frame_packet(|canvas, width, height| {
                 draw_fn(canvas, width, height);
                 (1.0, DamageSet::full(width, height))
@@ -179,12 +167,7 @@ pub mod render_ctx {
                 damage,
             );
             build.finish(FramePhase::Build);
-            Some(FramePacket::with_render_plan(
-                frame,
-                metadata,
-                None,
-                render_plan,
-            ))
+            Some(FramePacket::with_render_plan(frame, metadata, None, render_plan))
         }
 
         /// Presents a frame and recycles its draw-list storage.
@@ -210,9 +193,9 @@ pub mod render_ctx {
         }
 
         pub(crate) fn worker_max_dimension(&self) -> u32 {
-            self.backend.as_ref().map_or(u32::MAX, |backend| {
-                backend.limits().max_texture_dimension_2d
-            })
+            self.backend
+                .as_ref()
+                .map_or(u32::MAX, |backend| backend.limits().max_texture_dimension_2d)
         }
 
         pub(crate) fn present_worker_packet(&mut self, packet: &FramePacket) -> bool {
@@ -226,11 +209,9 @@ pub mod render_ctx {
         }
 
         fn present_inner(&mut self, packet: &FramePacket) -> bool {
-            let (Some(backend), Some(surface), Some(renderer)) = (
-                self.backend.as_ref(),
-                self.surface.as_mut(),
-                self.renderer.as_mut(),
-            ) else {
+            let (Some(backend), Some(surface), Some(renderer)) =
+                (self.backend.as_ref(), self.surface.as_mut(), self.renderer.as_mut())
+            else {
                 return false;
             };
             let frame = packet.frame();
@@ -249,24 +230,15 @@ pub mod render_ctx {
             }
             // Someone asked for a picture of the window. Taken only now that a drawable is
             // in hand: a frame that could not be drawn leaves the request waiting.
-            let capture = capture_readback::take_request(
-                true,
-                capture_readback::can_answer_capture(packet.metadata().damage()),
-            );
+            let capture =
+                capture_readback::take_request(true, capture_readback::can_answer_capture(packet.metadata().damage()));
             let encode = PhaseTimer::start();
             if capture.is_none() && (width, height) == (frame.width, frame.height) {
                 renderer.render_packet(backend, drawable.view(), packet, is_srgb);
             } else {
                 // A capture frame is drawn whole: a frame that changed nothing carries no
                 // damage, and the picture must be the whole window regardless.
-                renderer.render_packet_at_size(
-                    backend,
-                    drawable.view(),
-                    packet,
-                    width,
-                    height,
-                    is_srgb,
-                );
+                renderer.render_packet_at_size(backend, drawable.view(), packet, width, height, is_srgb);
             }
             // The default framebuffer is only defined until the buffers are swapped, so
             // unlike the other renderers the picture is read before the frame is shown

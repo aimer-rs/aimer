@@ -104,7 +104,10 @@ impl Parser {
 
     fn file(mut self) -> Result<File> {
         let mut file = File::default();
-        if self.is_kw("shader") && matches!(self.peek_at(1), Tok::Ident(_)) && matches!(self.peek_at(2), Tok::Punct(";")) {
+        if self.is_kw("shader")
+            && matches!(self.peek_at(1), Tok::Ident(_))
+            && matches!(self.peek_at(2), Tok::Punct(";"))
+        {
             self.bump();
             file.shader = Some(self.ident()?);
             self.expect_p(";")?;
@@ -231,7 +234,12 @@ impl Parser {
             self.expect_p(":")?;
             let ty = self.ty()?;
             let format = if self.eat_kw("as") { Some(self.ident()?) } else { None };
-            fields.push(Field { marks, name: fname, ty, format });
+            fields.push(Field {
+                marks,
+                name: fname,
+                ty,
+                format,
+            });
             if !self.eat_p(",") {
                 break;
             }
@@ -270,7 +278,12 @@ impl Parser {
         self.expect_p(")")?;
         let ret = if self.eat_p("->") { Some(self.ty()?) } else { None };
         let body = self.block()?;
-        Ok(ItemKind::Fn { name, params, ret, body })
+        Ok(ItemKind::Fn {
+            name,
+            params,
+            ret,
+            body,
+        })
     }
 
     // ---- types ----
@@ -340,7 +353,12 @@ impl Parser {
         let ty = if self.eat_p(":") { Some(self.ty()?) } else { None };
         let init = if self.eat_p("=") { Some(self.expr(false)?) } else { None };
         self.expect_p(";")?;
-        Ok(Stmt::Let { mutable, name, ty, init })
+        Ok(Stmt::Let {
+            mutable,
+            name,
+            ty,
+            init,
+        })
     }
 
     // ---- expressions ----
@@ -365,7 +383,11 @@ impl Parser {
         if let Some(op) = op {
             self.bump();
             let value = self.expr(no_struct)?;
-            return Ok(Expr::Assign { op, target: Box::new(lhs), value: Box::new(value) });
+            return Ok(Expr::Assign {
+                op,
+                target: Box::new(lhs),
+                value: Box::new(value),
+            });
         }
         Ok(lhs)
     }
@@ -447,7 +469,11 @@ impl Parser {
                 };
                 if self.is_p("(") {
                     let args = self.call_args()?;
-                    e = Expr::Method { recv: Box::new(e), name, args };
+                    e = Expr::Method {
+                        recv: Box::new(e),
+                        name,
+                        args,
+                    };
                 } else {
                     e = Expr::Field(Box::new(e), name);
                 }
@@ -508,7 +534,12 @@ impl Parser {
                 let attr = self.attr()?;
                 let e = self.primary(no_struct)?;
                 match (attr.name.as_str(), e) {
-                    ("select", Expr::If { cond, then, els, .. }) => Ok(Expr::If { select: true, cond, then, els }),
+                    ("select", Expr::If { cond, then, els, .. }) => Ok(Expr::If {
+                        select: true,
+                        cond,
+                        then,
+                        els,
+                    }),
                     ("branch", e @ Expr::If { .. }) => Ok(e),
                     (name, _) => self.err(format!("attribute `#[{name}]` is not valid on this expression")),
                 }
@@ -538,7 +569,10 @@ impl Parser {
                 self.bump();
                 let cond = self.expr(true)?;
                 let body = self.block()?;
-                Ok(Expr::While { cond: Box::new(cond), body })
+                Ok(Expr::While {
+                    cond: Box::new(cond),
+                    body,
+                })
             }
             "for" => self.for_expr(),
             "return" => {
@@ -626,7 +660,12 @@ impl Parser {
         } else {
             None
         };
-        Ok(Expr::If { select: false, cond: Box::new(cond), then, els })
+        Ok(Expr::If {
+            select: false,
+            cond: Box::new(cond),
+            then,
+            els,
+        })
     }
 
     fn match_expr(&mut self) -> Result<Expr> {
@@ -648,7 +687,10 @@ impl Parser {
             arms.push(Arm { pats, body });
         }
         self.expect_p("}")?;
-        Ok(Expr::Match { scrutinee: Box::new(scrutinee), arms })
+        Ok(Expr::Match {
+            scrutinee: Box::new(scrutinee),
+            arms,
+        })
     }
 
     fn pat(&mut self) -> Result<Pat> {
@@ -682,7 +724,13 @@ impl Parser {
         };
         let hi = self.binary(0, true)?;
         let body = self.block()?;
-        Ok(Expr::For { var, lo: Box::new(lo), hi: Box::new(hi), inclusive, body })
+        Ok(Expr::For {
+            var,
+            lo: Box::new(lo),
+            hi: Box::new(hi),
+            inclusive,
+            body,
+        })
     }
 }
 

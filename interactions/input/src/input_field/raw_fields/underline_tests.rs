@@ -53,9 +53,20 @@ fn bars(field: &RawTextField, ctx: &BuildContext<'_>) -> Vec<Bar> {
         .commands
         .iter()
         .filter_map(|command| match command {
-            DrawCommand::FillRect { rect, color, border_radius, border_width, .. } if border_radius[0] > 0.0 && border_width[0] == 0.0 => {
-                Some(Bar { x: rect.x, y: rect.y, width: rect.width, height: rect.height, radius: border_radius[0], rgba: color.to_rgba8().0 })
-            }
+            DrawCommand::FillRect {
+                rect,
+                color,
+                border_radius,
+                border_width,
+                ..
+            } if border_radius[0] > 0.0 && border_width[0] == 0.0 => Some(Bar {
+                x: rect.x,
+                y: rect.y,
+                width: rect.width,
+                height: rect.height,
+                radius: border_radius[0],
+                rgba: color.to_rgba8().0,
+            }),
             _ => None,
         })
         .collect()
@@ -74,7 +85,11 @@ fn a_range_has_a_straight_line_under_it_with_rounded_ends_in_its_color() {
     let bar = &found[0];
     assert_eq!(bar.rgba, rgba(RED));
     assert_eq!(bar.height, Underlines::DEFAULT_THICKNESS);
-    assert_eq!(bar.radius, Underlines::DEFAULT_RADIUS, "round, and not so round that the ends are a half circle of more than the line");
+    assert_eq!(
+        bar.radius,
+        Underlines::DEFAULT_RADIUS,
+        "round, and not so round that the ends are a half circle of more than the line"
+    );
     assert!(bar.width > 2.0 && bar.width < 12.0, "as wide as `x` is: {}", bar.width);
 }
 
@@ -83,11 +98,21 @@ fn the_line_is_as_wide_as_the_range_and_under_it_and_not_under_the_rest_of_the_l
     let ctx = dummy_build_context(400.0, 200.0);
     let one = bars(&field(TEXT, Some(under(4..5, RED))), &ctx).remove(0);
     let word = bars(&field(TEXT, Some(under(0..3, RED))), &ctx).remove(0);
-    assert!(word.width > one.width * 2.0, "`let` is wider than `x`: {} and {}", word.width, one.width);
+    assert!(
+        word.width > one.width * 2.0,
+        "`let` is wider than `x`: {} and {}",
+        word.width,
+        one.width
+    );
     assert!(word.x < one.x, "and it begins before it");
     assert!((word.y - one.y).abs() < 0.01, "on the same line");
     let second = bars(&field(TEXT, Some(under(15..16, RED))), &ctx).remove(0);
-    assert!(second.y > one.y + 5.0, "a line of text lower: {} and {}", second.y, one.y);
+    assert!(
+        second.y > one.y + 5.0,
+        "a line of text lower: {} and {}",
+        second.y,
+        one.y
+    );
 }
 
 #[test]
@@ -106,7 +131,11 @@ fn a_set_of_lines_is_drawn_in_the_order_it_was_given() {
     let ctx = dummy_build_context(400.0, 200.0);
     let set = Underlines::new(vec![Underline::new(4..9, YELLOW), Underline::new(4..9, RED)]);
     let found = bars(&field(TEXT, Some(set)), &ctx);
-    assert_eq!(found.iter().map(|bar| bar.rgba).collect::<Vec<_>>(), [rgba(YELLOW), rgba(RED)], "the later is over the earlier");
+    assert_eq!(
+        found.iter().map(|bar| bar.rgba).collect::<Vec<_>>(),
+        [rgba(YELLOW), rgba(RED)],
+        "the later is over the earlier"
+    );
 }
 
 #[test]
@@ -122,9 +151,19 @@ fn what_has_no_range_or_none_in_the_text_has_no_line() {
     let ctx = dummy_build_context(400.0, 200.0);
     assert!(bars(&field(TEXT, None), &ctx).is_empty());
     assert!(bars(&field(TEXT, Some(Underlines::new(Vec::new()))), &ctx).is_empty());
-    assert!(bars(&field(TEXT, Some(under(5..5, RED))), &ctx).is_empty(), "an empty range");
-    assert!(bars(&field(TEXT, Some(under(500..600, RED))), &ctx).is_empty(), "past the end");
-    assert_eq!(bars(&field(TEXT, Some(under(28..600, RED))), &ctx).len(), 1, "and what is past the end is cut off");
+    assert!(
+        bars(&field(TEXT, Some(under(5..5, RED))), &ctx).is_empty(),
+        "an empty range"
+    );
+    assert!(
+        bars(&field(TEXT, Some(under(500..600, RED))), &ctx).is_empty(),
+        "past the end"
+    );
+    assert_eq!(
+        bars(&field(TEXT, Some(under(28..600, RED))), &ctx).len(),
+        1,
+        "and what is past the end is cut off"
+    );
 }
 
 #[test]

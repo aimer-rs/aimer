@@ -66,11 +66,18 @@ fn speed_scales_time_and_negative_speed_runs_backwards() {
 
     let mut back = two_seconds().looping(true).speed(-1.0);
     back.advance(secs(0.5));
-    assert!((back.frame() - 45.0).abs() < 1e-3, "wraps to the end then runs back: {}", back.frame());
+    assert!(
+        (back.frame() - 45.0).abs() < 1e-3,
+        "wraps to the end then runs back: {}",
+        back.frame()
+    );
 
     let mut stop = two_seconds().speed(-1.0);
     let tick = stop.advance(secs(1.0));
-    assert!(!tick.wants_frame && !stop.is_playing(), "backwards without a loop stops at the start");
+    assert!(
+        !tick.wants_frame && !stop.is_playing(),
+        "backwards without a loop stops at the start"
+    );
     assert_eq!(stop.frame(), 0.0);
 }
 
@@ -124,7 +131,12 @@ fn a_single_frame_animation_is_still_and_never_asks_for_frames() {
 
 #[test]
 fn degenerate_ranges_and_rates_stay_finite() {
-    for (start, end, rate) in [(60.0, 0.0, 30.0), (0.0, 60.0, 0.0), (0.0, f32::NAN, 30.0), (0.0, 60.0, f32::NAN)] {
+    for (start, end, rate) in [
+        (60.0, 0.0, 30.0),
+        (0.0, 60.0, 0.0),
+        (0.0, f32::NAN, 30.0),
+        (0.0, 60.0, f32::NAN),
+    ] {
         let mut p = Playback::new(start, end, rate).playing(true).looping(true);
         p.advance(secs(1.0));
         assert!(p.frame().is_finite(), "{start} {end} {rate}");

@@ -57,11 +57,7 @@ fn register(definitions: Vec<SyntaxDefinition>) {
     REVISION.fetch_add(1, Ordering::Release);
 }
 
-fn parse(
-    source: &str,
-    path: Option<&Path>,
-    fallback_name: Option<&str>,
-) -> Result<SyntaxDefinition, MarkdownError> {
+fn parse(source: &str, path: Option<&Path>, fallback_name: Option<&str>) -> Result<SyntaxDefinition, MarkdownError> {
     // The bundled set is loaded "with newlines", so definitions must agree.
     SyntaxDefinition::load_from_str(source, true, fallback_name).map_err(|error| {
         MarkdownError::new(match path {
@@ -141,19 +137,15 @@ pub fn add_syntax_from_dir(directory: impl AsRef<Path>) -> Result<usize, Markdow
     collect_files(directory.as_ref(), &mut files)?;
     files.sort();
 
-    let definitions = files
-        .iter()
-        .map(|path| load(path))
-        .collect::<Result<Vec<_>, _>>()?;
+    let definitions = files.iter().map(|path| load(path)).collect::<Result<Vec<_>, _>>()?;
     let count = definitions.len();
     register(definitions);
     Ok(count)
 }
 
 fn load(path: &Path) -> Result<SyntaxDefinition, MarkdownError> {
-    let source = fs::read_to_string(path).map_err(|error| {
-        MarkdownError::new(format!("Cannot read syntax definition {}: {error}", path.display()))
-    })?;
+    let source = fs::read_to_string(path)
+        .map_err(|error| MarkdownError::new(format!("Cannot read syntax definition {}: {error}", path.display())))?;
     let stem = path.file_stem().and_then(|stem| stem.to_str());
     parse(&source, Some(path), stem)
 }
@@ -165,10 +157,7 @@ fn collect_files(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), Markd
     for entry in entries {
         let path = entry
             .map_err(|error| {
-                MarkdownError::new(format!(
-                    "Cannot read syntax directory {}: {error}",
-                    directory.display()
-                ))
+                MarkdownError::new(format!("Cannot read syntax directory {}: {error}", directory.display()))
             })?
             .path();
         if path.is_dir() {

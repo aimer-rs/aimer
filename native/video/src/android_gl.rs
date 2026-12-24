@@ -277,8 +277,9 @@ impl HardwareBuffer {
         type Allocate = unsafe extern "C" fn(*const HardwareBufferDesc, *mut *mut c_void) -> i32;
         type Release = unsafe extern "C" fn(*mut c_void);
         let android = Library::open(c"libandroid.so").ok_or("libandroid is not available")?;
-        let (allocate, release) = (|| Some(functions!(android, AHardwareBuffer_allocate: Allocate, AHardwareBuffer_release: Release)))()
-            .ok_or("AHardwareBuffer needs Android 8")?;
+        let (allocate, release) =
+            (|| Some(functions!(android, AHardwareBuffer_allocate: Allocate, AHardwareBuffer_release: Release)))()
+                .ok_or("AHardwareBuffer needs Android 8")?;
         let desc = HardwareBufferDesc {
             width,
             height,
@@ -292,7 +293,9 @@ impl HardwareBuffer {
         let mut raw: *mut c_void = null_mut();
         // SAFETY: a valid description and out-pointer.
         let status = unsafe { allocate(&desc, &mut raw) };
-        let raw = NonNull::new(raw).filter(|_| status == 0).ok_or("could not allocate a hardware buffer")?;
+        let raw = NonNull::new(raw)
+            .filter(|_| status == 0)
+            .ok_or("could not allocate a hardware buffer")?;
         Ok(Self {
             raw,
             release,
@@ -591,7 +594,11 @@ impl Converter {
             (gles.framebuffer_texture2d)(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
             let complete = (gles.check_framebuffer_status)(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
             (gles.bind_framebuffer)(GL_FRAMEBUFFER, 0);
-            let target = Target { image, texture, framebuffer };
+            let target = Target {
+                image,
+                texture,
+                framebuffer,
+            };
             if complete {
                 Ok(target)
             } else {

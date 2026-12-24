@@ -4,8 +4,8 @@ use aimer_primitives::clamp_radius_to_box;
 use bytemuck::{Pod, Zeroable};
 
 use super::{
-    MATERIAL_PIPELINE_NAME, MAX_INTERMEDIATE_DIMENSION, MAX_INTERMEDIATE_PIXELS,
-    MagnificationStyle, MaterialKind, MaterialRenderPath, MaterialRequest, plan_material,
+    MATERIAL_PIPELINE_NAME, MAX_INTERMEDIATE_DIMENSION, MAX_INTERMEDIATE_PIXELS, MagnificationStyle, MaterialKind,
+    MaterialRenderPath, MaterialRequest, plan_material,
 };
 
 mod blur;
@@ -101,17 +101,16 @@ impl MaterialUniform {
                 request.interaction,
                 blur_radius_pixels(&request),
                 if request.kind == MaterialKind::LightEdge {
-                    (request.border_width * request_scale(&request))
-                        .min(request.bounds[2].min(request.bounds[3]) * 0.5)
+                    (request.border_width * request_scale(&request)).min(request.bounds[2].min(request.bounds[3]) * 0.5)
                 } else {
                     request.border_width
                 },
             ],
             radii: if request.kind == MaterialKind::LightEdge {
                 let scale = request_scale(&request);
-                request.corner_radii.map(|radius| {
-                    clamp_radius_to_box(radius * scale, request.bounds[2], request.bounds[3])
-                })
+                request
+                    .corner_radii
+                    .map(|radius| clamp_radius_to_box(radius * scale, request.bounds[2], request.bounds[3]))
             } else {
                 request.corner_radii
             },
@@ -174,12 +173,7 @@ impl MaterialUniform {
                     } else {
                         0.0
                     };
-                    [
-                        request.chromatic_aberration,
-                        request.bevel_radius,
-                        ratio,
-                        ratio * ratio,
-                    ]
+                    [request.chromatic_aberration, request.bevel_radius, ratio, ratio * ratio]
                 }
             },
         };
@@ -212,9 +206,7 @@ impl MaterialUniform {
     /// The packed colors are raw bit patterns that the shader reads back with
     /// a bit cast; nothing does float arithmetic on them.
     fn apply_gradient(&mut self, gradient: &super::MaterialGradient) {
-        let bits = |colors: &[u32]| -> [f32; 4] {
-            [0, 1, 2, 3].map(|index| f32::from_bits(colors[index]))
-        };
+        let bits = |colors: &[u32]| -> [f32; 4] { [0, 1, 2, 3].map(|index| f32::from_bits(colors[index])) };
         self.effect[2] = 0.0;
         self.effect[3] = 0.0;
         self.tint = gradient.geometry;
@@ -222,12 +214,7 @@ impl MaterialUniform {
         self.detail = [4, 5, 6, 7].map(|index| gradient.offsets[index]);
         self.border_color = bits(&gradient.colors[..4]);
         self.shadow = bits(&gradient.colors[4..]);
-        self.liquid = [
-            gradient.shape as u8 as f32,
-            f32::from(gradient.stop_count),
-            0.0,
-            0.0,
-        ];
+        self.liquid = [gradient.shape as u8 as f32, f32::from(gradient.stop_count), 0.0, 0.0];
     }
 }
 
@@ -325,8 +312,7 @@ impl<B: crate::backend::GpuBackend> MaterialPipeline<B> {
             format: B::rgba8_unorm_format(),
             usage: vec![TextureUsage::TextureBinding, TextureUsage::CopyDst],
         });
-        let backdrop_view =
-            backend.create_texture_view(&backdrop_texture, "material neutral backdrop view");
+        let backdrop_view = backend.create_texture_view(&backdrop_texture, "material neutral backdrop view");
         let backdrop_sampler = backend.create_sampler(&SamplerDescriptor {
             label: Some("material backdrop sampler".to_string()),
             address_mode_u: AddressMode::ClampToEdge,
@@ -343,8 +329,7 @@ impl<B: crate::backend::GpuBackend> MaterialPipeline<B> {
 
         let uniform_stride = aligned_uniform_stride_generic(backend);
         let uniform_capacity = INITIAL_REQUEST_CAPACITY;
-        let uniform_buffer =
-            create_uniform_buffer_generic(backend, uniform_stride, uniform_capacity);
+        let uniform_buffer = create_uniform_buffer_generic(backend, uniform_stride, uniform_capacity);
         let bind_group = create_bind_group(
             backend,
             &bind_group_layout,
@@ -355,8 +340,7 @@ impl<B: crate::backend::GpuBackend> MaterialPipeline<B> {
             &backdrop_view,
         );
 
-        let pipeline =
-            create_material_pipeline(backend, &bind_group_layout, format, antialiasing, false);
+        let pipeline = create_material_pipeline(backend, &bind_group_layout, format, antialiasing, false);
 
         Self {
             pipeline,
@@ -399,10 +383,7 @@ impl<B: crate::backend::GpuBackend> MaterialPipeline<B> {
         } else {
             (1, 1, B::rgba8_unorm_format())
         };
-        if self.backdrop_width == width
-            && self.backdrop_height == height
-            && self.backdrop_format == format
-        {
+        if self.backdrop_width == width && self.backdrop_height == height && self.backdrop_format == format {
             return;
         }
 
@@ -454,9 +435,7 @@ impl<B: crate::backend::GpuBackend> MaterialPipeline<B> {
             self.uniform_stride,
             &self._backdrop_view,
             &self.backdrop_sampler,
-            self.blur
-                .as_ref()
-                .map_or(&self._backdrop_view, |blur| &blur.view),
+            self.blur.as_ref().map_or(&self._backdrop_view, |blur| &blur.view),
         );
     }
 
@@ -497,16 +476,8 @@ impl<B: crate::backend::GpuBackend> MaterialPipeline<B> {
         self.backdrop_regions
             .extend(self.requests.iter().copied().map(|request| {
                 ctx.source_texture
-                    .and_then(|_| {
-                        backdrop_region(request, ctx.width, ctx.height, self.max_capture_dimension)
-                    })
-                    .and_then(|region| {
-                        include_backdrop_region(
-                            region,
-                            &mut capture_extent,
-                            self.max_capture_dimension,
-                        )
-                    })
+                    .and_then(|_| backdrop_region(request, ctx.width, ctx.height, self.max_capture_dimension))
+                    .and_then(|region| include_backdrop_region(region, &mut capture_extent, self.max_capture_dimension))
             }));
         self.backdrop_available = self.backdrop_regions.iter().any(Option::is_some);
         let [backdrop_width, backdrop_height] = capture_extent;
@@ -522,15 +493,13 @@ impl<B: crate::backend::GpuBackend> MaterialPipeline<B> {
             self.backdrop_available,
         );
         self.ensure_uniform_capacity_generic(ctx.backend, self.requests.len());
-        let needs_blur =
-            self.requests
-                .iter()
-                .zip(&self.backdrop_regions)
-                .any(|(request, region)| {
-                    request.kind == MaterialKind::BackdropFilter
-                        && request.blur_radius > 0.0
-                        && region.is_some()
-                });
+        let needs_blur = self
+            .requests
+            .iter()
+            .zip(&self.backdrop_regions)
+            .any(|(request, region)| {
+                request.kind == MaterialKind::BackdropFilter && request.blur_radius > 0.0 && region.is_some()
+            });
         if needs_blur {
             let new_blur = self.blur.is_none();
             let mut blur = self
@@ -553,8 +522,7 @@ impl<B: crate::backend::GpuBackend> MaterialPipeline<B> {
         }
 
         let stride = self.uniform_stride as usize;
-        self.upload
-            .resize(stride.saturating_mul(self.requests.len()), 0);
+        self.upload.resize(stride.saturating_mul(self.requests.len()), 0);
         for (index, request) in self.requests.iter().copied().enumerate() {
             let uniform = MaterialUniform::from_request(
                 request,
@@ -567,33 +535,26 @@ impl<B: crate::backend::GpuBackend> MaterialPipeline<B> {
             let end = start + size_of::<MaterialUniform>();
             self.upload[start..end].copy_from_slice(bytemuck::bytes_of(&uniform));
         }
-        ctx.backend
-            .write_buffer(&self.uniform_buffer, 0, &self.upload);
+        ctx.backend.write_buffer(&self.uniform_buffer, 0, &self.upload);
 
-        if !self.backdrop_available
-            && self
-                .requests
-                .iter()
-                .any(|request| request.kind.samples_backdrop())
-        {
-            ctx.backend
-                .write_texture(&crate::backend::WriteTextureDescriptor {
-                    texture: &self.backdrop_texture,
-                    mip_level: 0,
-                    origin: crate::backend::Origin3d::ZERO,
-                    aspect: crate::backend::TextureAspect::All,
-                    data: &[18, 28, 44, 255],
-                    buffer_layout: crate::backend::TexelCopyBufferLayout {
-                        offset: 0,
-                        bytes_per_row: Some(4),
-                        rows_per_image: Some(1),
-                    },
-                    extent: crate::backend::Extent3d {
-                        width: 1,
-                        height: 1,
-                        depth_or_array_layers: 1,
-                    },
-                });
+        if !self.backdrop_available && self.requests.iter().any(|request| request.kind.samples_backdrop()) {
+            ctx.backend.write_texture(&crate::backend::WriteTextureDescriptor {
+                texture: &self.backdrop_texture,
+                mip_level: 0,
+                origin: crate::backend::Origin3d::ZERO,
+                aspect: crate::backend::TextureAspect::All,
+                data: &[18, 28, 44, 255],
+                buffer_layout: crate::backend::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(4),
+                    rows_per_image: Some(1),
+                },
+                extent: crate::backend::Extent3d {
+                    width: 1,
+                    height: 1,
+                    depth_or_array_layers: 1,
+                },
+            });
         }
     }
 
@@ -657,11 +618,8 @@ impl<B: crate::backend::GpuBackend> MaterialPipeline<B> {
         })
     }
 
-    fn render_command_generic<'pass>(
-        &'pass self,
-        command_index: Option<usize>,
-        pass: &mut B::RenderPass<'pass>,
-    ) where
+    fn render_command_generic<'pass>(&'pass self, command_index: Option<usize>, pass: &mut B::RenderPass<'pass>)
+    where
         B::RenderPass<'pass>: crate::backend::GpuRenderPass<B>,
     {
         use crate::backend::GpuRenderPass;
@@ -723,21 +681,13 @@ impl<B: crate::backend::GpuBackend> aimer_pipeline_core::custom_pipeline::Custom
 
     fn render<'pass>(&'pass self, _pass: &mut B::RenderPass<'pass>) {}
 
-    fn render_command<'pass>(
-        &'pass self,
-        command_index: Option<usize>,
-        pass: &mut B::RenderPass<'pass>,
-    ) {
+    fn render_command<'pass>(&'pass self, command_index: Option<usize>, pass: &mut B::RenderPass<'pass>) {
         self.render_command_generic(command_index, pass);
     }
 
     fn needs_backdrop(&self, command_index: Option<usize>) -> bool {
         self.backdrop_available
-            && command_index.is_some_and(|index| {
-                self.backdrop_regions
-                    .get(index)
-                    .is_some_and(Option::is_some)
-            })
+            && command_index.is_some_and(|index| self.backdrop_regions.get(index).is_some_and(Option::is_some))
     }
 
     fn capture_backdrop_command(
@@ -841,10 +791,7 @@ fn include_backdrop_region(
 
 #[inline]
 fn replaces_backdrop(kind: MaterialKind) -> bool {
-    matches!(
-        kind,
-        MaterialKind::BackdropFilter | MaterialKind::Magnification
-    )
+    matches!(kind, MaterialKind::BackdropFilter | MaterialKind::Magnification)
 }
 
 #[inline]
@@ -860,8 +807,7 @@ fn lens_thickness_pixels(request: &MaterialRequest) -> f32 {
     let m = &request.transform;
     let scale_x = (m[0] * m[0] + m[1] * m[1]).sqrt();
     let scale_y = (m[3] * m[3] + m[4] * m[4]).sqrt();
-    (request.bevel_radius * (scale_x + scale_y) * 0.5)
-        .min(request.bounds[2].min(request.bounds[3]) * 0.5)
+    (request.bevel_radius * (scale_x + scale_y) * 0.5).min(request.bounds[2].min(request.bounds[3]) * 0.5)
 }
 
 /// The radius of the bulge's rounded shoulders in device pixels, or zero for
@@ -878,15 +824,13 @@ fn lens_bulge_radius_pixels(request: &MaterialRequest) -> f32 {
     let m = &request.transform;
     let scale_x = (m[0] * m[0] + m[1] * m[1]).sqrt();
     let scale_y = (m[3] * m[3] + m[4] * m[4]).sqrt();
-    (request.bulge_radius * (scale_x + scale_y) * 0.5)
-        .min(request.bounds[2].min(request.bounds[3]) * 0.5)
+    (request.bulge_radius * (scale_x + scale_y) * 0.5).min(request.bounds[2].min(request.bounds[3]) * 0.5)
 }
 
 /// Whether the lens pulls radially across the box instead of bending a rim band.
 #[inline]
 fn is_radial_lens(request: &MaterialRequest) -> bool {
-    request.kind == MaterialKind::Magnification
-        && request.magnification_style.contains(MagnificationStyle::RADIAL)
+    request.kind == MaterialKind::Magnification && request.magnification_style.contains(MagnificationStyle::RADIAL)
 }
 
 /// The lens's bevel width for the shader, in device pixels.
@@ -918,7 +862,13 @@ fn lens_bevel_width_pixels(request: &MaterialRequest, depth: f32) -> f32 {
         .corner_radii
         .iter()
         // A continuous radius may be declared past half the box; the depth may not.
-        .map(|&radius| if radius < 0.0 { (-radius).min(half_shorter_side) } else { radius })
+        .map(|&radius| {
+            if radius < 0.0 {
+                (-radius).min(half_shorter_side)
+            } else {
+                radius
+            }
+        })
         .filter(|radius| *radius > 0.0)
         .fold(depth, f32::min)
 }
@@ -980,8 +930,7 @@ fn backdrop_region(
         return None;
     }
     let request = request.normalized();
-    if request.kind == MaterialKind::BackdropFilter
-        && blur_radius_pixels(&request) > MAX_INTERMEDIATE_DIMENSION as f32
+    if request.kind == MaterialKind::BackdropFilter && blur_radius_pixels(&request) > MAX_INTERMEDIATE_DIMENSION as f32
     {
         return None;
     }
@@ -1017,12 +966,8 @@ fn backdrop_region(
     } else {
         (request.bounds, expansion_x, expansion_y)
     };
-    let left = (area[0] - expansion_x)
-        .floor()
-        .clamp(0.0, viewport_width as f32) as u32;
-    let top = (area[1] - expansion_y)
-        .floor()
-        .clamp(0.0, viewport_height as f32) as u32;
+    let left = (area[0] - expansion_x).floor().clamp(0.0, viewport_width as f32) as u32;
+    let top = (area[1] - expansion_y).floor().clamp(0.0, viewport_height as f32) as u32;
     let right = (area[0] + area[2] + expansion_x)
         .ceil()
         .clamp(0.0, viewport_width as f32) as u32;
@@ -1124,8 +1069,7 @@ mod tests {
 
     #[test]
     fn gaussian_support_is_bounded_even_at_extreme_device_scales() {
-        let mut request =
-            MaterialRequest::new(MaterialKind::BackdropFilter, [0.0, 0.0, 64.0, 64.0]);
+        let mut request = MaterialRequest::new(MaterialKind::BackdropFilter, [0.0, 0.0, 64.0, 64.0]);
         request.blur_radius = 96.0;
         request.transform[0] = 24.0;
         request.transform[4] = 24.0;
@@ -1151,8 +1095,7 @@ mod tests {
 
     #[test]
     fn liquid_capture_includes_the_bounded_refraction_envelope() {
-        let mut request =
-            MaterialRequest::new(MaterialKind::Liquid, [100.0, 100.0, 1_000.0, 1_000.0]);
+        let mut request = MaterialRequest::new(MaterialKind::Liquid, [100.0, 100.0, 1_000.0, 1_000.0]);
         request.blur_radius = 0.0;
         request.distortion_strength = 1.0;
         request.magnification = 0.5;

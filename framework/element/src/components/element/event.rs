@@ -61,11 +61,8 @@ impl<'dispatcher, 'tree> EventDispatchContext<'dispatcher, 'tree> {
     /// Returns whether a pointer is captured by this forwarding boundary.
     #[inline]
     pub fn is_captured(&self, pointer: PointerKey) -> bool {
-        self.boundary.is_some_and(|boundary| {
-            self.dispatcher
-                .nested_captures
-                .contains_key(&(boundary, pointer))
-        })
+        self.boundary
+            .is_some_and(|boundary| self.dispatcher.nested_captures.contains_key(&(boundary, pointer)))
     }
 
     /// Takes `pointer` back from everything inside this element's child view that
@@ -78,7 +75,8 @@ impl<'dispatcher, 'tree> EventDispatchContext<'dispatcher, 'tree> {
     /// descendant's capture under its own boundary, where a cancellation sent to
     /// the child as a whole would not find it.
     pub fn cancel_pointer(&mut self, pointer: PointerKey) -> EventResult {
-        self.dispatcher.cancel_nested_pointer(self.path_root, pointer, self.boundary)
+        self.dispatcher
+            .cancel_nested_pointer(self.path_root, pointer, self.boundary)
     }
 
     /// Hands the focus target found by a press in `child`, a private dispatcher
@@ -96,12 +94,7 @@ impl<'dispatcher, 'tree> EventDispatchContext<'dispatcher, 'tree> {
     /// Dispatches an event into the forwarding element's child view using the
     /// same path index and capture state as the owning dispatcher.
     #[inline]
-    pub fn dispatch_child(
-        &mut self,
-        child: &dyn Element,
-        pos: Vec2d,
-        event: &ElementEvent,
-    ) -> EventResult {
+    pub fn dispatch_child(&mut self, child: &dyn Element, pos: Vec2d, event: &ElementEvent) -> EventResult {
         self.dispatcher
             .dispatch_nested(self.path_root, self.boundary, child, pos, event)
     }
@@ -136,12 +129,7 @@ impl<'dispatcher, 'tree> EventDispatchContext<'dispatcher, 'tree> {
     ///     context.dispatch_child_transparent(self.child.as_ref(), pos, event)
     /// }
     /// ```
-    pub fn dispatch_child_transparent(
-        &mut self,
-        child: &dyn Element,
-        pos: Vec2d,
-        event: &ElementEvent,
-    ) -> EventResult {
+    pub fn dispatch_child_transparent(&mut self, child: &dyn Element, pos: Vec2d, event: &ElementEvent) -> EventResult {
         let Some(pointer) = event_pointer_key(event) else {
             return self.dispatch_child(child, pos, event);
         };
@@ -268,10 +256,7 @@ impl HitChainRecorder {
 
     #[inline]
     fn record_empty_hit_test_node(&mut self, has_structural_children: bool) {
-        if !self.cacheable
-            || self.forwarding_boundary
-            || self.elements.is_empty()
-        {
+        if !self.cacheable || self.forwarding_boundary || self.elements.is_empty() {
             return;
         }
         self.empty_hit_test_node_has_children |= has_structural_children;
@@ -285,12 +270,7 @@ impl HitChainRecorder {
     }
 
     #[inline]
-    fn finish_hover(
-        &self,
-        pointer: PointerKey,
-        root: &dyn Element,
-        generation: u64,
-    ) -> Option<HoverHitChain> {
+    fn finish_hover(&self, pointer: PointerKey, root: &dyn Element, generation: u64) -> Option<HoverHitChain> {
         Some(HoverHitChain {
             pointer,
             root: root.element_id()?,
@@ -309,18 +289,14 @@ impl HitChainRecorder {
     ) -> Option<CachedHitChain> {
         let root_id = root.element_id()?;
         let first = self.elements.first()?;
-        let empty_node_has_children =
-            !self.forwarding_boundary && self.empty_hit_test_node_has_children;
-        (self.cacheable
-            && !empty_node_has_children
-            && first.id == root_id)
-            .then_some(CachedHitChain {
-                pointer,
-                root: root_id,
-                generation,
-                last_position: position,
-                elements: self.elements,
-            })
+        let empty_node_has_children = !self.forwarding_boundary && self.empty_hit_test_node_has_children;
+        (self.cacheable && !empty_node_has_children && first.id == root_id).then_some(CachedHitChain {
+            pointer,
+            root: root_id,
+            generation,
+            last_position: position,
+            elements: self.elements,
+        })
     }
 }
 
@@ -395,11 +371,7 @@ struct EventHitDepthGuard {
 impl EventHitDepthGuard {
     fn enter(depth: Rc<Cell<usize>>) -> Self {
         let previous = depth.get();
-        depth.set(
-            previous
-                .checked_add(1)
-                .expect("event hit-query nesting overflow"),
-        );
+        depth.set(previous.checked_add(1).expect("event hit-query nesting overflow"));
         Self { depth, previous }
     }
 }
@@ -651,32 +623,16 @@ impl EventDispatcher {
         pointer: PointerKey,
     ) -> RoutedEventResult {
         let previous_hover = self.hover_chains.remove(&pointer);
-        if let Some((outcome, current_hover)) =
-            self.dispatch_cached_hit_chain(root, pos, event, pointer)
-        {
-            return self.finish_hover_transition(
-                root,
-                pointer,
-                previous_hover,
-                current_hover,
-                outcome,
-            );
+        if let Some((outcome, current_hover)) = self.dispatch_cached_hit_chain(root, pos, event, pointer) {
+            return self.finish_hover_transition(root, pointer, previous_hover, current_hover, outcome);
         }
 
         self.begin_hit_chain_recording();
         let outcome = dispatch_routed_event(self, root, pos, event);
-        let Some(current_hover) = self
-            .finish_hit_chain_recording(root, pos, pointer, &outcome)
-        else {
+        let Some(current_hover) = self.finish_hit_chain_recording(root, pos, pointer, &outcome) else {
             return outcome;
         };
-        self.finish_hover_transition(
-            root,
-            pointer,
-            previous_hover,
-            current_hover,
-            outcome,
-        )
+        self.finish_hover_transition(root, pointer, previous_hover, current_hover, outcome)
     }
 
     fn finish_hover_transition(
@@ -846,11 +802,7 @@ impl EventDispatcher {
             pointer,
             root: cached.root,
             generation,
-            elements: cached
-                .elements
-                .iter()
-                .map(|element| element.id)
-                .collect(),
+            elements: cached.elements.iter().map(|element| element.id).collect(),
         };
         if !outcome.result.is_consumed()
             && matches!(outcome.result.capture_request(), CaptureRequest::None)
@@ -993,12 +945,7 @@ impl EventDispatcher {
     /// the pointer goes up, and cancellation drops every claim at once — without
     /// which a single missed release would leave an enclosing scrollable
     /// standing down forever.
-    pub fn dispatch(
-        &mut self,
-        root: &dyn Element,
-        pos: Vec2d,
-        event: &ElementEvent,
-    ) -> EventResult {
+    pub fn dispatch(&mut self, root: &dyn Element, pos: Vec2d, event: &ElementEvent) -> EventResult {
         if let Some(pointer) = event.pointer() {
             aimer_events::pointer::note_pointer_source(pointer.source);
         }
@@ -1053,13 +1000,8 @@ impl EventDispatcher {
     ) -> EventResult {
         let pointer = event_pointer_key(event);
         self.mark_hit_chain_forwarding_boundary();
-        let captured_owner = boundary.and_then(|boundary| {
-            pointer.and_then(|pointer| {
-                self.nested_captures
-                    .get(&(boundary, pointer))
-                    .copied()
-            })
-        });
+        let captured_owner = boundary
+            .and_then(|boundary| pointer.and_then(|pointer| self.nested_captures.get(&(boundary, pointer)).copied()));
         let was_captured = captured_owner.is_some();
 
         let outcome = if matches!(event, ElementEvent::Cancel) {
@@ -1097,8 +1039,7 @@ impl EventDispatcher {
                         // and asks under the root's key, so the record moves to
                         // it rather than being overwritten by the owner itself.
                         if owner != boundary
-                            && let Some(inner) =
-                                self.nested_captures.get(&(boundary, pointer)).copied()
+                            && let Some(inner) = self.nested_captures.get(&(boundary, pointer)).copied()
                             && inner != owner
                         {
                             self.nested_captures.insert((owner, pointer), inner);
@@ -1111,10 +1052,12 @@ impl EventDispatcher {
                 }
                 CaptureRequest::None => {}
             }
-            if was_captured && matches!(event, ElementEvent::PointerUp(_))
-                && let Some(pointer) = pointer {
-                    self.nested_captures.remove(&(boundary, pointer));
-                }
+            if was_captured
+                && matches!(event, ElementEvent::PointerUp(_))
+                && let Some(pointer) = pointer
+            {
+                self.nested_captures.remove(&(boundary, pointer));
+            }
             if matches!(event, ElementEvent::Cancel) {
                 self.nested_captures
                     .retain(|(captured_boundary, _), _| *captured_boundary != boundary);
@@ -1157,14 +1100,18 @@ impl EventDispatcher {
                 // Continue nested capture routing from this owner. Reusing its
                 // parent boundary would resolve the same captured owner again
                 // when a forwarding element dispatches to its own child.
-                let mut context = EventDispatchContext::new(self, path_root, Some(owner), event.get_pointer_pos().unwrap_or_default());
+                let mut context = EventDispatchContext::new(
+                    self,
+                    path_root,
+                    Some(owner),
+                    event.get_pointer_pos().unwrap_or_default(),
+                );
                 target.on_event_with_context(event, &mut context)
             } else {
                 EventResult::ignored()
             }
         };
-        let capture_owner = (!matches!(result.capture_request(), CaptureRequest::None))
-            .then_some(owner);
+        let capture_owner = (!matches!(result.capture_request(), CaptureRequest::None)).then_some(owner);
         Some(RoutedEventResult {
             result,
             capture_owner,
@@ -1181,9 +1128,7 @@ impl EventDispatcher {
         let owners: HashSet<ElementId> = self
             .nested_captures
             .iter()
-            .filter_map(|((captured_boundary, _), owner)| {
-                (*captured_boundary == boundary).then_some(*owner)
-            })
+            .filter_map(|((captured_boundary, _), owner)| (*captured_boundary == boundary).then_some(*owner))
             .collect();
         let mut result = EventResult::ignored();
         for owner in owners {
@@ -1227,15 +1172,11 @@ impl EventDispatcher {
         let pointer = event_pointer_key(event);
         let routes_to_capture = matches!(
             event,
-            ElementEvent::PointerMove(_)
-                | ElementEvent::PointerUp(_)
-                | ElementEvent::PointerExited(_, _)
+            ElementEvent::PointerMove(_) | ElementEvent::PointerUp(_) | ElementEvent::PointerExited(_, _)
         );
-        let was_captured = routes_to_capture
-            && pointer.is_some_and(|pointer| self.captures.contains_key(&pointer));
-        let uncaptured_pointer_move = matches!(event, ElementEvent::PointerMove(_))
-            && !was_captured
-            && pointer.is_some();
+        let was_captured = routes_to_capture && pointer.is_some_and(|pointer| self.captures.contains_key(&pointer));
+        let uncaptured_pointer_move =
+            matches!(event, ElementEvent::PointerMove(_)) && !was_captured && pointer.is_some();
         if !uncaptured_pointer_move {
             self.invalidate_hit_chain();
         }
@@ -1259,16 +1200,11 @@ impl EventDispatcher {
                 || !self.focus.owner().is_some_and(|owner| owner.node.claims_tab()))
             && let Some(traversal_result) = self.traverse_focus(root, modifiers.shift)
         {
-            return focus_result
-                .merge(traversal_result)
-                .merge(EventResult::consumed());
+            return focus_result.merge(traversal_result).merge(EventResult::consumed());
         }
 
         if matches!(event, ElementEvent::Cancel) {
-            return focus_result.merge(
-                self.cancel_captures(root, event)
-                    .without_capture_request(),
-            );
+            return focus_result.merge(self.cancel_captures(root, event).without_capture_request());
         }
 
         if event.is_focus_directed() {
@@ -1338,11 +1274,9 @@ impl EventDispatcher {
         };
         let result = outcome.result.without_capture_request();
         match pointer {
-            Some(pointer) => {
-                focus_result
-                    .merge(pointer_focus_result)
-                    .merge(self.run_follow_up(root, pos, pointer, result))
-            }
+            Some(pointer) => focus_result
+                .merge(pointer_focus_result)
+                .merge(self.run_follow_up(root, pos, pointer, result)),
             None => focus_result
                 .merge(pointer_focus_result)
                 .merge(result.without_follow_up()),
@@ -1566,10 +1500,7 @@ impl EventDispatcher {
     /// Drains pending element mutations and resolves their pre-frame owners
     /// through the generation-checked structural index.
     #[doc(hidden)]
-    pub fn take_pending_element_invalidations(
-        &mut self,
-        root: &dyn Element,
-    ) -> ElementInvalidationBatch {
+    pub fn take_pending_element_invalidations(&mut self, root: &dyn Element) -> ElementInvalidationBatch {
         self.synchronize_path_index_for_current_tree(root);
         let mut batch = crate::element_invalidation::take_pending();
         if batch.records().is_empty() {
@@ -1610,11 +1541,7 @@ impl EventDispatcher {
     /// Resolves post-rebuild bounds for invalidations captured before the frame
     /// walk. Removed IDs retain their old footprint and have no new footprint.
     #[doc(hidden)]
-    pub fn complete_pending_element_invalidations(
-        &mut self,
-        root: &dyn Element,
-        batch: &mut ElementInvalidationBatch,
-    ) {
+    pub fn complete_pending_element_invalidations(&mut self, root: &dyn Element, batch: &mut ElementInvalidationBatch) {
         if batch.records().is_empty() {
             return;
         }
@@ -1677,9 +1604,7 @@ impl EventDispatcher {
     /// Like [`Self::synchronize_paths_for_current_tree`], for a caller that
     /// only resolves elements by identity.
     fn synchronize_path_index_for_current_tree(&mut self, root: &dyn Element) {
-        if self.indexed_subtree_generation != root.subtree_generation()
-            || self.indexed_root != root.element_id()
-        {
+        if self.indexed_subtree_generation != root.subtree_generation() || self.indexed_root != root.element_id() {
             self.paths_dirty = true;
         }
         self.synchronize_path_index(root);
@@ -1691,22 +1616,14 @@ impl EventDispatcher {
     /// A lookup is constant time once the index matches `root`; it fails, and
     /// returns `None`, for an element that is not part of the structural tree.
     #[doc(hidden)]
-    pub fn resolve_element<'a>(
-        &mut self,
-        root: &'a dyn Element,
-        id: ElementId,
-    ) -> Option<&'a dyn Element> {
+    pub fn resolve_element<'a>(&mut self, root: &'a dyn Element, id: ElementId) -> Option<&'a dyn Element> {
         // The tree may have been rebuilt since this frame's first look at it, so
         // the subtree generation is compared again rather than trusted.
         self.synchronize_path_index_for_current_tree(root);
         self.resolve_indexed_element(root, id)
     }
 
-    fn resolve_indexed_element<'a>(
-        &self,
-        root: &'a dyn Element,
-        id: ElementId,
-    ) -> Option<&'a dyn Element> {
+    fn resolve_indexed_element<'a>(&self, root: &'a dyn Element, id: ElementId) -> Option<&'a dyn Element> {
         self.resolve_indexed_slot(root, None, id)
     }
 
@@ -1770,8 +1687,7 @@ impl EventDispatcher {
                 if self.generation_checked_frame != Some(frame) {
                     self.generation_checked_frame = Some(frame);
                     let generation = root.subtree_generation();
-                    self.paths_dirty = self.indexed_subtree_generation != generation
-                        || self.indexed_root != root_id;
+                    self.paths_dirty = self.indexed_subtree_generation != generation || self.indexed_root != root_id;
                     Some(generation)
                 } else if self.indexed_root != root_id {
                     self.paths_dirty = true;
@@ -1782,8 +1698,7 @@ impl EventDispatcher {
             }
             None => {
                 let generation = root.subtree_generation();
-                self.paths_dirty = self.indexed_subtree_generation != generation
-                    || self.indexed_root != root_id;
+                self.paths_dirty = self.indexed_subtree_generation != generation || self.indexed_root != root_id;
                 Some(generation)
             }
         };
@@ -1845,14 +1760,11 @@ impl EventDispatcher {
         self.path_links = next_path_links;
         self.indexed_elements = next_indexed_elements;
         self.focus_scope = next_focus_scope;
-        self.captures
-            .retain(|_, owner| self.path_indices.contains_key(owner));
+        self.captures.retain(|_, owner| self.path_indices.contains_key(owner));
         let path_indices = &self.path_indices;
-        self.nested_captures.retain(|(boundary, _), owner| {
-            path_indices.contains_key(boundary) && path_indices.contains_key(owner)
-        });
-        self.focus
-            .retain_history(|owner| path_indices.contains_key(owner));
+        self.nested_captures
+            .retain(|(boundary, _), owner| path_indices.contains_key(boundary) && path_indices.contains_key(owner));
+        self.focus.retain_history(|owner| path_indices.contains_key(owner));
         self.indexed_subtree_generation = generation;
         self.indexed_root = root_id;
         self.index_work.0 += 1;
@@ -1947,11 +1859,8 @@ impl EventDispatcher {
         let target = self.focus.resolve(&self.focus_candidates);
 
         let result = self.transition_focus(root, target);
-        self.focus.mark_synchronized(
-            self.indexed_subtree_generation,
-            self.indexed_root,
-            request_generation,
-        );
+        self.focus
+            .mark_synchronized(self.indexed_subtree_generation, self.indexed_root, request_generation);
         result
     }
 
@@ -2024,9 +1933,7 @@ impl EventDispatcher {
                 let Some(old) = kept.next() else {
                     return false;
                 };
-                if !old.is_attached_to(candidate.id, &candidate.node)
-                    || old.autofocus != candidate.autofocus
-                {
+                if !old.is_attached_to(candidate.id, &candidate.node) || old.autofocus != candidate.autofocus {
                     return false;
                 }
             }
@@ -2066,11 +1973,7 @@ impl EventDispatcher {
     ///
     /// Without a scope every press decides focus, as it always has, and the
     /// check is one comparison against `None`.
-    fn press_may_move_focus(
-        &mut self,
-        root: &dyn Element,
-        target: Option<&FocusCandidate<ElementId>>,
-    ) -> bool {
+    fn press_may_move_focus(&mut self, root: &dyn Element, target: Option<&FocusCandidate<ElementId>>) -> bool {
         if self.focus_scope.is_none() {
             return true;
         }
@@ -2088,19 +1991,13 @@ impl EventDispatcher {
     /// The losing element only hears about it while the node it reported is
     /// still the one attached to its identity; a node that left the tree with
     /// its element has nothing to notify.
-    fn transition_focus(
-        &mut self,
-        root: &dyn Element,
-        target: Option<FocusCandidate<ElementId>>,
-    ) -> EventResult {
+    fn transition_focus(&mut self, root: &dyn Element, target: Option<FocusCandidate<ElementId>>) -> EventResult {
         let transition = self.focus.transition(target);
         let mut result = EventResult::ignored();
 
         if let Some(lost) = transition.lost
             && let Some(element) = self.resolve_owner(root, lost.id)
-            && element
-                .focus_node()
-                .is_some_and(|node| node.ptr_eq(&lost.node))
+            && element.focus_node().is_some_and(|node| node.ptr_eq(&lost.node))
         {
             if event_callback_enabled(element) {
                 result = result.merge(element.on_event(&ElementEvent::FocusLost));
@@ -2125,21 +2022,14 @@ impl EventDispatcher {
         Some(self.transition_focus(root, Some(target)))
     }
 
-    fn dispatch_to_focused(
-        &self,
-        root: &dyn Element,
-        event: &ElementEvent,
-    ) -> EventResult {
+    fn dispatch_to_focused(&self, root: &dyn Element, event: &ElementEvent) -> EventResult {
         let Some(focused) = self.focus.owner() else {
             return EventResult::ignored();
         };
         let Some(target) = self.resolve_owner(root, focused.id) else {
             return EventResult::ignored();
         };
-        if !target
-            .focus_node()
-            .is_some_and(|node| node.ptr_eq(&focused.node))
-        {
+        if !target.focus_node().is_some_and(|node| node.ptr_eq(&focused.node)) {
             return EventResult::ignored();
         }
         if event_callback_enabled(target) {
@@ -2149,20 +2039,11 @@ impl EventDispatcher {
         }
     }
 
-    fn resolve_owner<'a>(
-        &self,
-        root: &'a dyn Element,
-        owner: ElementId,
-    ) -> Option<&'a dyn Element> {
+    fn resolve_owner<'a>(&self, root: &'a dyn Element, owner: ElementId) -> Option<&'a dyn Element> {
         self.resolve_indexed_element(root, owner)
     }
 
-    fn dispatch_captured(
-        &mut self,
-        root: &dyn Element,
-        pointer: PointerKey,
-        event: &ElementEvent,
-    ) -> EventResult {
+    fn dispatch_captured(&mut self, root: &dyn Element, pointer: PointerKey, event: &ElementEvent) -> EventResult {
         let Some(owner) = self.captures.get(&pointer).copied() else {
             return EventResult::ignored();
         };
@@ -2176,7 +2057,8 @@ impl EventDispatcher {
         }
 
         let result = if event_callback_enabled(target) {
-            let mut context = EventDispatchContext::new(self, root, Some(owner), event.get_pointer_pos().unwrap_or_default());
+            let mut context =
+                EventDispatchContext::new(self, root, Some(owner), event.get_pointer_pos().unwrap_or_default());
             target.on_event_with_context(event, &mut context)
         } else {
             EventResult::ignored()
@@ -2197,7 +2079,8 @@ impl EventDispatcher {
             };
             if target.element_id() == Some(owner) {
                 if event_callback_enabled(target) {
-                    let mut context = EventDispatchContext::new(self, root, Some(owner), event.get_pointer_pos().unwrap_or_default());
+                    let mut context =
+                        EventDispatchContext::new(self, root, Some(owner), event.get_pointer_pos().unwrap_or_default());
                     result = result.merge(target.on_event_with_context(event, &mut context));
                 }
             }
@@ -2284,9 +2167,8 @@ mod routing;
 mod shortcuts;
 
 use routing::{
-    build_indexed_event_tree, collect_focus_candidates, contains, dispatch_cached_hit_chain_inner,
-    dispatch_nested_event, dispatch_routed_event, event_pointer_key,
-    is_indexed_hit_test_boundary, index_element_links, RoutedEventResult,
+    RoutedEventResult, build_indexed_event_tree, collect_focus_candidates, contains, dispatch_cached_hit_chain_inner,
+    dispatch_nested_event, dispatch_routed_event, event_pointer_key, index_element_links, is_indexed_hit_test_boundary,
 };
 pub use routing::{broadcast_event, dispatch_event, dispatch_focused_event};
 

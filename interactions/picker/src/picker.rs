@@ -4,9 +4,8 @@ use core::fmt;
 
 use super::semantics::DatePickerSemantics;
 use super::{
-    Calendar, CalendarError, CancelReason, Date, DateBounds, DateSelection, DateSelectionMode,
-    FocusRestorer, FocusTarget, OverlayConsumer, OverlayRequest, PickerOutcome, PickerOverlay,
-    PickerSession, PickerSessionError,
+    Calendar, CalendarError, CancelReason, Date, DateBounds, DateSelection, DateSelectionMode, FocusRestorer,
+    FocusTarget, OverlayConsumer, OverlayRequest, PickerOutcome, PickerOverlay, PickerSession, PickerSessionError,
 };
 
 /// Errors returned by [`DatePicker`] operations.
@@ -33,17 +32,12 @@ impl fmt::Display for DatePickerError {
         match self {
             Self::Calendar(error) => error.fmt(formatter),
             Self::Closed => formatter.write_str("date picker is closed"),
-            Self::ModeMismatch => {
-                formatter.write_str("initial selection does not match picker mode")
-            }
+            Self::ModeMismatch => formatter.write_str("initial selection does not match picker mode"),
             Self::IncompleteRange => formatter.write_str("date range is incomplete"),
             Self::MissingHost => formatter.write_str("picker overlay host is missing"),
             Self::UnsupportedHost => formatter.write_str("picker overlay host is unsupported"),
             Self::DismissalNotAllowed(reason) => {
-                write!(
-                    formatter,
-                    "picker overlay dismissal is disabled for {reason:?}"
-                )
+                write!(formatter, "picker overlay dismissal is disabled for {reason:?}")
             }
         }
     }
@@ -82,17 +76,12 @@ pub struct DatePicker {
 impl DatePicker {
     /// Creates an unbounded single-date picker.
     pub fn new(initial: Option<Date>) -> Self {
-        Self::try_new(initial, DateBounds::unbounded())
-            .expect("an unbounded picker accepts every valid initial date")
+        Self::try_new(initial, DateBounds::unbounded()).expect("an unbounded picker accepts every valid initial date")
     }
 
     /// Creates a bounded single-date picker.
     pub fn try_new(initial: Option<Date>, bounds: DateBounds) -> Result<Self, DatePickerError> {
-        Self::try_with_selection(
-            DateSelection::Single(initial),
-            bounds,
-            DateSelectionMode::Single,
-        )
+        Self::try_with_selection(DateSelection::Single(initial), bounds, DateSelectionMode::Single)
     }
 
     /// Creates a range picker with an explicit reverse-order and same-day
@@ -223,10 +212,7 @@ impl DatePicker {
     }
 
     /// Moves focus in the open calendar.
-    pub fn navigate(
-        &mut self,
-        navigation: super::CalendarNavigation,
-    ) -> Result<bool, DatePickerError> {
+    pub fn navigate(&mut self, navigation: super::CalendarNavigation) -> Result<bool, DatePickerError> {
         self.ensure_open()?;
         Ok(self.calendar.navigate(navigation))
     }
@@ -270,16 +256,11 @@ impl DatePicker {
             return Err(DatePickerError::IncompleteRange);
         }
         self.session.set_draft(draft)?;
-        Ok(self
-            .session
-            .confirm_with_overlay(overlay, consumer, focus)?)
+        Ok(self.session.confirm_with_overlay(overlay, consumer, focus)?)
     }
 
     /// Cancels the current draft and closes the picker.
-    pub fn cancel(
-        &mut self,
-        reason: super::CancelReason,
-    ) -> Result<PickerOutcome<DateSelection>, DatePickerError> {
+    pub fn cancel(&mut self, reason: super::CancelReason) -> Result<PickerOutcome<DateSelection>, DatePickerError> {
         self.ensure_open()?;
         let outcome = self.session.cancel(reason)?;
         self.sync_calendar_to_draft();
@@ -345,9 +326,7 @@ fn selection_matches_mode(selection: DateSelection, mode: DateSelectionMode) -> 
 fn initial_focus(selection: DateSelection, bounds: DateBounds) -> Date {
     let candidate = match selection {
         DateSelection::Single(Some(date)) => Some(date),
-        DateSelection::Range {
-            start: Some(date), ..
-        } => Some(date),
+        DateSelection::Range { start: Some(date), .. } => Some(date),
         DateSelection::Single(None) | DateSelection::Range { start: None, .. } => None,
     };
     candidate
@@ -356,19 +335,12 @@ fn initial_focus(selection: DateSelection, bounds: DateBounds) -> Date {
         .unwrap_or_else(|| Date::try_new(1970, 1, 1).expect("the epoch is a valid date"))
 }
 
-fn install_selection(
-    calendar: &mut Calendar,
-    selection: DateSelection,
-) -> Result<(), CalendarError> {
+fn install_selection(calendar: &mut Calendar, selection: DateSelection) -> Result<(), CalendarError> {
     match selection {
         DateSelection::Single(Some(date)) => {
             calendar.select(date)?;
         }
-        DateSelection::Single(None)
-        | DateSelection::Range {
-            start: None,
-            end: None,
-        } => {}
+        DateSelection::Single(None) | DateSelection::Range { start: None, end: None } => {}
         DateSelection::Range {
             start: Some(start),
             end: None,

@@ -11,8 +11,8 @@ use aimer_canvas::Canvas;
 use aimer_cupid::draw_cmd::Rect;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement,
-    Rebuildable, RequiredChild, VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, RequiredChild,
+    VisitorElement, Widget,
 };
 
 /// Paints one decoration over its child while preserving its layout and interaction.
@@ -114,12 +114,8 @@ impl<D: Decoration + 'static, W: Widget> Widget for ForegroundDecorationBox<D, W
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        foreground_element(
-            self.decoration,
-            self.child.to_element(ctx),
-            "ForegroundDecorationBox",
-        )
-        .created_at(self.created_at)
+        foreground_element(self.decoration, self.child.to_element(ctx), "ForegroundDecorationBox")
+            .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -149,11 +145,7 @@ pub(crate) fn foreground_element<D: Decoration + 'static>(
 /// The layer is a second retained child, visited after the first, because the
 /// retained tree paints a node before its children and has no way for a node to
 /// paint after them.
-pub(crate) fn overlay_element(
-    child: AnyElement,
-    layer: AnyElement,
-    name: &'static str,
-) -> AnyElement {
+pub(crate) fn overlay_element(child: AnyElement, layer: AnyElement, name: &'static str) -> AnyElement {
     RawOverlayBox { child, layer, name }.boxed()
 }
 
@@ -259,7 +251,6 @@ impl VisitorElement for RawOverlayBox {
         visitor(self.layer.as_ref());
     }
 
-
     #[inline]
     fn structural_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
@@ -350,12 +341,8 @@ impl<D: Decoration> Drawable for ForegroundLayer<D> {
         if let Some(geometry) = key.geometry {
             let [left, top, _, _] = sanitized_outsets(&self.decoration, geometry);
             // The node starts at the outer paint corner; see `DecorationBox`.
-            self.decoration.paint_layer(
-                &canvas,
-                Vec2d { x: left, y: top },
-                geometry.size,
-                geometry.device_scale,
-            );
+            self.decoration
+                .paint_layer(&canvas, Vec2d { x: left, y: top }, geometry.size, geometry.device_scale);
         }
         canvas.finish();
         self.recorded.set(Some(key));

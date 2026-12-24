@@ -5,11 +5,11 @@
 //! and compare the result with a Gaussian computed on the CPU, so the reduced
 //! passes of `material.metal` are held to the same picture as the full-size one.
 
-use aimer_material_pipeline::{MATERIAL_PIPELINE_NAME, MaterialKind, MaterialRequest};
 use crate::backend::{metal::MetalBackend, *};
 use crate::render_list::DrawList;
 use crate::renderer::RendererImpl;
 use crate::utilities::{Color, Rect};
+use aimer_material_pipeline::{MATERIAL_PIPELINE_NAME, MaterialKind, MaterialRequest};
 use objc2_metal::MTLPixelFormat;
 
 const WIDTH: u32 = 256;
@@ -78,7 +78,11 @@ fn render(radius: f32, stripe: u32) -> Vec<u8> {
                 rows_per_image: Some(HEIGHT),
             },
         },
-        Extent3d { width: WIDTH, height: HEIGHT, depth_or_array_layers: 1 },
+        Extent3d {
+            width: WIDTH,
+            height: HEIGHT,
+            depth_or_array_layers: 1,
+        },
     );
     backend.submit(encoder);
     backend.read_buffer(&readback, BYTES)

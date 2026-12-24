@@ -1,5 +1,5 @@
-pub mod raw_text;
 mod plain_chunks;
+pub mod raw_text;
 pub mod selectable_text;
 
 use aimer_widget::CreatedAt;
@@ -11,15 +11,14 @@ use std::hash::Hash;
 
 use aimer_widget::{AnyElement, ContentHash, ContentHasher, Element, LayoutCache, Widget};
 
+use crate::TextSource;
 use crate::selection::selectable::SelectionScope;
 use crate::text::raw_text::RawTextWidget;
 use crate::text::selectable_text::RawSelectableText;
-use crate::TextSource;
 
 /// The highlight color a selectable `Text` falls back to when it somehow sits
 /// outside a region; regions always supply their own.
-const DEFAULT_SELECTION_COLOR: aimer_widget::base::Color =
-    aimer_widget::base::Color::Rgba(51, 153, 255, 96);
+const DEFAULT_SELECTION_COLOR: aimer_widget::base::Color = aimer_widget::base::Color::Rgba(51, 153, 255, 96);
 
 /// Displays a single run of styled text.
 ///
@@ -234,9 +233,9 @@ mod tests {
     use aimer_widget::{Drawable, LayoutCache, LayoutElement, Rebuildable, Widget};
 
     use super::{RawTextWidget, Text};
+    use crate::TextSource;
     use crate::selection::selectable::{SelectionCoordinator, SelectionScope};
     use crate::selection::session::SelectionSession;
-    use crate::TextSource;
 
     /// The debug name of the non-selectable fast path.
     const RAW_TEXT_NAME: &str = "RawTextWidget";
@@ -258,10 +257,7 @@ mod tests {
         assert_eq!(text.text_indent, -8.0);
     }
 
-    fn context<'a>(
-        canvas: FrameCanvas<'a>,
-        runtime: &'a tokio::runtime::Runtime,
-    ) -> BuildContext<'a> {
+    fn context<'a>(canvas: FrameCanvas<'a>, runtime: &'a tokio::runtime::Runtime) -> BuildContext<'a> {
         context_with_scale(canvas, runtime, 1.0)
     }
 
@@ -290,9 +286,7 @@ mod tests {
     #[test]
     fn text_outside_a_region_stays_on_the_non_selectable_fast_path() {
         let inner = InnerCanvas::new();
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let ctx = context(FrameCanvas::new(&inner), &runtime);
 
         let element = Text::new("plain").to_element(&ctx);
@@ -304,16 +298,18 @@ mod tests {
     fn source(element: &aimer_widget::AnyElement) -> Option<String> {
         let mut properties = aimer_widget::InspectProperties::default();
         element.inspect(&mut properties);
-        properties.entries().iter().find(|(name, _)| name == "source").map(|(_, place)| place.clone())
+        properties
+            .entries()
+            .iter()
+            .find(|(name, _)| name == "source")
+            .map(|(_, place)| place.clone())
     }
 
     #[cfg(debug_assertions)]
     #[test]
     fn a_text_says_where_it_was_created() {
         let inner = InnerCanvas::new();
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let ctx = context(FrameCanvas::new(&inner), &runtime);
         let (text, line) = (Text::new("plain"), line!());
 
@@ -326,9 +322,7 @@ mod tests {
     #[test]
     fn a_text_says_how_it_is_written() {
         let inner = InnerCanvas::new();
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let ctx = context(FrameCanvas::new(&inner), &runtime);
         let style = aimer_style::TextStyle::new()
             .font_size(13)
@@ -348,15 +342,21 @@ mod tests {
             .map(|(name, value)| (name.as_str(), value.as_str()))
             .filter(|(name, _)| *name != "source")
             .collect();
-        assert_eq!(said, [("font_size", "13"), ("font_weight", "700"), ("color", "#010203"), ("align", "MidCenter")]);
+        assert_eq!(
+            said,
+            [
+                ("font_size", "13"),
+                ("font_weight", "700"),
+                ("color", "#010203"),
+                ("align", "MidCenter")
+            ]
+        );
     }
 
     #[test]
     fn plain_text_records_a_local_v2_run_and_repaints_without_dirtifying_its_sibling() {
         let inner = InnerCanvas::new();
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let ctx = context_with_scale(FrameCanvas::new(&inner), &runtime, 2.0);
         let raw_text = |text| RawTextWidget {
             text: TextSource::Static(text),
@@ -372,12 +372,7 @@ mod tests {
         let sibling = raw_text("sibling");
         let original_size = original.computed_size(&ctx);
         let sibling_size = sibling.computed_size(&ctx);
-        let original_bounds = Rect::new(
-            0.0,
-            0.0,
-            original_size.width,
-            original_size.height,
-        );
+        let original_bounds = Rect::new(0.0, 0.0, original_size.width, original_size.height);
         let tree = RenderTree::new();
         let text_node = tree.add_root(original_bounds).unwrap();
         let sibling_node = tree
@@ -392,20 +387,15 @@ mod tests {
         let local_context = tree.context(text_node).unwrap();
         assert!(original.can_paint(&ctx));
         ctx.with_local_v2_paint_context(local_context, |ctx| original.paint(ctx));
-        tree.set_paint_source(text_node, RenderPaintSource::LocalV2)
-            .unwrap();
+        tree.set_paint_source(text_node, RenderPaintSource::LocalV2).unwrap();
         let sibling_context = tree.context(sibling_node).unwrap();
         assert!(sibling.can_paint(&ctx));
         ctx.with_local_v2_paint_context(sibling_context, |ctx| sibling.paint(ctx));
-        tree.set_paint_source(sibling_node, RenderPaintSource::LocalV2)
-            .unwrap();
+        tree.set_paint_source(sibling_node, RenderPaintSource::LocalV2).unwrap();
 
         let first_recording = tree.draw_list_snapshot(text_node).unwrap();
         assert_eq!(first_recording.revision, 1);
-        assert_eq!(
-            tree.paint_source(text_node).unwrap(),
-            RenderPaintSource::LocalV2
-        );
+        assert_eq!(tree.paint_source(text_node).unwrap(), RenderPaintSource::LocalV2);
         assert!(matches!(
             first_recording.commands.as_ref(),
             [DrawCommand::DrawText { text, font_size, .. }]
@@ -432,9 +422,7 @@ mod tests {
     #[test]
     fn text_inside_a_region_becomes_selectable() {
         let inner = InnerCanvas::new();
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let ctx = context(FrameCanvas::new(&inner), &runtime);
         let session = SelectionSession::new(
             ctx.window().clone(),
@@ -454,9 +442,7 @@ mod tests {
     #[test]
     fn toggling_a_region_around_a_text_swaps_the_element_without_panicking() {
         let inner = InnerCanvas::new();
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let ctx = context(FrameCanvas::new(&inner), &runtime);
         let session = SelectionSession::new(
             ctx.window().clone(),

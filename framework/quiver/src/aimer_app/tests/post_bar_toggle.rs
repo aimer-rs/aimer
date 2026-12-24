@@ -60,7 +60,6 @@ impl State<Bar> for BarState {
         }
     }
 
-
     fn adopt_config_from(&mut self, _new: Self) {}
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
@@ -94,16 +93,15 @@ impl Widget for IsolatedScene {
                     .boxed()
             })
             .collect();
-        aimer_space::Stack::new().children(vec![
-            aimer_space::Positioned::new().layer(3).top(0).box_child(Bar {
-                filter: self.filter,
-                updater: self.updater.clone(),
-            }),
-            Scrollable::new()
-                .child(Column::new().children(rows))
-                .boxed(),
-        ])
-        .to_element(ctx)
+        aimer_space::Stack::new()
+            .children(vec![
+                aimer_space::Positioned::new().layer(3).top(0).box_child(Bar {
+                    filter: self.filter,
+                    updater: self.updater.clone(),
+                }),
+                Scrollable::new().child(Column::new().children(rows)).boxed(),
+            ])
+            .to_element(ctx)
     }
 }
 
@@ -134,10 +132,7 @@ fn snapshot<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<(RenderNodeId
 }
 
 /// Flips the bar both ways and reports what each frame did.
-fn measure<W: Widget + 'static>(
-    app: &mut HeadlessAimerApp<W>,
-    flip: &dyn Fn(bool),
-) -> Vec<Flip> {
+fn measure<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, flip: &dyn Fn(bool)) -> Vec<Flip> {
     let mut reports = Vec::new();
     for to in [true, false] {
         let before = snapshot(app);
@@ -173,9 +168,7 @@ struct Flip {
 
 #[test]
 fn a_bar_that_owns_its_flag_leaves_the_rows_alone() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     for filter in [false, true] {
         let updater = Rc::new(RefCell::new(None));
         let mut app = headless(IsolatedScene {
@@ -302,7 +295,6 @@ impl State<Host> for HostState {
         }
     }
 
-
     fn adopt_config_from(&mut self, _new: Self) {}
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
@@ -380,21 +372,23 @@ fn host() -> (
 }
 
 fn filter_is_drawn(app: &HeadlessAimerApp<ModalHost<Host>>) -> bool {
-    app.app.render_tree().render_all().iter().any(|operation| match operation {
-        RenderOp::Draw(item) => item
-            .snapshot()
-            .commands
-            .iter()
-            .any(|command| matches!(command, aimer_cupid::draw_cmd::DrawCommand::DrawCustom { .. })),
-        _ => false,
-    })
+    app.app
+        .render_tree()
+        .render_all()
+        .iter()
+        .any(|operation| match operation {
+            RenderOp::Draw(item) => item
+                .snapshot()
+                .commands
+                .iter()
+                .any(|command| matches!(command, aimer_cupid::draw_cmd::DrawCommand::DrawCustom { .. })),
+            _ => false,
+        })
 }
 
 #[test]
 fn scrolling_then_rebuilding_the_page_keeps_the_bar_hook_valid() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, updater, controller) = host();
     assert!(!filter_is_drawn(&app));
     wheel(&mut app, -300.0);
@@ -404,7 +398,10 @@ fn scrolling_then_rebuilding_the_page_keeps_the_bar_hook_valid() {
         "the wheel did not scroll: {:?}",
         controller.offset()
     );
-    assert!(filter_is_drawn(&app), "scrolling past the threshold turns the filter on");
+    assert!(
+        filter_is_drawn(&app),
+        "scrolling past the threshold turns the filter on"
+    );
     // The post's counts arrive and rebuild the page, replacing the bar's element.
     updater.borrow().unwrap().set_state(|_| {});
     app.pump_frames(3);
@@ -418,9 +415,7 @@ fn scrolling_then_rebuilding_the_page_keeps_the_bar_hook_valid() {
 
 #[test]
 fn leaving_the_page_while_it_still_scrolls_keeps_the_bar_hook_valid() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut app, updater, _) = host();
     wheel(&mut app, -300.0);
     app.render_frame();

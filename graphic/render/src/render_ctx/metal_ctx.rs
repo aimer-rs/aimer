@@ -1,7 +1,4 @@
-#[cfg(all(
-    not(target_arch = "wasm32"),
-    any(target_os = "macos", target_os = "ios")
-))]
+#[cfg(all(not(target_arch = "wasm32"), any(target_os = "macos", target_os = "ios")))]
 pub mod render_ctx {
     use aimer_cupid::AntiAlias;
     use aimer_cupid::backend::GpuBackend;
@@ -22,13 +19,13 @@ pub mod render_ctx {
     #[cfg(target_os = "ios")]
     use objc2_ui_kit::UIView;
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    use winit::dpi::PhysicalSize;
     use std::sync::Arc;
+    use winit::dpi::PhysicalSize;
     use winit::window::Window;
 
-    use aimer_frame_stats::{FramePhase, PhaseTimer};
     use crate::render_ctx::PresentOutcome;
     use crate::render_ctx::frame_report::{self, EncodeClock};
+    use aimer_frame_stats::{FramePhase, PhaseTimer};
 
     const SURFACE_FORMAT: MTLPixelFormat = MTLPixelFormat::BGRA8Unorm_sRGB;
 
@@ -70,10 +67,7 @@ pub mod render_ctx {
 
         #[inline]
         fn clamp(size: PhysicalSize<u32>, max_dimension: u32) -> PhysicalSize<u32> {
-            PhysicalSize::new(
-                size.width.min(max_dimension),
-                size.height.min(max_dimension),
-            )
+            PhysicalSize::new(size.width.min(max_dimension), size.height.min(max_dimension))
         }
 
         /// Mirror a resize request, returning whether the backing size changed.
@@ -147,10 +141,7 @@ pub mod render_ctx {
             }
 
             let backend = MetalBackend::new().expect("create the system Metal device and queue");
-            let raw_handle = window
-                .window_handle()
-                .expect("get the Apple window handle")
-                .as_raw();
+            let raw_handle = window.window_handle().expect("get the Apple window handle").as_raw();
             #[cfg(target_os = "macos")]
             let view = {
                 let RawWindowHandle::AppKit(appkit_handle) = raw_handle else {
@@ -191,8 +182,7 @@ pub mod render_ctx {
             #[cfg(target_os = "macos")]
             aimer_platform::ffi_utils::macos_surface::enable_transactional_surface_presentation(window);
             aimer_platform::frames::expect_rendering();
-            let renderer =
-                RendererImpl::with_antialiasing(&backend, SURFACE_FORMAT, self.antialiasing);
+            let renderer = RendererImpl::with_antialiasing(&backend, SURFACE_FORMAT, self.antialiasing);
 
             self.backend = Some(backend);
             self.surface = Some(surface);
@@ -222,10 +212,7 @@ pub mod render_ctx {
         }
 
         /// Records and presents a full-damage frame.
-        pub fn render_frame(
-            &mut self,
-            draw_fn: impl FnOnce(&CupidCanvas, u32, u32),
-        ) -> PresentOutcome {
+        pub fn render_frame(&mut self, draw_fn: impl FnOnce(&CupidCanvas, u32, u32)) -> PresentOutcome {
             self.render_frame_packet(|canvas, width, height| {
                 draw_fn(canvas, width, height);
                 (1.0, DamageSet::full(width, height))
@@ -245,10 +232,7 @@ pub mod render_ctx {
         }
 
         /// Records a frame without acquiring a Metal drawable.
-        pub fn build_frame(
-            &mut self,
-            draw_fn: impl FnOnce(&CupidCanvas, u32, u32),
-        ) -> Option<Frame> {
+        pub fn build_frame(&mut self, draw_fn: impl FnOnce(&CupidCanvas, u32, u32)) -> Option<Frame> {
             self.build_frame_packet(|canvas, width, height| {
                 draw_fn(canvas, width, height);
                 (1.0, DamageSet::full(width, height))
@@ -289,12 +273,10 @@ pub mod render_ctx {
             );
             build.finish(FramePhase::Build);
 
-            Some(FramePacket::with_render_plan(
-                frame,
-                metadata,
-                None,
-                render_plan,
-            ).recorded_as(aimer_platform::frames::take_finished()))
+            Some(
+                FramePacket::with_render_plan(frame, metadata, None, render_plan)
+                    .recorded_as(aimer_platform::frames::take_finished()),
+            )
         }
 
         /// Presents a frame and returns its draw-list storage to the canvas.
@@ -315,11 +297,7 @@ pub mod render_ctx {
             self.present_packet_timed(packet, None)
         }
 
-        fn present_packet_timed(
-            &mut self,
-            packet: FramePacket,
-            cpu_frame: Option<PhaseTimer>,
-        ) -> PresentOutcome {
+        fn present_packet_timed(&mut self, packet: FramePacket, cpu_frame: Option<PhaseTimer>) -> PresentOutcome {
             let presented = self.present_inner(&packet, cpu_frame);
             if !presented {
                 frame_report::dropped(packet.recorded());
@@ -334,11 +312,9 @@ pub mod render_ctx {
         }
 
         fn present_inner(&mut self, packet: &FramePacket, cpu_frame: Option<PhaseTimer>) -> bool {
-            let (Some(backend), Some(surface), Some(renderer)) = (
-                self.backend.as_ref(),
-                self.surface.as_ref(),
-                self.renderer.as_mut(),
-            ) else {
+            let (Some(backend), Some(surface), Some(renderer)) =
+                (self.backend.as_ref(), self.surface.as_ref(), self.renderer.as_mut())
+            else {
                 return false;
             };
             let frame = packet.frame();
@@ -347,11 +323,9 @@ pub mod render_ctx {
                 let Some(window) = self.window.as_ref() else {
                     return false;
                 };
-                let Some(update) = configure_uikit_surface(
-                    surface,
-                    window,
-                    PhysicalSize::new(frame.width, frame.height),
-                ) else {
+                let Some(update) =
+                    configure_uikit_surface(surface, window, PhysicalSize::new(frame.width, frame.height))
+                else {
                     return false;
                 };
                 update
@@ -402,14 +376,7 @@ pub mod render_ctx {
                 // plan against the drawable's current size. A capture frame is
                 // drawn the same way: a frame that changed nothing carries no
                 // damage, and the picture must be the whole window regardless.
-                renderer.render_packet_at_size(
-                    backend,
-                    drawable.view(),
-                    packet,
-                    width,
-                    height,
-                    true,
-                );
+                renderer.render_packet_at_size(backend, drawable.view(), packet, width, height, true);
             }
             // Copied out after the frame is drawn and before it is presented, on the
             // same queue, so it is in order behind the drawing and reads this frame.
@@ -436,12 +403,18 @@ pub mod render_ctx {
             // taking a picture does not delay showing it.
             if let (Some(pending), Some(readback)) = (capture, readback) {
                 // Both Metal paths present a blue-first surface.
-                crate::render_ctx::capture_readback::finish(backend, pending, &readback, (width, height), packet.metadata().device_scale(), true);
+                crate::render_ctx::capture_readback::finish(
+                    backend,
+                    pending,
+                    &readback,
+                    (width, height),
+                    packet.metadata().device_scale(),
+                    true,
+                );
             }
             true
         }
     }
-
 
     impl Drop for MetalApi {
         fn drop(&mut self) {
@@ -459,10 +432,7 @@ pub mod render_ctx {
                 // winit keeps the view alive for the retained window's lifetime.
                 let view = unsafe { &*handle.ns_view.as_ptr().cast::<NSView>() };
                 let owned: &objc2_quartz_core::CALayer = surface.layer();
-                if view
-                    .layer()
-                    .is_some_and(|layer| std::ptr::eq(&*layer, owned))
-                {
+                if view.layer().is_some_and(|layer| std::ptr::eq(&*layer, owned)) {
                     view.setLayer(None);
                     view.setWantsLayer(false);
                 }
@@ -478,22 +448,14 @@ pub mod render_ctx {
         window: &Window,
         size: PhysicalSize<u32>,
     ) -> Option<SurfaceTransaction<'a>> {
-        let raw_handle = window
-            .window_handle()
-            .expect("get the iOS window handle")
-            .as_raw();
+        let raw_handle = window.window_handle().expect("get the iOS window handle").as_raw();
         let RawWindowHandle::UiKit(uikit_handle) = raw_handle else {
             panic!("winit returned a non-UIKit window handle on iOS");
         };
         // SAFETY: Winit owns this UIView for the window's lifetime, and the
         // inline Metal presenter runs on winit's main event-loop thread.
         let view = unsafe { &*uikit_handle.ui_view.as_ptr().cast::<UIView>() };
-        configure_uikit_layer(
-            surface.layer(),
-            view.bounds(),
-            view.contentScaleFactor(),
-            size,
-        )
+        configure_uikit_layer(surface.layer(), view.bounds(), view.contentScaleFactor(), size)
     }
 
     #[cfg(target_os = "macos")]
@@ -550,8 +512,7 @@ pub mod render_ctx {
             || viewport.height <= 0.0
             || !scale.is_finite()
             || scale <= 0.0
-            || winit::dpi::LogicalSize::new(viewport.width, viewport.height).to_physical(scale)
-                != size
+            || winit::dpi::LogicalSize::new(viewport.width, viewport.height).to_physical(scale) != size
         {
             return None;
         }
@@ -596,12 +557,7 @@ pub mod render_ctx {
             let next = CGRect::new(CGPoint::new(0.0, 0.0), CGSize::new(140.0, 100.0));
             // Acquiring a drawable can fail during resize. Merely requesting
             // a new drawable must not resize the image still on screen.
-            drop(configure_uikit_layer(
-                &layer,
-                next,
-                2.0,
-                PhysicalSize::new(280, 200),
-            ));
+            drop(configure_uikit_layer(&layer, next, 2.0, PhysicalSize::new(280, 200)));
             assert_eq!(layer.frame(), previous);
         }
 
@@ -612,12 +568,7 @@ pub mod render_ctx {
             let previous = CGRect::new(CGPoint::new(0.0, 0.0), CGSize::new(100.0, 80.0));
             layer.setFrame(previous);
             let next = CGRect::new(CGPoint::new(0.0, 0.0), CGSize::new(140.0, 100.0));
-            drop(configure_uikit_layer(
-                &layer,
-                next,
-                2.0,
-                PhysicalSize::new(200, 160),
-            ));
+            drop(configure_uikit_layer(&layer, next, 2.0, PhysicalSize::new(200, 160)));
             assert_eq!(layer.frame(), previous);
             assert_eq!(layer.drawableSize(), previous_drawable_size);
         }
@@ -626,8 +577,8 @@ pub mod render_ctx {
         fn uikit_resize_accepts_only_the_requested_drawable_dimensions() {
             let layer = CAMetalLayer::new();
             let bounds = CGRect::new(CGPoint::new(0.0, 0.0), CGSize::new(140.0, 100.0));
-            let update = configure_uikit_layer(&layer, bounds, 2.0, PhysicalSize::new(280, 200))
-                .expect("matching viewport");
+            let update =
+                configure_uikit_layer(&layer, bounds, 2.0, PhysicalSize::new(280, 200)).expect("matching viewport");
             assert!(update.matches_drawable((280, 200)));
             for stale in [(200, 160), (280, 160), (200, 200), (0, 0)] {
                 assert!(!update.matches_drawable(stale));
@@ -649,10 +600,7 @@ pub mod render_ctx {
                 (140.0, 100.0, f64::INFINITY),
             ] {
                 let bounds = CGRect::new(CGPoint::new(0.0, 0.0), CGSize::new(width, height));
-                assert!(
-                    configure_uikit_layer(&layer, bounds, scale, PhysicalSize::new(280, 200))
-                        .is_none()
-                );
+                assert!(configure_uikit_layer(&layer, bounds, scale, PhysicalSize::new(280, 200)).is_none());
                 assert_eq!(layer.frame(), previous);
             }
         }
@@ -690,14 +638,8 @@ pub mod render_ctx {
             let restored_after_presentation = !CATransaction::disableActions();
             CATransaction::commit();
 
-            assert!(
-                open_during_presentation,
-                "geometry must not commit before presentation"
-            );
-            assert!(
-                restored_after_presentation,
-                "the caller's transaction must be restored"
-            );
+            assert!(open_during_presentation, "geometry must not commit before presentation");
+            assert!(restored_after_presentation, "the caller's transaction must be restored");
         }
 
         #[test]
@@ -713,8 +655,7 @@ pub mod render_ctx {
             ] {
                 let bounds = CGRect::new(CGPoint::new(0.0, 0.0), CGSize::new(width, height));
                 let size = PhysicalSize::new((width * scale) as u32, (height * scale) as u32);
-                let update =
-                    configure_uikit_layer(&layer, bounds, scale, size).expect("matching viewport");
+                let update = configure_uikit_layer(&layer, bounds, scale, size).expect("matching viewport");
                 update.apply_geometry();
 
                 assert!(
@@ -723,10 +664,7 @@ pub mod render_ctx {
                 );
                 assert_eq!(layer.frame(), bounds);
                 assert_eq!(layer.contentsScale(), scale);
-                assert_eq!(
-                    layer.drawableSize(),
-                    CGSize::new(size.width.into(), size.height.into())
-                );
+                assert_eq!(layer.drawableSize(), CGSize::new(size.width.into(), size.height.into()));
             }
         }
     }

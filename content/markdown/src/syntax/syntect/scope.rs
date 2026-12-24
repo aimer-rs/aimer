@@ -64,8 +64,22 @@ pub(super) fn classify(scope: &str) -> Class {
         // `fn`, `struct` and friends are declarations, which a reader sees as
         // keywords; the plain `storage.type` of `int` or `u32` is a type.
         const DECLARATORS: &[&str] = &[
-            "function", "struct", "enum", "trait", "impl", "class", "interface", "namespace",
-            "module", "type", "union", "def", "let", "var", "const", "fn",
+            "function",
+            "struct",
+            "enum",
+            "trait",
+            "impl",
+            "class",
+            "interface",
+            "namespace",
+            "module",
+            "type",
+            "union",
+            "def",
+            "let",
+            "var",
+            "const",
+            "fn",
         ];
         // Only the segments after `storage.type`: the prefix itself contains
         // `type`, and the trailing one is the language (`.rust`, `.c`).
@@ -274,10 +288,7 @@ mod tests {
         ] {
             let name = category([classify(scope)]).unwrap_or_else(|| panic!("{scope}"));
             assert!(
-                !matches!(
-                    CaptureSpan::from_capture(name, 0, 1),
-                    CaptureSpan::Other { .. }
-                ),
+                !matches!(CaptureSpan::from_capture(name, 0, 1), CaptureSpan::Other { .. }),
                 "{scope} -> {name}"
             );
         }
@@ -285,10 +296,7 @@ mod tests {
 
     #[test]
     fn deeper_scopes_override_shallower_ones() {
-        let stack = [
-            classify("string.quoted.double"),
-            classify("constant.character.escape"),
-        ];
+        let stack = [classify("string.quoted.double"), classify("constant.character.escape")];
         assert_eq!(category(stack), Some("constant"));
     }
 

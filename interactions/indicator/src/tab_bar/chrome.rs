@@ -8,8 +8,8 @@ use aimer_container::Container;
 use aimer_decoration::Decoration;
 use aimer_space::Alignment;
 use aimer_style::LayoutSpacing;
-use aimer_widget::base::Color;
 use aimer_widget::AnyWidget;
+use aimer_widget::base::Color;
 
 /// The space between the bar's edge and its items unless the caller says
 /// otherwise.
@@ -183,7 +183,10 @@ mod tests {
 
     use super::*;
 
-    const SIZE: ResolvedSize = ResolvedSize { width: 200.0, height: 80.0 };
+    const SIZE: ResolvedSize = ResolvedSize {
+        width: 200.0,
+        height: 80.0,
+    };
 
     #[test]
     fn a_box_decoration_clips_its_child_and_the_unclipped_one_does_not() {

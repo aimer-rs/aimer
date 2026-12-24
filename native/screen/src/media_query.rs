@@ -62,10 +62,7 @@ impl MediaQuery {
     ///     MediaQuery::select(ctx, |media| media.size.width < 600.0)
     /// }
     /// ```
-    pub fn select<T: Clone + PartialEq + 'static>(
-        ctx: &BuildContext,
-        selector: impl Fn(&Self) -> T + 'static,
-    ) -> T {
+    pub fn select<T: Clone + PartialEq + 'static>(ctx: &BuildContext, selector: impl Fn(&Self) -> T + 'static) -> T {
         ctx.select_window_metrics(move |metrics| selector(&Self::from_metrics(metrics)))
     }
 

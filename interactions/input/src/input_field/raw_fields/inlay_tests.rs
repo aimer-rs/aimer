@@ -5,8 +5,8 @@ use aimer_style::TextOverflow;
 use aimer_widget::base::{BuildContext, Color};
 use aimer_widget::{Drawable, LayoutElement};
 
-use super::test_support::{dummy_build_context, focused_multiline_field};
 use super::RawTextField;
+use super::test_support::{dummy_build_context, focused_multiline_field};
 use crate::input_field::controller::TextFieldController;
 use crate::input_field::inlay::{Inlay, Inlays};
 
@@ -27,11 +27,18 @@ fn hint(offset: usize, label: &str) -> Inlays {
 /// Where the caret stands at each offset, from the start to `text.len()`.
 fn carets(field: &RawTextField, ctx: &BuildContext<'_>, count: usize) -> Vec<f32> {
     let geometry = field.editable_geometry(ctx, 380.0);
-    (0..=count).map(|offset| geometry.caret_geometry(offset).expect("a laid out caret").x).collect()
+    (0..=count)
+        .map(|offset| geometry.caret_geometry(offset).expect("a laid out caret").x)
+        .collect()
 }
 
 fn gap_of(field: &RawTextField, ctx: &BuildContext<'_>) -> f32 {
-    field.editable_geometry(ctx, 380.0).inlays.first().expect("a place for the hint").gap
+    field
+        .editable_geometry(ctx, 380.0)
+        .inlays
+        .first()
+        .expect("a place for the hint")
+        .gap
 }
 
 #[test]
@@ -44,7 +51,12 @@ fn a_hint_makes_room_in_its_line_after_the_character_before_it_and_moves_what_fo
 
     assert!(gap > 10.0, "five characters are wider than {gap}");
     for offset in 0..=5 {
-        assert!((moved[offset] - plain[offset]).abs() < 0.01, "before the room, at {offset}: {} and {}", moved[offset], plain[offset]);
+        assert!(
+            (moved[offset] - plain[offset]).abs() < 0.01,
+            "before the room, at {offset}: {} and {}",
+            moved[offset],
+            plain[offset]
+        );
     }
     for offset in 6..=10 {
         assert!(
@@ -56,7 +68,10 @@ fn a_hint_makes_room_in_its_line_after_the_character_before_it_and_moves_what_fo
     }
     // The next line is not touched.
     for offset in 11..=TEXT.len() {
-        assert!((moved[offset] - plain[offset]).abs() < 0.01, "on the next line, at {offset}");
+        assert!(
+            (moved[offset] - plain[offset]).abs() < 0.01,
+            "on the next line, at {offset}"
+        );
     }
 }
 
@@ -129,7 +144,9 @@ fn painted(field: &RawTextField, ctx: &BuildContext<'_>) -> (Vec<String>, Vec<(f
         .commands
         .iter()
         .filter_map(|command| match command {
-            DrawCommand::FillRect { rect, border_radius, .. } if border_radius[0] > 0.0 => Some((rect.x, rect.width, border_radius[0])),
+            DrawCommand::FillRect {
+                rect, border_radius, ..
+            } if border_radius[0] > 0.0 => Some((rect.x, rect.width, border_radius[0])),
             _ => None,
         })
         .collect();
@@ -150,7 +167,12 @@ fn the_label_of_a_hint_is_painted_and_the_text_around_it_is_too() {
 #[test]
 fn a_hint_in_a_pill_has_a_rounded_rectangle_that_holds_its_label() {
     let ctx = dummy_build_context(400.0, 200.0);
-    let pill = Inlays::new(vec![Inlay::new(5, ": i32", GREY).background(Color::Rgba(90, 60, 80, 255)).padded(true, false)]).radius(5.0);
+    let pill = Inlays::new(vec![
+        Inlay::new(5, ": i32", GREY)
+            .background(Color::Rgba(90, 60, 80, 255))
+            .padded(true, false),
+    ])
+    .radius(5.0);
     let hinted = field(TEXT, Some(pill));
     hinted.update(&ctx);
     let gap = gap_of(&hinted, &ctx);
@@ -171,9 +193,21 @@ fn the_caret_is_before_the_hint_and_a_click_after_it_is_after_it() {
     let plain = field(TEXT, None).editable_geometry(&ctx, 380.0);
     let (before, after) = (geometry.caret_geometry(5).unwrap(), geometry.caret_geometry(6).unwrap());
     let y = before.y + before.height * 0.5;
-    assert_eq!(geometry.hit_test(plain.caret_geometry(4).unwrap().x + 0.5, y), Some(4), "in the `x`");
-    assert_eq!(geometry.hit_test(after.x + 0.5, y), Some(6), "on the space after the room");
-    assert_eq!(geometry.hit_test(after.x - 0.5, y), Some(6), "at the end of the room, which is the start of what follows");
+    assert_eq!(
+        geometry.hit_test(plain.caret_geometry(4).unwrap().x + 0.5, y),
+        Some(4),
+        "in the `x`"
+    );
+    assert_eq!(
+        geometry.hit_test(after.x + 0.5, y),
+        Some(6),
+        "on the space after the room"
+    );
+    assert_eq!(
+        geometry.hit_test(after.x - 0.5, y),
+        Some(6),
+        "at the end of the room, which is the start of what follows"
+    );
     assert!(after.x - before.x > 10.0, "the room is between them");
 }
 
@@ -192,13 +226,23 @@ fn a_window_of_a_long_text_has_the_room_too_in_the_offsets_of_the_whole_text() {
     let hinted = windowed(Some(hint(3 * 11 + 5, ": i32")));
     // A field that is made with its text has the caret at the end of it, and scrolls there.
     hinted.cursor.set_offset(0);
-    let (plain_geometry, geometry) = (plain.editable_geometry(&ctx, 380.0), hinted.editable_geometry(&ctx, 380.0));
+    let (plain_geometry, geometry) = (
+        plain.editable_geometry(&ctx, 380.0),
+        hinted.editable_geometry(&ctx, 380.0),
+    );
     assert!(geometry.window.is_some(), "the text is laid out a window at a time");
     let gap = geometry.inlays.first().expect("the line is in the window").gap;
-    let at = |geometry: &crate::editable_text::EditableGeometry, offset: usize| geometry.caret_geometry(offset).unwrap().x;
+    let at =
+        |geometry: &crate::editable_text::EditableGeometry, offset: usize| geometry.caret_geometry(offset).unwrap().x;
     let start = 3 * 11;
-    assert!((at(&geometry, start + 5) - at(&plain_geometry, start + 5)).abs() < 0.01, "the caret is before the hint");
-    assert!((at(&geometry, start + 6) - at(&plain_geometry, start + 6) - gap).abs() < 0.01, "and what follows is after the room");
+    assert!(
+        (at(&geometry, start + 5) - at(&plain_geometry, start + 5)).abs() < 0.01,
+        "the caret is before the hint"
+    );
+    assert!(
+        (at(&geometry, start + 6) - at(&plain_geometry, start + 6) - gap).abs() < 0.01,
+        "and what follows is after the room"
+    );
     // The line below it is untouched.
     assert!((at(&geometry, start + 11 + 6) - at(&plain_geometry, start + 11 + 6)).abs() < 0.01);
 
@@ -231,13 +275,26 @@ fn a_hint_stays_beside_its_text_while_text_is_typed_before_it() {
     };
     let moved = carets(&hinted, &ctx, 8);
     assert!((moved[7] - plain[7]).abs() < 0.01, "the caret is still before the hint");
-    assert!((moved[8] - plain[8] - gap).abs() < 0.01, "and the room is after the `x` it was for");
+    assert!(
+        (moved[8] - plain[8] - gap).abs() < 0.01,
+        "and the room is after the `x` it was for"
+    );
 
     // What was typed in the middle of what a hint was beside takes the hint away: it is for text that is not there.
-    let replaced = field(TEXT, Some(hint(5, ": i32").of_text(aimer_text_buffer::TextSnapshot::from_text(TEXT))));
+    let replaced = field(
+        TEXT,
+        Some(hint(5, ": i32").of_text(aimer_text_buffer::TextSnapshot::from_text(TEXT))),
+    );
     replaced.controller.delete_range(4, 5);
     replaced.controller.insert_str("name", 4);
-    assert_eq!(replaced.editable_geometry(&ctx, 380.0).inlays.first().map(|place| place.at), Some(8));
+    assert_eq!(
+        replaced
+            .editable_geometry(&ctx, 380.0)
+            .inlays
+            .first()
+            .map(|place| place.at),
+        Some(8)
+    );
 }
 
 #[test]
@@ -245,7 +302,11 @@ fn a_hint_at_the_end_of_a_line_takes_no_room_and_is_drawn_after_the_last_charact
     let ctx = dummy_build_context(400.0, 200.0);
     // The end of the first line, before its line break: the chaining hints of a server are there.
     let end = TEXT.find('\n').unwrap();
-    let pill = Inlays::new(vec![Inlay::new(end, ": u32", GREY).background(Color::Rgb(90, 60, 80)).padded(true, false)]);
+    let pill = Inlays::new(vec![
+        Inlay::new(end, ": u32", GREY)
+            .background(Color::Rgb(90, 60, 80))
+            .padded(true, false),
+    ]);
     let hinted = field(TEXT, Some(pill));
     hinted.update(&ctx);
     let plain = carets(&field(TEXT, None), &ctx, TEXT.len());
@@ -254,19 +315,33 @@ fn a_hint_at_the_end_of_a_line_takes_no_room_and_is_drawn_after_the_last_charact
     let place = geometry.inlays.first().expect("placed");
     assert!(place.eol);
     let (x, _) = geometry.inlay_origin(place).expect("laid out");
-    assert!((x - plain[end]).abs() < 0.01, "it starts where the line ends: {x} and {}", plain[end]);
+    assert!(
+        (x - plain[end]).abs() < 0.01,
+        "it starts where the line ends: {x} and {}",
+        plain[end]
+    );
     let (runs, pills) = painted(&hinted, &ctx);
     assert!(runs.iter().any(|run| run == ": u32"), "{runs:?}");
     assert_eq!(pills.len(), 1);
     // The pill is after the text of the line, and the pad is before the pill.
-    assert!(pills[0].0 > plain[end], "a pill at {} for a line that ends at {}", pills[0].0, plain[end]);
+    assert!(
+        pills[0].0 > plain[end],
+        "a pill at {} for a line that ends at {}",
+        pills[0].0,
+        plain[end]
+    );
 }
 
 #[test]
 fn a_hint_at_the_very_end_of_the_text_is_at_the_end_of_its_line_too() {
     let ctx = dummy_build_context(400.0, 200.0);
     let hinted = field("let x", Some(hint(5, ": i32")));
-    let place = hinted.editable_geometry(&ctx, 380.0).inlays.first().cloned().expect("placed");
+    let place = hinted
+        .editable_geometry(&ctx, 380.0)
+        .inlays
+        .first()
+        .cloned()
+        .expect("placed");
     assert_eq!((place.at, place.eol), (5, true));
 }
 
@@ -280,12 +355,26 @@ fn an_underlined_name_is_underlined_to_where_it_ends_and_not_under_the_hint_that
     // `x` of `let x = 1;` is underlined, as a mutable variable is, and a hint follows it.
     let mut hinted = field(TEXT, Some(hint(5, ": i32")));
     hinted.highlighter = Some(TextHighlighter::new(|_| {
-        vec![StyledRange::new(4..5, SpanStyle::new().text_decoration(TextDecoration::Underline))]
+        vec![StyledRange::new(
+            4..5,
+            SpanStyle::new().text_decoration(TextDecoration::Underline),
+        )]
     }));
     let ranges = hinted.editable_geometry(&ctx, 380.0).ranges.clone().expect("styled");
-    let underlined: Vec<_> = ranges.iter().filter(|run| run.style.text_decoration.is_some()).map(|run| run.range.clone()).collect();
-    assert_eq!(underlined, [4..5], "the name and nothing else: not the room, and not the space that has it");
-    let spaced = ranges.iter().find(|run| run.range == (5..6)).expect("the space has the room");
+    let underlined: Vec<_> = ranges
+        .iter()
+        .filter(|run| run.style.text_decoration.is_some())
+        .map(|run| run.range.clone())
+        .collect();
+    assert_eq!(
+        underlined,
+        [4..5],
+        "the name and nothing else: not the room, and not the space that has it"
+    );
+    let spaced = ranges
+        .iter()
+        .find(|run| run.range == (5..6))
+        .expect("the space has the room");
     assert!(spaced.style.word_spacing.is_some_and(|room| room > 0.0));
     assert!(spaced.style.text_decoration.is_none());
 }
@@ -309,8 +398,15 @@ fn a_hint_between_styled_tokens_does_not_change_the_color_of_the_character_after
         ]
     }));
     let ranges = hinted.editable_geometry(&ctx, 380.0).ranges.clone().expect("styled");
-    let r_style = ranges.iter().find(|run| run.range.contains(&paren_end)).expect("the character after hint");
-    assert_eq!(r_style.style.color, Some(green), "the character after the hint keeps its own color");
+    let r_style = ranges
+        .iter()
+        .find(|run| run.range.contains(&paren_end))
+        .expect("the character after hint");
+    assert_eq!(
+        r_style.style.color,
+        Some(green),
+        "the character after the hint keeps its own color"
+    );
 }
 
 #[test]
@@ -341,11 +437,17 @@ fn selection_rects_and_text_decorations_exclude_trailing_inlay_gap() {
     let closure = "|str|{";
     let mut plain_u = field(closure, None);
     plain_u.highlighter = Some(TextHighlighter::new(|_| {
-        vec![StyledRange::new(1..4, SpanStyle::new().text_decoration(TextDecoration::Underline))]
+        vec![StyledRange::new(
+            1..4,
+            SpanStyle::new().text_decoration(TextDecoration::Underline),
+        )]
     }));
     let mut hinted_u = field(closure, Some(hint(4, ": &mut String")));
     hinted_u.highlighter = Some(TextHighlighter::new(|_| {
-        vec![StyledRange::new(1..4, SpanStyle::new().text_decoration(TextDecoration::Underline))]
+        vec![StyledRange::new(
+            1..4,
+            SpanStyle::new().text_decoration(TextDecoration::Underline),
+        )]
     }));
     let underline_span = |f: &RawTextField| -> f32 {
         f.update(&ctx);

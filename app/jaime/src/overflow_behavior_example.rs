@@ -1,7 +1,7 @@
-use aimer::style::{FontWeight, LayoutSpacing, TextStyle, ThemeData};
-use aimer::{AnyWidget, Column, Container, OverflowBehavior, Row, Widget};
 use aimer::quiver::AimerApp;
+use aimer::style::{FontWeight, LayoutSpacing, TextStyle, ThemeData};
 use aimer::text::Text;
+use aimer::{AnyWidget, Column, Container, OverflowBehavior, Row, Widget};
 
 use crate::theme;
 

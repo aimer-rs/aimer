@@ -76,21 +76,15 @@ fn traffic_light_layout(
 /// being moved, so the correction is the difference between where the pointer
 /// is and where it took hold, applied to wherever the window is.
 fn dragged_origin(outer: (i32, i32), grab: (f32, f32), cursor: (f32, f32), scale: f64) -> (i32, i32) {
-    let shift = |outer: i32, grab: f32, cursor: f32| {
-        (f64::from(outer) + f64::from(cursor - grab) * scale).round() as i32
-    };
+    let shift =
+        |outer: i32, grab: f32, cursor: f32| (f64::from(outer) + f64::from(cursor - grab) * scale).round() as i32;
     (shift(outer.0, grab.0, cursor.0), shift(outer.1, grab.1, cursor.1))
 }
 
 /// Converts a point in an AppKit view's local coordinate space into logical
 /// points measured from the view's top-left corner.
 #[cfg(any(target_os = "macos", test))]
-fn content_point_to_top_left(
-    x: f64,
-    y: f64,
-    view_height: f64,
-    is_flipped: bool,
-) -> Option<(f32, f32)> {
+fn content_point_to_top_left(x: f64, y: f64, view_height: f64, is_flipped: bool) -> Option<(f32, f32)> {
     let top_y = if is_flipped { y } else { view_height - y };
     if x.is_finite() && top_y.is_finite() {
         Some((x as f32, top_y as f32))
@@ -103,11 +97,7 @@ fn content_point_to_top_left(
 /// application asked for, else the strip the traffic lights were laid out in,
 /// else the standard titlebar. A height of zero leaves no strip at all.
 #[cfg(any(target_os = "macos", test))]
-fn resolve_drag_band(
-    requested: Option<f64>,
-    traffic_lights: Option<f64>,
-    standard: f64,
-) -> Option<f64> {
+fn resolve_drag_band(requested: Option<f64>, traffic_lights: Option<f64>, standard: f64) -> Option<f64> {
     let height = requested.or(traffic_lights).unwrap_or(standard);
     (height > 0.0).then_some(height)
 }
@@ -348,10 +338,7 @@ impl MacosWindowing {
     /// The handle is borrowed for the callback and cannot be sent to another
     /// thread or retained beyond the call.
     #[inline]
-    pub fn on_created(
-        mut self,
-        callback: impl for<'window> FnOnce(MacosWindowHandle<'window>) + 'static,
-    ) -> Self {
+    pub fn on_created(mut self, callback: impl for<'window> FnOnce(MacosWindowHandle<'window>) + 'static) -> Self {
         self.on_created = Some(Box::new(callback));
         self
     }
@@ -577,8 +564,10 @@ impl MacosWindowing {
             return;
         };
         if self.fullscreen_titlebar_transparent == Some(true) {
-            self.fullscreen_titlebar =
-                Some(fullscreen_titlebar::FullscreenTitlebar::watch(&native_window, self.traffic_light_position));
+            self.fullscreen_titlebar = Some(fullscreen_titlebar::FullscreenTitlebar::watch(
+                &native_window,
+                self.traffic_light_position,
+            ));
         }
 
         let traffic_light_height = self
@@ -644,10 +633,7 @@ impl MacosWindowing {
     #[doc(hidden)]
     #[cfg(target_os = "macos")]
     pub fn window_redraw_requested(&mut self, window: &Window) {
-        if !self
-            .traffic_light_layout_state
-            .take_deferred_reapplication()
-        {
+        if !self.traffic_light_layout_state.take_deferred_reapplication() {
             return;
         }
         let Some(position) = self.traffic_light_position else {
@@ -684,10 +670,7 @@ fn native_window(window: &Window) -> Option<objc2::rc::Retained<objc2_app_kit::N
 }
 
 #[cfg(target_os = "macos")]
-fn apply_traffic_light_position(
-    window: &objc2_app_kit::NSWindow,
-    position: TrafficLightPosition,
-) -> Option<f64> {
+fn apply_traffic_light_position(window: &objc2_app_kit::NSWindow, position: TrafficLightPosition) -> Option<f64> {
     use objc2_app_kit::NSWindowButton;
     use objc2_foundation::NSPoint;
 
@@ -713,11 +696,7 @@ fn apply_traffic_light_position(
         position,
         window.frame().size.height,
         close_frame.size.height,
-        [
-            close_frame.origin.x,
-            minimize_frame.origin.x,
-            zoom_frame.origin.x,
-        ],
+        [close_frame.origin.x, minimize_frame.origin.x, zoom_frame.origin.x],
     );
 
     // Only what differs is written: every write posts a frame change, which
@@ -729,10 +708,17 @@ fn apply_traffic_light_position(
         titlebar_view.setFrame(titlebar_frame);
     }
 
-    for (button, origin) in [(&close, layout.button_origins[0]), (&minimize, layout.button_origins[1]), (&zoom, layout.button_origins[2])] {
+    for (button, origin) in [
+        (&close, layout.button_origins[0]),
+        (&minimize, layout.button_origins[1]),
+        (&zoom, layout.button_origins[2]),
+    ] {
         let current = button.frame().origin;
         if current.x != origin.0 || current.y != origin.1 {
-            button.setFrameOrigin(NSPoint { x: origin.0, y: origin.1 });
+            button.setFrameOrigin(NSPoint {
+                x: origin.0,
+                y: origin.1,
+            });
         }
     }
     Some(layout.titlebar_height)
@@ -937,9 +923,7 @@ mod tests {
     fn the_framework_does_not_own_window_dragging_by_default() {
         assert_eq!(MacosWindowing::new().window_drag_height(), None);
         assert_eq!(
-            MacosWindowing::new()
-                .titlebar_drag_height(40.0)
-                .window_drag_height(),
+            MacosWindowing::new().titlebar_drag_height(40.0).window_drag_height(),
             None,
             "a titlebar that is not under the content keeps AppKit's own dragging"
         );
@@ -957,9 +941,7 @@ mod tests {
     #[test]
     fn the_band_is_unknown_until_the_window_has_measured_its_titlebar() {
         assert_eq!(
-            MacosWindowing::new()
-                .fullsize_content_view(true)
-                .window_drag_height(),
+            MacosWindowing::new().fullsize_content_view(true).window_drag_height(),
             None
         );
     }
@@ -1021,10 +1003,7 @@ mod tests {
             super::dragged_origin((100, 200), (30.0, 20.0), (25.0, 10.0), 1.0),
             (95, 190)
         );
-        assert_eq!(
-            super::dragged_origin((0, 0), (0.0, 0.0), (0.4, 0.6), 1.0),
-            (0, 1)
-        );
+        assert_eq!(super::dragged_origin((0, 0), (0.0, 0.0), (0.4, 0.6), 1.0), (0, 1));
     }
 
     #[test]
@@ -1045,10 +1024,19 @@ mod tests {
 
     #[test]
     fn content_point_to_top_left_handles_flipped_and_unflipped_views() {
-        assert_eq!(super::content_point_to_top_left(120.0, 18.0, 500.0, true), Some((120.0, 18.0)));
-        assert_eq!(super::content_point_to_top_left(120.0, 482.0, 500.0, false), Some((120.0, 18.0)));
+        assert_eq!(
+            super::content_point_to_top_left(120.0, 18.0, 500.0, true),
+            Some((120.0, 18.0))
+        );
+        assert_eq!(
+            super::content_point_to_top_left(120.0, 482.0, 500.0, false),
+            Some((120.0, 18.0))
+        );
         assert_eq!(super::content_point_to_top_left(f64::NAN, 18.0, 500.0, true), None);
-        assert_eq!(super::content_point_to_top_left(120.0, f64::INFINITY, 500.0, false), None);
+        assert_eq!(
+            super::content_point_to_top_left(120.0, f64::INFINITY, 500.0, false),
+            None
+        );
     }
 
     #[test]
@@ -1072,10 +1060,7 @@ mod tests {
 
         assert_eq!(layout.titlebar_height, 42.0);
         assert_eq!(layout.titlebar_y, 738.0);
-        assert_eq!(
-            layout.button_origins,
-            [(16.0, 14.0), (36.0, 14.0), (56.0, 14.0)]
-        );
+        assert_eq!(layout.button_origins, [(16.0, 14.0), (36.0, 14.0), (56.0, 14.0)]);
     }
 
     #[test]
@@ -1089,10 +1074,7 @@ mod tests {
 
         assert_eq!(layout.titlebar_height, 14.0);
         assert_eq!(layout.titlebar_y, 766.0);
-        assert_eq!(
-            layout.button_origins,
-            [(0.0, 0.0), (20.0, 0.0), (40.0, 0.0)]
-        );
+        assert_eq!(layout.button_origins, [(0.0, 0.0), (20.0, 0.0), (40.0, 0.0)]);
     }
 
     #[test]
@@ -1106,10 +1088,7 @@ mod tests {
 
         assert_eq!(layout.titlebar_height, 14.0);
         assert_eq!(layout.titlebar_y, 766.0);
-        assert_eq!(
-            layout.button_origins,
-            [(-4.0, 10.0), (16.0, 10.0), (36.0, 10.0)]
-        );
+        assert_eq!(layout.button_origins, [(-4.0, 10.0), (16.0, 10.0), (36.0, 10.0)]);
     }
 
     #[test]

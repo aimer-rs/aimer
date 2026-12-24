@@ -4,10 +4,7 @@ use std::{fmt, ops::Range};
 
 use aimer_widget::{ChildBuilder, Widget};
 
-use super::{
-    RangeChangeCallback, RangeError, RangeSemantics, RangeSpec, RangeValue, ReversedBoundsPolicy,
-    SliderKey,
-};
+use super::{RangeChangeCallback, RangeError, RangeSemantics, RangeSpec, RangeValue, ReversedBoundsPolicy, SliderKey};
 
 /// A stateful, single-value range control model and widget.
 ///
@@ -394,11 +391,7 @@ impl<T: RangeValue> Slider<T> {
     }
 
     /// Applies a pointer coordinate when the slider is enabled.
-    pub fn set_from_position(
-        &mut self,
-        position: f64,
-        track_length: f64,
-    ) -> Result<bool, RangeError> {
+    pub fn set_from_position(&mut self, position: f64, track_length: f64) -> Result<bool, RangeError> {
         let value = self.value_at_position(position, track_length)?;
         if self.disabled {
             return Ok(false);
@@ -437,10 +430,9 @@ impl<T: RangeValue> Slider<T> {
 
     pub(crate) fn canonical_value(&self, value: T) -> Result<T, RangeError> {
         let spec = self.spec.as_ref().map_err(|error| *error)?;
-        Ok(T::from_f64(spec.clamp_and_snap_field(
-            super::RangeField::Value,
-            value.to_f64(),
-        )?))
+        Ok(T::from_f64(
+            spec.clamp_and_snap_field(super::RangeField::Value, value.to_f64())?,
+        ))
     }
 
     fn refresh_spec(&mut self) {

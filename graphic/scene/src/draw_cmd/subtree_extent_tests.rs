@@ -45,8 +45,7 @@ fn plain_tree(seed: u64, nodes: usize) -> (RenderTree, Vec<RenderNodeId>) {
             tree.set_transform(*id, random_transform(&mut rng)).unwrap();
         }
         if rng.chance(30) {
-            tree.set_presentation(*id, random_transform(&mut rng), 1.0)
-                .unwrap();
+            tree.set_presentation(*id, random_transform(&mut rng), 1.0).unwrap();
         }
     }
     (tree, ids)
@@ -165,8 +164,7 @@ fn every_edit_is_seen_by_the_next_footprint_even_with_warm_results() {
                 }
                 4 => {
                     let clip = rng.chance(50).then(|| random_clip(&mut rng));
-                    let _ =
-                        tree.set_compositor_animation(id, random_transform(&mut rng), 1.0, clip);
+                    let _ = tree.set_compositor_animation(id, random_transform(&mut rng), 1.0, clip);
                     "set_compositor_animation"
                 }
                 _ => {
@@ -174,11 +172,7 @@ fn every_edit_is_seen_by_the_next_footprint_even_with_warm_results() {
                     "set_presentation"
                 }
             };
-            assert_covers_the_exact_bounds(
-                &tree,
-                &ids,
-                &format!("seed {seed} step {step} after {what}"),
-            );
+            assert_covers_the_exact_bounds(&tree, &ids, &format!("seed {seed} step {step} after {what}"));
         }
     }
 }
@@ -187,12 +181,13 @@ fn every_edit_is_seen_by_the_next_footprint_even_with_warm_results() {
 fn a_node_added_after_a_footprint_is_inside_the_next_one() {
     let (tree, ids) = plain_tree(12, 30);
     assert_covers_the_exact_bounds(&tree, &ids, "initially");
-    let added = tree
-        .add_child(ids[0], Rect::new(500.0, 500.0, 40.0, 40.0))
-        .unwrap();
+    let added = tree.add_child(ids[0], Rect::new(500.0, 500.0, 40.0, 40.0)).unwrap();
     let footprint = tree.draw_cmd.borrow().damage_footprint(ids[0]).unwrap();
     let added_bounds = tree.draw_cmd.borrow().visible_node_bounds(added).unwrap();
-    assert!(contains(footprint, added_bounds), "{footprint:?} misses {added_bounds:?}");
+    assert!(
+        contains(footprint, added_bounds),
+        "{footprint:?} misses {added_bounds:?}"
+    );
 }
 
 #[test]
@@ -211,8 +206,7 @@ fn a_node_that_escapes_clipping_is_still_covered() {
 fn presenting_a_page_records_damage_for_where_it_was_and_where_it_goes() {
     let (tree, root, _) = page(6, 5);
     let _ = tree.take_damage();
-    tree.set_presentation(root, Mat3::translate(100.0, 0.0), 1.0)
-        .unwrap();
+    tree.set_presentation(root, Mat3::translate(100.0, 0.0), 1.0).unwrap();
     let damage = tree.take_damage();
     let damage = damage.into_iter().reduce(Rect::union).expect("damage");
     assert!(contains(damage, Rect::new(0.0, 0.0, 800.0, 700.0)), "{damage:?}");
@@ -239,8 +233,7 @@ fn presenting_a_large_page_does_not_walk_it() {
     let nodes = tree.draw_cmd.borrow().nodes.len();
     // The first presentation pays for knowing the page; a frame of an animation
     // is every one after it.
-    tree.set_presentation(root, Mat3::translate(1.0, 0.0), 1.0)
-        .unwrap();
+    tree.set_presentation(root, Mat3::translate(1.0, 0.0), 1.0).unwrap();
 
     reset_node_lookups();
     for step in 0..PRESENTATIONS {
@@ -279,8 +272,7 @@ fn an_edit_below_a_page_measures_only_the_path_up_to_it() {
 fn presenting_a_nested_page_follows_the_inner_presentation() {
     let (tree, root, _) = page(4, 4);
     let inner_container = tree.draw_cmd.borrow().nodes[1].id;
-    tree.set_presentation(root, Mat3::translate(10.0, 0.0), 1.0)
-        .unwrap();
+    tree.set_presentation(root, Mat3::translate(10.0, 0.0), 1.0).unwrap();
     // Warm, then move only a container inside the page.
     assert!(tree.draw_cmd.borrow().damage_footprint(root).is_some());
     tree.set_presentation(inner_container, Mat3::translate(900.0, 0.0), 1.0)

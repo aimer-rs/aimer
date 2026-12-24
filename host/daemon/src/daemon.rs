@@ -278,7 +278,9 @@ impl Daemon {
     /// The handle for this daemon.
     #[inline]
     pub fn handle(&self) -> DaemonHandle {
-        DaemonHandle { shared: Arc::clone(&self.shared) }
+        DaemonHandle {
+            shared: Arc::clone(&self.shared),
+        }
     }
 
     /// Shows `tray` while the daemon runs. Route its events to
@@ -369,7 +371,9 @@ impl Running {
     /// A handle for steering the daemon from anywhere.
     #[inline]
     pub fn handle(&self) -> DaemonHandle {
-        DaemonHandle { shared: Arc::clone(&self.shared) }
+        DaemonHandle {
+            shared: Arc::clone(&self.shared),
+        }
     }
 
     /// The live tray icon, to change its picture, tooltip or menu; `None` if the

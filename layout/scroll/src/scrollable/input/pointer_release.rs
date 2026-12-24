@@ -16,12 +16,7 @@ impl<E: Element> RawScrollableContainer<E> {
     ///
     /// `mode_before` is the drag mode the interaction was in when the event
     /// arrived, and `pos` the position the child is addressed at.
-    pub(super) fn on_pointer_release(
-        &self,
-        event: &ElementEvent,
-        pos: Vec2d,
-        mode_before: DragMode,
-    ) -> EventResult {
+    pub(super) fn on_pointer_release(&self, event: &ElementEvent, pos: Vec2d, mode_before: DragMode) -> EventResult {
         let mut child_result = EventResult::ignored();
         if let ElementEvent::PointerUp(pointer) = event
             && self
@@ -33,25 +28,18 @@ impl<E: Element> RawScrollableContainer<E> {
             return EventResult::ignored();
         }
         let owned_pointer = match event {
-            ElementEvent::PointerUp(pointer) => {
-                owns_pointer(self.ctrl.active_touch_id.get(), pointer.id)
-            }
-            ElementEvent::Cancel => {
-                self.ctrl.active_touch_id.get().is_some() || mode_before != DragMode::None
-            }
+            ElementEvent::PointerUp(pointer) => owns_pointer(self.ctrl.active_touch_id.get(), pointer.id),
+            ElementEvent::Cancel => self.ctrl.active_touch_id.get().is_some() || mode_before != DragMode::None,
             _ => false,
         };
-        if matches!(
-            mode_before,
-            DragMode::VerticalScrollbar | DragMode::HorizontalScrollbar
-        ) {
+        if matches!(mode_before, DragMode::VerticalScrollbar | DragMode::HorizontalScrollbar) {
             match event {
                 ElementEvent::PointerUp(pointer) => {
-                    child_result =
-                        child_result.merge(self.event_dispatcher.borrow_mut().cancel_pointer(
-                            &self.child,
-                            PointerKey::new(pointer.source, pointer.id),
-                        ));
+                    child_result = child_result.merge(
+                        self.event_dispatcher
+                            .borrow_mut()
+                            .cancel_pointer(&self.child, PointerKey::new(pointer.source, pointer.id)),
+                    );
                 }
                 ElementEvent::Cancel => {
                     child_result = child_result.merge(dispatch_child_event(self, pos, event));
@@ -86,11 +74,8 @@ impl<E: Element> RawScrollableContainer<E> {
                 if mode_before == DragMode::Content
                     && let Some((velocity, sample_dt)) = self.ctrl.flush_drag_velocity(now)
                 {
-                    self.ctrl.push_velocity(
-                        axis_velocity(self.ctrl.axis, velocity),
-                        sample_dt,
-                        now,
-                    );
+                    self.ctrl
+                        .push_velocity(axis_velocity(self.ctrl.axis, velocity), sample_dt, now);
                 }
                 let max_v = MAX_SCROLL_VELOCITY;
                 let raw = self.ctrl.smoothed_velocity(now);

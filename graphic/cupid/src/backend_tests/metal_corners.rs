@@ -11,20 +11,28 @@ use aimer_metal::*;
 use objc2_metal::MTLPixelFormat;
 
 use crate::backend::*;
-use crate::pipeline::material::{
-    MATERIAL_PIPELINE_NAME, MaterialClip, MaterialKind, MaterialRequest,
-};
+use crate::pipeline::material::{MATERIAL_PIPELINE_NAME, MaterialClip, MaterialKind, MaterialRequest};
 use crate::render_list::DrawList;
 use crate::renderer::RendererImpl;
 use crate::svg::{
-    SvgColor, SvgElementKind, SvgFill, SvgFillRule, SvgGeometry, SvgNode, SvgNodeId,
-    SvgPaintOrder, SvgPathCommand, SvgScene, SvgTransform, SvgViewport,
+    SvgColor, SvgElementKind, SvgFill, SvgFillRule, SvgGeometry, SvgNode, SvgNodeId, SvgPaintOrder, SvgPathCommand,
+    SvgScene, SvgTransform, SvgViewport,
 };
 use crate::utilities::{Color, Rect};
 
 const SIDE: u32 = 320;
-const BOX: Rect = Rect { x: 0.0, y: 0.0, width: 320.0, height: 320.0 };
-const INSET: Rect = Rect { x: 20.0, y: 20.0, width: 280.0, height: 280.0 };
+const BOX: Rect = Rect {
+    x: 0.0,
+    y: 0.0,
+    width: 320.0,
+    height: 320.0,
+};
+const INSET: Rect = Rect {
+    x: 20.0,
+    y: 20.0,
+    width: 280.0,
+    height: 280.0,
+};
 const FORMAT: MTLPixelFormat = MTLPixelFormat::RGBA8Unorm;
 const CIRCULAR: f32 = 100.0;
 const CONTINUOUS: f32 = -100.0;
@@ -67,7 +75,11 @@ fn render(backend: &MetalBackend, record: impl FnOnce(&mut DrawList)) -> Vec<u8>
                 rows_per_image: Some(SIDE),
             },
         },
-        Extent3d { width: SIDE, height: SIDE, depth_or_array_layers: 1 },
+        Extent3d {
+            width: SIDE,
+            height: SIDE,
+            depth_or_array_layers: 1,
+        },
     );
     backend.submit(encoder);
     backend.read_buffer(&readback, bytes)
@@ -90,7 +102,10 @@ fn clipped(draw: &mut DrawList, radius: f32, content: impl FnOnce(&mut DrawList)
 
 fn square_svg() -> Arc<SvgScene> {
     Arc::new(SvgScene {
-        viewport: SvgViewport { width: 10.0, height: 10.0 },
+        viewport: SvgViewport {
+            width: 10.0,
+            height: 10.0,
+        },
         nodes: Arc::new([SvgNode {
             node_id: SvgNodeId(0),
             svg_id: None,
@@ -107,7 +122,10 @@ fn square_svg() -> Arc<SvgScene> {
             opacity: 1.0,
             geometry: Some(0),
             fill_rule: SvgFillRule::NonZero,
-            fill: Some(SvgFill { color: SvgColor::rgba8(255, 0, 0, 255), rule: SvgFillRule::NonZero }),
+            fill: Some(SvgFill {
+                color: SvgColor::rgba8(255, 0, 0, 255),
+                rule: SvgFillRule::NonZero,
+            }),
             stroke: None,
             fill_paint: None,
             stroke_paint: None,
@@ -149,7 +167,9 @@ fn every_rounded_pipeline_draws_both_corner_styles_on_metal() {
 
     let scenes: [(&str, Scene); 11] = [
         ("rect fill", |draw, radius| fill(draw, BOX, radius)),
-        ("rect clip", |draw, radius| clipped(draw, radius, |draw| fill(draw, BOX, 0.0))),
+        ("rect clip", |draw, radius| {
+            clipped(draw, radius, |draw| fill(draw, BOX, 0.0))
+        }),
         ("image clip", |draw, radius| {
             let texture = draw.load_image(&[[255, 0, 0, 255]; 4].concat(), 2, 2);
             clipped(draw, radius, |draw| draw.draw_image(BOX, texture));
@@ -168,7 +188,10 @@ fn every_rounded_pipeline_draws_both_corner_styles_on_metal() {
         // A custom command carries its own clip; the draw list's does not reach it.
         ("material clip", |draw, radius| {
             let mut request = material(MaterialKind::Glass, 0.0);
-            request.clip = Some(MaterialClip { rect: [0.0, 0.0, 320.0, 320.0], corner_radii: [radius; 4] });
+            request.clip = Some(MaterialClip {
+                rect: [0.0, 0.0, 320.0, 320.0],
+                corner_radii: [radius; 4],
+            });
             draw.draw_custom(MATERIAL_PIPELINE_NAME, request);
         }),
         ("light edge", |draw, radius| {
@@ -243,7 +266,12 @@ fn apple_half(reach: f32) -> Vec<(f32, f32)> {
         (0.82 + 0.09156 * (reach - 1.0), 0.0),
         (0.63149, 0.07491),
     ];
-    let middle = [(0.63149, 0.07491), (0.37282, 0.16906), (0.16906, 0.37282), (0.07491, 0.63149)];
+    let middle = [
+        (0.63149, 0.07491),
+        (0.37282, 0.16906),
+        (0.16906, 0.37282),
+        (0.07491, 0.63149),
+    ];
     let point = |p: [(f32, f32); 4], s: f32| {
         let u = 1.0 - s;
         let weights = [u * u * u, 3.0 * u * u * s, 3.0 * u * s * s, s * s * s];
@@ -260,7 +288,11 @@ fn apple_half(reach: f32) -> Vec<(f32, f32)> {
 fn segment_distance(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let length = dx * dx + dy * dy;
-    let t = if length > 0.0 { (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / length).clamp(0.0, 1.0) } else { 0.0 };
+    let t = if length > 0.0 {
+        (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / length).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     (p.0 - a.0 - t * dx).hypot(p.1 - a.1 - t * dy)
 }
 
@@ -276,7 +308,10 @@ fn apple_outline(width: f32, height: f32, corners: [Corner; 4]) -> Vec<(f32, f32
     let mut outline = Vec::new();
     for (index, (radius, reach_x, reach_y)) in corners.into_iter().enumerate() {
         let from_corner = |x: f32, y: f32| {
-            (if index == 0 || index == 3 { x } else { width - x }, if index < 2 { y } else { height - y })
+            (
+                if index == 0 || index == 3 { x } else { width - x },
+                if index < 2 { y } else { height - y },
+            )
         };
         if radius == 0.0 {
             outline.push(from_corner(0.0, 0.0));
@@ -342,10 +377,25 @@ fn continuous_corners_follow_apples_curve_on_metal() {
     };
     // Room on both edges, a button short on room, unequal room, and a pill.
     let mut failures = Vec::new();
-    for (width, height, radius) in [(320.0_f32, 320.0_f32, 100.0_f32), (320.0, 100.0, 30.0), (320.0, 100.0, 40.0), (320.0, 100.0, 50.0), (250.0, 320.0, 100.0)] {
-        let rect = Rect { x: 0.0, y: 0.0, width, height };
+    for (width, height, radius) in [
+        (320.0_f32, 320.0_f32, 100.0_f32),
+        (320.0, 100.0, 30.0),
+        (320.0, 100.0, 40.0),
+        (320.0, 100.0, 50.0),
+        (250.0, 320.0, 100.0),
+    ] {
+        let rect = Rect {
+            x: 0.0,
+            y: 0.0,
+            width,
+            height,
+        };
         let pixels = render(&backend, |draw| fill(draw, rect, -radius));
-        let corner = (radius, (REACH * radius).min(width / 2.0), (REACH * radius).min(height / 2.0));
+        let corner = (
+            radius,
+            (REACH * radius).min(width / 2.0),
+            (REACH * radius).min(height / 2.0),
+        );
         let (error, x, y) = worst_alpha_error(&pixels, width, height, [corner; 4]);
         if error > 20.0 {
             failures.push(format!("{width}x{height} r={radius}: {error:.0}/255 at ({x}, {y})"));
@@ -363,24 +413,75 @@ fn uneven_continuous_corners_share_their_sides_like_apples_on_metal() {
     // Each shape is a size, the radii asked for, and the corners SwiftUI's
     // `UnevenRoundedRectangle(style: .continuous)` answers with.
     let shapes: [(&str, f32, f32, [f32; 4], [Corner; 4]); 6] = [
-        ("one large corner", 300.0, 200.0, [0.0, 150.0, 0.0, 0.0],
-            [SQUARE, (150.0, 229.3, 200.0), SQUARE, SQUARE]),
-        ("sheet", 300.0, 200.0, [100.0, 100.0, 0.0, 0.0],
-            [(100.0, 150.0, 152.866), (100.0, 150.0, 152.866), SQUARE, SQUARE]),
-        ("four sizes", 300.0, 200.0, [200.0, 150.0, 100.0, 50.0],
-            [(150.0, 180.0, 150.0), (100.0, 120.0, 100.0), (100.0, 152.866, 100.0), (50.0, 76.433, 50.0)]),
-        ("wide, sides limit in turn", 300.0, 250.0, [250.0, 180.0, 0.0, 150.0],
-            [(125.0, 136.364, 125.0), (150.0, 163.636, 229.3), SQUARE, (125.0, 191.083, 125.0)]),
-        ("tall, a corner grows back", 190.0, 258.0, [467.0, 105.0, 0.0, 470.0],
-            [(95.0, 95.0, 95.0), (95.0, 95.0, 145.22), SQUARE, (163.0, 190.0, 163.0)]),
-        ("opposite corners overlap", 300.0, 200.0, [200.0, 0.0, 200.0, 0.0],
-            [(200.0, 300.0, 200.0), SQUARE, (200.0, 300.0, 200.0), SQUARE]),
+        (
+            "one large corner",
+            300.0,
+            200.0,
+            [0.0, 150.0, 0.0, 0.0],
+            [SQUARE, (150.0, 229.3, 200.0), SQUARE, SQUARE],
+        ),
+        (
+            "sheet",
+            300.0,
+            200.0,
+            [100.0, 100.0, 0.0, 0.0],
+            [(100.0, 150.0, 152.866), (100.0, 150.0, 152.866), SQUARE, SQUARE],
+        ),
+        (
+            "four sizes",
+            300.0,
+            200.0,
+            [200.0, 150.0, 100.0, 50.0],
+            [
+                (150.0, 180.0, 150.0),
+                (100.0, 120.0, 100.0),
+                (100.0, 152.866, 100.0),
+                (50.0, 76.433, 50.0),
+            ],
+        ),
+        (
+            "wide, sides limit in turn",
+            300.0,
+            250.0,
+            [250.0, 180.0, 0.0, 150.0],
+            [
+                (125.0, 136.364, 125.0),
+                (150.0, 163.636, 229.3),
+                SQUARE,
+                (125.0, 191.083, 125.0),
+            ],
+        ),
+        (
+            "tall, a corner grows back",
+            190.0,
+            258.0,
+            [467.0, 105.0, 0.0, 470.0],
+            [(95.0, 95.0, 95.0), (95.0, 95.0, 145.22), SQUARE, (163.0, 190.0, 163.0)],
+        ),
+        (
+            "opposite corners overlap",
+            300.0,
+            200.0,
+            [200.0, 0.0, 200.0, 0.0],
+            [(200.0, 300.0, 200.0), SQUARE, (200.0, 300.0, 200.0), SQUARE],
+        ),
     ];
     let mut failures = Vec::new();
     for (name, width, height, asked, corners) in shapes {
-        let rect = Rect { x: 0.0, y: 0.0, width, height };
+        let rect = Rect {
+            x: 0.0,
+            y: 0.0,
+            width,
+            height,
+        };
         let pixels = render(&backend, |draw| {
-            draw.fill_rect(rect, Color::red(), asked.map(|radius| -radius), [0.0; 4], Color::transparent());
+            draw.fill_rect(
+                rect,
+                Color::red(),
+                asked.map(|radius| -radius),
+                [0.0; 4],
+                Color::transparent(),
+            );
         });
         let (error, x, y) = worst_alpha_error(&pixels, width, height, corners);
         if error > 20.0 {
@@ -405,29 +506,50 @@ fn every_rounded_pipeline_lets_a_lone_continuous_corner_pass_half_on_metal() {
         draw.pop_clip();
     };
     let scenes: [(&str, Vec<u8>); 6] = [
-        ("rect fill", render(&backend, |draw| {
-            draw.fill_rect(BOX, Color::red(), LONE, [0.0; 4], Color::transparent());
-        })),
-        ("rect clip", render(&backend, |draw| clip(draw, |draw| fill(draw, BOX, 0.0)))),
-        ("image clip", render(&backend, |draw| {
-            clip(draw, |draw| {
-                let texture = draw.load_image(&[[255, 0, 0, 255]; 4].concat(), 2, 2);
-                draw.draw_image(BOX, texture);
-            });
-        })),
-        ("svg clip", render(&backend, |draw| {
-            clip(draw, |draw| draw.draw_svg(square_svg(), BOX, Arc::from([])));
-        })),
-        ("material shape", render(&backend, |draw| {
-            let mut request = material(MaterialKind::Glass, 0.0);
-            request.corner_radii = LONE;
-            draw.draw_custom(MATERIAL_PIPELINE_NAME, request);
-        })),
-        ("material clip", render(&backend, |draw| {
-            let mut request = material(MaterialKind::Glass, 0.0);
-            request.clip = Some(MaterialClip { rect: [0.0, 0.0, 320.0, 320.0], corner_radii: LONE });
-            draw.draw_custom(MATERIAL_PIPELINE_NAME, request);
-        })),
+        (
+            "rect fill",
+            render(&backend, |draw| {
+                draw.fill_rect(BOX, Color::red(), LONE, [0.0; 4], Color::transparent());
+            }),
+        ),
+        (
+            "rect clip",
+            render(&backend, |draw| clip(draw, |draw| fill(draw, BOX, 0.0))),
+        ),
+        (
+            "image clip",
+            render(&backend, |draw| {
+                clip(draw, |draw| {
+                    let texture = draw.load_image(&[[255, 0, 0, 255]; 4].concat(), 2, 2);
+                    draw.draw_image(BOX, texture);
+                });
+            }),
+        ),
+        (
+            "svg clip",
+            render(&backend, |draw| {
+                clip(draw, |draw| draw.draw_svg(square_svg(), BOX, Arc::from([])));
+            }),
+        ),
+        (
+            "material shape",
+            render(&backend, |draw| {
+                let mut request = material(MaterialKind::Glass, 0.0);
+                request.corner_radii = LONE;
+                draw.draw_custom(MATERIAL_PIPELINE_NAME, request);
+            }),
+        ),
+        (
+            "material clip",
+            render(&backend, |draw| {
+                let mut request = material(MaterialKind::Glass, 0.0);
+                request.clip = Some(MaterialClip {
+                    rect: [0.0, 0.0, 320.0, 320.0],
+                    corner_radii: LONE,
+                });
+                draw.draw_custom(MATERIAL_PIPELINE_NAME, request);
+            }),
+        ),
     ];
     // The text pipelines only paint their own bar, so it is laid across y = 60.
     let text = render(&backend, |draw| {
@@ -532,7 +654,10 @@ fn a_large_corner_does_not_turn_the_light_on_the_opposite_edge_on_metal() {
     });
     let (near_the_corner, past_it) = (pixel(&pixels, 100, 239)[3], pixel(&pixels, 280, 239)[3]);
     assert!(past_it > 100, "straight edge: alpha {past_it}");
-    assert!(near_the_corner.abs_diff(past_it) <= 4, "alpha {near_the_corner} against {past_it}");
+    assert!(
+        near_the_corner.abs_diff(past_it) <= 4,
+        "alpha {near_the_corner} against {past_it}"
+    );
 }
 
 #[test]
@@ -559,5 +684,8 @@ fn a_square_corner_beside_a_large_one_lights_like_any_square_corner_on_metal() {
     assert!(square[1] > 100, "square box: alpha {square:?}");
     // Right at the corner, where the large arc runs into the left edge, and
     // further along it.
-    assert!(beside[0].abs_diff(square[0]) <= 4 && beside[1].abs_diff(square[1]) <= 4, "alpha {beside:?} against {square:?}");
+    assert!(
+        beside[0].abs_diff(square[0]) <= 4 && beside[1].abs_diff(square[1]) <= 4,
+        "alpha {beside:?} against {square:?}"
+    );
 }

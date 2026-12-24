@@ -38,9 +38,9 @@ impl FileFilter {
 
     /// Every image format the crate knows, including `image/*`.
     pub fn images() -> Self {
-        Self::new("Images")
-            .mime_type("image/*")
-            .extensions(["png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "avif", "bmp", "tiff"])
+        Self::new("Images").mime_type("image/*").extensions([
+            "png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "avif", "bmp", "tiff",
+        ])
     }
 
     /// Common video formats, including `video/*`.
@@ -171,7 +171,9 @@ mod tests {
 
     #[test]
     fn mime_types_are_resolved_from_extensions_without_duplicates() {
-        let filter = FileFilter::new("x").mime_type("image/png").extensions(["png", "jpg", "zzz"]);
+        let filter = FileFilter::new("x")
+            .mime_type("image/png")
+            .extensions(["png", "jpg", "zzz"]);
         assert_eq!(filter.resolved_mime_types(), ["image/png", "image/jpeg"]);
     }
 

@@ -78,15 +78,19 @@ impl RasterIcon {
 /// assert_eq!(bell.rgba().len(), 32 * 32 * 4);
 /// ```
 pub fn rasterize(icon: impl Into<SvgDocument>, size: u32, color: SvgColor) -> RasterIcon {
-    assert!((1..=MAX_SIZE).contains(&size), "icon size must be 1..={MAX_SIZE}, got {size}");
+    assert!(
+        (1..=MAX_SIZE).contains(&size),
+        "icon size must be 1..={MAX_SIZE}, got {size}"
+    );
     let document: SvgDocument = icon.into();
     let side = size as usize * SUPERSAMPLE;
-    let mut mask = Mask { side, bits: vec![false; side * side] };
+    let mut mask = Mask {
+        side,
+        bits: vec![false; side * side],
+    };
 
     let scene = document.scene();
-    let fit = document
-        .fit_transform(size as f32, size as f32)
-        .unwrap_or_default();
+    let fit = document.fit_transform(size as f32, size as f32).unwrap_or_default();
     let mut points = Vec::new();
     for node in scene.nodes.iter() {
         if !node.visible || node.is_definition {
@@ -125,7 +129,11 @@ fn flatten(commands: &[SvgPathCommand], to_pixels: SvgTransform, points: &mut Ve
 
     let finish = |paths: &mut Vec<Path>, points: &Vec<(f32, f32)>, start: usize, closed: bool| {
         if points.len() > start {
-            paths.push(Path { start, end: points.len(), closed });
+            paths.push(Path {
+                start,
+                end: points.len(),
+                closed,
+            });
         }
     };
 
@@ -142,7 +150,12 @@ fn flatten(commands: &[SvgPathCommand], to_pixels: SvgTransform, points: &mut Ve
                 current = to_pixels.transform_point(x, y);
                 points.push(current);
             }
-            SvgPathCommand::QuadraticTo { control_x, control_y, x, y } => {
+            SvgPathCommand::QuadraticTo {
+                control_x,
+                control_y,
+                x,
+                y,
+            } => {
                 let control = to_pixels.transform_point(control_x, control_y);
                 let end = to_pixels.transform_point(x, y);
                 let steps = steps_for(&[current, control, end]);
@@ -156,7 +169,14 @@ fn flatten(commands: &[SvgPathCommand], to_pixels: SvgTransform, points: &mut Ve
                 }
                 current = end;
             }
-            SvgPathCommand::CubicTo { control1_x, control1_y, control2_x, control2_y, x, y } => {
+            SvgPathCommand::CubicTo {
+                control1_x,
+                control1_y,
+                control2_x,
+                control2_y,
+                x,
+                y,
+            } => {
                 let c1 = to_pixels.transform_point(control1_x, control1_y);
                 let c2 = to_pixels.transform_point(control2_x, control2_y);
                 let end = to_pixels.transform_point(x, y);
@@ -232,7 +252,9 @@ impl Mask {
                     SvgFillRule::NonZero => winding != 0,
                     SvgFillRule::EvenOdd => (index + 1) % 2 == 1,
                 };
-                let Some(&(next, _)) = crossings.get(index + 1) else { break };
+                let Some(&(next, _)) = crossings.get(index + 1) else {
+                    break;
+                };
                 if inside {
                     self.span(row, x * scale, next * scale);
                 }
@@ -310,7 +332,11 @@ impl Mask {
                 rgba.extend_from_slice(&[r, g, b, channel(alpha)]);
             }
         }
-        RasterIcon { width: size as u32, height: size as u32, rgba }
+        RasterIcon {
+            width: size as u32,
+            height: size as u32,
+            rgba,
+        }
     }
 }
 
@@ -331,9 +357,7 @@ mod tests {
 
     #[test]
     fn a_filled_square_covers_its_pixels_and_nothing_else() {
-        let square = document(
-            r#"<svg viewBox="0 0 8 8" fill="black"><path d="M2 2h4v4h-4z"/></svg>"#,
-        );
+        let square = document(r#"<svg viewBox="0 0 8 8" fill="black"><path d="M2 2h4v4h-4z"/></svg>"#);
         let icon = rasterize(square, 8, WHITE);
         assert_eq!(alpha(&icon, 3, 3), 255);
         assert_eq!(alpha(&icon, 2, 2), 255);
@@ -379,7 +403,12 @@ mod tests {
             let total: u32 = icon.rgba().chunks(4).map(|px| u32::from(px[3])).sum();
             total as f32 / 255.0 / (icon.width() * icon.height()) as f32
         };
-        assert!((ink(&small) - ink(&large)).abs() < 0.02, "{} vs {}", ink(&small), ink(&large));
+        assert!(
+            (ink(&small) - ink(&large)).abs() < 0.02,
+            "{} vs {}",
+            ink(&small),
+            ink(&large)
+        );
         assert!(ink(&large) > 0.05, "a bell has ink");
     }
 

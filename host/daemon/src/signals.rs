@@ -23,7 +23,10 @@ fn set_target(handle: Option<DaemonHandle>) {
 }
 
 /// Mobile and web hosts deliver no requests, so nothing reads the target there.
-#[cfg_attr(any(target_os = "android", target_os = "ios", target_arch = "wasm32"), allow(dead_code))]
+#[cfg_attr(
+    any(target_os = "android", target_os = "ios", target_arch = "wasm32"),
+    allow(dead_code)
+)]
 fn target() -> Option<DaemonHandle> {
     TARGET.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
 }
@@ -195,10 +198,7 @@ mod imp {
     }
 }
 
-#[cfg(not(any(
-    all(unix, not(any(target_os = "android", target_os = "ios"))),
-    target_os = "windows"
-)))]
+#[cfg(not(any(all(unix, not(any(target_os = "android", target_os = "ios"))), target_os = "windows")))]
 mod imp {
     pub(super) fn install() {}
     pub(super) fn reset() {}

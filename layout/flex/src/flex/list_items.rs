@@ -102,9 +102,7 @@ impl<T: 'static> From<Vec<T>> for ListItems<T> {
     fn from(items: Vec<T>) -> Self {
         // `Shared` retains the boxed slice as it is, so the elements are not
         // copied; `into_boxed_slice` only shrinks a vector with spare capacity.
-        Shared::<[T]>::from(items.into_boxed_slice())
-            .into_share_ref()
-            .into()
+        Shared::<[T]>::from(items.into_boxed_slice()).into_share_ref().into()
     }
 }
 

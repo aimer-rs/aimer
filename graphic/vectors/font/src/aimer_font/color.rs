@@ -61,8 +61,7 @@ impl ColorTables {
             .binary_search_by_key(&glyph_id, |base| base.glyph_id)
             .ok()
             .map(|index| self.base_glyphs[index])?;
-        self.layers
-            .get(base.first_layer..base.first_layer + base.layer_count)
+        self.layers.get(base.first_layer..base.first_layer + base.layer_count)
     }
 
     pub(crate) fn palette_color(&self, palette_index: u16) -> Option<ColorRgba> {
@@ -72,9 +71,7 @@ impl ColorTables {
             // path and keeps COLR foreground layers deterministic.
             return Some(ColorRgba::new(0, 0, 0, 255));
         }
-        self.default_palette
-            .get(usize::from(palette_index))
-            .copied()
+        self.default_palette.get(usize::from(palette_index)).copied()
     }
 }
 
@@ -100,8 +97,7 @@ pub(crate) fn parse(face: &SfntFace<'_>) -> Result<Option<ColorTables>, SfntErro
     };
 
     for layer in &layers {
-        if layer.palette_index != FOREGROUND_PALETTE_INDEX
-            && usize::from(layer.palette_index) >= default_palette.len()
+        if layer.palette_index != FOREGROUND_PALETTE_INDEX && usize::from(layer.palette_index) >= default_palette.len()
         {
             return Err(SfntError::MalformedTable(CPAL_TAG));
         }
@@ -114,9 +110,7 @@ pub(crate) fn parse(face: &SfntFace<'_>) -> Result<Option<ColorTables>, SfntErro
     }))
 }
 
-fn parse_colr_v0(
-    table: &[u8],
-) -> Result<Option<(Vec<BaseColorGlyph>, Vec<ColorLayer>)>, SfntError> {
+fn parse_colr_v0(table: &[u8]) -> Result<Option<(Vec<BaseColorGlyph>, Vec<ColorLayer>)>, SfntError> {
     let reader = Reader::new(table);
     if table.len() < 14 {
         return Err(SfntError::MalformedTable(COLR_TAG));
@@ -129,8 +123,7 @@ fn parse_colr_v0(
 
     let base_count = usize::from(reader.u16(2)?);
     let base_offset = usize::try_from(reader.u32(4)?).map_err(|_| SfntError::ArithmeticOverflow)?;
-    let layer_offset =
-        usize::try_from(reader.u32(8)?).map_err(|_| SfntError::ArithmeticOverflow)?;
+    let layer_offset = usize::try_from(reader.u32(8)?).map_err(|_| SfntError::ArithmeticOverflow)?;
     let layer_count = usize::from(reader.u16(12)?);
 
     if base_count > MAX_BASE_COLOR_GLYPHS || layer_count > MAX_COLOR_LAYERS {
@@ -188,8 +181,7 @@ fn parse_cpal_default_palette(table: &[u8]) -> Result<Option<Vec<ColorRgba>>, Sf
     let palette_entries = usize::from(reader.u16(2)?);
     let palette_count = usize::from(reader.u16(4)?);
     let color_record_count = usize::from(reader.u16(6)?);
-    let color_records_offset =
-        usize::try_from(reader.u32(8)?).map_err(|_| SfntError::ArithmeticOverflow)?;
+    let color_records_offset = usize::try_from(reader.u32(8)?).map_err(|_| SfntError::ArithmeticOverflow)?;
     if palette_entries == 0
         || palette_entries > MAX_PALETTE_ENTRIES
         || palette_count == 0

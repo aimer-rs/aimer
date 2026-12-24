@@ -86,9 +86,7 @@ impl Widget for Page {
                 SizedBox::new()
                     .width(Dimension::Px(160.0))
                     .height(Dimension::Px(120.0))
-                    .box_child(
-                        Column::new().children(vec![growing.boxed(), swatch(60.0, 10.0, 90)]),
-                    )
+                    .box_child(Column::new().children(vec![growing.boxed(), swatch(60.0, 10.0, 90)]))
                     .boxed(),
             ),
             Place::Open => rows.push(growing.boxed()),
@@ -152,8 +150,7 @@ impl Scene {
         self.walk(&mut |_, node| {
             let Some(node) = node else { return };
             let tree = self.app.app.render_tree();
-            let (Ok(bounds), Ok(snapshot)) = (tree.element_bounds(node), tree.draw_list_snapshot(node))
-            else {
+            let (Ok(bounds), Ok(snapshot)) = (tree.element_bounds(node), tree.draw_list_snapshot(node)) else {
                 return;
             };
             out.insert(node, (bounds, format!("{:?}", snapshot.commands)));
@@ -201,9 +198,7 @@ fn run(place: Place, heights: &[f32], scoped_sync_disabled: bool) -> (Vec<Layout
 /// Runs `heights` in a scoped and a full-only application, asserting the same
 /// layout after every step; returns the scoped one's (full, scoped) counts.
 fn compare(place: Place, heights: &[f32]) -> (u64, u64) {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (scoped, counts) = run(place, heights, false);
     let (full, reference) = run(place, heights, true);
     for (number, (scoped, full)) in scoped.iter().zip(&full).enumerate() {
@@ -223,7 +218,10 @@ fn a_size_change_inside_a_fixed_panel_is_synchronized_without_the_rest_of_the_wi
 #[test]
 fn a_size_change_that_moves_everything_below_it_stays_exact() {
     let (full, scoped) = compare(Place::Open, &[60.0, 30.0, 90.0]);
-    assert_eq!(full, 0, "the window kept its shape, so nothing needed a full collection (scoped {scoped})");
+    assert_eq!(
+        full, 0,
+        "the window kept its shape, so nothing needed a full collection (scoped {scoped})"
+    );
 }
 
 fn covers(damage: &aimer_cupid::damage_region::DamageSet, rect: Rect) -> bool {
@@ -244,9 +242,7 @@ fn covers(damage: &aimer_cupid::damage_region::DamageSet, rect: Rect) -> bool {
 /// Grows the box once and checks the damage of the frame that shows it.
 /// Returns whether that damage was the whole window.
 fn damage_after_growing(place: Place) -> bool {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut scene = Scene::new(place, false);
     let _ = direct_headless_frame_packet(&mut scene.app);
     let before = scene.nodes();
@@ -256,7 +252,11 @@ fn damage_after_growing(place: Place) -> bool {
     let after = scene.nodes();
     for (node, (bounds, recording)) in &after {
         let Some((old_bounds, old_recording)) = before.get(node) else {
-            assert!(covers(damage, *bounds), "added node {node:?} at {bounds:?} not repainted: {:?}", damage.regions());
+            assert!(
+                covers(damage, *bounds),
+                "added node {node:?} at {bounds:?} not repainted: {:?}",
+                damage.regions()
+            );
             continue;
         };
         if old_bounds != bounds || old_recording != recording {
@@ -269,7 +269,11 @@ fn damage_after_growing(place: Place) -> bool {
     }
     for (node, (bounds, _)) in &before {
         if !after.contains_key(node) {
-            assert!(covers(damage, *bounds), "removed node {node:?} left {bounds:?}: {:?}", damage.regions());
+            assert!(
+                covers(damage, *bounds),
+                "removed node {node:?} left {bounds:?}: {:?}",
+                damage.regions()
+            );
         }
     }
     damage.is_full()
@@ -277,7 +281,10 @@ fn damage_after_growing(place: Place) -> bool {
 
 #[test]
 fn a_size_change_inside_a_fixed_panel_repaints_only_the_panel() {
-    assert!(!damage_after_growing(Place::FixedPanel), "the whole window was repainted");
+    assert!(
+        !damage_after_growing(Place::FixedPanel),
+        "the whole window was repainted"
+    );
 }
 
 #[test]
@@ -300,10 +307,18 @@ impl Widget for Sidebar {
                     .handle_thickness(10.0)
                     .direction(Direction::RIGHT)
                     // Fills the panel, so what it records follows the drag.
-                    .child(aimer_container::Container::new().color(Color::Rgb(60, 60, 200)).child(SizedBox::new()))
+                    .child(
+                        aimer_container::Container::new()
+                            .color(Color::Rgb(60, 60, 200))
+                            .child(SizedBox::new()),
+                    )
                     .boxed(),
                 aimer_flex::Expanded::new()
-                    .child(aimer_container::Container::new().color(Color::Rgb(160, 160, 200)).child(SizedBox::new()))
+                    .child(
+                        aimer_container::Container::new()
+                            .color(Color::Rgb(160, 160, 200))
+                            .child(SizedBox::new()),
+                    )
                     .boxed(),
             ])
             .to_element(ctx)
@@ -312,9 +327,7 @@ impl Widget for Sidebar {
 
 #[test]
 fn a_dragged_sidebar_keeps_the_window_shape_and_skips_the_full_synchronization() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let run = |scoped_sync_disabled: bool| {
         let mut app = AimerApp::start_headless_with(
             Sidebar,
@@ -360,7 +373,11 @@ fn a_dragged_sidebar_keeps_the_window_shape_and_skips_the_full_synchronization()
                 ));
                 element.visit_retained_children(&mut |_, child| go(child, app, out));
             }
-            go(app.app.widget_root.as_ref().expect("mounted").as_ref(), &app, &mut layout);
+            go(
+                app.app.widget_root.as_ref().expect("mounted").as_ref(),
+                &app,
+                &mut layout,
+            );
             widths.push(layout);
         }
         let after = app.app.render_tree.sync_counts;
@@ -370,7 +387,10 @@ fn a_dragged_sidebar_keeps_the_window_shape_and_skips_the_full_synchronization()
     let (full_layouts, _, _) = run(true);
     assert_eq!(scoped_layouts, full_layouts, "the scoped application diverged");
     assert_ne!(scoped_layouts[0], scoped_layouts[3], "the drag moved something");
-    assert_eq!(full, 0, "a drag step needed the whole window synchronized (scoped {scoped})");
+    assert_eq!(
+        full, 0,
+        "a drag step needed the whole window synchronized (scoped {scoped})"
+    );
 }
 
 /// Every node of `app` with its world bounds and what it recorded.
@@ -395,9 +415,7 @@ fn node_states<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> HashMap<Render
 
 #[test]
 fn a_drag_step_repaints_what_it_moved_and_not_the_whole_window() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = AimerApp::start_headless_with(
         Column::new().children(vec![
             Sidebar.boxed(),

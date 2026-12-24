@@ -48,12 +48,7 @@ impl ShapeColor {
     /// Creates a color from 8-bit channels.
     #[inline]
     pub const fn rgba8(r: u8, g: u8, b: u8, a: u8) -> Self {
-        Self::rgba(
-            r as f32 / 255.0,
-            g as f32 / 255.0,
-            b as f32 / 255.0,
-            a as f32 / 255.0,
-        )
+        Self::rgba(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, a as f32 / 255.0)
     }
 
     /// Returns whether every channel is finite and in range.
@@ -110,9 +105,7 @@ impl fmt::Display for PaintError {
             Self::InvalidColor => f.write_str("shape color must be finite and in 0..=1"),
             Self::InvalidStrokeWidth => f.write_str("stroke width must be finite and positive"),
             Self::InvalidMiterLimit => f.write_str("miter limit must be finite and at least one"),
-            Self::InvalidDash => f.write_str(
-                "dash entries must be finite, positive, and bounded with a non-zero sum",
-            ),
+            Self::InvalidDash => f.write_str("dash entries must be finite, positive, and bounded with a non-zero sum"),
             Self::TooManyDashSegments { limit } => {
                 write!(f, "dash array exceeds the {limit}-entry limit")
             }
@@ -120,9 +113,7 @@ impl fmt::Display for PaintError {
                 write!(f, "dash limit cannot exceed {limit} entries")
             }
             Self::InvalidOpacity => f.write_str("opacity must be finite and in 0..=1"),
-            Self::InvalidTransform => {
-                f.write_str("shape transform must be finite and non-singular")
-            }
+            Self::InvalidTransform => f.write_str("shape transform must be finite and non-singular"),
         }
     }
 }
@@ -236,11 +227,7 @@ impl DashSettings {
     }
 
     /// Validates and creates a dash pattern with an explicit entry limit.
-    pub fn with_limit(
-        segments: impl IntoIterator<Item = f32>,
-        offset: f32,
-        limit: usize,
-    ) -> Result<Self, PaintError> {
+    pub fn with_limit(segments: impl IntoIterator<Item = f32>, offset: f32, limit: usize) -> Result<Self, PaintError> {
         if limit > crate::DEFAULT_MAX_DASH_SEGMENTS {
             return Err(PaintError::InvalidDashLimit {
                 limit: crate::DEFAULT_MAX_DASH_SEGMENTS,
@@ -256,12 +243,14 @@ impl DashSettings {
             }
             values.push(value);
         }
-        if values.iter().any(|value| {
-            !value.is_finite() || *value <= 0.0 || *value > crate::DEFAULT_MAX_ABS_COORDINATE
-        }) || (!values.is_empty() && {
-            let total = values.iter().copied().sum::<f32>();
-            !total.is_finite() || total <= 0.0
-        }) {
+        if values
+            .iter()
+            .any(|value| !value.is_finite() || *value <= 0.0 || *value > crate::DEFAULT_MAX_ABS_COORDINATE)
+            || (!values.is_empty() && {
+                let total = values.iter().copied().sum::<f32>();
+                !total.is_finite() || total <= 0.0
+            })
+        {
             return Err(PaintError::InvalidDash);
         }
         Ok(Self {
@@ -362,11 +351,7 @@ impl StrokeStyle {
     }
 
     /// Replaces the dash pattern after validating it.
-    pub fn with_dash(
-        mut self,
-        segments: impl IntoIterator<Item = f32>,
-        offset: f32,
-    ) -> Result<Self, PaintError> {
+    pub fn with_dash(mut self, segments: impl IntoIterator<Item = f32>, offset: f32) -> Result<Self, PaintError> {
         self.dash = DashSettings::new(segments, offset)?;
         Ok(self)
     }
@@ -382,10 +367,7 @@ impl StrokeStyle {
         if !self.color.is_valid() {
             return Err(PaintError::InvalidColor);
         }
-        if !self.width.is_finite()
-            || self.width <= 0.0
-            || self.width > crate::DEFAULT_MAX_ABS_COORDINATE
-        {
+        if !self.width.is_finite() || self.width <= 0.0 || self.width > crate::DEFAULT_MAX_ABS_COORDINATE {
             return Err(PaintError::InvalidStrokeWidth);
         }
         if !self.miter_limit.is_finite()

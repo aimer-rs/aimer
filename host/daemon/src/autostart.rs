@@ -42,7 +42,11 @@ impl Autostart {
     /// Describes an entry named `id`, launching the current executable.
     #[inline]
     pub fn new(id: impl Into<String>) -> Self {
-        Self { id: id.into(), program: None, args: Vec::new() }
+        Self {
+            id: id.into(),
+            program: None,
+            args: Vec::new(),
+        }
     }
 
     /// The program to launch instead of the current executable.
@@ -109,9 +113,10 @@ impl Autostart {
             Some(program) => program.clone(),
             None => std::env::current_exe()?,
         };
-        let program = program.into_os_string().into_string().map_err(|_| {
-            io::Error::new(io::ErrorKind::InvalidInput, "the program path is not valid Unicode")
-        })?;
+        let program = program
+            .into_os_string()
+            .into_string()
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "the program path is not valid Unicode"))?;
         let mut argv = Vec::with_capacity(1 + self.args.len());
         argv.push(program);
         argv.extend(self.args.iter().cloned());
@@ -125,7 +130,9 @@ fn validate_id(id: &str) -> io::Result<()> {
     let valid = !id.is_empty()
         && id.len() <= 128
         && !id.starts_with('.')
-        && id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
     if valid {
         Ok(())
     } else {
@@ -243,9 +250,9 @@ fn windows_quote(arg: &str) -> String {
 /// half-written entry for the login machinery to trip over.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 fn write_atomically(path: &std::path::Path, contents: &str) -> io::Result<()> {
-    let parent = path.parent().ok_or_else(|| {
-        io::Error::new(io::ErrorKind::InvalidInput, "the entry path has no parent directory")
-    })?;
+    let parent = path
+        .parent()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the entry path has no parent directory"))?;
     std::fs::create_dir_all(parent)?;
     let temporary = path.with_extension("tmp");
     std::fs::write(&temporary, contents)?;
@@ -313,9 +320,8 @@ mod imp {
     fn path(id: &str) -> io::Result<PathBuf> {
         let xdg = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
         let home = std::env::var_os("HOME").map(PathBuf::from);
-        entry_path(xdg.as_deref(), home.as_deref(), id).ok_or_else(|| {
-            io::Error::new(io::ErrorKind::NotFound, "neither XDG_CONFIG_HOME nor HOME is set")
-        })
+        entry_path(xdg.as_deref(), home.as_deref(), id)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "neither XDG_CONFIG_HOME nor HOME is set"))
     }
 
     pub(super) fn enable(id: &str, argv: &[String]) -> io::Result<()> {
@@ -337,8 +343,8 @@ mod imp {
 
     use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
     use windows_sys::Win32::System::Registry::{
-        HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ, RegCloseKey,
-        RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
+        HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ, RegCloseKey, RegDeleteValueW, RegOpenKeyExW,
+        RegQueryValueExW, RegSetValueExW,
     };
 
     use super::windows_command_line;
@@ -348,7 +354,11 @@ mod imp {
     }
 
     fn check(code: u32) -> io::Result<()> {
-        if code == ERROR_SUCCESS { Ok(()) } else { Err(io::Error::from_raw_os_error(code as i32)) }
+        if code == ERROR_SUCCESS {
+            Ok(())
+        } else {
+            Err(io::Error::from_raw_os_error(code as i32))
+        }
     }
 
     /// The `Run` key, closed on drop.
@@ -388,9 +398,7 @@ mod imp {
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "the command line is too long"))?;
         // SAFETY: `name` is NUL-terminated, and `command` holds `bytes` bytes of
         // UTF-16 including its terminator, as `REG_SZ` requires.
-        let code = unsafe {
-            RegSetValueExW(key.0, name.as_ptr(), 0, REG_SZ, command.as_ptr().cast(), bytes)
-        };
+        let code = unsafe { RegSetValueExW(key.0, name.as_ptr(), 0, REG_SZ, command.as_ptr().cast(), bytes) };
         check(code)
     }
 
@@ -399,7 +407,11 @@ mod imp {
         let name = wide(id);
         // SAFETY: `name` is NUL-terminated.
         let code = unsafe { RegDeleteValueW(key.0, name.as_ptr()) };
-        if code == ERROR_FILE_NOT_FOUND { Ok(()) } else { check(code) }
+        if code == ERROR_FILE_NOT_FOUND {
+            Ok(())
+        } else {
+            check(code)
+        }
     }
 
     pub(super) fn is_enabled(id: &str) -> io::Result<bool> {
@@ -542,7 +554,10 @@ mod tests {
     #[test]
     fn macos_entry_lives_in_launch_agents() {
         let path = imp::entry_path(std::path::Path::new("/Users/me"), "com.example.d");
-        assert_eq!(path, PathBuf::from("/Users/me/Library/LaunchAgents/com.example.d.plist"));
+        assert_eq!(
+            path,
+            PathBuf::from("/Users/me/Library/LaunchAgents/com.example.d.plist")
+        );
     }
 
     #[cfg(target_os = "linux")]

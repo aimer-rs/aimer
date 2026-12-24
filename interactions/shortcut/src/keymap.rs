@@ -26,7 +26,9 @@ pub struct Keymap<A> {
 impl<A> Default for Keymap<A> {
     #[inline]
     fn default() -> Self {
-        Self { bindings: HashMap::new() }
+        Self {
+            bindings: HashMap::new(),
+        }
     }
 }
 
@@ -92,10 +94,7 @@ impl<A> Keymap<A> {
 /// let chord = "Ctrl+S".parse().unwrap();
 /// assert_eq!(resolve([&editor, &window], &chord), Some(&"save file"));
 /// ```
-pub fn resolve<'a, A: 'a>(
-    chain: impl IntoIterator<Item = &'a Keymap<A>>,
-    chord: &KeyChord,
-) -> Option<&'a A> {
+pub fn resolve<'a, A: 'a>(chain: impl IntoIterator<Item = &'a Keymap<A>>, chord: &KeyChord) -> Option<&'a A> {
     chain.into_iter().find_map(|scope| scope.get(chord))
 }
 

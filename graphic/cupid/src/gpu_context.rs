@@ -2,8 +2,7 @@
 use aimer_utils::warn;
 use aimer_utils::{SyncFuture, debug, error, info};
 use wgpu::{
-    Device, Instance, Limits, Queue, Surface, SurfaceColorSpace, SurfaceConfiguration,
-    SurfaceTexture, TextureFormat,
+    Device, Instance, Limits, Queue, Surface, SurfaceColorSpace, SurfaceConfiguration, SurfaceTexture, TextureFormat,
 };
 use winit::dpi::PhysicalSize;
 use winit::window::Window;
@@ -108,9 +107,7 @@ async fn create_gpu<'w>(
             })
             .await
             .map_err(|second_err| {
-                format!(
-                    "failed to find a suitable adapter: {first_err}; fallback adapter: {second_err}"
-                )
+                format!("failed to find a suitable adapter: {first_err}; fallback adapter: {second_err}")
             })?,
     };
 
@@ -230,21 +227,13 @@ impl<'w> GpuContext<'w> {
                         break;
                     }
                     Err(err) => {
-                        warn!(
-                            "GPU initialization with {:?} failed, Trying other Backend",
-                            backend
-                        );
+                        warn!("GPU initialization with {:?} failed, Trying other Backend", backend);
                         failures.push(format!("{backend:?}: {err}"));
                     }
                 }
             }
 
-            initialized.unwrap_or_else(|| {
-                panic!(
-                    "Failed to initialize WebGPU or WebGL: {}",
-                    failures.join("; ")
-                )
-            })
+            initialized.unwrap_or_else(|| panic!("Failed to initialize WebGPU or WebGL: {}", failures.join("; ")))
         };
 
         #[cfg(not(target_arch = "wasm32"))]
@@ -269,17 +258,12 @@ impl<'w> GpuContext<'w> {
         };
 
         #[cfg(not(target_arch = "wasm32"))]
-        let (device, queue, surface, adapter) = create_gpu(window, size, backends)
-            .await
-            .unwrap_or_else(|err| {
-                error!("Failed to initialize GPU: {}", err);
-                std::process::exit(1);
-            });
+        let (device, queue, surface, adapter) = create_gpu(window, size, backends).await.unwrap_or_else(|err| {
+            error!("Failed to initialize GPU: {}", err);
+            std::process::exit(1);
+        });
 
-        debug!(
-            "Current Activated Backend: {:?}",
-            adapter.get_info().backend
-        );
+        debug!("Current Activated Backend: {:?}", adapter.get_info().backend);
 
         let caps = surface.get_capabilities(&adapter);
 

@@ -89,8 +89,7 @@ pub fn install() {
             return;
         }
         let class = (*delegate).class() as *const _ as *mut objc::runtime::Class;
-        let implementation: objc::runtime::Imp =
-            std::mem::transmute(open_urls as extern "C" fn(&Object, Sel, Id, Id));
+        let implementation: objc::runtime::Imp = std::mem::transmute(open_urls as extern "C" fn(&Object, Sel, Id, Id));
         let added = class_addMethod(class, sel!(application:openURLs:), implementation, c"v@:@@".as_ptr());
         if added != objc::runtime::NO {
             // AppKit may have looked at what its delegate answers when it was

@@ -92,10 +92,7 @@ impl FocusTrap {
     #[inline]
     pub fn acquire() -> Self {
         let id = FocusTrapId(NEXT_TRAP.with(|next| {
-            let id = next
-                .get()
-                .checked_add(1)
-                .expect("exhausted all focus trap identities");
+            let id = next.get().checked_add(1).expect("exhausted all focus trap identities");
             next.set(id);
             id
         }));

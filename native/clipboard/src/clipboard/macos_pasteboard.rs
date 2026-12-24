@@ -43,8 +43,15 @@ impl PasteboardText {
         // is made of several regions is where they are gathered.
         let bytes = unsafe { data.as_bytes_unchecked() };
         std::str::from_utf8(bytes).ok()?;
-        let (pointer, len) = (NonNull::new(bytes.as_ptr().cast_mut()).unwrap_or(NonNull::dangling()), bytes.len());
-        Some(Self { _data: data, bytes: pointer, len })
+        let (pointer, len) = (
+            NonNull::new(bytes.as_ptr().cast_mut()).unwrap_or(NonNull::dangling()),
+            bytes.len(),
+        );
+        Some(Self {
+            _data: data,
+            bytes: pointer,
+            len,
+        })
     }
 }
 
@@ -120,7 +127,13 @@ mod tests {
     fn what_is_written_in_pieces_reads_back_as_one_text() {
         let pasteboard = private_pasteboard();
         let big = "caf\u{e9} \u{4f60}\u{597d} line\n".repeat(200_000);
-        for pieces in [vec![], vec![""], vec!["hello"], vec!["a", "b\u{e9}", "\u{1f468}\u{200d}\u{1f469}", "\n"], vec![big.as_str()]] {
+        for pieces in [
+            vec![],
+            vec![""],
+            vec!["hello"],
+            vec!["a", "b\u{e9}", "\u{1f468}\u{200d}\u{1f469}", "\n"],
+            vec![big.as_str()],
+        ] {
             assert!(write_to(&pasteboard, &pieces), "{} pieces", pieces.len());
             let read = read_from(&pasteboard);
             let expected: String = pieces.concat();
@@ -140,7 +153,9 @@ mod tests {
         assert!(write_to(&pasteboard, &["something else entirely"]));
         drop(pasteboard);
         assert_eq!((*text).as_ref(), "kept alive");
-        let on_another_thread = std::thread::spawn(move || (*text).as_ref().to_owned()).join().expect("the thread ends");
+        let on_another_thread = std::thread::spawn(move || (*text).as_ref().to_owned())
+            .join()
+            .expect("the thread ends");
         assert_eq!(on_another_thread, "kept alive");
     }
 
@@ -150,7 +165,12 @@ mod tests {
         let data = NSMutableData::new();
         let bytes = [0x66_u8, 0xff, 0xfe, 0x67];
         // SAFETY: the pointer and length describe `bytes`.
-        unsafe { data.appendBytes_length(NonNull::new(bytes.as_ptr().cast_mut().cast()).expect("not null"), bytes.len()) };
+        unsafe {
+            data.appendBytes_length(
+                NonNull::new(bytes.as_ptr().cast_mut().cast()).expect("not null"),
+                bytes.len(),
+            )
+        };
         // SAFETY: plain message sends to a live pasteboard.
         unsafe {
             pasteboard.clearContents();

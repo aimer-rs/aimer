@@ -84,9 +84,7 @@ impl fmt::Display for VaultError {
             }
             Self::Locked => f.write_str("the secret store is locked"),
             Self::Denied => f.write_str("access to the secret store was denied"),
-            Self::MissingEntitlement => {
-                f.write_str("the application is not entitled to use the secret store")
-            }
+            Self::MissingEntitlement => f.write_str("the application is not entitled to use the secret store"),
             Self::Interrupted => f.write_str("the vault operation was interrupted"),
             Self::Failed => f.write_str("the secret store reported a failure"),
             Self::Backend { code } => write!(f, "secret store failure (code {code})"),

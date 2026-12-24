@@ -25,8 +25,8 @@
 
 use aimer::quiver::{NewWindow, WindowAttr, WindowId};
 use aimer::reopen::{self, ReopenSubscription};
-use aimer::tray::{self, AppTray, Tray, TrayButton, TrayEvent, TrayItemId, TrayMenu};
 use aimer::style::AnimatedTheme;
+use aimer::tray::{self, AppTray, Tray, TrayButton, TrayEvent, TrayItemId, TrayMenu};
 use aimer::venus::{Lifecycle, LifecycleSubscription, on_lifecycle};
 use aimer::*;
 use std::cell::Cell;
@@ -63,21 +63,38 @@ thread_local! {
 
 /// The first of `known` that is open. Pure, so it is tested without windows.
 fn open_among(known: &[WindowId], is_open: impl Fn(WindowId) -> bool) -> Option<WindowId> {
-    known.iter().copied().find(|id| is_open(*id))
+    known
+        .iter()
+        .copied()
+        .find(|id| is_open(*id))
 }
 
 /// Shows the showcase window: the one that is open, brought forward, or a new
 /// one when it has been closed.
 fn show_window() {
-    let known = [WindowId::MAIN, OPENED.get().unwrap_or(WindowId::MAIN)];
+    let known = [
+        WindowId::MAIN,
+        OPENED
+            .get()
+            .unwrap_or(WindowId::MAIN),
+    ];
     if let Some(id) = open_among(&known, WindowId::is_open) {
         id.set_minimized(false);
         id.focus();
         return;
     }
     let id = NewWindow::new()
-        .attr(WindowAttr::new().title("Jaime").inner_size(1280, 800).remember(WINDOW_NAME))
-        .builder(|_ctx| AnimatedTheme::new().data(crate::theme::app_theme()).child(crate::showcase::ExampleShowcase::new()))
+        .attr(
+            WindowAttr::new()
+                .title("Jaime")
+                .inner_size(1280, 800)
+                .remember(WINDOW_NAME),
+        )
+        .builder(|_ctx| {
+            AnimatedTheme::new()
+                .data(crate::theme::app_theme())
+                .child(crate::showcase::ExampleShowcase::new())
+        })
         .open();
     OPENED.set(Some(id));
 }
@@ -100,7 +117,10 @@ fn on_tray_event(event: TrayEvent) {
 }
 
 fn menu() -> TrayMenu {
-    TrayMenu::new().item(OPEN, "Open window").separator().item(QUIT, "Quit Jaime")
+    TrayMenu::new()
+        .item(OPEN, "Open window")
+        .separator()
+        .item(QUIT, "Quit Jaime")
 }
 
 /// What keeps the app present without a window. Dropping it removes the tray
@@ -116,13 +136,25 @@ pub struct Background {
 /// Puts the tray icon on screen and stops the daemon when the loop exits. Call
 /// it on the UI thread, once the native application exists.
 pub fn install() -> Background {
-    let icon = aimer::lucide_tray_icon(Icons::BELL, 64, aimer::svg::SvgColor::rgba8(40, 120, 255, 255))
-        .expect("a rasterized icon is a valid RGBA buffer");
-    let tray = match tray::install(Tray::new().icon(icon).tooltip("Jaime").menu(menu()), on_tray_event) {
+    let icon = aimer::lucide_tray_icon(
+        Icons::BELL,
+        64,
+        aimer::svg::SvgColor::rgba8(40, 120, 255, 255),
+    )
+    .expect("a rasterized icon is a valid RGBA buffer");
+    let tray = match tray::install(
+        Tray::new()
+            .icon(icon)
+            .tooltip("Jaime")
+            .menu(menu()),
+        on_tray_event,
+    ) {
         Ok(installed) => Some(installed),
         Err(why) => {
             #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-            eprintln!("jaime: no tray icon, closing the window will not leave a way back in: {why}");
+            eprintln!(
+                "jaime: no tray icon, closing the window will not leave a way back in: {why}"
+            );
             None
         }
     };
@@ -131,7 +163,11 @@ pub fn install() -> Background {
             crate::daemon_example::stop_on_exit();
         }
     });
-    Background { _tray: tray, _exit: exit, _reopen: reopen::subscribe(on_reopen) }
+    Background {
+        _tray: tray,
+        _exit: exit,
+        _reopen: reopen::subscribe(on_reopen),
+    }
 }
 
 #[cfg(test)]
@@ -141,7 +177,10 @@ mod tests {
     #[test]
     fn the_open_item_and_a_double_click_open_a_window() {
         assert_eq!(action(TrayEvent::MenuItem(OPEN)), Action::OpenWindow);
-        assert_eq!(action(TrayEvent::DoubleClick(TrayButton::Left)), Action::OpenWindow);
+        assert_eq!(
+            action(TrayEvent::DoubleClick(TrayButton::Left)),
+            Action::OpenWindow
+        );
     }
 
     #[test]
@@ -160,7 +199,10 @@ mod tests {
     #[test]
     fn everything_else_is_ignored() {
         assert_eq!(action(TrayEvent::Click(TrayButton::Left)), Action::Nothing);
-        assert_eq!(action(TrayEvent::DoubleClick(TrayButton::Right)), Action::Nothing);
+        assert_eq!(
+            action(TrayEvent::DoubleClick(TrayButton::Right)),
+            Action::Nothing
+        );
         assert_eq!(action(TrayEvent::MenuItem(TrayItemId(99))), Action::Nothing);
     }
 }

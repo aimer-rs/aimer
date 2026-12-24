@@ -1,9 +1,8 @@
 //! Platform-neutral accessibility snapshots for picker controls.
 
 use super::{
-    Calendar, CalendarCellId, ColorPicker, Date, DatePicker, DateSelection, DateTime,
-    DateTimePicker, DateTimePickerPolicy, Hsva, Month, SwatchId, TimeOfDay, TimePicker,
-    TimeZonePolicy,
+    Calendar, CalendarCellId, ColorPicker, Date, DatePicker, DateSelection, DateTime, DateTimePicker,
+    DateTimePickerPolicy, Hsva, Month, SwatchId, TimeOfDay, TimePicker, TimeZonePolicy,
 };
 
 /// Accessibility state for one visible calendar cell.

@@ -64,10 +64,7 @@ impl VulkanCommandEncoder {
         collect_finished(&shared);
         let pool_info = vk::CommandPoolCreateInfo::default()
             .queue_family_index(shared.graphics_family)
-            .flags(
-                vk::CommandPoolCreateFlags::TRANSIENT
-                    | vk::CommandPoolCreateFlags::RESET_COMMAND_BUFFER,
-            );
+            .flags(vk::CommandPoolCreateFlags::TRANSIENT | vk::CommandPoolCreateFlags::RESET_COMMAND_BUFFER);
         let pool = unsafe {
             shared
                 .core
@@ -86,8 +83,7 @@ impl VulkanCommandEncoder {
                 .allocate_command_buffers(&allocate_info)
                 .expect("allocate Vulkan command buffer")[0]
         };
-        let begin = vk::CommandBufferBeginInfo::default()
-            .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
+        let begin = vk::CommandBufferBeginInfo::default().flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
         unsafe {
             shared
                 .core
@@ -182,8 +178,7 @@ impl VulkanCommandEncoder {
             .image_extent(vk::Extent3D {
                 width: upload.extent.width,
                 height: upload.extent.height,
-                depth: if upload.destination.0.size.2 > 1 && upload.extent.depth_or_array_layers > 1
-                {
+                depth: if upload.destination.0.size.2 > 1 && upload.extent.depth_or_array_layers > 1 {
                     upload.extent.depth_or_array_layers
                 } else {
                     1
@@ -214,12 +209,7 @@ impl VulkanCommandEncoder {
                 &[region],
             );
         }
-        let final_layout = if upload
-            .destination
-            .0
-            .usage
-            .contains(&TextureUsage::TextureBinding)
-        {
+        let final_layout = if upload.destination.0.usage.contains(&TextureUsage::TextureBinding) {
             vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL
         } else {
             vk::ImageLayout::GENERAL
@@ -266,9 +256,7 @@ impl VulkanCommandEncoder {
         self.layouts
             .iter()
             .rev()
-            .find_map(|(candidate, layout)| {
-                Arc::ptr_eq(&candidate.0, &texture.0).then_some(*layout)
-            })
+            .find_map(|(candidate, layout)| Arc::ptr_eq(&candidate.0, &texture.0).then_some(*layout))
             .unwrap_or_else(|| {
                 *texture
                     .0
@@ -424,14 +412,8 @@ impl VulkanCommandEncoder {
             unsafe {
                 self.shared.core.device.destroy_semaphore(semaphore, None);
                 self.shared.core.device.destroy_fence(fence, None);
-                self.shared
-                    .core
-                    .device
-                    .destroy_command_pool(uploads.pool, None);
-                self.shared
-                    .core
-                    .device
-                    .destroy_command_pool(self.pool, None);
+                self.shared.core.device.destroy_command_pool(uploads.pool, None);
+                self.shared.core.device.destroy_command_pool(self.pool, None);
             }
             uploads.submitted = true;
             self.submitted = true;
@@ -522,10 +504,7 @@ impl VulkanCommandEncoder {
                     self.shared.core.device.destroy_semaphore(semaphore, None);
                 }
                 self.shared.core.device.destroy_fence(fence, None);
-                self.shared
-                    .core
-                    .device
-                    .destroy_command_pool(self.pool, None);
+                self.shared.core.device.destroy_command_pool(self.pool, None);
             }
             self.submitted = true;
             panic!("submit Vulkan command buffer: {error:?}");
@@ -558,12 +537,7 @@ impl VulkanCommandEncoder {
 impl Drop for VulkanCommandEncoder {
     fn drop(&mut self) {
         if !self.submitted && self.pool != vk::CommandPool::null() {
-            unsafe {
-                self.shared
-                    .core
-                    .device
-                    .destroy_command_pool(self.pool, None)
-            };
+            unsafe { self.shared.core.device.destroy_command_pool(self.pool, None) };
         }
     }
 }
@@ -573,10 +547,7 @@ impl Drop for VulkanShared {
         unsafe {
             let _ = self.core.device.device_wait_idle();
         }
-        let mut in_flight = self
-            .in_flight
-            .lock()
-            .expect("Vulkan in-flight mutex is not poisoned");
+        let mut in_flight = self.in_flight.lock().expect("Vulkan in-flight mutex is not poisoned");
         for finished in in_flight.drain(..) {
             unsafe {
                 finished.core.device.destroy_fence(finished.fence, None);
@@ -604,12 +575,7 @@ impl<'a> GpuRenderPass<VulkanBackend> for VulkanRenderPass<'a> {
         self.encoder.retain((*pipeline).clone());
     }
 
-    fn set_bind_group(
-        &mut self,
-        index: u32,
-        bind_group: &VulkanBindGroup,
-        dynamic_offsets: &[u32],
-    ) {
+    fn set_bind_group(&mut self, index: u32, bind_group: &VulkanBindGroup, dynamic_offsets: &[u32]) {
         let pipeline = self
             .pipeline
             .as_ref()
@@ -632,12 +598,11 @@ impl<'a> GpuRenderPass<VulkanBackend> for VulkanRenderPass<'a> {
         let buffers = [buffer.0.raw];
         let offsets = [offset];
         unsafe {
-            self.encoder.shared.core.device.cmd_bind_vertex_buffers(
-                self.encoder.raw,
-                slot,
-                &buffers,
-                &offsets,
-            )
+            self.encoder
+                .shared
+                .core
+                .device
+                .cmd_bind_vertex_buffers(self.encoder.raw, slot, &buffers, &offsets)
         };
         self.encoder.retain((*buffer).clone());
     }
@@ -648,12 +613,11 @@ impl<'a> GpuRenderPass<VulkanBackend> for VulkanRenderPass<'a> {
             IndexFormat::Uint32 => vk::IndexType::UINT32,
         };
         unsafe {
-            self.encoder.shared.core.device.cmd_bind_index_buffer(
-                self.encoder.raw,
-                buffer.0.raw,
-                offset,
-                format,
-            )
+            self.encoder
+                .shared
+                .core
+                .device
+                .cmd_bind_index_buffer(self.encoder.raw, buffer.0.raw, offset, format)
         };
         self.encoder.retain((*buffer).clone());
     }
@@ -706,13 +670,7 @@ impl<'a> GpuRenderPass<VulkanBackend> for VulkanRenderPass<'a> {
 
 impl Drop for VulkanRenderPass<'_> {
     fn drop(&mut self) {
-        unsafe {
-            self.encoder
-                .shared
-                .core
-                .device
-                .cmd_end_render_pass(self.encoder.raw)
-        };
+        unsafe { self.encoder.shared.core.device.cmd_end_render_pass(self.encoder.raw) };
     }
 }
 
@@ -879,8 +837,7 @@ pub(super) fn begin_render_pass<'a>(
             .dst_subpass(0)
             .src_stage_mask(vk::PipelineStageFlags::ALL_COMMANDS)
             .dst_stage_mask(
-                vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT
-                    | vk::PipelineStageFlags::EARLY_FRAGMENT_TESTS,
+                vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT | vk::PipelineStageFlags::EARLY_FRAGMENT_TESTS,
             )
             .src_access_mask(vk::AccessFlags::MEMORY_READ | vk::AccessFlags::MEMORY_WRITE)
             .dst_access_mask(
@@ -893,14 +850,10 @@ pub(super) fn begin_render_pass<'a>(
             .src_subpass(0)
             .dst_subpass(vk::SUBPASS_EXTERNAL)
             .src_stage_mask(
-                vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT
-                    | vk::PipelineStageFlags::LATE_FRAGMENT_TESTS,
+                vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT | vk::PipelineStageFlags::LATE_FRAGMENT_TESTS,
             )
             .dst_stage_mask(vk::PipelineStageFlags::ALL_COMMANDS)
-            .src_access_mask(
-                vk::AccessFlags::COLOR_ATTACHMENT_WRITE
-                    | vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE,
-            )
+            .src_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE | vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE)
             .dst_access_mask(vk::AccessFlags::MEMORY_READ | vk::AccessFlags::MEMORY_WRITE),
     ];
     let render_pass_info = vk::RenderPassCreateInfo::default()
@@ -978,10 +931,7 @@ pub(super) fn begin_render_pass<'a>(
         }
     }
     if let Some(depth) = desc.depth_stencil_attachment.as_ref() {
-        encoder.set_layout(
-            &depth.view.0.texture,
-            vk::ImageLayout::DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
-        );
+        encoder.set_layout(&depth.view.0.texture, vk::ImageLayout::DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
         encoder.retain((*depth.view).clone());
     }
     let begin_info = vk::RenderPassBeginInfo::default()
@@ -996,11 +946,11 @@ pub(super) fn begin_render_pass<'a>(
         })
         .clear_values(&clear_values);
     unsafe {
-        encoder.shared.core.device.cmd_begin_render_pass(
-            encoder.raw,
-            &begin_info,
-            vk::SubpassContents::INLINE,
-        );
+        encoder
+            .shared
+            .core
+            .device
+            .cmd_begin_render_pass(encoder.raw, &begin_info, vk::SubpassContents::INLINE);
         encoder.shared.core.device.cmd_set_viewport(
             encoder.raw,
             0,
@@ -1049,10 +999,7 @@ impl Drop for VulkanFramebuffer {
 }
 
 pub(super) fn collect_finished(shared: &Arc<VulkanShared>) {
-    let mut in_flight = shared
-        .in_flight
-        .lock()
-        .expect("Vulkan in-flight mutex is not poisoned");
+    let mut in_flight = shared.in_flight.lock().expect("Vulkan in-flight mutex is not poisoned");
     let mut index = 0;
     while index < in_flight.len() {
         let status = unsafe { shared.core.device.get_fence_status(in_flight[index].fence) };
@@ -1074,10 +1021,7 @@ pub(super) fn collect_finished(shared: &Arc<VulkanShared>) {
 }
 
 pub(super) fn collect_all(shared: &Arc<VulkanShared>) {
-    let mut in_flight = shared
-        .in_flight
-        .lock()
-        .expect("Vulkan in-flight mutex is not poisoned");
+    let mut in_flight = shared.in_flight.lock().expect("Vulkan in-flight mutex is not poisoned");
     for finished in in_flight.drain(..) {
         unsafe {
             finished.core.device.destroy_fence(finished.fence, None);
@@ -1119,36 +1063,21 @@ fn texture_aspect(format: vk::Format, requested: TextureAspect) -> vk::ImageAspe
 
 fn layout_source(layout: vk::ImageLayout) -> (vk::PipelineStageFlags, vk::AccessFlags) {
     match layout {
-        vk::ImageLayout::UNDEFINED => (
-            vk::PipelineStageFlags::TOP_OF_PIPE,
-            vk::AccessFlags::empty(),
-        ),
-        vk::ImageLayout::TRANSFER_DST_OPTIMAL => (
-            vk::PipelineStageFlags::TRANSFER,
-            vk::AccessFlags::TRANSFER_WRITE,
-        ),
-        vk::ImageLayout::TRANSFER_SRC_OPTIMAL => (
-            vk::PipelineStageFlags::TRANSFER,
-            vk::AccessFlags::TRANSFER_READ,
-        ),
-        vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL => (
-            vk::PipelineStageFlags::FRAGMENT_SHADER,
-            vk::AccessFlags::SHADER_READ,
-        ),
+        vk::ImageLayout::UNDEFINED => (vk::PipelineStageFlags::TOP_OF_PIPE, vk::AccessFlags::empty()),
+        vk::ImageLayout::TRANSFER_DST_OPTIMAL => (vk::PipelineStageFlags::TRANSFER, vk::AccessFlags::TRANSFER_WRITE),
+        vk::ImageLayout::TRANSFER_SRC_OPTIMAL => (vk::PipelineStageFlags::TRANSFER, vk::AccessFlags::TRANSFER_READ),
+        vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL => {
+            (vk::PipelineStageFlags::FRAGMENT_SHADER, vk::AccessFlags::SHADER_READ)
+        }
         vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL => (
             vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
             vk::AccessFlags::COLOR_ATTACHMENT_READ | vk::AccessFlags::COLOR_ATTACHMENT_WRITE,
         ),
         vk::ImageLayout::DEPTH_STENCIL_ATTACHMENT_OPTIMAL => (
-            vk::PipelineStageFlags::EARLY_FRAGMENT_TESTS
-                | vk::PipelineStageFlags::LATE_FRAGMENT_TESTS,
-            vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_READ
-                | vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE,
+            vk::PipelineStageFlags::EARLY_FRAGMENT_TESTS | vk::PipelineStageFlags::LATE_FRAGMENT_TESTS,
+            vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_READ | vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE,
         ),
-        vk::ImageLayout::PRESENT_SRC_KHR => (
-            vk::PipelineStageFlags::BOTTOM_OF_PIPE,
-            vk::AccessFlags::MEMORY_READ,
-        ),
+        vk::ImageLayout::PRESENT_SRC_KHR => (vk::PipelineStageFlags::BOTTOM_OF_PIPE, vk::AccessFlags::MEMORY_READ),
         _ => (
             vk::PipelineStageFlags::ALL_COMMANDS,
             vk::AccessFlags::MEMORY_READ | vk::AccessFlags::MEMORY_WRITE,
@@ -1158,32 +1087,20 @@ fn layout_source(layout: vk::ImageLayout) -> (vk::PipelineStageFlags, vk::Access
 
 fn layout_destination(layout: vk::ImageLayout) -> (vk::PipelineStageFlags, vk::AccessFlags) {
     match layout {
-        vk::ImageLayout::TRANSFER_DST_OPTIMAL => (
-            vk::PipelineStageFlags::TRANSFER,
-            vk::AccessFlags::TRANSFER_WRITE,
-        ),
-        vk::ImageLayout::TRANSFER_SRC_OPTIMAL => (
-            vk::PipelineStageFlags::TRANSFER,
-            vk::AccessFlags::TRANSFER_READ,
-        ),
-        vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL => (
-            vk::PipelineStageFlags::FRAGMENT_SHADER,
-            vk::AccessFlags::SHADER_READ,
-        ),
+        vk::ImageLayout::TRANSFER_DST_OPTIMAL => (vk::PipelineStageFlags::TRANSFER, vk::AccessFlags::TRANSFER_WRITE),
+        vk::ImageLayout::TRANSFER_SRC_OPTIMAL => (vk::PipelineStageFlags::TRANSFER, vk::AccessFlags::TRANSFER_READ),
+        vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL => {
+            (vk::PipelineStageFlags::FRAGMENT_SHADER, vk::AccessFlags::SHADER_READ)
+        }
         vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL => (
             vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
             vk::AccessFlags::COLOR_ATTACHMENT_READ | vk::AccessFlags::COLOR_ATTACHMENT_WRITE,
         ),
         vk::ImageLayout::DEPTH_STENCIL_ATTACHMENT_OPTIMAL => (
-            vk::PipelineStageFlags::EARLY_FRAGMENT_TESTS
-                | vk::PipelineStageFlags::LATE_FRAGMENT_TESTS,
-            vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_READ
-                | vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE,
+            vk::PipelineStageFlags::EARLY_FRAGMENT_TESTS | vk::PipelineStageFlags::LATE_FRAGMENT_TESTS,
+            vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_READ | vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE,
         ),
-        vk::ImageLayout::PRESENT_SRC_KHR => (
-            vk::PipelineStageFlags::BOTTOM_OF_PIPE,
-            vk::AccessFlags::MEMORY_READ,
-        ),
+        vk::ImageLayout::PRESENT_SRC_KHR => (vk::PipelineStageFlags::BOTTOM_OF_PIPE, vk::AccessFlags::MEMORY_READ),
         _ => (
             vk::PipelineStageFlags::ALL_COMMANDS,
             vk::AccessFlags::MEMORY_READ | vk::AccessFlags::MEMORY_WRITE,

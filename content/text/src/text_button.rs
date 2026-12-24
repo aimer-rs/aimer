@@ -11,8 +11,8 @@ use aimer_utils::callback::{CallbackExecutor, VoidCallback};
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::{BuildContext, Color};
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, EventResult, EventTreeRole, LayoutCache,
-    LayoutElement, Rebuildable, VisitorElement, Widget,
+    AnyElement, Drawable, Element, EventElement, EventResult, EventTreeRole, LayoutCache, LayoutElement, Rebuildable,
+    VisitorElement, Widget,
 };
 
 use crate::RawTextWidget;
@@ -221,14 +221,7 @@ struct TextHitBounds {
 }
 
 impl TextHitBounds {
-    fn save(
-        &self,
-        x: f32,
-        y: f32,
-        line_widths: &[f32],
-        line_height: f32,
-        total_height: f32,
-    ) {
+    fn save(&self, x: f32, y: f32, line_widths: &[f32], line_height: f32, total_height: f32) {
         let mut lines = self.lines.borrow_mut();
         lines.clear();
         let mut widest: f32 = 0.0;
@@ -246,10 +239,7 @@ impl TextHitBounds {
             return false;
         };
         self.lines.borrow().iter().any(|(width, offset, height)| {
-            origin.x <= x
-                && x <= origin.x + width
-                && origin.y + offset <= y
-                && y <= origin.y + offset + height
+            origin.x <= x && x <= origin.x + width && origin.y + offset <= y && y <= origin.y + offset + height
         })
     }
 }
@@ -367,11 +357,7 @@ impl RawTextButton {
     fn local_v2_text<'a>(
         &self,
         ctx: &BuildContext<'a>,
-    ) -> Option<(
-        RawTextWidget,
-        BuildContext<'a>,
-        aimer_attribute::ResolvedSize,
-    )> {
+    ) -> Option<(RawTextWidget, BuildContext<'a>, aimer_attribute::ResolvedSize)> {
         let normal = self.text_layout_for(ctx, false);
         if normal.0.text_style.text_shadow.is_some()
             || normal.0.text_style.background_color.is_some()
@@ -438,8 +424,7 @@ impl RawTextButton {
         line_height: f32,
     ) {
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds
-            .save(x, y, line_widths, line_height, size.height);
+        self.bounds.save(x, y, line_widths, line_height, size.height);
     }
 
     /// Fires one press callback.
@@ -491,10 +476,7 @@ impl EventElement for RawTextButton {
         EventTreeRole::IndexedTarget
     }
 
-    fn semantics(
-        &self,
-        id: aimer_accessibility::NodeId,
-    ) -> Option<aimer_accessibility::SemanticNode> {
+    fn semantics(&self, id: aimer_accessibility::NodeId) -> Option<aimer_accessibility::SemanticNode> {
         use aimer_accessibility::{Role, SemanticAction, SemanticNode};
 
         let node = SemanticNode::new(id, Role::Button)
@@ -518,9 +500,7 @@ impl EventElement for RawTextButton {
     fn on_event(&self, event: &ElementEvent) -> EventResult {
         match event {
             ElementEvent::PointerMove(info) if info.source == PointerSource::Mouse => {
-                let changed = self.set_hovered(
-                    self.bounds.is_inside(info.x(), info.y()) && !self.widget.disabled,
-                );
+                let changed = self.set_hovered(self.bounds.is_inside(info.x(), info.y()) && !self.widget.disabled);
                 if changed {
                     EventResult::redraw()
                 } else {
@@ -538,16 +518,14 @@ impl EventElement for RawTextButton {
             }
             ElementEvent::PointerDown(info) => {
                 let inside = self.bounds.is_inside(info.x(), info.y());
-                self.interaction
-                    .borrow_mut()
-                    .pointer_down(inside, self.widget.disabled);
+                self.interaction.borrow_mut().pointer_down(inside, self.widget.disabled);
                 EventResult::from(inside && !self.widget.disabled)
             }
             ElementEvent::PointerUp(info) => {
-                let action = self.interaction.borrow_mut().pointer_up(
-                    self.bounds.is_inside(info.x(), info.y()),
-                    self.widget.disabled,
-                );
+                let action = self
+                    .interaction
+                    .borrow_mut()
+                    .pointer_up(self.bounds.is_inside(info.x(), info.y()), self.widget.disabled);
                 if action == ButtonAction::Press {
                     self.press();
                     EventResult::consumed()
@@ -578,10 +556,7 @@ impl LayoutElement for RawTextButton {
 
 impl Drawable for RawTextButton {
     /// The button hit-tests its text block: the widest line by the full height.
-    fn interaction_size(
-        &self,
-        ctx: &BuildContext,
-    ) -> Option<aimer_attribute::ResolvedSize> {
+    fn interaction_size(&self, ctx: &BuildContext) -> Option<aimer_attribute::ResolvedSize> {
         let (_, _, size, line_widths, _) = self.text_layout(ctx);
         Some(aimer_attribute::ResolvedSize {
             width: line_widths.iter().copied().fold(0.0, f32::max),
@@ -595,17 +570,15 @@ impl Drawable for RawTextButton {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.block.disagreement("TextButton")
     }
 
     fn update(&self, ctx: &BuildContext) {
         let (text, text_ctx, size, line_widths, line_height) = self.text_layout(ctx);
         self.save_bounds(ctx, size, &line_widths, line_height);
-        let hover_changed = !self.widget.disabled
-            && self.set_hovered(self.bounds.is_inside(ctx.cursor_pos().x, ctx.cursor_pos().y));
+        let hover_changed =
+            !self.widget.disabled && self.set_hovered(self.bounds.is_inside(ctx.cursor_pos().x, ctx.cursor_pos().y));
         if hover_changed {
             // The first layout above is needed to establish the transformed
             // hit bounds. Re-resolve the text after syncing hover so a cursor
@@ -730,10 +703,8 @@ mod tests {
 
         let pressed = Rc::new(Cell::new(0));
         let counter = pressed.clone();
-        let button = raw_button(
-            TextButton::new("Open")
-                .on_press(VoidCallback::from(move || counter.set(counter.get() + 1))),
-        );
+        let button =
+            raw_button(TextButton::new("Open").on_press(VoidCallback::from(move || counter.set(counter.get() + 1))));
 
         assert!(button.perform_semantic_action(&SemanticAction::Activate));
         assert!(!button.perform_semantic_action(&SemanticAction::Dismiss));
@@ -780,14 +751,10 @@ mod tests {
 
     #[test]
     fn wrapped_text_button_shrink_wraps_label_and_hitbox() {
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let _guard = runtime.enter();
         let ctx = context(300.0);
-        let button = raw_button(
-            TextButton::new("Open").style(TextStyle::default().text_overflow(TextOverflow::Wrap)),
-        );
+        let button = raw_button(TextButton::new("Open").style(TextStyle::default().text_overflow(TextOverflow::Wrap)));
         let mut intrinsic_text = button.text_element();
         intrinsic_text.text_style.text_overflow = TextOverflow::Clip;
         let intrinsic = intrinsic_text.computed_size(&ctx);
@@ -810,14 +777,11 @@ mod tests {
 
     #[test]
     fn wrapped_text_button_respects_narrow_available_width() {
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let _guard = runtime.enter();
         let ctx = context(30.0);
         let button = raw_button(
-            TextButton::new("A label that wraps")
-                .style(TextStyle::default().text_overflow(TextOverflow::Wrap)),
+            TextButton::new("A label that wraps").style(TextStyle::default().text_overflow(TextOverflow::Wrap)),
         );
 
         let size = button.layout(&ctx);
@@ -839,14 +803,11 @@ mod tests {
 
     #[test]
     fn wrapped_text_button_excludes_empty_space_after_short_final_line() {
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let _guard = runtime.enter();
         let ctx = context(45.0);
-        let button = raw_button(
-            TextButton::new("MMMM i").style(TextStyle::default().text_overflow(TextOverflow::Wrap)),
-        );
+        let button =
+            raw_button(TextButton::new("MMMM i").style(TextStyle::default().text_overflow(TextOverflow::Wrap)));
 
         let size = button.layout(&ctx);
 
@@ -877,9 +838,7 @@ mod tests {
 
     #[test]
     fn wrapped_underlined_text_button_draws_each_line_decoration() {
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let _guard = runtime.enter();
         let (mut ctx, _canvas) = context_with_canvas(45.0);
         ctx.set_cursor_pos(Vec2d { x: -1.0, y: -1.0 });
@@ -898,9 +857,7 @@ mod tests {
         let decorations = commands
             .iter()
             .filter_map(|command| match command {
-                aimer_cupid::draw_cmd::DrawCommand::DrawTextDecoration { rect, .. } => {
-                    Some(rect)
-                }
+                aimer_cupid::draw_cmd::DrawCommand::DrawTextDecoration { rect, .. } => Some(rect),
                 _ => None,
             })
             .collect::<Vec<_>>();
@@ -911,31 +868,25 @@ mod tests {
 
     #[test]
     fn text_button_draws_hover_style_when_cursor_is_already_over_the_label() {
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let _guard = runtime.enter();
         let (mut ctx, _canvas) = context_with_canvas(300.0);
         ctx.set_cursor_pos(Vec2d { x: 1.0, y: 1.0 });
         let button = raw_button(
-            TextButton::new("Open")
-                .hover_style(TextStyle::default().text_decoration(TextDecoration::Underline)),
+            TextButton::new("Open").hover_style(TextStyle::default().text_decoration(TextDecoration::Underline)),
         );
 
         button.layout(&ctx);
-        assert!(record_local_v2(&button, &ctx).iter().any(|command| {
-            matches!(
-                command,
-                aimer_cupid::draw_cmd::DrawCommand::DrawTextDecoration { .. }
-            )
-        }));
+        assert!(
+            record_local_v2(&button, &ctx)
+                .iter()
+                .any(|command| { matches!(command, aimer_cupid::draw_cmd::DrawCommand::DrawTextDecoration { .. }) })
+        );
     }
 
     #[test]
     fn text_button_hover_transition_requests_redraw_without_full_damage() {
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let _guard = runtime.enter();
         let ctx = context(300.0);
         let button = raw_button(TextButton::new("Open"));
@@ -975,9 +926,7 @@ mod tests {
         // not rounded up like plain text: normal and hover differ by a
         // fraction of a pixel, which must not push the button to a legacy
         // island.
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let _guard = runtime.enter();
         let mut ctx = context(300.0);
         ctx.set_cursor_pos(Vec2d { x: -1.0, y: -1.0 });
@@ -988,9 +937,7 @@ mod tests {
 
     #[test]
     fn a_hovered_underlined_button_paints_locally() {
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let _guard = runtime.enter();
         let ctx = context(300.0);
         let button = underline_on_hover_button();
@@ -1003,9 +950,7 @@ mod tests {
 
     #[test]
     fn a_hover_style_that_resizes_the_label_paints_the_state_the_button_is_in() {
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let _guard = runtime.enter();
         let ctx = context(300.0);
         let button = raw_button(
@@ -1016,14 +961,10 @@ mod tests {
         button.layout(&ctx);
 
         let font_size = |button: &RawTextButton| {
-            record_local_v2(button, &ctx)
-                .iter()
-                .find_map(|command| match command {
-                    aimer_cupid::draw_cmd::DrawCommand::DrawText { font_size, .. } => {
-                        Some(*font_size)
-                    }
-                    _ => None,
-                })
+            record_local_v2(button, &ctx).iter().find_map(|command| match command {
+                aimer_cupid::draw_cmd::DrawCommand::DrawText { font_size, .. } => Some(*font_size),
+                _ => None,
+            })
         };
         // The node's bounds follow the state, so the label is painted in it
         // rather than left blank because the two states differ in size.

@@ -101,16 +101,12 @@ fn an_element_can_implement_only_update() {
 #[test]
 fn a_legacy_draw_only_element_is_driven_by_update() {
     let draws = Rc::new(Cell::new(0));
-    let element = DrawOnly {
-        draws: draws.clone(),
-    }
-    .boxed();
+    let element = DrawOnly { draws: draws.clone() }.boxed();
 
     element.update(&context());
 
     assert_eq!(draws.get(), 1, "update falls back to the legacy draw");
 }
-
 
 #[test]
 fn update_through_a_boxed_drawable_reaches_the_inner_element() {

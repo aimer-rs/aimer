@@ -161,12 +161,7 @@ impl Pool {
         // SAFETY: The block belongs to this class, so it is at least two words
         // long, and its payload is already dropped, so overwriting the first
         // word destroys nothing.
-        unsafe {
-            block
-                .as_ptr()
-                .cast::<*mut u8>()
-                .write(self.heads[index].get())
-        };
+        unsafe { block.as_ptr().cast::<*mut u8>().write(self.heads[index].get()) };
         self.heads[index].set(block.as_ptr());
         self.counts[index].set(count + 1);
         true
@@ -278,12 +273,7 @@ pub(crate) fn allocate_rubick(class: u8, layout: Layout) -> NonNull<u8> {
 
     // SAFETY: the block layout includes a correctly aligned header at its
     // start, and the header is initialized before the payload is written.
-    unsafe {
-        block
-            .cast::<HeapHeader>()
-            .as_ptr()
-            .write(HeapHeader { origin })
-    };
+    unsafe { block.cast::<HeapHeader>().as_ptr().write(HeapHeader { origin }) };
     block
 }
 

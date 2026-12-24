@@ -34,7 +34,12 @@ pub(crate) struct History {
 
 impl Default for History {
     fn default() -> Self {
-        Self { undo: VecDeque::new(), redo: Vec::new(), bytes: 0, limit: 64 * 1024 * 1024 }
+        Self {
+            undo: VecDeque::new(),
+            redo: Vec::new(),
+            bytes: 0,
+            limit: 64 * 1024 * 1024,
+        }
     }
 }
 
@@ -60,7 +65,11 @@ impl History {
             self.bytes += last.bytes();
             return;
         }
-        let step = Step { start: delta.range.start, removed: delta.removed.clone(), inserted: delta.inserted.clone() };
+        let step = Step {
+            start: delta.range.start,
+            removed: delta.removed.clone(),
+            inserted: delta.inserted.clone(),
+        };
         self.bytes += step.bytes();
         self.undo.push_back(step);
         self.trim();

@@ -81,14 +81,7 @@ pub(super) fn record_demo_frame(canvas: &CupidCanvas, width: f32, height: f32) {
     let text_height = (height - 60.0).max(1.0);
     canvas.set_clip(30.0, 30.0, text_width, text_height);
 
-    canvas.draw_text(
-        30.0,
-        30.0,
-        "Aimer — Southeast Asian shaping",
-        22.0,
-        Color::black(),
-        400,
-    );
+    canvas.draw_text(30.0, 30.0, "Aimer — Southeast Asian shaping", 22.0, Color::black(), 400);
     let sea_y = 62.0;
     let sea_height = (height * 0.40).min(250.0).max(1.0);
     canvas.draw_text_with_overflow(
@@ -104,14 +97,7 @@ pub(super) fn record_demo_frame(canvas: &CupidCanvas, width: f32, height: f32) {
     );
 
     let diagnostics_y = (sea_y + sea_height + 12.0).min(height - 1.0);
-    canvas.draw_text(
-        30.0,
-        diagnostics_y,
-        "Font weights",
-        18.0,
-        Color::black(),
-        400,
-    );
+    canvas.draw_text(30.0, diagnostics_y, "Font weights", 18.0, Color::black(), 400);
     for (index, (weight, sample)) in FONT_WEIGHT_SAMPLES.iter().enumerate() {
         let column = index % 4;
         let row = index / 4;
@@ -126,38 +112,10 @@ pub(super) fn record_demo_frame(canvas: &CupidCanvas, width: f32, height: f32) {
     }
 
     let color_x = (width * 0.56).max(360.0).min(width - 180.0);
-    canvas.draw_text(
-        color_x,
-        diagnostics_y,
-        "Color glyphs / text",
-        18.0,
-        Color::black(),
-        400,
-    );
-    canvas.draw_text(
-        color_x,
-        diagnostics_y + 24.0,
-        "Red",
-        17.0,
-        Color::red(),
-        400,
-    );
-    canvas.draw_text(
-        color_x + 42.0,
-        diagnostics_y + 24.0,
-        "Green",
-        17.0,
-        Color::green(),
-        400,
-    );
-    canvas.draw_text(
-        color_x + 100.0,
-        diagnostics_y + 24.0,
-        "Blue",
-        17.0,
-        Color::blue(),
-        400,
-    );
+    canvas.draw_text(color_x, diagnostics_y, "Color glyphs / text", 18.0, Color::black(), 400);
+    canvas.draw_text(color_x, diagnostics_y + 24.0, "Red", 17.0, Color::red(), 400);
+    canvas.draw_text(color_x + 42.0, diagnostics_y + 24.0, "Green", 17.0, Color::green(), 400);
+    canvas.draw_text(color_x + 100.0, diagnostics_y + 24.0, "Blue", 17.0, Color::blue(), 400);
     canvas.draw_text(
         color_x,
         diagnostics_y + 50.0,

@@ -9,8 +9,8 @@
 use aimer_alloc::HashMap;
 
 use crate::backend::{
-    Extent3d, GpuBackend, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDescriptor,
-    TextureDimension, TextureUsage, WriteTextureDescriptor,
+    Extent3d, GpuBackend, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDescriptor, TextureDimension,
+    TextureUsage, WriteTextureDescriptor,
 };
 
 /// Textures per producer. A presenting surface has at most three renders in
@@ -32,7 +32,10 @@ pub(super) enum Plan {
 /// Plans a picture of `serial` against slots described by (serial held, render
 /// last drawn), `None` for a slot that holds nothing yet.
 pub(super) fn plan(slots: &[Option<(u64, u64)>], serial: u64) -> Plan {
-    if let Some(index) = slots.iter().position(|slot| slot.is_some_and(|(held, _)| held == serial)) {
+    if let Some(index) = slots
+        .iter()
+        .position(|slot| slot.is_some_and(|(held, _)| held == serial))
+    {
         return Plan::Reuse(index);
     }
     let oldest = slots
@@ -182,10 +185,14 @@ mod tests {
     fn the_slot_just_drawn_is_the_last_to_be_replaced() {
         let mut slots = [Some((1, 10)), Some((2, 10)), Some((3, 10)), Some((4, 11))];
         // Three slots tie; the one drawn this render is never the pick.
-        let Plan::Write(index) = plan(&slots, 5) else { panic!("a new picture is written") };
+        let Plan::Write(index) = plan(&slots, 5) else {
+            panic!("a new picture is written")
+        };
         assert_ne!(index, 3);
         slots[index] = Some((5, 12));
-        let Plan::Write(next) = plan(&slots, 6) else { panic!("a new picture is written") };
+        let Plan::Write(next) = plan(&slots, 6) else {
+            panic!("a new picture is written")
+        };
         assert_ne!(next, index);
     }
 }

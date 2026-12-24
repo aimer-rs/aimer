@@ -29,11 +29,7 @@ pub enum ElementChangeKind {
 
 impl ElementChangeKind {
     fn coalesce(self, next: Self) -> Self {
-        if self == next {
-            self
-        } else {
-            Self::Unknown
-        }
+        if self == next { self } else { Self::Unknown }
     }
 }
 
@@ -117,9 +113,7 @@ impl ElementInvalidationBatch {
     /// Returns whether an unknown, stale, or unbounded change requires full damage.
     #[inline]
     pub fn requires_full_fallback(&self) -> bool {
-        self.records
-            .iter()
-            .any(|record| record.requires_full_fallback)
+        self.records.iter().any(|record| record.requires_full_fallback)
     }
 
     pub(crate) fn from_records(records: Vec<ElementInvalidation>) -> Self {

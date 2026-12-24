@@ -13,8 +13,7 @@ use aimer_attribute::size::ResolvedSize;
 use aimer_canvas::{FrameCanvas, InnerCanvas};
 use aimer_widget::base::{BuildContext, WindowHandle};
 use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, StatelessElement,
-    VisitorElement,
+    AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, StatelessElement, VisitorElement,
 };
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -76,12 +75,7 @@ pub(crate) fn dummy_build_context(
 /// reproduces the frame in which a `setState` or a completed `AsyncBuilder`
 /// retires what the previous frames measured.
 pub(crate) fn replace_a_generated_subtree(ctx: &BuildContext) {
-    let element = StatelessElement::new(
-        MarkerChild.boxed(),
-        |_| MarkerChild.boxed(),
-        None,
-        "GenerationBump",
-    );
+    let element = StatelessElement::new(MarkerChild.boxed(), |_| MarkerChild.boxed(), None, "GenerationBump");
     element.mark_needs_rebuild();
     element.rebuild_if_dirty(ctx);
 }

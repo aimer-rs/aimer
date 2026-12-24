@@ -88,11 +88,7 @@ impl Storage for MemoryStorage {
                 .and_then(|()| self.limits.check_value(value.len()))
                 .and_then(|()| {
                     let mut state = self.state.borrow_mut();
-                    let old_len = state
-                        .values
-                        .get(namespace)
-                        .and_then(|keys| keys.get(key))
-                        .map(Vec::len);
+                    let old_len = state.values.get(namespace).and_then(|keys| keys.get(key)).map(Vec::len);
                     state.usage = self.limits.admit_write(state.usage, old_len, value.len())?;
                     state
                         .values
@@ -214,10 +210,7 @@ impl Storage for MemoryStorage {
 pub(crate) fn now<T>(mut future: StorageFuture<T>) -> crate::error::StorageResult<T> {
     use std::task::{Context, Poll, Waker};
 
-    match future
-        .as_mut()
-        .poll(&mut Context::from_waker(Waker::noop()))
-    {
+    match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
         Poll::Ready(result) => result,
         Poll::Pending => panic!("a memory operation completes before it is returned"),
     }
@@ -294,12 +287,7 @@ mod tests {
         let state = storage.state.borrow();
         Usage {
             entries: state.values.values().map(BTreeMap::len).sum(),
-            total_bytes: state
-                .values
-                .values()
-                .flat_map(BTreeMap::values)
-                .map(Vec::len)
-                .sum(),
+            total_bytes: state.values.values().flat_map(BTreeMap::values).map(Vec::len).sum(),
         }
     }
 
@@ -320,10 +308,7 @@ mod tests {
 
         assert_eq!(now(storage.read("a", "keep")).unwrap(), Some(b"x".to_vec()));
         assert_eq!(now(storage.read("a", "drop")).unwrap(), None);
-        assert_eq!(
-            now(storage.read("b", "new")).unwrap(),
-            Some(b"final".to_vec())
-        );
+        assert_eq!(now(storage.read("b", "new")).unwrap(), Some(b"final".to_vec()));
         assert_eq!(storage.state.borrow().usage, recomputed(&storage));
         assert_eq!(
             storage.state.borrow().usage,
@@ -355,15 +340,9 @@ mod tests {
 
         let mut invalid = StorageBatch::new();
         invalid.remove("a", "1").write("a", "bad/key", b"1");
-        assert_eq!(
-            now(storage.commit(invalid)).unwrap_err(),
-            StorageError::InvalidKey
-        );
+        assert_eq!(now(storage.commit(invalid)).unwrap_err(), StorageError::InvalidKey);
 
-        assert_eq!(
-            now(storage.read("a", "1")).unwrap(),
-            Some(b"123456".to_vec())
-        );
+        assert_eq!(now(storage.read("a", "1")).unwrap(), Some(b"123456".to_vec()));
         assert_eq!(storage.state.borrow().usage, recomputed(&storage));
     }
 

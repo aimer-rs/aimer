@@ -36,11 +36,7 @@ impl CustomPipelineGeneric<MetalBackend> for Probe {
         Some(0)
     }
 
-    fn prepare_command_in(
-        &mut self,
-        data: &(dyn Any + Send),
-        context: &CommandContext,
-    ) -> Option<usize> {
+    fn prepare_command_in(&mut self, data: &(dyn Any + Send), context: &CommandContext) -> Option<usize> {
         if !self.with_context {
             return self.prepare_command(data);
         }
@@ -73,8 +69,7 @@ fn render_with(pipelines: Vec<Probe>, commands: Vec<DrawCommand>) {
         usage: vec![TextureUsage::RenderAttachment, TextureUsage::CopySrc],
     });
     let view = backend.create_texture_view(&target, "custom context");
-    let mut renderer =
-        RendererImpl::<MetalBackend>::with_antialiasing(&backend, format, AntiAlias::Analytic);
+    let mut renderer = RendererImpl::<MetalBackend>::with_antialiasing(&backend, format, AntiAlias::Analytic);
     for probe in pipelines {
         renderer.register_custom_pipeline(probe);
     }

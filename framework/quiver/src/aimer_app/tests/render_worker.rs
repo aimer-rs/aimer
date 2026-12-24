@@ -64,10 +64,7 @@ fn native_admission_preserves_pending_work_while_platform_input_is_delivered() {
         cursor: None,
     });
     assert!(app.is_composing());
-    assert_eq!(
-        app.app.frame_request_reason.get(),
-        Some(FrameRequestKind::Full)
-    );
+    assert_eq!(app.app.frame_request_reason.get(), Some(FrameRequestKind::Full));
     release.send(()).unwrap();
     rendering.recv_timeout(Duration::from_secs(5)).unwrap();
     let completion = app.app.render_ctx.poll_completions();

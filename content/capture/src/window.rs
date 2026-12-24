@@ -55,8 +55,14 @@ mod tests {
     fn with_no_window_drawing_it_says_so_at_once() {
         let started = std::time::Instant::now();
         // No event loop runs in a unit test.
-        assert_eq!(screenshot(Duration::from_secs(5)).unwrap_err(), capture::Error::NoWindow);
-        assert!(started.elapsed() < Duration::from_secs(1), "it did not wait for the timeout");
+        assert_eq!(
+            screenshot(Duration::from_secs(5)).unwrap_err(),
+            capture::Error::NoWindow
+        );
+        assert!(
+            started.elapsed() < Duration::from_secs(1),
+            "it did not wait for the timeout"
+        );
     }
 
     #[test]

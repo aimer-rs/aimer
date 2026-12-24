@@ -6,14 +6,15 @@
 //! [`BoxDecoration`], and re-exports the type-erased
 //! [`AnyDecor`].
 
+use aimer_cupid::draw_cmd::Rect;
 use aimer_cupid::utilities::inset_radius;
 use std::rc::Rc;
 
 use crate::BoxDecoration;
-use aimer_widget::{ContentHash, ContentHasher};
 use aimer_attribute::{ResolvedSize, Vec2d};
 use aimer_canvas::Canvas;
 use aimer_rubick::ErasedFrom;
+use aimer_widget::{ContentHash, ContentHasher};
 
 mod any_decor;
 pub use any_decor::AnyDecor;
@@ -254,14 +255,7 @@ impl Decoration for BoxDecoration {
         scale: f32,
         background: Option<aimer_color::prelude::Color>,
     ) {
-        self.record_local_v2_with_background(
-            canvas,
-            origin,
-            size.width,
-            size.height,
-            scale,
-            background,
-        );
+        self.record_local_v2_with_background(canvas, origin, size.width, size.height, scale, background);
     }
 
     #[inline]
@@ -456,4 +450,46 @@ pub(crate) fn hash_of_value<T: std::hash::Hash + 'static>(value: &T) -> Option<C
     let mut hasher = ContentHasher::new::<T>();
     value.hash(&mut hasher);
     hasher.finish_hash()
+}
+
+/// The corner radii for what is left of a rounded clip when it is narrowed to `narrowed`.
+///
+/// `radii` are those of `clip`, from the top left on clockwise. A corner that both rectangles share keeps its radius. One that
+/// was moved in is not where the arc is any more, and has as much of a radius as the arc still cuts from it along its diagonal:
+/// none, as soon as it is inside of the arc. Rounding it as before would cut into what is there.
+#[doc(hidden)]
+pub fn narrowed_clip_radii(clip: Rect, narrowed: Rect, radii: [f32; 4]) -> [f32; 4] {
+    let left = narrowed.x - clip.x;
+    let top = narrowed.y - clip.y;
+    let right = clip.x + clip.width - narrowed.x - narrowed.width;
+    let bottom = clip.y + clip.height - narrowed.y - narrowed.height;
+    // What most children have: no clip, or one that is not inside of this.
+    if left <= 0.0 && top <= 0.0 && right <= 0.0 && bottom <= 0.0 {
+        return radii;
+    }
+    let [r0, r1, r2, r3] = radii;
+    [
+        narrowed_radius(r0, left, top),
+        narrowed_radius(r1, right, top),
+        narrowed_radius(r2, right, bottom),
+        narrowed_radius(r3, left, bottom),
+    ]
+}
+
+fn narrowed_radius(radius: f32, across: f32, down: f32) -> f32 {
+    // The sums of large extents can be off by a little, which is no reason to change a corner.
+    const TOUCHING: f32 = 1e-3;
+    if radius == 0.0 || (across <= TOUCHING && down <= TOUCHING) {
+        return radius;
+    }
+    // A continuous corner is told by the sign.
+    let (radius, style) = (radius.abs(), radius.signum());
+    // From the corner to the center of the arc.
+    let (x, y) = (radius - across.max(0.0), radius - down.max(0.0));
+    if x <= 0.0 || y <= 0.0 || x * x + y * y <= radius * radius {
+        return 0.0;
+    }
+    // How far in from both sides the diagonal meets the arc, and the radius that meets it there.
+    let cut = (x + y - (2.0 * radius * radius - (x - y) * (x - y)).sqrt()) / 2.0;
+    style * cut / (1.0 - std::f32::consts::FRAC_1_SQRT_2)
 }

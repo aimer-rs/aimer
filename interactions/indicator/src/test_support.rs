@@ -5,9 +5,7 @@ use std::sync::OnceLock;
 use aimer_attribute::BoxConstraint;
 use aimer_cupid::draw_cmd::{Rect, RenderItem, RenderNodeId, RenderOp, RenderTree};
 use aimer_widget::base::{BuildContext, ResolvedSize, Vec2d, WindowHandle};
-use aimer_widget::{
-    AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget,
-};
+use aimer_widget::{AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget};
 
 pub(crate) const FRAME_SIZE: f32 = 400.0;
 /// The size of the stand-in child, which is also the size of a slot.
@@ -30,7 +28,10 @@ pub(crate) fn context() -> BuildContext<'static> {
     let inner = Box::leak(Box::new(aimer_canvas::InnerCanvas::new()));
     let mut context = BuildContext::new(
         aimer_canvas::FrameCanvas::new(inner),
-        ResolvedSize { width: FRAME_SIZE, height: FRAME_SIZE },
+        ResolvedSize {
+            width: FRAME_SIZE,
+            height: FRAME_SIZE,
+        },
         1.0,
         Vec2d::default(),
         Vec2d::default(),
@@ -65,7 +66,10 @@ impl EventElement for SlotElement {}
 
 impl LayoutElement for SlotElement {
     fn computed_size(&self, _context: &BuildContext) -> ResolvedSize {
-        ResolvedSize { width: SLOT, height: SLOT }
+        ResolvedSize {
+            width: SLOT,
+            height: SLOT,
+        }
     }
 }
 
@@ -108,4 +112,3 @@ impl Retained {
         })
     }
 }
-

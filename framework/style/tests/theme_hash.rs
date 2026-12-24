@@ -22,7 +22,12 @@ struct AppTheme {
 }
 
 fn app(accent: f32, radius: i32, color: Color) -> AppTheme {
-    AppTheme { accent, radius, color, pair: (1.0, 2.0) }
+    AppTheme {
+        accent,
+        radius,
+        color,
+        pair: (1.0, 2.0),
+    }
 }
 
 #[test]
@@ -36,7 +41,11 @@ fn a_derived_theme_hashes_every_field() {
             app(1.5, 2, Color::RED).content_hash(),
             app(1.0, 3, Color::RED).content_hash(),
             app(1.0, 2, Color::BLUE).content_hash(),
-            AppTheme { pair: (2.0, 1.0), ..base() }.content_hash(),
+            AppTheme {
+                pair: (2.0, 1.0),
+                ..base()
+            }
+            .content_hash(),
         ],
     );
 }
@@ -59,7 +68,10 @@ struct WithHashField {
 fn a_field_that_is_hash_counts() {
     let theme = |density| WithHashField { density, scale: 1.0 };
     assert!(theme(Density::Compact).content_hash().is_some());
-    assert_hashes_distinct(theme(Density::Compact).content_hash(), &[theme(Density::Roomy).content_hash()]);
+    assert_hashes_distinct(
+        theme(Density::Compact).content_hash(),
+        &[theme(Density::Roomy).content_hash()],
+    );
 }
 
 /// A field that can be neither hashed by content nor by `Hash` leaves the theme
@@ -75,13 +87,23 @@ struct WithOpaqueField {
 
 #[test]
 fn a_field_that_cannot_be_hashed_leaves_the_theme_without_a_hash() {
-    assert_eq!(WithOpaqueField { scale: 1.0, opaque: Opaque(1.0) }.content_hash(), None);
+    assert_eq!(
+        WithOpaqueField {
+            scale: 1.0,
+            opaque: Opaque(1.0)
+        }
+        .content_hash(),
+        None
+    );
 }
 
 #[test]
 fn the_built_in_themes_hash_their_data() {
     assert_hashes_distinct(ThemeData::light().content_hash(), &[ThemeData::dark().content_hash()]);
-    assert_hashes_distinct(ThemeTokens::light().content_hash(), &[ThemeTokens::dark().content_hash()]);
+    assert_hashes_distinct(
+        ThemeTokens::light().content_hash(),
+        &[ThemeTokens::dark().content_hash()],
+    );
     assert_eq!(ThemeData::light().content_hash(), ThemeData::light().content_hash());
     assert_eq!(ThemeTokens::light().content_hash(), ThemeTokens::light().content_hash());
 }
@@ -138,14 +160,18 @@ fn animated_theme_hashes_its_themes_settings_and_child() {
 
 #[test]
 fn animated_theme_over_an_unhashable_theme_has_no_hash() {
-    let theme = WithOpaqueField { scale: 1.0, opaque: Opaque(1.0) };
+    let theme = WithOpaqueField {
+        scale: 1.0,
+        opaque: Opaque(1.0),
+    };
     assert_eq!(hash_of(AnimatedTheme::new().data(theme).child(leaf())), None);
 }
 
 #[test]
 fn the_default_theme_is_hashable() {
     assert!(hash_of(AnimatedTheme::new().child(leaf())).is_some());
-    let adaptive = |light: ThemeData, dark: ThemeData| hash_of(AnimatedTheme::new().adaptive(light, dark).child(leaf()));
+    let adaptive =
+        |light: ThemeData, dark: ThemeData| hash_of(AnimatedTheme::new().adaptive(light, dark).child(leaf()));
     assert_hashes_distinct(
         adaptive(ThemeData::light(), ThemeData::dark()),
         &[adaptive(ThemeData::dark(), ThemeData::light())],

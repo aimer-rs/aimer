@@ -78,7 +78,9 @@ pub struct SnapshotTask<T, E> {
 impl<T, E> Clone for SnapshotTask<T, E> {
     #[inline]
     fn clone(&self) -> Self {
-        Self { state: self.state.clone() }
+        Self {
+            state: self.state.clone(),
+        }
     }
 }
 
@@ -119,7 +121,8 @@ impl<T: 'static, E: 'static> SnapshotTask<T, E> {
             return self;
         }
         let Some(runtime) = self.state.runtime.upgrade() else {
-            self.state.complete(AsyncSnapshot::Error(AsyncSnapshotError::RuntimeUnavailable));
+            self.state
+                .complete(AsyncSnapshot::Error(AsyncSnapshotError::RuntimeUnavailable));
             return self;
         };
         let deadline = runtime.timeout(duration, std::future::pending::<()>());
@@ -161,9 +164,7 @@ impl<T: 'static, E: 'static> SnapshotTask<T, E> {
 /// assert!(matches!(&*request.read(), AsyncSnapshot::Data(42)));
 /// Venus::uninstall();
 /// ```
-pub trait FutureSnapshotExt<T: 'static, E: 'static>:
-    Future<Output = Result<T, E>> + Sized + 'static
-{
+pub trait FutureSnapshotExt<T: 'static, E: 'static>: Future<Output = Result<T, E>> + Sized + 'static {
     /// Moves this future into the runtime installed on the calling thread.
     ///
     /// Returns immediately with a waiting snapshot. If no runtime is installed,
@@ -223,10 +224,7 @@ pub trait FutureSnapshotExt<T: 'static, E: 'static>:
 /// Moves `future` into the installed runtime and returns its live snapshot.
 ///
 /// `wake` runs after every completion of the snapshot, on the UI thread.
-pub(super) fn spawn_snapshot<F, T: 'static, E: 'static>(
-    future: F,
-    wake: Option<Box<dyn Fn()>>,
-) -> SnapshotTask<T, E>
+pub(super) fn spawn_snapshot<F, T: 'static, E: 'static>(future: F, wake: Option<Box<dyn Fn()>>) -> SnapshotTask<T, E>
 where
     F: Future<Output = Result<T, E>> + 'static,
 {
@@ -263,10 +261,7 @@ where
     SnapshotTask { state }
 }
 
-impl<F, T: 'static, E: 'static> FutureSnapshotExt<T, E> for F
-where
-    F: Future<Output = Result<T, E>> + 'static,
-{}
+impl<F, T: 'static, E: 'static> FutureSnapshotExt<T, E> for F where F: Future<Output = Result<T, E>> + 'static {}
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
@@ -380,7 +375,9 @@ mod tests {
         let request = async move {
             let _guard = guard;
             std::future::pending::<Result<usize, &'static str>>().await
-        }.waitme().timeout(Duration::ZERO);
+        }
+        .waitme()
+        .timeout(Duration::ZERO);
 
         venus.run_microtasks();
 
@@ -422,7 +419,8 @@ mod tests {
             let _guard = guard;
             flag.set(true);
             Ok::<_, ()>(42)
-        }.waitme();
+        }
+        .waitme();
 
         assert!(matches!(
             &*request.read(),
@@ -441,7 +439,8 @@ mod tests {
         let request = async move {
             let _guard = guard;
             std::future::pending::<Result<Rc<Cell<usize>>, Rc<Cell<usize>>>>().await
-        }.waitme();
+        }
+        .waitme();
         let retained = request.clone();
         venus.run_microtasks();
 
@@ -463,7 +462,8 @@ mod tests {
         let request = async move {
             let _guard = guard;
             std::future::pending::<Result<(), ()>>().await
-        }.waitme();
+        }
+        .waitme();
 
         drop(request);
 
@@ -500,7 +500,8 @@ mod tests {
         venus.install();
         let timers = Timers::default();
         venus.set_poll_context(timers.clone());
-        let request = std::future::pending::<Result<(), ()>>().waitme()
+        let request = std::future::pending::<Result<(), ()>>()
+            .waitme()
             .timeout(Duration::from_secs(1));
         venus.run_microtasks();
         assert!(!venus.has_ready_work());
@@ -531,7 +532,8 @@ mod tests {
         venus.install();
         let timers = Timers::default();
         venus.set_poll_context(timers.clone());
-        let request = std::future::pending::<Result<(), ()>>().waitme()
+        let request = std::future::pending::<Result<(), ()>>()
+            .waitme()
             .timeout(Duration::from_secs(1));
         venus.run_microtasks();
 
@@ -546,7 +548,9 @@ mod tests {
     fn waitme_reports_a_host_without_timer_support() {
         let venus = Venus::new();
         venus.install();
-        let request = std::future::pending::<Result<(), ()>>().waitme().timeout(Duration::ZERO);
+        let request = std::future::pending::<Result<(), ()>>()
+            .waitme()
+            .timeout(Duration::ZERO);
         venus.run_microtasks();
 
         assert!(matches!(

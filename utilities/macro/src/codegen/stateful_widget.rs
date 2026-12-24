@@ -59,10 +59,7 @@ fn state_type(input: &DeriveInput) -> Result<syn::Type, syn::Error> {
 /// missing state or the `#[state(..)]` override has to be written.
 fn default_state_type(input: &DeriveInput) -> syn::Type {
     // `r#Type` names the type `Type`; the prefix is not part of the state's name.
-    let name = syn::Ident::new(
-        &format!("{}State", input.ident.unraw()),
-        input.ident.span(),
-    );
+    let name = syn::Ident::new(&format!("{}State", input.ident.unraw()), input.ident.span());
     let (_, ty_generics, _) = input.generics.split_for_impl();
     syn::parse_quote!(#name #ty_generics)
 }
@@ -141,7 +138,10 @@ mod tests {
         .to_string();
 
         assert!(output.contains("StatefulElement :: from_widget"));
-        assert!(output.contains(". created_at (aimer :: widget :: CreatedAt :: here ())"), "{output}");
+        assert!(
+            output.contains(". created_at (aimer :: widget :: CreatedAt :: here ())"),
+            "{output}"
+        );
         assert!(output.contains("aimer :: widget :: AnyElement"));
         assert!(!output.contains("StatefulElement :: new_with_name"));
         assert!(!output.contains("Box < dyn widget :: Element >"));
@@ -314,8 +314,14 @@ mod tests {
         })
         .to_string();
 
-        assert!(enum_output.contains("from_widget :: < Self , ChoiceState >"), "{enum_output}");
-        assert!(tuple_output.contains("from_widget :: < Self , PairState >"), "{tuple_output}");
+        assert!(
+            enum_output.contains("from_widget :: < Self , ChoiceState >"),
+            "{enum_output}"
+        );
+        assert!(
+            tuple_output.contains("from_widget :: < Self , PairState >"),
+            "{tuple_output}"
+        );
     }
 
     #[test]

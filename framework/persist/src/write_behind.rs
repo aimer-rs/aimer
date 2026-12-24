@@ -289,9 +289,7 @@ pub fn flush_all_blocking(timeout: Duration) -> FlushOutcome {
     }
     if !can_block() {
         start_pending_saves();
-        return FlushOutcome::TimedOut {
-            unsaved: pending.len(),
-        };
+        return FlushOutcome::TimedOut { unsaved: pending.len() };
     }
 
     let deadline = aimer_time::Instant::now() + timeout;
@@ -317,9 +315,7 @@ pub fn flush_all_blocking(timeout: Duration) -> FlushOutcome {
             };
         }
         if aimer_time::Instant::now() >= deadline {
-            return FlushOutcome::TimedOut {
-                unsaved: pending.len(),
-            };
+            return FlushOutcome::TimedOut { unsaved: pending.len() };
         }
         if let Some(venus) = Venus::current() {
             venus.run_microtasks();
@@ -380,11 +376,7 @@ impl WriteBehind {
     /// Starts a save of the current state without touching the saver's own
     /// bookkeeping, which a panic may have left borrowed.
     fn start_emergency_save(&self) -> Option<PersistFuture<()>> {
-        if self.may_be_pending() {
-            (self.0.save)()
-        } else {
-            None
-        }
+        if self.may_be_pending() { (self.0.save)() } else { None }
     }
 }
 

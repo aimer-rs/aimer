@@ -65,7 +65,10 @@ impl TrayIcon {
             .and_then(|pixels| pixels.checked_mul(4))
             .ok_or(IconError::Empty)?;
         if rgba.len() != expected {
-            return Err(IconError::SizeMismatch { expected, actual: rgba.len() });
+            return Err(IconError::SizeMismatch {
+                expected,
+                actual: rgba.len(),
+            });
         }
         Ok(Self { width, height, rgba })
     }
@@ -91,7 +94,10 @@ impl TrayIcon {
 
 impl fmt::Debug for TrayIcon {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("TrayIcon").field("width", &self.width).field("height", &self.height).finish()
+        f.debug_struct("TrayIcon")
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .finish()
     }
 }
 
@@ -115,7 +121,10 @@ mod tests {
     fn rejects_wrong_length() {
         assert_eq!(
             TrayIcon::from_rgba(2, 2, vec![0; 15]),
-            Err(IconError::SizeMismatch { expected: 16, actual: 15 })
+            Err(IconError::SizeMismatch {
+                expected: 16,
+                actual: 15
+            })
         );
     }
 

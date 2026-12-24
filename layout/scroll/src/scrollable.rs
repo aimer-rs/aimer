@@ -533,7 +533,9 @@ impl<W: Widget + 'static> ScrollableState<W> {
     #[inline]
     fn live_scroll_state(&self, ctx: &BuildContext) -> Rc<ScrollState> {
         let mut live = self.scroll_state.borrow_mut();
-        let scale_changed = live.as_ref().is_some_and(|state| state.device_scale.get() != ctx.device_scale);
+        let scale_changed = live
+            .as_ref()
+            .is_some_and(|state| state.device_scale.get() != ctx.device_scale);
         let refresh_scroll_state = self.refresh_scroll_state.replace(false);
         if live.is_none() || scale_changed || refresh_scroll_state {
             let next = self.create_scroll_state(ctx);

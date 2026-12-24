@@ -1,17 +1,12 @@
 use super::fixtures::*;
 use aimer::canvas::Canvas;
+use aimer::{ResolvedSize, Vec2d};
 use aimer_cupid::draw_cmd::{Rect, RenderNodeId, RenderPaintSource, RenderTree};
 use aimer_cupid::frame::FramePacket;
-use aimer::{ ResolvedSize, Vec2d};
 use aimer_decoration::{BackdropFilter, Decoration, Magnification};
 use aimer_style::BorderRadius;
 
-fn lens_packet(
-    tree: &RenderTree,
-    node: RenderNodeId,
-    lens: impl Decoration,
-    scale: f32,
-) -> FramePacket {
+fn lens_packet(tree: &RenderTree, node: RenderNodeId, lens: impl Decoration, scale: f32) -> FramePacket {
     let canvas = Canvas::of(&tree.context(node).unwrap());
     lens.paint(
         &canvas,
@@ -60,9 +55,7 @@ pub(super) fn centered_zoom_depth_and_alpha(mut render: impl FnMut(&FramePacket)
                 let flat = render(&lens_packet(
                     &tree,
                     node,
-                    Magnification::new()
-                        .zoom(zoom)
-                        .thickness(0.0),
+                    Magnification::new().zoom(zoom).thickness(0.0),
                     scale,
                 ));
                 let center = (FILTER_X + 32) as f32 * scale;
@@ -82,17 +75,13 @@ pub(super) fn centered_zoom_depth_and_alpha(mut render: impl FnMut(&FramePacket)
             let flat = render(&lens_packet(
                 &tree,
                 node,
-                Magnification::new()
-                    .zoom(2.0)
-                    .thickness(0.0),
+                Magnification::new().zoom(2.0).thickness(0.0),
                 scale,
             ));
             let thick = render(&lens_packet(
                 &tree,
                 node,
-                Magnification::new()
-                    .zoom(2.0)
-                    .thickness(12.0),
+                Magnification::new().zoom(2.0).thickness(12.0),
                 scale,
             ));
             let edge = ((FILTER_X + 2) as f32 * scale) as u32;
@@ -105,36 +94,24 @@ pub(super) fn centered_zoom_depth_and_alpha(mut render: impl FnMut(&FramePacket)
                 let depth = 12.0 * scale;
                 let offset = refracted_x(2.0 * scale + 0.5, depth, -1.0);
                 let center = (FILTER_X + 32) as f32 * scale;
-                let expected = sampled(
-                    &baseline,
-                    center + (edge as f32 + 0.5 - center + offset) / 2.0,
-                    y,
-                );
+                let expected = sampled(&baseline, center + (edge as f32 + 0.5 - center + offset) / 2.0, y);
                 assert!(
                     (pixel(&thick, edge, y)[0] as f32 - expected[0]).abs() <= 2.0,
                     "edge must match Snell refraction at scale {scale}: {expected:?}"
                 );
             }
             let center = ((FILTER_X + 32) as f32 * scale) as u32;
-            assert_eq!(
-                pixel(&thick, center, y),
-                pixel(&flat, center, y),
-                "flat lens center"
-            );
+            assert_eq!(pixel(&thick, center, y), pixel(&flat, center, y), "flat lens center");
             let clamped = render(&lens_packet(
                 &tree,
                 node,
-                Magnification::new()
-                    .zoom(2.0)
-                    .thickness(512.0),
+                Magnification::new().zoom(2.0).thickness(512.0),
                 scale,
             ));
             let bounded = render(&lens_packet(
                 &tree,
                 node,
-                Magnification::new()
-                    .zoom(2.0)
-                    .thickness(16.0),
+                Magnification::new().zoom(2.0).thickness(16.0),
                 scale,
             ));
             assert_eq!(clamped, bounded, "depth is capped at half the shorter side");
@@ -153,10 +130,7 @@ pub(super) fn wide_action_bar_magnifies_backdrop(mut render: impl FnMut(&FramePa
         let height = FRAME_HEIGHT as f32 / scale;
         let background = Canvas::of(&tree.context(background_node(&tree)).unwrap());
         background.fill_rect(Rect::new(0.0, 0.0, width, height), [16, 40, 80, 255]);
-        background.fill_rect(
-            Rect::new(width * 0.25, 0.0, 16.0, height),
-            [220, 100, 60, 255],
-        );
+        background.fill_rect(Rect::new(width * 0.25, 0.0, 16.0, height), [220, 100, 60, 255]);
         background.finish();
         for opacity in [1.0, 0.5] {
             let canvas = Canvas::of(&tree.context(node).unwrap());
@@ -166,14 +140,14 @@ pub(super) fn wide_action_bar_magnifies_backdrop(mut render: impl FnMut(&FramePa
                 Magnification::new().zoom(1.6).thickness(32.0).notype(),
             ]
             .paint(
-                    &canvas,
-                    Vec2d {
-                        x: -(FILTER_X as f32),
-                        y: 0.0,
-                    },
-                    ResolvedSize { width, height },
-                    scale,
-                );
+                &canvas,
+                Vec2d {
+                    x: -(FILTER_X as f32),
+                    y: 0.0,
+                },
+                ResolvedSize { width, height },
+                scale,
+            );
             canvas.restore_alpha();
             canvas.finish();
             let pixels = render(&packet_from_tree(&tree, scale));
@@ -203,9 +177,7 @@ fn refracted_x_with_bevel(inset: f32, depth: f32, bevel_width: f32, outward_x: f
     factor * nx / (-eta + factor * nz).abs().max(0.05) * depth
 }
 
-pub(super) fn thick_rounded_corners_have_no_interior_normal_seam(
-    mut render: impl FnMut(&FramePacket) -> Vec<u8>,
-) {
+pub(super) fn thick_rounded_corners_have_no_interior_normal_seam(mut render: impl FnMut(&FramePacket) -> Vec<u8>) {
     let (tree, node) = backdrop_tree();
     gradient(&tree, 255);
     for scale in [1.0, 2.0] {
@@ -240,8 +212,7 @@ pub(super) fn thick_rounded_corners_have_no_interior_normal_seam(
                     for dx in [-1.0, 0.0, 1.0] {
                         let x = ((FILTER_X as f32 + cx + dx) * scale) as u32;
                         let y = (cy * scale) as u32;
-                        let expected =
-                            sampled(&baseline, center + (x as f32 + 0.5 - center) / zoom, y);
+                        let expected = sampled(&baseline, center + (x as f32 + 0.5 - center) / zoom, y);
                         let actual = pixel(&pixels, x, y);
                         assert!(
                             (actual[0] as f32 - expected[0]).abs() <= 1.5,
@@ -256,11 +227,7 @@ pub(super) fn thick_rounded_corners_have_no_interior_normal_seam(
                 let depth = thickness.min(16.0) * scale;
                 let bevel = depth.min(radius * scale);
                 let offset = refracted_x_with_bevel(scale + 0.5, depth, bevel, -1.0);
-                let expected = sampled(
-                    &baseline,
-                    center + (x as f32 + 0.5 - center + offset) / zoom,
-                    y,
-                );
+                let expected = sampled(&baseline, center + (x as f32 + 0.5 - center + offset) / zoom, y);
                 assert!(
                     (pixel(&pixels, x, y)[0] as f32 - expected[0]).abs() <= 1.5,
                     "corner radius must constrain bevel width, not optical depth"
@@ -270,9 +237,7 @@ pub(super) fn thick_rounded_corners_have_no_interior_normal_seam(
     }
 }
 
-pub(super) fn rounded_corner_uses_device_space_normal(
-    mut render: impl FnMut(&FramePacket) -> Vec<u8>,
-) {
+pub(super) fn rounded_corner_uses_device_space_normal(mut render: impl FnMut(&FramePacket) -> Vec<u8>) {
     let (tree, node) = backdrop_tree();
     gradient(&tree, 255);
     let baseline = render(&lens_packet(
@@ -303,9 +268,7 @@ pub(super) fn rounded_corner_uses_device_space_normal(
     );
 }
 
-pub(super) fn rounded_clip_foreground_and_fresh_capture(
-    mut render: impl FnMut(&FramePacket) -> Vec<u8>,
-) {
+pub(super) fn rounded_clip_foreground_and_fresh_capture(mut render: impl FnMut(&FramePacket) -> Vec<u8>) {
     let (tree, node) = backdrop_tree();
     gradient(&tree, 255);
     let baseline = render(&lens_packet(
@@ -325,34 +288,24 @@ pub(super) fn rounded_clip_foreground_and_fresh_capture(
     ));
     assert_eq!(pixel(&rounded, FILTER_X, 0), pixel(&baseline, FILTER_X, 0));
     let canvas = Canvas::of(&tree.context(node).unwrap());
-    tree.set_clip(node, Some(Rect::new(16.0, 0.0, 32.0, 32.0)))
-        .unwrap();
-    Magnification::new()
-        .zoom(2.0)
-        .thickness(0.0)
-        .paint(
-            &canvas,
-            Vec2d::default(),
-            ResolvedSize {
-                width: 64.0,
-                height: 32.0,
-            },
-            1.0,
-        );
+    tree.set_clip(node, Some(Rect::new(16.0, 0.0, 32.0, 32.0))).unwrap();
+    Magnification::new().zoom(2.0).thickness(0.0).paint(
+        &canvas,
+        Vec2d::default(),
+        ResolvedSize {
+            width: 64.0,
+            height: 32.0,
+        },
+        1.0,
+    );
     canvas.finish();
-    let foreground = tree
-        .add_child(node, Rect::new(30.0, 14.0, 2.0, 2.0))
-        .unwrap();
-    tree.set_paint_source(foreground, RenderPaintSource::LocalV2)
-        .unwrap();
+    let foreground = tree.add_child(node, Rect::new(30.0, 14.0, 2.0, 2.0)).unwrap();
+    tree.set_paint_source(foreground, RenderPaintSource::LocalV2).unwrap();
     let canvas = Canvas::of(&tree.context(foreground).unwrap());
     canvas.fill_rect(Rect::new(0.0, 0.0, 2.0, 2.0), [0, 255, 0, 255]);
     canvas.finish();
     let clipped = render(&packet_from_tree(&tree, 1.0));
-    assert_eq!(
-        pixel(&clipped, FILTER_X + 4, 16),
-        pixel(&baseline, FILTER_X + 4, 16)
-    );
+    assert_eq!(pixel(&clipped, FILTER_X + 4, 16), pixel(&baseline, FILTER_X + 4, 16));
     assert_eq!(pixel(&clipped, FILTER_X + 30, 14), [0, 255, 0, 255]);
     assert_ne!(pixel(&clipped, FILTER_X + 29, 14), [0, 255, 0, 255]);
     let revision = tree.draw_list_revision(node).unwrap();
@@ -366,9 +319,7 @@ pub(super) fn nested_filters_and_budget_fallback(mut render: impl FnMut(&FramePa
     use BackdropFilter;
     let (tree, node) = backdrop_tree();
     gradient(&tree, 255);
-    let lens = Magnification::new()
-        .zoom(2.0)
-        .thickness(0.0);
+    let lens = Magnification::new().zoom(2.0).thickness(0.0);
     let size = ResolvedSize {
         width: 64.0,
         height: 32.0,
@@ -416,10 +367,7 @@ pub(super) fn nested_filters_and_budget_fallback(mut render: impl FnMut(&FramePa
     );
     canvas.finish();
     let fallback = render(&packet_from_tree(&tree, 1.0));
-    assert_eq!(
-        fallback, baseline,
-        "over-budget capture leaves backdrop unchanged"
-    );
+    assert_eq!(fallback, baseline, "over-budget capture leaves backdrop unchanged");
     let canvas = Canvas::of(&tree.context(node).unwrap());
     Magnification::new().zoom(8.0).thickness(512.0).paint(
         &canvas,

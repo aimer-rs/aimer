@@ -135,8 +135,14 @@ pub fn deliver_files(paths: &[PathBuf]) -> bool {
     }
     // A snapshot, so a handler may register or unregister while it is offered
     // the paths.
-    let handlers: Vec<_> =
-        HANDLERS.with(|handlers| handlers.borrow().iter().rev().map(|(_, handler)| handler.clone()).collect());
+    let handlers: Vec<_> = HANDLERS.with(|handlers| {
+        handlers
+            .borrow()
+            .iter()
+            .rev()
+            .map(|(_, handler)| handler.clone())
+            .collect()
+    });
     let opened = handlers.iter().any(|handler| handler.on_open_files(paths));
     if !opened {
         WAITING.with(|waiting| {
@@ -187,7 +193,11 @@ mod tests {
         let _outer = register(probe("outer", &log, true));
         let _inner = register(probe("inner", &log, false));
         assert!(deliver_files(&paths(&["/a.rs", "/b.rs"])));
-        assert_eq!(*log.borrow(), ["inner /a.rs,/b.rs", "outer /a.rs,/b.rs"], "all the paths, in one call");
+        assert_eq!(
+            *log.borrow(),
+            ["inner /a.rs,/b.rs", "outer /a.rs,/b.rs"],
+            "all the paths, in one call"
+        );
     }
 
     #[test]
@@ -230,7 +240,11 @@ mod tests {
         });
         assert_eq!(seen.len(), MAX_WAITING);
         assert_eq!(seen.last(), Some(&PathBuf::from(format!("/f{}.rs", MAX_WAITING + 9))));
-        assert_eq!(seen.first(), Some(&PathBuf::from("/f10.rs")), "the oldest ten were dropped");
+        assert_eq!(
+            seen.first(),
+            Some(&PathBuf::from("/f10.rs")),
+            "the oldest ten were dropped"
+        );
     }
 
     #[test]

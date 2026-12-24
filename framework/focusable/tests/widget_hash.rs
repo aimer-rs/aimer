@@ -28,7 +28,10 @@ fn leaf() -> ErrorWidget {
 
 #[test]
 fn focus_scope_hashes_its_flag_and_child() {
-    assert_eq!(hash_of(FocusScope::new().child(leaf())), hash_of(FocusScope::new().child(leaf())));
+    assert_eq!(
+        hash_of(FocusScope::new().child(leaf())),
+        hash_of(FocusScope::new().child(leaf()))
+    );
     assert_hashes_distinct(
         hash_of(FocusScope::new().child(leaf())),
         &[
@@ -41,7 +44,10 @@ fn focus_scope_hashes_its_flag_and_child() {
 
 #[test]
 fn focusable_hashes_behavior_and_child() {
-    assert_eq!(hash_of(Focusable::new().child(leaf())), hash_of(Focusable::new().child(leaf())));
+    assert_eq!(
+        hash_of(Focusable::new().child(leaf())),
+        hash_of(Focusable::new().child(leaf()))
+    );
     assert_hashes_distinct(
         hash_of(Focusable::new().child(leaf())),
         &[
@@ -60,7 +66,10 @@ fn focusable_hashes_its_node_by_identity() {
     let node = FocusNode::new();
     let with = |node: FocusNode| hash_of(Focusable::new().node(node).child(leaf()));
     assert_eq!(with(node.clone()), with(node.clone()));
-    assert_hashes_distinct(with(node.clone()), &[with(FocusNode::new()), hash_of(Focusable::new().child(leaf()))]);
+    assert_hashes_distinct(
+        with(node.clone()),
+        &[with(FocusNode::new()), hash_of(Focusable::new().child(leaf()))],
+    );
     drop(node);
 }
 

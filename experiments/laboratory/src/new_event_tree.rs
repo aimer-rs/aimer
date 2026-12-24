@@ -161,9 +161,7 @@ impl EventSpatialIndex {
             EventSpatialNode::Empty => SpatialBounds::default(),
             EventSpatialNode::Branch(bounds) => bounds.get(),
             EventSpatialNode::Leaf(target) => {
-                let bounds = elements
-                    .get(*target)
-                    .and_then(|element| element.bound.get_bounds());
+                let bounds = elements.get(*target).and_then(|element| element.bound.get_bounds());
                 SpatialBounds {
                     bounds,
                     has_unbounded_target: bounds.is_none(),
@@ -215,11 +213,7 @@ impl EventTree {
         self.register_under(element, None)
     }
 
-    fn register_under(
-        &mut self,
-        element: ElementId,
-        parent: Option<EventTargetId>,
-    ) -> EventTargetId {
+    fn register_under(&mut self, element: ElementId, parent: Option<EventTargetId>) -> EventTargetId {
         let target = EventTargetId(self.elements.len());
         if let Some(parent) = parent {
             self.elements
@@ -258,14 +252,7 @@ impl EventTree {
         self.get(target).and_then(EventElement::bounds)
     }
 
-    fn update_bounds(
-        &self,
-        target: EventTargetId,
-        x: f32,
-        y: f32,
-        width: f32,
-        height: f32,
-    ) -> bool {
+    fn update_bounds(&self, target: EventTargetId, x: f32, y: f32, width: f32, height: f32) -> bool {
         let Some(element) = self.elements.get(target.0) else {
             return false;
         };
@@ -346,10 +333,7 @@ impl<'a> EventTreeHitTest<'a> {
 
     #[inline]
     fn push(&mut self, node: usize) {
-        assert!(
-            self.stack_len < self.stack.len(),
-            "event index depth overflow"
-        );
+        assert!(self.stack_len < self.stack.len(), "event index depth overflow");
         self.stack[self.stack_len] = node;
         self.stack_len += 1;
     }
@@ -531,19 +515,11 @@ impl ElementTree {
     /// Layout updates take logarithmic time in the number of event targets.
     /// Returns `false` when `id` is missing or is not an event handler.
     #[inline]
-    pub fn update_event_bounds(
-        &self,
-        id: ElementId,
-        x: f32,
-        y: f32,
-        width: f32,
-        height: f32,
-    ) -> bool {
+    pub fn update_event_bounds(&self, id: ElementId, x: f32, y: f32, width: f32, height: f32) -> bool {
         let Some(target) = self.node(id).and_then(|node| node.event_target) else {
             return false;
         };
-        self.events
-            .update_bounds(target, x, y, width, height)
+        self.events.update_bounds(target, x, y, width, height)
     }
 
     /// Returns the event-handling elements whose bounds contain `(x, y)`,
@@ -582,8 +558,8 @@ impl ElementTree {
 mod tests {
     use super::*;
     use crate::element::{AnyElement, Element};
-    use std::hint::black_box;
     use aimer_time::Instant;
+    use std::hint::black_box;
 
     struct StressElement;
 
@@ -595,22 +571,14 @@ mod tests {
 
         let mut tree = ElementTree::new();
         let root = tree
-            .insert(
-                None,
-                AnyElement::new(StressElement),
-                EventParticipation::None,
-            )
+            .insert(None, AnyElement::new(StressElement), EventParticipation::None)
             .unwrap();
 
         // Build a six-level general-tree path ending in the button target.
         let mut parent = root;
         for _ in 0..5 {
             parent = tree
-                .insert(
-                    Some(parent),
-                    AnyElement::new(StressElement),
-                    EventParticipation::None,
-                )
+                .insert(Some(parent), AnyElement::new(StressElement), EventParticipation::None)
                 .unwrap();
         }
         let button = tree
@@ -729,11 +697,7 @@ mod tests {
         build_showcase_fixture_with_pane_stride(copies, scroll_offset, SHOWCASE_PANE_STRIDE)
     }
 
-    fn build_showcase_fixture_with_pane_stride(
-        copies: usize,
-        scroll_offset: f32,
-        pane_stride: f32,
-    ) -> ShowcaseFixture {
+    fn build_showcase_fixture_with_pane_stride(copies: usize, scroll_offset: f32, pane_stride: f32) -> ShowcaseFixture {
         assert!(copies > 0);
 
         let mut tree = ElementTree::new();
@@ -763,13 +727,8 @@ mod tests {
             };
 
             // ExampleShowcase state -> Container -> Column -> Expanded -> Row.
-            let showcase = insert_showcase_node(
-                &mut tree,
-                &mut general_bounds,
-                None,
-                EventParticipation::None,
-                viewport,
-            );
+            let showcase =
+                insert_showcase_node(&mut tree, &mut general_bounds, None, EventParticipation::None, viewport);
             let container = insert_showcase_node(
                 &mut tree,
                 &mut general_bounds,
@@ -835,9 +794,7 @@ mod tests {
             );
 
             let mut content_y = SHOWCASE_CATEGORY_TOP_INSET;
-            for (category_index, button_count) in
-                SHOWCASE_CATEGORY_BUTTON_COUNTS.into_iter().enumerate()
-            {
+            for (category_index, button_count) in SHOWCASE_CATEGORY_BUTTON_COUNTS.into_iter().enumerate() {
                 let category_y = content_y - scroll_offset;
                 let body_height = button_count as f32 * SHOWCASE_BUTTON_STEP;
                 let category_bounds = TestRect {
@@ -1157,11 +1114,7 @@ mod tests {
         (bounds_checked, hit_handlers, hit_element)
     }
 
-    fn event_tree_hit_count(
-        tree: &ElementTree,
-        x: f32,
-        y: f32,
-    ) -> (usize, usize, Option<ElementId>) {
+    fn event_tree_hit_count(tree: &ElementTree, x: f32, y: f32) -> (usize, usize, Option<ElementId>) {
         let mut hit_test = tree.events.hit_test_iter(x, y, true);
         let mut hits = 0;
         let mut hit_element = None;
@@ -1204,22 +1157,14 @@ mod tests {
             .iter()
             .filter(|(_, rect)| rect.y >= 0.0 && rect.y + rect.height <= SHOWCASE_VIEWPORT_HEIGHT)
             .count();
-        assert_eq!(
-            visible_buttons,
-            if cfg!(target_os = "macos") { 14 } else { 15 }
-        );
+        assert_eq!(visible_buttons, if cfg!(target_os = "macos") { 14 } else { 15 });
 
         let mut stack = Vec::with_capacity(fixture.tree.len());
         for (expected, rect) in fixture.button_targets.iter().take(visible_buttons) {
             let x = rect.x + 20.0;
             let y = rect.y + rect.height / 2.0;
-            let (_, general_hits, general_target) = pruned_general_tree_hit_count(
-                &fixture.tree,
-                &fixture.general_bounds,
-                x,
-                y,
-                &mut stack,
-            );
+            let (_, general_hits, general_target) =
+                pruned_general_tree_hit_count(&fixture.tree, &fixture.general_bounds, x, y, &mut stack);
             let event_hits = fixture.tree.hit_test(x, y).collect::<Vec<_>>();
 
             assert_eq!(general_hits, 1);
@@ -1232,20 +1177,14 @@ mod tests {
         let (header, header_rect) = fixture.header_targets[0];
         let header_x = header_rect.x + 20.0;
         let header_y = header_rect.y + header_rect.height / 2.0;
-        assert_eq!(
-            fixture.tree.hit_test(header_x, header_y).next(),
-            Some(header)
-        );
+        assert_eq!(fixture.tree.hit_test(header_x, header_y).next(), Some(header));
 
         // An inter-button gap and the adjacent divider are not event targets.
         let first_button = fixture.button_targets[0].1;
         assert_eq!(
             fixture
                 .tree
-                .hit_test(
-                    first_button.x + 20.0,
-                    first_button.y + SHOWCASE_BUTTON_HEIGHT + 1.0
-                )
+                .hit_test(first_button.x + 20.0, first_button.y + SHOWCASE_BUTTON_HEIGHT + 1.0)
                 .next(),
             None
         );
@@ -1259,13 +1198,8 @@ mod tests {
         assert!(last_rect.y + last_rect.height <= SHOWCASE_VIEWPORT_HEIGHT);
         let x = last_rect.x + 20.0;
         let y = last_rect.y + last_rect.height / 2.0;
-        let (_, general_hits, general_target) = pruned_general_tree_hit_count(
-            &scrolled.tree,
-            &scrolled.general_bounds,
-            x,
-            y,
-            &mut stack,
-        );
+        let (_, general_hits, general_target) =
+            pruned_general_tree_hit_count(&scrolled.tree, &scrolled.general_bounds, x, y, &mut stack);
         assert_eq!(general_hits, 1);
         assert_eq!(general_target, Some(last_button));
         assert_eq!(scrolled.tree.hit_test(x, y).next(), Some(last_button));
@@ -1274,9 +1208,7 @@ mod tests {
     #[test]
     fn event_spatial_index_refits_moved_bounds_and_keeps_paint_order() {
         let mut tree = EventTree::new();
-        let targets = (0..9)
-            .map(|index| tree.register(ElementId(index)))
-            .collect::<Vec<_>>();
+        let targets = (0..9).map(|index| tree.register(ElementId(index))).collect::<Vec<_>>();
 
         for (index, target) in targets.iter().copied().enumerate() {
             assert!(tree.update_bounds(target, index as f32 * 10.0, 0.0, 4.0, 4.0,));
@@ -1306,17 +1238,11 @@ mod tests {
         assert!(tree.update_bounds(bounded, 40.0, 40.0, 4.0, 4.0));
 
         assert_eq!(tree.hit_test(2.0, 3.0).collect::<Vec<_>>(), vec![unbounded]);
-        assert_eq!(
-            tree.hit_test(42.0, 42.0).collect::<Vec<_>>(),
-            vec![bounded, unbounded]
-        );
+        assert_eq!(tree.hit_test(42.0, 42.0).collect::<Vec<_>>(), vec![bounded, unbounded]);
 
         assert!(tree.update_bounds(unbounded, 80.0, 80.0, 4.0, 4.0));
         assert_eq!(tree.hit_test(2.0, 3.0).next(), None);
-        assert_eq!(
-            tree.hit_test(82.0, 82.0).collect::<Vec<_>>(),
-            vec![unbounded]
-        );
+        assert_eq!(tree.hit_test(82.0, 82.0).collect::<Vec<_>>(), vec![unbounded]);
     }
 
     #[test]
@@ -1333,10 +1259,7 @@ mod tests {
         // has no layout bound yet, so its new ancestor summary must remain
         // unbounded until layout publishes its rectangle.
         let unbounded = tree.register(ElementId(3));
-        assert_eq!(
-            tree.hit_test(500.0, 500.0).collect::<Vec<_>>(),
-            vec![unbounded]
-        );
+        assert_eq!(tree.hit_test(500.0, 500.0).collect::<Vec<_>>(), vec![unbounded]);
 
         assert!(tree.update_bounds(unbounded, 60.0, 0.0, 4.0, 4.0));
         assert_eq!(tree.hit_test(500.0, 500.0).next(), None);
@@ -1356,13 +1279,8 @@ mod tests {
             let mut stack = Vec::with_capacity(fixture.tree.len());
 
             // Warm both paths and check that they resolve the same target.
-            let (_, _, general_warmup) = pruned_general_tree_hit_count(
-                &fixture.tree,
-                &fixture.general_bounds,
-                x,
-                y,
-                &mut stack,
-            );
+            let (_, _, general_warmup) =
+                pruned_general_tree_hit_count(&fixture.tree, &fixture.general_bounds, x, y, &mut stack);
             let (_, _, event_warmup) = event_tree_hit_count(&fixture.tree, x, y);
             assert_eq!(general_warmup, Some(target));
             assert_eq!(event_warmup, Some(target));
@@ -1372,13 +1290,8 @@ mod tests {
             let mut general_hits = 0;
             let mut general_hit = None;
             for _ in 0..ITERATIONS {
-                let (checked, hits, hit) = pruned_general_tree_hit_count(
-                    &fixture.tree,
-                    &fixture.general_bounds,
-                    x,
-                    y,
-                    &mut stack,
-                );
+                let (checked, hits, hit) =
+                    pruned_general_tree_hit_count(&fixture.tree, &fixture.general_bounds, x, y, &mut stack);
                 general_bounds_checked += checked;
                 general_hits += hits;
                 general_hit = hit;
@@ -1400,10 +1313,8 @@ mod tests {
             assert_eq!(general_hits, event_hits);
             assert_eq!(general_hit, event_hit);
 
-            let general_micros_per_query =
-                general_elapsed.as_secs_f64() * 1_000_000.0 / ITERATIONS as f64;
-            let event_micros_per_query =
-                event_elapsed.as_secs_f64() * 1_000_000.0 / ITERATIONS as f64;
+            let general_micros_per_query = general_elapsed.as_secs_f64() * 1_000_000.0 / ITERATIONS as f64;
+            let event_micros_per_query = event_elapsed.as_secs_f64() * 1_000_000.0 / ITERATIONS as f64;
             let relative_time = general_elapsed.as_secs_f64() / event_elapsed.as_secs_f64();
 
             println!(
@@ -1414,9 +1325,7 @@ mod tests {
             println!(
                 "pruned general tree: checked {general_bounds_checked} bounds, {general_micros_per_query:.2} µs/query"
             );
-            println!(
-                "spatial event tree: checked {event_bounds_checked} bounds, {event_micros_per_query:.2} µs/query"
-            );
+            println!("spatial event tree: checked {event_bounds_checked} bounds, {event_micros_per_query:.2} µs/query");
             println!("general/event elapsed ratio: {relative_time:.2}x");
         }
     }
@@ -1493,8 +1402,7 @@ mod tests {
         assert_eq!(general_nodes_visited, tree.len() * ITERATIONS);
         assert!(event_bounds_checked > 0);
 
-        let general_micros_per_query =
-            general_elapsed.as_secs_f64() * 1_000_000.0 / ITERATIONS as f64;
+        let general_micros_per_query = general_elapsed.as_secs_f64() * 1_000_000.0 / ITERATIONS as f64;
         let event_micros_per_query = event_elapsed.as_secs_f64() * 1_000_000.0 / ITERATIONS as f64;
         let relative_time = general_elapsed.as_secs_f64() / event_elapsed.as_secs_f64();
 
@@ -1503,9 +1411,7 @@ mod tests {
             tree.len(),
             tree.events.elements.len()
         );
-        println!(
-            "general tree: visited {general_nodes_visited} nodes, {general_micros_per_query:.2} µs/query"
-        );
+        println!("general tree: visited {general_nodes_visited} nodes, {general_micros_per_query:.2} µs/query");
         println!(
             "event tree: checked {event_bounds_checked} index/target bounds, {event_micros_per_query:.2} µs/query"
         );
@@ -1514,18 +1420,15 @@ mod tests {
 
     mod dense_sparse_framework_dispatch {
         use super::*;
-        use aimer_events::element::{
-            ElementEvent as FrameworkEvent, KeyAction, Modifiers, NamedKey,
-        };
+        use aimer_events::element::{ElementEvent as FrameworkEvent, KeyAction, Modifiers, NamedKey};
         use aimer_events::pointer::{PointerButton, PointerInfo, PointerSource};
         use aimer_events::text_editing::{NativeTextRange, TextEditingDelta};
         use aimer_widget::base::BuildContext;
         use aimer_widget::{
-            AnyElement as FrameworkAnyElement, Drawable as FrameworkDrawable,
-            Element as FrameworkElement, ElementId as FrameworkElementId, EventDispatcher,
-            EventElement as FrameworkEventElement, EventResult, EventTreeRole, FocusNode, FollowUp,
-            LayoutElement, PointerKey, Rebuildable, VisitorElement, begin_event_frame,
-            broadcast_event, dispatch_event, dispatch_focused_event,
+            AnyElement as FrameworkAnyElement, Drawable as FrameworkDrawable, Element as FrameworkElement,
+            ElementId as FrameworkElementId, EventDispatcher, EventElement as FrameworkEventElement, EventResult,
+            EventTreeRole, FocusNode, FollowUp, LayoutElement, PointerKey, Rebuildable, VisitorElement,
+            begin_event_frame, broadcast_event, dispatch_event, dispatch_focused_event,
         };
         use std::cell::RefCell;
         use std::collections::HashMap;
@@ -1573,7 +1476,6 @@ mod tests {
                 }
             }
 
-
             fn hit_test_children_at<'a>(
                 &'a self,
                 pos: aimer_attribute::Vec2d,
@@ -1597,9 +1499,7 @@ mod tests {
                     }
                 }
                 self.metrics.spatial_index_checks.set(
-                    self.metrics.spatial_index_checks.get()
-                        + hits.index_bounds_checked
-                        + hits.target_bounds_checked,
+                    self.metrics.spatial_index_checks.get() + hits.index_bounds_checked + hits.target_bounds_checked,
                 );
             }
         }
@@ -1624,9 +1524,7 @@ mod tests {
             }
 
             fn on_event(&self, event: &FrameworkEvent) -> EventResult {
-                self.metrics
-                    .callback_visits
-                    .set(self.metrics.callback_visits.get() + 1);
+                self.metrics.callback_visits.set(self.metrics.callback_visits.get() + 1);
                 let Some(id) = self.logical_id.filter(|_| self.participant) else {
                     return EventResult::ignored();
                 };
@@ -1644,16 +1542,12 @@ mod tests {
                             result
                         }
                     }
-                    FrameworkEvent::PointerMove(_)
-                        if self.capture_target == Some(ElementId(id)) =>
-                    {
+                    FrameworkEvent::PointerMove(_) if self.capture_target == Some(ElementId(id)) => {
                         EventResult::ignored().with_follow_up(FollowUp::DragOver)
                     }
                     FrameworkEvent::PointerMove(_) => EventResult::ignored(),
                     FrameworkEvent::PointerUp(_) if self.capture_target == Some(ElementId(id)) => {
-                        EventResult::consumed()
-                            .with_redraw()
-                            .with_follow_up(FollowUp::DragDrop)
+                        EventResult::consumed().with_redraw().with_follow_up(FollowUp::DragDrop)
                     }
                     FrameworkEvent::TextInput { .. }
                     | FrameworkEvent::CharInput { .. }
@@ -1667,9 +1561,7 @@ mod tests {
                     FrameworkEvent::HoveredFileMoved { .. }
                     | FrameworkEvent::DragOver { .. }
                     | FrameworkEvent::DragDrop { .. } => EventResult::redraw(),
-                    FrameworkEvent::Cancel if self.capture_target == Some(ElementId(id)) => {
-                        EventResult::consumed()
-                    }
+                    FrameworkEvent::Cancel if self.capture_target == Some(ElementId(id)) => EventResult::consumed(),
                     _ => EventResult::ignored(),
                 };
                 self.metrics.effects.borrow_mut().push((id, result));
@@ -1722,7 +1614,6 @@ mod tests {
                 visitor(self.child.as_ref());
             }
 
-
             fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn FrameworkElement)) {
                 visitor(self.child.as_ref());
             }
@@ -1750,9 +1641,7 @@ mod tests {
             }
 
             fn on_event(&self, _event: &FrameworkEvent) -> EventResult {
-                self.metrics
-                    .callback_visits
-                    .set(self.metrics.callback_visits.get() + 1);
+                self.metrics.callback_visits.set(self.metrics.callback_visits.get() + 1);
                 EventResult::ignored()
             }
         }
@@ -1761,11 +1650,7 @@ mod tests {
             fn pos_start_end(&self) -> Option<(aimer_attribute::Vec2d, aimer_attribute::Vec2d)> {
                 Some((
                     (self.bounds.x, self.bounds.y).into(),
-                    (
-                        self.bounds.x + self.bounds.width,
-                        self.bounds.y + self.bounds.height,
-                    )
-                        .into(),
+                    (self.bounds.x + self.bounds.width, self.bounds.y + self.bounds.height).into(),
                 ))
             }
         }
@@ -1777,11 +1662,7 @@ mod tests {
         impl Rebuildable for LegacyHitBoundary {}
 
         impl FrameworkCase {
-            fn dispatch(
-                &mut self,
-                pos: aimer_attribute::Vec2d,
-                event: &FrameworkEvent,
-            ) -> EventResult {
+            fn dispatch(&mut self, pos: aimer_attribute::Vec2d, event: &FrameworkEvent) -> EventResult {
                 self.dispatcher.dispatch(self.root.as_ref(), pos, event)
             }
 
@@ -1797,9 +1678,7 @@ mod tests {
                     .framework_ids
                     .borrow()
                     .iter()
-                    .find_map(|(logical, actual)| {
-                        (*actual == framework_id).then_some(ElementId(*logical))
-                    })
+                    .find_map(|(logical, actual)| (*actual == framework_id).then_some(ElementId(*logical)))
             }
 
             fn request_focus(&self, id: ElementId) {
@@ -1826,13 +1705,7 @@ mod tests {
                         .expect("event participant has an index entry");
                     let (_, target) = self.event_targets[target_index];
                     self.bound_cells[target_index].set(Some(bounds));
-                    assert!(index.update_bounds(
-                        target,
-                        bounds.x,
-                        bounds.y,
-                        bounds.width,
-                        bounds.height,
-                    ));
+                    assert!(index.update_bounds(target, bounds.x, bounds.y, bounds.width, bounds.height,));
                 } else {
                     self.bound_cells[id.index()].set(Some(bounds));
                 }
@@ -1852,13 +1725,7 @@ mod tests {
             for event in tree.event_tree().elements() {
                 let target = index.register_under(event.element_id(), event.parent());
                 if let Some(bounds) = event.bounds() {
-                    assert!(index.update_bounds(
-                        target,
-                        bounds.x,
-                        bounds.y,
-                        bounds.width,
-                        bounds.height,
-                    ));
+                    assert!(index.update_bounds(target, bounds.x, bounds.y, bounds.width, bounds.height,));
                 }
             }
             Rc::new(index)
@@ -1893,11 +1760,7 @@ mod tests {
             element
         }
 
-        fn record_framework_id(
-            metrics: &DispatchMetrics,
-            logical_id: Option<usize>,
-            element: &FrameworkAnyElement,
-        ) {
+        fn record_framework_id(metrics: &DispatchMetrics, logical_id: Option<usize>, element: &FrameworkAnyElement) {
             if let Some(logical_id) = logical_id {
                 metrics
                     .framework_ids
@@ -1921,16 +1784,7 @@ mod tests {
                 .expect("fixture node exists")
                 .iter()
                 .copied()
-                .map(|child| {
-                    build_general_node(
-                        tree,
-                        bound_cells,
-                        focus_nodes,
-                        metrics.clone(),
-                        capture_target,
-                        child,
-                    )
-                })
+                .map(|child| build_general_node(tree, bound_cells, focus_nodes, metrics.clone(), capture_target, child))
                 .collect();
             let element = ComparisonElement {
                 logical_id: participant.then_some(id.index()),
@@ -2052,10 +1906,7 @@ mod tests {
             }
         }
 
-        fn build_sparse_case(
-            tree: &ElementTree,
-            capture_target: Option<ElementId>,
-        ) -> FrameworkCase {
+        fn build_sparse_case(tree: &ElementTree, capture_target: Option<ElementId>) -> FrameworkCase {
             let metrics = Rc::new(DispatchMetrics::default());
             let spatial_index = copy_event_index(tree);
             let mut focus_nodes = Vec::with_capacity(tree.event_tree().elements().len());
@@ -2175,15 +2026,9 @@ mod tests {
                 *general.metrics.deliveries.borrow(),
                 *sparse.metrics.deliveries.borrow(),
             );
-            assert_eq!(
-                *general.metrics.effects.borrow(),
-                *sparse.metrics.effects.borrow(),
-            );
+            assert_eq!(*general.metrics.effects.borrow(), *sparse.metrics.effects.borrow(),);
             assert_eq!(general.focused_element(), sparse.focused_element());
-            assert_eq!(
-                general.dispatcher.capture_count(),
-                sparse.dispatcher.capture_count()
-            );
+            assert_eq!(general.dispatcher.capture_count(), sparse.dispatcher.capture_count());
             if let Some(pointer) = event_pointer_key(&event) {
                 assert_eq!(
                     general.captured_logical_owner(pointer),
@@ -2204,11 +2049,7 @@ mod tests {
         }
 
         fn showcase_bounds(fixture: &ShowcaseFixture) -> Vec<Option<Bounds>> {
-            fixture
-                .general_bounds
-                .iter()
-                .map(CacheBounds::get_bounds)
-                .collect()
+            fixture.general_bounds.iter().map(CacheBounds::get_bounds).collect()
         }
 
         fn pointer(pos: aimer_attribute::Vec2d) -> PointerInfo {
@@ -2222,8 +2063,7 @@ mod tests {
             let (capture_target, rect) = fixture.button_targets[0];
             let point = (rect.x + 20.0, rect.y + rect.height / 2.0).into();
             let outside = (-100.0, -100.0).into();
-            let (mut general, mut sparse) =
-                comparison_pair(&fixture.tree, &bounds, Some(capture_target));
+            let (mut general, mut sparse) = comparison_pair(&fixture.tree, &bounds, Some(capture_target));
             let pointer_key = PointerKey::new(PointerSource::Mouse, 0);
             begin_event_frame();
 
@@ -2249,23 +2089,12 @@ mod tests {
                 &mut general,
                 &mut sparse,
                 point,
-                FrameworkEvent::PointerDown(PointerInfo::new(
-                    point,
-                    PointerSource::Touch,
-                    0,
-                    PointerButton::Primary,
-                )),
+                FrameworkEvent::PointerDown(PointerInfo::new(point, PointerSource::Touch, 0, PointerButton::Primary)),
             );
             assert!(touch_down.is_consumed());
             assert_eq!(general.dispatcher.capture_count(), 2);
-            assert_eq!(
-                general.captured_logical_owner(touch_key),
-                Some(capture_target)
-            );
-            assert_eq!(
-                sparse.captured_logical_owner(touch_key),
-                Some(capture_target)
-            );
+            assert_eq!(general.captured_logical_owner(touch_key), Some(capture_target));
+            assert_eq!(sparse.captured_logical_owner(touch_key), Some(capture_target));
 
             let touch_up = assert_dispatch_parity(
                 &mut general,
@@ -2302,8 +2131,7 @@ mod tests {
             let next_focus = fixture.button_targets[1].0;
             general.request_focus(next_focus);
             sparse.request_focus(next_focus);
-            let _ =
-                assert_dispatch_parity(&mut general, &mut sparse, outside, FrameworkEvent::Cancel);
+            let _ = assert_dispatch_parity(&mut general, &mut sparse, outside, FrameworkEvent::Cancel);
             assert_eq!(general.focused_element(), Some(next_focus));
 
             let text_result = assert_dispatch_parity(
@@ -2408,10 +2236,7 @@ mod tests {
                 *general.metrics.deliveries.borrow(),
                 *sparse.metrics.deliveries.borrow(),
             );
-            assert_eq!(
-                *general.metrics.effects.borrow(),
-                *sparse.metrics.effects.borrow(),
-            );
+            assert_eq!(*general.metrics.effects.borrow(), *sparse.metrics.effects.borrow(),);
             assert_eq!(general.metrics.deliveries.borrow().len(), 62);
 
             // The framework's direct focused-event helper also sees the same
@@ -2430,18 +2255,12 @@ mod tests {
                 *general.metrics.deliveries.borrow(),
                 *sparse.metrics.deliveries.borrow(),
             );
-            assert_eq!(
-                *general.metrics.effects.borrow(),
-                *sparse.metrics.effects.borrow(),
-            );
+            assert_eq!(*general.metrics.effects.borrow(), *sparse.metrics.effects.borrow(),);
 
-            let focused = general
-                .focused_element()
-                .expect("directed events focus a field");
+            let focused = general.focused_element().expect("directed events focus a field");
             general.request_unfocus(focused);
             sparse.request_unfocus(focused);
-            let _ =
-                assert_dispatch_parity(&mut general, &mut sparse, outside, FrameworkEvent::Cancel);
+            let _ = assert_dispatch_parity(&mut general, &mut sparse, outside, FrameworkEvent::Cancel);
             assert_eq!(general.focused_element(), None);
             assert_eq!(sparse.focused_element(), None);
 
@@ -2452,8 +2271,7 @@ mod tests {
                 FrameworkEvent::PointerDown(pointer(point)),
             );
             assert!(down_result.is_consumed());
-            let cancel_result =
-                assert_dispatch_parity(&mut general, &mut sparse, outside, FrameworkEvent::Cancel);
+            let cancel_result = assert_dispatch_parity(&mut general, &mut sparse, outside, FrameworkEvent::Cancel);
             assert!(cancel_result.is_consumed());
             assert_eq!(general.dispatcher.capture_count(), 0);
             assert_eq!(sparse.dispatcher.capture_count(), 0);
@@ -2463,11 +2281,7 @@ mod tests {
         fn nested_event_participants_keep_route_and_broadcast_order() {
             let mut tree = ElementTree::new();
             let root = tree
-                .insert(
-                    None,
-                    AnyElement::new(StressElement),
-                    EventParticipation::None,
-                )
+                .insert(None, AnyElement::new(StressElement), EventParticipation::None)
                 .unwrap();
             let parent = tree
                 .insert(
@@ -2604,10 +2418,7 @@ mod tests {
                 deliveries[0].1,
                 std::mem::discriminant(&FrameworkEvent::PointerDown(pointer(point)))
             );
-            assert_eq!(
-                deliveries[1].1,
-                std::mem::discriminant(&FrameworkEvent::FocusGained)
-            );
+            assert_eq!(deliveries[1].1, std::mem::discriminant(&FrameworkEvent::FocusGained));
         }
 
         #[test]
@@ -2634,34 +2445,25 @@ mod tests {
                 .iter()
                 .position(|(id, event)| {
                     *id == topmost.index()
-                        && *event
-                            == std::mem::discriminant(&FrameworkEvent::PointerMove(pointer(point)))
+                        && *event == std::mem::discriminant(&FrameworkEvent::PointerMove(pointer(point)))
                 })
                 .expect("topmost overlapping target receives the move");
             let lower_order = deliveries
                 .iter()
                 .position(|(id, event)| {
                     *id == lower.index()
-                        && *event
-                            == std::mem::discriminant(&FrameworkEvent::PointerMove(pointer(point)))
+                        && *event == std::mem::discriminant(&FrameworkEvent::PointerMove(pointer(point)))
                 })
                 .expect("non-consuming topmost target does not hide the lower target");
             assert!(topmost_order < lower_order);
-            assert_eq!(
-                deliveries.as_slice(),
-                sparse.metrics.deliveries.borrow().as_slice(),
-            );
+            assert_eq!(deliveries.as_slice(), sparse.metrics.deliveries.borrow().as_slice(),);
         }
 
         #[test]
         fn moved_layout_bounds_update_the_handler_and_spatial_index_together() {
             let mut tree = ElementTree::new();
             let root = tree
-                .insert(
-                    None,
-                    AnyElement::new(StressElement),
-                    EventParticipation::None,
-                )
+                .insert(None, AnyElement::new(StressElement), EventParticipation::None)
                 .unwrap();
             let target = tree
                 .insert(
@@ -2700,10 +2502,7 @@ mod tests {
                 *general.metrics.deliveries.borrow(),
                 *sparse.metrics.deliveries.borrow(),
             );
-            assert_eq!(
-                *general.metrics.effects.borrow(),
-                *sparse.metrics.effects.borrow(),
-            );
+            assert_eq!(*general.metrics.effects.borrow(), *sparse.metrics.effects.borrow(),);
             assert_eq!(
                 *sparse.metrics.deliveries.borrow(),
                 vec![(
@@ -2754,11 +2553,7 @@ mod tests {
         fn unbounded_event_targets_remain_hit_eligible_in_both_dispatchers() {
             let mut tree = ElementTree::new();
             let root = tree
-                .insert(
-                    None,
-                    AnyElement::new(StressElement),
-                    EventParticipation::None,
-                )
+                .insert(None, AnyElement::new(StressElement), EventParticipation::None)
                 .unwrap();
             let target = tree
                 .insert(
@@ -2848,10 +2643,8 @@ mod tests {
                 let fixture = build_showcase_fixture(copies, 0.0);
                 let model_build = model_started.elapsed();
                 let bounds = showcase_bounds(&fixture);
-                let (capture_target, rect) =
-                    fixture.button_targets[(copies - 1) * SHOWCASE_BUTTON_COUNT];
-                let point: aimer_attribute::Vec2d =
-                    (rect.x + 20.0, rect.y + rect.height / 2.0).into();
+                let (capture_target, rect) = fixture.button_targets[(copies - 1) * SHOWCASE_BUTTON_COUNT];
+                let point: aimer_attribute::Vec2d = (rect.x + 20.0, rect.y + rect.height / 2.0).into();
 
                 let general_started = Instant::now();
                 let mut general = build_general_case(&fixture.tree, &bounds, Some(capture_target));

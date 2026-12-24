@@ -145,29 +145,20 @@ fn each_range_is_painted_in_its_own_colour() {
     let ctx = context(&runtime);
     let base_color = TextStyle::default().color.to_rgba();
 
-    let runs = recorded_runs(
-        &widget("let x = 1", Some(Rc::from(vec![keyword(0..3)]))),
-        &ctx,
-    );
+    let runs = recorded_runs(&widget("let x = 1", Some(Rc::from(vec![keyword(0..3)]))), &ctx);
 
     assert_eq!(runs.len(), 2, "one keyword run and one plain run: {runs:?}");
     assert_eq!(runs[0].0, "let");
     assert_eq!(runs[0].1, [200, 30, 30, 255]);
     assert_eq!(runs[1].0, " x = 1");
-    assert_eq!(
-        (runs[1].1[0], runs[1].1[1], runs[1].1[2], runs[1].1[3]),
-        base_color
-    );
+    assert_eq!((runs[1].1[0], runs[1].1[1], runs[1].1[2], runs[1].1[3]), base_color);
 }
 
 #[test]
 fn a_range_background_is_painted_behind_the_text() {
     let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
     let ctx = context(&runtime);
-    let mention = StyledRange::new(
-        3..9,
-        SpanStyle::new().background_color(Color::Rgba(10, 20, 200, 255)),
-    );
+    let mention = StyledRange::new(3..9, SpanStyle::new().background_color(Color::Rgba(10, 20, 200, 255)));
     let tree = aimer_cupid::draw_cmd::RenderTree::new();
     let root = tree
         .add_root(aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, WIDTH, 400.0))
@@ -214,13 +205,23 @@ fn a_range_with_an_inline_box_resolves_the_height_of_its_line() {
     let interaction = boxed.interaction_layout(&ctx);
 
     assert!(boxed.uses_paragraph_layout());
-    assert!(boxed_height >= plain_height + 30.0, "the 60 px box makes the first line taller: {plain_height} -> {boxed_height}");
+    assert!(
+        boxed_height >= plain_height + 30.0,
+        "the 60 px box makes the first line taller: {plain_height} -> {boxed_height}"
+    );
     assert!(interaction.lines[0].ascent + (-interaction.lines[0].descent) >= 60.0 - 0.01);
     assert!(interaction.lines[1].ascent < 30.0, "the line after it is unaffected");
-    let cluster = interaction.clusters.iter().find(|cluster| cluster.text_range == (2..5)).expect("the box is one cluster");
+    let cluster = interaction
+        .clusters
+        .iter()
+        .find(|cluster| cluster.text_range == (2..5))
+        .expect("the box is one cluster");
     assert!((cluster.end_x - cluster.start_x - 18.0).abs() < 0.01);
     let before = interaction.caret_geometry(2).unwrap();
     let after = interaction.caret_geometry(5).unwrap();
-    assert!((after.x - before.x - 18.0).abs() < 0.01, "the caret jumps across the box");
+    assert!(
+        (after.x - before.x - 18.0).abs() < 0.01,
+        "the caret jumps across the box"
+    );
     assert_eq!(interaction.text, TEXT, "the string itself is untouched");
 }

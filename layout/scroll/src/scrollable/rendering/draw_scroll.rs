@@ -207,8 +207,7 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
                 Rect::new(
                     self.ctrl
                         .scroll_bar_placement
-                        .cross_offset(viewport_w, self.vertical_bar_width)
-                       ,
+                        .cross_offset(viewport_w, self.vertical_bar_width),
                     0.0,
                     size.width,
                     size.height,
@@ -231,8 +230,7 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
                     0.0,
                     self.ctrl
                         .scroll_bar_placement
-                        .cross_offset(viewport_h, self.horizontal_bar_height)
-                       ,
+                        .cross_offset(viewport_h, self.horizontal_bar_height),
                     size.width,
                     size.height,
                 )
@@ -291,7 +289,9 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
         let window = cache_rect(self.ctrl.axis, visible, (viewport_w, viewport_h), Vec2d::ZERO);
         prepare_ctx.set_visible_rect(Some(window));
         prepare_ctx.set_scroll_viewport((visible.x, visible.y, viewport_w, viewport_h));
-        let mut prepared_extent = self.anchored(visible, window, || self.child.prepare_layout(&prepare_ctx)).0;
+        let mut prepared_extent = self
+            .anchored(visible, window, || self.child.prepare_layout(&prepare_ctx))
+            .0;
         let initial_content_size = self.content_size(ctx);
         let mut content_size = initial_content_size;
         // Refining the end anchor can expose another window. Bound the work
@@ -305,7 +305,9 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
             let window = cache_rect(self.ctrl.axis, visible, (viewport_w, viewport_h), Vec2d::ZERO);
             prepare_ctx.set_visible_rect(Some(window));
             prepare_ctx.set_scroll_viewport((visible.x, visible.y, viewport_w, viewport_h));
-            prepared_extent |= self.anchored(visible, window, || self.child.prepare_layout(&prepare_ctx)).0;
+            prepared_extent |= self
+                .anchored(visible, window, || self.child.prepare_layout(&prepare_ctx))
+                .0;
             let refined = self.child.computed_size(&prepare_ctx);
             if refined == content_size {
                 break;
@@ -344,12 +346,8 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
         let covered = self.keyboard_cover(ctx, transform.1, viewport_h);
         let max_y = (range_content_size.height - (viewport_h - covered)).max(0.0);
 
-        self.bounds.save(
-            transform.0,
-            transform.1,
-            layout_size.width,
-            layout_size.height,
-        );
+        self.bounds
+            .save(transform.0, transform.1, layout_size.width, layout_size.height);
         self.ctrl.cached_viewport.set((viewport_w, viewport_h));
         self.ctrl.cursor_pos.set(Some(ctx.cursor_pos()));
 
@@ -390,11 +388,8 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
 
         // Bars that float over one corner give it up to each other, which needs
         // to be known before either paints.
-        self.ctrl.set_bar_corner(
-            final_max,
-            self.vertical_bar_width,
-            self.horizontal_bar_height,
-        );
+        self.ctrl
+            .set_bar_corner(final_max, self.vertical_bar_width, self.horizontal_bar_height);
 
         let user_min = self.ctrl.scroll_behavior.min_scroll;
         self.ctrl.cached_min_scroll.set(Vec2d {
@@ -531,8 +526,7 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
                     Rect::new(
                         self.ctrl
                             .scroll_bar_placement
-                            .cross_offset(viewport_w, self.vertical_bar_width)
-                           ,
+                            .cross_offset(viewport_w, self.vertical_bar_width),
                         0.0,
                         self.vertical_bar_width,
                         self.ctrl.vertical_bar_length(viewport_h),
@@ -549,8 +543,7 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
                         0.0,
                         self.ctrl
                             .scroll_bar_placement
-                            .cross_offset(viewport_h, self.horizontal_bar_height)
-                           ,
+                            .cross_offset(viewport_h, self.horizontal_bar_height),
                         self.ctrl.horizontal_bar_length(viewport_w),
                         self.horizontal_bar_height,
                     )
@@ -588,7 +581,8 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
                 // a viewport is built again pays for it.
                 let restored = restoring && self.ctrl.restore_item.get().is_none();
                 if restored && shift != 0.0 && aimer_widget::has_active_v2_render_tree() {
-                    let moved = snap_scroll_offset(self.ctrl.visual_offset(self.ctrl.scroll_offset.get()), ctx.device_scale);
+                    let moved =
+                        snap_scroll_offset(self.ctrl.visual_offset(self.ctrl.scroll_offset.get()), ctx.device_scale);
                     let visible = Vec2d {
                         x: -moved.x,
                         y: -moved.y,
@@ -603,9 +597,15 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
                 // that did not take it by now is not the content it was seen in.
                 self.ctrl.restore_item.set(None);
                 if shift != 0.0 && aimer_widget::has_active_v2_render_tree() {
-                    let followed = snap_scroll_offset(self.ctrl.visual_offset(self.ctrl.scroll_offset.get()), ctx.device_scale);
+                    let followed =
+                        snap_scroll_offset(self.ctrl.visual_offset(self.ctrl.scroll_offset.get()), ctx.device_scale);
                     self.ctrl.last_drawn_offset.set(Some(followed));
-                    self.place_content(&child_ctx, (followed.x, followed.y), content_size, (viewport_w, viewport_h));
+                    self.place_content(
+                        &child_ctx,
+                        (followed.x, followed.y),
+                        content_size,
+                        (viewport_w, viewport_h),
+                    );
                 }
 
                 if provisional_extent || !self.child.is_layout_stable() {
@@ -772,11 +772,13 @@ impl<E: Element> RawScrollableContainer<E> {
                     view_end = view_end.min(keyboard_top);
                 }
             }
-            delta.y = aimer_widget::caret_reveal::reveal_delta(view_start, view_end, region.top, region.bottom, CARET_MARGIN);
+            delta.y =
+                aimer_widget::caret_reveal::reveal_delta(view_start, view_end, region.top, region.bottom, CARET_MARGIN);
         }
         if axis.scrolls_horizontally() {
             let (view_start, view_end) = (origin.0, (origin.0 + viewport.0));
-            delta.x = aimer_widget::caret_reveal::reveal_delta(view_start, view_end, region.left, region.right, CARET_MARGIN);
+            delta.x =
+                aimer_widget::caret_reveal::reveal_delta(view_start, view_end, region.left, region.right, CARET_MARGIN);
         }
         if delta == Vec2d::ZERO {
             aimer_widget::caret_reveal::settled();
@@ -789,7 +791,11 @@ impl<E: Element> RawScrollableContainer<E> {
             y: before.y - delta.y,
         };
         let range_ready = !self.ctrl.awaiting_first_range();
-        let target = if range_ready { self.ctrl.clamp_offset(target) } else { before };
+        let target = if range_ready {
+            self.ctrl.clamp_offset(target)
+        } else {
+            before
+        };
         let moved = Vec2d {
             x: before.x - target.x,
             y: before.y - target.y,
@@ -857,18 +863,8 @@ impl<E: Element> RawScrollableContainer<E> {
         let child_pos = self.child.pos().unwrap_or_default();
         let child_x = child_pos.x + offset_x;
         let child_y = child_pos.y + offset_y;
-        let bounds = Rect::new(
-            child_x,
-            child_y,
-            content_size.width,
-            content_size.height,
-        );
-        let viewport_clip = Rect::new(
-            -child_x,
-            -child_y,
-            viewport_w,
-            viewport_h,
-        );
+        let bounds = Rect::new(child_x, child_y, content_size.width, content_size.height);
+        let viewport_clip = Rect::new(-child_x, -child_y, viewport_w, viewport_h);
         let clip = self
             .child
             .retained_clip(child_ctx)

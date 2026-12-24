@@ -43,7 +43,12 @@ impl std::error::Error for StatusError {}
 
 impl fmt::Display for Status {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Self { revision, picks, picked, picking } = *self;
+        let Self {
+            revision,
+            picks,
+            picked,
+            picking,
+        } = *self;
         write!(f, "{revision} {picks} {} {}", picked.unwrap_or(0), u8::from(picking))
     }
 }
@@ -53,7 +58,12 @@ impl FromStr for Status {
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let mut words = text.split_ascii_whitespace();
-        let mut number = || words.next().and_then(|word| word.parse::<u64>().ok()).ok_or(StatusError);
+        let mut number = || {
+            words
+                .next()
+                .and_then(|word| word.parse::<u64>().ok())
+                .ok_or(StatusError)
+        };
         let revision = number()?;
         let picks = number()?;
         // No element has the identity 0, so it stands for none.
@@ -63,7 +73,12 @@ impl FromStr for Status {
             1 => true,
             _ => return Err(StatusError),
         };
-        Ok(Self { revision, picks, picked, picking })
+        Ok(Self {
+            revision,
+            picks,
+            picked,
+            picking,
+        })
     }
 }
 
@@ -73,7 +88,15 @@ mod tests {
 
     #[test]
     fn a_status_reads_back_as_it_was_written() {
-        for status in [Status::default(), Status { revision: 9, picks: 2, picked: Some(31), picking: true }] {
+        for status in [
+            Status::default(),
+            Status {
+                revision: 9,
+                picks: 2,
+                picked: Some(31),
+                picking: true,
+            },
+        ] {
             assert_eq!(status.to_string().parse(), Ok(status));
         }
     }

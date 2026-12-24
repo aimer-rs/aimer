@@ -61,9 +61,7 @@ impl BuildContext<'_> {
     /// there is nothing to be relative to, so the viewport is cleared.
     #[inline]
     pub fn set_scroll_viewport(&mut self, viewport: (f32, f32, f32, f32)) {
-        self.scroll_viewport = self
-            .visible_rect
-            .map_or(UNSET, |visible| relative(viewport, visible));
+        self.scroll_viewport = self.visible_rect.map_or(UNSET, |visible| relative(viewport, visible));
     }
 
     /// The box of the container that laid this context's element out, as
@@ -81,16 +79,14 @@ impl BuildContext<'_> {
     /// after setting that child's visible rectangle.
     #[inline]
     pub fn set_container_rect(&mut self, container: (f32, f32, f32, f32)) {
-        self.container_rect = self
-            .visible_rect
-            .map_or(UNSET, |visible| relative(container, visible));
+        self.container_rect = self.visible_rect.map_or(UNSET, |visible| relative(container, visible));
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::tests::context as ctx;
+    use super::*;
 
     #[test]
     fn without_a_visible_rect_there_is_no_frame() {

@@ -94,10 +94,7 @@ fn start(mode: ThemeMode, duration_ms: u64) -> (HeadlessAimerApp<impl Widget + '
 }
 
 fn controller(seen: &Shared) -> ThemeController {
-    seen.borrow()
-        .via_of
-        .clone()
-        .expect("the probe built under the theme")
+    seen.borrow().via_of.clone().expect("the probe built under the theme")
 }
 
 #[test]
@@ -158,10 +155,7 @@ fn setting_the_current_mode_changes_nothing() {
 fn the_controller_reports_the_appearance_it_resolved() {
     let (_app, seen) = start(ThemeMode::Dark, 40);
 
-    assert_eq!(
-        controller(&seen).brightness(),
-        aimer_widget::Brightness::Dark
-    );
+    assert_eq!(controller(&seen).brightness(), aimer_widget::Brightness::Dark);
 }
 
 #[test]
@@ -211,7 +205,9 @@ impl State<Parent> for ParentState {
             .adaptive(TestTheme::light(), TestTheme::dark())
             .mode(this.mode)
             .duration(Duration::from_millis(40))
-            .child(Probe { seen: this.seen.clone() })
+            .child(Probe {
+                seen: this.seen.clone(),
+            })
     }
 }
 
@@ -333,9 +329,19 @@ impl State<Swap> for SwapState {
         if this.custom {
             AnimatedTheme::new()
                 .adaptive(TestTheme::light(), TestTheme::dark())
-                .box_child(Named { name: "custom", built, custom: true, controller: this.controller.clone() })
+                .box_child(Named {
+                    name: "custom",
+                    built,
+                    custom: true,
+                    controller: this.controller.clone(),
+                })
         } else {
-            AnimatedTheme::new().box_child(Named { name: "builtin", built, custom: false, controller: this.controller.clone() })
+            AnimatedTheme::new().box_child(Named {
+                name: "builtin",
+                built,
+                custom: false,
+                controller: this.controller.clone(),
+            })
         }
     }
 }
@@ -354,7 +360,11 @@ fn replacing_a_theme_with_one_of_another_type_replaces_its_subtree() {
     let updater = Rc::new(RefCell::new(None));
     let controller = Rc::new(RefCell::new(None));
     let mut app = AimerApp::start_headless_with(
-        Swap { built: built.clone(), updater: updater.clone(), controller: controller.clone() },
+        Swap {
+            built: built.clone(),
+            updater: updater.clone(),
+            controller: controller.clone(),
+        },
         HeadlessOptions {
             size: PhysicalSize::new(300, 200),
             scale_factor: 1.0,
@@ -383,7 +393,11 @@ fn a_controller_found_after_replacing_the_theme_still_switches_it() {
     let updater = Rc::new(RefCell::new(None));
     let controller = Rc::new(RefCell::new(None));
     let mut app = AimerApp::start_headless_with(
-        Swap { built: built.clone(), updater: updater.clone(), controller: controller.clone() },
+        Swap {
+            built: built.clone(),
+            updater: updater.clone(),
+            controller: controller.clone(),
+        },
         HeadlessOptions {
             size: PhysicalSize::new(300, 200),
             scale_factor: 1.0,
@@ -395,10 +409,7 @@ fn a_controller_found_after_replacing_the_theme_still_switches_it() {
         .expect("initialised")
         .set_state(|state| state.custom = false);
     run_for(&mut app, 200);
-    let controller = controller
-        .borrow()
-        .clone()
-        .expect("the built-in theme's subtree built");
+    let controller = controller.borrow().clone().expect("the built-in theme's subtree built");
 
     // Must not panic: the controller belongs to the theme that is on screen.
     controller.set_mode(ThemeMode::Dark);

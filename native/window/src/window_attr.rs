@@ -231,9 +231,7 @@ mod tests {
 
     #[test]
     fn titlebar_extension_and_drag_height_sanitize_invalid_values() {
-        let extended = WindowAttr::new()
-            .extend_into_titlebar(true)
-            .titlebar_drag_height(40.0);
+        let extended = WindowAttr::new().extend_into_titlebar(true).titlebar_drag_height(40.0);
         assert!(extended.is_extended_into_titlebar());
         assert_eq!(extended.titlebar_drag_height_value(), Some(40.0));
 

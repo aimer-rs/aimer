@@ -17,8 +17,7 @@ use std::path::PathBuf;
 
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
-    CoUninitialize,
+    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow;
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
@@ -133,7 +132,11 @@ fn show(owner: usize, request: &FilePicker) -> PickResult<Vec<PathBuf>> {
 /// paths, which must exist, and either folders or files (several when the request allows).
 fn options(base: FILEOPENDIALOGOPTIONS, request: &FilePicker) -> FILEOPENDIALOGOPTIONS {
     let mut options = base | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST;
-    options |= if request.folder { FOS_PICKFOLDERS } else { FOS_FILEMUSTEXIST };
+    options |= if request.folder {
+        FOS_PICKFOLDERS
+    } else {
+        FOS_FILEMUSTEXIST
+    };
     if request.multiple {
         options |= FOS_ALLOWMULTISELECT;
     }

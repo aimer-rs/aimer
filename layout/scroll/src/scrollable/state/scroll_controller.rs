@@ -137,10 +137,7 @@ impl ScrollController {
     pub fn max_extent(&self) -> Vec2d {
         self.with_state(|s| {
             let m = s.cached_max_scroll.get();
-            Vec2d {
-                x: m.x,
-                y: m.y,
-            }
+            Vec2d { x: m.x, y: m.y }
         })
         .unwrap_or_default()
     }

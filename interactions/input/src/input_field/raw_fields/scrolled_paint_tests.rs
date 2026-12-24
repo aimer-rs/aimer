@@ -137,13 +137,20 @@ fn a_long_text_is_drawn_in_chunks_that_sit_where_their_lines_are() {
         .collect();
 
     assert!(runs.len() > 10, "the text is cut into many requests: {}", runs.len());
-    assert_eq!(runs.iter().map(|run| run.1.as_str()).collect::<Vec<_>>().join("\n"), text, "and they are all of it");
+    assert_eq!(
+        runs.iter().map(|run| run.1.as_str()).collect::<Vec<_>>().join("\n"),
+        text,
+        "and they are all of it"
+    );
     let geometry = field.editable_geometry(&ctx, 400.0);
     let caret_y = |offset: usize| geometry.caret_geometry(offset).expect("the caret is laid out").y;
     let mut start = 0;
     for (index, (y, part)) in runs.iter().enumerate() {
         let want = runs[0].0 + caret_y(start) - caret_y(0);
-        assert!((y - want).abs() < 0.5, "chunk {index} is drawn at {y}, its first line is at {want}");
+        assert!(
+            (y - want).abs() < 0.5,
+            "chunk {index} is drawn at {y}, its first line is at {want}"
+        );
         start += part.len() + 1;
     }
 }

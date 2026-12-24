@@ -4,7 +4,7 @@ use super::*;
 
 use std::time::Duration;
 
-use aimer_animation::{AnimationController, curves, RotationTransition};
+use aimer_animation::{AnimationController, RotationTransition, curves};
 use aimer_svg::{Svg, SvgDocument};
 use aimer_text::Text;
 
@@ -41,9 +41,7 @@ pub(super) fn loading_page() -> impl Widget {
 
 #[test]
 fn a_looping_rotation_repaints_a_small_region_every_frame() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut app = AimerApp::start_headless_with(
         loading_page(),
         HeadlessOptions {
@@ -67,10 +65,7 @@ fn a_looping_rotation_repaints_a_small_region_every_frame() {
             !damage.is_full(),
             "frame {frame}: a spinner must not repaint the window"
         );
-        assert!(
-            !damage.is_empty(),
-            "frame {frame}: the rotation must be presented"
-        );
+        assert!(!damage.is_empty(), "frame {frame}: the rotation must be presented");
         assert!(
             area * 20 < window_area,
             "frame {frame}: damage {area}px is over 5% of the window"

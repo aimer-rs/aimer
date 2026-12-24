@@ -62,12 +62,23 @@ fn metal_compiles_every_shader() {
     let dir = scratch("metal");
     let mut failures = Vec::new();
     for (name, src) in shaders() {
-        let text = aimer_transpiler::compile_msl(&src, &name, &FsLoader { root: shader_dir().join("lib") }).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let text = aimer_transpiler::compile_msl(
+            &src,
+            &name,
+            &FsLoader {
+                root: shader_dir().join("lib"),
+            },
+        )
+        .unwrap_or_else(|e| panic!("{name}: {e}"));
         let f = dir.join(format!("{name}.metal"));
         std::fs::write(&f, text).unwrap();
         let air = dir.join(format!("{name}.air"));
         run(
-            Command::new("xcrun").args(["metal", "-std=metal3.0", "-Werror", "-c"]).arg(&f).arg("-o").arg(&air),
+            Command::new("xcrun")
+                .args(["metal", "-std=metal3.0", "-Werror", "-c"])
+                .arg(&f)
+                .arg("-o")
+                .arg(&air),
             "metal",
             &f,
             &mut failures,
@@ -86,15 +97,23 @@ fn dxc_compiles_every_shader() {
     let dir = scratch("dxc");
     let mut failures = Vec::new();
     for (name, src) in shaders() {
-        let loader = FsLoader { root: shader_dir().join("lib") };
+        let loader = FsLoader {
+            root: shader_dir().join("lib"),
+        };
         let text = aimer_transpiler::compile_hlsl(&src, &name, &loader).unwrap_or_else(|e| panic!("{name}: {e}"));
         let program = aimer_transpiler::load_program(&src, &name, &loader).unwrap();
         let f = dir.join(format!("{name}.hlsl"));
         std::fs::write(&f, text).unwrap();
         for (stage, profile) in [(Stage::Vertex, "vs_6_0"), (Stage::Fragment, "ps_6_0")] {
-            let Some(entry) = entry_name(&program, stage) else { continue };
+            let Some(entry) = entry_name(&program, stage) else {
+                continue;
+            };
             run(
-                Command::new("dxc").args(["-T", profile, "-E", &entry, "-WX"]).arg(&f).arg("-Fo").arg(dir.join(format!("{name}.{profile}.dxil"))),
+                Command::new("dxc")
+                    .args(["-T", profile, "-E", &entry, "-WX"])
+                    .arg(&f)
+                    .arg("-Fo")
+                    .arg(dir.join(format!("{name}.{profile}.dxil"))),
                 &format!("dxc {profile}"),
                 &f,
                 &mut failures,

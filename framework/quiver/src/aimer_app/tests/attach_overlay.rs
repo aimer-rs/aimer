@@ -16,11 +16,17 @@ impl Drop for Detach {
 }
 
 fn options() -> HeadlessOptions {
-    HeadlessOptions { size: PhysicalSize::new(800, 600), scale_factor: 1.0 }
+    HeadlessOptions {
+        size: PhysicalSize::new(800, 600),
+        scale_factor: 1.0,
+    }
 }
 
 fn recording() -> RecordingWidget {
-    RecordingWidget { builds: Arc::new(AtomicUsize::new(0)), cancels: Arc::new(AtomicUsize::new(0)) }
+    RecordingWidget {
+        builds: Arc::new(AtomicUsize::new(0)),
+        cancels: Arc::new(AtomicUsize::new(0)),
+    }
 }
 
 /// Every command of every painted node, flattened.
@@ -29,13 +35,21 @@ fn painted<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<V2DrawCommand>
         .render_tree()
         .render_all()
         .iter()
-        .filter_map(|operation| if let RenderOp::Draw(item) = operation { Some(item.snapshot().commands.to_vec()) } else { None })
+        .filter_map(|operation| {
+            if let RenderOp::Draw(item) = operation {
+                Some(item.snapshot().commands.to_vec())
+            } else {
+                None
+            }
+        })
         .flatten()
         .collect()
 }
 
 fn icon_shown<W: Widget + 'static>(app: &HeadlessAimerApp<W>, badge: crate::attach_overlay::Badge) -> bool {
-    painted(app).into_iter().any(|c| matches!(c, V2DrawCommand::Svg { scene, .. } if Arc::ptr_eq(&scene, badge.scene())))
+    painted(app)
+        .into_iter()
+        .any(|c| matches!(c, V2DrawCommand::Svg { scene, .. } if Arc::ptr_eq(&scene, badge.scene())))
 }
 
 /// Whether the agent badge's icon is painted: the pill holds the one drawing that
@@ -50,9 +64,18 @@ fn pointer_icons<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<(f32, f3
     let tree = app.app.render_tree();
     tree.render_all()
         .iter()
-        .filter_map(|operation| if let RenderOp::Draw(item) = operation { Some(item) } else { None })
+        .filter_map(|operation| {
+            if let RenderOp::Draw(item) = operation {
+                Some(item)
+            } else {
+                None
+            }
+        })
         .flat_map(|item| {
-            let origin = tree.element_bounds(item.element).map(|b| (b.x, b.y)).unwrap_or((0.0, 0.0));
+            let origin = tree
+                .element_bounds(item.element)
+                .map(|b| (b.x, b.y))
+                .unwrap_or((0.0, 0.0));
             item.snapshot()
                 .commands
                 .iter()
@@ -60,8 +83,13 @@ fn pointer_icons<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<(f32, f3
                     // The badge's icon is a drawing too, but it is not a pointer.
                     V2DrawCommand::Svg { scene, .. }
                         if Arc::ptr_eq(scene, crate::attach_overlay::Badge::Agent.scene())
-                            || Arc::ptr_eq(scene, crate::attach_overlay::Badge::Inspector.scene()) => None,
-                    V2DrawCommand::Svg { destination, .. } => Some((origin.0 + destination.x, origin.1 + destination.y)),
+                            || Arc::ptr_eq(scene, crate::attach_overlay::Badge::Inspector.scene()) =>
+                    {
+                        None
+                    }
+                    V2DrawCommand::Svg { destination, .. } => {
+                        Some((origin.0 + destination.x, origin.1 + destination.y))
+                    }
                     _ => None,
                 })
                 .collect::<Vec<_>>()
@@ -113,7 +141,10 @@ fn attaching_shows_the_badge_and_detaching_removes_it() {
     assert!(badge_shown(&app), "it fades out rather than vanishing");
     let packet = fade_out(&mut app);
     assert!(!badge_shown(&app), "and is removed once it has");
-    assert!(!packet.metadata().damage().is_empty(), "the covered pixels are restored");
+    assert!(
+        !packet.metadata().damage().is_empty(),
+        "the covered pixels are restored"
+    );
 }
 
 #[test]
@@ -149,7 +180,10 @@ fn the_tool_that_launched_the_app_is_not_someone_controlling_it() {
 
     // An agent connects, and stays connected without doing anything: the badge
     // stays up for as long as it is there, however idle it is.
-    attachment::set_connections(vec!["aimer-cli".to_owned(), "mcp:codex".to_owned()], vec!["mcp:codex".to_owned()]);
+    attachment::set_connections(
+        vec!["aimer-cli".to_owned(), "mcp:codex".to_owned()],
+        vec!["mcp:codex".to_owned()],
+    );
     app.send_user_event(AimerNativePlatformEvent::AttachmentChanged);
     direct_headless_frame_packet(&mut app);
     assert!(badge_shown(&app), "an agent is remote-controlling the app");
@@ -175,9 +209,14 @@ fn the_injected_mouse_is_drawn_with_its_tip_where_the_driver_put_it_and_leaves_w
 
     app.send_user_event(moved(300.0, 200.0));
     direct_headless_frame_packet(&mut app);
-    let [(x, y)] = pointer_icons(&app)[..] else { panic!("one pointer: {:?}", pointer_icons(&app)) };
+    let [(x, y)] = pointer_icons(&app)[..] else {
+        panic!("one pointer: {:?}", pointer_icons(&app))
+    };
     let tip = crate::attach_overlay::ICON_TIP;
-    assert!((x - (300.0 - tip)).abs() < 0.01 && (y - (200.0 - tip)).abs() < 0.01, "({x}, {y})");
+    assert!(
+        (x - (300.0 - tip)).abs() < 0.01 && (y - (200.0 - tip)).abs() < 0.01,
+        "({x}, {y})"
+    );
 
     app.send_user_event(moved(500.0, 100.0));
     direct_headless_frame_packet(&mut app);
@@ -219,7 +258,9 @@ fn the_overlay_does_not_intercept_input_under_the_badge_or_the_pointer() {
     let clicks = Rc::new(Cell::new(0));
     let recorded = clicks.clone();
     let mut app = AimerApp::start_headless_with(
-        aimer_input::button::Button::new().on_press(move || recorded.set(recorded.get() + 1)).child(aimer_container::SizedBox::new().width(800.0).height(600.0)),
+        aimer_input::button::Button::new()
+            .on_press(move || recorded.set(recorded.get() + 1))
+            .child(aimer_container::SizedBox::new().width(800.0).height(600.0)),
         options(),
     );
     app.render_frame();

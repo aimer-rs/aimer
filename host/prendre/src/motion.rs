@@ -124,7 +124,12 @@ struct Wobble {
 
 impl Default for Wobble {
     fn default() -> Self {
-        Self { pace: 1.0, slow: (0.0, 0.0, 0.0), quick: (0.0, 0.0, 0.0), age: 0.0 }
+        Self {
+            pace: 1.0,
+            slow: (0.0, 0.0, 0.0),
+            quick: (0.0, 0.0, 0.0),
+            age: 0.0,
+        }
     }
 }
 
@@ -134,7 +139,11 @@ impl Wobble {
         let draw = |k: u64| unit(n.wrapping_mul(8).wrapping_add(k));
         let between = |k: u64, (low, high): (f32, f32)| low + (high - low) * draw(k);
         let swell = |amplitude: f32, hz: (f32, f32), k: u64| {
-            (amplitude, std::f32::consts::TAU * between(k, hz), std::f32::consts::TAU * draw(k + 1))
+            (
+                amplitude,
+                std::f32::consts::TAU * between(k, hz),
+                std::f32::consts::TAU * draw(k + 1),
+            )
         };
         Self {
             pace: 1.0 + PACE_SPREAD * (2.0 * draw(0) - 1.0),
@@ -173,9 +182,18 @@ impl Route {
     fn new(from: (f32, f32), to: (f32, f32), n: u64) -> Self {
         let (dx, dy) = (to.0 - from.0, to.1 - from.1);
         let length = dx.hypot(dy);
-        let side = if unit(n.wrapping_mul(8).wrapping_add(5)) < 0.5 { -1.0 } else { 1.0 };
+        let side = if unit(n.wrapping_mul(8).wrapping_add(5)) < 0.5 {
+            -1.0
+        } else {
+            1.0
+        };
         let fraction = BOW_FRACTION.0 + (BOW_FRACTION.1 - BOW_FRACTION.0) * unit(n.wrapping_mul(8).wrapping_add(6));
-        Self { from, dir: (dx / length, dy / length), length, bow: side * (fraction * length).min(MAX_BOW) }
+        Self {
+            from,
+            dir: (dx / length, dy / length),
+            length,
+            bow: side * (fraction * length).min(MAX_BOW),
+        }
     }
 
     /// Where to aim from `pos`: the point on the bowed line a lookahead past it, or
@@ -288,7 +306,11 @@ impl Motion {
 
         // Turn toward it, no faster than a hand can.
         let speed = self.vel.0.hypot(self.vel.1);
-        let heading = if speed > 1.0 { (self.vel.0 / speed, self.vel.1 / speed) } else { aim };
+        let heading = if speed > 1.0 {
+            (self.vel.0 / speed, self.vel.1 / speed)
+        } else {
+            aim
+        };
         let error = (heading.0 * aim.1 - heading.1 * aim.0).atan2(heading.0 * aim.0 + heading.1 * aim.1);
         let turn = error.clamp(-MAX_TURN * dt, MAX_TURN * dt);
         let (sin, cos) = turn.sin_cos();
@@ -301,7 +323,11 @@ impl Motion {
         self.wobble.age += dt;
         let limit = (self.cruise * self.wobble.factor()).min(brake_speed(distance));
         let want = limit * (CORNER_FLOOR + (1.0 - CORNER_FLOOR) * align);
-        let speed = if want > speed { (speed + ACCEL * dt).min(want) } else { (speed - DECEL * dt).max(want) };
+        let speed = if want > speed {
+            (speed + ACCEL * dt).min(want)
+        } else {
+            (speed - DECEL * dt).max(want)
+        };
 
         if speed * dt >= distance {
             return Some(self.arrive(target));
@@ -328,7 +354,10 @@ pub(crate) struct Pointer {
 
 impl Pointer {
     pub(crate) fn new() -> Self {
-        Self { motion: Mutex::new(Motion::default()), changed: Condvar::new() }
+        Self {
+            motion: Mutex::new(Motion::default()),
+            changed: Condvar::new(),
+        }
     }
 
     fn lock(&self) -> MutexGuard<'_, Motion> {
@@ -379,7 +408,11 @@ impl Pointer {
             if stop.load(Ordering::Acquire) || now >= deadline {
                 return false;
             }
-            motion = self.changed.wait_timeout(motion, (deadline - now).min(POLL)).expect("pointer mutex poisoned").0;
+            motion = self
+                .changed
+                .wait_timeout(motion, (deadline - now).min(POLL))
+                .expect("pointer mutex poisoned")
+                .0;
         }
         true
     }
@@ -400,7 +433,11 @@ impl Pointer {
                     return;
                 }
                 last = None;
-                motion = self.changed.wait_timeout(motion, POLL).expect("pointer mutex poisoned").0;
+                motion = self
+                    .changed
+                    .wait_timeout(motion, POLL)
+                    .expect("pointer mutex poisoned")
+                    .0;
             }
             if stop.load(Ordering::Acquire) {
                 return;
@@ -408,7 +445,9 @@ impl Pointer {
             let now = Instant::now();
             // The time actually elapsed, not the tick that was hoped for, so a late
             // wake-up costs smoothness and not speed.
-            let dt = last.map_or(TICK, |last| now - last).clamp(Duration::from_millis(1), Duration::from_millis(50));
+            let dt = last
+                .map_or(TICK, |last| now - last)
+                .clamp(Duration::from_millis(1), Duration::from_millis(50));
             last = Some(now);
             if let Some(at) = motion.step(dt.as_secs_f32())
                 && !emit(at, motion.modifiers)

@@ -5,8 +5,7 @@ use std::time::Duration;
 use aimer_router::*;
 use aimer_widget::base::{BuildContext, ResolvedSize, WindowHandle};
 use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable,
-    VisitorElement, Widget,
+    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget,
 };
 
 aimer_tls::thread_local! {
@@ -38,9 +37,7 @@ impl Route for Page {
     fn navigation_transition(&self) -> TransitionChoice<Self> {
         match self {
             Self::Disabled => TransitionChoice::Disabled,
-            Self::Explicit => {
-                TransitionChoice::custom(CrossFadeTransition::new().duration(Duration::ZERO))
-            }
+            Self::Explicit => TransitionChoice::custom(CrossFadeTransition::new().duration(Duration::ZERO)),
             _ => TransitionChoice::Inherit,
         }
     }
@@ -95,10 +92,7 @@ impl LayoutElement for Leaf {
         Some(2.0)
     }
     fn pos_start_end(&self) -> Option<(aimer_widget::base::Vec2d, aimer_widget::base::Vec2d)> {
-        Some((
-            Default::default(),
-            aimer_widget::base::Vec2d { x: 200.0, y: 100.0 },
-        ))
+        Some((Default::default(), aimer_widget::base::Vec2d { x: 200.0, y: 100.0 }))
     }
 }
 impl Rebuildable for Leaf {}
@@ -117,8 +111,7 @@ fn context() -> BuildContext<'static> {
             .build()
             .unwrap()
     });
-    let canvas =
-        aimer_canvas::FrameCanvas::new(Box::leak(Box::new(aimer_canvas::InnerCanvas::new())));
+    let canvas = aimer_canvas::FrameCanvas::new(Box::leak(Box::new(aimer_canvas::InnerCanvas::new())));
     BuildContext::new(
         canvas,
         ResolvedSize {
@@ -158,44 +151,35 @@ fn navigation_retains_two_pages_without_rebuilding_them_on_animation_frames() {
     let log = selected.clone();
     let finish = Rc::new(Cell::new(false));
     let finish_sampler = finish.clone();
-    let transition =
-        DynamicTransitions::new(move |navigation: &NavigationContext<'_, '_, Page>| {
-            log.borrow_mut()
-                .push((*navigation.from, *navigation.to, navigation.action));
-            let finish = finish_sampler.clone();
-            ResolvedNavigationTransition::new(
-                Duration::from_secs(60),
-                curves::LINEAR,
-                move |p, _| NavigationTransitionFrame {
-                    incoming: PaintPresentation {
-                        transform: aimer_canvas::Mat3::identity(),
-                        opacity: if finish.get() { f32::NAN } else { p },
-                        corner_radius: 0.0,
-                        reveal: None,
-                    },
-                    outgoing: PaintPresentation {
-                        transform: aimer_canvas::Mat3::identity(),
-                        opacity: 1.0 - p,
-                        corner_radius: 0.0,
-                        reveal: None,
-                    },
+    let transition = DynamicTransitions::new(move |navigation: &NavigationContext<'_, '_, Page>| {
+        log.borrow_mut()
+            .push((*navigation.from, *navigation.to, navigation.action));
+        let finish = finish_sampler.clone();
+        ResolvedNavigationTransition::new(Duration::from_secs(60), curves::LINEAR, move |p, _| {
+            NavigationTransitionFrame {
+                incoming: PaintPresentation {
+                    transform: aimer_canvas::Mat3::identity(),
+                    opacity: if finish.get() { f32::NAN } else { p },
+                    corner_radius: 0.0,
+                    reveal: None,
                 },
-            )
-        });
+                outgoing: PaintPresentation {
+                    transform: aimer_canvas::Mat3::identity(),
+                    opacity: 1.0 - p,
+                    corner_radius: 0.0,
+                    reveal: None,
+                },
+            }
+        })
+    });
     let navigator = Navigator::new(Page::Home, routes)
         .transition(transition)
         .to_element(&ctx);
     let controller = NavigatorController::<Page>::of(&ctx);
-    assert!(
-        selected.borrow().is_empty(),
-        "initial mounting must not animate"
-    );
+    assert!(selected.borrow().is_empty(), "initial mounting must not animate");
     controller.push(Page::Redirect);
     navigator.rebuild_if_dirty(&ctx);
-    assert_eq!(
-        *selected.borrow(),
-        [(Page::Home, Page::Detail, NavigationAction::Push)]
-    );
+    assert_eq!(*selected.borrow(), [(Page::Home, Page::Detail, NavigationAction::Push)]);
     assert_eq!(pages(navigator.as_ref(), false), ["DetailPage", "HomePage"]);
     assert_eq!(pages(navigator.as_ref(), true), ["DetailPage"]);
     for _ in 0..8 {
@@ -243,14 +227,10 @@ fn zero_duration_and_duplicate_urls_do_not_start_animations() {
     let selected = Rc::new(Cell::new(0));
     let count = selected.clone();
     let navigator = Navigator::new(Page::Home, routes)
-        .transition(DynamicTransitions::new(
-            move |n: &NavigationContext<'_, '_, Page>| {
-                count.set(count.get() + 1);
-                CrossFadeTransition::new()
-                    .duration(Duration::ZERO)
-                    .resolve(n)
-            },
-        ))
+        .transition(DynamicTransitions::new(move |n: &NavigationContext<'_, '_, Page>| {
+            count.set(count.get() + 1);
+            CrossFadeTransition::new().duration(Duration::ZERO).resolve(n)
+        }))
         .to_element(&ctx);
     let controller = NavigatorController::<Page>::of(&ctx);
     controller.push(Page::Home);
@@ -316,8 +296,13 @@ fn a_swipe_builds_the_page_beneath_once_and_a_commit_adopts_it_instead_of_rebuil
     for _ in 0..4 {
         navigator.update(&ctx);
     }
-    BUILDS.with(|log| assert_eq!(*log.borrow(), [Page::Home, Page::Detail, Page::Home],
-        "starting and dragging build the page beneath and nothing else, not even the page being swiped"));
+    BUILDS.with(|log| {
+        assert_eq!(
+            *log.borrow(),
+            [Page::Home, Page::Detail, Page::Home],
+            "starting and dragging build the page beneath and nothing else, not even the page being swiped"
+        )
+    });
 
     swipe.release(true);
     navigator.update(&ctx); // the first frame after release starts the settle clock
@@ -341,11 +326,7 @@ fn a_swipe_builds_the_page_beneath_once_and_a_commit_adopts_it_instead_of_rebuil
 /// Every built-in effect, as a pop-only fallback so a push is instant.
 fn each_built_in_effect() -> Vec<(
     &'static str,
-    Box<
-        dyn Fn() -> Box<
-            dyn Fn(&NavigationContext<'_, '_, Page>) -> Option<ResolvedNavigationTransition>,
-        >,
-    >,
+    Box<dyn Fn() -> Box<dyn Fn(&NavigationContext<'_, '_, Page>) -> Option<ResolvedNavigationTransition>>>,
 )> {
     fn pop_only<T: NavigationTransition<Page> + 'static>(
         effect: T,
@@ -360,20 +341,11 @@ fn each_built_in_effect() -> Vec<(
     }
     vec![
         ("slide", Box::new(|| pop_only(SlideTransition::new()))),
-        (
-            "cross fade",
-            Box::new(|| pop_only(CrossFadeTransition::new())),
-        ),
+        ("cross fade", Box::new(|| pop_only(CrossFadeTransition::new()))),
         ("zoom", Box::new(|| pop_only(ZoomTransition::new()))),
-        (
-            "view levels",
-            Box::new(|| pop_only(ViewLevelTransitions::new())),
-        ),
+        ("view levels", Box::new(|| pop_only(ViewLevelTransitions::new()))),
         // Untagged, so it falls back to a zoom, as an app without shared items would.
-        (
-            "container",
-            Box::new(|| pop_only(ContainerTransition::<Page>::new())),
-        ),
+        ("container", Box::new(|| pop_only(ContainerTransition::<Page>::new()))),
     ]
 }
 
@@ -383,9 +355,9 @@ fn every_built_in_effect_can_be_swiped_to_a_commit() {
         let ctx = context();
         let selector = effect();
         let navigator = Navigator::new(Page::Home, routes)
-            .transition(DynamicTransitions::new(
-                move |n: &NavigationContext<'_, '_, Page>| selector(n),
-            ))
+            .transition(DynamicTransitions::new(move |n: &NavigationContext<'_, '_, Page>| {
+                selector(n)
+            }))
             .to_element(&ctx);
         let controller = NavigatorController::<Page>::of(&ctx);
         controller.push(Page::Detail);
@@ -408,11 +380,7 @@ fn every_built_in_effect_can_be_swiped_to_a_commit() {
         navigator.update(&ctx);
         navigator.rebuild_if_dirty(&ctx);
 
-        assert_eq!(
-            controller.current_route(),
-            Page::Home,
-            "{name}: the swipe committed"
-        );
+        assert_eq!(controller.current_route(), Page::Home, "{name}: the swipe committed");
         assert_eq!(
             pages(navigator.as_ref(), false),
             ["HomePage"],
@@ -427,9 +395,9 @@ fn every_built_in_effect_can_be_swiped_to_a_cancel() {
         let ctx = context();
         let selector = effect();
         let navigator = Navigator::new(Page::Home, routes)
-            .transition(DynamicTransitions::new(
-                move |n: &NavigationContext<'_, '_, Page>| selector(n),
-            ))
+            .transition(DynamicTransitions::new(move |n: &NavigationContext<'_, '_, Page>| {
+                selector(n)
+            }))
             .to_element(&ctx);
         let controller = NavigatorController::<Page>::of(&ctx);
         controller.push(Page::Detail);
@@ -447,11 +415,7 @@ fn every_built_in_effect_can_be_swiped_to_a_cancel() {
         navigator.update(&ctx);
         navigator.rebuild_if_dirty(&ctx);
 
-        assert_eq!(
-            controller.current_route(),
-            Page::Detail,
-            "{name}: the swipe cancelled"
-        );
+        assert_eq!(controller.current_route(), Page::Detail, "{name}: the swipe cancelled");
         assert_eq!(
             pages(navigator.as_ref(), false),
             ["DetailPage"],
@@ -486,8 +450,7 @@ fn every_built_in_effect_starts_with_the_page_untouched_and_ends_with_it_gone() 
             "{name}: the page has not moved when the swipe begins"
         );
         let end = resolved.sample(1.0, size).unwrap();
-        let gone =
-            end.outgoing.opacity == 0.0 || end.outgoing.transform.cols[2][0].abs() >= size.width;
+        let gone = end.outgoing.opacity == 0.0 || end.outgoing.transform.cols[2][0].abs() >= size.width;
         assert!(
             gone,
             "{name}: the departing page is gone at the end: {:?}",
@@ -524,12 +487,7 @@ fn a_cancelled_swipe_leaves_the_stack_alone_and_drops_the_page_beneath() {
     assert_eq!(controller.history_len(), 2);
     assert_eq!(controller.current_route(), Page::Detail);
     assert_eq!(pages(navigator.as_ref(), false), ["DetailPage"]);
-    DROPS.with(|log| {
-        assert!(
-            log.borrow().contains(&Page::Home),
-            "the underlay is released"
-        )
-    });
+    DROPS.with(|log| assert!(log.borrow().contains(&Page::Home), "the underlay is released"));
 }
 
 #[test]
@@ -618,14 +576,7 @@ fn swipe_with_a_finger(
     navigator.rebuild_if_dirty(ctx);
 
     let mut dispatcher = EventDispatcher::new();
-    let touch = |x: f32, y: f32| {
-        PointerInfo::new(
-            Vec2d { x, y },
-            PointerSource::Touch,
-            1,
-            PointerButton::Primary,
-        )
-    };
+    let touch = |x: f32, y: f32| PointerInfo::new(Vec2d { x, y }, PointerSource::Touch, 1, PointerButton::Primary);
     let mut send = |event: ElementEvent| {
         let pos = event.get_pointer_pos().unwrap_or_default();
         let _ = dispatcher.dispatch(navigator.as_ref(), pos, &event);
@@ -672,14 +623,7 @@ fn swipe_with_a_finger_from_the_middle(
     navigator.rebuild_if_dirty(ctx);
 
     let mut dispatcher = EventDispatcher::new();
-    let touch = |x: f32, y: f32| {
-        PointerInfo::new(
-            Vec2d { x, y },
-            PointerSource::Touch,
-            1,
-            PointerButton::Primary,
-        )
-    };
+    let touch = |x: f32, y: f32| PointerInfo::new(Vec2d { x, y }, PointerSource::Touch, 1, PointerButton::Primary);
     let mut send = |event: ElementEvent| {
         let pos = event.get_pointer_pos().unwrap_or_default();
         let _ = dispatcher.dispatch(navigator.as_ref(), pos, &event);
@@ -713,8 +657,7 @@ fn swipe_with_a_finger_from_the_middle(
 
 #[test]
 fn with_the_swipe_limited_to_the_edge_the_middle_of_the_page_is_left_alone() {
-    let (history, current, shown, _) =
-        swipe_with_a_finger_from_the_middle(60.0, SwipeBackArea::Edge);
+    let (history, current, shown, _) = swipe_with_a_finger_from_the_middle(60.0, SwipeBackArea::Edge);
     assert_eq!(shown, ["DetailPage"], "nothing began");
     assert_eq!(history, 2);
     assert_eq!(current, Page::Detail);
@@ -722,13 +665,8 @@ fn with_the_swipe_limited_to_the_edge_the_middle_of_the_page_is_left_alone() {
 
 #[test]
 fn a_flick_from_the_edge_pops_the_page_and_the_touch_finds_the_rebuilt_host() {
-    let (history_len, controller, navigator) =
-        swipe_with_a_finger(150.0, Duration::from_millis(20));
-    assert_eq!(
-        history_len(),
-        1,
-        "the release reached the swipe, so the pop committed"
-    );
+    let (history_len, controller, navigator) = swipe_with_a_finger(150.0, Duration::from_millis(20));
+    assert_eq!(history_len(), 1, "the release reached the swipe, so the pop committed");
     assert_eq!(controller.current_route(), Page::Home);
     assert_eq!(pages(navigator.as_ref(), false), ["HomePage"]);
 }
@@ -750,10 +688,7 @@ fn the_system_back_request_pops_a_navigator_and_is_unhandled_at_its_root() {
     controller.push(Page::Detail);
     navigator.rebuild_if_dirty(&ctx);
 
-    assert!(
-        aimer_events::back::request_back(),
-        "there was a page to pop"
-    );
+    assert!(aimer_events::back::request_back(), "there was a page to pop");
     navigator.rebuild_if_dirty(&ctx);
     assert_eq!(controller.current_route(), Page::Home);
     assert!(
@@ -783,8 +718,7 @@ fn a_system_back_gesture_drives_the_same_swipe_as_a_finger() {
     controller.push(Page::Detail);
     navigator.rebuild_if_dirty(&ctx);
 
-    let gesture = aimer_events::back::start_back_gesture()
-        .expect("a page that can be swiped back offers a gesture");
+    let gesture = aimer_events::back::start_back_gesture().expect("a page that can be swiped back offers a gesture");
     navigator.rebuild_if_dirty(&ctx);
     assert_eq!(pages(navigator.as_ref(), false), ["DetailPage", "HomePage"]);
     gesture.progress(0.7);
@@ -864,14 +798,10 @@ fn dashboard(route: Dashboard) -> AnyWidget {
     let child = route.0;
     Shell::new(Frame, move |_| routes(child))
         .route(child)
-        .transition(DynamicTransitions::new(
-            |n: &NavigationContext<'_, '_, Page>| {
-                SHELL_ACTIONS.with(|log| log.borrow_mut().push(n.action));
-                CrossFadeTransition::new()
-                    .duration(Duration::from_secs(60))
-                    .resolve(n)
-            },
-        ))
+        .transition(DynamicTransitions::new(|n: &NavigationContext<'_, '_, Page>| {
+            SHELL_ACTIONS.with(|log| log.borrow_mut().push(n.action));
+            CrossFadeTransition::new().duration(Duration::from_secs(60)).resolve(n)
+        }))
         .boxed()
 }
 
@@ -891,12 +821,7 @@ fn shell_child_transitions_keep_the_frame_mounted_and_reverse_on_pop() {
     controller.pop();
     navigator.rebuild_if_dirty(&ctx);
     assert_eq!(FRAMES.get(), 1);
-    SHELL_ACTIONS.with(|log| {
-        assert_eq!(
-            *log.borrow(),
-            [NavigationAction::Push, NavigationAction::Pop]
-        )
-    });
+    SHELL_ACTIONS.with(|log| assert_eq!(*log.borrow(), [NavigationAction::Push, NavigationAction::Pop]));
     drop(navigator);
     BUILDS.with(|builds| {
         DROPS.with(|drops| {
@@ -915,15 +840,13 @@ fn sliding_dashboard(route: Dashboard) -> AnyWidget {
     let child = route.0;
     Shell::new(Frame, move |_| routes(child))
         .route(child)
-        .transition(DynamicTransitions::new(
-            |n: &NavigationContext<'_, '_, Page>| {
-                if n.action == NavigationAction::Pop {
-                    SlideTransition::new().resolve(n)
-                } else {
-                    None
-                }
-            },
-        ))
+        .transition(DynamicTransitions::new(|n: &NavigationContext<'_, '_, Page>| {
+            if n.action == NavigationAction::Pop {
+                SlideTransition::new().resolve(n)
+            } else {
+                None
+            }
+        }))
         .boxed()
 }
 
@@ -947,11 +870,7 @@ fn a_swipe_inside_a_shell_moves_the_outlet_and_leaves_the_frame_mounted() {
         ["DetailPage", "HomePage"],
         "the page beneath is shown in the outlet"
     );
-    assert_eq!(
-        FRAMES.get(),
-        1,
-        "the shell frame is never rebuilt by a swipe"
-    );
+    assert_eq!(FRAMES.get(), 1, "the shell frame is never rebuilt by a swipe");
 
     swipe.drag(0.5);
     navigator.update(&ctx);
@@ -1000,14 +919,7 @@ fn a_finger_swipes_back_inside_a_shell_through_the_outlet_and_not_the_navigator_
     navigator.rebuild_if_dirty(&ctx);
 
     let mut dispatcher = EventDispatcher::new();
-    let touch = |x: f32, y: f32| {
-        PointerInfo::new(
-            Vec2d { x, y },
-            PointerSource::Touch,
-            1,
-            PointerButton::Primary,
-        )
-    };
+    let touch = |x: f32, y: f32| PointerInfo::new(Vec2d { x, y }, PointerSource::Touch, 1, PointerButton::Primary);
     let mut send = |event: ElementEvent| {
         let pos = event.get_pointer_pos().unwrap_or_default();
         let _ = dispatcher.dispatch(navigator.as_ref(), pos, &event);
@@ -1079,10 +991,7 @@ impl Rebuildable for BarFrameElement {}
 impl EventElement for BarFrameElement {}
 impl LayoutElement for BarFrameElement {
     fn pos_start_end(&self) -> Option<(aimer_widget::base::Vec2d, aimer_widget::base::Vec2d)> {
-        Some((
-            Default::default(),
-            aimer_widget::base::Vec2d { x: 200.0, y: 140.0 },
-        ))
+        Some((Default::default(), aimer_widget::base::Vec2d { x: 200.0, y: 140.0 }))
     }
 }
 struct TabBar;
@@ -1134,15 +1043,13 @@ fn barred_dashboard(route: Dashboard) -> AnyWidget {
     let child = route.0;
     Shell::new(BarFrame, move |_| routes(child))
         .route(child)
-        .transition(DynamicTransitions::new(
-            |n: &NavigationContext<'_, '_, Page>| {
-                if n.action == NavigationAction::Pop {
-                    SlideTransition::new().resolve(n)
-                } else {
-                    None
-                }
-            },
-        ))
+        .transition(DynamicTransitions::new(|n: &NavigationContext<'_, '_, Page>| {
+            if n.action == NavigationAction::Pop {
+                SlideTransition::new().resolve(n)
+            } else {
+                None
+            }
+        }))
         .boxed()
 }
 
@@ -1161,14 +1068,7 @@ fn a_drag_that_begins_on_the_frame_around_the_outlet_is_not_a_swipe() {
     navigator.rebuild_if_dirty(&ctx);
 
     let mut dispatcher = EventDispatcher::new();
-    let touch = |x: f32, y: f32| {
-        PointerInfo::new(
-            Vec2d { x, y },
-            PointerSource::Touch,
-            1,
-            PointerButton::Primary,
-        )
-    };
+    let touch = |x: f32, y: f32| PointerInfo::new(Vec2d { x, y }, PointerSource::Touch, 1, PointerButton::Primary);
     let mut send = |event: ElementEvent| {
         let pos = event.get_pointer_pos().unwrap_or_default();
         let _ = dispatcher.dispatch(navigator.as_ref(), pos, &event);
@@ -1227,9 +1127,7 @@ fn a_shell_with_no_effect_cannot_be_swiped_and_nothing_is_left_hanging() {
     let ctx = context();
     fn plain(route: Dashboard) -> AnyWidget {
         let child = route.0;
-        Shell::new(Frame, move |_| routes(child))
-            .route(child)
-            .boxed()
+        Shell::new(Frame, move |_| routes(child)).route(child).boxed()
     }
     let navigator = Navigator::new(Dashboard(Page::Home), plain).to_element(&ctx);
     let controller = NavigatorController::<Dashboard>::of(&ctx);
@@ -1322,8 +1220,13 @@ fn a_swipe_pops_the_active_branch_and_leaves_the_other_branches_alone() {
         "only the active branch popped"
     );
     assert_eq!(pages(shell.as_ref(), false), ["HomePage"]);
-    BUILDS.with(|log| assert_eq!(*log.borrow(), [Page::Home, Page::Detail, Page::Home],
-        "only the active branch is built, and the page beneath once: it is adopted, not built again"));
+    BUILDS.with(|log| {
+        assert_eq!(
+            *log.borrow(),
+            [Page::Home, Page::Detail, Page::Home],
+            "only the active branch is built, and the page beneath once: it is adopted, not built again"
+        )
+    });
 }
 
 #[test]
@@ -1350,10 +1253,7 @@ fn a_branch_at_its_root_or_with_no_effect_cannot_be_swiped() {
     let (shell, controller) = tabbed_shell(&ctx, slide_on_pop());
     controller.go_branch(1);
     shell.rebuild_if_dirty(&ctx);
-    assert!(
-        controller.begin_swipe_back().is_none(),
-        "branch 1 has one page"
-    );
+    assert!(controller.begin_swipe_back().is_none(), "branch 1 has one page");
     drop(shell);
 
     let ctx = context();
@@ -1390,14 +1290,7 @@ fn a_finger_swipes_back_inside_a_tab_branch() {
     let ctx = context();
     let (shell, controller) = tabbed_shell(&ctx, slide_on_pop());
     let mut dispatcher = EventDispatcher::new();
-    let touch = |x: f32, y: f32| {
-        PointerInfo::new(
-            Vec2d { x, y },
-            PointerSource::Touch,
-            1,
-            PointerButton::Primary,
-        )
-    };
+    let touch = |x: f32, y: f32| PointerInfo::new(Vec2d { x, y }, PointerSource::Touch, 1, PointerButton::Primary);
     let mut send = |event: ElementEvent| {
         let pos = event.get_pointer_pos().unwrap_or_default();
         let _ = dispatcher.dispatch(shell.as_ref(), pos, &event);
@@ -1518,18 +1411,16 @@ fn a_tagged_container_transition_swipes_with_its_item_copy_and_releases_it() {
     let retained = tree.context(node).unwrap();
     assert!(ctx.with_local_v2_paint_context(retained, |ctx| item.sync_paint_state(ctx)));
 
-    let container = ContainerTransition::<Page>::new()
-        .tag(|page: &Page| (*page == Page::Detail).then(|| Key::from("album")));
+    let container =
+        ContainerTransition::<Page>::new().tag(|page: &Page| (*page == Page::Detail).then(|| Key::from("album")));
     let navigator = Navigator::new(Page::Home, routes)
-        .transition(DynamicTransitions::new(
-            move |n: &NavigationContext<'_, '_, Page>| {
-                if n.action == NavigationAction::Pop {
-                    container.resolve(n)
-                } else {
-                    None
-                }
-            },
-        ))
+        .transition(DynamicTransitions::new(move |n: &NavigationContext<'_, '_, Page>| {
+            if n.action == NavigationAction::Pop {
+                container.resolve(n)
+            } else {
+                None
+            }
+        }))
         .to_element(&ctx);
     let controller = NavigatorController::<Page>::of(&ctx);
     controller.push(Page::Detail);
@@ -1575,44 +1466,33 @@ fn custom_presentations_reach_retained_nodes_without_rerecording_page_lists() {
     use aimer_cupid::draw_cmd::{Rect, RenderTree};
     let ctx = context();
     let navigator = Navigator::new(Page::Home, routes)
-        .transition(DynamicTransitions::new(
-            |_: &NavigationContext<'_, '_, Page>| {
-                ResolvedNavigationTransition::new(
-                    Duration::from_secs(60),
-                    curves::LINEAR,
-                    |_, _| NavigationTransitionFrame {
-                        incoming: PaintPresentation {
-                            transform: aimer_canvas::Mat3::translate(25.0, 0.0),
-                            opacity: 0.25,
-                            corner_radius: 0.0,
-                            reveal: None,
-                        },
-                        outgoing: PaintPresentation {
-                            transform: aimer_canvas::Mat3::identity(),
-                            opacity: 0.75,
-                            corner_radius: 0.0,
-                            reveal: None,
-                        },
+        .transition(DynamicTransitions::new(|_: &NavigationContext<'_, '_, Page>| {
+            ResolvedNavigationTransition::new(Duration::from_secs(60), curves::LINEAR, |_, _| {
+                NavigationTransitionFrame {
+                    incoming: PaintPresentation {
+                        transform: aimer_canvas::Mat3::translate(25.0, 0.0),
+                        opacity: 0.25,
+                        corner_radius: 0.0,
+                        reveal: None,
                     },
-                )
-            },
-        ))
+                    outgoing: PaintPresentation {
+                        transform: aimer_canvas::Mat3::identity(),
+                        opacity: 0.75,
+                        corner_radius: 0.0,
+                        reveal: None,
+                    },
+                }
+            })
+        }))
         .to_element(&ctx);
     NavigatorController::<Page>::of(&ctx).push(Page::Detail);
     navigator.rebuild_if_dirty(&ctx);
     let host = find_host(navigator.as_ref()).unwrap();
-    assert_eq!(
-        host.retained_clip(&ctx),
-        Some(Rect::new(0.0, 0.0, 200.0, 100.0))
-    );
+    assert_eq!(host.retained_clip(&ctx), Some(Rect::new(0.0, 0.0, 200.0, 100.0)));
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 200.0, 100.0)).unwrap();
-    let outgoing = tree
-        .add_child(root, Rect::new(0.0, 0.0, 200.0, 100.0))
-        .unwrap();
-    let incoming = tree
-        .add_child(root, Rect::new(0.0, 0.0, 200.0, 100.0))
-        .unwrap();
+    let outgoing = tree.add_child(root, Rect::new(0.0, 0.0, 200.0, 100.0)).unwrap();
+    let incoming = tree.add_child(root, Rect::new(0.0, 0.0, 200.0, 100.0)).unwrap();
     for node in [incoming, outgoing] {
         tree.context(node)
             .unwrap()
@@ -1623,9 +1503,7 @@ fn custom_presentations_reach_retained_nodes_without_rerecording_page_lists() {
     }
     let retained = tree.context(root).unwrap();
     for _ in 0..8 {
-        assert!(
-            ctx.with_local_v2_paint_context(retained.clone(), |ctx| host.sync_paint_state(ctx))
-        );
+        assert!(ctx.with_local_v2_paint_context(retained.clone(), |ctx| host.sync_paint_state(ctx)));
     }
     assert_eq!(
         tree.presentation(incoming).unwrap(),
@@ -1646,14 +1524,10 @@ fn route_overrides_and_navigation_actions_use_the_correct_owner() {
     let actions = Rc::new(RefCell::new(Vec::new()));
     let log = actions.clone();
     let navigator = Navigator::new(Page::Home, routes)
-        .transition(DynamicTransitions::new(
-            move |n: &NavigationContext<'_, '_, Page>| {
-                log.borrow_mut().push(n.action);
-                CrossFadeTransition::new()
-                    .duration(Duration::from_secs(60))
-                    .resolve(n)
-            },
-        ))
+        .transition(DynamicTransitions::new(move |n: &NavigationContext<'_, '_, Page>| {
+            log.borrow_mut().push(n.action);
+            CrossFadeTransition::new().duration(Duration::from_secs(60)).resolve(n)
+        }))
         .to_element(&ctx);
     let controller = NavigatorController::<Page>::of(&ctx);
     controller.pop();
@@ -1666,14 +1540,8 @@ fn route_overrides_and_navigation_actions_use_the_correct_owner() {
     navigator.rebuild_if_dirty(&ctx);
     controller.pop();
     navigator.rebuild_if_dirty(&ctx);
-    assert_eq!(
-        *actions.borrow(),
-        [NavigationAction::Push, NavigationAction::Pop]
-    );
-    assert_eq!(
-        pages(navigator.as_ref(), false),
-        ["DetailPage", "ExplicitPage"]
-    );
+    assert_eq!(*actions.borrow(), [NavigationAction::Push, NavigationAction::Pop]);
+    assert_eq!(pages(navigator.as_ref(), false), ["DetailPage", "ExplicitPage"]);
     controller.clear();
     navigator.rebuild_if_dirty(&ctx);
     assert_eq!(actions.borrow().last(), Some(&NavigationAction::Clear));
@@ -1684,11 +1552,7 @@ fn route_overrides_and_navigation_actions_use_the_correct_owner() {
 
 aimer_tls::thread_local! { static ROOT_VERSION: Cell<bool> = const { Cell::new(false) }; }
 fn versioned_routes(_: Page) -> AnyWidget {
-    routes(if ROOT_VERSION.get() {
-        Page::Detail
-    } else {
-        Page::Home
-    })
+    routes(if ROOT_VERSION.get() { Page::Detail } else { Page::Home })
 }
 
 #[test]
@@ -1728,30 +1592,21 @@ fn high_dpi_transitions_sample_and_clip_the_logical_viewport() {
     let sampled_size = Rc::new(Cell::new(ResolvedSize::default()));
     let observed = sampled_size.clone();
     let navigator = Navigator::new(Page::Home, routes)
-        .transition(DynamicTransitions::new(
-            move |_: &NavigationContext<'_, '_, Page>| {
-                let observed = observed.clone();
-                ResolvedNavigationTransition::new(
-                    Duration::from_secs(60),
-                    curves::LINEAR,
-                    move |_, size| {
-                        observed.set(size);
-                        NavigationTransitionFrame {
-                            outgoing: PaintPresentation::IDENTITY_OPAQUE,
-                            incoming: PaintPresentation {
-                                transform: aimer_canvas::Mat3::translate(
-                                    size.width * 0.5,
-                                    size.height * 0.5,
-                                ),
-                                opacity: 1.0,
-                                corner_radius: 0.0,
-                                reveal: None,
-                            },
-                        }
+        .transition(DynamicTransitions::new(move |_: &NavigationContext<'_, '_, Page>| {
+            let observed = observed.clone();
+            ResolvedNavigationTransition::new(Duration::from_secs(60), curves::LINEAR, move |_, size| {
+                observed.set(size);
+                NavigationTransitionFrame {
+                    outgoing: PaintPresentation::IDENTITY_OPAQUE,
+                    incoming: PaintPresentation {
+                        transform: aimer_canvas::Mat3::translate(size.width * 0.5, size.height * 0.5),
+                        opacity: 1.0,
+                        corner_radius: 0.0,
+                        reveal: None,
                     },
-                )
-            },
-        ))
+                }
+            })
+        }))
         .to_element(&ctx);
     NavigatorController::<Page>::of(&ctx).push(Page::Detail);
     navigator.rebuild_if_dirty(&ctx);
@@ -1762,10 +1617,7 @@ fn high_dpi_transitions_sample_and_clip_the_logical_viewport() {
     let root = tree.add_root(viewport).unwrap();
     tree.add_child(root, viewport).unwrap();
     let incoming = tree.add_child(root, viewport).unwrap();
-    assert!(
-        ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| host
-            .sync_paint_state(ctx))
-    );
+    assert!(ctx.with_local_v2_paint_context(tree.context(root).unwrap(), |ctx| host.sync_paint_state(ctx)));
     assert_eq!(
         sampled_size.get(),
         ResolvedSize {

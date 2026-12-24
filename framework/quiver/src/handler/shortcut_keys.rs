@@ -68,8 +68,8 @@ pub(crate) fn chord_key_name(key: PhysicalKey) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
-    use aimer_shortcut::{ChordMods, Key, KeyChord};
     use aimer_events::element::{Modifiers, NamedKey};
+    use aimer_shortcut::{ChordMods, Key, KeyChord};
     use winit::keyboard::NativeKeyCode;
 
     use super::*;
@@ -85,16 +85,28 @@ mod tests {
     fn keys_without_a_chord_name_have_none() {
         assert_eq!(chord_key_name(PhysicalKey::Code(KeyCode::F5)), None);
         assert_eq!(chord_key_name(PhysicalKey::Code(KeyCode::ShiftLeft)), None);
-        assert_eq!(chord_key_name(PhysicalKey::Unidentified(NativeKeyCode::Unidentified)), None);
+        assert_eq!(
+            chord_key_name(PhysicalKey::Unidentified(NativeKeyCode::Unidentified)),
+            None
+        );
     }
 
     #[test]
     fn every_name_becomes_a_chord_key() {
-        for code in [KeyCode::KeyA, KeyCode::Digit0, KeyCode::Slash, KeyCode::Backquote, KeyCode::Space] {
+        for code in [
+            KeyCode::KeyA,
+            KeyCode::Digit0,
+            KeyCode::Slash,
+            KeyCode::Backquote,
+            KeyCode::Space,
+        ] {
             let name = chord_key_name(PhysicalKey::Code(code)).expect("named");
             let chord = KeyChord::from_event(
                 &NamedKey::Other(name.to_owned()),
-                &Modifiers { ctrl: true, ..Modifiers::default() },
+                &Modifiers {
+                    ctrl: true,
+                    ..Modifiers::default()
+                },
             )
             .unwrap_or_else(|| panic!("{name:?} must form a chord"));
             assert_eq!(chord.mods(), ChordMods::CTRL);

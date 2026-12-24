@@ -128,8 +128,7 @@ pub(crate) fn build_or_error(
     phase: BuildPhase,
     operation: impl FnOnce() -> AnyElement,
 ) -> AnyElement {
-    recover_operation(widget_name, phase, operation)
-        .unwrap_or_else(|diagnostic| diagnostic.into_error_element())
+    recover_operation(widget_name, phase, operation).unwrap_or_else(|diagnostic| diagnostic.into_error_element())
 }
 
 #[cfg(all(test, panic = "unwind"))]
@@ -202,10 +201,8 @@ mod tests {
     #[test]
     fn recovered_diagnostic_points_at_the_panicking_source_line() {
         let expected_line = line!() + 2;
-        let diagnostic = recover_operation("PanickingWidget", BuildPhase::Build, || {
-            Option::<i32>::None.unwrap()
-        })
-        .expect_err("panic should be recovered");
+        let diagnostic = recover_operation("PanickingWidget", BuildPhase::Build, || Option::<i32>::None.unwrap())
+            .expect_err("panic should be recovered");
 
         let message = diagnostic.to_string();
         assert!(
@@ -244,10 +241,8 @@ mod tests {
 
     #[test]
     fn recovers_non_string_panic_payload_safely() {
-        let diagnostic = recover_operation("OpaquePayloadWidget", BuildPhase::Build, || {
-            panic_any(42_u32)
-        })
-        .expect_err("panic should be recovered");
+        let diagnostic = recover_operation("OpaquePayloadWidget", BuildPhase::Build, || panic_any(42_u32))
+            .expect_err("panic should be recovered");
 
         assert!(diagnostic.to_string().contains("non-string panic payload"));
     }

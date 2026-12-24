@@ -27,9 +27,10 @@ pub(crate) fn overlay_child_context<'a>(
     let mut child_ctx = ctx.clone();
     child_ctx.set_parent_pos(origin);
     child_ctx.box_constraint = viewport_constraint(ctx);
-    child_ctx.set_visible_rect(ctx
-        .visible_rect()
-        .map(|(x, y, width, height)| (x - offset.x, y - offset.y, width, height)));
+    child_ctx.set_visible_rect(
+        ctx.visible_rect()
+            .map(|(x, y, width, height)| (x - offset.x, y - offset.y, width, height)),
+    );
     child_ctx
 }
 
@@ -43,11 +44,7 @@ pub(crate) fn viewport_constraint(ctx: &BuildContext) -> BoxConstraint {
     }
 }
 
-fn overlay_content_bounds(
-    parent_pos: Vec2d,
-    child_size: ResolvedSize,
-    offset: Vec2d,
-) -> (Vec2d, Vec2d) {
+fn overlay_content_bounds(parent_pos: Vec2d, child_size: ResolvedSize, offset: Vec2d) -> (Vec2d, Vec2d) {
     let origin = Vec2d {
         x: parent_pos.x + offset.x,
         y: parent_pos.y + offset.y,

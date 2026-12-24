@@ -99,7 +99,10 @@ fn jumps<W: Widget + 'static>(
         if (step > 0.0 && offset >= until) || (step < 0.0 && offset <= until) {
             break;
         }
-        controller.jump_to(Vec2d { x: 0.0, y: (offset + step).max(0.0) });
+        controller.jump_to(Vec2d {
+            x: 0.0,
+            y: (offset + step).max(0.0),
+        });
         let asked = controller.offset().y - offset;
         // Every frame is looked at: a jump that the next frame puts right is
         // still a jump the reader sees.
@@ -130,9 +133,7 @@ fn jumps<W: Widget + 'static>(
 
 #[test]
 fn scrolling_up_from_a_position_the_list_was_built_at_moves_only_by_the_scroll() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let controller = ScrollController::new();
     let mut app = start(viewport(controller.clone(), rows().boxed()));
     controller.jump_to(Vec2d { x: 0.0, y: 3_000.0 });
@@ -147,9 +148,7 @@ fn scrolling_up_from_a_position_the_list_was_built_at_moves_only_by_the_scroll()
 /// inside a column, as a feed's list does.
 #[test]
 fn a_list_below_other_content_is_anchored_too() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let controller = ScrollController::new();
     let content = Column::new().children(vec![
         SizedBox::new()
@@ -172,9 +171,7 @@ fn a_list_below_other_content_is_anchored_too() {
 /// it was asked to, and so does scrolling back over rows already corrected.
 #[test]
 fn scrolling_down_and_back_moves_only_by_the_scroll() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let controller = ScrollController::new();
     let mut app = start(viewport(controller.clone(), rows().boxed()));
 
@@ -228,7 +225,11 @@ fn leave_and_return(key: &'static str, content: impl Fn() -> aimer_widget::AnyWi
     );
     for frame in 0..6 {
         app.pump_frames(1);
-        assert_eq!(row_tops(&app), left, "frame {frame} of the page that came back shows other rows");
+        assert_eq!(
+            row_tops(&app),
+            left,
+            "frame {frame} of the page that came back shows other rows"
+        );
     }
 
     let up = jumps(&mut app, &controller, -20.0, 0.0);
@@ -239,9 +240,7 @@ fn leave_and_return(key: &'static str, content: impl Fn() -> aimer_widget::AnyWi
 /// the new list knows none of the heights of the rows above them.
 #[test]
 fn a_list_built_again_at_a_remembered_position_shows_the_rows_it_showed() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
 
     leave_and_return("anchor-restore-list", || rows().boxed(), 3_000.0);
 }
@@ -249,9 +248,7 @@ fn a_list_built_again_at_a_remembered_position_shows_the_rows_it_showed() {
 /// The same with the list below a header, as a feed's is.
 #[test]
 fn a_list_below_other_content_comes_back_where_it_was() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let content = || {
         Column::new()
             .children(vec![

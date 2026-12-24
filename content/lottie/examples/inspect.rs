@@ -58,7 +58,10 @@ fn main() {
                 None => counts.push((message, 1)),
             }
         }
-        println!("  {} diagnostics ({loaded} while loading):", counts.iter().map(|c| c.1).sum::<usize>());
+        println!(
+            "  {} diagnostics ({loaded} while loading):",
+            counts.iter().map(|c| c.1).sum::<usize>()
+        );
         for (message, n) in counts {
             println!("    {n:>3} x {message}");
         }

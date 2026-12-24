@@ -10,7 +10,7 @@ use super::*;
 use std::cell::RefCell;
 use std::time::Duration;
 
-use aimer_animation::{curves, ImplicitAnimatedBuilder};
+use aimer_animation::{ImplicitAnimatedBuilder, curves};
 use aimer_widget::StateUpdater;
 
 struct RootState {
@@ -32,7 +32,6 @@ impl State<Root> for RootState {
             updater: widget.updater,
         }
     }
-
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         *this.updater.borrow_mut() = Some(this.updater());
@@ -75,9 +74,7 @@ impl Widget for Root {
 
 #[test]
 fn an_implicit_animation_moves_through_its_in_between_values() {
-    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let values = Rc::new(RefCell::new(Vec::new()));
     let updater = Rc::new(RefCell::new(None));
     let mut app = AimerApp::start_headless_with(
@@ -104,14 +101,7 @@ fn an_implicit_animation_moves_through_its_in_between_values() {
     }
 
     let seen = values.borrow();
-    let between = seen
-        .iter()
-        .filter(|value| **value > 0.05 && **value < 0.95)
-        .count();
+    let between = seen.iter().filter(|value| **value > 0.05 && **value < 0.95).count();
     assert!(between >= 5, "the animation jumped: it built with {seen:?}");
-    assert_eq!(
-        seen.last().copied(),
-        Some(1.0),
-        "the animation must end on its target"
-    );
+    assert_eq!(seen.last().copied(), Some(1.0), "the animation must end on its target");
 }

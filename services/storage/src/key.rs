@@ -14,9 +14,9 @@ pub(crate) fn is_valid_component(value: &str) -> bool {
         && value.len() <= StorageLimits::MAX_COMPONENT_BYTES
         && value != "."
         && value != ".."
-        && value.bytes().all(|byte| {
-            byte >= 0x20 && byte != 0x7f && byte != b'/' && byte != b'\\' && byte != b':'
-        })
+        && value
+            .bytes()
+            .all(|byte| byte >= 0x20 && byte != 0x7f && byte != b'/' && byte != b'\\' && byte != b':')
 }
 
 pub(crate) fn validate_namespace(namespace: &str) -> StorageResult<()> {
@@ -40,9 +40,7 @@ mod tests {
     fn components_are_bounded_and_free_of_path_syntax() {
         assert!(is_valid_component("display-mode"));
         assert!(is_valid_component("com.example.app"));
-        assert!(is_valid_component(
-            &"k".repeat(StorageLimits::MAX_COMPONENT_BYTES)
-        ));
+        assert!(is_valid_component(&"k".repeat(StorageLimits::MAX_COMPONENT_BYTES)));
 
         assert!(!is_valid_component(""));
         assert!(!is_valid_component("."));
@@ -53,8 +51,6 @@ mod tests {
         assert!(!is_valid_component("a\0b"));
         assert!(!is_valid_component("a\nb"));
         assert!(!is_valid_component("a\u{7f}"));
-        assert!(!is_valid_component(
-            &"k".repeat(StorageLimits::MAX_COMPONENT_BYTES + 1)
-        ));
+        assert!(!is_valid_component(&"k".repeat(StorageLimits::MAX_COMPONENT_BYTES + 1)));
     }
 }

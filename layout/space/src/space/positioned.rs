@@ -1,16 +1,15 @@
-use aimer_widget::CreatedAt;
 use aimer_attribute::BoxConstraint;
 use aimer_attribute::dimension::Dimension;
 use aimer_attribute::position::Vec2d;
 use aimer_container::ZeroSizedBox;
+use aimer_widget::CreatedAt;
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::{BuildContext, ResolvedSize};
+use aimer_widget::{
+    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget,
+};
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::Hash;
-use aimer_widget::{
-    AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable,
-    VisitorElement, Widget,
-};
 
 use super::hug::hugged_size;
 
@@ -330,17 +329,11 @@ impl<E: Element> RawPositionedElement<E> {
             Transform::ScaleX(sx) => Some(aimer_cupid::utilities::Mat3::scale(sx, 1.0)),
             Transform::ScaleY(sy) => Some(aimer_cupid::utilities::Mat3::scale(1.0, sy)),
             Transform::Rotate(radians) => Some(aimer_cupid::utilities::Mat3::rotate(radians)),
-            Transform::Translate(..)
-            | Transform::TranslateX(..)
-            | Transform::TranslateY(..)
-            | Transform::None => None,
+            Transform::Translate(..) | Transform::TranslateX(..) | Transform::TranslateY(..) | Transform::None => None,
         }
     }
 
-    fn retained_child_layout<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-    ) -> Option<(Vec2d, BuildContext<'a>)> {
+    fn retained_child_layout<'a>(&self, ctx: &BuildContext<'a>) -> Option<(Vec2d, BuildContext<'a>)> {
         if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
@@ -384,16 +377,12 @@ impl<E: Element> RawPositionedElement<E> {
             if self.left != Dimension::Auto {
                 offset_x = self.left.resolve(ctx.parent_size.width);
             } else if self.right != Dimension::Auto {
-                offset_x = ctx.parent_size.width
-                    - self.right.resolve(ctx.parent_size.width)
-                    - child_size.width;
+                offset_x = ctx.parent_size.width - self.right.resolve(ctx.parent_size.width) - child_size.width;
             }
             if self.top != Dimension::Auto {
                 offset_y = self.top.resolve(ctx.parent_size.height);
             } else if self.bottom != Dimension::Auto {
-                offset_y = ctx.parent_size.height
-                    - self.bottom.resolve(ctx.parent_size.height)
-                    - child_size.height;
+                offset_y = ctx.parent_size.height - self.bottom.resolve(ctx.parent_size.height) - child_size.height;
             }
         }
         let offset = Vec2d {
@@ -409,7 +398,12 @@ impl<E: Element> RawPositionedElement<E> {
         }
 
         let mut child_ctx = ctx.clone();
-        child_ctx.set_visible_rect(shift_visible_rect(ctx.visible_rect(), offset_x, offset_y, &self.transform));
+        child_ctx.set_visible_rect(shift_visible_rect(
+            ctx.visible_rect(),
+            offset_x,
+            offset_y,
+            &self.transform,
+        ));
         if !is_auto {
             child_ctx.parent_size = child_size;
             child_ctx.box_constraint = BoxConstraint {
@@ -445,9 +439,7 @@ impl<E: Element> Drawable for RawPositionedElement<E> {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("Positioned")
     }
 
@@ -488,8 +480,7 @@ impl<E: Element> Drawable for RawPositionedElement<E> {
         _child: &dyn Element,
         _child_index: usize,
     ) -> Option<BuildContext<'a>> {
-        self.retained_child_layout(ctx)
-            .map(|(_, child_ctx)| child_ctx)
+        self.retained_child_layout(ctx).map(|(_, child_ctx)| child_ctx)
     }
 
     fn child_geometry_at(
@@ -497,21 +488,14 @@ impl<E: Element> Drawable for RawPositionedElement<E> {
         ctx: &BuildContext,
         child: &dyn Element,
         _child_index: usize,
-    ) -> Option<(
-        aimer_cupid::draw_cmd::Rect,
-        Option<aimer_cupid::draw_cmd::Rect>,
-    )> {
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
         let (offset, child_ctx) = self.retained_child_layout(ctx)?;
         let position = child.pos().unwrap_or_default();
         let size = child
             .paint_bounds(&child_ctx)
             .unwrap_or_else(|| child.content_size(&child_ctx));
-        let bounds = aimer_cupid::draw_cmd::Rect::new(
-            offset.x + position.x,
-            offset.y + position.y,
-            size.width,
-            size.height,
-        );
+        let bounds =
+            aimer_cupid::draw_cmd::Rect::new(offset.x + position.x, offset.y + position.y, size.width, size.height);
         if !bounds.x.is_finite()
             || !bounds.y.is_finite()
             || !bounds.width.is_finite()
@@ -531,12 +515,8 @@ impl<E: Element> Drawable for RawPositionedElement<E> {
         };
         let size = self.placed_child_size(&child_ctx);
         let (start_x, start_y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(
-            start_x + offset.x,
-            start_y + offset.y,
-            size.width,
-            size.height,
-        );
+        self.bounds
+            .save(start_x + offset.x, start_y + offset.y, size.width, size.height);
         ctx.canvas.save();
         ctx.canvas.translate(offset);
         self.child.sync_paint_geometry(&child_ctx);
@@ -569,17 +549,13 @@ impl<E: Element> Drawable for RawPositionedElement<E> {
             if self.left != Dimension::Auto {
                 offset_x = self.left.resolve(ctx.parent_size.width);
             } else if self.right != Dimension::Auto {
-                offset_x = ctx.parent_size.width
-                    - self.right.resolve(ctx.parent_size.width)
-                    - child_size.width;
+                offset_x = ctx.parent_size.width - self.right.resolve(ctx.parent_size.width) - child_size.width;
             }
 
             if self.top != Dimension::Auto {
                 offset_y = self.top.resolve(ctx.parent_size.height);
             } else if self.bottom != Dimension::Auto {
-                offset_y = ctx.parent_size.height
-                    - self.bottom.resolve(ctx.parent_size.height)
-                    - child_size.height;
+                offset_y = ctx.parent_size.height - self.bottom.resolve(ctx.parent_size.height) - child_size.height;
             }
         }
 
@@ -588,10 +564,7 @@ impl<E: Element> Drawable for RawPositionedElement<E> {
             Transform::TranslateX(tx) => Some((tx, 0.0)),
             Transform::TranslateY(ty) => Some((0.0, ty)),
             Transform::None => Some((0.0, 0.0)),
-            Transform::Scale(..)
-            | Transform::ScaleX(..)
-            | Transform::ScaleY(..)
-            | Transform::Rotate(..) => None,
+            Transform::Scale(..) | Transform::ScaleX(..) | Transform::ScaleY(..) | Transform::Rotate(..) => None,
         } {
             let (start_x, start_y) = ctx.canvas.get_transform_translation();
             self.bounds.save(
@@ -651,8 +624,7 @@ impl<E: Element> Drawable for RawPositionedElement<E> {
             // for scroll culling) must be shifted by the same amount. Otherwise, a
             // positioned block's top children (e.g. a title above a body) are
             // culled too early and disappear while the taller body survives.
-            let child_visible_rect =
-                shift_visible_rect(ctx.visible_rect(), offset_x, offset_y, &self.transform);
+            let child_visible_rect = shift_visible_rect(ctx.visible_rect(), offset_x, offset_y, &self.transform);
 
             let mut child_ctx = ctx.clone();
             child_ctx.parent_size = parent_size;
@@ -698,7 +670,6 @@ impl<E: Element> VisitorElement for RawPositionedElement<E> {
         visitor(0, &self.child);
     }
 
-
     /// Positioned hides its child from visual traversal because it renders the
     /// child itself, but the event view is the structural child view.
     #[inline]
@@ -717,8 +688,7 @@ impl<E: Element + 'static> Element for RawPositionedElement<E> {
     }
 }
 
-impl<E: Element> EventElement for RawPositionedElement<E> {
-}
+impl<E: Element> EventElement for RawPositionedElement<E> {}
 
 impl<E: Element> LayoutElement for RawPositionedElement<E> {
     fn layer(&self) -> u32 {
@@ -773,28 +743,19 @@ mod tests {
         // while the taller body straddles the line and survives — exactly the
         // "title clipped, body left" symptom.
         let unshifted = stack_visible;
-        assert!(
-            !visible(0.0, 30.0, unshifted),
-            "buggy path should cull the title"
-        );
+        assert!(!visible(0.0, 30.0, unshifted), "buggy path should cull the title");
         assert!(visible(40.0, 260.0, unshifted), "buggy path keeps the body");
 
         // After the fix: shift by the 110px top offset. The title's real position
         // is stack y 110..140, still above the viewport (200), so culling it is
         // now *correct*; both title and body are judged in the same, correct space.
-        let shifted =
-            shift_visible_rect(Some(stack_visible), 0.0, 110.0, &Transform::None).unwrap();
+        let shifted = shift_visible_rect(Some(stack_visible), 0.0, 110.0, &Transform::None).unwrap();
         assert_eq!(shifted, (0.0, 90.0, 1000.0, 600.0));
 
         // A block near the top of the stack (offset 10px) whose title IS on screen
         // must keep its title after the fix, where the unshifted path wrongly culls it.
-        let top_block =
-            shift_visible_rect(Some((0.0, 5.0, 1000.0, 600.0)), 0.0, 10.0, &Transform::None)
-                .unwrap();
-        assert!(
-            visible(0.0, 30.0, top_block),
-            "on-screen title must not be culled"
-        );
+        let top_block = shift_visible_rect(Some((0.0, 5.0, 1000.0, 600.0)), 0.0, 10.0, &Transform::None).unwrap();
+        assert!(visible(0.0, 30.0, top_block), "on-screen title must not be culled");
     }
 
     #[test]
@@ -808,13 +769,7 @@ mod tests {
         .unwrap();
         assert_eq!(r, (-6.0, 78.0, 10.0, 10.0));
         // Scale/Rotate leave the rect untouched (conservative — never over-cull).
-        let s = shift_visible_rect(
-            Some((0.0, 100.0, 10.0, 10.0)),
-            0.0,
-            0.0,
-            &Transform::Scale(2.0, 2.0),
-        )
-        .unwrap();
+        let s = shift_visible_rect(Some((0.0, 100.0, 10.0, 10.0)), 0.0, 0.0, &Transform::Scale(2.0, 2.0)).unwrap();
         assert_eq!(s, (0.0, 100.0, 10.0, 10.0));
     }
 
@@ -854,9 +809,6 @@ mod tests {
         // to reach it. The Rebuildable fix above must NOT change this.
         let mut event_count = 0;
         positioned.event_children(&mut |_| event_count += 1);
-        assert_eq!(
-            event_count, 1,
-            "event_children must keep surfacing the wrapped child"
-        );
+        assert_eq!(event_count, 1, "event_children must keep surfacing the wrapped child");
     }
 }

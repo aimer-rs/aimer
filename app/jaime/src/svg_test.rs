@@ -1,9 +1,9 @@
 use aimer::animation::{AnimatedBuilder, AnimationController, curves};
-use aimer::style::{BoxDecoration, BoxFit, BoxShadow, LayoutSpacing};
-use aimer::{Color, Colors, Container, Dimension};
 use aimer::image::Image;
 use aimer::quiver::AimerApp;
+use aimer::style::{BoxDecoration, BoxFit, BoxShadow, LayoutSpacing};
 use aimer::svg::{Svg, SvgDocument, SvgStyle, SvgTransform};
+use aimer::{Color, Colors, Container, Dimension};
 
 const CAT_VIEWBOX_SIZE: f32 = 1024.0;
 const ENTRANCE_START_SCALE: f32 = 0.82;

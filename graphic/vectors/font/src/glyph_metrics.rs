@@ -56,8 +56,7 @@ impl From<&RasterizedGlyph> for GlyphMetrics {
 /// Upper bound on retained metric entries before the cache is flushed.
 const CAPACITY: usize = 16_384;
 
-static METRICS: LazyLock<RwLock<HashMap<GlyphKey, GlyphMetrics>>> =
-    LazyLock::new(|| RwLock::new(HashMap::default()));
+static METRICS: LazyLock<RwLock<HashMap<GlyphKey, GlyphMetrics>>> = LazyLock::new(|| RwLock::new(HashMap::default()));
 
 /// Returns the metrics recorded for `key`, if the glyph was ever rasterized.
 pub(super) fn cached(key: GlyphKey) -> Option<GlyphMetrics> {

@@ -77,18 +77,10 @@ fn color_composite_preserves_unaligned_buffers_tails_and_shorter_inputs() {
                 let mut expected = actual.clone();
                 let storage: Vec<u8> = (0..count + 16).map(|i| (i * 37) as u8).collect();
                 let coverage = &storage[offset..offset + count];
-                for color in [
-                    [29, 177, 255, 137],
-                    [255, 13, 7, 0],
-                    [255; 4],
-                    [23, 17, 91, 1],
-                ] {
+                for color in [[29, 177, 255, 137], [255, 13, 7, 0], [255; 4], [23, 17, 91, 1]] {
                     reference(&mut expected[offset..offset + bytes], coverage, color);
                     super::composite_rgba8(&mut actual[offset..offset + bytes], coverage, color);
-                    assert_eq!(
-                        actual, expected,
-                        "bytes {bytes}, mask {count}, offset {offset}"
-                    );
+                    assert_eq!(actual, expected, "bytes {bytes}, mask {count}, offset {offset}");
                 }
             }
         }
@@ -98,14 +90,7 @@ fn color_composite_preserves_unaligned_buffers_tails_and_shorter_inputs() {
 #[test]
 fn color_composite_mixed_zero_lanes_and_repeated_layers_match_reference() {
     let original: Vec<u8> = (0..4099)
-        .flat_map(|i| {
-            [
-                (i * 71) as u8,
-                (i * 137) as u8,
-                (i * 29) as u8,
-                (i * 47) as u8,
-            ]
-        })
+        .flat_map(|i| [(i * 71) as u8, (i * 137) as u8, (i * 29) as u8, (i * 47) as u8])
         .collect();
     let coverage: Vec<u8> = (0..4099)
         .map(|i| match i % 4 {
@@ -165,14 +150,7 @@ fn profile_color_composite_kernel() {
     use std::{hint::black_box, time::Instant};
     let coverage: Vec<u8> = (0..4096).map(|i| (i * 73 + 17) as u8).collect();
     let initial: Vec<u8> = (0..4096)
-        .flat_map(|i| {
-            [
-                (i * 71) as u8,
-                (i * 137) as u8,
-                (i * 29) as u8,
-                (i * 47) as u8,
-            ]
-        })
+        .flat_map(|i| [(i * 71) as u8, (i * 137) as u8, (i * 29) as u8, (i * 47) as u8])
         .collect();
     let mut bitmap = initial.clone();
     for (name, kernel) in [

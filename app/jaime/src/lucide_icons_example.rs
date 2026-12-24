@@ -1,10 +1,13 @@
 //! The complete Lucide collection, with labeled, windowed preview rows.
+use aimer::JustifyContent;
 use aimer::style::{BoxDecoration, LayoutSpacing, TextAlign, TextStyle, ThemeData};
-use aimer::{Align, Alignment, AnyWidget, Column, Container, Dimension, Expanded, Icons, ListItems, Row, ScrollAxis, ScrollController, Scrollable, SizedBox, Widget};
+use aimer::svg::SvgStyle;
 use aimer::svg::{StaticSvg, Svg};
 use aimer::text::Text;
-use aimer::JustifyContent;
-use aimer::svg::SvgStyle;
+use aimer::{
+    Align, Alignment, AnyWidget, Column, Container, Dimension, Expanded, Icons, ListItems, Row,
+    ScrollAxis, ScrollController, Scrollable, SizedBox, Widget,
+};
 
 use crate::theme;
 
@@ -39,7 +42,11 @@ fn gallery(
                 .controller(controller)
                 .child(
                     Column::new()
-                        .list(entries.chunks(COLUMNS).collect::<ListItems<_>>())
+                        .list(
+                            entries
+                                .chunks(COLUMNS)
+                                .collect::<ListItems<_>>(),
+                        )
                         .item_extent(ROW_EXTENT)
                         .builder(move |entries| {
                             Container::new()

@@ -537,12 +537,8 @@ impl<T, F> WindowedChildren<T, F> {
                 return;
             }
             let slot = match self.key_of(index) {
-                Some(key) => inherited
-                    .iter()
-                    .position(|row| row.key.as_ref() == Some(&key)),
-                None => inherited
-                    .iter()
-                    .position(|row| row.key.is_none() && row.index == index),
+                Some(key) => inherited.iter().position(|row| row.key.as_ref() == Some(&key)),
+                None => inherited.iter().position(|row| row.key.is_none() && row.index == index),
             };
             match slot {
                 Some(slot) => inherited.remove(slot),
@@ -571,8 +567,8 @@ where
         // A row that may adopt a state waits to be mounted until it has been
         // offered one. Without inherited rows there is nothing to adopt, and the
         // row is built on the spot.
-        let deferred = (!unsafe { self.inherited_mut() }.is_empty())
-            .then(aimer_widget::widget::stateful::DeferredBuilds::enter);
+        let deferred =
+            (!unsafe { self.inherited_mut() }.is_empty()).then(aimer_widget::widget::stateful::DeferredBuilds::enter);
         let element = Box::new((self.builder)(&self.items.get()[index]).to_element(ctx));
         self.revive(index, &element, ctx);
         if let Some(deferred) = deferred {
@@ -592,8 +588,7 @@ where
             return;
         }
         let len = self.len;
-        let wanted = range.start.saturating_sub(OVERSCAN).min(len)
-            ..range.end.saturating_add(OVERSCAN).min(len);
+        let wanted = range.start.saturating_sub(OVERSCAN).min(len)..range.end.saturating_add(OVERSCAN).min(len);
 
         // A row that was here before is reclaimed rather than rebuilt, so
         // building is the only allocation this method can perform.
@@ -854,10 +849,7 @@ mod tests {
         sized_source(100_000, built)
     }
 
-    fn sized_source(
-        len: u32,
-        built: &Rc<Cell<usize>>,
-    ) -> WindowedChildren<u32, impl Fn(&u32) -> Counting + use<>> {
+    fn sized_source(len: u32, built: &Rc<Cell<usize>>) -> WindowedChildren<u32, impl Fn(&u32) -> Counting + use<>> {
         let built = built.clone();
         WindowedChildren::new(
             crate::flex::list_items::ListItems::from(0..len).into_shared(),
@@ -1167,10 +1159,7 @@ mod tests {
         let built_before = built.get();
         children.window(0..1, &ctx);
 
-        assert!(
-            built.get() > built_before,
-            "the pool kept every row it was ever handed"
-        );
+        assert!(built.get() > built_before, "the pool kept every row it was ever handed");
     }
 
     /// An eager source is not allowed to hide anything, and `window` must be a

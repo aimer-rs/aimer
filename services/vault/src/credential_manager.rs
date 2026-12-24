@@ -5,8 +5,8 @@ use std::ptr;
 use std::sync::Arc;
 
 use windows::Win32::Security::Credentials::{
-    CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredEnumerateW,
-    CredFree, CredReadW, CredWriteW,
+    CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredEnumerateW, CredFree, CredReadW,
+    CredWriteW,
 };
 use windows::core::{PCWSTR, PWSTR};
 
@@ -109,8 +109,7 @@ impl Vault for CredentialManagerVault {
         let target = self.target(namespace, key);
         // The worker needs an owned copy; it is wiped when the job finishes.
         let secret = SecretBytes::from_slice(secret);
-        self.lane
-            .submit(move || write_item(&target, secret.expose()))
+        self.lane.submit(move || write_item(&target, secret.expose()))
     }
 
     fn remove(&self, namespace: &str, key: &str) -> VaultFuture<bool> {
@@ -139,14 +138,7 @@ fn read_item(target: &str) -> VaultResult<Option<SecretBytes>> {
     let mut credential: *mut CREDENTIALW = ptr::null_mut();
     // SAFETY: `target` is NUL-terminated and outlives the call; on success
     // `credential` receives a buffer that is released with `CredFree` below.
-    let read = unsafe {
-        CredReadW(
-            PCWSTR(target.as_ptr()),
-            CRED_TYPE_GENERIC,
-            None,
-            &mut credential,
-        )
-    };
+    let read = unsafe { CredReadW(PCWSTR(target.as_ptr()), CRED_TYPE_GENERIC, None, &mut credential) };
     match read {
         Ok(()) => {}
         Err(error) if win32_code(&error) == ERROR_NOT_FOUND => return Ok(None),
@@ -218,8 +210,7 @@ fn enumerate(prefix: &str) -> VaultResult<Vec<String>> {
     let mut credentials: *mut *mut CREDENTIALW = ptr::null_mut();
     // SAFETY: `filter` is NUL-terminated and outlives the call; on success
     // `credentials` receives an array of `count` pointers, freed below.
-    let listed =
-        unsafe { CredEnumerateW(PCWSTR(filter.as_ptr()), None, &mut count, &mut credentials) };
+    let listed = unsafe { CredEnumerateW(PCWSTR(filter.as_ptr()), None, &mut count, &mut credentials) };
     match listed {
         Ok(()) => {}
         Err(error) if win32_code(&error) == ERROR_NOT_FOUND => return Ok(Vec::new()),
@@ -278,10 +269,7 @@ mod tests {
     #[test]
     fn targets_are_scoped_to_the_application_and_namespace() {
         let vault = CredentialManagerVault::for_app("com.example.app").unwrap();
-        assert_eq!(
-            vault.target("tokens", "api"),
-            "aimer.vault/com.example.app/tokens/api"
-        );
+        assert_eq!(vault.target("tokens", "api"), "aimer.vault/com.example.app/tokens/api");
         assert!(
             vault
                 .target("tokens", "api")

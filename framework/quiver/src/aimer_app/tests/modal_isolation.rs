@@ -54,28 +54,22 @@ fn a_modal_sized_as_a_share_of_the_window_takes_that_share_once() {
     let _handle = Modal::new()
         .child(
             Provider::new().store(ProviderStore::new(0_u8)).child(
-            Container::new()
-                .width(Dimension::Percent(50.0))
-                .height(Dimension::Percent(50.0))
-                .box_decoration(
-                    aimer_style::BoxDecoration::new()
-                        .background_color(Color::BLUE)
-                        .border_radius(16),
-                )
-                .child(
-                    Column::new().children([
-                        aimer_flex::Expanded::new()
-                            .box_child(SizedBox::new()),
-                    ]),
-                ),
+                Container::new()
+                    .width(Dimension::Percent(50.0))
+                    .height(Dimension::Percent(50.0))
+                    .box_decoration(
+                        aimer_style::BoxDecoration::new()
+                            .background_color(Color::BLUE)
+                            .border_radius(16),
+                    )
+                    .child(Column::new().children([aimer_flex::Expanded::new().box_child(SizedBox::new())])),
+            ),
         )
-            )
         .show();
     app.pump_frames(3);
 
     let _ = direct_headless_frame_packet(&mut app);
-    let content = retained_element_id_named(&app, "Container")
-        .expect("the modal content is a framework element");
+    let content = retained_element_id_named(&app, "Container").expect("the modal content is a framework element");
     let node = app
         .app
         .render_node_for_element(content)
@@ -152,10 +146,7 @@ fn a_modal_given_the_scope_reads_what_the_application_provides() {
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     SEEN.with(|seen| seen.borrow_mut().clear());
     let greeting = ProviderStore::new(Greeting("hello"));
-    let mut app = AimerApp::start_headless_with(
-        Provider::new().store(greeting.clone()).child(Page),
-        options(),
-    );
+    let mut app = AimerApp::start_headless_with(Provider::new().store(greeting.clone()).child(Page), options());
     app.pump_frames(2);
     let scope = CAPTURED
         .with(|captured| captured.borrow().clone())
@@ -177,10 +168,7 @@ fn a_modal_given_the_scope_follows_the_provider_it_reads() {
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     SEEN.with(|seen| seen.borrow_mut().clear());
     let greeting = ProviderStore::new(Greeting("hello"));
-    let mut app = AimerApp::start_headless_with(
-        Provider::new().store(greeting.clone()).child(Page),
-        options(),
-    );
+    let mut app = AimerApp::start_headless_with(Provider::new().store(greeting.clone()).child(Page), options());
     app.pump_frames(2);
     let scope = CAPTURED
         .with(|captured| captured.borrow().clone())
@@ -228,9 +216,7 @@ pub(super) fn counters() -> Rc<Counters> {
 }
 
 pub(super) fn open_small_modal() -> aimer_modal::ModalHandle {
-    Modal::new()
-        .child(SizedBox::new().width(100.0).height(60.0))
-        .show()
+    Modal::new().child(SizedBox::new().width(100.0).height(60.0)).show()
 }
 
 #[test]
@@ -249,11 +235,7 @@ fn the_pointer_over_the_barrier_does_not_hover_the_page_beneath() {
     // Over the barrier, and over the modal's own content.
     move_to(&mut app, 20.0, 20.0);
     move_to(&mut app, 200.0, 150.0);
-    assert_eq!(
-        counters.entered.get(),
-        before,
-        "the page was hovered through the modal"
-    );
+    assert_eq!(counters.entered.get(), before, "the page was hovered through the modal");
 }
 
 #[test]
@@ -326,7 +308,11 @@ fn a_press_on_the_modal_does_not_reach_the_page_beneath() {
     app.pump_frames(3);
 
     click(&mut app, 200.0, 150.0);
-    assert_eq!(counters.pressed.get(), 0, "pressing the modal's content pressed the page");
+    assert_eq!(
+        counters.pressed.get(),
+        0,
+        "pressing the modal's content pressed the page"
+    );
 
     click(&mut app, 20.0, 20.0);
     assert_eq!(counters.pressed.get(), 0, "pressing the barrier pressed the page");
@@ -339,9 +325,7 @@ fn the_wheel_over_a_modal_does_not_scroll_the_page_beneath() {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let events = Arc::new(Mutex::new(Vec::new()));
-    let mut app = AimerApp::start_headless(ScrollRecordingWidget {
-        events: events.clone(),
-    });
+    let mut app = AimerApp::start_headless(ScrollRecordingWidget { events: events.clone() });
     app.render_frame();
     app.app.cursor_pos = Vec2d { x: 20.0, y: 20.0 };
 
@@ -355,14 +339,20 @@ fn the_wheel_over_a_modal_does_not_scroll_the_page_beneath() {
     // that is quicker than its floor step does not shorten that: run the glide
     // out, or its tail lands after the log is cleared and looks like a leak.
     let mut frames = 0;
-    while !events.lock().unwrap().iter().any(|(_, _, phase)| {
-        matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled)
-    }) {
+    while !events
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|(_, _, phase)| matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled))
+    {
         frames += 1;
         assert!(frames <= 500, "the wheel glide never ended");
         app.render_frame();
     }
-    assert!(!events.lock().unwrap().is_empty(), "the page should be scrolled without a modal");
+    assert!(
+        !events.lock().unwrap().is_empty(),
+        "the page should be scrolled without a modal"
+    );
     events.lock().unwrap().clear();
 
     let _handle = open_small_modal();
@@ -413,17 +403,18 @@ pub(super) fn type_into(app: &mut HeadlessAimerApp<impl Widget + 'static>, text:
 pub(super) fn page_with_focused_field() -> (HeadlessAimerApp<impl Widget + 'static>, TextEditingController) {
     let controller = TextEditingController::with_text("");
     let mut app = AimerApp::start_headless_with(
-        Column::new().children([TextField::new()
-            .controller(controller.clone())
-            .max_length(None)
-            .boxed()]),
+        Column::new().children([TextField::new().controller(controller.clone()).max_length(None).boxed()]),
         options(),
     );
     app.pump_frames(3);
     super::text_field_caret::click(&mut app, 100.0, 12.0);
     app.pump_frames(3);
     type_into(&mut app, "ab");
-    assert_eq!(controller.value().text(), "ab", "the field should take the keyboard before any modal");
+    assert_eq!(
+        controller.value().text(),
+        "ab",
+        "the field should take the keyboard before any modal"
+    );
     (app, controller)
 }
 
@@ -437,12 +428,24 @@ fn typing_with_a_modal_open_does_not_reach_the_focused_field_of_the_page() {
     app.pump_frames(3);
 
     type_into(&mut app, "cd");
-    assert_eq!(controller.value().text(), "ab", "text was typed into the page through the modal");
+    assert_eq!(
+        controller.value().text(),
+        "ab",
+        "text was typed into the page through the modal"
+    );
     press(&mut app, NamedKey::Backspace);
-    assert_eq!(controller.value().text(), "ab", "a key edited the page through the modal");
+    assert_eq!(
+        controller.value().text(),
+        "ab",
+        "a key edited the page through the modal"
+    );
     app.send_user_event(AimerNativePlatformEvent::ForceBackspace);
     app.pump_frames(2);
-    assert_eq!(controller.value().text(), "ab", "a backspace edited the page through the modal");
+    assert_eq!(
+        controller.value().text(),
+        "ab",
+        "a backspace edited the page through the modal"
+    );
 }
 
 #[test]

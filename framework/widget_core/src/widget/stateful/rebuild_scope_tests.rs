@@ -55,9 +55,7 @@ struct CountedLeafElement {
 
 impl Widget for CountedLeaf {
     fn to_element(self, _ctx: &BuildContext) -> AnyElement {
-        self.counts
-            .leaf_to_elements
-            .set(self.counts.leaf_to_elements.get() + 1);
+        self.counts.leaf_to_elements.set(self.counts.leaf_to_elements.get() + 1);
         CountedLeafElement { counts: self.counts }.boxed()
     }
 }
@@ -94,11 +92,7 @@ struct GroupElement {
 impl Widget for Group {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         GroupElement {
-            children: self
-                .children
-                .into_iter()
-                .map(|child| child.to_element(ctx))
-                .collect(),
+            children: self.children.into_iter().map(|child| child.to_element(ctx)).collect(),
         }
         .boxed()
     }
@@ -267,9 +261,7 @@ struct NestedState {
 
 impl State<Nested> for NestedState {
     fn create(widget: Nested) -> Self {
-        widget.counts
-            .create_states
-            .set(widget.counts.create_states.get() + 1);
+        widget.counts.create_states.set(widget.counts.create_states.get() + 1);
         NestedState {
             counts: widget.counts,
             updater: widget.updater,
@@ -278,8 +270,8 @@ impl State<Nested> for NestedState {
     }
 
     fn init_state(&mut self) {
-            self.counts.init_states.set(self.counts.init_states.get() + 1);
-        }
+        self.counts.init_states.set(self.counts.init_states.get() + 1);
+    }
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         *this.updater.borrow_mut() = Some(this.updater());
@@ -586,8 +578,7 @@ fn a_whole_tree_rebuild_builds_every_stateful_element_once() {
     let counts: Vec<Rc<NestedCounts>> = (0..SIBLINGS).map(|_| Rc::default()).collect();
     let nested: Vec<NestedUpdater> = (0..SIBLINGS).map(|_| Rc::default()).collect();
     let outer: Vec<OuterUpdater> = (0..SIBLINGS).map(|_| Rc::default()).collect();
-    let (shared_counts, shared_nested, shared_outer) =
-        (counts.clone(), nested.clone(), outer.clone());
+    let (shared_counts, shared_nested, shared_outer) = (counts.clone(), nested.clone(), outer.clone());
     let root = crate::widget::stateless::StatelessElement::from_builder(
         &context,
         move |ctx| {
@@ -700,7 +691,10 @@ fn a_dirty_element_in_a_retained_part_is_rebuilt_with_its_owner() {
 
         fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
             let (counts, nested) = (this.counts.clone(), this.nested.clone());
-            ctx.retain("part", move || Nested { counts, updater: nested })
+            ctx.retain("part", move || Nested {
+                counts,
+                updater: nested,
+            })
         }
     }
 
@@ -1133,12 +1127,7 @@ impl Widget for StatelessRow {
         let counts = self.counts;
         crate::widget::stateless::StatelessElement::from_builder(
             ctx,
-            move |ctx| {
-                CountedLeaf {
-                    counts: counts.clone(),
-                }
-                .to_element(ctx)
-            },
+            move |ctx| CountedLeaf { counts: counts.clone() }.to_element(ctx),
             None,
             "StatelessRow",
         )
@@ -1159,12 +1148,7 @@ fn a_stateless_pass_descends_only_the_path_to_the_element_that_changed() {
     let counts = Rc::new(Counts::default());
     let root = Group {
         children: (0..SIBLINGS)
-            .map(|_| {
-                StatelessRow {
-                    counts: counts.clone(),
-                }
-                .boxed()
-            })
+            .map(|_| StatelessRow { counts: counts.clone() }.boxed())
             .collect(),
     }
     .to_element(&context);
@@ -1235,10 +1219,7 @@ mod rebuild_scope_profile {
         let context = dummy_build_context();
         let counts = Rc::new(Counts::default());
         let (element, updater) = StatefulElement::new_with_name::<Counter, CounterState>(
-            Counter {
-                counts,
-                leaves: size,
-            },
+            Counter { counts, leaves: size },
             &context,
             "Counter",
             None,
@@ -1280,9 +1261,8 @@ mod rebuild_scope_profile {
             }
         }
 
-
         fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
-        *this.updater.borrow_mut() = Some(this.updater());
+            *this.updater.borrow_mut() = Some(this.updater());
             Group {
                 children: (0..LEAVES)
                     .map(|_| {
@@ -1385,10 +1365,7 @@ mod rebuild_scope_profile {
         let rebuilt = iterations(size);
         // The outer leaves were never rebuilt; the inner ones were, every time.
         assert_eq!(outer_counts.leaf_to_elements.get(), outer_before);
-        assert_eq!(
-            inner_counts.leaf_to_elements.get() - inner_before,
-            rebuilt * LEAVES
-        );
+        assert_eq!(inner_counts.leaf_to_elements.get() - inner_before, rebuilt * LEAVES);
         (median(samples), outer_counts.builds.get(), rebuilt)
     }
 
@@ -1396,7 +1373,10 @@ mod rebuild_scope_profile {
     #[ignore = "profiling harness; run explicitly with --run-ignored only"]
     fn set_state_cost_by_subtree_size() {
         println!("\nA. set_state on an element whose build() returns N leaves (median)");
-        println!("{:>7} {:>14} {:>12} {:>16}", "N", "set_state+rebuild", "ns/leaf", "clean pass");
+        println!(
+            "{:>7} {:>14} {:>12} {:>16}",
+            "N", "set_state+rebuild", "ns/leaf", "clean pass"
+        );
         for size in SIZES {
             let (dirty, clean) = set_state_cost(size);
             println!(

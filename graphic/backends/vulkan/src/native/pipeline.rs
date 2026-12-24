@@ -18,8 +18,7 @@ impl Drop for VulkanRenderPassObject {
 }
 
 pub(super) fn create_sampler(core: &Arc<VulkanCore>, desc: &SamplerDescriptor) -> VulkanSampler {
-    let anisotropy =
-        desc.max_anisotropy > 1 && core.enabled_features.sampler_anisotropy == vk::TRUE;
+    let anisotropy = desc.max_anisotropy > 1 && core.enabled_features.sampler_anisotropy == vk::TRUE;
     let create_info = vk::SamplerCreateInfo::default()
         .mag_filter(filter_mode(desc.mag_filter))
         .min_filter(filter_mode(desc.min_filter))
@@ -29,17 +28,9 @@ pub(super) fn create_sampler(core: &Arc<VulkanCore>, desc: &SamplerDescriptor) -
         .address_mode_w(address_mode(desc.address_mode_w))
         .mip_lod_bias(0.0)
         .anisotropy_enable(anisotropy)
-        .max_anisotropy(if anisotropy {
-            desc.max_anisotropy as f32
-        } else {
-            1.0
-        })
+        .max_anisotropy(if anisotropy { desc.max_anisotropy as f32 } else { 1.0 })
         .compare_enable(desc.compare.is_some())
-        .compare_op(
-            desc.compare
-                .map(compare_function)
-                .unwrap_or(vk::CompareOp::ALWAYS),
-        )
+        .compare_op(desc.compare.map(compare_function).unwrap_or(vk::CompareOp::ALWAYS))
         .min_lod(desc.lod_min_clamp)
         .max_lod(desc.lod_max_clamp)
         .border_color(vk::BorderColor::FLOAT_TRANSPARENT_BLACK)
@@ -91,10 +82,7 @@ pub(super) fn create_bind_group(
     for entry in &layout.0.entries {
         let descriptor_type = binding_descriptor_type(&entry.ty);
         let descriptor_count = entry.count.map_or(1, |count| count.get());
-        if let Some(existing) = pool_sizes
-            .iter_mut()
-            .find(|size| size.ty == descriptor_type)
-        {
+        if let Some(existing) = pool_sizes.iter_mut().find(|size| size.ty == descriptor_type) {
             existing.descriptor_count += descriptor_count;
         } else {
             pool_sizes.push(
@@ -164,17 +152,13 @@ pub(super) fn create_bind_group(
                 buffers.push((**buffer).clone());
             }
             BindingResource::TextureView(view) => {
-                image_infos.push(
-                    vk::DescriptorImageInfo::default()
-                        .image_view(view.0.raw)
-                        .image_layout(
-                            if matches!(&binding.ty, BindingType::StorageTexture { .. }) {
-                                vk::ImageLayout::GENERAL
-                            } else {
-                                vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL
-                            },
-                        ),
-                );
+                image_infos.push(vk::DescriptorImageInfo::default().image_view(view.0.raw).image_layout(
+                    if matches!(&binding.ty, BindingType::StorageTexture { .. }) {
+                        vk::ImageLayout::GENERAL
+                    } else {
+                        vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL
+                    },
+                ));
                 write_refs.push((entry.binding, descriptor_type, false, image_infos.len() - 1));
                 textures.push((**view).clone());
             }
@@ -321,12 +305,7 @@ pub(super) fn create_render_pipeline(
         .depth_clamp_enable(desc.primitive.unclipped_depth)
         .rasterizer_discard_enable(false)
         .polygon_mode(polygon_mode(desc.primitive.polygon_mode))
-        .cull_mode(
-            desc.primitive
-                .cull_mode
-                .map(face)
-                .unwrap_or(vk::CullModeFlags::NONE),
-        )
+        .cull_mode(desc.primitive.cull_mode.map(face).unwrap_or(vk::CullModeFlags::NONE))
         .front_face(match desc.primitive.front_face {
             FrontFace::Ccw => vk::FrontFace::COUNTER_CLOCKWISE,
             FrontFace::Cw => vk::FrontFace::CLOCKWISE,
@@ -348,17 +327,13 @@ pub(super) fn create_render_pipeline(
     if desc.primitive.conservative {
         return Err(BackendError {
             operation: "create_render_pipeline",
-            message: "conservative rasterization is not supported by Cupid's Vulkan backend"
-                .to_string(),
+            message: "conservative rasterization is not supported by Cupid's Vulkan backend".to_string(),
         });
     }
-    if desc.primitive.polygon_mode != PolygonMode::Fill
-        && core.enabled_features.fill_mode_non_solid != vk::TRUE
-    {
+    if desc.primitive.polygon_mode != PolygonMode::Fill && core.enabled_features.fill_mode_non_solid != vk::TRUE {
         return Err(BackendError {
             operation: "create_render_pipeline",
-            message: "line and point polygon modes are not supported by this Vulkan device"
-                .to_string(),
+            message: "line and point polygon modes are not supported by this Vulkan device".to_string(),
         });
     }
     let multisample = vk::PipelineMultisampleStateCreateInfo::default()
@@ -366,11 +341,7 @@ pub(super) fn create_render_pipeline(
         .sample_shading_enable(false)
         .alpha_to_coverage_enable(desc.multisample.alpha_to_coverage_enabled)
         .alpha_to_one_enable(false);
-    let depth_stencil = desc
-        .depth_stencil
-        .as_ref()
-        .map(depth_stencil_state)
-        .unwrap_or_default();
+    let depth_stencil = desc.depth_stencil.as_ref().map(depth_stencil_state).unwrap_or_default();
     let color_blends: Vec<_> = desc
         .fragment
         .as_ref()
@@ -471,11 +442,7 @@ pub(super) fn create_compatible_render_pass(
     core: &Arc<VulkanCore>,
     desc: &RenderPipelineDescriptor<VulkanBackend>,
 ) -> Result<Arc<VulkanRenderPassObject>, BackendError> {
-    let targets = desc
-        .fragment
-        .as_ref()
-        .map(|fragment| fragment.targets)
-        .unwrap_or(&[]);
+    let targets = desc.fragment.as_ref().map(|fragment| fragment.targets).unwrap_or(&[]);
     let samples = sample_count(desc.multisample.count);
     let attachments: Vec<_> = targets
         .iter()
@@ -537,11 +504,9 @@ pub(super) fn create_compatible_render_pass(
     let create_info = vk::RenderPassCreateInfo::default()
         .attachments(&attachments)
         .subpasses(&subpass);
-    let raw = unsafe { core.device.create_render_pass(&create_info, None) }.map_err(|error| {
-        BackendError {
-            operation: "create_render_pipeline",
-            message: format!("create compatible Vulkan render pass: {error:?}"),
-        }
+    let raw = unsafe { core.device.create_render_pass(&create_info, None) }.map_err(|error| BackendError {
+        operation: "create_render_pipeline",
+        message: format!("create compatible Vulkan render pass: {error:?}"),
     })?;
     Ok(Arc::new(VulkanRenderPassObject {
         core: core.clone(),
@@ -562,16 +527,14 @@ fn binding_descriptor_type(ty: &BindingType) -> vk::DescriptorType {
 }
 
 fn shader_stages(stages: &[ShaderStage]) -> vk::ShaderStageFlags {
-    stages
-        .iter()
-        .fold(vk::ShaderStageFlags::empty(), |flags, stage| {
-            flags
-                | match stage {
-                    ShaderStage::Vertex => vk::ShaderStageFlags::VERTEX,
-                    ShaderStage::Fragment => vk::ShaderStageFlags::FRAGMENT,
-                    ShaderStage::Compute => vk::ShaderStageFlags::COMPUTE,
-                }
-        })
+    stages.iter().fold(vk::ShaderStageFlags::empty(), |flags, stage| {
+        flags
+            | match stage {
+                ShaderStage::Vertex => vk::ShaderStageFlags::VERTEX,
+                ShaderStage::Fragment => vk::ShaderStageFlags::FRAGMENT,
+                ShaderStage::Compute => vk::ShaderStageFlags::COMPUTE,
+            }
+    })
 }
 
 fn address_mode(mode: AddressMode) -> vk::SamplerAddressMode {
@@ -714,9 +677,7 @@ fn color_write_mask(mask: ColorWriteMask) -> vk::ColorComponentFlags {
     flags
 }
 
-fn depth_stencil_state(
-    state: &DepthStencilState<vk::Format>,
-) -> vk::PipelineDepthStencilStateCreateInfo<'_> {
+fn depth_stencil_state(state: &DepthStencilState<vk::Format>) -> vk::PipelineDepthStencilStateCreateInfo<'_> {
     vk::PipelineDepthStencilStateCreateInfo::default()
         .depth_test_enable(true)
         .depth_write_enable(state.depth_write_enabled)

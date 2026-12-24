@@ -34,7 +34,11 @@ mod browser {
         pub(crate) fn now() -> Self {
             let millis = performance_now();
             // `performance.now()` is never negative, but never trust the host with a panic.
-            Self(Duration::from_secs_f64(if millis > 0.0 { millis / 1000.0 } else { 0.0 }))
+            Self(Duration::from_secs_f64(if millis > 0.0 {
+                millis / 1000.0
+            } else {
+                0.0
+            }))
         }
 
         #[inline]

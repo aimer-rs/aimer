@@ -4,9 +4,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use aimer_cupid::font::{FontStyle, TextLanguage};
-use aimer_cupid::text_layout::{
-    CaretGeometry, SelectionRect, TextCluster, TextInteractionLayout, TextLine,
-};
+use aimer_cupid::text_layout::{CaretGeometry, SelectionRect, TextCluster, TextInteractionLayout, TextLine};
 use aimer_style::{TextAlign, TextStyle, TextTransform};
 use aimer_text::RawTextWidget;
 
@@ -182,11 +180,7 @@ impl EditableGeometry {
         // the whole content viewport even when its current line is shorter.
         interaction.metrics.width = interaction.metrics.width.max(content_width);
 
-        let text_width = interaction
-            .lines
-            .iter()
-            .map(|line| line.width)
-            .fold(0.0, f32::max);
+        let text_width = interaction.lines.iter().map(|line| line.width).fold(0.0, f32::max);
         let visual_lines = visual_lines_from_interaction(&display, &interaction);
         Self {
             display,
@@ -219,8 +213,7 @@ impl EditableGeometry {
         let grapheme_base = index.graphemes_before(lines.start);
         let grapheme_len = index.graphemes_before(lines.end) - grapheme_base;
         let y_base = index.top(lines.start) as f32;
-        let mut geometry =
-            Self::from_interaction(display, Vec::new(), interaction, content_width, text_align);
+        let mut geometry = Self::from_interaction(display, Vec::new(), interaction, content_width, text_align);
         // The lines the field moves between by grapheme offset are in the offsets of the
         // whole text.
         for line in &mut geometry.visual_lines {
@@ -247,23 +240,14 @@ impl EditableGeometry {
     /// The widget has already laid the whole text out, and so has what paints the
     /// text from this geometry if it is handed the same one. A second widget made
     /// for the painting would lay the same text out again.
-    pub(crate) fn with_display_widget(
-        mut self,
-        style: TextStyle,
-        align: TextAlign,
-        widget: Rc<RawTextWidget>,
-    ) -> Self {
+    pub(crate) fn with_display_widget(mut self, style: TextStyle, align: TextAlign, widget: Rc<RawTextWidget>) -> Self {
         self.display_widget = Some((style, align, widget));
         self
     }
 
     /// The widget this layout was measured with, if it is the one wanted for `style`
     /// and `align`.
-    pub(crate) fn display_widget_for(
-        &self,
-        style: &TextStyle,
-        align: TextAlign,
-    ) -> Option<Rc<RawTextWidget>> {
+    pub(crate) fn display_widget_for(&self, style: &TextStyle, align: TextAlign) -> Option<Rc<RawTextWidget>> {
         self.display_widget
             .as_ref()
             .filter(|(kept_style, kept_align, _)| kept_style == style && *kept_align == align)
@@ -297,11 +281,9 @@ impl EditableGeometry {
             return true;
         }
         self.ranges.as_ref().is_some_and(|ranges| {
-            ranges.iter().any(|range| {
-                range.style.inline_box.is_some()
-                    && local >= range.range.start
-                    && local <= range.range.end
-            })
+            ranges
+                .iter()
+                .any(|range| range.style.inline_box.is_some() && local >= range.range.start && local <= range.range.end)
         })
     }
 
@@ -377,7 +359,8 @@ impl EditableGeometry {
                 Some(EmbedRect {
                     key: embed.key,
                     x: cluster.start_x.min(cluster.end_x),
-                    top: cluster.start_y + embed.descent - embed.height + self.window.as_ref().map_or(0.0, |window| window.y_base),
+                    top: cluster.start_y + embed.descent - embed.height
+                        + self.window.as_ref().map_or(0.0, |window| window.y_base),
                     width: embed.width,
                     height: embed.height,
                 })
@@ -434,11 +417,7 @@ impl EditableGeometry {
     /// first part is bisected and the rest, a cluster per line, is searched in turn.
     /// This is the cluster a front-to-back search would find, but not at the cost
     /// of every cluster in the note each time the caret is placed.
-    fn cluster_starting_at<'a>(
-        &self,
-        layout: &'a TextInteractionLayout,
-        byte: usize,
-    ) -> Option<&'a TextCluster> {
+    fn cluster_starting_at<'a>(&self, layout: &'a TextInteractionLayout, byte: usize) -> Option<&'a TextCluster> {
         let ordered = self.ordered_cluster_count(layout);
         let (head, tail) = layout.clusters.split_at(ordered);
         let first = head.partition_point(|cluster| cluster.text_range.start < byte);
@@ -449,11 +428,7 @@ impl EditableGeometry {
 
     /// The first of the layout's clusters that ends at `byte`; see
     /// [`Self::cluster_starting_at`].
-    fn cluster_ending_at<'a>(
-        &self,
-        layout: &'a TextInteractionLayout,
-        byte: usize,
-    ) -> Option<&'a TextCluster> {
+    fn cluster_ending_at<'a>(&self, layout: &'a TextInteractionLayout, byte: usize) -> Option<&'a TextCluster> {
         let ordered = self.ordered_cluster_count(layout);
         let (head, tail) = layout.clusters.split_at(ordered);
         let first = head.partition_point(|cluster| cluster.text_range.end < byte);
@@ -481,7 +456,11 @@ impl EditableGeometry {
     /// cluster edge is used so the caret never cuts through the painted glyph.
     pub(crate) fn caret_geometry(&self, offset: usize) -> Option<CaretGeometry> {
         let caret = self.shaped_caret_geometry(offset)?;
-        Some(if self.inlays.is_empty() { caret } else { self.before_inlay(caret) })
+        Some(if self.inlays.is_empty() {
+            caret
+        } else {
+            self.before_inlay(caret)
+        })
     }
 
     /// [`caret_geometry`](Self::caret_geometry) where it is as the layout shaped it.
@@ -502,7 +481,11 @@ impl EditableGeometry {
         let before = offset < window.grapheme_base;
         Some(CaretGeometry {
             offset: window.index.line_bytes(line).start,
-            line_index: if before { 0 } else { layout.lines.len().saturating_sub(1) },
+            line_index: if before {
+                0
+            } else {
+                layout.lines.len().saturating_sub(1)
+            },
             x: layout.origin_x,
             y: window.index.top(line) as f32,
             width: 0.0,
@@ -527,23 +510,13 @@ impl EditableGeometry {
             .iter()
             .enumerate()
             .find(|(_, line)| line.hard_break && line.text_range.end == byte)
-            .and_then(|(line_index, _)| {
-                layout
-                    .lines
-                    .get(line_index + 1)
-                    .map(|line| (line_index, line))
-            })
+            .and_then(|(line_index, _)| layout.lines.get(line_index + 1).map(|line| (line_index, line)))
             && self.cluster_starting_at(layout, byte).is_none()
         {
             return Some(CaretGeometry {
                 offset: byte,
                 line_index: line_index + 1,
-                x: layout.origin_x
-                    + self
-                        .line_offsets
-                        .get(line_index + 1)
-                        .copied()
-                        .unwrap_or(0.0),
+                x: layout.origin_x + self.line_offsets.get(line_index + 1).copied().unwrap_or(0.0),
                 y: next_line.baseline - next_line.ascent - next_line.line_gap * 0.5,
                 width: 0.0,
                 height: (next_line.ascent - next_line.descent + next_line.line_gap).max(0.0),
@@ -621,8 +594,7 @@ impl EditableGeometry {
             return Vec::new();
         }
         let local_end_byte = self.display_byte_offset(end);
-        let mut rects =
-            layout.selection_rects(self.display_byte_offset(start)..local_end_byte);
+        let mut rects = layout.selection_rects(self.display_byte_offset(start)..local_end_byte);
         if ends_in_window {
             self.trim_trailing_inlay(&mut rects, window.byte_base + local_end_byte);
         }
@@ -633,11 +605,7 @@ impl EditableGeometry {
     }
 
     /// Maps a displayed grapheme range to its source byte range.
-    pub(crate) fn source_range_for_display_range(
-        &self,
-        start: usize,
-        end: usize,
-    ) -> Option<Range<usize>> {
+    pub(crate) fn source_range_for_display_range(&self, start: usize, end: usize) -> Option<Range<usize>> {
         let start = start.min(self.source_ranges.len());
         let end = end.min(self.source_ranges.len());
         if start >= end {
@@ -649,10 +617,7 @@ impl EditableGeometry {
     }
 
     /// Maps one canonical display cluster to the controller's source range.
-    pub(crate) fn source_range_for_display_bytes(
-        &self,
-        range: &Range<usize>,
-    ) -> Option<Range<usize>> {
+    pub(crate) fn source_range_for_display_bytes(&self, range: &Range<usize>) -> Option<Range<usize>> {
         let start = self.display_grapheme_offset(range.start);
         let end = self.display_grapheme_offset(range.end);
         self.source_range_for_display_range(start, end)
@@ -694,7 +659,11 @@ impl EditableGeometry {
             // The last line laid out ends where the window does, and the last of the whole
             // text ends where the text does, as an unwindowed one does.
             (None, Some(window)) => {
-                let gap = if window.lines.end == window.index.len() { layout.metrics.line_gap } else { 0.0 };
+                let gap = if window.lines.end == window.index.len() {
+                    layout.metrics.line_gap
+                } else {
+                    0.0
+                };
                 layout.metrics.height + gap
             }
             (None, None) => self.content_height(line_height),
@@ -727,10 +696,8 @@ impl EditableGeometry {
     /// Returns the visual line containing an editing cursor offset.
     #[inline]
     pub(crate) fn line_for_offset(&self, offset: usize) -> usize {
-        self.caret_geometry(offset).map_or_else(
-            || self.visual_lines.len().saturating_sub(1),
-            |caret| caret.line_index,
-        )
+        self.caret_geometry(offset)
+            .map_or_else(|| self.visual_lines.len().saturating_sub(1), |caret| caret.line_index)
     }
 }
 
@@ -757,26 +724,13 @@ impl EditableGeometry {
             .iter()
             .enumerate()
             .find(|(_, line)| line.hard_break && line.text_range.end == byte)
-            .and_then(|(line_index, _)| {
-                layout
-                    .lines
-                    .get(line_index + 1)
-                    .map(|line| (line_index, line))
-            })
-            && !layout
-                .clusters
-                .iter()
-                .any(|cluster| cluster.text_range.start == byte)
+            .and_then(|(line_index, _)| layout.lines.get(line_index + 1).map(|line| (line_index, line)))
+            && !layout.clusters.iter().any(|cluster| cluster.text_range.start == byte)
         {
             return Some(CaretGeometry {
                 offset: byte,
                 line_index: line_index + 1,
-                x: layout.origin_x
-                    + self
-                        .line_offsets
-                        .get(line_index + 1)
-                        .copied()
-                        .unwrap_or(0.0),
+                x: layout.origin_x + self.line_offsets.get(line_index + 1).copied().unwrap_or(0.0),
                 y: next_line.baseline - next_line.ascent - next_line.line_gap * 0.5,
                 width: 0.0,
                 height: (next_line.ascent - next_line.descent + next_line.line_gap).max(0.0),
@@ -837,10 +791,7 @@ fn grapheme_counts_before(text: &str, offsets: &[usize]) -> Vec<usize> {
         return offsets.to_vec();
     }
     if offsets.windows(2).any(|pair| pair[0] > pair[1]) {
-        return offsets
-            .iter()
-            .map(|&offset| grapheme_count(&text[..offset]))
-            .collect();
+        return offsets.iter().map(|&offset| grapheme_count(&text[..offset])).collect();
     }
     let mut starts = text.grapheme_indices(true).map(|(byte, _)| byte).peekable();
     let mut before = 0;
@@ -855,10 +806,7 @@ fn grapheme_counts_before(text: &str, offsets: &[usize]) -> Vec<usize> {
         .collect()
 }
 
-fn visual_lines_from_interaction(
-    display: &str,
-    interaction: &TextInteractionLayout,
-) -> Vec<VisualLine> {
+fn visual_lines_from_interaction(display: &str, interaction: &TextInteractionLayout) -> Vec<VisualLine> {
     let spans = interaction
         .lines
         .iter()
@@ -903,11 +851,7 @@ fn visual_lines_from_interaction(
     lines
 }
 
-pub(crate) fn wrap_visual_lines(
-    text: &str,
-    max_width: f32,
-    mut measure: impl FnMut(&str) -> f32,
-) -> Vec<VisualLine> {
+pub(crate) fn wrap_visual_lines(text: &str, max_width: f32, mut measure: impl FnMut(&str) -> f32) -> Vec<VisualLine> {
     let mut lines = Vec::new();
     let mut byte_start = 0;
     let mut grapheme_start = 0;
@@ -1019,14 +963,14 @@ impl EditableGeometryCache {
     /// Whether `geometry` is the one [`Self::latest`] answers with.
     #[inline]
     pub(crate) fn is_latest(&self, geometry: &Rc<EditableGeometry>) -> bool {
-        self.cached.borrow().as_ref().is_some_and(|(_, latest)| Rc::ptr_eq(latest, geometry))
-    }
-
-    pub(crate) fn latest(&self) -> Option<Rc<EditableGeometry>> {
         self.cached
             .borrow()
             .as_ref()
-            .map(|(_, geometry)| geometry.clone())
+            .is_some_and(|(_, latest)| Rc::ptr_eq(latest, geometry))
+    }
+
+    pub(crate) fn latest(&self) -> Option<Rc<EditableGeometry>> {
+        self.cached.borrow().as_ref().map(|(_, geometry)| geometry.clone())
     }
 }
 
@@ -1072,7 +1016,7 @@ mod tests {
                 ranges: None,
                 embeds: Vec::new(),
                 inlays: std::rc::Rc::from(Vec::new()),
-                    line_offsets: Vec::new(),
+                line_offsets: Vec::new(),
                 grapheme_checkpoints: std::cell::OnceCell::new(),
                 ordered_clusters: std::cell::OnceCell::new(),
                 display_widget: None,
@@ -1094,11 +1038,7 @@ mod tests {
         // A family emoji is one grapheme of several scalars; "e\u{301}" is two scalars
         // and one grapheme; "\r\n" is one grapheme.
         let text = "ab\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}e\u{301}\r\ncd\n\n\u{4F60}\u{597D}";
-        let boundaries: Vec<usize> = text
-            .char_indices()
-            .map(|(byte, _)| byte)
-            .chain([text.len()])
-            .collect();
+        let boundaries: Vec<usize> = text.char_indices().map(|(byte, _)| byte).chain([text.len()]).collect();
 
         let ascending = boundaries.clone();
         let expected: Vec<usize> = ascending
@@ -1108,19 +1048,13 @@ mod tests {
         assert_eq!(grapheme_counts_before(text, &ascending), expected);
 
         let mut repeated = vec![0, 0, 2, 2, text.len(), text.len()];
-        let expected: Vec<usize> = repeated
-            .iter()
-            .map(|&offset| grapheme_count(&text[..offset]))
-            .collect();
+        let expected: Vec<usize> = repeated.iter().map(|&offset| grapheme_count(&text[..offset])).collect();
         assert_eq!(grapheme_counts_before(text, &repeated), expected);
 
         // Offsets that go backwards fall back to counting each prefix.
         repeated.reverse();
         repeated.push(1);
-        let expected: Vec<usize> = repeated
-            .iter()
-            .map(|&offset| grapheme_count(&text[..offset]))
-            .collect();
+        let expected: Vec<usize> = repeated.iter().map(|&offset| grapheme_count(&text[..offset])).collect();
         assert_eq!(grapheme_counts_before(text, &repeated), expected);
         assert!(grapheme_counts_before("", &[]).is_empty());
     }

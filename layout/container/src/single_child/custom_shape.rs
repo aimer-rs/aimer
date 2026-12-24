@@ -6,13 +6,10 @@ use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_canvas::shape::DrawShape;
 use aimer_macro::{EventElement, Rebuildable};
-use aimer_shape::{
-    FillStyle, ShapeClip, ShapeFit, ShapeHitTest, ShapePath, ShapeSize, StrokeStyle,
-};
+use aimer_shape::{FillStyle, ShapeClip, ShapeFit, ShapeHitTest, ShapePath, ShapeSize, StrokeStyle};
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, ChildBuilder, Drawable, Element, LayoutElement, RequiredChild,
-    VisitorElement, Widget,
+    AnyElement, AnyWidget, ChildBuilder, Drawable, Element, LayoutElement, RequiredChild, VisitorElement, Widget,
 };
 
 /// A renderer-neutral shape background that retains one child subtree.

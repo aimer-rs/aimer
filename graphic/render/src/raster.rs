@@ -17,8 +17,8 @@
 use std::sync::mpsc::{Receiver, RecvError, SyncSender, sync_channel};
 use std::thread::JoinHandle;
 
-use aimer_cupid::render_list::DrawList;
 use aimer_cupid::frame::{Frame, FramePacket};
+use aimer_cupid::render_list::DrawList;
 use winit::dpi::PhysicalSize;
 
 mod worker;
@@ -202,17 +202,11 @@ mod tests {
 
     impl FramePresenter for RecordingPresenter {
         fn resize(&mut self, size: PhysicalSize<u32>) {
-            self.seen
-                .lock()
-                .unwrap()
-                .push(Seen::Resize(size.width, size.height));
+            self.seen.lock().unwrap().push(Seen::Resize(size.width, size.height));
         }
 
         fn present(&mut self, frame: &Frame) -> bool {
-            self.seen
-                .lock()
-                .unwrap()
-                .push(Seen::Frame(frame.width, frame.height));
+            self.seen.lock().unwrap().push(Seen::Frame(frame.width, frame.height));
             self.succeed
         }
     }
@@ -264,9 +258,7 @@ mod tests {
         assert!(presented.recv().unwrap());
 
         assert_eq!(*seen.lock().unwrap(), vec![Seen::Frame(800, 600)]);
-        let recycled = raster
-            .take_recycled()
-            .expect("the presented buffer should be returned");
+        let recycled = raster.take_recycled().expect("the presented buffer should be returned");
         assert_eq!(recycled.commands().len(), 1);
     }
 
@@ -283,10 +275,7 @@ mod tests {
 
         let mut damage = DamageSet::new(16, 16);
         damage.add(DamageRect::new(2, 3, 4, 5));
-        let packet = FramePacket::new(
-            frame(16, 16),
-            FrameRenderMetadata::new(1.0, 1, 1, 1, 1, damage),
-        );
+        let packet = FramePacket::new(frame(16, 16), FrameRenderMetadata::new(1.0, 1, 1, 1, 1, damage));
         assert!(raster.submit_packet(packet));
         assert!(presented.recv().unwrap());
         assert_eq!(partial_packets.load(Ordering::Acquire), 1);
@@ -312,11 +301,7 @@ mod tests {
 
         assert_eq!(
             *seen.lock().unwrap(),
-            vec![
-                Seen::Frame(800, 600),
-                Seen::Resize(1024, 768),
-                Seen::Frame(1024, 768),
-            ]
+            vec![Seen::Frame(800, 600), Seen::Resize(1024, 768), Seen::Frame(1024, 768),]
         );
     }
 

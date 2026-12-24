@@ -30,9 +30,9 @@ use crate::render_ctx::AimerRenderContext;
 
 static APP_STARTED: AtomicBool = AtomicBool::new(false);
 
-pub use aimer_platform::AimerNativePlatformEvent;
 #[cfg(target_os = "android")]
 pub use aimer_platform::ANDROID_APP;
+pub use aimer_platform::AimerNativePlatformEvent;
 pub use aimer_platform::EVENT_PROXY;
 
 /// The reason a pending frame was scheduled, kept private to the event loop.
@@ -192,11 +192,7 @@ pub(crate) fn promote_pending_scroll_frame_request() {
 }
 
 #[cfg(any(test, target_arch = "wasm32"))]
-fn request_direct_frame(
-    pending: &AtomicU8,
-    kind: FrameRequestKind,
-    request_redraw: impl FnOnce(),
-) -> bool {
+fn request_direct_frame(pending: &AtomicU8, kind: FrameRequestKind, request_redraw: impl FnOnce()) -> bool {
     if !try_begin_frame_ready_request(pending, kind) {
         return false;
     }
@@ -247,11 +243,9 @@ fn request_frame_ready() {
                 return;
             }
             crate::frame_stats::record_frame_request_accepted();
-            let sent = EVENT_PROXY.get().is_some_and(|proxy| {
-                proxy
-                    .send_event(AimerNativePlatformEvent::FrameReady)
-                    .is_ok()
-            });
+            let sent = EVENT_PROXY
+                .get()
+                .is_some_and(|proxy| proxy.send_event(AimerNativePlatformEvent::FrameReady).is_ok());
             if !sent {
                 complete_frame_ready_request(&FRAME_READY_PENDING);
             }
@@ -351,10 +345,7 @@ fn dereference_ptr<'a, T>(ptr: *const T, len: usize) -> &'a [T] {
 /// at its end — the position the user is typing at, and where every soft
 /// keyboard draws it. An empty composition has no caret at all, which is what
 /// ends it.
-#[cfg_attr(
-    not(any(target_os = "ios", target_os = "android", test)),
-    allow(dead_code)
-)]
+#[cfg_attr(not(any(target_os = "ios", target_os = "android", test)), allow(dead_code))]
 fn preedit_cursor(text: &str) -> Option<(usize, usize)> {
     if text.is_empty() {
         None
@@ -392,10 +383,7 @@ pub extern "C" fn trigger_rust_set_marked_text(ptr: *const u8, len: usize) {
 
     let cursor = preedit_cursor(&text);
     if let Err(e) = proxy.send_event(AimerNativePlatformEvent::SetPreedit { text, cursor }) {
-        aimer_utils::error!(
-            "trigger_rust_set_marked_text: failed to send event: {:?}",
-            e
-        );
+        aimer_utils::error!("trigger_rust_set_marked_text: failed to send event: {:?}", e);
     }
 }
 
@@ -455,16 +443,14 @@ pub extern "C" fn trigger_rust_text_editing_delta(
     let Some(proxy) = EVENT_PROXY.get() else {
         return;
     };
-    let _ = proxy.send_event(AimerNativePlatformEvent::TextEditingDelta(
-        TextEditingDelta {
-            session_id,
-            revision,
-            replacement: NativeTextRange::new(replace_start, replace_end),
-            replacement_text,
-            selection: NativeTextRange::new(selection_start, selection_end),
-            composing,
-        },
-    ));
+    let _ = proxy.send_event(AimerNativePlatformEvent::TextEditingDelta(TextEditingDelta {
+        session_id,
+        revision,
+        replacement: NativeTextRange::new(replace_start, replace_end),
+        replacement_text,
+        selection: NativeTextRange::new(selection_start, selection_end),
+        composing,
+    }));
 }
 
 // Android software-keyboard forwarding into Rust.
@@ -574,10 +560,7 @@ pub extern "system" fn Java_com_aimer_AimerActivity_nativeKeyboardInsets<'caller
     _class: jni::objects::JClass<'caller>,
     bottom_dp: f32,
 ) {
-    aimer_screen::post_keyboard_insets(aimer_screen::KeyboardInsets::new(
-        bottom_dp,
-        std::time::Duration::ZERO,
-    ));
+    aimer_screen::post_keyboard_insets(aimer_screen::KeyboardInsets::new(bottom_dp, std::time::Duration::ZERO));
     let Some(proxy) = EVENT_PROXY.get() else {
         // Applied by the first `ScreenChanged` or refresh after start-up.
         aimer_utils::debug!("nativeKeyboardInsets: EVENT_PROXY not initialized yet");
@@ -616,7 +599,11 @@ pub extern "system" fn Java_com_aimer_AimerActivity_nativeBack<'caller>(
     use crate::handler::system_back::BackSignal;
     let signal = match phase {
         0 => BackSignal::Started,
-        1 => BackSignal::Progressed(if progress.is_finite() { progress.clamp(0.0, 1.0) } else { 0.0 }),
+        1 => BackSignal::Progressed(if progress.is_finite() {
+            progress.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }),
         2 => BackSignal::Invoked,
         3 => BackSignal::Cancelled,
         _ => return,
@@ -659,19 +646,14 @@ pub extern "system" fn Java_com_aimer_AimerActivity_nativeTextEditingDelta<'call
         let composing = (composing_start >= 0 && composing_end >= 0)
             .then(|| NativeTextRange::new(composing_start as usize, composing_end as usize));
         if let Some(proxy) = EVENT_PROXY.get() {
-            let _ = proxy.send_event(AimerNativePlatformEvent::TextEditingDelta(
-                TextEditingDelta {
-                    session_id: session_id as u64,
-                    revision: revision as u64,
-                    replacement: NativeTextRange::new(replace_start as usize, replace_end as usize),
-                    replacement_text,
-                    selection: NativeTextRange::new(
-                        selection_start as usize,
-                        selection_end as usize,
-                    ),
-                    composing,
-                },
-            ));
+            let _ = proxy.send_event(AimerNativePlatformEvent::TextEditingDelta(TextEditingDelta {
+                session_id: session_id as u64,
+                revision: revision as u64,
+                replacement: NativeTextRange::new(replace_start as usize, replace_end as usize),
+                replacement_text,
+                selection: NativeTextRange::new(selection_start as usize, selection_end as usize),
+                composing,
+            }));
         }
         Ok(())
     })
@@ -946,9 +928,9 @@ impl<W: Widget + 'static> HeadlessAimerApp<W> {
             // Without a platform there is nothing to schedule through, so the
             // requests are taken here and land on this application's window,
             // just as they land on a real one.
-            previous_frame_requester: aimer_events::window::set_thread_redraw_requester(
-                move || window.request_redraw(),
-            ),
+            previous_frame_requester: aimer_events::window::set_thread_redraw_requester(move || {
+                window.request_redraw()
+            }),
             previous_redraw_observer: aimer_events::window::set_thread_redraw_observer({
                 let frame_request_reason = frame_request_reason.clone();
                 move || observe_frame_request(&frame_request_reason)
@@ -967,10 +949,7 @@ impl<W: Widget + 'static> HeadlessAimerApp<W> {
         // resumes, before the first window exists. Construction is the same
         // moment here: an application is running from the point it is handed
         // back, so whatever its setup produces is already in place.
-        crate::handler::run_startup_hooks(
-            &mut headless.app.startup_hooks,
-            &mut headless.app.startup_resources,
-        );
+        crate::handler::run_startup_hooks(&mut headless.app.startup_hooks, &mut headless.app.startup_resources);
         // A headless setup may install macOS window customization through the
         // same public hook, but there is no native window to consume it. Clear
         // that thread-local value so it cannot leak into a later windowed run.
@@ -994,8 +973,7 @@ impl<W: Widget + 'static> HeadlessAimerApp<W> {
     /// whichever one was created last.
     fn activate(&self) -> ActiveHeadless {
         let window = aimer_events::window::enter_window_scope(self.window.key());
-        let runtime_is_current = Venus::current()
-            .is_some_and(|current| Rc::ptr_eq(&current, &self.app.venus));
+        let runtime_is_current = Venus::current().is_some_and(|current| Rc::ptr_eq(&current, &self.app.venus));
         let previous_runtime = if runtime_is_current {
             None
         } else {
@@ -1043,8 +1021,7 @@ impl<W: Widget + 'static> HeadlessAimerApp<W> {
             .app
             .should_skip_scroll_frame(kind, &preparation, had_pending_resize);
         if !skip_draw {
-            self.app
-                .mark_scroll_only_frame(kind, &preparation, had_pending_resize);
+            self.app.mark_scroll_only_frame(kind, &preparation, had_pending_resize);
             self.app
                 .mark_animation_only_frame(kind, &preparation, had_pending_resize);
             let build = crate::frame_stats::PhaseTimer::start();
@@ -1053,11 +1030,7 @@ impl<W: Widget + 'static> HeadlessAimerApp<W> {
 
             let (width, height) = (self.size.width, self.size.height);
             let window = self.window.clone();
-            let frame_result = self
-                .app
-                .split_for_frame(window)
-                .1
-                .draw(&self.canvas, width, height);
+            let frame_result = self.app.split_for_frame(window).1.draw(&self.canvas, width, height);
             #[cfg(test)]
             {
                 self.last_frame_result = Some(frame_result);
@@ -1296,10 +1269,7 @@ impl<W: Widget + 'static> HeadlessAimerApp<W> {
     /// for the event-loop wake counters instead.
     #[doc(hidden)]
     pub fn frame_request_stats(&self) -> crate::frame_stats::FrameRequestStats {
-        let (accepted, coalesced, display_ticks) = self
-            .window
-            .headless_redraw_request_counts()
-            .unwrap_or_default();
+        let (accepted, coalesced, display_ticks) = self.window.headless_redraw_request_counts().unwrap_or_default();
         crate::frame_stats::FrameRequestStats {
             accepted,
             coalesced,
@@ -1703,8 +1673,7 @@ fn start_event_loop(
             };
             #[allow(unused_mut)]
             let mut main = shared.window_app(window_attr, widget.boxed());
-            let mut host =
-                crate::desktop_host::DesktopHost::new(shared, main, exit_policy, startup_hooks);
+            let mut host = crate::desktop_host::DesktopHost::new(shared, main, exit_policy, startup_hooks);
 
             info!("Started main event loop");
             match event_loop.run_app(&mut host) {
@@ -1826,9 +1795,9 @@ mod tests {
     use aimer_attribute::size::{ResolvedSize, Size};
     use aimer_canvas::Canvas;
     use aimer_container::SizedBox;
-    use aimer_cupid::render_list::DrawCommand;
     use aimer_cupid::draw_cmd::{Rect, RenderNodeId};
     use aimer_cupid::frame::{Frame, FramePacket, FrameRenderMetadata, RetainedRenderPlan};
+    use aimer_cupid::render_list::DrawCommand;
     use aimer_events::element::{ElementEvent, ScrollDeltaKind};
     use aimer_events::pointer::{PointerButton, PointerInfo};
     use aimer_flex::{Column, Row};
@@ -1837,8 +1806,8 @@ mod tests {
     use aimer_scroll::{ScrollAxis, ScrollController, Scrollable};
     use aimer_widget::base::{BuildContext, Color};
     use aimer_widget::{
-        AnyElement, Drawable, Element, ElementId, EventElement, FocusNode, LayoutElement,
-        Rebuildable, State, StateView, StateUpdater, StatefulElement, VisitorElement,
+        AnyElement, Drawable, Element, ElementId, EventElement, FocusNode, LayoutElement, Rebuildable, State,
+        StateUpdater, StateView, StatefulElement, VisitorElement,
     };
     use winit::dpi::{PhysicalPosition, PhysicalSize};
     use winit::event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent};
@@ -1846,105 +1815,105 @@ mod tests {
     use super::*;
 
     mod animation_only;
-    mod broadcast;
-    mod lifecycle;
-    mod multi_window;
-    mod multi_window_paint;
-    mod window_api;
-    mod builder_prepass;
-    mod builder_retained_child;
-    mod sdf_animation_ticks;
-    mod forwarding_elements;
-    #[cfg(all(feature = "wgpu", target_os = "macos"))]
-    mod backdrop_blur_cost;
-    #[cfg(all(feature = "wgpu", target_os = "macos"))]
-    mod bypass_target;
-    mod collapsed_chevron;
-    mod collapsible_animation;
-    mod pan_region;
-    mod compositor_reset;
-    mod custom_theme_switch;
-    mod shared_element_theme;
-    mod expand_first_frames;
-    #[cfg(debug_assertions)]
-    mod debug_overlay;
     #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
     mod attach_overlay;
+    #[cfg(all(feature = "wgpu", target_os = "macos"))]
+    mod backdrop_blur_cost;
+    mod broadcast;
+    mod builder_prepass;
+    mod builder_retained_child;
+    #[cfg(all(feature = "wgpu", target_os = "macos"))]
+    mod bypass_target;
+    mod capture_request;
+    mod collapsed_chevron;
+    mod collapsible_animation;
+    mod compositor_reset;
+    mod custom_theme_switch;
+    #[cfg(debug_assertions)]
+    mod debug_overlay;
     mod decoration_box;
+    mod expand_first_frames;
     mod floating_menu_settles;
-    mod foreground_decoration_box;
-    mod masked_decoration_box;
-    mod opacity_mask_box;
     mod focus_click;
     mod focus_repaint;
+    mod foreground_decoration_box;
+    mod forwarding_elements;
     mod glass_bar_cost;
     mod hover_bar_click;
     mod hover_border_damage;
     mod implicit_animation_plays;
-    mod capture_request;
+    mod lifecycle;
+    mod masked_decoration_box;
+    mod multi_window;
+    mod multi_window_paint;
+    mod opacity_mask_box;
+    mod pan_region;
+    mod sdf_animation_ticks;
+    mod shared_element_theme;
+    mod window_api;
     // What an inspector reads is kept in debug builds only.
+    mod capture_widget;
+    mod caret_reveal;
+    mod floating_isolation;
+    mod injected_input;
     #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
     mod inspect_request;
-    mod open_files;
-    mod capture_widget;
-    mod injected_input;
     mod ios_input;
-    mod shortcuts;
-    mod text_in_taller_box;
+    mod keyboard_avoiding;
+    mod layout_sync;
     mod loading_damage;
+    mod modal_isolation;
+    mod offscreen_sync;
+    mod open_files;
     mod post_bar_toggle;
     #[cfg(not(target_arch = "wasm32"))]
     mod render_worker;
     mod resize_grab_area;
-    mod caret_reveal;
-    mod keyboard_avoiding;
-    mod layout_sync;
-    mod offscreen_sync;
     mod resize_live;
     mod resize_sidebar;
-    mod reverse_scroll;
-    mod scroll_anchor;
     mod retained_button;
     mod retained_modal;
-    mod modal_isolation;
-    mod floating_isolation;
     mod retained_switcher;
+    mod reverse_scroll;
+    mod scroll_anchor;
+    mod shortcuts;
+    mod text_in_taller_box;
     // Its pictures arrive through a named pipe, which only Unix has.
+    mod autofocus_settles;
+    mod clean_skip_stale_roots;
+    mod clean_subtree_skip;
+    mod field_scroll_sync;
+    mod focus_origin;
+    mod force_press_handover;
+    mod force_touch;
+    mod geometry_forward;
     #[cfg(unix)]
     mod image_wake;
+    mod paint_owner_census;
     mod rows_in_resizable;
-    mod scoped_sync;
-    mod stack_overlays;
-    mod shadow_clip_origin;
-    mod stack_bar_touch;
-    mod autofocus_settles;
-    mod focus_origin;
-    mod window_drag;
-    mod force_press_handover;
-    mod text_field_caret;
-    mod text_field_in_scrollable;
-    mod field_scroll_sync;
-    mod text_field_chrome;
-    mod text_follows_resize;
-    mod stack_occlusion;
     mod scalable_overflow;
     mod scalable_text;
+    mod scoped_sync;
     mod scroll_frame_kind;
     mod scroll_one_step;
-    mod clean_subtree_skip;
-    mod clean_skip_stale_roots;
-    mod geometry_forward;
-    mod paint_owner_census;
-    mod transparent_elements;
     mod settled_skip;
+    mod shadow_clip_origin;
     mod skeleton_ticks;
     mod skeleton_to_rows;
+    mod stack_bar_touch;
+    mod stack_occlusion;
+    mod stack_overlays;
+    mod text_field_caret;
+    mod text_field_chrome;
+    mod text_field_in_scrollable;
+    mod text_follows_resize;
     mod theme_controller;
     mod theme_switch;
     mod thumb_hold;
     mod touch_scroll;
     mod trackpad_gestures;
-    mod force_touch;
+    mod transparent_elements;
+    mod window_drag;
     mod window_resize;
 
     static VIRTUALIZED_RENDER_TEST_LOCK: Mutex<()> = Mutex::new(());
@@ -1956,9 +1925,7 @@ mod tests {
         multiline: bool,
     }
 
-    fn captured_caret(
-        slot: Rc<RefCell<Option<CaretContext>>>,
-    ) -> impl Fn(CaretContext) -> DefaultCaret + 'static {
+    fn captured_caret(slot: Rc<RefCell<Option<CaretContext>>>) -> impl Fn(CaretContext) -> DefaultCaret + 'static {
         move |context| {
             *slot.borrow_mut() = Some(context.clone());
             DefaultCaret::new(context, Color::BLACK)
@@ -2073,7 +2040,12 @@ mod tests {
 
     impl Widget for HeadlessVerticalRowsStateWidget {
         fn to_element(self, ctx: &BuildContext) -> AnyElement {
-            StatefulElement::from_widget::<Self, HeadlessVerticalRowsState>(self, ctx, "HeadlessVerticalRowsStateWidget", None)
+            StatefulElement::from_widget::<Self, HeadlessVerticalRowsState>(
+                self,
+                ctx,
+                "HeadlessVerticalRowsStateWidget",
+                None,
+            )
         }
     }
 
@@ -2159,8 +2131,7 @@ mod tests {
 
         fn paint(&self, ctx: &BuildContext) {
             self.paints.set(self.paints.get() + 1);
-            let (red, green, blue, alpha) =
-                headless_virtualized_row_color(self.row_index).to_rgba();
+            let (red, green, blue, alpha) = headless_virtualized_row_color(self.row_index).to_rgba();
             let canvas = Canvas::of(ctx);
             canvas.fill_rect(Rect::new(0.0, 0.0, 100.0, 20.0), [red, green, blue, alpha]);
             canvas.finish();
@@ -2205,13 +2176,14 @@ mod tests {
     impl Widget for HeadlessHorizontalRowsWidget {
         fn to_element(self, ctx: &BuildContext) -> AnyElement {
             let updater_slot = self.updater.clone();
-            let (element, updater) = StatefulElement::new::<HeadlessHorizontalRowsStateWidget, HeadlessHorizontalRowsState>(
-                HeadlessHorizontalRowsStateWidget {
-                    item_count: self.item_count,
-                    paints: self.paints,
-                },
-                ctx,
-            );
+            let (element, updater) =
+                StatefulElement::new::<HeadlessHorizontalRowsStateWidget, HeadlessHorizontalRowsState>(
+                    HeadlessHorizontalRowsStateWidget {
+                        item_count: self.item_count,
+                        paints: self.paints,
+                    },
+                    ctx,
+                );
             *updater_slot.borrow_mut() = Some(updater);
             element.boxed()
         }
@@ -2224,7 +2196,12 @@ mod tests {
 
     impl Widget for HeadlessHorizontalRowsStateWidget {
         fn to_element(self, ctx: &BuildContext) -> AnyElement {
-            StatefulElement::from_widget::<Self, HeadlessHorizontalRowsState>(self, ctx, "HeadlessHorizontalRowsStateWidget", None)
+            StatefulElement::from_widget::<Self, HeadlessHorizontalRowsState>(
+                self,
+                ctx,
+                "HeadlessHorizontalRowsStateWidget",
+                None,
+            )
         }
     }
 
@@ -2311,13 +2288,14 @@ mod tests {
     impl Widget for HeadlessHorizontalStatefulItemWidget {
         fn to_element(self, ctx: &BuildContext) -> AnyElement {
             let row_index = self.row_index;
-            let (element, updater) = StatefulElement::new::<HeadlessHorizontalItemStateWidget, HeadlessHorizontalItemState>(
-                HeadlessHorizontalItemStateWidget {
-                    row_index,
-                    paints: self.paints,
-                },
-                ctx,
-            );
+            let (element, updater) =
+                StatefulElement::new::<HeadlessHorizontalItemStateWidget, HeadlessHorizontalItemState>(
+                    HeadlessHorizontalItemStateWidget {
+                        row_index,
+                        paints: self.paints,
+                    },
+                    ctx,
+                );
             self.row_updaters.borrow_mut().insert(row_index, updater);
             element.boxed()
         }
@@ -2330,7 +2308,12 @@ mod tests {
 
     impl Widget for HeadlessHorizontalItemStateWidget {
         fn to_element(self, ctx: &BuildContext) -> AnyElement {
-            StatefulElement::from_widget::<Self, HeadlessHorizontalItemState>(self, ctx, "HeadlessHorizontalItemStateWidget", None)
+            StatefulElement::from_widget::<Self, HeadlessHorizontalItemState>(
+                self,
+                ctx,
+                "HeadlessHorizontalItemStateWidget",
+                None,
+            )
         }
     }
 
@@ -2453,9 +2436,7 @@ mod tests {
         }
     }
 
-    fn direct_headless_frame_packet<W: Widget + 'static>(
-        app: &mut HeadlessAimerApp<W>,
-    ) -> (f32, FramePacket) {
+    fn direct_headless_frame_packet<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>) -> (f32, FramePacket) {
         // Drives the frame by hand, so it has to make the window the active
         // one itself, as every public way into the application does.
         let _active = app.activate();
@@ -2472,11 +2453,7 @@ mod tests {
         (scale, packet)
     }
 
-    fn dispatch_headless_event<W: Widget + 'static>(
-        app: &mut HeadlessAimerApp<W>,
-        pos: Vec2d,
-        event: &ElementEvent,
-    ) {
+    fn dispatch_headless_event<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, pos: Vec2d, event: &ElementEvent) {
         let _active = app.activate();
         let root = app
             .app
@@ -2486,25 +2463,17 @@ mod tests {
         let _ = app.app.event_dispatcher.dispatch(root.as_ref(), pos, event);
     }
 
-    fn focus_headless_field<W: Widget + 'static>(
-        app: &mut HeadlessAimerApp<W>,
-        focus_node: &FocusNode,
-    ) {
+    fn focus_headless_field<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, focus_node: &FocusNode) {
         focus_node.request_focus();
         dispatch_headless_event(app, Vec2d { x: 0.0, y: 0.0 }, &ElementEvent::Cancel);
-        assert!(
-            focus_node.has_focus(),
-            "headless dispatcher settled field focus"
-        );
+        assert!(focus_node.has_focus(), "headless dispatcher settled field focus");
     }
 
     fn retained_text_field_node<W: Widget + 'static>(
         app: &HeadlessAimerApp<W>,
         packet: &FramePacket,
     ) -> (ElementId, RenderNodeId, u64, Rect) {
-        let plan = packet
-            .render_plan()
-            .expect("direct headless frame has a retained plan");
+        let plan = packet.render_plan().expect("direct headless frame has a retained plan");
         let root = app
             .app
             .widget_root
@@ -2529,10 +2498,7 @@ mod tests {
         panic!("retained plan has no local-v2 TextField node");
     }
 
-    fn retained_element_id_named<W: Widget + 'static>(
-        app: &HeadlessAimerApp<W>,
-        name: &str,
-    ) -> Option<ElementId> {
+    fn retained_element_id_named<W: Widget + 'static>(app: &HeadlessAimerApp<W>, name: &str) -> Option<ElementId> {
         let root = app
             .app
             .widget_root
@@ -2548,10 +2514,7 @@ mod tests {
         None
     }
 
-    fn retained_element_ids_named<W: Widget + 'static>(
-        app: &HeadlessAimerApp<W>,
-        name: &str,
-    ) -> Vec<ElementId> {
+    fn retained_element_ids_named<W: Widget + 'static>(app: &HeadlessAimerApp<W>, name: &str) -> Vec<ElementId> {
         let root = app
             .app
             .widget_root
@@ -2619,13 +2582,7 @@ mod tests {
                 && bounds.y < viewport.1
                 && bounds.y + bounds.height > 0.0
             {
-                assert!(
-                    app.app
-                        .render_tree()
-                        .draw_list_revision(render_node)
-                        .unwrap()
-                        > 0
-                );
+                assert!(app.app.render_tree().draw_list_revision(render_node).unwrap() > 0);
                 visible_rows.push(render_node);
             }
             element.visit_children(&mut |child| pending.push(child));
@@ -2656,15 +2613,10 @@ mod tests {
         );
 
         let (_, initial_packet) = direct_headless_frame_packet(&mut app);
-        assert!(
-            initial_packet
-                .render_plan()
-                .is_some_and(|plan| plan.is_complete())
-        );
+        assert!(initial_packet.render_plan().is_some_and(|plan| plan.is_complete()));
         focus_headless_field(&mut app, &focus_node);
         let (_, focused_packet) = direct_headless_frame_packet(&mut app);
-        let (field_id, field_node, focused_revision, bounds) =
-            retained_text_field_node(&app, &focused_packet);
+        let (field_id, field_node, focused_revision, bounds) = retained_text_field_node(&app, &focused_packet);
         assert_eq!(
             app.app.render_tree().paint_source(field_node).unwrap(),
             aimer_cupid::draw_cmd::RenderPaintSource::LocalV2
@@ -2690,8 +2642,7 @@ mod tests {
             dispatch_headless_event(&mut app, click, &event);
         }
         let (_, click_packet) = direct_headless_frame_packet(&mut app);
-        let (updated_id, updated_node, click_revision, _) =
-            retained_text_field_node(&app, &click_packet);
+        let (updated_id, updated_node, click_revision, _) = retained_text_field_node(&app, &click_packet);
         assert_eq!(updated_id, field_id);
         assert_eq!(updated_node, field_node);
         assert_eq!(
@@ -2717,8 +2668,7 @@ mod tests {
         });
         assert!(app.is_composing());
         let (_, preedit_packet) = direct_headless_frame_packet(&mut app);
-        let (_, preedit_node, preedit_revision, _) =
-            retained_text_field_node(&app, &preedit_packet);
+        let (_, preedit_node, preedit_revision, _) = retained_text_field_node(&app, &preedit_packet);
         assert_eq!(preedit_node, field_node);
         assert_eq!(
             app.app.render_tree().paint_source(field_node).unwrap(),
@@ -2745,9 +2695,8 @@ mod tests {
         let _serial = VIRTUALIZED_RENDER_TEST_LOCK
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let controller = TextEditingController::with_text(
-            "first line\nsecond line\nthird line\nfourth line\nfifth line",
-        );
+        let controller =
+            TextEditingController::with_text("first line\nsecond line\nthird line\nfourth line\nfifth line");
         let focus_node = FocusNode::new();
         let caret_slot = Rc::new(RefCell::new(None));
         let mut app = AimerApp::start_headless_with(
@@ -2766,8 +2715,7 @@ mod tests {
         let (_, first_packet) = direct_headless_frame_packet(&mut app);
         focus_headless_field(&mut app, &focus_node);
         let (_, focused_packet) = direct_headless_frame_packet(&mut app);
-        let (field_id, field_node, focused_revision, bounds) =
-            retained_text_field_node(&app, &focused_packet);
+        let (field_id, field_node, focused_revision, bounds) = retained_text_field_node(&app, &focused_packet);
         let caret = caret_slot
             .borrow()
             .as_ref()
@@ -2828,8 +2776,7 @@ mod tests {
         let (_, initial_packet) = direct_headless_frame_packet(&mut app);
         focus_headless_field(&mut app, &focus_node);
         let (_, focused_packet) = direct_headless_frame_packet(&mut app);
-        let (field_id, field_node, focused_revision, bounds) =
-            retained_text_field_node(&app, &focused_packet);
+        let (field_id, field_node, focused_revision, bounds) = retained_text_field_node(&app, &focused_packet);
 
         let secondary_click = Vec2d {
             x: bounds.x + 18.0,
@@ -2838,10 +2785,7 @@ mod tests {
         dispatch_headless_event(
             &mut app,
             secondary_click,
-            &ElementEvent::PointerDown(PointerInfo::mouse(
-                secondary_click,
-                PointerButton::Secondary,
-            )),
+            &ElementEvent::PointerDown(PointerInfo::mouse(secondary_click, PointerButton::Secondary)),
         );
         let (_, menu_packet) = direct_headless_frame_packet(&mut app);
         let (selected_field_id, selected_field_node, menu_field_revision, _) =
@@ -2855,8 +2799,8 @@ mod tests {
             aimer_cupid::draw_cmd::RenderPaintSource::LocalV2
         );
 
-        let panel_id = retained_element_id_named(&app, "ContextMenu")
-            .expect("the hosted panel is part of the overlay tree");
+        let panel_id =
+            retained_element_id_named(&app, "ContextMenu").expect("the hosted panel is part of the overlay tree");
         let panel_node = app
             .app
             .render_node_for_element(panel_id)
@@ -2868,8 +2812,8 @@ mod tests {
                 .is_some()
         );
 
-        let overlay_id = retained_element_id_named(&app, "ModalOverlay")
-            .expect("the modal overlay is a separate retained element");
+        let overlay_id =
+            retained_element_id_named(&app, "ModalOverlay").expect("the modal overlay is a separate retained element");
         let overlay_node = app
             .app
             .render_node_for_element(overlay_id)
@@ -2914,10 +2858,7 @@ mod tests {
                 .parent_of(node)
                 .expect("the row parent chain is valid");
         }
-        assert!(
-            reached_overlay,
-            "the rows belong to the modal overlay subtree"
-        );
+        assert!(reached_overlay, "the rows belong to the modal overlay subtree");
         assert_eq!(
             legacy_text_command_count(&menu_packet),
             0,
@@ -2949,11 +2890,7 @@ mod tests {
         );
 
         let (_, initial_packet) = direct_headless_frame_packet(&mut app);
-        assert!(
-            initial_packet
-                .render_plan()
-                .is_some_and(|plan| plan.is_complete())
-        );
+        assert!(initial_packet.render_plan().is_some_and(|plan| plan.is_complete()));
         let (_, indexed_packet) = direct_headless_frame_packet(&mut app);
         assert!(indexed_packet.metadata().damage().is_empty());
         assert!(!indexed_packet.render_plan().unwrap().is_complete());
@@ -2961,9 +2898,7 @@ mod tests {
         assert_eq!(visible_rows.len(), 5);
         let target_row = *visible_rows
             .iter()
-            .find(|row| {
-                (app.app.render_tree().element_bounds(**row).unwrap().x - 40.0).abs() < f32::EPSILON
-            })
+            .find(|row| (app.app.render_tree().element_bounds(**row).unwrap().x - 40.0).abs() < f32::EPSILON)
             .expect("the third row is visible at x=40");
         assert_eq!(
             app.app.render_tree().element_bounds(target_row).unwrap(),
@@ -2971,12 +2906,7 @@ mod tests {
         );
         let revisions = visible_rows
             .iter()
-            .map(|row| {
-                (
-                    *row,
-                    app.app.render_tree().draw_list_revision(*row).unwrap(),
-                )
-            })
+            .map(|row| (*row, app.app.render_tree().draw_list_revision(*row).unwrap()))
             .collect::<HashMap<_, _>>();
         let paints_before_update = paints.get();
 
@@ -2998,10 +2928,7 @@ mod tests {
         assert!(!damage.regions().is_empty());
         assert!(
             damage.regions().iter().all(|region| {
-                region.x >= 40
-                    && region.y == 0
-                    && region.x + region.width <= 60
-                    && region.y + region.height <= 80
+                region.x >= 40 && region.y == 0 && region.x + region.width <= 60 && region.y + region.height <= 80
             }),
             "row damage escaped the updated item's bounds: {:?}",
             damage.regions()
@@ -3027,12 +2954,7 @@ mod tests {
         assert_eq!(old_bounds, Rect::new(40.0, 0.0, 20.0, 80.0));
         let height_revisions = visible_rows
             .iter()
-            .map(|row| {
-                (
-                    *row,
-                    app.app.render_tree().draw_list_revision(*row).unwrap(),
-                )
-            })
+            .map(|row| (*row, app.app.render_tree().draw_list_revision(*row).unwrap()))
             .collect::<HashMap<_, _>>();
         let paints_before_height_update = paints.get();
         row_updaters
@@ -3071,10 +2993,7 @@ mod tests {
             );
             assert!(
                 height_damage.regions().iter().any(|region| {
-                    region.x <= 50
-                        && region.x + region.width > 50
-                        && region.y <= 70
-                        && region.y + region.height > 70
+                    region.x <= 50 && region.x + region.width > 50 && region.y <= 70 && region.y + region.height > 70
                 }),
                 "height-change damage missed the cleared old tail: {:?}",
                 height_damage.regions()
@@ -3104,12 +3023,7 @@ mod tests {
         let shrunk_bounds = app.app.render_tree().element_bounds(target_row).unwrap();
         let grow_revisions = visible_rows
             .iter()
-            .map(|row| {
-                (
-                    *row,
-                    app.app.render_tree().draw_list_revision(*row).unwrap(),
-                )
-            })
+            .map(|row| (*row, app.app.render_tree().draw_list_revision(*row).unwrap()))
             .collect::<HashMap<_, _>>();
         let paints_before_grow = paints.get();
         row_updaters
@@ -3124,8 +3038,7 @@ mod tests {
         assert_eq!(paints.get(), paints_before_grow + 1);
 
         let grow_damage = grow_packet.metadata().damage();
-        let concurrent_grow_invalidation = rebuild_before_grow_frame
-            != aimer_widget::rebuild_invalidation_generation()
+        let concurrent_grow_invalidation = rebuild_before_grow_frame != aimer_widget::rebuild_invalidation_generation()
             || layout_before_grow_frame != aimer_widget::layout_invalidation_generation();
         if !concurrent_grow_invalidation {
             assert!(
@@ -3148,10 +3061,7 @@ mod tests {
             );
             assert!(
                 grow_damage.regions().iter().any(|region| {
-                    region.x <= 50
-                        && region.x + region.width > 50
-                        && region.y <= 70
-                        && region.y + region.height > 70
+                    region.x <= 50 && region.x + region.width > 50 && region.y <= 70 && region.y + region.height > 70
                 }),
                 "height-growth damage missed the newly exposed strip: {:?}",
                 grow_damage.regions()
@@ -3285,9 +3195,7 @@ mod tests {
     fn headless_frame_keeps_retained_v2_out_of_the_flat_legacy_list() {
         let paints = Rc::new(Cell::new(0));
         let mut app = AimerApp::start_headless_with(
-            MixedPacketWidget {
-                paints: paints.clone(),
-            },
+            MixedPacketWidget { paints: paints.clone() },
             HeadlessOptions {
                 size: PhysicalSize::new(200, 100),
                 scale_factor: 2.0,
@@ -3299,11 +3207,7 @@ mod tests {
         let root_id = app.app.widget_root.as_ref().unwrap().id();
         let render_node = app.app.render_node_for_element(root_id).unwrap();
         assert_eq!(
-            app.app
-                .render_tree
-                .tree()
-                .paint_source(render_node)
-                .unwrap(),
+            app.app.render_tree.tree().paint_source(render_node).unwrap(),
             aimer_cupid::draw_cmd::RenderPaintSource::LocalV2
         );
 
@@ -3320,10 +3224,7 @@ mod tests {
         // Every paint travels in the render plan. The legacy-only elements (the
         // green packet child and the purple modal content) have no retained
         // paint and draw nothing, and the flat list holds no paint at all.
-        assert!(
-            colors.is_empty(),
-            "the flat list kept paint commands: {colors:?}"
-        );
+        assert!(colors.is_empty(), "the flat list kept paint commands: {colors:?}");
     }
 
     /// An animation whose damage covers more than half of the target is
@@ -3331,7 +3232,7 @@ mod tests {
     /// slice used to be rejected, which left the animation frozen.
     #[test]
     fn an_animation_over_most_of_the_window_still_lowers_a_plan_every_frame() {
-        use aimer_animation::{AnimationController, curves, FadeTransition};
+        use aimer_animation::{AnimationController, FadeTransition, curves};
         use aimer_container::SizedBox;
 
         struct Page;
@@ -3366,14 +3267,8 @@ mod tests {
             let (_, damage) = drawer.draw(&app.canvas, 200, 100);
             let plan = app.canvas.take_retained_render_plan();
 
-            assert!(
-                plan.is_some(),
-                "frame {frame}: the render plan could not be lowered"
-            );
-            assert!(
-                !damage.is_empty(),
-                "frame {frame}: the animation produced no damage"
-            );
+            assert!(plan.is_some(), "frame {frame}: the render plan could not be lowered");
+            assert!(!damage.is_empty(), "frame {frame}: the animation produced no damage");
         }
     }
 
@@ -3417,8 +3312,7 @@ mod tests {
                     .block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
                     .ok()?;
                 let backend = aimer_cupid::WgpuBackend::new(device.clone(), queue.clone());
-                let renderer =
-                    aimer_cupid::renderer::Renderer::new(&backend, wgpu::TextureFormat::Rgba8Unorm);
+                let renderer = aimer_cupid::renderer::Renderer::new(&backend, wgpu::TextureFormat::Rgba8Unorm);
                 Some(Self {
                     device,
                     queue,
@@ -3430,12 +3324,7 @@ mod tests {
             }
 
             /// Renders one packet at `width` x `height` and returns the RGBA pixels.
-            pub(super) fn present(
-                &mut self,
-                packet: &FramePacket,
-                width: u32,
-                height: u32,
-            ) -> Vec<u8> {
+            pub(super) fn present(&mut self, packet: &FramePacket, width: u32, height: u32) -> Vec<u8> {
                 if self.target.as_ref().map(|(_, w, h)| (*w, *h)) != Some((width, height)) {
                     let texture = self.device.create_texture(&wgpu::TextureDescriptor {
                         label: Some("probe target"),
@@ -3448,16 +3337,14 @@ mod tests {
                         sample_count: 1,
                         dimension: wgpu::TextureDimension::D2,
                         format: wgpu::TextureFormat::Rgba8Unorm,
-                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                            | wgpu::TextureUsages::COPY_SRC,
+                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
                         view_formats: &[],
                     });
                     self.target = Some((texture, width, height));
                 }
                 let texture = self.target.as_ref().unwrap().0.clone();
                 let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-                self.renderer
-                    .render_packet(&self.backend, &view, packet, false);
+                self.renderer.render_packet(&self.backend, &view, packet, false);
 
                 let unpadded = width * 4;
                 let padded = unpadded.div_ceil(256) * 256;
@@ -3504,8 +3391,7 @@ mod tests {
                 for row in 0..height as usize {
                     let source = row * padded as usize;
                     let dest = row * unpadded as usize;
-                    pixels[dest..dest + unpadded as usize]
-                        .copy_from_slice(&mapped[source..source + unpadded as usize]);
+                    pixels[dest..dest + unpadded as usize].copy_from_slice(&mapped[source..source + unpadded as usize]);
                 }
                 pixels
             }
@@ -3516,7 +3402,7 @@ mod tests {
     /// render node has to leave the render tree too, or the old picture stays
     /// painted behind the new one.
     fn a_finished_transition_leaves_only_the_incoming_child(morph: bool) {
-        use aimer_animation::{AnimatedSwitcher, curves, MorphTransition};
+        use aimer_animation::{AnimatedSwitcher, MorphTransition, curves};
 
         aimer_tls::thread_local! {
             static SWITCH: RefCell<Option<StateUpdater<SwitchState>>> = const { RefCell::new(None) };
@@ -3538,18 +3424,10 @@ mod tests {
                 }
             }
 
-
             fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
-        SWITCH.replace(Some(this.updater()));
-                let (key, width) = if this.second {
-                    ("b", 60.0)
-                } else {
-                    ("a", 90.0)
-                };
-                let picture = SizedBox::new()
-                    .width(width)
-                    .height(40.0)
-                    .color(Color::Rgb(200, 30, 30));
+                SWITCH.replace(Some(this.updater()));
+                let (key, width) = if this.second { ("b", 60.0) } else { ("a", 90.0) };
+                let picture = SizedBox::new().width(width).height(40.0).color(Color::Rgb(200, 30, 30));
                 let duration = std::time::Duration::from_millis(120);
                 if this.morph {
                     MorphTransition::new(duration, curves::LINEAR, picture)
@@ -3589,12 +3467,7 @@ mod tests {
         };
         let single = draws(&app);
 
-        SWITCH.with_borrow(|updater| {
-            updater
-                .as_ref()
-                .unwrap()
-                .set_state(|state| state.second = true)
-        });
+        SWITCH.with_borrow(|updater| updater.as_ref().unwrap().set_state(|state| state.second = true));
         app.render_frame();
         assert!(
             draws(&app) > single,
@@ -3709,26 +3582,17 @@ mod tests {
         for (width, height) in [(200u32, 100u32), (300, 180), (400, 250), (260, 140)] {
             gpu.resource_generation += 1;
             app.send_window_event(WindowEvent::Resized(PhysicalSize::new(width, height)));
-            let (scale, damage) = app
-                .last_frame_result
-                .take()
-                .expect("the resize event draws a frame");
+            let (scale, damage) = app.last_frame_result.take().expect("the resize event draws a frame");
             let plan = app
                 .canvas
                 .take_retained_render_plan()
                 .expect("the resize frame includes its retained plan");
             let frame = Frame::new(app.canvas.take_draw_list(), width, height);
-            let metadata =
-                FrameRenderMetadata::new(scale, 0, 0, 0, gpu.resource_generation, damage);
+            let metadata = FrameRenderMetadata::new(scale, 0, 0, 0, gpu.resource_generation, damage);
             let packet = FramePacket::with_render_plan(frame, metadata, None, Some(plan));
             let pixels = gpu.present(&packet, width, height);
 
-            for (x, y) in [
-                (0, 0),
-                (width - 1, 0),
-                (0, height - 1),
-                (width - 1, height - 1),
-            ] {
+            for (x, y) in [(0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)] {
                 let index = ((y * width + x) * 4) as usize;
                 assert_eq!(
                     pixels[index..index + 4],
@@ -3743,9 +3607,7 @@ mod tests {
     fn windowed_drawer_submits_the_complete_retained_plan_and_no_flat_paint() {
         let paints = Rc::new(Cell::new(0));
         let mut app = AimerApp::start_headless_with(
-            MixedPacketWidget {
-                paints: paints.clone(),
-            },
+            MixedPacketWidget { paints: paints.clone() },
             HeadlessOptions {
                 size: PhysicalSize::new(200, 100),
                 scale_factor: 2.0,
@@ -3809,11 +3671,7 @@ mod tests {
             },
         );
         let (_, first_packet) = direct_headless_frame_packet(&mut app);
-        assert!(
-            first_packet
-                .render_plan()
-                .is_some_and(|plan| plan.is_complete())
-        );
+        assert!(first_packet.render_plan().is_some_and(|plan| plan.is_complete()));
         assert!(controller.is_attached());
         let initially_painted = paints.get();
 
@@ -3829,8 +3687,7 @@ mod tests {
         // These epochs are process-global. Another parallel unit test can
         // legitimately trigger FrameDrawer's conservative full fallback, so
         // check the viewport-only contract when this frame's epochs are stable.
-        let global_invalidation_during_frame = rebuild_before_frame
-            != aimer_widget::rebuild_invalidation_generation()
+        let global_invalidation_during_frame = rebuild_before_frame != aimer_widget::rebuild_invalidation_generation()
             || layout_before_frame != aimer_widget::layout_invalidation_generation();
         if !global_invalidation_during_frame {
             assert!(
@@ -3839,9 +3696,10 @@ mod tests {
                 damage.regions()
             );
             assert!(
-                damage.regions().iter().all(|region| {
-                    region.x + region.width <= 100 && region.y + region.height <= 80
-                }),
+                damage
+                    .regions()
+                    .iter()
+                    .all(|region| { region.x + region.width <= 100 && region.y + region.height <= 80 }),
                 "packet damage escaped the scroll viewport: {:?}",
                 damage.regions()
             );
@@ -3863,10 +3721,7 @@ mod tests {
             }
             element.visit_children(&mut |child| pending.push(child));
         }
-        assert!(
-            !visible_row_nodes.is_empty(),
-            "the scroll frame has visible rows"
-        );
+        assert!(!visible_row_nodes.is_empty(), "the scroll frame has visible rows");
         let plan = packet
             .render_plan()
             .expect("the submitted packet includes its retained plan");
@@ -3953,8 +3808,7 @@ mod tests {
         });
         let view = target.create_view(&wgpu::TextureViewDescriptor::default());
         let backend = aimer_cupid::WgpuBackend::new(device.clone(), queue.clone());
-        let mut renderer =
-            aimer_cupid::renderer::Renderer::new(&backend, wgpu::TextureFormat::Rgba8Unorm);
+        let mut renderer = aimer_cupid::renderer::Renderer::new(&backend, wgpu::TextureFormat::Rgba8Unorm);
 
         let controller = ScrollController::new();
         let paints = Rc::new(Cell::new(0));
@@ -3974,11 +3828,7 @@ mod tests {
             },
         );
         let (_, first_packet) = direct_headless_frame_packet(&mut app);
-        assert!(
-            first_packet
-                .render_plan()
-                .is_some_and(|plan| plan.is_complete())
-        );
+        assert!(first_packet.render_plan().is_some_and(|plan| plan.is_complete()));
         renderer.render_packet(&backend, &view, &first_packet, false);
 
         let read_target = |target: &wgpu::Texture, width: u32, height: u32| {
@@ -4023,17 +3873,13 @@ mod tests {
                 .poll(wgpu::PollType::wait_indefinitely())
                 .expect("wait for headless-scroll GPU readback");
             let pixels = {
-                let mapped = slice
-                    .get_mapped_range()
-                    .expect("map headless-scroll readback range");
+                let mapped = slice.get_mapped_range().expect("map headless-scroll readback range");
                 let mut pixels = vec![0; (unpadded_bytes_per_row * height) as usize];
                 for row in 0..height as usize {
                     let source_start = row * bytes_per_row as usize;
                     let target_start = row * unpadded_bytes_per_row as usize;
                     pixels[target_start..target_start + unpadded_bytes_per_row as usize]
-                        .copy_from_slice(
-                            &mapped[source_start..source_start + unpadded_bytes_per_row as usize],
-                        );
+                        .copy_from_slice(&mapped[source_start..source_start + unpadded_bytes_per_row as usize]);
                 }
                 pixels
             };
@@ -4080,23 +3926,14 @@ mod tests {
             },
         );
         let (_, row_initial_packet) = direct_headless_frame_packet(&mut row_app);
-        assert!(
-            row_initial_packet
-                .render_plan()
-                .is_some_and(|plan| plan.is_complete())
-        );
-        let mut row_renderer =
-            aimer_cupid::renderer::Renderer::new(&backend, wgpu::TextureFormat::Rgba8Unorm);
+        assert!(row_initial_packet.render_plan().is_some_and(|plan| plan.is_complete()));
+        let mut row_renderer = aimer_cupid::renderer::Renderer::new(&backend, wgpu::TextureFormat::Rgba8Unorm);
         row_renderer.render_packet(&backend, &row_view, &row_initial_packet, false);
 
         // The event index picks up newly materialized row state owners at the
         // next frame boundary, before the programmatic row update below.
         let (_, indexed_row_packet) = direct_headless_frame_packet(&mut row_app);
-        assert!(
-            indexed_row_packet
-                .render_plan()
-                .is_some_and(|plan| plan.is_complete())
-        );
+        assert!(indexed_row_packet.render_plan().is_some_and(|plan| plan.is_complete()));
         let indexed_rows = visible_horizontal_rows(&row_app, (100.0, 80.0));
         assert_eq!(indexed_rows.len(), 5);
         row_renderer.render_packet(&backend, &row_view, &indexed_row_packet, false);
@@ -4108,10 +3945,7 @@ mod tests {
 
         let row_2 = *indexed_rows
             .iter()
-            .find(|node| {
-                (row_app.app.render_tree().element_bounds(**node).unwrap().x - 40.0).abs()
-                    < f32::EPSILON
-            })
+            .find(|node| (row_app.app.render_tree().element_bounds(**node).unwrap().x - 40.0).abs() < f32::EPSILON)
             .expect("row 2 is visible at x=40");
         let row_2_bounds = row_app.app.render_tree().element_bounds(row_2).unwrap();
         assert_eq!(row_2_bounds, Rect::new(40.0, 0.0, 20.0, 80.0));
@@ -4137,15 +3971,10 @@ mod tests {
         let layout_before_row_frame = aimer_widget::layout_invalidation_generation();
         let (row_update_scale, row_update_packet) = direct_headless_frame_packet(&mut row_app);
         assert_eq!(row_update_scale, 1.0);
-        assert!(
-            row_update_packet
-                .render_plan()
-                .is_some_and(|plan| plan.is_complete())
-        );
+        assert!(row_update_packet.render_plan().is_some_and(|plan| plan.is_complete()));
         assert_eq!(row_paints.get(), paints_before_row_update + 1);
         let row_update_damage = row_update_packet.metadata().damage();
-        let concurrent_row_invalidation = rebuild_before_row_frame
-            != aimer_widget::rebuild_invalidation_generation()
+        let concurrent_row_invalidation = rebuild_before_row_frame != aimer_widget::rebuild_invalidation_generation()
             || layout_before_row_frame != aimer_widget::layout_invalidation_generation();
         if !concurrent_row_invalidation {
             assert!(
@@ -4172,10 +4001,7 @@ mod tests {
         let updated_plan = row_update_packet.render_plan().unwrap();
         for row in &updated_rows {
             let expected_revision = row_revisions[row] + u64::from(*row == row_2);
-            assert_eq!(
-                updated_plan.local_v2_revision(*row),
-                Some(expected_revision)
-            );
+            assert_eq!(updated_plan.local_v2_revision(*row), Some(expected_revision));
         }
         row_renderer.render_packet(&backend, &row_view, &row_update_packet, false);
         let row_after_pixels = read_target(&row_target, TARGET_WIDTH, TARGET_HEIGHT);
@@ -4214,11 +4040,7 @@ mod tests {
         let layout_before_height_frame = aimer_widget::layout_invalidation_generation();
         let (height_scale, height_packet) = direct_headless_frame_packet(&mut row_app);
         assert_eq!(height_scale, 1.0);
-        assert!(
-            height_packet
-                .render_plan()
-                .is_some_and(|plan| plan.is_complete())
-        );
+        assert!(height_packet.render_plan().is_some_and(|plan| plan.is_complete()));
         assert_eq!(row_paints.get(), paints_before_height_update + 1);
 
         let height_damage = height_packet.metadata().damage();
@@ -4238,20 +4060,15 @@ mod tests {
                 height_damage.regions().iter().all(|region| {
                     region.x as f32 >= old_row_2_bounds.x
                         && region.y as f32 >= old_row_2_bounds.y
-                        && (region.x + region.width) as f32
-                            <= old_row_2_bounds.x + old_row_2_bounds.width
-                        && (region.y + region.height) as f32
-                            <= old_row_2_bounds.y + old_row_2_bounds.height
+                        && (region.x + region.width) as f32 <= old_row_2_bounds.x + old_row_2_bounds.width
+                        && (region.y + region.height) as f32 <= old_row_2_bounds.y + old_row_2_bounds.height
                 }),
                 "height-change damage escaped the old/new bounds union: {:?}",
                 height_damage.regions()
             );
             assert!(
                 height_damage.regions().iter().any(|region| {
-                    region.x <= 50
-                        && region.x + region.width > 50
-                        && region.y <= 70
-                        && region.y + region.height > 70
+                    region.x <= 50 && region.x + region.width > 50 && region.y <= 70 && region.y + region.height > 70
                 }),
                 "height-change damage missed the cleared old tail: {:?}",
                 height_damage.regions()
@@ -4311,16 +4128,11 @@ mod tests {
         let layout_before_grow_frame = aimer_widget::layout_invalidation_generation();
         let (grow_scale, grow_packet) = direct_headless_frame_packet(&mut row_app);
         assert_eq!(grow_scale, 1.0);
-        assert!(
-            grow_packet
-                .render_plan()
-                .is_some_and(|plan| plan.is_complete())
-        );
+        assert!(grow_packet.render_plan().is_some_and(|plan| plan.is_complete()));
         assert_eq!(row_paints.get(), paints_before_grow + 1);
 
         let grow_damage = grow_packet.metadata().damage();
-        let concurrent_grow_invalidation = rebuild_before_grow_frame
-            != aimer_widget::rebuild_invalidation_generation()
+        let concurrent_grow_invalidation = rebuild_before_grow_frame != aimer_widget::rebuild_invalidation_generation()
             || layout_before_grow_frame != aimer_widget::layout_invalidation_generation();
         if !concurrent_grow_invalidation {
             assert!(
@@ -4335,8 +4147,7 @@ mod tests {
                 grow_damage.regions().iter().all(|region| {
                     region.x as f32 >= shrunk_row_2_bounds.x
                         && region.y as f32 >= shrunk_row_2_bounds.y
-                        && (region.x + region.width) as f32
-                            <= shrunk_row_2_bounds.x + shrunk_row_2_bounds.width
+                        && (region.x + region.width) as f32 <= shrunk_row_2_bounds.x + shrunk_row_2_bounds.width
                         && (region.y + region.height) as f32 <= 80.0
                 }),
                 "height-growth damage escaped the old/new bounds union: {:?}",
@@ -4344,10 +4155,7 @@ mod tests {
             );
             assert!(
                 grow_damage.regions().iter().any(|region| {
-                    region.x <= 50
-                        && region.x + region.width > 50
-                        && region.y <= 70
-                        && region.y + region.height > 70
+                    region.x <= 50 && region.x + region.width > 50 && region.y <= 70 && region.y + region.height > 70
                 }),
                 "height-growth damage missed the newly exposed strip: {:?}",
                 grow_damage.regions()
@@ -4414,10 +4222,7 @@ mod tests {
             visible_rows
         };
         assert!(!initial_visible_rows.is_empty());
-        assert_eq!(
-            read_pixel(&first_pixels, TARGET_WIDTH, 10, 10),
-            color_bytes(Color::RED)
-        );
+        assert_eq!(read_pixel(&first_pixels, TARGET_WIDTH, 10, 10), color_bytes(Color::RED));
         assert_eq!(
             read_pixel(&first_pixels, TARGET_WIDTH, 10, 30),
             color_bytes(Color::GREEN)
@@ -4430,41 +4235,27 @@ mod tests {
             read_pixel(&first_pixels, TARGET_WIDTH, 10, 70),
             color_bytes(Color::WHITE)
         );
-        assert_eq!(
-            read_pixel(&first_pixels, TARGET_WIDTH, 110, 10),
-            [0, 0, 0, 0]
-        );
-        assert_eq!(
-            read_pixel(&first_pixels, TARGET_WIDTH, 10, 90),
-            [0, 0, 0, 0]
-        );
+        assert_eq!(read_pixel(&first_pixels, TARGET_WIDTH, 110, 10), [0, 0, 0, 0]);
+        assert_eq!(read_pixel(&first_pixels, TARGET_WIDTH, 10, 90), [0, 0, 0, 0]);
 
         controller.jump_to(Vec2d { x: 0.0, y: 400.0 });
         let rebuild_before_frame = aimer_widget::rebuild_invalidation_generation();
         let layout_before_frame = aimer_widget::layout_invalidation_generation();
         let (scale, second_packet) = direct_headless_frame_packet(&mut app);
         assert_eq!(scale, 1.0);
-        assert!(
-            second_packet
-                .render_plan()
-                .is_some_and(|plan| plan.is_complete())
-        );
-        let concurrent_global_invalidation = rebuild_before_frame
-            != aimer_widget::rebuild_invalidation_generation()
+        assert!(second_packet.render_plan().is_some_and(|plan| plan.is_complete()));
+        let concurrent_global_invalidation = rebuild_before_frame != aimer_widget::rebuild_invalidation_generation()
             || layout_before_frame != aimer_widget::layout_invalidation_generation();
         let damage = second_packet.metadata().damage();
         assert_eq!(damage.target_size(), (TARGET_WIDTH, TARGET_HEIGHT));
         assert!(!damage.regions().is_empty());
         if !concurrent_global_invalidation {
+            assert!(!damage.is_full(), "stable scroll frame damage: {:?}", damage.regions());
             assert!(
-                !damage.is_full(),
-                "stable scroll frame damage: {:?}",
-                damage.regions()
-            );
-            assert!(
-                damage.regions().iter().all(|region| {
-                    region.x + region.width <= 100 && region.y + region.height <= 80
-                }),
+                damage
+                    .regions()
+                    .iter()
+                    .all(|region| { region.x + region.width <= 100 && region.y + region.height <= 80 }),
                 "headless scroll damage escaped its viewport: {:?}",
                 damage.regions()
             );
@@ -4492,14 +4283,8 @@ mod tests {
             visible_rows
         };
         assert!(!visible_rows.is_empty());
-        assert_ne!(
-            initial_visible_rows, visible_rows,
-            "scrolling replaces the row window"
-        );
-        assert!(
-            paints.get() > initial_paints,
-            "new rows paint in this frame"
-        );
+        assert_ne!(initial_visible_rows, visible_rows, "scrolling replaces the row window");
+        assert!(paints.get() > initial_paints, "new rows paint in this frame");
 
         renderer.render_packet(&backend, &view, &second_packet, false);
         let second_pixels = read_target(&target, TARGET_WIDTH, TARGET_HEIGHT);
@@ -4561,10 +4346,7 @@ mod tests {
             false,
         );
         let resized_stats = renderer.compositor_stats();
-        assert!(
-            resized_stats.full_repaint,
-            "a resized target requires full damage"
-        );
+        assert!(resized_stats.full_repaint, "a resized target requires full damage");
         assert_eq!(resized_stats.damage_regions, 1);
         assert_eq!(
             resized_stats.damaged_pixels,
@@ -4620,27 +4402,14 @@ mod tests {
             .take()
             .expect("the headless resize event draws a new frame");
         assert_eq!(resize_scale, 1.0);
-        assert_eq!(
-            resize_damage.target_size(),
-            (APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT)
-        );
-        assert!(
-            resize_damage.is_full(),
-            "resizing the headless target is full damage"
-        );
+        assert_eq!(resize_damage.target_size(), (APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT));
+        assert!(resize_damage.is_full(), "resizing the headless target is full damage");
         let app_resized_packet = headless_packet_from_canvas(&mut app, resize_scale, resize_damage);
         assert_eq!(
-            (
-                app_resized_packet.frame().width,
-                app_resized_packet.frame().height
-            ),
+            (app_resized_packet.frame().width, app_resized_packet.frame().height),
             (APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT)
         );
-        assert!(
-            app_resized_packet
-                .render_plan()
-                .is_some_and(|plan| plan.is_complete())
-        );
+        assert!(app_resized_packet.render_plan().is_some_and(|plan| plan.is_complete()));
 
         let app_resized_plan = app_resized_packet.render_plan().unwrap();
         let (resized_viewport, app_resized_rows) = {
@@ -4678,11 +4447,7 @@ mod tests {
             )
         };
         assert_eq!(resized_viewport, Rect::new(0.0, 0.0, 180.0, 120.0));
-        assert_eq!(
-            app_resized_rows.len(),
-            6,
-            "the taller viewport materializes six rows"
-        );
+        assert_eq!(app_resized_rows.len(), 6, "the taller viewport materializes six rows");
         assert!(
             app_resized_rows.len() > visible_rows.len(),
             "resizing exposes additional virtualized rows"
@@ -4703,8 +4468,7 @@ mod tests {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
-        let app_resized_view =
-            app_resized_target.create_view(&wgpu::TextureViewDescriptor::default());
+        let app_resized_view = app_resized_target.create_view(&wgpu::TextureViewDescriptor::default());
         renderer.render_packet(&backend, &app_resized_view, &app_resized_packet, false);
         let app_resized_stats = renderer.compositor_stats();
         assert!(app_resized_stats.full_repaint);
@@ -4714,8 +4478,7 @@ mod tests {
             u64::from(APP_RESIZED_WIDTH) * u64::from(APP_RESIZED_HEIGHT)
         );
 
-        let app_resized_pixels =
-            read_target(&app_resized_target, APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT);
+        let app_resized_pixels = read_target(&app_resized_target, APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT);
         assert_eq!(
             read_pixel(&app_resized_pixels, APP_RESIZED_WIDTH, 10, 10),
             color_bytes(Color::YELLOW)
@@ -4767,30 +4530,20 @@ mod tests {
         let layout_before_end_frame = aimer_widget::layout_invalidation_generation();
         let (end_scale, end_packet) = direct_headless_frame_packet(&mut app);
         assert_eq!(end_scale, 1.0);
-        assert!(
-            end_packet
-                .render_plan()
-                .is_some_and(|plan| plan.is_complete())
-        );
+        assert!(end_packet.render_plan().is_some_and(|plan| plan.is_complete()));
         let end_damage = end_packet.metadata().damage();
-        assert_eq!(
-            end_damage.target_size(),
-            (APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT)
-        );
+        assert_eq!(end_damage.target_size(), (APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT));
         assert!(!end_damage.regions().is_empty());
         let concurrent_global_invalidation = rebuild_before_end_frame
             != aimer_widget::rebuild_invalidation_generation()
             || layout_before_end_frame != aimer_widget::layout_invalidation_generation();
         if !concurrent_global_invalidation {
+            assert!(!end_damage.is_full(), "end-scroll damage: {:?}", end_damage.regions());
             assert!(
-                !end_damage.is_full(),
-                "end-scroll damage: {:?}",
-                end_damage.regions()
-            );
-            assert!(
-                end_damage.regions().iter().all(|region| {
-                    region.x + region.width <= 180 && region.y + region.height <= 120
-                }),
+                end_damage
+                    .regions()
+                    .iter()
+                    .all(|region| { region.x + region.width <= 180 && region.y + region.height <= 120 }),
                 "end-scroll damage escaped the resized viewport: {:?}",
                 end_damage.regions()
             );
@@ -4817,11 +4570,7 @@ mod tests {
             }
             visible_rows
         };
-        assert_eq!(
-            end_visible_rows.len(),
-            6,
-            "six rows fill the resized viewport"
-        );
+        assert_eq!(end_visible_rows.len(), 6, "six rows fill the resized viewport");
         assert_ne!(
             app_resized_rows, end_visible_rows,
             "the row window moves to the list end"
@@ -4887,9 +4636,8 @@ mod tests {
         };
         let root_before_vertical_shrink = app.app.widget_root.as_ref().unwrap();
         let root_id_before_vertical_shrink = root_before_vertical_shrink.id();
-        let scroll_id_before_vertical_shrink =
-            find_vertical_scroll_id(root_before_vertical_shrink.as_ref())
-                .expect("the stateful rows are inside the scrollable");
+        let scroll_id_before_vertical_shrink = find_vertical_scroll_id(root_before_vertical_shrink.as_ref())
+            .expect("the stateful rows are inside the scrollable");
         let scroll_node_before_vertical_shrink = app
             .app
             .render_node_for_element(scroll_id_before_vertical_shrink)
@@ -4909,20 +4657,12 @@ mod tests {
                 .is_some_and(|plan| plan.is_complete())
         );
         let root_after_vertical_shrink = app.app.widget_root.as_ref().unwrap();
+        assert_eq!(root_after_vertical_shrink.id(), root_id_before_vertical_shrink);
+        let scroll_id_after_vertical_shrink = find_vertical_scroll_id(root_after_vertical_shrink.as_ref())
+            .expect("the in-place update retains the vertical scrollable");
+        assert_eq!(scroll_id_after_vertical_shrink, scroll_id_before_vertical_shrink);
         assert_eq!(
-            root_after_vertical_shrink.id(),
-            root_id_before_vertical_shrink
-        );
-        let scroll_id_after_vertical_shrink =
-            find_vertical_scroll_id(root_after_vertical_shrink.as_ref())
-                .expect("the in-place update retains the vertical scrollable");
-        assert_eq!(
-            scroll_id_after_vertical_shrink,
-            scroll_id_before_vertical_shrink
-        );
-        assert_eq!(
-            app.app
-                .render_node_for_element(scroll_id_after_vertical_shrink),
+            app.app.render_node_for_element(scroll_id_after_vertical_shrink),
             Some(scroll_node_before_vertical_shrink),
             "the in-place update retains the vertical viewport render node"
         );
@@ -4937,9 +4677,10 @@ mod tests {
             || layout_before_vertical_shrink != aimer_widget::layout_invalidation_generation();
         if !vertical_shrink_damage.is_full() {
             assert!(
-                vertical_shrink_damage.regions().iter().all(|region| {
-                    region.x + region.width <= 180 && region.y + region.height <= 120
-                }),
+                vertical_shrink_damage
+                    .regions()
+                    .iter()
+                    .all(|region| { region.x + region.width <= 180 && region.y + region.height <= 120 }),
                 "vertical list shrink damage escaped its viewport: {:?}",
                 vertical_shrink_damage.regions()
             );
@@ -4973,8 +4714,7 @@ mod tests {
         assert!(paints.get() > paints_before_vertical_shrink);
 
         renderer.render_packet(&backend, &app_resized_view, &vertical_shrink_packet, false);
-        let vertical_shrink_pixels =
-            read_target(&app_resized_target, APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT);
+        let vertical_shrink_pixels = read_target(&app_resized_target, APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT);
         let vertical_shrink_stats = renderer.compositor_stats();
         if !concurrent_global_invalidation && !vertical_shrink_damage.is_full() {
             assert!(!vertical_shrink_stats.full_repaint);
@@ -5042,8 +4782,7 @@ mod tests {
                 .render_plan()
                 .is_some_and(|plan| plan.is_complete())
         );
-        let mut horizontal_renderer =
-            aimer_cupid::renderer::Renderer::new(&backend, wgpu::TextureFormat::Rgba8Unorm);
+        let mut horizontal_renderer = aimer_cupid::renderer::Renderer::new(&backend, wgpu::TextureFormat::Rgba8Unorm);
         horizontal_renderer.render_packet(&backend, &view, &horizontal_first_packet, false);
         let horizontal_first_pixels = read_target(&target, TARGET_WIDTH, TARGET_HEIGHT);
         let horizontal_initial_paints = horizontal_paints.get();
@@ -5054,18 +4793,14 @@ mod tests {
             let mut pending = vec![root.as_ref() as &dyn Element];
             while let Some(element) = pending.pop() {
                 if element.name() == "HeadlessHorizontalVirtualizedItem"
-                    && let Some(render_node) =
-                        horizontal_app.app.render_node_for_element(element.id())
+                    && let Some(render_node) = horizontal_app.app.render_node_for_element(element.id())
                     && let Ok(bounds) = horizontal_app.app.render_tree().element_bounds(render_node)
                     && bounds.x < 100.0
                     && bounds.x + bounds.width > 0.0
                     && bounds.y < 80.0
                     && bounds.y + bounds.height > 0.0
                 {
-                    assert_eq!(
-                        horizontal_first_plan.local_v2_revision(render_node),
-                        Some(1)
-                    );
+                    assert_eq!(horizontal_first_plan.local_v2_revision(render_node), Some(1));
                     visible_items.push(render_node);
                 }
                 element.visit_children(&mut |child| pending.push(child));
@@ -5096,15 +4831,11 @@ mod tests {
         );
 
         let horizontal_max = horizontal_controller.max_extent();
-        assert!(
-            horizontal_max.x > 0.0,
-            "the horizontal list has a reachable end"
-        );
+        assert!(horizontal_max.x > 0.0, "the horizontal list has a reachable end");
         horizontal_controller.jump_to(horizontal_max);
         let rebuild_before_horizontal_end = aimer_widget::rebuild_invalidation_generation();
         let layout_before_horizontal_end = aimer_widget::layout_invalidation_generation();
-        let (horizontal_scale, horizontal_end_packet) =
-            direct_headless_frame_packet(&mut horizontal_app);
+        let (horizontal_scale, horizontal_end_packet) = direct_headless_frame_packet(&mut horizontal_app);
         assert_eq!(horizontal_scale, 1.0);
         assert!(
             horizontal_end_packet
@@ -5112,10 +4843,7 @@ mod tests {
                 .is_some_and(|plan| plan.is_complete())
         );
         let horizontal_end_damage = horizontal_end_packet.metadata().damage();
-        assert_eq!(
-            horizontal_end_damage.target_size(),
-            (TARGET_WIDTH, TARGET_HEIGHT)
-        );
+        assert_eq!(horizontal_end_damage.target_size(), (TARGET_WIDTH, TARGET_HEIGHT));
         assert!(!horizontal_end_damage.regions().is_empty());
         let concurrent_global_invalidation = rebuild_before_horizontal_end
             != aimer_widget::rebuild_invalidation_generation()
@@ -5127,9 +4855,10 @@ mod tests {
                 horizontal_end_damage.regions()
             );
             assert!(
-                horizontal_end_damage.regions().iter().all(|region| {
-                    region.x + region.width <= 100 && region.y + region.height <= 80
-                }),
+                horizontal_end_damage
+                    .regions()
+                    .iter()
+                    .all(|region| { region.x + region.width <= 100 && region.y + region.height <= 80 }),
                 "horizontal damage escaped its viewport: {:?}",
                 horizontal_end_damage.regions()
             );
@@ -5142,8 +4871,7 @@ mod tests {
             let mut pending = vec![root.as_ref() as &dyn Element];
             while let Some(element) = pending.pop() {
                 if element.name() == "HeadlessHorizontalVirtualizedItem"
-                    && let Some(render_node) =
-                        horizontal_app.app.render_node_for_element(element.id())
+                    && let Some(render_node) = horizontal_app.app.render_node_for_element(element.id())
                     && let Ok(bounds) = horizontal_app.app.render_tree().element_bounds(render_node)
                     && bounds.x < 100.0
                     && bounds.x + bounds.width > 0.0
@@ -5222,11 +4950,8 @@ mod tests {
             (APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT)
         );
         assert!(horizontal_resize_damage.is_full());
-        let horizontal_resize_packet = headless_packet_from_canvas(
-            &mut horizontal_app,
-            horizontal_resize_scale,
-            horizontal_resize_damage,
-        );
+        let horizontal_resize_packet =
+            headless_packet_from_canvas(&mut horizontal_app, horizontal_resize_scale, horizontal_resize_damage);
         assert!(
             horizontal_resize_packet
                 .render_plan()
@@ -5246,8 +4971,7 @@ mod tests {
             let mut pending = vec![root.as_ref() as &dyn Element];
             while let Some(element) = pending.pop() {
                 if element.name() == "RawScrollableContainer"
-                    && let Some(render_node) =
-                        horizontal_app.app.render_node_for_element(element.id())
+                    && let Some(render_node) = horizontal_app.app.render_node_for_element(element.id())
                 {
                     viewport_bounds = Some(
                         horizontal_app
@@ -5258,8 +4982,7 @@ mod tests {
                     );
                 }
                 if element.name() == "HeadlessHorizontalVirtualizedItem"
-                    && let Some(render_node) =
-                        horizontal_app.app.render_node_for_element(element.id())
+                    && let Some(render_node) = horizontal_app.app.render_node_for_element(element.id())
                     && let Ok(bounds) = horizontal_app.app.render_tree().element_bounds(render_node)
                     && bounds.x < 180.0
                     && bounds.x + bounds.width > 0.0
@@ -5295,14 +5018,8 @@ mod tests {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
-        let horizontal_resized_view =
-            horizontal_resized_target.create_view(&wgpu::TextureViewDescriptor::default());
-        horizontal_renderer.render_packet(
-            &backend,
-            &horizontal_resized_view,
-            &horizontal_resize_packet,
-            false,
-        );
+        let horizontal_resized_view = horizontal_resized_target.create_view(&wgpu::TextureViewDescriptor::default());
+        horizontal_renderer.render_packet(&backend, &horizontal_resized_view, &horizontal_resize_packet, false);
         let horizontal_resize_stats = horizontal_renderer.compositor_stats();
         assert!(horizontal_resize_stats.full_repaint);
         assert_eq!(horizontal_resize_stats.damage_regions, 1);
@@ -5311,11 +5028,7 @@ mod tests {
             u64::from(APP_RESIZED_WIDTH) * u64::from(APP_RESIZED_HEIGHT)
         );
 
-        let horizontal_resized_pixels = read_target(
-            &horizontal_resized_target,
-            APP_RESIZED_WIDTH,
-            APP_RESIZED_HEIGHT,
-        );
+        let horizontal_resized_pixels = read_target(&horizontal_resized_target, APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT);
         assert_eq!(
             read_pixel(&horizontal_resized_pixels, APP_RESIZED_WIDTH, 10, 10),
             color_bytes(Color::ORANGE)
@@ -5398,19 +5111,12 @@ mod tests {
         let layout_before_shrink = aimer_widget::layout_invalidation_generation();
         let (shrink_scale, shrink_packet) = direct_headless_frame_packet(&mut horizontal_app);
         assert_eq!(shrink_scale, 1.0);
-        assert!(
-            shrink_packet
-                .render_plan()
-                .is_some_and(|plan| plan.is_complete())
-        );
+        assert!(shrink_packet.render_plan().is_some_and(|plan| plan.is_complete()));
         let root_after_shrink = horizontal_app.app.widget_root.as_ref().unwrap();
         assert_eq!(root_after_shrink.id(), root_element_id_before_shrink);
         let scroll_element_id_after_shrink = find_scroll_element_id(root_after_shrink.as_ref())
             .expect("the in-place update retains the scrollable element");
-        assert_eq!(
-            scroll_element_id_after_shrink,
-            scroll_element_id_before_shrink
-        );
+        assert_eq!(scroll_element_id_after_shrink, scroll_element_id_before_shrink);
         assert_eq!(
             horizontal_app
                 .app
@@ -5419,19 +5125,16 @@ mod tests {
             "the in-place update retains the viewport render node"
         );
         let shrink_damage = shrink_packet.metadata().damage();
-        assert_eq!(
-            shrink_damage.target_size(),
-            (APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT)
-        );
+        assert_eq!(shrink_damage.target_size(), (APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT));
         assert!(!shrink_damage.regions().is_empty());
-        let concurrent_global_invalidation = rebuild_before_shrink
-            != aimer_widget::rebuild_invalidation_generation()
+        let concurrent_global_invalidation = rebuild_before_shrink != aimer_widget::rebuild_invalidation_generation()
             || layout_before_shrink != aimer_widget::layout_invalidation_generation();
         if !shrink_damage.is_full() {
             assert!(
-                shrink_damage.regions().iter().all(|region| {
-                    region.x + region.width <= 180 && region.y + region.height <= 120
-                }),
+                shrink_damage
+                    .regions()
+                    .iter()
+                    .all(|region| { region.x + region.width <= 180 && region.y + region.height <= 120 }),
                 "list shrink damage escaped the horizontal viewport: {:?}",
                 shrink_damage.regions()
             );
@@ -5447,8 +5150,7 @@ mod tests {
             let mut pending = vec![root.as_ref() as &dyn Element];
             while let Some(element) = pending.pop() {
                 if element.name() == "HeadlessHorizontalVirtualizedItem"
-                    && let Some(render_node) =
-                        horizontal_app.app.render_node_for_element(element.id())
+                    && let Some(render_node) = horizontal_app.app.render_node_for_element(element.id())
                     && let Ok(bounds) = horizontal_app.app.render_tree().element_bounds(render_node)
                     && bounds.x < 180.0
                     && bounds.x + bounds.width > 0.0
@@ -5462,24 +5164,11 @@ mod tests {
             }
             items
         };
-        assert_eq!(
-            shrink_items.len(),
-            3,
-            "the reduced row source retains only three items"
-        );
+        assert_eq!(shrink_items.len(), 3, "the reduced row source retains only three items");
         assert!(horizontal_paints.get() > paints_before_shrink);
 
-        horizontal_renderer.render_packet(
-            &backend,
-            &horizontal_resized_view,
-            &shrink_packet,
-            false,
-        );
-        let shrink_pixels = read_target(
-            &horizontal_resized_target,
-            APP_RESIZED_WIDTH,
-            APP_RESIZED_HEIGHT,
-        );
+        horizontal_renderer.render_packet(&backend, &horizontal_resized_view, &shrink_packet, false);
+        let shrink_pixels = read_target(&horizontal_resized_target, APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT);
         let shrink_stats = horizontal_renderer.compositor_stats();
         if !concurrent_global_invalidation {
             assert!(!shrink_stats.full_repaint || shrink_damage.is_full());
@@ -5496,14 +5185,8 @@ mod tests {
             read_pixel(&shrink_pixels, APP_RESIZED_WIDTH, 50, 10),
             color_bytes(Color::BLUE)
         );
-        assert_eq!(
-            read_pixel(&shrink_pixels, APP_RESIZED_WIDTH, 70, 10),
-            [0, 0, 0, 0]
-        );
-        assert_eq!(
-            read_pixel(&shrink_pixels, APP_RESIZED_WIDTH, 170, 10),
-            [0, 0, 0, 0]
-        );
+        assert_eq!(read_pixel(&shrink_pixels, APP_RESIZED_WIDTH, 70, 10), [0, 0, 0, 0]);
+        assert_eq!(read_pixel(&shrink_pixels, APP_RESIZED_WIDTH, 170, 10), [0, 0, 0, 0]);
         for y in 0..APP_RESIZED_HEIGHT {
             for x in 0..APP_RESIZED_WIDTH {
                 if (60..180).contains(&x) && y < 80 {
@@ -5529,24 +5212,11 @@ mod tests {
             .expect("the horizontal row state updater remains live")
             .set_state(|state| state.item_count = 1_000);
         let (_, restored_packet) = direct_headless_frame_packet(&mut horizontal_app);
-        assert!(
-            restored_packet
-                .render_plan()
-                .is_some_and(|plan| plan.is_complete())
-        );
+        assert!(restored_packet.render_plan().is_some_and(|plan| plan.is_complete()));
         assert!(horizontal_controller.max_extent().x > 400.0);
         assert_eq!(horizontal_controller.offset().x, 0.0);
-        horizontal_renderer.render_packet(
-            &backend,
-            &horizontal_resized_view,
-            &restored_packet,
-            false,
-        );
-        let restored_pixels = read_target(
-            &horizontal_resized_target,
-            APP_RESIZED_WIDTH,
-            APP_RESIZED_HEIGHT,
-        );
+        horizontal_renderer.render_packet(&backend, &horizontal_resized_view, &restored_packet, false);
+        let restored_pixels = read_target(&horizontal_resized_target, APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT);
         assert_eq!(
             read_pixel(&restored_pixels, APP_RESIZED_WIDTH, 10, 10),
             color_bytes(Color::RED)
@@ -5559,25 +5229,12 @@ mod tests {
         horizontal_controller.jump_to(Vec2d { x: 400.0, y: 0.0 });
         let (middle_scale, middle_packet) = direct_headless_frame_packet(&mut horizontal_app);
         assert_eq!(middle_scale, 1.0);
-        assert!(
-            middle_packet
-                .render_plan()
-                .is_some_and(|plan| plan.is_complete())
-        );
+        assert!(middle_packet.render_plan().is_some_and(|plan| plan.is_complete()));
         assert_eq!(horizontal_controller.offset().x, 400.0);
         let middle_rows = visible_horizontal_rows(&horizontal_app, (180.0, 120.0));
         assert_eq!(middle_rows.len(), 9);
-        horizontal_renderer.render_packet(
-            &backend,
-            &horizontal_resized_view,
-            &middle_packet,
-            false,
-        );
-        let middle_pixels = read_target(
-            &horizontal_resized_target,
-            APP_RESIZED_WIDTH,
-            APP_RESIZED_HEIGHT,
-        );
+        horizontal_renderer.render_packet(&backend, &horizontal_resized_view, &middle_packet, false);
+        let middle_pixels = read_target(&horizontal_resized_target, APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT);
         assert_eq!(
             read_pixel(&middle_pixels, APP_RESIZED_WIDTH, 10, 10),
             color_bytes(Color::YELLOW)
@@ -5595,9 +5252,8 @@ mod tests {
         assert!((max_extent_before_middle_shrink.x - horizontal_controller.offset().x) > 0.0);
         let root_before_middle_shrink = horizontal_app.app.widget_root.as_ref().unwrap();
         let root_id_before_middle_shrink = root_before_middle_shrink.id();
-        let scroll_id_before_middle_shrink =
-            find_scroll_element_id(root_before_middle_shrink.as_ref())
-                .expect("middle-position state belongs to the retained scrollable");
+        let scroll_id_before_middle_shrink = find_scroll_element_id(root_before_middle_shrink.as_ref())
+            .expect("middle-position state belongs to the retained scrollable");
         let scroll_node_before_middle_shrink = horizontal_app
             .app
             .render_node_for_element(scroll_id_before_middle_shrink)
@@ -5609,8 +5265,7 @@ mod tests {
             .set_state(|state| state.item_count = 500);
         let rebuild_before_middle_shrink = aimer_widget::rebuild_invalidation_generation();
         let layout_before_middle_shrink = aimer_widget::layout_invalidation_generation();
-        let (middle_shrink_scale, middle_shrink_packet) =
-            direct_headless_frame_packet(&mut horizontal_app);
+        let (middle_shrink_scale, middle_shrink_packet) = direct_headless_frame_packet(&mut horizontal_app);
         assert_eq!(middle_shrink_scale, 1.0);
         assert!(
             middle_shrink_packet
@@ -5634,9 +5289,10 @@ mod tests {
         }
         if !middle_shrink_damage.is_full() {
             assert!(
-                middle_shrink_damage.regions().iter().all(|region| {
-                    region.x + region.width <= 180 && region.y + region.height <= 120
-                }),
+                middle_shrink_damage
+                    .regions()
+                    .iter()
+                    .all(|region| { region.x + region.width <= 180 && region.y + region.height <= 120 }),
                 "middle list shrink damage escaped the viewport: {:?}",
                 middle_shrink_damage.regions()
             );
@@ -5645,13 +5301,9 @@ mod tests {
         assert!((horizontal_controller.max_extent().x - 9_820.0).abs() < 0.01);
         let root_after_middle_shrink = horizontal_app.app.widget_root.as_ref().unwrap();
         assert_eq!(root_after_middle_shrink.id(), root_id_before_middle_shrink);
-        let scroll_id_after_middle_shrink =
-            find_scroll_element_id(root_after_middle_shrink.as_ref())
-                .expect("the middle shrink keeps the scrollable element");
-        assert_eq!(
-            scroll_id_after_middle_shrink,
-            scroll_id_before_middle_shrink
-        );
+        let scroll_id_after_middle_shrink = find_scroll_element_id(root_after_middle_shrink.as_ref())
+            .expect("the middle shrink keeps the scrollable element");
+        assert_eq!(scroll_id_after_middle_shrink, scroll_id_before_middle_shrink);
         assert_eq!(
             horizontal_app
                 .app
@@ -5660,22 +5312,10 @@ mod tests {
         );
         let middle_shrink_rows = visible_horizontal_rows(&horizontal_app, (180.0, 120.0));
         assert_eq!(middle_shrink_rows.len(), 9);
-        assert_eq!(
-            middle_shrink_rows, middle_rows,
-            "visible row identities are retained"
-        );
+        assert_eq!(middle_shrink_rows, middle_rows, "visible row identities are retained");
 
-        horizontal_renderer.render_packet(
-            &backend,
-            &horizontal_resized_view,
-            &middle_shrink_packet,
-            false,
-        );
-        let middle_shrink_pixels = read_target(
-            &horizontal_resized_target,
-            APP_RESIZED_WIDTH,
-            APP_RESIZED_HEIGHT,
-        );
+        horizontal_renderer.render_packet(&backend, &horizontal_resized_view, &middle_shrink_packet, false);
+        let middle_shrink_pixels = read_target(&horizontal_resized_target, APP_RESIZED_WIDTH, APP_RESIZED_HEIGHT);
         let middle_shrink_stats = horizontal_renderer.compositor_stats();
         if !concurrent_global_invalidation && !middle_shrink_damage.is_full() {
             assert!(!middle_shrink_stats.full_repaint);
@@ -5695,18 +5335,9 @@ mod tests {
     fn pending_frame_ready_requests_are_coalesced_until_delivery() {
         let pending = AtomicU8::new(0);
 
-        assert!(try_begin_frame_ready_request(
-            &pending,
-            FrameRequestKind::ScrollOnly
-        ));
-        assert!(!try_begin_frame_ready_request(
-            &pending,
-            FrameRequestKind::ScrollOnly
-        ));
-        assert!(!try_begin_frame_ready_request(
-            &pending,
-            FrameRequestKind::Full
-        ));
+        assert!(try_begin_frame_ready_request(&pending, FrameRequestKind::ScrollOnly));
+        assert!(!try_begin_frame_ready_request(&pending, FrameRequestKind::ScrollOnly));
+        assert!(!try_begin_frame_ready_request(&pending, FrameRequestKind::Full));
 
         assert_eq!(
             complete_frame_ready_request(&pending),
@@ -5714,10 +5345,7 @@ mod tests {
             "a coalesced full request must promote a pending scroll tick"
         );
 
-        assert!(try_begin_frame_ready_request(
-            &pending,
-            FrameRequestKind::ScrollOnly
-        ));
+        assert!(try_begin_frame_ready_request(&pending, FrameRequestKind::ScrollOnly));
     }
 
     #[test]
@@ -5725,44 +5353,22 @@ mod tests {
         let pending = AtomicU8::new(0);
         let redraws = AtomicUsize::new(0);
 
-        assert!(request_direct_frame(
-            &pending,
-            FrameRequestKind::ScrollOnly,
-            || {
-                redraws.fetch_add(1, Ordering::SeqCst);
-            }
-        ));
-        assert!(!request_direct_frame(
-            &pending,
-            FrameRequestKind::ScrollOnly,
-            || {
-                redraws.fetch_add(1, Ordering::SeqCst);
-            }
-        ));
-        assert!(!request_direct_frame(
-            &pending,
-            FrameRequestKind::Full,
-            || {
-                redraws.fetch_add(1, Ordering::SeqCst);
-            }
-        ));
+        assert!(request_direct_frame(&pending, FrameRequestKind::ScrollOnly, || {
+            redraws.fetch_add(1, Ordering::SeqCst);
+        }));
+        assert!(!request_direct_frame(&pending, FrameRequestKind::ScrollOnly, || {
+            redraws.fetch_add(1, Ordering::SeqCst);
+        }));
+        assert!(!request_direct_frame(&pending, FrameRequestKind::Full, || {
+            redraws.fetch_add(1, Ordering::SeqCst);
+        }));
 
         assert_eq!(redraws.load(Ordering::SeqCst), 1);
-        assert_eq!(
-            complete_frame_ready_request(&pending),
-            FrameRequestKind::Full
-        );
-        assert!(request_direct_frame(
-            &pending,
-            FrameRequestKind::ScrollOnly,
-            || {
-                redraws.fetch_add(1, Ordering::SeqCst);
-            }
-        ));
-        assert_eq!(
-            complete_frame_ready_request(&pending),
-            FrameRequestKind::ScrollOnly
-        );
+        assert_eq!(complete_frame_ready_request(&pending), FrameRequestKind::Full);
+        assert!(request_direct_frame(&pending, FrameRequestKind::ScrollOnly, || {
+            redraws.fetch_add(1, Ordering::SeqCst);
+        }));
+        assert_eq!(complete_frame_ready_request(&pending), FrameRequestKind::ScrollOnly);
     }
 
     #[test]
@@ -5774,9 +5380,7 @@ mod tests {
 
     #[test]
     fn app_builder_preserves_the_selected_antialiasing_mode() {
-        let app = AimerApp::new()
-            .with_antialiasing(AntiAlias::Msaa2x)
-            .child(RedrawWidget);
+        let app = AimerApp::new().with_antialiasing(AntiAlias::Msaa2x).child(RedrawWidget);
 
         assert_eq!(app.antialiasing(), AntiAlias::Msaa2x);
     }
@@ -5889,9 +5493,7 @@ mod tests {
         });
         app.pump_frames(3);
 
-        let census = app
-            .paint_source_census()
-            .expect("a mounted app has a root to inspect");
+        let census = app.paint_source_census().expect("a mounted app has a root to inspect");
 
         // `RecordingElement` only implements `update`.
         assert!(
@@ -6008,10 +5610,7 @@ mod tests {
 
         for _ in 0..8 {
             app.render_frame();
-            assert!(
-                !app.take_redraw_request(),
-                "an idle frame asked for another one"
-            );
+            assert!(!app.take_redraw_request(), "an idle frame asked for another one");
         }
     }
 
@@ -6026,18 +5625,13 @@ mod tests {
 
         // What an `AsyncBuilder` holds while a request is in flight: alive, and
         // with nothing to poll until its answer arrives.
-        app.venus()
-            .spawn(async { std::future::pending::<()>().await });
+        app.venus().spawn(async { std::future::pending::<()>().await });
 
         app.render_frame();
         app.take_redraw_request();
         app.render_frame();
 
-        assert_eq!(
-            app.venus().task_count(),
-            1,
-            "the request is still in flight"
-        );
+        assert_eq!(app.venus().task_count(), 1, "the request is still in flight");
         assert!(
             !app.take_redraw_request(),
             "a frame spent waiting asked for another one"
@@ -6230,12 +5824,9 @@ mod tests {
             app.app.render_tree().element_bounds(render_node).unwrap(),
             aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, 1150.0, 800.0)
         );
-        assert!(app
-            .app
-            .render_tree()
-            .render_all()
-            .iter()
-            .any(|operation| matches!(operation, aimer_cupid::draw_cmd::RenderOp::Draw(item) if item.element == render_node)));
+        assert!(app.app.render_tree().render_all().iter().any(
+            |operation| matches!(operation, aimer_cupid::draw_cmd::RenderOp::Draw(item) if item.element == render_node)
+        ));
     }
 
     #[test]
@@ -6247,10 +5838,7 @@ mod tests {
 
         app.render_frame();
 
-        assert_eq!(
-            app.app.widget_root.as_ref().map(|root| root.name()),
-            Some("ModalHost")
-        );
+        assert_eq!(app.app.widget_root.as_ref().map(|root| root.name()), Some("ModalHost"));
     }
 
     #[test]
@@ -6402,15 +5990,13 @@ mod tests {
             match event {
                 ElementEvent::PointerDown(pointer) => {
                     self.events.fetch_add(1, Ordering::SeqCst);
-                    aimer_widget::EventResult::consumed().with_pointer_capture(
-                        aimer_widget::PointerKey::new(pointer.source, pointer.id),
-                    )
+                    aimer_widget::EventResult::consumed()
+                        .with_pointer_capture(aimer_widget::PointerKey::new(pointer.source, pointer.id))
                 }
                 ElementEvent::PointerUp(pointer) => {
                     self.events.fetch_add(1, Ordering::SeqCst);
-                    aimer_widget::EventResult::consumed().with_pointer_release(
-                        aimer_widget::PointerKey::new(pointer.source, pointer.id),
-                    )
+                    aimer_widget::EventResult::consumed()
+                        .with_pointer_release(aimer_widget::PointerKey::new(pointer.source, pointer.id))
                 }
                 ElementEvent::PointerMove(_) => {
                     self.events.fetch_add(1, Ordering::SeqCst);
@@ -6426,9 +6012,7 @@ mod tests {
         use winit::event::{ElementState, MouseButton};
 
         let events = Arc::new(AtomicUsize::new(0));
-        let mut app = AimerApp::start_headless(CapturingWidget {
-            events: events.clone(),
-        });
+        let mut app = AimerApp::start_headless(CapturingWidget { events: events.clone() });
         app.render_frame();
         let device_id = DeviceId::dummy();
         app.send_window_event(WindowEvent::CursorMoved {
@@ -6499,10 +6083,7 @@ mod tests {
         }
 
         fn on_event(&self, event: &ElementEvent) -> aimer_widget::EventResult {
-            if let ElementEvent::Scroll {
-                delta, kind, phase, ..
-            } = event
-            {
+            if let ElementEvent::Scroll { delta, kind, phase, .. } = event {
                 self.events
                     .lock()
                     .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -6516,9 +6097,7 @@ mod tests {
     #[test]
     fn headless_wasm_wheel_delta_is_smoothed_without_changing_distance() {
         let events = Arc::new(Mutex::new(Vec::new()));
-        let mut app = AimerApp::start_headless(ScrollRecordingWidget {
-            events: events.clone(),
-        });
+        let mut app = AimerApp::start_headless(ScrollRecordingWidget { events: events.clone() });
         app.render_frame();
         app.app.cursor_pos = Vec2d { x: 20.0, y: 20.0 };
 
@@ -6538,20 +6117,14 @@ mod tests {
 
         let events = events.lock().unwrap();
         assert!(events.len() > 1);
-        assert!(
-            events
-                .iter()
-                .all(|(_, kind, _)| *kind == ScrollDeltaKind::Line)
-        );
+        assert!(events.iter().all(|(_, kind, _)| *kind == ScrollDeltaKind::Line));
         assert!(events.iter().all(|(delta, _, _)| delta.y < 0.0));
     }
 
     #[test]
     fn wheel_scroll_phases_reach_the_child_widget() {
         let events = Arc::new(Mutex::new(Vec::new()));
-        let mut app = AimerApp::start_headless(ScrollRecordingWidget {
-            events: events.clone(),
-        });
+        let mut app = AimerApp::start_headless(ScrollRecordingWidget { events: events.clone() });
         app.render_frame();
         app.app.cursor_pos = Vec2d { x: 20.0, y: 20.0 };
 
@@ -6573,13 +6146,7 @@ mod tests {
 
         assert_eq!(phases.first(), Some(&TouchPhase::Started));
         assert_eq!(phases.last(), Some(&TouchPhase::Ended));
-        assert_eq!(
-            phases
-                .iter()
-                .filter(|phase| **phase == TouchPhase::Started)
-                .count(),
-            1
-        );
+        assert_eq!(phases.iter().filter(|phase| **phase == TouchPhase::Started).count(), 1);
         assert!(
             phases[1..phases.len() - 1]
                 .iter()
@@ -6648,9 +6215,7 @@ mod tests {
     #[test]
     fn headless_consumed_hover_moves_do_not_ask_for_a_frame() {
         let events = Arc::new(AtomicUsize::new(0));
-        let mut app = AimerApp::start_headless(CapturingWidget {
-            events: events.clone(),
-        });
+        let mut app = AimerApp::start_headless(CapturingWidget { events: events.clone() });
         app.render_frame();
         assert!(!app.take_redraw_request());
 
@@ -6659,11 +6224,7 @@ mod tests {
             position: PhysicalPosition::new(20.0, 30.0),
         });
 
-        assert_eq!(
-            events.load(Ordering::SeqCst),
-            1,
-            "the widget heard the move"
-        );
+        assert_eq!(events.load(Ordering::SeqCst), 1, "the widget heard the move");
         assert!(
             !app.take_redraw_request(),
             "a consumed hover move must not cost a frame"
@@ -6754,11 +6315,7 @@ mod tests {
             counted.fetch_add(1, Ordering::SeqCst);
         });
 
-        WindowEventHandler::handle_mouse_wheel(
-            MouseScrollDelta::LineDelta(0.0, -2.0),
-            TouchPhase::Moved,
-            &mut app.app,
-        );
+        WindowEventHandler::handle_mouse_wheel(MouseScrollDelta::LineDelta(0.0, -2.0), TouchPhase::Moved, &mut app.app);
 
         aimer_events::window::restore_thread_redraw_requester(previous);
 
@@ -6773,9 +6330,7 @@ mod tests {
     #[test]
     fn headless_frames_drive_a_scroll_gesture_to_its_end() {
         let events = Arc::new(Mutex::new(Vec::new()));
-        let mut app = AimerApp::start_headless(ScrollRecordingWidget {
-            events: events.clone(),
-        });
+        let mut app = AimerApp::start_headless(ScrollRecordingWidget { events: events.clone() });
         app.render_frame();
         app.app.cursor_pos = Vec2d { x: 20.0, y: 20.0 };
         let _ = app.take_redraw_request();
@@ -6796,10 +6351,7 @@ mod tests {
         assert!(frames > 1);
         assert!(!app.app.scroll_smoother.is_active());
         let events = events.lock().unwrap();
-        assert_eq!(
-            events.last().map(|(_, _, phase)| *phase),
-            Some(TouchPhase::Ended)
-        );
+        assert_eq!(events.last().map(|(_, _, phase)| *phase), Some(TouchPhase::Ended));
     }
 
     struct NoopScrollWidget {
@@ -6988,9 +6540,7 @@ mod tests {
     #[test]
     fn headless_pump_renders_until_the_tree_stops_asking_for_frames() {
         let events = Arc::new(Mutex::new(Vec::new()));
-        let mut app = AimerApp::start_headless(ScrollRecordingWidget {
-            events: events.clone(),
-        });
+        let mut app = AimerApp::start_headless(ScrollRecordingWidget { events: events.clone() });
         app.render_frame();
         app.app.cursor_pos = Vec2d { x: 20.0, y: 20.0 };
 
@@ -7056,9 +6606,7 @@ mod tests {
     #[test]
     fn headless_receives_the_frame_requests_widgets_make_through_the_platform() {
         let frames = Arc::new(AtomicUsize::new(0));
-        let mut app = AimerApp::start_headless(AnimatingWidget {
-            frames: frames.clone(),
-        });
+        let mut app = AimerApp::start_headless(AnimatingWidget { frames: frames.clone() });
 
         let pumped = app.pump_frames(16);
 
@@ -7070,13 +6618,9 @@ mod tests {
     #[test]
     fn a_dropped_headless_application_stops_taking_frame_requests() {
         let frames = Arc::new(AtomicUsize::new(0));
-        drop(AimerApp::start_headless(AnimatingWidget {
-            frames: frames.clone(),
-        }));
+        drop(AimerApp::start_headless(AnimatingWidget { frames: frames.clone() }));
 
-        let mut app = AimerApp::start_headless(AnimatingWidget {
-            frames: frames.clone(),
-        });
+        let mut app = AimerApp::start_headless(AnimatingWidget { frames: frames.clone() });
         frames.store(0, Ordering::SeqCst);
 
         assert_eq!(app.pump_frames(16), 3);
@@ -7124,11 +6668,7 @@ mod tests {
     #[test]
     fn app_window_configuration_is_retained_when_child_is_attached() {
         let app = AimerApp::new()
-            .window(
-                WindowAttr::new()
-                    .title("Configured Window")
-                    .inner_size(900, 600),
-            )
+            .window(WindowAttr::new().title("Configured Window").inner_size(900, 600))
             .child(RecordingWidget {
                 builds: Arc::new(AtomicUsize::new(0)),
                 cancels: Arc::new(AtomicUsize::new(0)),
@@ -7136,9 +6676,7 @@ mod tests {
 
         assert_eq!(
             app.window_attr,
-            WindowAttr::new()
-                .title("Configured Window")
-                .inner_size(900, 600)
+            WindowAttr::new().title("Configured Window").inner_size(900, 600)
         );
     }
 
