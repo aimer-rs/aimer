@@ -19,6 +19,7 @@ mod first_frame;
 mod frame_wake;
 #[cfg(any(target_os = "ios", test))]
 mod ios_input;
+mod rebuild_all;
 mod window_locals;
 pub use aimer_render::RenderMode;
 #[cfg(test)]
@@ -63,4 +64,5 @@ mod desktop_host;
 #[cfg(not(any(target_os = "ios", target_os = "android", target_arch = "wasm32")))]
 mod window_memory;
 pub use handler::RefreshRate;
+pub use rebuild_all::rebuild_all_widgets;
 pub use winit;

@@ -939,6 +939,8 @@ pub struct AimerApplicationHandler<W: Widget + 'static> {
     /// scoped request (see `aimer_events::window::preparing_frame`). The frame
     /// owes that request back if it ends with neither count moved.
     pub(crate) held_scoped_request: Option<(u64, u64)>,
+    /// The [`rebuild_all`](crate::rebuild_all) requests this window has answered.
+    pub(crate) rebuild_all_answered: u64,
     /// Minimum frame interval against the display refresh; off unless
     /// `AIMER_FRAME_PACING_PERCENT` is set. See [`frame_pacer`].
     pub(crate) frame_pacer: frame_pacer::FramePacer,
@@ -1315,6 +1317,15 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
             }
         };
         self.held_scoped_request = held.then(aimer_widget::traversal_counts);
+
+        // After the tasks above, so a request made by one is answered by this frame.
+        let rebuild_requests = crate::rebuild_all::requests();
+        if self.rebuild_all_answered != rebuild_requests {
+            self.rebuild_all_answered = rebuild_requests;
+            if let Some(root) = &self.widget_root {
+                root.mark_needs_rebuild();
+            }
+        }
 
         FramePreparation {
             scroll_result,

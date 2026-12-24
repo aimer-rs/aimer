@@ -896,6 +896,7 @@ impl<W: Widget + 'static> HeadlessAimerApp<W> {
                 scroll_smoother: crate::handler::scroll_classifier::DualScroller::new(),
                 frame_request_reason: frame_request_reason.clone(),
                 held_scoped_request: None,
+                rebuild_all_answered: crate::rebuild_all::requests(),
                 #[cfg(target_arch = "wasm32")]
                 web_scroll_phase: crate::handler::web_scroll_phase::WebScrollPhase::new(),
                 #[cfg(target_arch = "wasm32")]
@@ -1717,6 +1718,7 @@ fn start_event_loop(
                 scroll_smoother: crate::handler::scroll_classifier::DualScroller::new(),
                 frame_request_reason: Rc::new(Cell::new(None)),
                 held_scoped_request: None,
+                rebuild_all_answered: crate::rebuild_all::requests(),
                 #[cfg(target_arch = "wasm32")]
                 web_scroll_phase: crate::handler::web_scroll_phase::WebScrollPhase::new(),
                 #[cfg(target_arch = "wasm32")]
@@ -1866,6 +1868,7 @@ mod tests {
     mod offscreen_sync;
     mod open_files;
     mod post_bar_toggle;
+    mod rebuild_all;
     #[cfg(not(target_arch = "wasm32"))]
     mod render_worker;
     mod resize_grab_area;

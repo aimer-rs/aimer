@@ -492,6 +492,19 @@ pub fn active_window() -> Option<WindowKey> {
     ACTIVE_WINDOW.with(std::cell::Cell::get)
 }
 
+/// Asks every window of this thread for a frame, or whatever draws this thread
+/// when no window is registered.
+pub fn request_animation_frame_in_every_window() {
+    // Copied out first: a requester may open or close windows.
+    let keys: Vec<WindowKey> = WINDOW_SCOPES.with(|scopes| scopes.borrow().iter().map(|scope| scope.key).collect());
+    if keys.is_empty() {
+        request_animation_frame();
+    }
+    for key in keys {
+        with_window_scope(key, request_animation_frame);
+    }
+}
+
 /// Runs `f` with the window `key` active. See [`enter_window_scope`].
 #[inline]
 pub fn with_window_scope<R>(key: WindowKey, f: impl FnOnce() -> R) -> R {
@@ -700,6 +713,18 @@ mod window_scope_tests {
         with_window_scope(a, request_animation_frame);
 
         assert_eq!((first.requests.get(), second.requests.get()), (1, 0));
+    }
+
+    #[test]
+    fn a_request_in_every_window_reaches_each_once_and_leaves_the_active_one_active() {
+        let (a, first) = window(0xA);
+        let (_b, second) = window(0xB);
+
+        let _active = enter_window_scope(a);
+        request_animation_frame_in_every_window();
+
+        assert_eq!((first.requests.get(), second.requests.get()), (1, 1));
+        assert_eq!(active_window(), Some(a));
     }
 
     #[test]
