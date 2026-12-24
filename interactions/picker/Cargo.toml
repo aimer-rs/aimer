@@ -21,6 +21,7 @@ aimer_input.workspace = true
 aimer_modal.workspace = true
 aimer_provider.workspace = true
 aimer_style.workspace = true
+aimer_tls.workspace = true
 aimer_widget.workspace = true
 
 [dev-dependencies]

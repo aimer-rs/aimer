@@ -652,7 +652,7 @@ impl ExampleId {
             Self::Forms => {
                 "Validate controlled text fields with explicit submit and focus-on-error state."
             }
-            Self::Pickers => "Explore bounded calendar, date-time, color, and cancellation models.",
+            Self::Pickers => "Pick dates, times and colors, in fields and in panels.",
             Self::Feedback => {
                 "Drive deterministic tooltip, toast, progress, spinner, and overlay state."
             }

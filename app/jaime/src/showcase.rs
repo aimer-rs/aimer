@@ -94,7 +94,7 @@ use aimer::router::{Navigator, NavigatorController, Router, SlideTransition};
 use aimer::style::*;
 use aimer::*;
 
-const SIDEBAR_WIDTH: f32 = 292.0;
+pub(crate) const SIDEBAR_WIDTH: f32 = 292.0;
 
 /// Whether the window blurs what is behind it, which the sidebar then shows.
 ///
@@ -138,7 +138,7 @@ fn shell_color(app_theme: &ThemeData) -> Color {
 }
 
 /// Logical width below which the list and the detail become two routed screens.
-const COMPACT_WIDTH: f32 = 600.0;
+pub(crate) const COMPACT_WIDTH: f32 = 600.0;
 
 /// Label of the control that returns from the detail screen to the list.
 const BACK_LABEL: &str = "Back";

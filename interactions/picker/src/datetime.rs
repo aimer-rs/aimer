@@ -3,7 +3,7 @@
 use core::fmt;
 
 use super::{
-    CalendarNavigation, CancelReason, Date, FocusRestorer, FocusTarget, Month, OverlayConsumer,
+    CalendarNavigation, CancelReason, Date, DateBounds, FocusRestorer, FocusTarget, Month, OverlayConsumer,
     OverlayRequest, PickerOutcome, PickerOverlay, PickerSession, PickerSessionError,
 };
 
@@ -373,6 +373,12 @@ impl DateTimePickerPolicy {
     pub const fn bounds(self) -> DateTimeBounds {
         self.bounds
     }
+
+    /// Returns the first and the last date that have a time within the bounds.
+    pub(crate) fn date_bounds(self) -> DateBounds {
+        DateBounds::new(self.bounds.min.map(DateTime::date), self.bounds.max.map(DateTime::date))
+            .expect("bounds in order have their dates in order")
+    }
 }
 
 /// Errors returned by [`DateTimePicker`] editing operations.
@@ -547,6 +553,18 @@ impl DateTimePicker {
     #[inline]
     pub fn semantics(&self) -> super::DateTimePickerSemantics {
         super::DateTimePickerSemantics::from_picker(self)
+    }
+
+    /// Replaces the open draft, the date and the time of it at once.
+    ///
+    /// Two dates may be within the bounds at times that are not, so changing one and then the other can be refused where this is not.
+    pub fn set_draft(&mut self, value: DateTime) -> Result<(), DateTimePickerError> {
+        self.ensure_open()?;
+        if self.disabled_dates.binary_search(&value.date()).is_ok() {
+            return Err(DateTimePickerError::DisabledDate(value.date()));
+        }
+        validate_value(value, self.policy)?;
+        self.session.set_draft(Some(value)).map_err(|_| DateTimePickerError::Closed)
     }
 
     /// Replaces the date portion of the open draft.

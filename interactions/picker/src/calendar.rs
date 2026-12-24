@@ -3,7 +3,7 @@
 use core::fmt;
 
 use super::semantics::CalendarSemantics;
-use super::{Date, DateBounds, Month};
+use super::{Date, DateBounds, Month, Weekday};
 
 /// Whether a range that is selected in reverse order should swap its ends or
 /// begin a new range.
@@ -155,6 +155,8 @@ pub enum CalendarError {
     DisabledDate(Date),
     /// A same-day range was disallowed by [`DateRangePolicy`].
     SameDayRangeNotAllowed(Date),
+    /// A selection of one date was given to a calendar of ranges, or the other way around.
+    ModeMismatch,
 }
 
 impl fmt::Display for CalendarError {
@@ -165,6 +167,7 @@ impl fmt::Display for CalendarError {
             Self::SameDayRangeNotAllowed(date) => {
                 write!(formatter, "same-day range at {date:?} is not allowed")
             }
+            Self::ModeMismatch => formatter.write_str("selection does not match the calendar's mode"),
         }
     }
 }
@@ -370,23 +373,80 @@ impl Calendar {
     /// At the supported year-range edges, cells outside years `1..=9999` are
     /// omitted because the date model cannot represent them.
     pub fn cells(&self) -> Vec<CalendarCell> {
+        (0..42).filter_map(|index| self.cell_at(index, Weekday::Monday)).collect()
+    }
+
+    /// Returns the cell at `index` of the six weeks that are shown, in rows that begin with `first_weekday`.
+    ///
+    /// It is `None` past the last cell, and for a day outside years `1..=9999`.
+    pub fn cell_at(&self, index: usize, first_weekday: Weekday) -> Option<CalendarCell> {
+        let index = i32::try_from(index).ok().filter(|&index| index < 42)?;
         let first = self.visible_month.first_day();
-        let leading = i32::from(first.weekday().index());
-        let Some(start) = first.add_days(-leading) else {
-            return Vec::new();
+        let leading = (i32::from(first.weekday().index()) - i32::from(first_weekday.index())).rem_euclid(7);
+        let date = first.add_days(index - leading)?;
+        Some(CalendarCell {
+            id: CalendarCellId::from_date(date),
+            date,
+            in_visible_month: date.month_key() == self.visible_month,
+            disabled: self.is_date_disabled(date),
+            selected: self.selection.contains(date),
+        })
+    }
+
+    /// Shows `month`, or the nearest one that has a date within the bounds, and returns whether that is another one than before.
+    ///
+    /// The focus stays where it is, so that looking around does not change what is picked. The next
+    /// [`navigate`](Self::navigate) starts from it, and shows its month again.
+    pub fn show_month(&mut self, month: Month) -> bool {
+        let month = self.nearest_month(month);
+        std::mem::replace(&mut self.visible_month, month) != month
+    }
+
+    /// The month nearest to `month` that has a date within the bounds.
+    pub(crate) fn nearest_month(&self, month: Month) -> Month {
+        self.bounds.clamp(month.first_day()).month_key()
+    }
+
+    /// Replaces the selection with one made elsewhere, and moves the focus to its last date.
+    ///
+    /// A range the wrong way around is turned. Unlike [`select`](Self::select), this takes both ends of a range at once.
+    pub fn set_selection(&mut self, selection: DateSelection) -> Result<DateSelection, CalendarError> {
+        let selection = self.checked_selection(selection)?;
+        if let DateSelection::Single(Some(last))
+        | DateSelection::Range { end: Some(last), .. }
+        | DateSelection::Range { start: Some(last), end: None } = selection
+        {
+            self.focus(last)?;
+        }
+        self.selection = selection;
+        Ok(selection)
+    }
+
+    /// `selection` as this calendar would hold it, if it can.
+    pub(crate) fn checked_selection(&self, selection: DateSelection) -> Result<DateSelection, CalendarError> {
+        let checked = |date: Option<Date>| match date {
+            Some(date) if !self.bounds.contains(date) => Err(CalendarError::OutOfBounds(date)),
+            Some(date) if self.is_explicitly_disabled(date) => Err(CalendarError::DisabledDate(date)),
+            _ => Ok(date),
         };
-        (0..42)
-            .filter_map(|offset| {
-                let date = start.add_days(offset)?;
-                Some(CalendarCell {
-                    id: CalendarCellId::from_date(date),
-                    date,
-                    in_visible_month: date.month_key() == self.visible_month,
-                    disabled: self.is_date_disabled(date),
-                    selected: self.selection.contains(date),
-                })
-            })
-            .collect()
+        match (self.mode, selection) {
+            (DateSelectionMode::Single, DateSelection::Single(date)) => Ok(DateSelection::Single(checked(date)?)),
+            (DateSelectionMode::Range(policy), DateSelection::Range { start, end }) => {
+                match (checked(start)?, checked(end)?) {
+                    (Some(start), Some(end)) if start == end && !policy.allow_same_day() => {
+                        Err(CalendarError::SameDayRangeNotAllowed(start))
+                    }
+                    (Some(start), Some(end)) => Ok(DateSelection::Range { start: Some(start.min(end)), end: Some(start.max(end)) }),
+                    (start, end) => Ok(DateSelection::Range { start: start.or(end), end: None }),
+                }
+            }
+            _ => Err(CalendarError::ModeMismatch),
+        }
+    }
+
+    /// Whether `other` allows the same dates to be selected in the same way.
+    pub(crate) fn has_rules_of(&self, other: &Self) -> bool {
+        self.bounds == other.bounds && self.mode == other.mode && self.disabled_dates == other.disabled_dates
     }
 
     /// Moves focus according to `navigation`.
@@ -606,5 +666,67 @@ impl Calendar {
     /// Clears the current date or range selection.
     pub fn clear_selection(&mut self) {
         self.selection = DateSelection::empty(self.mode);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn date(year: i32, month: u8, day: u8) -> Date {
+        Date::try_new(year, month, day).unwrap()
+    }
+
+    fn bounded(mode: DateSelectionMode) -> Calendar {
+        let bounds = DateBounds::new(Some(date(2024, 5, 10)), Some(date(2024, 7, 5))).unwrap();
+        Calendar::try_new(date(2024, 5, 15), bounds, mode).unwrap()
+    }
+
+    #[test]
+    fn the_first_column_is_the_day_the_weeks_begin_with() {
+        for year_month in [(2024, 5), (2024, 9), (2023, 2), (1, 1), (9999, 12)] {
+            let calendar = Calendar::new(date(year_month.0, year_month.1, 1));
+            for first in (0..7).map(Weekday::from_index) {
+                let cells: Vec<_> = (0..42).map(|index| calendar.cell_at(index, first)).collect();
+                for (index, cell) in cells.iter().enumerate() {
+                    let Some(cell) = cell else { continue };
+                    assert_eq!(usize::from(cell.date().weekday().index()), (usize::from(first.index()) + index) % 7);
+                }
+                let shown = cells.iter().flatten().filter(|cell| cell.in_visible_month()).count();
+                assert_eq!(shown, usize::from(Date::days_in_month(year_month.0, year_month.1).unwrap()));
+            }
+        }
+        assert!(bounded(DateSelectionMode::Single).cell_at(42, Weekday::Monday).is_none());
+    }
+
+    #[test]
+    fn another_month_is_shown_without_a_move_of_the_focus_and_never_past_the_bounds() {
+        let mut calendar = bounded(DateSelectionMode::Single);
+        assert!(calendar.show_month(Month::try_new(2024, 6).unwrap()));
+        assert_eq!(calendar.focused_date(), date(2024, 5, 15));
+        assert!(calendar.show_month(Month::try_new(2030, 1).unwrap()));
+        assert_eq!(calendar.visible_month(), Month::try_new(2024, 7).unwrap());
+        assert!(!calendar.show_month(Month::try_new(2024, 8).unwrap()));
+        assert!(calendar.show_month(Month::try_new(1, 1).unwrap()));
+        assert_eq!(calendar.visible_month(), Month::try_new(2024, 5).unwrap());
+    }
+
+    #[test]
+    fn a_whole_selection_is_taken_only_if_every_date_could_be_selected() {
+        let range = |start, end| DateSelection::Range { start, end };
+        let (first, last) = (date(2024, 5, 12), date(2024, 5, 20));
+        let mut calendar = bounded(DateSelectionMode::Range(DateRangePolicy::new(false, RangeOrderPolicy::Swap)));
+        calendar.set_disabled_dates([date(2024, 5, 25)]);
+        assert_eq!(calendar.set_selection(range(Some(last), Some(first))), Ok(range(Some(first), Some(last))));
+        assert_eq!(calendar.focused_date(), last);
+        for (refused, error) in [
+            (DateSelection::Single(Some(first)), CalendarError::ModeMismatch),
+            (range(Some(first), Some(first)), CalendarError::SameDayRangeNotAllowed(first)),
+            (range(Some(first), Some(date(2024, 5, 25))), CalendarError::DisabledDate(date(2024, 5, 25))),
+            (range(Some(date(2024, 5, 9)), Some(last)), CalendarError::OutOfBounds(date(2024, 5, 9))),
+        ] {
+            assert_eq!(calendar.set_selection(refused), Err(error));
+            assert_eq!(calendar.selection(), range(Some(first), Some(last)), "it is left as it was");
+        }
     }
 }

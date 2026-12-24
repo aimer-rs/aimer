@@ -350,10 +350,12 @@ impl LayoutElement for RawColorPicker {
         ResolvedSize {
             width: requested
                 .width
-                .clamp(ctx.box_constraint.min_width, ctx.box_constraint.max_width),
+                .min(ctx.box_constraint.max_width)
+                .max(ctx.box_constraint.min_width),
             height: requested
                 .height
-                .clamp(ctx.box_constraint.min_height, ctx.box_constraint.max_height),
+                .min(ctx.box_constraint.max_height)
+                .max(ctx.box_constraint.min_height),
         }
     }
 
@@ -362,6 +364,11 @@ impl LayoutElement for RawColorPicker {
         let (x, y) = ctx.canvas.get_transform_translation();
         self.bounds.save(x, y, size.width, size.height);
         size
+    }
+
+    /// None to keep: a scroll moves this without laying it out again, so where it is now is asked for with each event.
+    fn event_tree_bounds(&self) -> Option<(Vec2d, Vec2d)> {
+        None
     }
 
     fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> {
@@ -406,8 +413,7 @@ impl Drawable for RawColorPicker {
         paint::record_local_v2(ctx, |painter| {
             paint::draw_picker_field(
                 painter,
-                "Color",
-                ColorNotation::Hex.format(picker.draft().to_color()),
+                &format!("Color: {}", ColorNotation::Hex.format(picker.draft().to_color())),
                 size.width,
                 picker.is_open(),
                 self.runtime.focused.get(),

@@ -237,6 +237,12 @@ impl DatePicker {
         self.calendar.select(date).map_err(Into::into)
     }
 
+    /// Replaces the draft of the open picker with a selection made elsewhere, such as in a [`DatePanel`](crate::DatePanel).
+    pub fn set_draft(&mut self, selection: DateSelection) -> Result<DateSelection, DatePickerError> {
+        self.ensure_open()?;
+        self.calendar.set_selection(selection).map_err(Into::into)
+    }
+
     /// Confirms the current draft and closes the picker.
     pub fn confirm(&mut self) -> Result<PickerOutcome<DateSelection>, DatePickerError> {
         self.ensure_open()?;

@@ -117,3 +117,23 @@ fn a_wide_window_keeps_both_panes() {
     assert!(scene.shows(EXAMPLES[0].description()));
     assert!(!scene.shows(BACK_LABEL), "side by side needs no back button");
 }
+
+/// The options of the Pickers page reach its pickers and the values under their
+/// names, on a page with room for one card in a row.
+#[test]
+fn the_options_of_the_pickers_page_change_what_its_cards_say() {
+    let mut scene = scene(390);
+    scene.tap(ExampleId::Pickers.label());
+    assert!(scene.shows("09:30:00 AM"), "the value of the time card");
+
+    scene.tap("24-hour clock");
+    assert!(scene.shows("09:30:00"));
+    assert!(!scene.shows("09:30:00 AM"));
+
+    scene.tap("Seconds");
+    assert!(scene.shows("09:30"));
+    assert!(!scene.shows("09:30:00"));
+
+    let outside: Vec<_> = scene.texts().into_iter().filter(|(_, x, _)| !(0.0..390.0).contains(x)).collect();
+    assert!(outside.is_empty(), "off the side of the phone: {outside:?}");
+}

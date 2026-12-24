@@ -204,7 +204,8 @@ impl Weekday {
         }
     }
 
-    const fn from_index(index: u8) -> Self {
+    /// Returns the weekday with a zero-based Monday-first index. Those past Sunday are taken for it.
+    pub(crate) const fn from_index(index: u8) -> Self {
         match index {
             0 => Self::Monday,
             1 => Self::Tuesday,

@@ -199,54 +199,10 @@ async fn calendar_view_bridges_legacy_theme_data_into_semantic_tokens() {
 }
 
 #[tokio::test]
-async fn date_picker_view_confirms_a_navigated_date() {
-    let initial = Date::try_new(2024, 5, 15).unwrap();
-    let selected = Rc::new(RefCell::new(Vec::new()));
-    let observed = Rc::clone(&selected);
-    let view = DatePickerView::new()
-        .picker(DatePicker::new(Some(initial)))
-        .on_selection(move |selection| observed.borrow_mut().push(selection));
-
-    let ctx = context();
-    let element = view.to_element(&ctx);
-    element.layout(&ctx);
-    element.update(&ctx);
-    let mut dispatcher = EventDispatcher::new();
-
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::Enter))
-            .is_consumed()
-    );
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                Vec2d::default(),
-                &key(NamedKey::ArrowRight)
-            )
-            .is_consumed()
-    );
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::Enter))
-            .is_consumed()
-    );
-
-    assert_eq!(
-        selected.borrow().as_slice(),
-        &[DateSelection::Single(Some(
-            Date::try_new(2024, 5, 16).unwrap()
-        ))]
-    );
-}
-
-#[tokio::test]
 async fn date_picker_view_stays_compact_when_its_overlay_is_closed() {
     let initial = Date::try_new(2024, 5, 15).unwrap();
     let view = DatePickerView::new()
-        .picker(DatePicker::new(Some(initial)))
-        .height(360.0);
+        .picker(DatePicker::new(Some(initial)));
     let ctx = context();
     let element = view.to_element(&ctx);
 
@@ -264,7 +220,7 @@ async fn date_picker_view_stays_compact_when_its_overlay_is_closed() {
 
 #[tokio::test]
 async fn date_time_picker_view_stays_compact_when_its_overlay_is_closed() {
-    let view = DateTimePickerView::new().height(360.0);
+    let view = DateTimePickerView::new();
     let ctx = context();
     let element = view.to_element(&ctx);
 
@@ -276,161 +232,6 @@ async fn date_time_picker_view_stays_compact_when_its_overlay_is_closed() {
             .is_consumed()
     );
     assert_eq!(element.layout(&ctx).height, 42.0);
-}
-
-#[tokio::test]
-async fn date_time_picker_switches_between_date_and_time_segments() {
-    let ctx = context_with_max(420.0, 1000.0);
-    let element = ModalHost::new()
-        .child(DateTimePickerView::new().use_24_hours(false))
-        .to_element(&ctx);
-    element.layout(&ctx);
-    element.update(&ctx);
-    let mut dispatcher = EventDispatcher::new();
-
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::Enter))
-            .is_consumed()
-    );
-    ctx.canvas.begin_frame();
-    element.update(&ctx);
-    let (has_date, has_time, has_done) = {
-        let draw_list = painted(&element, &ctx);
-        (
-            draw_list.as_slice().iter().any(|command| {
-                matches!(
-                    command,
-                    DrawCommand::DrawText { text, .. } if text.as_ref() == "Date"
-                )
-            }),
-            draw_list.as_slice().iter().any(|command| {
-                matches!(
-                    command,
-                    DrawCommand::DrawText { text, .. } if text.as_ref() == "Time"
-                )
-            }),
-            draw_list.as_slice().iter().any(|command| {
-                matches!(
-                    command,
-                    DrawCommand::DrawText { text, .. } if text.as_ref() == "Done"
-                )
-            }),
-        )
-    };
-    assert!(has_date);
-    assert!(has_time);
-    assert!(has_done);
-
-    let time_segment = PointerInfo::mouse(Vec2d { x: 240.0, y: 60.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                time_segment.pos,
-                &ElementEvent::PointerDown(time_segment),
-            )
-            .is_consumed()
-    );
-    ctx.canvas.begin_frame();
-    element.update(&ctx);
-    let has_am = {
-        let draw_list = painted(&element, &ctx);
-        draw_list.as_slice().iter().any(|command| {
-            matches!(
-                command,
-                DrawCommand::DrawText { text, .. } if text.as_ref() == "AM"
-            )
-        })
-    };
-    assert!(has_am);
-
-    let date_segment = PointerInfo::mouse(Vec2d { x: 40.0, y: 60.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                date_segment.pos,
-                &ElementEvent::PointerDown(date_segment),
-            )
-            .is_consumed()
-    );
-    ctx.canvas.begin_frame();
-    element.update(&ctx);
-    let has_month = {
-        let draw_list = painted(&element, &ctx);
-        draw_list.as_slice().iter().any(|command| {
-            matches!(
-                command,
-                DrawCommand::DrawText { text, .. } if text.as_ref() == "1970-01"
-            )
-        })
-    };
-    assert!(has_month);
-}
-
-#[tokio::test]
-async fn date_time_picker_scrolls_the_selected_period_column() {
-    let values = Rc::new(RefCell::new(Vec::new()));
-    let observed = Rc::clone(&values);
-    let view =
-        DateTimePickerView::new().on_selection(move |value| observed.borrow_mut().push(value));
-    let ctx = context_with_max(420.0, 1000.0);
-    let element = ModalHost::new().child(view).to_element(&ctx);
-    element.layout(&ctx);
-    element.update(&ctx);
-    let mut dispatcher = EventDispatcher::new();
-
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::Enter))
-            .is_consumed()
-    );
-    element.update(&ctx);
-    let time_segment = PointerInfo::mouse(Vec2d { x: 240.0, y: 56.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                time_segment.pos,
-                &ElementEvent::PointerDown(time_segment),
-            )
-            .is_consumed()
-    );
-    element.update(&ctx);
-
-    let period = PointerInfo::mouse(Vec2d { x: 280.0, y: 210.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                period.pos,
-                &ElementEvent::PointerDown(period)
-            )
-            .is_consumed()
-    );
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                period.pos,
-                &ElementEvent::Scroll {
-                    delta: Vec2d { x: 0.0, y: -32.0 },
-                    phase: TouchPhase::Moved,
-                    kind: ScrollDeltaKind::Pixel,
-                    is_direct_manipulation: false,
-                },
-            )
-            .is_consumed()
-    );
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::Enter))
-            .is_consumed()
-    );
-
-    assert_eq!(values.borrow().len(), 1);
-    assert_eq!(values.borrow()[0].unwrap().time(), TimeOfDay::midnight());
 }
 
 #[tokio::test]
@@ -447,6 +248,22 @@ async fn color_picker_view_stays_compact_when_its_overlay_is_closed() {
             .is_consumed()
     );
     assert_eq!(element.layout(&ctx).height, 42.0);
+}
+
+/// A padded container in a stretched cell takes its padding off the most, and not off the least.
+#[tokio::test]
+async fn picker_fields_are_laid_out_when_the_least_is_more_than_the_most() {
+    let mut ctx = context();
+    ctx.box_constraint = BoxConstraint { min_width: 312.0, min_height: 100.0, max_width: 280.0, max_height: 68.0 };
+    let fields = [
+        ColorPickerView::new().to_element(&ctx),
+        DatePickerView::new().to_element(&ctx),
+        TimePickerView::new().to_element(&ctx),
+        DateTimePickerView::new().to_element(&ctx),
+    ];
+    for field in fields {
+        assert_eq!(field.layout(&ctx).width, 312.0, "the least wins, as it does in the panels");
+    }
 }
 
 #[tokio::test]
@@ -528,371 +345,6 @@ async fn color_picker_overlay_paints_a_separating_border() {
                     && border_color.b == outline_b
                     && border_color.a == outline_a
             ))
-    );
-}
-
-#[tokio::test]
-async fn date_time_view_opens_edits_and_confirms_through_keyboard() {
-    let date_time_values = Rc::new(RefCell::new(Vec::new()));
-    let observed_date_time = Rc::clone(&date_time_values);
-    let date_time = DateTimePickerView::new()
-        .use_24_hours(true)
-        .on_selection(move |value| observed_date_time.borrow_mut().push(value));
-    let ctx = context();
-    let date_time_element = date_time.to_element(&ctx);
-    date_time_element.layout(&ctx);
-    date_time_element.update(&ctx);
-    let mut dispatcher = EventDispatcher::new();
-
-    for event in [
-        key(NamedKey::Enter),
-        key_with_modifiers(
-            NamedKey::ArrowRight,
-            Modifiers {
-                ctrl: true,
-                ..Modifiers::default()
-            },
-        ),
-        key(NamedKey::ArrowUp),
-        key_with_modifiers(
-            NamedKey::ArrowRight,
-            Modifiers {
-                ctrl: true,
-                ..Modifiers::default()
-            },
-        ),
-        key(NamedKey::ArrowRight),
-        key_with_modifiers(
-            NamedKey::ArrowRight,
-            Modifiers {
-                ctrl: true,
-                ..Modifiers::default()
-            },
-        ),
-        key(NamedKey::ArrowUp),
-        key_with_modifiers(
-            NamedKey::ArrowRight,
-            Modifiers {
-                ctrl: true,
-                ..Modifiers::default()
-            },
-        ),
-        key(NamedKey::ArrowRight),
-        key(NamedKey::Enter),
-    ] {
-        assert!(
-            dispatcher
-                .dispatch(date_time_element.as_ref(), Vec2d::default(), &event)
-                .is_consumed()
-        );
-    }
-    assert_eq!(date_time_values.borrow().len(), 1);
-    assert_eq!(
-        date_time_values.borrow()[0].unwrap().date(),
-        Date::try_new(1970, 1, 2).unwrap()
-    );
-    assert_eq!(
-        date_time_values.borrow()[0].unwrap().time(),
-        TimeOfDay::try_new(1, 1, 1, 0).unwrap()
-    );
-}
-
-#[tokio::test]
-async fn date_time_picker_view_selects_an_hour_from_the_time_wheel() {
-    let values = Rc::new(RefCell::new(Vec::new()));
-    let observed = Rc::clone(&values);
-    let view =
-        DateTimePickerView::new().on_selection(move |value| observed.borrow_mut().push(value));
-    let ctx = context_with_max(420.0, 1000.0);
-    let element = ModalHost::new().child(view).to_element(&ctx);
-    element.layout(&ctx);
-    element.update(&ctx);
-    let mut dispatcher = EventDispatcher::new();
-
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::Enter))
-            .is_consumed()
-    );
-    element.update(&ctx);
-    let time_field = PointerInfo::mouse(Vec2d { x: 240.0, y: 56.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                time_field.pos,
-                &ElementEvent::PointerDown(time_field),
-            )
-            .is_consumed()
-    );
-
-    let next_hour = PointerInfo::mouse(Vec2d { x: 40.0, y: 236.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                next_hour.pos,
-                &ElementEvent::PointerDown(next_hour),
-            )
-            .is_consumed()
-    );
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::Enter))
-            .is_consumed()
-    );
-
-    assert_eq!(
-        values.borrow().as_slice(),
-        &[Some(
-            aimer_picker::DateTime::try_new(
-                Date::try_new(1970, 1, 1).unwrap(),
-                TimeOfDay::try_new(1, 0, 0, 0).unwrap(),
-                aimer_picker::TimeZonePolicy::Utc,
-            )
-            .unwrap(),
-        )]
-    );
-}
-
-#[tokio::test]
-async fn time_picker_view_scrolls_a_24_hour_column_and_confirms_it() {
-    let initial = TimeOfDay::try_new(9, 30, 0, 0).unwrap();
-    let values = Rc::new(RefCell::new(Vec::new()));
-    let observed = Rc::clone(&values);
-    let view = TimePickerView::new()
-        .picker(TimePicker::new(Some(initial)))
-        .height(300.0)
-        .use_24_hours(true)
-        .on_selection(move |value| observed.borrow_mut().push(value));
-    let ctx = context_with_max(420.0, 1000.0);
-    let element = ModalHost::new().child(view).to_element(&ctx);
-    element.layout(&ctx);
-    element.update(&ctx);
-    let mut dispatcher = EventDispatcher::new();
-
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::Enter))
-            .is_consumed()
-    );
-    element.update(&ctx);
-
-    let draw_list = painted(&element, &ctx);
-    let texts = draw_list
-        .as_slice()
-        .iter()
-        .filter_map(|command| match command {
-            DrawCommand::DrawText { text, .. } => Some(text.as_ref()),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    assert!(texts.iter().any(|text| *text == "09"));
-    assert!(!texts.iter().any(|text| *text == "AM" || *text == "PM"));
-
-    let down = PointerInfo::mouse(Vec2d { x: 45.0, y: 166.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), down.pos, &ElementEvent::PointerDown(down))
-            .is_consumed()
-    );
-    let move_to = PointerInfo::mouse(Vec2d { x: 45.0, y: 102.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                move_to.pos,
-                &ElementEvent::PointerMove(move_to)
-            )
-            .is_consumed()
-    );
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                move_to.pos,
-                &ElementEvent::PointerUp(move_to)
-            )
-            .is_consumed()
-    );
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::Enter))
-            .is_consumed()
-    );
-
-    assert_eq!(
-        values.borrow().as_slice(),
-        &[TimeOfDay::try_new(11, 30, 0, 0).unwrap()]
-    );
-}
-
-#[tokio::test]
-async fn time_picker_view_applies_a_smooth_scroll_frame_to_the_active_column() {
-    let initial = TimeOfDay::try_new(9, 30, 0, 0).unwrap();
-    let values = Rc::new(RefCell::new(Vec::new()));
-    let observed = Rc::clone(&values);
-    let view = TimePickerView::new()
-        .picker(TimePicker::new(Some(initial)))
-        .use_24_hours(true)
-        .on_selection(move |value| observed.borrow_mut().push(value));
-    let ctx = context_with_max(420.0, 1000.0);
-    let element = ModalHost::new().child(view).to_element(&ctx);
-    element.layout(&ctx);
-    element.update(&ctx);
-    let mut dispatcher = EventDispatcher::new();
-
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::Enter))
-            .is_consumed()
-    );
-    element.update(&ctx);
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                Vec2d { x: 45.0, y: 166.0 },
-                &ElementEvent::Scroll {
-                    delta: Vec2d { x: 0.0, y: -32.0 },
-                    phase: TouchPhase::Moved,
-                    kind: ScrollDeltaKind::Pixel,
-                    is_direct_manipulation: false,
-                },
-            )
-            .is_consumed()
-    );
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::Enter))
-            .is_consumed()
-    );
-
-    assert_eq!(
-        values.borrow().as_slice(),
-        &[TimeOfDay::try_new(10, 30, 0, 0).unwrap()]
-    );
-}
-
-#[tokio::test]
-async fn time_picker_view_scrolls_the_column_under_the_pointer() {
-    let initial = TimeOfDay::try_new(9, 30, 0, 0).unwrap();
-    let values = Rc::new(RefCell::new(Vec::new()));
-    let observed = Rc::clone(&values);
-    let view = TimePickerView::new()
-        .picker(TimePicker::new(Some(initial)))
-        .use_24_hours(true)
-        .on_selection(move |value| observed.borrow_mut().push(value));
-    let ctx = context_with_max(420.0, 1000.0);
-    let element = ModalHost::new().child(view).to_element(&ctx);
-    element.layout(&ctx);
-    element.update(&ctx);
-    let mut dispatcher = EventDispatcher::new();
-
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::Enter))
-            .is_consumed()
-    );
-    element.update(&ctx);
-    let hover = PointerInfo::mouse(Vec2d { x: 150.0, y: 166.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                hover.pos,
-                &ElementEvent::PointerMove(hover)
-            )
-            .is_consumed()
-    );
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                hover.pos,
-                &ElementEvent::Scroll {
-                    delta: Vec2d { x: 0.0, y: -32.0 },
-                    phase: TouchPhase::Moved,
-                    kind: ScrollDeltaKind::Pixel,
-                    is_direct_manipulation: false,
-                },
-            )
-            .is_consumed()
-    );
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::Enter))
-            .is_consumed()
-    );
-
-    assert_eq!(
-        values.borrow().as_slice(),
-        &[TimeOfDay::try_new(9, 31, 0, 0).unwrap()]
-    );
-}
-
-#[tokio::test]
-async fn time_picker_uses_one_period_label_and_allows_switching_to_pm() {
-    let initial = TimeOfDay::try_new(1, 30, 0, 0).unwrap();
-    let values = Rc::new(RefCell::new(Vec::new()));
-    let observed = Rc::clone(&values);
-    let view = TimePickerView::new()
-        .picker(TimePicker::new(Some(initial)))
-        .use_24_hours(false)
-        .on_selection(move |value| observed.borrow_mut().push(value));
-    let ctx = context_with_max(420.0, 1000.0);
-    let element = ModalHost::new().child(view).to_element(&ctx);
-    element.layout(&ctx);
-    element.update(&ctx);
-    let mut dispatcher = EventDispatcher::new();
-
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::Enter))
-            .is_consumed()
-    );
-    element.update(&ctx);
-    let period_count = {
-        let draw_list = painted(&element, &ctx);
-        draw_list
-            .as_slice()
-            .iter()
-            .filter(|command| matches!(
-                command,
-                DrawCommand::DrawText { text, .. } if text.as_ref() == "AM" || text.as_ref() == "PM"
-            ))
-            .count()
-    };
-    assert_eq!(period_count, 1);
-
-    let period = PointerInfo::mouse(Vec2d { x: 280.0, y: 166.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                period.pos,
-                &ElementEvent::PointerDown(period)
-            )
-            .is_consumed()
-    );
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                period.pos,
-                &ElementEvent::PointerUp(period)
-            )
-            .is_consumed()
-    );
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::Enter))
-            .is_consumed()
-    );
-
-    assert_eq!(
-        values.borrow().as_slice(),
-        &[TimeOfDay::try_new(13, 30, 0, 0).unwrap()]
     );
 }
 
@@ -1034,4 +486,224 @@ async fn color_picker_view_opens_edits_and_confirms_through_keyboard() {
         open.send(Vec2d::default(), &key(name));
     }
     assert_eq!(open.selected.borrow().as_slice(), &[Hsva::try_new(1, 100, 100, 100).unwrap()]);
+}
+
+/// A mounted field whose panel is open, and what it confirmed.
+struct OpenField<T> {
+    element: aimer_widget::AnyElement,
+    ctx: BuildContext<'static>,
+    dispatcher: EventDispatcher,
+    selected: Rc<RefCell<Vec<T>>>,
+}
+
+impl<T: 'static> OpenField<T> {
+    fn new<W: Widget + 'static>(view: impl FnOnce(Rc<RefCell<Vec<T>>>) -> W) -> Self {
+        let selected = Rc::new(RefCell::new(Vec::new()));
+        let ctx = context_with_max(420.0, 600.0);
+        let element = ModalHost::new().child(view(Rc::clone(&selected))).to_element(&ctx);
+        element.layout(&ctx);
+        element.update(&ctx);
+        let mut this = Self { element, ctx, dispatcher: EventDispatcher::new(), selected };
+        this.press(10.0, 10.0);
+        this
+    }
+
+    fn send(&mut self, at: Vec2d, event: &ElementEvent) -> bool {
+        let consumed = self.dispatcher.dispatch(self.element.as_ref(), at, event).is_consumed();
+        self.element.update(&self.ctx);
+        consumed
+    }
+
+    fn press(&mut self, x: f32, y: f32) {
+        let down = PointerInfo::mouse(Vec2d { x, y }, PointerButton::Primary);
+        self.send(down.pos, &ElementEvent::PointerDown(down));
+        self.send(down.pos, &ElementEvent::PointerUp(down));
+    }
+
+    fn keys(&mut self, keys: impl IntoIterator<Item = NamedKey>) {
+        for name in keys {
+            assert!(self.send(Vec2d::default(), &key(name.clone())), "{name:?} was not taken");
+        }
+    }
+
+    fn type_text(&mut self, text: &str) {
+        for ch in text.chars() {
+            let event = ElementEvent::CharInput { ch, action: KeyAction::Pressed, modifiers: Modifiers::default() };
+            assert!(self.send(Vec2d::default(), &event), "{ch:?} was not taken");
+        }
+    }
+
+    /// Whether `wanted` is drawn, in the field or in the panel.
+    fn shows(&self, wanted: &str) -> bool {
+        painted(&self.element, &self.ctx)
+            .iter()
+            .any(|command| matches!(command, DrawCommand::DrawText { text, .. } if text.as_ref() == wanted))
+    }
+}
+
+fn date(year: i32, month: u8, day: u8) -> Date {
+    Date::try_new(year, month, day).unwrap()
+}
+
+fn time(hour: u8, minute: u8, second: u8) -> TimeOfDay {
+    TimeOfDay::try_new(hour, minute, second, 0).unwrap()
+}
+
+fn open_date(picker: DatePicker) -> OpenField<DateSelection> {
+    OpenField::new(|selected| {
+        DatePickerView::new().picker(picker).on_selection(move |selection| selected.borrow_mut().push(selection))
+    })
+}
+
+#[tokio::test]
+async fn date_picker_view_confirms_a_navigated_date() {
+    let mut open = open_date(DatePicker::new(Some(date(2024, 5, 15))));
+    assert!(open.shows("May 2024"));
+    open.keys([NamedKey::ArrowRight]);
+    assert!(open.selected.borrow().is_empty(), "not before the panel is closed");
+    assert!(open.shows("2024-05-16"), "the field shows what is being picked");
+    open.keys([NamedKey::Enter]);
+    assert_eq!(open.selected.borrow().as_slice(), &[DateSelection::Single(Some(date(2024, 5, 16)))]);
+    assert!(!aimer_modal::ModalController::is_showing());
+}
+
+#[tokio::test]
+async fn date_picker_view_is_confirmed_by_a_press_outside_and_not_by_escape() {
+    for (escape, confirmed) in [(false, 1), (true, 0)] {
+        let mut open = open_date(DatePicker::new(Some(date(2024, 5, 15))));
+        open.keys([NamedKey::ArrowDown]);
+        if escape {
+            open.send(Vec2d::default(), &key(NamedKey::Escape));
+        } else {
+            open.press(410.0, 590.0);
+        }
+        open.element.update(&open.ctx);
+        assert_eq!(open.selected.borrow().len(), confirmed);
+        assert!(!aimer_modal::ModalController::is_showing());
+        assert!(open.shows(if escape { "2024-05-15" } else { "2024-05-22" }));
+    }
+}
+
+#[tokio::test]
+async fn date_picker_view_gives_up_a_range_with_one_end() {
+    let before = DateSelection::Range { start: Some(date(2024, 5, 10)), end: Some(date(2024, 5, 15)) };
+    let picker = || DatePicker::try_range(before, DateBounds::unbounded(), aimer_picker::DateRangePolicy::inclusive()).unwrap();
+    let mut open = open_date(picker());
+    // The focus is on the last day of the range, so the next one begins another.
+    open.keys([NamedKey::ArrowRight, NamedKey::Enter]);
+    assert!(aimer_modal::ModalController::is_showing(), "the second end is still to come");
+    open.press(410.0, 590.0);
+    open.element.update(&open.ctx);
+    assert!(open.selected.borrow().is_empty());
+    assert!(open.shows("2024-05-10 – 2024-05-15"));
+
+    let mut open = open_date(picker());
+    open.keys([NamedKey::ArrowRight, NamedKey::Enter, NamedKey::ArrowDown, NamedKey::Enter, NamedKey::Enter]);
+    let after = DateSelection::Range { start: Some(date(2024, 5, 16)), end: Some(date(2024, 5, 23)) };
+    assert_eq!(open.selected.borrow().as_slice(), &[after]);
+}
+
+#[tokio::test]
+async fn date_time_view_opens_edits_and_confirms_through_keyboard() {
+    let mut open = OpenField::new(|selected| {
+        DateTimePickerView::new().use_24_hours(true).on_selection(move |value| selected.borrow_mut().push(value))
+    });
+    assert!(open.shows("1970-01-01 00:00:00 UTC"));
+    open.keys([NamedKey::ArrowRight, NamedKey::Tab, NamedKey::ArrowUp, NamedKey::Tab]);
+    // Two digits go on to the seconds by themselves.
+    open.type_text("425");
+    open.keys([NamedKey::Enter]);
+    let picked = open.selected.borrow()[0].unwrap();
+    assert_eq!((picked.date(), picked.time()), (date(1970, 1, 2), time(1, 42, 5)));
+    assert_eq!(open.selected.borrow().len(), 1);
+}
+
+#[tokio::test]
+async fn date_time_view_shows_the_date_and_the_time_together() {
+    let open = OpenField::<()>::new(|_| DateTimePickerView::new());
+    assert!(open.shows("January 1970") && open.shows("AM") && open.shows("31"));
+}
+
+fn open_time(initial: TimeOfDay, use_24_hours: bool, seconds: bool) -> OpenField<TimeOfDay> {
+    OpenField::new(|selected| {
+        TimePickerView::new()
+            .picker(TimePicker::new(Some(initial)))
+            .use_24_hours(use_24_hours)
+            .seconds(seconds)
+            .on_selection(move |value| selected.borrow_mut().push(value))
+    })
+}
+
+#[tokio::test]
+async fn time_picker_view_types_a_time_and_confirms_it() {
+    let mut open = open_time(time(9, 30, 0), true, true);
+    assert!(open.shows("09") && !open.shows("AM"));
+    open.type_text("1745");
+    open.keys([NamedKey::Enter]);
+    assert_eq!(open.selected.borrow().as_slice(), &[time(17, 45, 0)]);
+}
+
+#[tokio::test]
+async fn time_picker_view_without_seconds_does_not_keep_those_there_were() {
+    let mut open = open_time(time(9, 30, 17), true, false);
+    assert!(open.shows("09:30") && !open.shows("17"));
+    open.keys([NamedKey::ArrowUp, NamedKey::Enter]);
+    assert_eq!(open.selected.borrow().as_slice(), &[time(10, 30, 0)]);
+}
+
+#[tokio::test]
+async fn time_picker_view_goes_to_the_other_half_of_the_day_with_a_press_or_its_letter() {
+    // The four segments of the narrowest panel, which hangs 46 under the top: 12 + 104 + 6 is where the last begins.
+    let period = (140.0, 46.0 + 12.0 + 15.0);
+    let mut open = open_time(time(1, 30, 0), false, true);
+    assert!(open.shows("AM") && !open.shows("PM"));
+    open.press(period.0, period.1);
+    assert!(open.shows("PM") && !open.shows("AM"));
+    open.type_text("a");
+    assert!(open.shows("AM"));
+    open.type_text("p");
+    open.keys([NamedKey::Enter]);
+    assert_eq!(open.selected.borrow().as_slice(), &[time(13, 30, 0)]);
+}
+
+#[tokio::test]
+async fn time_picker_view_scrolls_the_segment_under_the_pointer() {
+    let mut open = open_time(time(9, 30, 0), true, true);
+    // In the 24-hour clock the numbers and the stepper are 132 wide, in the middle of 208.
+    let minute = Vec2d { x: 38.0 + 38.0 + 14.0, y: 46.0 + 12.0 + 15.0 };
+    let hover = PointerInfo::mouse(minute, PointerButton::Primary);
+    open.send(minute, &ElementEvent::PointerMove(hover));
+    let scroll = |y: f32, kind| ElementEvent::Scroll {
+        delta: Vec2d { x: 0.0, y },
+        phase: TouchPhase::Moved,
+        kind,
+        is_direct_manipulation: false,
+    };
+    // Two halves of a step are one, and a notch of a wheel is one too.
+    for (delta, kind) in [(8.0, ScrollDeltaKind::Pixel), (8.0, ScrollDeltaKind::Pixel), (3.0, ScrollDeltaKind::Line)] {
+        assert!(open.send(minute, &scroll(delta, kind)));
+    }
+    open.keys([NamedKey::Enter]);
+    assert_eq!(open.selected.borrow().as_slice(), &[time(9, 32, 0)]);
+}
+
+/// An input method gives more than one digit at once.
+#[tokio::test]
+async fn time_picker_view_takes_digits_that_come_together() {
+    let mut open = open_time(time(9, 30, 0), true, true);
+    let event = |text: &str| ElementEvent::TextInput {
+        text: text.to_owned(),
+        action: KeyAction::Pressed,
+        modifiers: Modifiers::default(),
+    };
+    // The first of these leaves the hour before its second digit, and the other two after it.
+    for text in ["1:45", "1745", "17:45"] {
+        open.send(Vec2d::default(), &event(text));
+        assert!(open.shows(&format!("{}:45:00", if text.len() == 4 && text.contains(':') { "01" } else { "17" })), "{text}");
+        open.keys([NamedKey::ArrowLeft, NamedKey::ArrowLeft]);
+    }
+    // Nothing in this is for a time.
+    open.send(Vec2d::default(), &event("né"));
+    open.keys([NamedKey::Enter]);
+    assert_eq!(open.selected.borrow().as_slice(), &[time(17, 45, 0)]);
 }

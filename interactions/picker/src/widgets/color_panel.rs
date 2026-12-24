@@ -712,6 +712,11 @@ impl LayoutElement for ColorPanelElement {
         self.computed_size(ctx)
     }
 
+    /// None to keep: a scroll moves this without laying it out again, so where it is now is asked for with each event.
+    fn event_tree_bounds(&self) -> Option<(Vec2d, Vec2d)> {
+        None
+    }
+
     fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> {
         self.bounds.pos_start_end()
     }

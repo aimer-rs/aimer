@@ -1,12 +1,6 @@
-use aimer_attribute::position::Vec2d;
 use aimer_events::element::{Modifiers, NamedKey};
 
-use super::{
-    CALENDAR_HEADER, CALENDAR_WEEKDAYS, Calendar, CalendarNavigation, Date,
-    DateSelection, DateTime, DateTimePicker, DateTimePickerPolicy, PICKER_FIELD_HEIGHT,
-    PICKER_FOOTER_HEIGHT, TimeOfDay, TimeZonePolicy,
-};
-use crate::TimePicker;
+use crate::{CalendarNavigation, Date, DateTime, DateTimePicker, DateTimePickerPolicy, TimeOfDay, TimeZonePolicy};
 
 pub(super) fn default_datetime_picker() -> DateTimePicker {
     let value = DateTime::try_new(default_date(), TimeOfDay::midnight(), TimeZonePolicy::Utc)
@@ -18,16 +12,8 @@ pub(super) fn default_datetime_picker() -> DateTimePicker {
     .expect("default date-time policy accepts its value")
 }
 
-pub(super) fn default_time_picker() -> TimePicker {
-    TimePicker::new(Some(TimeOfDay::midnight()))
-}
-
 pub(super) fn default_date() -> Date {
     Date::try_new(1970, 1, 1).expect("the epoch is a valid date")
-}
-
-pub(super) fn popup_height(total_height: f32) -> f32 {
-    (total_height - PICKER_FIELD_HEIGHT).max(PICKER_FOOTER_HEIGHT)
 }
 
 pub(super) fn calendar_navigation(
@@ -45,86 +31,4 @@ pub(super) fn calendar_navigation(
         NamedKey::End if modifiers.ctrl => CalendarNavigation::NextYear,
         _ => return None,
     })
-}
-
-pub(super) fn calendar_date_at(
-    calendar: &Calendar,
-    origin: Vec2d,
-    width: f32,
-    height: f32,
-    x: f32,
-    y: f32,
-) -> Option<Date> {
-    let local_x = x - origin.x;
-    let local_y = y - origin.y;
-    let cells_top = CALENDAR_HEADER + CALENDAR_WEEKDAYS;
-    let cell_width = width / 7.0;
-    let cell_height = (height - cells_top).max(0.0) / 6.0;
-    if cell_width <= 0.0
-        || cell_height <= 0.0
-        || local_x < 0.0
-        || local_x >= width
-        || local_y < cells_top
-        || local_y >= height
-    {
-        return None;
-    }
-    let column = (local_x / cell_width).floor() as usize;
-    let row = ((local_y - cells_top) / cell_height).floor() as usize;
-    calendar
-        .cells()
-        .get(row * 7 + column)
-        .map(|cell| cell.date())
-}
-
-pub(super) fn selection_label(selection: DateSelection) -> String {
-    match selection {
-        DateSelection::Single(Some(date)) => format_date(date),
-        DateSelection::Single(None) => "Select a date".to_owned(),
-        DateSelection::Range { start, end } => match (start, end) {
-            (Some(start), Some(end)) => format!("{} – {}", format_date(start), format_date(end)),
-            (Some(start), None) => format!("{} – …", format_date(start)),
-            _ => "Select a date range".to_owned(),
-        },
-    }
-}
-
-fn format_date(date: Date) -> String {
-    format!("{:04}-{:02}-{:02}", date.year(), date.month(), date.day())
-}
-
-pub(super) fn format_datetime(value: DateTime) -> String {
-    let time = value.time();
-    format!(
-        "{} {:02}:{:02}:{:02} ({:+}m)",
-        format_date(value.date()),
-        time.hour(),
-        time.minute(),
-        time.second(),
-        value.timezone().offset_minutes(),
-    )
-}
-
-pub(super) fn format_time(time: TimeOfDay, use_24_hours: bool) -> String {
-    if use_24_hours {
-        format!(
-            "{:02}:{:02}:{:02}",
-            time.hour(),
-            time.minute(),
-            time.second()
-        )
-    } else {
-        format!(
-            "{:02}:{:02}:{:02} {}",
-            hour12(time.hour()),
-            time.minute(),
-            time.second(),
-            if time.hour() >= 12 { "PM" } else { "AM" },
-        )
-    }
-}
-
-#[inline]
-fn hour12(hour: u8) -> u8 {
-    if hour % 12 == 0 { 12 } else { hour % 12 }
 }
