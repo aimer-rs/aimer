@@ -1,3 +1,4 @@
+mod ellipsis;
 mod plain_chunks;
 pub mod raw_text;
 pub mod selectable_text;

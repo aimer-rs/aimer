@@ -1,5 +1,6 @@
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use aimer_attribute::Vec2d;
 use aimer_attribute::size::ResolvedSize;
@@ -10,7 +11,7 @@ use aimer_utils::debug;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{TextOverflowMode, *};
 
-use super::plain_chunks;
+use super::{ellipsis, plain_chunks};
 use crate::TextSource;
 use crate::paragraph::Paragraph;
 use crate::paragraph::geometry::{DecorationPaint, prepare_decoration_paint};
@@ -56,6 +57,14 @@ struct RawTextAuxCache {
     /// What [`RawTextWidget::local_v2_paragraph_paint_data`] last worked out, and what it was
     /// worked out from.
     paragraph_paint: Option<ParagraphPaintMemo>,
+    shortened: Option<ShortenedMemo>,
+}
+
+/// What [`RawTextWidget::shortened`] last worked out: nothing, for a text that fits.
+struct ShortenedMemo {
+    /// The width the text was given, as bits, and the generation of the fonts it was measured with.
+    key: (u32, u64),
+    shown: Option<Arc<str>>,
 }
 
 /// The paint data of a paragraph, kept for the layout, scale and box it was derived for. The layout
@@ -117,6 +126,8 @@ struct LocalV2TextPaint {
     origin_offset: Vec2d,
     /// Where alignment puts the glyphs in the box, in logical pixels.
     aligned: (f32, f32),
+    /// What is drawn when the text does not fit and ends in an ellipsis.
+    shortened: Option<Arc<str>>,
 }
 
 struct LocalV2ParagraphPaint {
@@ -155,6 +166,46 @@ impl RawTextWidget {
         !self.uses_paragraph_layout() && self.text_style.text_decoration.line.is_none()
     }
 
+    /// The text to show instead of this one because it is wider than its box and ends in an ellipsis.
+    ///
+    /// Asked by the layout and on every frame, so the answer is kept for as long as the width and the fonts stay.
+    fn shortened(&self, ctx: &BuildContext) -> Option<Arc<str>> {
+        if self.text_style.text_overflow != TextOverflow::Ellipsis {
+            return None;
+        }
+        let constraint = ctx.box_constraint.max_width;
+        let width = if constraint > 0.0 && constraint < f32::MAX {
+            constraint
+        } else {
+            ctx.parent_size.width
+        };
+        let key = (width.to_bits(), text_layout_epoch());
+        let remembered = self.cache.with_extra(|slot: &mut Option<RawTextAuxCache>| {
+            let memo = slot.as_ref()?.shortened.as_ref()?;
+            (memo.key == key).then(|| memo.shown.clone())
+        });
+        if let Some(shown) = remembered {
+            return shown;
+        }
+        let shown = ellipsis::shorten(self.text.as_str(), width, |text| {
+            ctx.canvas.measure_text_styled(
+                text,
+                self.font_size(),
+                self.text_style.font_family,
+                self.text_style.font_style,
+                self.text_style.font_weight.numeric(),
+            )
+        })
+        .map(Arc::from);
+        self.cache.with_extra(|slot: &mut Option<RawTextAuxCache>| {
+            slot.get_or_insert_with(RawTextAuxCache::default).shortened = Some(ShortenedMemo {
+                key,
+                shown: shown.clone(),
+            });
+        });
+        shown
+    }
+
     fn local_v2_paint_data(&self, ctx: &BuildContext) -> Option<LocalV2TextPaint> {
         if !self.uses_plain_glyph_paint() {
             return None;
@@ -191,8 +242,9 @@ impl RawTextWidget {
             return None;
         }
         let max_width = if overflow == TextOverflowMode::Wrap { width } else { 0.0 };
+        let shortened = self.shortened(ctx);
         let metrics = ctx.canvas.measure_text_metrics_styled(
-            self.text.as_str(),
+            shortened.as_deref().unwrap_or(self.text.as_str()),
             font_size,
             max_width,
             self.text_style.font_family,
@@ -222,6 +274,7 @@ impl RawTextWidget {
 
         Some(LocalV2TextPaint {
             aligned,
+            shortened,
             width,
             height,
             font_size,
@@ -403,7 +456,7 @@ impl RawTextWidget {
         .flatten();
         let Some(chunks) = chunks else {
             canvas.draw_text_styled(
-                std::sync::Arc::<str>::from(self.text.as_str()),
+                data.shortened.unwrap_or_else(|| Arc::from(self.text.as_str())),
                 aimer_cupid::utilities::Vec2d::new(draw_origin.x, draw_origin.y + data.baseline),
                 data.font_size,
                 self.text_style.color.into(),
@@ -688,8 +741,9 @@ impl LayoutElement for RawTextWidget {
                 }
             }
             _ => {
+                let shortened = self.shortened(ctx);
                 let metrics = ctx.canvas.measure_text_metrics_styled(
-                    &self.text,
+                    shortened.as_deref().unwrap_or(self.text.as_str()),
                     font_size,
                     0.0,
                     self.text_style.font_family,
@@ -726,11 +780,14 @@ impl LayoutElement for RawTextWidget {
                     paragraph.invalidate();
                 }
                 auxiliary.plain_decorations = None;
+                auxiliary.shortened = None;
             }
         });
     }
 }
 
+#[cfg(test)]
+mod ellipsis_tests;
 #[cfg(test)]
 mod paint_data_tests;
 #[cfg(test)]

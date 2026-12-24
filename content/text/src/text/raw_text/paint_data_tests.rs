@@ -16,7 +16,7 @@ use crate::{SpanStyle, StyledRange, TextSource};
 
 use super::{RawTextWidget, paragraph_paint_computations, reset_paragraph_paint_computations};
 
-fn context(runtime: &tokio::runtime::Runtime, width: f32, height: f32, scale: f32) -> BuildContext<'static> {
+pub(super) fn context(runtime: &tokio::runtime::Runtime, width: f32, height: f32, scale: f32) -> BuildContext<'static> {
     // The canvas outlives the test; leaking keeps the borrow `'static`.
     let inner: &'static InnerCanvas = Box::leak(Box::new(InnerCanvas::new()));
     let mut context = BuildContext::new(
