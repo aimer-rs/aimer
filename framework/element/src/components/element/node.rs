@@ -799,11 +799,13 @@ impl<E: Element + 'static> EventElement for ElementNode<E> {
     }
 
     fn perform_semantic_action(&self, action: &aimer_accessibility::SemanticAction) -> bool {
-        self.element.perform_semantic_action(action)
+        aimer_utils::recover_handler(|| self.element.perform_semantic_action(action)).unwrap_or(true)
     }
 
     fn on_event(&self, event: &ElementEvent) -> EventResult {
-        let result = self.element.on_event(event);
+        // Every element is reached through its node, and the routing around it is not part of
+        // this call, so captures and focus stay in order. A handler that panicked had the event.
+        let result = aimer_utils::recover_handler(|| self.element.on_event(event)).unwrap_or(EventResult::consumed());
         if result.needs_redraw() {
             super::mark_event_paint_invalidated(self.id.get());
         }
@@ -811,7 +813,8 @@ impl<E: Element + 'static> EventElement for ElementNode<E> {
     }
 
     fn on_event_with_context(&self, event: &ElementEvent, context: &mut EventDispatchContext<'_, '_>) -> EventResult {
-        let result = self.element.on_event_with_context(event, context);
+        let result = aimer_utils::recover_handler(|| self.element.on_event_with_context(event, context))
+            .unwrap_or(EventResult::consumed());
         if result.needs_redraw() {
             super::mark_event_paint_invalidated(self.id.get());
         }

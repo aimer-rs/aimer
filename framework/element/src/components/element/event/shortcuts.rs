@@ -2,6 +2,7 @@
 
 use aimer_events::element::{ElementEvent, KeyAction};
 use aimer_shortcut::{KeyChord, ShortcutScope, scopes_alive};
+use aimer_utils::recover_handler;
 use smallvec::SmallVec;
 
 use super::*;
@@ -73,14 +74,15 @@ pub(super) fn dispatch_shortcut(root: &dyn Element, event: &ElementEvent) -> Eve
 
     let focused = walk.around_focus.iter().flat_map(|scopes| scopes.iter().rev());
     for scope in focused.chain(walk.window.iter()) {
-        if scope.activate(&chord, repeating).is_claimed() {
+        // An action that panicked was bound to the chord all the same.
+        if recover_handler(|| scope.activate(&chord, repeating)).is_none_or(|ran| ran.is_claimed()) {
             return EventResult::consumed();
         }
     }
     // The application menu comes last: a native menu bar has already claimed
     // its accelerators before they get here, and where there is none these are
     // the menu's shortcuts.
-    if aimer_shortcut::menu::activate_chord(&chord, repeating).is_claimed() {
+    if recover_handler(|| aimer_shortcut::menu::activate_chord(&chord, repeating)).is_none_or(|ran| ran.is_claimed()) {
         return EventResult::consumed();
     }
     EventResult::ignored()
@@ -103,6 +105,6 @@ pub(super) fn notify_modifiers(root: &dyn Element, held: &aimer_events::element:
     let held = aimer_shortcut::ChordMods::from_event(held);
     let focused = walk.around_focus.iter().flat_map(|scopes| scopes.iter());
     for scope in focused.chain(walk.window.iter()) {
-        scope.modifiers_changed(held);
+        recover_handler(|| scope.modifiers_changed(held));
     }
 }
