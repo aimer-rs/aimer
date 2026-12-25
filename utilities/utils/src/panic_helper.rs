@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 use std::{env, fs};
 
 mod capture;
+mod handler;
 
 /// The path of each source file in its workspace, and its text.
 type Sources = &'static [(&'static str, &'static str)];
@@ -15,6 +16,8 @@ type Sources = &'static [(&'static str, &'static str)];
 static PROVIDED: OnceLock<Sources> = OnceLock::new();
 
 pub use capture::{PanicSite, PanicWatch};
+pub(crate) use handler::RecoveredHandler;
+pub use handler::{panic_message, recover_handler};
 
 /// Formats concise diagnostics for tracked panic call sites.
 pub struct PanicHelper;

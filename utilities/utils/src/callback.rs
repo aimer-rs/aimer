@@ -22,7 +22,7 @@ type SpawnedFuture = Pin<Box<dyn Future<Output = ()>>>;
 /// hand-written at every call site, and the copies disagreed — some reached for
 /// the ambient runtime, one silently did nothing at all.
 fn spawn(future: SpawnedFuture) {
-    if aimer_venus::spawn_local(future).is_none() {
+    if aimer_venus::spawn_local(crate::panic_helper::RecoveredHandler(future)).is_none() {
         crate::log::warn("an async callback was discarded: no Venus runtime is installed");
     }
 }
