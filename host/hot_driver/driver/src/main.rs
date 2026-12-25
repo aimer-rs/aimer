@@ -295,7 +295,7 @@ impl G {
             return Ok(Ref::Fn(s));
         }
         self.resolved.insert(i, Ref::Fn(s.clone()));
-        if self.cache.enabled() && self.cache.pure_instance(&i) {
+        if self.cache.pure_instance(&i) {
             if self.cache.funcs.contains_key(&s) {
                 self.seen.insert(s.clone());
                 return Ok(Ref::Fn(s));
@@ -577,8 +577,7 @@ impl G {
         if !self.seen.insert(format!("dyn:{name}")) {
             return Ok(Ref::Dyn(name));
         }
-        if self.cache.enabled()
-            && self.cache.pure(t)
+        if self.cache.pure(t)
             && principal.as_ref().is_none_or(|p| {
                 let p = p.clone().skip_binder();
                 !p.def_id.krate().is_local
@@ -693,6 +692,7 @@ impl G {
                 Some(r) => return Err(format!("native drop {r:?} in vtable")),
             },
             methods,
+            library: false,
         });
         Ok(Ref::Dyn(name))
     }
@@ -861,6 +861,12 @@ fn build(reuse: bool, symbols: &str) -> bool {
         }
     }
     let t2 = t0.elapsed();
+    for f in &mut g.m.funcs {
+        f.library = g.cache.is_pure(&f.name)
+    }
+    for d in &mut g.m.dyns {
+        d.library = g.cache.is_pure(&d.name)
+    }
     g.cache.save(&g.m);
     // A type only kept functions mention was not looked at in this run, so what was found out about it then still counts.
     let mut tails = tail::finish(&g.facts);

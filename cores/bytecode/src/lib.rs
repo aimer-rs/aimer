@@ -149,6 +149,8 @@ pub struct Func {
     /// A hash of all places in the source that the function names. `hash` leaves them out, because a function that only
     /// moved in its file is still the same.
     pub places: u64,
+    /// Whether it is library code that names nothing of the app. Nor does anything it leads to, so no edit changes it.
+    pub library: bool,
 }
 /// In `Func::pads`: a panic must not pass here.
 pub const NO_UNWIND: u32 = u32::MAX;
@@ -177,6 +179,8 @@ pub struct Dyn {
     pub align: u32,
     pub drop: Option<String>,
     pub methods: Vec<Option<Ref>>,
+    /// As in [`Func::library`].
+    pub library: bool,
 }
 #[derive(Default)]
 pub struct Module {
@@ -435,7 +439,8 @@ rec!(Func {
     uses,
     pads,
     lines,
-    places
+    places,
+    library
 });
 rec!(Data {
     name,
@@ -449,7 +454,8 @@ rec!(Dyn {
     size,
     align,
     drop,
-    methods
+    methods,
+    library
 });
 rec!(Thunk { func, abi });
 rec!(Module {

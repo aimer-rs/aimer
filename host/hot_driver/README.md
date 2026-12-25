@@ -112,6 +112,15 @@ A panic names the same place in the source as in compiled Rust. A `#[track_calle
 as compiled ones do, and `Func::lines` lists the places of the VM's checks. Those places are not part of a function's hash:
 one that only moved in its file is replaced, so that it names the right line, but does not count as edited.
 
+## Memory
+There is no garbage collector: values are dropped where rustc says. `reclaim.rs` in `aimer_vm` frees replaced code:
+- After a reload, once every other thread has been outside interpreted code since. A thread that never leaves it, such as one
+  that waits in a loop of the app, keeps all code that is replaced from then on.
+- After `Vm::restart`, library functions that name nothing of the app stay as they are (`Func::library`, which `cache.rs`
+  in the driver decides). The app's old functions are freed and their places used again, except those an entry point or a
+  vtable leads to: compiled code may still have them as a callback.
+- Constants, vtables and entry points are never freed, as a value may point to them.
+
 ## Reload rules
 - A changed function is replaced; code already running finishes with its old version.
 - A closure that captures something else is a new closure; existing ones keep their old code.

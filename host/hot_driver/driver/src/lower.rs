@@ -425,6 +425,7 @@ impl L<'_> {
             pads: l.pads,
             lines: l.lines,
             places,
+            library: false,
         }
     }
 }

@@ -27,10 +27,10 @@ tail_v3: 0 replaced, 9 new, 118 unchanged
   dropped untouched
     log: drop old field
 tail_const: REFUSED, the layout of `Session` changed
-tail_const: 0 replaced, 112 new, 0 unchanged
+tail_const: 0 replaced, 42 new, 70 unchanged
   constant 42
   e <Shell> session 7 has ["hello"] [+]
-tail_race_v1: 0 replaced, 46 new, 0 unchanged
+tail_race_v1: 0 replaced, 39 new, 7 unchanged
   not patched
-tail_race_v2: 0 replaced, 157 new, 43 unchanged
+tail_race_v2: 0 replaced, 133 new, 67 unchanged
   200 values, 0 lost an update

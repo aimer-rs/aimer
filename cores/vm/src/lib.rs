@@ -10,16 +10,19 @@
 //!
 //! # Threads
 //! Each thread has its own [`Stack`]. Code is shared: functions and entry points are read
-//! without locks through atomic pointers and never freed, so a patch can land while other
-//! threads run. Everything only the loader needs is behind one mutex.
+//! without locks through atomic pointers, so a patch can land while other threads run. What
+//! it replaces is freed when no thread can be running it, see [`reclaim`]. Everything only the
+//! loader needs is behind one mutex.
 mod native;
 mod numbers;
 mod panics;
+mod reclaim;
 use aimer_bytecode::{ty as sc, *};
 use native::Regs;
 pub use native::Symbols;
 use numbers::{binary, cast, checked, holds_float, holds_small, holds4, holds8, over};
 use panics::{Running, catch, caught_panic};
+use reclaim::Pin;
 use std::{
     alloc::Layout,
     cell::Cell,
@@ -28,8 +31,8 @@ use std::{
     sync::{
         Mutex, OnceLock,
         atomic::{
-            AtomicPtr, AtomicUsize,
-            Ordering::{Acquire, Relaxed, Release},
+            AtomicPtr, AtomicU64, AtomicUsize,
+            Ordering::{AcqRel, Acquire, Relaxed, Release},
         },
     },
 };
@@ -48,12 +51,15 @@ pub struct LFunc {
     lines: Vec<u32>,
     places: u64,
     world: usize,
+    id: usize,
+    library: bool,
 }
 /// Bookkeeping for one concrete type viewed as one trait. Compiled code sees only `vtable`.
 pub struct LDyn {
     drop: AtomicUsize,
     vtable: AtomicPtr<usize>,
     methods: usize,
+    library: bool,
 }
 const NO_DROP: usize = usize::MAX;
 /// What an entry point given to compiled code runs.
@@ -119,6 +125,8 @@ struct Stack {
     /// Where this thread left the running function for compiled code or a panic, else null.
     pc: *const Ins,
     frames: Frames,
+    /// When this thread began to run interpreted code, or 0 while it does not. See [`Pin`].
+    pinned: AtomicU64,
     locals: HashMap<u64, *mut u8>,
 }
 /// By the numbers of the operators.
@@ -168,6 +176,7 @@ fn new_stack() -> *mut Stack {
                     at,
                     len: AtomicUsize::new(0),
                 },
+                pinned: AtomicU64::new(0),
                 locals: HashMap::new(),
             }));
             ALL.lock().expect("nothing panics while holding it").0.push(s);
@@ -187,13 +196,26 @@ struct Loader {
     names: HashMap<String, usize>,
     current: Vec<usize>,
     natives: HashMap<&'static str, usize>,
-    datas: HashMap<String, (*mut u8, Layout)>,
+    datas: HashMap<String, Memory>,
     dyns: HashMap<String, *mut LDyn>,
     entries: HashMap<usize, usize>,
     funcs: usize,
     slots: usize,
+    /// Places below `funcs` whose function was freed.
+    free: Vec<usize>,
+    /// Functions that are in the table no more, but that a thread may be running, with the time they left it.
+    retired: Vec<(*mut LFunc, u64)>,
+    /// Whether functions went away since [`Vm::sweep`] looked for those that nothing leads to.
+    sweep: bool,
 }
 unsafe impl Send for Loader {}
+/// Constant or static memory. It is never freed: a `&'static str` may be anywhere.
+struct Memory {
+    at: *mut u8,
+    layout: Layout,
+    /// Whether it is a constant that leads to nothing of the app.
+    library: bool,
+}
 pub struct Vm {
     libraries: &'static str,
     funcs: Box<[AtomicPtr<LFunc>]>,
@@ -238,7 +260,7 @@ impl Loader {
                 .natives
                 .get(s.as_str())
                 .unwrap_or_else(|| panic!("native symbol {s} missing; rebuild the host")),
-            Ref::Data(s) => self.datas[s].0 as usize,
+            Ref::Data(s) => self.datas[s].at as usize,
             Ref::Dyn(s) => self.dyns[s] as usize,
             Ref::Msg(_) | Ref::Old(_) => 0,
             // Only functions whose address is taken have an entry point.
@@ -255,6 +277,7 @@ impl Loader {
                         drop: NO_DROP.into(),
                         vtable: AtomicPtr::default(),
                         methods: 0,
+                        library: d.library,
                     }));
                     self.dyns.insert(d.name.clone(), p);
                     p
@@ -324,6 +347,9 @@ impl Vm {
                 entries: HashMap::new(),
                 funcs: 0,
                 slots: 0,
+                free: vec![],
+                retired: vec![],
+                sweep: false,
             }),
         });
     }
@@ -344,19 +370,25 @@ impl Vm {
     }
     /// Whether calling this function without arguments writes `size` bytes of result.
     pub fn takes_nothing_and_returns(&self, id: usize, size: usize) -> bool {
-        // SAFETY: functions are never freed.
-        let f = unsafe { &*self.func(id) };
-        f.args.is_empty() && f.ret as usize == size
+        // SAFETY: this is the stack of this thread, and pinned, it keeps the function in memory.
+        unsafe {
+            let _pin = Pin::new(stack());
+            self.func(id).as_ref().is_some_and(|f| f.args.is_empty() && f.ret as usize == size)
+        }
     }
-    /// Forgets all names, so the next module starts fresh. Values that outlive this keep
-    /// their old code, which stays in memory. The caller must have dropped the old widget tree:
+    /// Forgets the app, so the next module starts fresh. Library code stays, as it would be the
+    /// same again. Values that outlive this keep their old code, which stays in memory as long as
+    /// an entry point leads to it. The caller must have dropped the old widget tree:
     /// old and new versions of a type share a `TypeId`, so Aimer would match them with each other.
     pub fn restart(&self) {
         let mut l = self.loader.lock().expect("nothing panics while holding it");
-        l.names.clear();
-        l.datas.clear();
-        l.dyns.clear();
-        l.entries.clear();
+        // SAFETY: only the loader frees functions, and vtables are never freed.
+        let library = |id: usize| unsafe { self.func(id).as_ref().is_some_and(|f| f.library) };
+        l.names.retain(|_, id| library(*id));
+        l.entries.retain(|id, _| library(*id));
+        l.dyns.retain(|_, d| unsafe { (**d).library });
+        l.datas.retain(|_, d| d.library);
+        l.sweep = true;
         l.types.clear();
         l.tails.clear();
         l.current.clear();
@@ -400,8 +432,10 @@ impl Vm {
                 Slot::Drop(d) => return self.dropped(*d, r.x[0] as *mut u8),
                 Slot::Func { id, abi } => (*id, abi),
             };
+            let st = stack();
+            let _pin = Pin::new(st);
             let f = &*self.func(id);
-            let base = (*stack()).sp;
+            let base = (*st).sp;
             let (args, result) = native::describe(abi);
             let mut assign = native::Assign::default();
             for p in args {
@@ -478,12 +512,38 @@ impl Vm {
                 })?
             }
         }
+        if l.current.is_empty() {
+            // SAFETY: only the loader frees functions.
+            let same = |f: &Func, id: usize| unsafe {
+                self.func(id).as_ref().is_some_and(|old| old.hash == f.hash && f.library)
+            };
+            // Old values lead to the library code that stayed, so it must never be replaced by other code.
+            if m.funcs.iter().any(|f| l.names.get(&f.name).is_some_and(|id| !same(f, *id))) {
+                l.names.clear();
+                l.entries.clear();
+                l.dyns.clear();
+                l.datas.clear()
+            }
+            if l.sweep {
+                let library = l.names.values().copied().collect();
+                self.sweep(l, library)
+            }
+        }
+        let added = m.funcs.iter().filter(|f| !l.names.contains_key(&f.name)).count();
+        if l.funcs - l.free.len() + added > MAX_FUNCS {
+            return Err(format!(
+                "{added} more functions needed, {} left; start the program again",
+                MAX_FUNCS - (l.funcs - l.free.len())
+            ));
+        }
+        // SAFETY: vtables are never freed.
+        let has_table = |d: &Dyn| unsafe { l.dyns.get(&d.name).is_some_and(|o| (**o).methods == d.methods.len()) };
         let slots = m
             .thunks
             .iter()
             .filter(|t| l.names.get(&t.func).is_none_or(|id| !l.entries.contains_key(id)))
             .count()
-            + m.dyns.len();
+            + m.dyns.iter().filter(|d| !has_table(d)).count();
         if l.slots + slots > native::SLOTS {
             return Err(format!(
                 "{slots} more entry points needed, {} left; start the program again",
@@ -528,29 +588,31 @@ impl Vm {
         };
         for f in &m.funcs {
             if !l.names.contains_key(&f.name) {
-                assert!(l.funcs < MAX_FUNCS, "function table full");
-                l.names.insert(f.name.clone(), l.funcs);
-                l.funcs += 1
+                let id = l.free.pop().unwrap_or(l.funcs);
+                l.funcs = l.funcs.max(id + 1);
+                l.names.insert(f.name.clone(), id);
             }
         }
         // Until all of it is in place, this is neither version.
         l.version = 0;
-        if update.base.is_none() {
-            l.current.clear()
-        }
+        let before = match update.base {
+            None => std::mem::take(&mut l.current),
+            Some(_) => vec![],
+        };
         let gone: HashSet<usize> = update.removed.iter().map(|f| l.names[f]).collect();
         l.current.retain(|id| !gone.contains(id));
         l.current.extend(m.funcs.iter().map(|f| l.names[&f.name]));
         l.current.sort_unstable();
         l.current.dedup();
+        l.sweep |= !gone.is_empty() || before.iter().any(|id| l.current.binary_search(id).is_err());
         let mut fresh = std::collections::HashSet::new();
         for d in &m.datas {
-            if l.datas.get(&d.name).is_none_or(|o| o.1.size() != d.bytes.len().max(1)) {
+            if l.datas.get(&d.name).is_none_or(|o| o.layout.size() != d.bytes.len().max(1)) {
                 unsafe {
                     let y = Layout::from_size_align_unchecked(d.bytes.len().max(1), d.align.max(1) as usize);
                     let a = std::alloc::alloc(y);
                     cp(d.bytes.as_ptr(), a, d.bytes.len());
-                    l.datas.insert(d.name.clone(), (a, y));
+                    l.datas.insert(d.name.clone(), Memory { at: a, layout: y, library: false });
                     if d.name.starts_with("static:") {
                         l.layouts.insert(a as u64, y);
                     }
@@ -579,12 +641,13 @@ impl Vm {
                     } else {
                         l.resolve(r)
                     } + add;
-                    unsafe { ptr::write_unaligned(l.datas[&d.name].0.add(*o as usize).cast(), v) }
+                    unsafe { ptr::write_unaligned(l.datas[&d.name].at.add(*o as usize).cast(), v) }
                 }
             }
         }
         // New functions first: replaced ones may call them as soon as they are visible.
         let (new, old): (Vec<_>, Vec<_>) = m.funcs.into_iter().partition(|f| self.func(l.names[&f.name]).is_null());
+        let mut replaced = vec![];
         for mut f in new.into_iter().chain(old) {
             let id = l.names[&f.name];
             let old = self.func(id);
@@ -622,8 +685,7 @@ impl Vm {
                 .iter()
                 .map(|r| if let Ref::Msg(s) = r { s.clone() } else { String::new() })
                 .collect();
-            // Replaced code is leaked on purpose: frames may still be executing it.
-            self.funcs[id].store(
+            let old = self.funcs[id].swap(
                 Box::into_raw(Box::new(LFunc {
                     name: f.name,
                     hash: f.hash,
@@ -639,15 +701,26 @@ impl Vm {
                     lines: f.lines,
                     places: f.places,
                     world: l.world,
+                    id,
+                    library: f.library,
                 })),
-                Release,
+                AcqRel,
             );
+            if !old.is_null() {
+                replaced.push(old)
+            }
         }
+        Vm::retire(l, replaced);
+        self.find_library_constants(l, m.datas.iter().filter(|d| fresh.contains(d.name.as_str())));
         // Another thread may have entered old code between the check above and now.
         if removes {
             std::thread::sleep(std::time::Duration::from_millis(1));
             let new = l.current.iter().copied().collect();
             self.stale_frames(l, &new, &tails)?
+        }
+        Vm::free_retired(l);
+        if l.sweep {
+            self.sweep(l, l.current.clone())
         }
         l.version = update.version;
         Ok(p)
@@ -744,8 +817,10 @@ impl Vm {
     /// Calls a function by id. Arguments and result are pointers to values.
     pub unsafe fn call(&self, id: usize, args: &[*const u8], ret: *mut u8) {
         unsafe {
-            let f = &*self.func(id);
-            let base = (*stack()).sp;
+            let st = stack();
+            let _pin = Pin::new(st);
+            let f = self.func(id).as_ref().expect("the function is still in the program");
+            let base = (*st).sp;
             for (a, (o, n)) in args.iter().zip(&f.args) {
                 cp(*a, base.add(*o as usize), *n as usize)
             }

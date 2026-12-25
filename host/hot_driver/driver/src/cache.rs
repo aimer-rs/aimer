@@ -75,6 +75,10 @@ impl Cache {
     pub fn note_fresh(&mut self, name: &str) {
         self.fresh.insert(name.to_owned());
     }
+    /// Whether the function or vtable of this name is pure, once the program is complete.
+    pub fn is_pure(&self, name: &str) -> bool {
+        self.funcs.contains_key(name) || self.dyns.contains_key(name) || self.fresh.contains(name)
+    }
     pub fn pure_instance(&mut self, i: &Instance) -> bool {
         !i.def.krate().is_local && self.pure_args(&i.args()) && self.pure(i.ty())
     }

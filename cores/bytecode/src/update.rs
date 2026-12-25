@@ -285,6 +285,7 @@ mod tests {
             align: 1,
             drop: None,
             methods: methods.into(),
+            library: false,
         }
     }
     fn change(old: &Module, new: &Module) -> Update {
