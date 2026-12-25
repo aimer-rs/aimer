@@ -1,12 +1,34 @@
 //! What is written to files and sent to running programs: a [`Module`], or what makes one into another.
 use crate::{Dyn, FNV, HashMap, HashSet, Module, Quick, Ref, Ser, fnv};
 use std::hash::Hasher;
+use std::path::Path;
 
 const MAGIC: &[u8; 8] = b"AimerVM\n";
 /// Changes with the files that define the format, so nobody has to remember to raise a number.
-const FORMAT: u64 = fnv(fnv(FNV, include_bytes!("lib.rs")), include_bytes!("update.rs"));
+const FORMAT: u64 = format_of(include_bytes!("lib.rs"), include_bytes!("update.rs"));
 /// In the place of a base: the module is whole.
 const WHOLE: u64 = 0;
+
+const fn format_of(library: &[u8], update: &[u8]) -> u64 {
+    fnv(fnv(FNV, library), update)
+}
+
+/// Whether this crate reads what the version of it with its package in `directory` writes, and the other way round.
+/// `None` when there is no such package.
+///
+/// # Examples
+///
+/// ```
+/// use aimer_bytecode::has_format_of;
+/// use std::path::Path;
+///
+/// assert_eq!(has_format_of(Path::new(env!("CARGO_MANIFEST_DIR"))), Some(true));
+/// assert_eq!(has_format_of(Path::new("/nowhere")), None);
+/// ```
+pub fn has_format_of(directory: &Path) -> Option<bool> {
+    let read = |file: &str| std::fs::read(directory.join("src").join(file)).ok();
+    Some(format_of(&read("lib.rs")?, &read("update.rs")?) == FORMAT)
+}
 
 /// New code for a program, from [`open`].
 pub struct Update {
@@ -214,6 +236,18 @@ mod tests {
     use super::*;
     use crate::{Data, Func, Thunk, libraries};
 
+    #[test]
+    fn another_source_is_another_format() {
+        let dir = std::env::temp_dir().join(format!("aimer-format-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::write(dir.join("src/lib.rs"), include_bytes!("lib.rs")).unwrap();
+        assert_eq!(has_format_of(&dir), None);
+        std::fs::write(dir.join("src/update.rs"), include_bytes!("update.rs")).unwrap();
+        assert_eq!(has_format_of(&dir), Some(true));
+        std::fs::write(dir.join("src/update.rs"), "// older").unwrap();
+        assert_eq!(has_format_of(&dir), Some(false));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
     fn bytes(m: &Module) -> Vec<u8> {
         let mut body = vec![];
         m.w(&mut body);

@@ -1,6 +1,6 @@
 #![doc = include_str!("../README.md")]
 mod update;
-pub use update::{Program, Update, open, seal, unseal};
+pub use update::{Program, Update, has_format_of, open, seal, unseal};
 
 macro_rules! ops { ($($n:ident),* $(,)?) => {
     #[allow(non_camel_case_types)] 

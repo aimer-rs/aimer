@@ -6,7 +6,7 @@ mod server;
 mod session;
 mod watch;
 
-pub use compile::{Compiler, Crate, Output, find_driver};
+pub use compile::{Compiler, Crate, Output, driver_build, driver_path, driver_source, find_driver};
 pub use libraries::Libraries;
 pub use project::Project;
 pub use server::{Event, Server};
