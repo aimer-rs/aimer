@@ -433,7 +433,7 @@ impl RawTextButton {
     /// whichever runtime the frame is being built on.
     #[inline]
     fn execute(callback: &VoidCallback) {
-        callback.execute(());
+        aimer_utils::recover_handler(|| callback.execute(()));
     }
 
     fn press(&self) {
