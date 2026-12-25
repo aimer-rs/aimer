@@ -308,8 +308,7 @@ fn frame_resource(image: image::RgbaImage, limit: u32) -> Option<Arc<ImageResour
     #[cfg(target_arch = "wasm32")]
     let rgba = image.into_raw();
 
-    let texture_id = aimer_cupid::draw_cmd::ImageResource::texture_id_for(&rgba, upload_width, upload_height);
-    let revision = aimer_cupid::draw_cmd::ImageResource::content_revision_for(&rgba, upload_width, upload_height);
+    let (texture_id, revision) = ImageResource::identity_for(&rgba, upload_width, upload_height);
     ImageResource::rgba8_with_intrinsic_size(
         texture_id,
         revision,

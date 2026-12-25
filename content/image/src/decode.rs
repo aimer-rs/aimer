@@ -134,8 +134,7 @@ pub(crate) fn resource_from_rgba(
     intrinsic_width: u32,
     intrinsic_height: u32,
 ) -> Option<Arc<ImageResource>> {
-    let texture_id = ImageResource::texture_id_for(&rgba, upload_width, upload_height);
-    let revision = ImageResource::content_revision_for(&rgba, upload_width, upload_height);
+    let (texture_id, revision) = ImageResource::identity_for(&rgba, upload_width, upload_height);
     ImageResource::rgba8_with_intrinsic_size(
         texture_id,
         revision,
@@ -150,8 +149,7 @@ pub(crate) fn resource_from_rgba(
 
 /// Wraps pixels the caller already holds, without copying them.
 pub(crate) fn resource_from_shared(pixels: Arc<[u8]>, width: u32, height: u32) -> Option<Arc<ImageResource>> {
-    let texture_id = ImageResource::texture_id_for(&pixels, width, height);
-    let revision = ImageResource::content_revision_for(&pixels, width, height);
+    let (texture_id, revision) = ImageResource::identity_for(&pixels, width, height);
     ImageResource::rgba8(texture_id, revision, width, height, pixels).map(Arc::new)
 }
 

@@ -22,9 +22,9 @@ fn the_size_is_part_of_the_identity() {
     );
 }
 
+/// Two icons drawn at one size often share a plain edge, and one would show the pixels of the other.
 #[test]
-fn a_change_outside_the_sampled_bytes_still_changes_the_revision() {
-    // Large enough that the middle byte lies outside both sampled ends.
+fn images_that_differ_only_in_the_middle_have_different_identities() {
     let width = 64;
     let mut rgba = vec![0_u8; width * width * 4];
     let id = ImageResource::texture_id_for(&rgba, width as u32, width as u32);
@@ -32,9 +32,21 @@ fn a_change_outside_the_sampled_bytes_still_changes_the_revision() {
     let middle = rgba.len() / 2;
     rgba[middle] = 255;
 
-    assert_eq!(ImageResource::texture_id_for(&rgba, width as u32, width as u32), id);
+    assert_ne!(ImageResource::texture_id_for(&rgba, width as u32, width as u32), id);
     assert_ne!(
         ImageResource::content_revision_for(&rgba, width as u32, width as u32),
         revision
+    );
+}
+
+#[test]
+fn the_identity_is_the_texture_id_and_the_revision() {
+    let rgba = (0..2 * 3 * 4).map(|byte| byte as u8).collect::<Vec<u8>>();
+    assert_eq!(
+        ImageResource::identity_for(&rgba, 2, 3),
+        (
+            ImageResource::texture_id_for(&rgba, 2, 3),
+            ImageResource::content_revision_for(&rgba, 2, 3)
+        )
     );
 }

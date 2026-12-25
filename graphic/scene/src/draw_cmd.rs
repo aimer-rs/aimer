@@ -197,16 +197,24 @@ impl ImageResource {
     pub fn rgba(&self) -> &[u8] {
         &self.rgba
     }
-    /// The texture id the renderer gives `width` x `height` RGBA8 pixels.
+    /// The texture id of `width` x `height` RGBA8 pixels.
     ///
     /// It identifies content across frames, so the same pixels get the same id
-    /// and are uploaded once. Only a sample of the bytes is hashed, which
-    /// keeps it cheap for large images; pair it with
-    /// [`content_revision_for`](Self::content_revision_for) to tell apart
-    /// images whose samples collide.
+    /// and are uploaded once. Every byte is hashed: small pictures of one size
+    /// often share their edges, and one id for two of them draws both with the
+    /// pixels of the one uploaded last. Use
+    /// [`identity_for`](Self::identity_for) where the revision is needed too.
     #[inline]
     pub fn texture_id_for(rgba: &[u8], width: u32, height: u32) -> TextureId {
-        crate::render_list::DrawList::image_texture_id(rgba, width, height)
+        Self::identity_for(rgba, width, height).0
+    }
+
+    /// The texture id and the revision of `width` x `height` RGBA8 pixels, for
+    /// [`ImageResource::rgba8`], reading the pixels once.
+    #[inline]
+    pub fn identity_for(rgba: &[u8], width: u32, height: u32) -> (TextureId, u64) {
+        let revision = Self::content_revision_for(rgba, width, height);
+        (revision as TextureId, revision)
     }
 
     /// A revision of `width` x `height` RGBA8 pixels that hashes every byte,
