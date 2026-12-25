@@ -250,7 +250,9 @@ impl<E: Element> RawMouseRegion<E> {
     /// [`CallbackExecutor::execute`] this arm did nothing at all, silently.
     #[inline]
     fn execute_void_callback(cb: &VoidCallback) {
-        cb.execute(());
+        // Also called while a frame is prepared. The hover state changes either way, so the
+        // callback does not run again for the same crossing.
+        aimer_utils::recover_handler(|| cb.execute(()));
     }
 
     /// Reconcile the stored hover state with `is_inside`, firing the

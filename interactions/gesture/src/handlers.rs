@@ -199,7 +199,9 @@ impl GestureHandlers {
     where
         C: CallbackExecutor<Output = ()>,
     {
-        callback.execute(arg);
+        // A long press is found while a frame is prepared, where nothing else catches this, and
+        // the gestures that follow in the same output still have to arrive.
+        aimer_utils::recover_handler(|| callback.execute(arg));
     }
 }
 
