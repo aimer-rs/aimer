@@ -40,7 +40,7 @@ use crate::window_attr::WindowAttr;
 use crate::window_locals::WindowThreadState;
 use aimer_cupid::AntiAlias;
 use aimer_platform::window_drag::{WindowAction, WindowDragPhase, WindowEdge};
-use aimer_utils::info;
+use aimer_utils::{info, recover_handler};
 use aimer_window::ExitPolicy;
 use aimer_window::WindowId as AppWindowId;
 use aimer_window::host::{AfterClose, OpenRequest, Request, WindowCommand};
@@ -120,12 +120,16 @@ impl Shared {
 /// Window events have nothing to be delivered to, and are dropped.
 fn deliver_without_window(event: AimerNativePlatformEvent) -> bool {
     match event {
-        AimerNativePlatformEvent::Tray { id, event } => aimer_platform::tray::dispatch(id, event),
-        AimerNativePlatformEvent::Notification { id, event } => aimer_platform::notification::dispatch(id, event),
+        AimerNativePlatformEvent::Tray { id, event } => {
+            recover_handler(|| aimer_platform::tray::dispatch(id, event)).unwrap_or(true)
+        }
+        AimerNativePlatformEvent::Notification { id, event } => {
+            recover_handler(|| aimer_platform::notification::dispatch(id, event)).unwrap_or(true)
+        }
         // A menu-bar application between its windows is still handed the files
         // it is opened with; the handler may ask for a window.
         AimerNativePlatformEvent::OpenFiles => {
-            crate::file_inbox::deliver_posted_files();
+            recover_handler(crate::file_inbox::deliver_posted_files);
             true
         }
         _ => false,
@@ -668,7 +672,8 @@ impl ApplicationHandler<AimerNativePlatformEvent> for DesktopHost {
             let held = {
                 let window = &mut self.windows[index];
                 let _active = enter_window_scope(window.key);
-                if aimer_window::host::dispatch_close_request(window.app_id) {
+                // One that panicked must not keep the window open for good.
+                if recover_handler(|| aimer_window::host::dispatch_close_request(window.app_id)).unwrap_or(false) {
                     window.app.request_full_redraw();
                     true
                 } else {
@@ -710,7 +715,8 @@ impl ApplicationHandler<AimerNativePlatformEvent> for DesktopHost {
             AimerNativePlatformEvent::QuitRequested => {
                 // Each window with something to lose asks its user. With nobody
                 // left to ask, the request is carried out.
-                if aimer_platform::quit_request::dispatch() {
+                // One that panicked must not trap the user in the application.
+                if recover_handler(aimer_platform::quit_request::dispatch).unwrap_or(false) {
                     self.process_requests(event_loop);
                 } else {
                     event_loop.exit();
@@ -720,7 +726,7 @@ impl ApplicationHandler<AimerNativePlatformEvent> for DesktopHost {
             AimerNativePlatformEvent::Reopen { has_visible_windows } => {
                 // The user asked for the application back, with or without a
                 // window. A handler answers by asking for one.
-                aimer_platform::reopen::dispatch(has_visible_windows);
+                recover_handler(|| aimer_platform::reopen::dispatch(has_visible_windows));
                 self.process_requests(event_loop);
             }
             AimerNativePlatformEvent::WindowFrameReady(id) => {
@@ -775,7 +781,7 @@ impl ApplicationHandler<AimerNativePlatformEvent> for DesktopHost {
             AimerNativePlatformEvent::Back(signal) => {
                 // Only Android reports a step of the system back, and no
                 // desktop window is closed by one.
-                let _ = crate::handler::system_back::handle_signal(signal);
+                recover_handler(|| crate::handler::system_back::handle_signal(signal));
             }
             other => {
                 if self.windows.is_empty() {

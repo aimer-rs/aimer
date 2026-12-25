@@ -259,3 +259,22 @@ pub mod spill {
         )
     }
 }
+
+/// The line this is called from.
+#[track_caller]
+pub fn line() -> u32 {
+    std::panic::Location::caller().line()
+}
+/// A line in this file, because this function does not ask for its caller. It is generic, so it is interpreted.
+pub fn line_of_its_own<T>(_: T) -> u32 {
+    line()
+}
+/// Generic functions that ask for their caller are interpreted, and so is the one that passes it on.
+#[track_caller]
+pub fn line_passed_on<T>(v: T) -> u32 {
+    line_of_caller(v)
+}
+#[track_caller]
+pub fn line_of_caller<T>(_: T) -> u32 {
+    std::panic::Location::caller().line()
+}

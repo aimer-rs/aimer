@@ -75,6 +75,22 @@ it has, by a number in the module's header, when it connects and after everythin
 
 An app without any code yet is blank until the first module arrives, so nothing has to be put into its bundle.
 
+## Making the bytecode fast
+A call costs the interpreter far more than what `Range::next` or `Cell::get` does, so the driver works on the code of
+each function before it writes instructions (`driver/src/lower/`):
+- `code.rs` puts small library functions in the place of their calls. **A function of the app is never inlined**, not even
+  with `#[inline(always)]`: a running loop reaches the new version of a function only through a call. rustc's own MIR
+  inliner is off for the same reason.
+- `tidy.rs`, `parts.rs`, `fold.rs` and `thread.rs` clear away what that leaves: copies, a `Some` that is taken apart at once,
+  operations on constants, and tests whose outcome is known.
+- `fuse.rs` writes common groups as one instruction, such as an addition with its overflow check, or a comparison
+  with the branch on it.
+
+What a function becomes depends only on itself and on library code, never on what was lowered before it. The
+caches rely on that. rustc's debug checks for null and misaligned pointers are left out of library functions, and stay in those of the app.
+
+`cargo xtask bench` times five small loops. Single runs vary a lot, so compare the lowest of several.
+
 ## Bytecode that does not fit
 Bytecode for other library layouts would read and write the wrong memory, so it is refused, and a running app goes on
 with the code it has:
@@ -90,7 +106,11 @@ driver with the same format: compile the bytecode again after changing it.
 A panic in interpreted code runs destructors on its way up and can be caught, also across compiled code and threads. Each
 function has its cleanup code behind its normal code, and a table (`Func::pads`) of which instructions lead there.
 `panics.rs` in `aimer_vm` runs it frame by frame. A panic in a destructor during another panic ends the program, as in compiled
-Rust. The text of the VM's own checks, such as an index out of bounds, is shorter than rustc's.
+Rust. The text is the same as well, except for the debug checks of unsafe code, where the VM leaves out the address or value.
+
+A panic names the same place in the source as in compiled Rust. A `#[track_caller]` function gets it as a hidden last argument,
+as compiled ones do, and `Func::lines` lists the places of the VM's checks. Those places are not part of a function's hash:
+one that only moved in its file is replaced, so that it names the right line, but does not count as edited.
 
 ## Reload rules
 - A changed function is replaced; code already running finishes with its old version.

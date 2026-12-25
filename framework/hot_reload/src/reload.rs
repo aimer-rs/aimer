@@ -59,11 +59,15 @@ fn install(update: Update) -> Result<(String, bool), String> {
     vm().load(update).map(|p| {
         let main = format!("{}::main", NAME.get().expect("a host was made"));
         let main_changed = p.changed.iter().any(|f| is_function(f, &main));
+        let moved = match p.moved {
+            0 => String::new(),
+            n => format!(" ({n} only moved)"),
+        };
         let report = format!(
-            "{} replaced, {} new, {} unchanged, {} KB in {:.1} ms",
+            "{} replaced, {} new, {} unchanged{moved}, {} KB in {:.1} ms",
             p.changed.len(),
             p.added,
-            p.same,
+            p.same + p.moved,
             p.bytes / 1024,
             start.elapsed().as_secs_f64() * 1e3
         );

@@ -1,7 +1,7 @@
 //! Panics in interpreted code, with stable Rust only: catching them, and running destructors on their way up.
 use super::{LFunc, Stack, vm};
-use aimer_bytecode::{Ins, NO_UNWIND};
-use std::{ptr, sync::atomic::Ordering::Relaxed};
+use aimer_bytecode::{Ins, NO_UNWIND, PASSED, cmp};
+use std::{panic::Location, ptr, sync::atomic::Ordering::Relaxed};
 type Panic = Box<dyn std::any::Any + Send>;
 /// The compiler's `catch_unwind` in terms of the stable one: calls `run(data)`, and `caught(data, panic)` if that
 /// panicked. `caught` is std's `do_catch`. It hands `panic` to std's `cleanup`, which would unpack a raw exception and
@@ -94,6 +94,50 @@ impl Drop for Running {
         }
     }
 }
+/// The place in the source of the check at the instruction before `pc`, if the compiler gave it one.
+///
+/// # Safety
+/// `f` runs with the frame at `base`.
+pub unsafe fn place(f: &LFunc, pc: *const Ins, base: *const u8) -> Option<&'static Location<'static>> {
+    let at = ((pc as usize - f.ins.as_ptr() as usize) / size_of::<Ins>()) as u32 - 1;
+    let lines = f.lines.as_chunks::<2>().0;
+    let [_, to] = lines[lines.binary_search_by_key(&at, |l| l[0]).ok()?];
+    // SAFETY: the compiler made the constant from a `Location`, and callers pass a pointer to one.
+    unsafe {
+        let p = if to & PASSED != 0 {
+            base.add((to & !PASSED) as usize).cast::<usize>().read_unaligned()
+        } else {
+            f.addrs[to as usize] as usize
+        };
+        (p as *const Location<'static>).as_ref()
+    }
+}
+/// The message of a check that compared `x` and `y` and found none of the outcomes in `k`. An index has to be less than the
+/// length, but the compiler may have turned the comparison round.
+pub fn compared(message: &str, k: u16, x: u64, y: u64) -> String {
+    let (index, len) = if k & cmp::LESS != 0 { (x, y) } else { (y, x) };
+    message
+        .replace("{len}", &len.to_string())
+        .replace("{index}", &index.to_string())
+}
+/// Panics at a place that is only known when the program runs.
+///
+/// Rust passes the caller of a `#[track_caller]` function as a hidden last argument, and has no way to choose it. So the
+/// function is declared a second time with that argument in sight. The interpreter calls all compiled functions that
+/// ask for their caller this way.
+pub fn panic_at(message: &String, at: &'static Location<'static>) -> ! {
+    unsafe extern "Rust" {
+        #[link_name = "aimer_vm_panic_at_caller"]
+        fn with_place(message: &String, at: &'static Location<'static>) -> !;
+    }
+    // SAFETY: the function below, with the argument that the compiler adds to it.
+    unsafe { with_place(message, at) }
+}
+#[track_caller]
+#[unsafe(export_name = "aimer_vm_panic_at_caller")]
+fn panic_at_caller(message: &String) -> ! {
+    panic!("{message}")
+}
 /// The cleanup code for a panic at the instruction before `pc`, if there is any.
 fn pad(f: &LFunc, pc: *const Ins) -> Option<u32> {
     if pc.is_null() {
@@ -108,4 +152,28 @@ fn pad(f: &LFunc, pc: *const Ins) -> Option<u32> {
 pub fn no_unwind(name: &str) -> ! {
     eprintln!("panic in a function that cannot unwind: `{name}`");
     std::process::abort()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn a_panic_names_the_place_it_is_given() {
+        let here = Location::caller();
+        let seen = Arc::new(Mutex::new(None));
+        let (to, me) = (seen.clone(), std::thread::current().id());
+        let old = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |i| {
+            if std::thread::current().id() == me {
+                *to.lock().unwrap() = i.location().map(|l| (l.file().to_owned(), l.line(), l.column()))
+            }
+        }));
+        let r = std::panic::catch_unwind(|| panic_at(&"message".to_owned(), here));
+        std::panic::set_hook(old);
+        assert_eq!(r.unwrap_err().downcast_ref::<String>().unwrap(), "message");
+        let place = (here.file().to_owned(), here.line(), here.column());
+        assert_eq!(*seen.lock().unwrap(), Some(place));
+    }
 }

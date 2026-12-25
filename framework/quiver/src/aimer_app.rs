@@ -1886,6 +1886,8 @@ mod tests {
     mod offscreen_sync;
     mod open_files;
     mod post_bar_toggle;
+    #[cfg(all(debug_assertions, panic = "unwind"))]
+    mod handler_panics;
     mod rebuild_all;
     #[cfg(not(target_arch = "wasm32"))]
     mod render_worker;

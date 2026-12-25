@@ -179,6 +179,16 @@ impl Setup {
         }
         Ok(())
     }
+    /// Every function of this program is one line further down.
+    fn moved_down(&self) -> Fail {
+        let source = self.out.join("app_moved.rs");
+        write(source.clone(), &format!("\n{}", read(user("app_v1"))?))?;
+        let to = Output {
+            module: self.out.join("app_moved.abc"),
+            ..Output::default()
+        };
+        self.compile("app", &source, &to).map(drop)
+    }
     /// The edit is refused when it is loaded, so it must not become part of the record `tail` goes on with.
     fn refused_edit(&self) -> Fail {
         let to = |module: &str, patch| Output {
@@ -204,7 +214,7 @@ pub fn run(place: Place) -> Fail {
     println!("== small programs, {}", place.name());
     let setup = Setup::new(place)?;
     type Job = Box<dyn Fn(&Setup) -> Fail + Send + Sync>;
-    let mut jobs: Vec<Job> = vec![Box::new(Setup::refused_edit)];
+    let mut jobs: Vec<Job> = vec![Box::new(Setup::refused_edit), Box::new(Setup::moved_down)];
     jobs.extend(
         sessions()
             .into_iter()
@@ -286,8 +296,15 @@ impl Setup {
                 );
             }
             "reload" => {
-                println!("{}", text.lines().last().unwrap_or(""));
-                return Ok(());
+                if !text.contains("moved down: [] edited, some moved: true") {
+                    return Err(format!("{name}: a line added at the top counts as an edit of what is below"));
+                }
+                // The edit arrives after two of the four rounds.
+                let running = text.lines().last().unwrap_or("").trim();
+                return match running == "long_running: 10 10 20 20 3000 3000 4000 4000" {
+                    true => Ok(println!("{name}: a running loop gets the edit")),
+                    false => Err(format!("{name}: a running loop did not get the edit\n  {running}")),
+                };
             }
             "generic" => "gen",
             m => m,

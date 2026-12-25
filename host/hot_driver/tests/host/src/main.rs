@@ -29,7 +29,7 @@ fn load(p: &str) -> Result<Patch, String> {
     });
     let mut p = vm().load(update)?;
     // A change does not mention the others.
-    p.same = functions - p.changed.len() - p.added;
+    p.same = functions - p.changed.len() - p.moved - p.added;
     Ok(p)
 }
 fn run<R>(name: &str) -> R {
@@ -56,7 +56,7 @@ fn show(l: &str, r: &Result<Patch, String>) {
             "{l}: {} replaced, {} new, {} unchanged, {} bytes of new code {:?}",
             p.changed.len(),
             p.added,
-            p.same,
+            p.same + p.moved,
             p.bytes,
             p.changed
         ),
@@ -86,7 +86,7 @@ fn main() {
                 );
                 return;
             }
-            t!(native_call callback generics errors vectors iterators dynamic enums strings function_pointers floats sorting debug_format hash_map overflow_panics user_display drop_order string_map slices wide_ints boxed_closures btree parse_std index_panics abi_scalars abi_aggregates abi_pairs abi_callbacks native_panics panic_round_trip spill_calls spill_callbacks rc_dyn any_types atomics catches once_boxed constructors functions_by_name thread_locals upcasting threads async_blocks vectors_neon text_scan closures_in_generics panics_nested panics_in_threads panics_resumed panics_in_async panics_in_drop panics_poison unwinds_in_order unwinds_through_compiled unwinds_out_of_drop unwinds_release_locks unwinds_futures);
+            t!(native_call callback generics errors vectors iterators dynamic enums strings function_pointers floats sorting debug_format hash_map overflow_panics user_display drop_order string_map slices wide_ints boxed_closures btree parse_std index_panics abi_scalars abi_aggregates abi_pairs abi_callbacks native_panics panic_round_trip spill_calls spill_callbacks rc_dyn any_types atomics catches once_boxed constructors functions_by_name same_names_in_blocks thread_locals upcasting threads async_blocks vectors_neon text_scan closures_in_generics panics_nested panics_in_threads panics_resumed panics_in_async panics_in_drop panics_poison unwinds_in_order unwinds_through_compiled unwinds_out_of_drop unwinds_release_locks unwinds_futures inlined_values inlined_numbers inlined_comparisons inlined_matches inlined_callers inlined_panics caller_lines panic_lines index_messages wide_matches);
             println!("{ok} match native, {bad} do not");
             let deep = attempt(|| run::<String>("features::overflow_unwinds"));
             println!("stack overflow: {deep:?}");
@@ -127,6 +127,10 @@ fn main() {
             drop(nat);
             vm().restart();
             load(&f("app_v1")).unwrap();
+            // The same source with a line added at the top: panics name other lines, and nothing was edited.
+            let moved = load(&f("app_moved")).unwrap();
+            println!("  moved down: {:?} edited, some moved: {}", moved.changed, moved.moved > 0);
+            load(&f("app_v1")).unwrap();
             let p = f("app_v2");
             mini::on_reload_point(Box::new(move || {
                 show(
@@ -147,6 +151,7 @@ fn main() {
                             changed: vec![],
                             ..Patch {
                                 added: p.added,
+                                moved: p.moved,
                                 same: p.same,
                                 bytes: p.bytes,
                                 changed: vec![],

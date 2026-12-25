@@ -2415,7 +2415,9 @@ impl<W: Widget + 'static> ApplicationHandler<AimerNativePlatformEvent> for Aimer
         if let AimerNativePlatformEvent::Back(signal) = event {
             // A back nothing answered is the platform's to resolve, and on
             // Android that means leaving the app: winit never does it for us.
-            if system_back::handle_signal(signal) == system_back::BackOutcome::Unhandled
+            // A handler that panicked did answer.
+            if aimer_utils::recover_handler(|| system_back::handle_signal(signal))
+                == Some(system_back::BackOutcome::Unhandled)
                 && system_back::UNHANDLED_BACK_EXITS
             {
                 event_handler::WindowEventHandler::close_window(self, _event_loop);

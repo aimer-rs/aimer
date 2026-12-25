@@ -26,6 +26,12 @@ are for tests that decide themselves when something is loaded.
 
 - It fits the running app: every widget builds again and keeps its state. If
   `main` itself changed, it runs again and its new widget is shown.
+- A widget had panicked and shows its error: it builds again too, with the state
+  it had. Only a panic while it took over its parent's configuration loses that
+  state, and it starts over.
+- An event handler panicked: a debug build logs it with its source line and goes
+  on, so the handler can be fixed and used again. What it changed before the
+  panic stays changed.
 - The state does not fit it, for example because a field changed its type: the
   app is cleared for a frame and starts again.
 - The computer that compiles sends only what changed since the version that
@@ -42,6 +48,7 @@ slower:
 ```toml
 [profile.dev.package.aimer_vm]
 opt-level = 3
+debug-assertions = false
 [profile.dev.package.aimer_bytecode]
 opt-level = 3
 [profile.dev.package.aimer_hot_reload]

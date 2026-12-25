@@ -437,6 +437,87 @@ pub fn constructors() -> String {
     let s: Vec<Shape> = (1..3).map(Shape::Circle).collect();
     format!("{:?} {:?}", v, s)
 }
+/// Items with one name in blocks beside each other, as `#[derive(Deserialize)]` makes one struct for each field that
+/// has `deserialize_with`. rustc prints the same path for all of them.
+pub fn same_names_in_blocks() -> String {
+    trait Read: Sized {
+        fn read(s: &str) -> Self;
+    }
+    fn field<T: Read>(s: &str) -> T {
+        T::read(s)
+    }
+    fn number(s: &str) -> String {
+        let (a, b, c);
+        {
+            struct With(bool);
+            impl Read for With {
+                fn read(s: &str) -> Self {
+                    With(s == "true")
+                }
+            }
+            a = field::<With>("true").0
+        }
+        {
+            struct With(String);
+            impl Read for With {
+                fn read(s: &str) -> Self {
+                    With(s.to_uppercase())
+                }
+            }
+            b = field::<With>(s).0
+        }
+        {
+            struct With {
+                n: i64,
+            }
+            impl Read for With {
+                fn read(s: &str) -> Self {
+                    With { n: s.len() as i64 }
+                }
+            }
+            c = field::<With>(s).n
+        }
+        format!("{} {} {}", a, b, c)
+    }
+    let mut out = vec![number("text")];
+    {
+        fn helper() -> i32 {
+            static KEPT: i32 = 1;
+            KEPT
+        }
+        trait Speak {
+            fn speak(&self) -> String;
+        }
+        impl Speak for i32 {
+            fn speak(&self) -> String {
+                format!("first {}", self)
+            }
+        }
+        static PLACE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(5);
+        let spoken: Box<dyn Speak> = Box::new(helper());
+        let add = [1].map(|n| n + PLACE.load(std::sync::atomic::Ordering::Relaxed));
+        out.push(format!("{} {:?}", spoken.speak(), add))
+    }
+    {
+        fn helper() -> i32 {
+            static KEPT: i32 = 2;
+            KEPT
+        }
+        trait Speak {
+            fn speak(&self) -> String;
+        }
+        impl Speak for i32 {
+            fn speak(&self) -> String {
+                format!("second {}", self)
+            }
+        }
+        static PLACE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(6);
+        let spoken: Box<dyn Speak> = Box::new(helper());
+        let add = [1].map(|n| n * PLACE.load(std::sync::atomic::Ordering::Relaxed));
+        out.push(format!("{} {:?}", spoken.speak(), add))
+    }
+    out.join(", ")
+}
 /// Functions passed by name, where a closure or a boxed `dyn` one is expected.
 pub fn functions_by_name() -> String {
     struct Count(i32);
@@ -1091,4 +1172,335 @@ pub fn aborts_in_drop() -> String {
         let _a = Say(&log, "bad");
         panic!("first")
     })
+}
+
+// What follows is about library functions that are inlined, and what that does to the code around them.
+
+/// None of these variables has its address taken, so nothing keeps their values from being read elsewhere.
+fn taken_apart(mut a: i32, mut b: i32) -> String {
+    let pair = (a, b);
+    a = 10;
+    let some = Some(b);
+    b = a + pair.0;
+    let copy = pair;
+    a = copy.1 * 100;
+    let from_some = match some {
+        Some(v) => v,
+        None => -1,
+    };
+    let mut again = (b, a);
+    again = (again.1, again.0);
+    let (x, y) = again;
+    let sum = [a, b, pair.0, pair.1, from_some, x, y];
+    format!("{sum:?}")
+}
+/// Values that are taken apart, swapped and overwritten while copies of them are still needed.
+pub fn inlined_values() -> String {
+    let mut out = vec![];
+    let (mut a, mut b) = (1i64, 2i64);
+    for _ in 0..5 {
+        (a, b) = (b, a + b)
+    }
+    out.push(format!("{a} {b}"));
+    // The part is read after what it came from has changed.
+    let mut n = 1;
+    let first = Some((n, n + 1));
+    n = 50;
+    let (x, y) = first.unwrap();
+    out.push(format!("{x} {y} {n}"));
+    out.push(taken_apart(1, 2));
+    let mut last = None;
+    let mut old = vec![];
+    for i in 0..4 {
+        old.push(last.replace(i));
+    }
+    out.push(format!("{old:?} {last:?}"));
+    let mut pair = (String::from("left"), String::from("right"));
+    std::mem::swap(&mut pair.0, &mut pair.1);
+    let taken = std::mem::take(&mut pair.0);
+    out.push(format!("{taken} {pair:?}"));
+    // Changed through a pointer between two reads.
+    let cell = std::cell::Cell::new((1u8, 2u32));
+    let before = cell.get();
+    cell.set((before.0 + 1, before.1 * 10));
+    out.push(format!("{before:?} {:?}", cell.get()));
+    let mut slot = Some(3);
+    let was = slot;
+    if let Some(v) = slot.as_mut() {
+        *v += 1
+    }
+    out.push(format!("{was:?} {slot:?}"));
+    // Large enough to be passed by address, and still used after the call that may change it.
+    let large = [7u64; 9];
+    let mut other = large;
+    let sum = |mut l: [u64; 9]| {
+        l[0] = 100;
+        l.iter().sum::<u64>()
+    };
+    let summed = sum(large);
+    other[1] = std::mem::replace(&mut other[2], 5) + large[0];
+    out.push(format!("{summed} {large:?} {other:?}"));
+    out.join("; ")
+}
+/// Arithmetic at the limits of its types, on constants as well as on values.
+pub fn inlined_numbers() -> String {
+    fn both<T: Copy, R: std::fmt::Debug>(v: T, f: impl Fn(T) -> R) -> String {
+        format!("{:?} {:?}", f(v), f(std::hint::black_box(v)))
+    }
+    // The compiler of the bytecode works these out itself.
+    let (v, w, small) = (-7i32, 200u8, i8::MIN);
+    let known = (v < 0, v >> 1, v as i64, v as u8, v as u32 > 5, w > 100, w >> 1, w as i8, w as i32);
+    let more = (small as u8, small as i32, small < 0, !v, !w, v ^ 3, v & 0xff, 1u64 << 63, v == -7, w != 200);
+    let fails = |f: fn() -> i32| std::panic::catch_unwind(f).is_err();
+    [
+        format!("{known:?} {more:?}"),
+        both(i32::MAX, |v| (v.checked_add(1), v.wrapping_add(1), v.saturating_add(1))),
+        both(i8::MIN, |v| (v.checked_neg(), v.wrapping_abs(), v.unsigned_abs())),
+        both(-7i32, |v| (v / 2, v % 2, v >> 1, v.rem_euclid(2), v as u8, v as u64)),
+        both(200u8, |v| (v as i8, v as i32, v.wrapping_mul(2), v.overflowing_add(100))),
+        both(u64::MAX, |v| (v as i64, v > 0, v.wrapping_add(2), v.leading_ones())),
+        both(1u32, |v| (v << 31, v.checked_shl(32), v.wrapping_shl(33), v.rotate_right(1))),
+        both(-1i64, |v| (v < 0, v <= -1, v > -2, v >= 0, v == -1, v != -1)),
+        both(i128::MIN, |v| (v < 0, v.checked_sub(1), v.wrapping_sub(1) > 0)),
+        both('z', |v| (v < 'a', v.is_alphabetic(), v as u32)),
+        both(true, |v| (v == false, v != false, true == v, v & false, v | false, !v ^ true)),
+        format!(
+            "{} {} {}",
+            fails(|| (0..3).map(|i| i32::MAX - 1 + i).sum()),
+            fails(|| (i32::MAX - 2..=i32::MAX).map(|_| 1).sum()),
+            fails(|| std::hint::black_box(0i32) - i32::MIN)
+        ),
+    ]
+    .join("; ")
+}
+/// Every comparison, with numbers that are not comparable among them.
+pub fn inlined_comparisons() -> String {
+    fn all<T: PartialOrd + Copy>(xs: &[T]) -> String {
+        let mut out = String::new();
+        for &a in xs {
+            for &b in xs {
+                let mut bits = 0;
+                // Both the values and the branches on them.
+                for (i, c) in [a < b, a <= b, a > b, a >= b, a == b, a != b].into_iter().enumerate() {
+                    bits |= (c as u32) << i
+                }
+                if a < b { bits |= 1 << 6 }
+                if !(a <= b) { bits |= 1 << 7 }
+                if a > b { bits |= 1 << 8 }
+                if !(a >= b) { bits |= 1 << 9 }
+                out += &format!("{bits:x}{} ", if a.partial_cmp(&b).is_none() { "?" } else { "" })
+            }
+        }
+        out
+    }
+    [
+        all(&[f32::NAN, -0.0, 0.0, 1.5, f32::INFINITY]),
+        all(&[f64::NAN, -0.0, 0.0, -1.5, f64::NEG_INFINITY]),
+        all(&[i8::MIN, -1, 0, 1, i8::MAX]),
+        all(&[0u16, 1, 0x7fff, 0x8000, u16::MAX]),
+        all(&[i32::MIN, -1, 0, i32::MAX]),
+        all(&[0u32, 0x7fff_ffff, 0x8000_0000, u32::MAX]),
+        all(&[i64::MIN, -1, 0, i64::MAX]),
+        all(&[0u64, u32::MAX as u64, 1 << 63, u64::MAX]),
+        all(&[i128::MIN, -1, 0, i128::MAX]),
+        all(&[false, true]),
+        all(&[None, Some(-1), Some(0)]),
+    ]
+    .join("| ")
+}
+/// Matches that become a table, a few tests, or nothing at all.
+pub fn inlined_matches() -> String {
+    fn dense(n: u8) -> i32 {
+        match n { 0 => 10, 1 => 20, 2 => 30, 3 => 40, 4 => 50, 5 => 60, _ => -1 }
+    }
+    fn sparse(n: i64) -> i32 {
+        match n { -5 => 1, 0 => 2, 1_000_000_000_000 => 3, i64::MAX => 4, _ => 5 }
+    }
+    fn wide(n: u128) -> i32 {
+        match n { 0 => 1, 5 => 2, _ => 3 }
+    }
+    #[derive(Clone, Copy)]
+    enum Six { A, B, C, D, E, F }
+    fn name(s: Six) -> char {
+        match s { Six::A => 'a', Six::B => 'b', Six::C => 'c', Six::D => 'd', Six::E => 'e', Six::F => 'f' }
+    }
+    // The outcome of the second test follows from the first one.
+    let nested = |o: Option<i32>| o.filter(|v| *v > 1).map(|v| v * 2).ok_or("none").unwrap_or_else(|e| e.len() as i32);
+    let dense: Vec<_> = [0, 1, 2, 3, 4, 5, 6, 255].map(dense).into();
+    let sparse: Vec<_> = [-5, 0, 1_000_000_000_000, i64::MAX, 1, -1, i64::MIN].map(sparse).into();
+    let wide: Vec<_> = [0, 5, 1 << 64, (1 << 64) + 5, u128::MAX].map(wide).into();
+    let names: String = [Six::F, Six::E, Six::D, Six::C, Six::B, Six::A].map(name).iter().collect();
+    let nested: Vec<_> = [None, Some(1), Some(2), Some(i32::MIN)].map(nested).into();
+    format!("{dense:?} {sparse:?} {wide:?} {names} {nested:?}")
+}
+/// Compiled code that asks for its caller is told the same line when that was inlined.
+pub fn inlined_callers() -> String {
+    let direct = line();
+    let own = line_of_its_own(1);
+    let in_closure = Some(1).map(|_| line()).unwrap();
+    let both = Some(2).map(line_of_its_own::<i32>).unwrap() == own;
+    format!("{direct} {own} {in_closure} {both}")
+}
+#[track_caller]
+fn tracked(n: i32) -> i32 {
+    if n > 90 {
+        // This reports the line of whoever called `tracked`, also for the overflow.
+        return n + i32::MAX;
+    }
+    Some(n).filter(|n| *n > 0).expect("positive")
+}
+struct Asked(i32);
+trait Asks {
+    #[track_caller]
+    fn line(&self) -> u32;
+    fn hidden(&self) -> u32;
+}
+impl Asks for Asked {
+    fn line(&self) -> u32 {
+        std::panic::Location::caller().line() + self.0 as u32
+    }
+    #[track_caller]
+    fn hidden(&self) -> u32 {
+        std::panic::Location::caller().line()
+    }
+}
+/// `Location::caller()` in interpreted functions, however they are reached.
+pub fn caller_lines() -> String {
+    let direct = line_of_caller("");
+    let passed_on = line_passed_on(1);
+    let in_closure = Some(1).map(|v| line_passed_on(v)).unwrap();
+    let pointer: fn(i32) -> u32 = line_of_caller;
+    let by_pointer = [pointer(1), Some(2).map(line_of_caller::<i32>).unwrap()];
+    let object: &dyn Asks = &Asked(0);
+    let by_table = [object.line(), object.hidden(), Asked(0).line(), Asked(0).hidden()];
+    let last = std::panic::Location::caller().line();
+    // Where a function passed by name was declared is as good as its caller gets, also in compiled code.
+    format!("{direct} {passed_on} {in_closure} {by_pointer:?} {by_table:?} {last}")
+}
+/// What a bad index says, with the length and the index from all the places they can come from.
+pub fn index_messages() -> String {
+    use std::hint::black_box as given;
+    fn get<T: Copy>(xs: &[T], i: usize) -> T {
+        xs[i]
+    }
+    fn set<const N: usize>(xs: &mut [i32; N], i: usize) {
+        xs[i] += 1
+    }
+    let all: [fn(); 10] = [
+        || drop([1, 2, 3][given(7)]),
+        || drop(get(&[1, 2], 2)),
+        || drop(get::<u8>(&[], 0)),
+        || set(&mut [0; 4], given(usize::MAX)),
+        || drop([[1, 2], [3, 4]][given(1)][given(5)]),
+        || drop([(); 1 << 40][given(1 << 41)]),
+        || drop(given(&[1u64, 2][..])[given(1 << 33)]),
+        // Both numbers are known when this is compiled.
+        || {
+            let (xs, i) = ([1, 2, 3], 3);
+            #[allow(unconditional_panic)]
+            drop(xs[i])
+        },
+        || {
+            let xs = given([5, 6, 7]);
+            for i in 0..=xs.len() {
+                given(xs[i]);
+            }
+        },
+        || drop(vec![1, 2][given(9)]),
+    ];
+    all.map(|f| payload(std::panic::catch_unwind(f).unwrap_err())).join("; ")
+}
+/// Matches on numbers of 128 bits, below and above what fits in 64.
+pub fn wide_matches() -> String {
+    fn unsigned(n: u128) -> i32 {
+        match n {
+            0 => 1,
+            7 => 2,
+            0x1_0000_0000_0000_0000 => 3,
+            0x1_0000_0000_0000_0007 => 4,
+            u128::MAX => 5,
+            _ => 6,
+        }
+    }
+    fn signed(n: i128) -> i32 {
+        match n {
+            -1 => 1,
+            i128::MIN => 2,
+            0 => 3,
+            i128::MAX => 4,
+            _ => 5,
+        }
+    }
+    fn one(n: u128) -> bool {
+        matches!(n, 0xffff_0000_0000_0000_0000_0001)
+    }
+    fn ranges(n: i128) -> i32 {
+        match n {
+            i128::MIN..=-1 => 1,
+            0..=0x1_0000_0000_0000_0000 => 2,
+            _ => 3,
+        }
+    }
+    let high = 1u128 << 64;
+    let u = [0, 7, high, high + 7, u128::MAX, 1, high + 1, u64::MAX as u128].map(unsigned);
+    let s = [-1, i128::MIN, 0, i128::MAX, 1, -2, u64::MAX as i128].map(signed);
+    let o = [0xffff_0000_0000_0000_0000_0001, 1, 0xffff_0000_0000_0000_0000_0000].map(one);
+    let r = [-1, 0, high as i128, high as i128 + 1, i128::MIN].map(ranges);
+    format!("{u:?} {s:?} {o:?} {r:?}")
+}
+/// The place every panic names: library functions, checks of the interpreter, and functions that ask for their caller.
+pub fn panic_lines() -> String {
+    let at = std::sync::Arc::new(std::sync::Mutex::new(vec![]));
+    let old = std::panic::take_hook();
+    let (seen, here) = (at.clone(), std::thread::current().id());
+    std::panic::set_hook(Box::new(move |i| {
+        if std::thread::current().id() == here {
+            let l = i.location().unwrap();
+            let file = l.file().rsplit('/').next().unwrap().to_string();
+            seen.lock().unwrap().push(format!("{file}:{}:{}", l.line(), l.column()))
+        }
+    }));
+    let all: [fn() -> i32; 15] = [
+        || None::<i32>.unwrap(),
+        || None::<i32>.expect("a number"),
+        || Err::<i32, _>(2).unwrap(),
+        || Vec::<i32>::new().remove(0),
+        || Vec::<i32>::new()[3],
+        || [1, 2, 3][std::hint::black_box(7)],
+        || std::hint::black_box(i32::MAX) + 1,
+        || std::hint::black_box(i32::MIN).abs(),
+        || -std::hint::black_box(i32::MIN),
+        || 1 / std::hint::black_box(0),
+        || 1 << std::hint::black_box(40),
+        || std::hint::black_box("text")[9..].len() as i32,
+        || tracked(0),
+        || tracked(91),
+        || {
+            Some(1)
+                .filter(|n| *n > 1)
+                .map(|n| n + 1)
+                .expect("the line of this")
+        },
+    ];
+    for f in all {
+        let _ = std::panic::catch_unwind(f);
+    }
+    std::panic::set_hook(old);
+    let at = at.lock().unwrap();
+    at.join(" ")
+}
+/// A panic in an inlined function still drops what its caller has, in order.
+pub fn inlined_panics() -> String {
+    let log = std::cell::RefCell::new(vec![]);
+    let mut out = vec![];
+    for at in 0..4 {
+        out.push(caught(&log, || {
+            let _outer = Say(&log, "outer");
+            let xs = [1, 2, 3];
+            let made: Vec<_> = (0..at + 1).map(|i| (Say(&log, "item"), *xs.get(i).expect("no more"))).collect();
+            Some(made.len()).filter(|n| *n < 3).expect("too many");
+        }));
+        out.push(log.take().join(","))
+    }
+    out.join("; ")
 }

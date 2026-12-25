@@ -25,5 +25,6 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.aimer_vm]
 opt-level = 3
+debug-assertions = false # else every instruction checks its pointers
 [profile.dev.package.aimer_bytecode]
 opt-level = 3

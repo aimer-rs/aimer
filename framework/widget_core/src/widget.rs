@@ -4,6 +4,7 @@ use aimer_rubick::{Rubick, UiAllocator};
 use std::ops::Deref;
 
 pub mod child_builder;
+pub(crate) mod failure;
 mod recovery;
 pub mod retain;
 pub(crate) use aimer_element::state_slots;

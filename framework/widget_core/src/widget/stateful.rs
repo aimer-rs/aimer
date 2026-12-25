@@ -16,6 +16,7 @@ use super::state_slots::{StateSlotReadGuard, StateSlotResolutionError, StateStor
 use crate::base::*;
 use crate::components::element::{DirtySource, identities_are_compatible, structural_children};
 use crate::inspect::InspectProperties;
+use crate::widget::failure::{FailureState, recover_failure};
 use crate::widget::recovery::{BuildPhase, PanicDiagnostic, recover_operation};
 use crate::{
     AnyElement, Drawable, Element, EventElement, EventResult, EventTreeRole, LayoutElement, Rebuildable,
@@ -120,61 +121,6 @@ struct StateMutationQueue<S> {
     mutations: RefCell<VecDeque<StateMutation<S>>>,
 }
 
-struct FailureState {
-    message: RefCell<Option<String>>,
-}
-
-impl FailureState {
-    fn record(&self, diagnostic: &PanicDiagnostic) -> bool {
-        let mut message = self.message.borrow_mut();
-        if message.is_none() {
-            *message = Some(diagnostic.to_string());
-            true
-        } else {
-            false
-        }
-    }
-
-    fn record_message(&self, message: String) {
-        let mut current = self.message.borrow_mut();
-        if current.is_none() {
-            *current = Some(message);
-        }
-    }
-
-    fn message(&self) -> Option<String> {
-        self.message.borrow().clone()
-    }
-
-    fn error_element(&self) -> Option<AnyElement> {
-        self.message
-            .borrow()
-            .as_ref()
-            .map(|message| crate::ErrorElement::new(message.clone()).boxed())
-    }
-
-    fn is_failed(&self) -> bool {
-        self.message.borrow().is_some()
-    }
-}
-
-fn recover_failure(
-    failure: &FailureState,
-    failed: &Cell<bool>,
-    dirty_source: &DirtySource,
-    diagnostic: PanicDiagnostic,
-) -> AnyElement {
-    failed.set(true);
-    dirty_source.clear();
-    if failure.record(&diagnostic) {
-        diagnostic.into_error_element()
-    } else {
-        failure
-            .error_element()
-            .expect("a recorded failure should have an error element")
-    }
-}
-
 #[track_caller]
 fn panic_state_updater_resolution(error: StateSlotResolutionError) -> ! {
     let message = match error {
@@ -190,14 +136,6 @@ fn panic_state_updater_resolution(error: StateSlotResolutionError) -> ! {
 #[track_caller]
 fn panic_consumed_state() -> ! {
     panic!("StateUpdater state was consumed during reconciliation");
-}
-
-impl Default for FailureState {
-    fn default() -> Self {
-        Self {
-            message: RefCell::new(None),
-        }
-    }
 }
 
 impl<S> Default for StateMutationQueue<S> {
@@ -1120,7 +1058,6 @@ struct KeyedStateEntry {
     rebuild_fn: Weak<RebuildCallBack>,
     dirty: Weak<Cell<bool>>,
     dirty_source: Weak<DirtySource>,
-    failed: Weak<Cell<bool>>,
     failure: Weak<FailureState>,
     state_revision: Weak<Cell<u64>>,
     state_any: Weak<dyn Any>,
@@ -1133,7 +1070,6 @@ struct LiveKeyedState {
     rebuild_fn: Rc<RebuildCallBack>,
     dirty: Rc<Cell<bool>>,
     dirty_source: Rc<DirtySource>,
-    failed: Rc<Cell<bool>>,
     failure: Rc<FailureState>,
     state_revision: Rc<Cell<u64>>,
     state_any: Rc<dyn Any>,
@@ -1390,10 +1326,9 @@ pub struct StatefulElement {
     /// during ordinary native operation; copied updaters do not keep it alive.
     state_storage: RefCell<StateStorage>,
     adopt_config_fn: SyncAdoptConfigFn,
-    /// Set after a recovered reconciliation failure so later queued updates do
-    /// not touch a state cell that reconciliation has already consumed.
-    failed: Rc<Cell<bool>>,
-    failure: Rc<FailureState>,
+    /// Set after a recovered panic, so that later updates and rebuilds leave the state
+    /// alone. It belongs to the state and is adopted together with it.
+    failure: RefCell<Rc<FailureState>>,
 }
 
 impl StatefulElement {
@@ -1455,7 +1390,6 @@ impl StatefulElement {
             if let Err(diagnostic) = recover_operation(debug_name, BuildPhase::AdoptConfig, || {
                 (live.adopt_config_fn)(fresh_state_any.as_ref())
             }) {
-                live.failed.set(true);
                 live.dirty_source.clear();
                 let diagnostic = diagnostic.with_site(key_ref.diagnostic_site());
                 live.failure.record(&diagnostic);
@@ -1487,8 +1421,7 @@ impl StatefulElement {
                     state_sender: SyncStateAny(UnsafeCell::new(live.state_sender)),
                     state_storage: RefCell::new(live.state_storage),
                     adopt_config_fn: SyncAdoptConfigFn(UnsafeCell::new(live.adopt_config_fn)),
-                    failed: live.failed,
-                    failure: live.failure,
+                    failure: RefCell::new(live.failure),
                     pending: Cell::new(false),
                     carried_below_from: Cell::new(None),
                     keyed_carried_below_from: Cell::new(None),
@@ -1510,7 +1443,6 @@ impl StatefulElement {
         let state_cell = Rc::new(SyncState(UnsafeCell::new(Some(state))));
         let state_revision = Rc::new(Cell::new(0));
         let failure = Rc::new(FailureState::default());
-        let failed = Rc::new(Cell::new(false));
 
         // The updater is created before the first build: `build` receives it through
         // its `StateView`, so the state never has to store it.
@@ -1543,12 +1475,13 @@ impl StatefulElement {
         let mutations_for_rebuild = tx.clone();
         let consumer_for_rebuild = build_consumer.clone();
         let failure_for_rebuild = failure.clone();
-        let failed_for_rebuild = failed.clone();
         let dirty_source_for_rebuild = dirty_source.clone();
         // Owned by the closure, which follows the state wherever it is adopted.
         let unmounted = Cell::new(defer_first_build);
         let rebuild_fn: Rc<RebuildCallBack> = Rc::new(move |ctx| {
-            if let Some(error) = failure_for_rebuild.error_element() {
+            if !failure_for_rebuild.begin_build()
+                && let Some(error) = failure_for_rebuild.error_element()
+            {
                 return error;
             }
             if unmounted.replace(false) {
@@ -1568,7 +1501,6 @@ impl StatefulElement {
                 if let Err(diagnostic) = mounted {
                     return recover_failure(
                         &failure_for_rebuild,
-                        &failed_for_rebuild,
                         &dirty_source_for_rebuild,
                         diagnostic,
                     );
@@ -1588,7 +1520,6 @@ impl StatefulElement {
             if let Err(diagnostic) = mutation_result {
                 return recover_failure(
                     &failure_for_rebuild,
-                    &failed_for_rebuild,
                     &dirty_source_for_rebuild,
                     diagnostic,
                 );
@@ -1600,7 +1531,6 @@ impl StatefulElement {
                     Err(diagnostic) => {
                         return recover_failure(
                             &failure_for_rebuild,
-                            &failed_for_rebuild,
                             &dirty_source_for_rebuild,
                             diagnostic,
                         );
@@ -1612,7 +1542,6 @@ impl StatefulElement {
                     Ok(element) => element,
                     Err(diagnostic) => recover_failure(
                         &failure_for_rebuild,
-                        &failed_for_rebuild,
                         &dirty_source_for_rebuild,
                         diagnostic,
                     ),
@@ -1675,8 +1604,7 @@ impl StatefulElement {
             state_sender: SyncStateAny(UnsafeCell::new(state_sender)),
             state_storage: RefCell::new(state_storage),
             adopt_config_fn: SyncAdoptConfigFn(UnsafeCell::new(adopt_config_fn)),
-            failed,
-            failure,
+            failure: RefCell::new(failure),
             pending: Cell::new(defer_first_build),
             carried_below_from: Cell::new(None),
             keyed_carried_below_from: Cell::new(None),
@@ -1739,9 +1667,9 @@ impl StatefulElement {
         }
         self.rebuild_invalidation_generation.set(invalidation_generation);
 
-        if self.failed.get() {
+        if !self.failure.borrow().may_build() {
             self.dirty_source.borrow().clear();
-            if let Some(error) = self.failure.error_element() {
+            if let Some(error) = self.failure.borrow().error_element() {
                 unsafe {
                     *self.child.0.get() = error;
                 }
@@ -1836,7 +1764,7 @@ impl StatefulElement {
             crate::components::element::invalidate_dirty_paths();
             let error = {
                 let dirty_source = self.dirty_source.borrow();
-                recover_failure(&self.failure, &self.failed, &dirty_source, diagnostic)
+                recover_failure(&self.failure.borrow(), &dirty_source, diagnostic)
             };
             unsafe {
                 *self.child.0.get() = error;
@@ -1910,13 +1838,19 @@ impl StatefulElement {
         if std::ptr::eq(self, old) {
             return;
         }
-        if self.failed.get() || old.failed.get() || self.failure.is_failed() || old.failure.is_failed() {
-            if let Some(message) = self.failure.message().or_else(|| old.failure.message()) {
-                self.failure.record_message(message.clone());
-                old.failure.record_message(message);
-                self.failed.set(true);
+        let old_failure = old.failure.borrow().clone();
+        let own_failure = self.failure.borrow().clone();
+        if own_failure.is_failed() || old_failure.lost_state() {
+            // The live state is gone, but new code may work where the old one did not:
+            // this element then starts over with the fresh state it was created with.
+            if !own_failure.is_failed() && old_failure.retry_is_due() {
+                return;
+            }
+            if let Some(message) = own_failure.message().or_else(|| old_failure.message()) {
+                own_failure.record_message(message.clone());
+                old_failure.record_message(message);
                 self.dirty_source.borrow().clear();
-                if let Some(error) = self.failure.error_element() {
+                if let Some(error) = own_failure.error_element() {
                     unsafe {
                         *self.child.0.get() = error;
                     }
@@ -1965,6 +1899,9 @@ impl StatefulElement {
         *self.dirty.borrow_mut() = old.dirty.borrow().clone();
         *self.dirty_source.borrow_mut() = old.dirty_source.borrow().clone();
         *self.state_revision.borrow_mut() = old.state_revision.borrow().clone();
+        // A failure that left the state intact comes along, so the state is still there
+        // when the widget is tried again.
+        *self.failure.borrow_mut() = old_failure.clone();
 
         // Refresh the *configuration* stored in the preserved live state from
         // the freshly-built element. We keep `old`'s state cell (its runtime
@@ -1993,13 +1930,11 @@ impl StatefulElement {
                     Some(key) => diagnostic.with_site(key.diagnostic_site()),
                     None => diagnostic,
                 };
-                self.failure.record(&diagnostic);
-                old.failure.record(&diagnostic);
+                own_failure.record(&diagnostic);
+                old_failure.record(&diagnostic);
                 unsafe {
                     *self.child.0.get() = diagnostic.into_error_element();
                 }
-                old.failed.set(true);
-                self.failed.set(true);
                 self.dirty_source.borrow().clear();
                 let cur_gen = self.rebuild_generation.get();
                 self.last_rebuilt_generation.set(cur_gen);
@@ -2110,10 +2045,7 @@ impl StatefulElement {
             // subtree is discarded below, while the diagnostic makes the
             // failed handoff visible and prevents either element from being
             // treated as a healthy future source of state.
-            self.failure.record(&diagnostic);
-            old.failure.record(&diagnostic);
-            self.failed.set(true);
-            old.failed.set(true);
+            old_failure.record(&diagnostic);
             self.dirty_source.borrow().clear();
             old.dirty_source.borrow().clear();
             unsafe {
@@ -2152,19 +2084,14 @@ fn lookup_keyed_state(key: &crate::key::Key, debug_name: &'static str) -> Option
     KEYED_STATE_REGISTRY.with(|registry| {
         let registry = registry.borrow();
         let entry = registry.get(&(key.clone(), debug_name))?;
-        let failed = entry.failed.upgrade()?;
-        if failed.get() {
-            return None;
-        }
         let failure = entry.failure.upgrade()?;
-        if failure.is_failed() {
+        if failure.lost_state() {
             return None;
         }
         Some(LiveKeyedState {
             rebuild_fn: entry.rebuild_fn.upgrade()?,
             dirty: entry.dirty.upgrade()?,
             dirty_source: entry.dirty_source.upgrade()?,
-            failed,
             failure,
             state_revision: entry.state_revision.upgrade()?,
             state_any: entry.state_any.upgrade()?,
@@ -2184,14 +2111,13 @@ fn register_keyed_state(element: &StatefulElement) {
     let state_sender = unsafe { (&*element.state_sender.0.get()).clone() };
     let state_owner = element.state_storage.borrow().downgrade();
     let adopt_config_fn = unsafe { (&*element.adopt_config_fn.0.get()).clone() };
-    let failed = element.failed.clone();
-    let failure = element.failure.clone();
+    let failure = element.failure.borrow().clone();
     KEYED_STATE_REGISTRY.with(|registry| {
         let mut registry = registry.borrow_mut();
         let existing_failed = registry
             .get(&(key.clone(), element.debug_name.get()))
-            .and_then(|entry| entry.failed.upgrade())
-            .is_some_and(|failed| failed.get());
+            .and_then(|entry| entry.failure.upgrade())
+            .is_some_and(|failure| failure.lost_state());
         if !existing_failed
             && registry
                 .get(&(key.clone(), element.debug_name.get()))
@@ -2206,7 +2132,6 @@ fn register_keyed_state(element: &StatefulElement) {
                 rebuild_fn: Rc::downgrade(&rebuild_fn),
                 dirty: Rc::downgrade(&element.dirty.borrow()),
                 dirty_source: Rc::downgrade(&element.dirty_source.borrow()),
-                failed: Rc::downgrade(&failed),
                 failure: Rc::downgrade(&failure),
                 state_revision: Rc::downgrade(&element.state_revision.borrow()),
                 state_any: Rc::downgrade(&state_any),

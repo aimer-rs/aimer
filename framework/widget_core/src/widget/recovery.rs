@@ -63,6 +63,17 @@ impl fmt::Display for PanicDiagnostic {
 }
 
 impl PanicDiagnostic {
+    /// Whether the state of the widget is still in place, so it can be built from again.
+    pub(crate) fn keeps_state(&self) -> bool {
+        match self.phase {
+            BuildPhase::ApplyStateMutation
+            | BuildPhase::Build
+            | BuildPhase::ToElement
+            | BuildPhase::ReconcileChildren => true,
+            BuildPhase::CreateState | BuildPhase::InitState | BuildPhase::AdoptConfig | BuildPhase::KeyedState => false,
+        }
+    }
+
     pub(crate) fn with_site(mut self, site: PanicSite) -> Self {
         self.site = Some(site);
         self
@@ -89,7 +100,7 @@ pub(crate) fn recover_operation<T>(
         outcome.map_err(|payload| PanicDiagnostic {
             widget_name,
             phase,
-            payload: panic_payload(payload.as_ref()),
+            payload: aimer_utils::panic_message(payload.as_ref()),
             site,
             backtrace: capture_backtrace(),
         })
@@ -110,17 +121,6 @@ fn capture_backtrace() -> Option<Backtrace> {
 #[cfg(panic = "unwind")]
 fn backtrace_enabled(setting: Option<&OsStr>) -> bool {
     setting.is_some_and(|value| value != "0")
-}
-
-#[cfg(panic = "unwind")]
-fn panic_payload(payload: &(dyn std::any::Any + Send)) -> String {
-    if let Some(message) = payload.downcast_ref::<&str>() {
-        (*message).to_owned()
-    } else if let Some(message) = payload.downcast_ref::<String>() {
-        message.clone()
-    } else {
-        "non-string panic payload".to_owned()
-    }
 }
 
 pub(crate) fn build_or_error(

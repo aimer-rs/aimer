@@ -263,7 +263,9 @@ fn edits(s: &Saltty, mode: &str, patch: bool) -> Fail {
         if !wrong.is_empty() {
             problems.push("DIFFERENT")
         }
-        if same && kept < 5000 {
+        // Most of the program is the same after an edit. A sixth of it is what can be kept without a look at the cache.
+        let all = ["functions", "cached", "kept"].map(|w| number_before(&said, &format!(" {w}")).unwrap_or(0));
+        if same && kept * 6 < all.iter().sum() {
             problems.push("KEPT TOO LITTLE")
         }
         if said.contains("without the layouts") || said_plain.contains("without the layouts") {

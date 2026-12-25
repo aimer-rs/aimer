@@ -2,6 +2,8 @@
 //!
 //! rustc prints a closure as its place in the source. That changes when a line moves, and it is the
 //! same for every instance of the generic function around the closure, though each is its own type.
+//!
+//! It also prints one path for all the items with the same name in blocks of one function, see `twin`.
 use bc::{FNV, fnv};
 use rustc_middle::ty::{self, Ty, TyCtxt, print::with_no_trimmed_paths};
 use rustc_span::def_id::DefId;
@@ -17,6 +19,88 @@ fn closures<'tcx>(t: Ty<'tcx>) -> Vec<(DefId, ty::GenericArgs<'tcx>, String)> {
         }
     }
     out
+}
+/// Tells apart items that have the same path: `#[derive(Deserialize)]` makes a `__DeserializeWith` for each field that
+/// has a function of its own, in blocks beside each other. `None` for the first of a name, so nearly always.
+fn twin(tcx: TyCtxt<'_>, d: DefId) -> Option<u64> {
+    use rustc_hir::definitions::DefPathData;
+    thread_local!(static TWINS: std::cell::RefCell<bc::HashMap<DefId, Option<u64>>> = Default::default());
+    if let Some(r) = TWINS.with_borrow(|m| m.get(&d).copied()) {
+        return r;
+    }
+    let mut h = None;
+    let mut mix = |place: u64, x: u64| {
+        let so_far = fnv(h.unwrap_or(FNV), &place.to_le_bytes());
+        h = Some(fnv(so_far, &x.to_le_bytes()))
+    };
+    let key = tcx.def_key(d);
+    let number = key.disambiguated_data.disambiguator as u64;
+    match key.disambiguated_data.data {
+        DefPathData::TypeNs(_) | DefPathData::ValueNs(_) if number > 0 => mix(0, number),
+        // It prints as what it is for, which may be such an item.
+        DefPathData::Impl => {
+            let args = match tcx.impl_opt_trait_ref(d) {
+                Some(r) => {
+                    let r = r.instantiate_identity().skip_normalization();
+                    if let Some(x) = twin(tcx, r.def_id) {
+                        mix(1, x)
+                    }
+                    r.args.types().collect()
+                }
+                None => vec![tcx.type_of(d).instantiate_identity().skip_normalization()],
+            };
+            for t in args {
+                if let Some(x) = twins(tcx, t) {
+                    mix(2, x)
+                }
+            }
+        }
+        _ => {}
+    }
+    if let Some(p) = key.parent {
+        let p = DefId { index: p, krate: d.krate };
+        // Every derive wraps its `impl` in a `const _`. Their numbers change when one is added above, and the
+        // `impl` says which it is.
+        let derived = matches!(key.disambiguated_data.data, DefPathData::Impl)
+            && matches!(tcx.def_key(p).disambiguated_data.data, DefPathData::ValueNs(n) if n == rustc_span::kw::Underscore);
+        let p = if derived { tcx.parent(p) } else { p };
+        if let Some(x) = twin(tcx, p) {
+            mix(3, x)
+        }
+    }
+    TWINS.with_borrow_mut(|m| m.insert(d, h));
+    h
+}
+/// `twin` for all the items a type mentions.
+fn twins<'tcx>(tcx: TyCtxt<'tcx>, t: Ty<'tcx>) -> Option<u64> {
+    let mut h = None;
+    for (i, a) in t.walk().enumerate() {
+        let d = match a.as_type().map(|t| *t.kind()) {
+            Some(ty::Adt(d, _)) => d.did(),
+            Some(ty::Dynamic(p, _)) => match p.principal_def_id() {
+                Some(d) => d,
+                None => continue,
+            },
+            Some(
+                ty::FnDef(d, _)
+                | ty::Foreign(d)
+                | ty::Closure(d, _)
+                | ty::Coroutine(d, _)
+                | ty::CoroutineClosure(d, _),
+            ) => d,
+            _ => continue,
+        };
+        if let Some(x) = twin(tcx, d) {
+            let so_far = fnv(h.unwrap_or(FNV), &(i as u64).to_le_bytes());
+            h = Some(fnv(so_far, &x.to_le_bytes()))
+        }
+    }
+    h
+}
+/// What to add to the path of an item: nothing unless another item has the same one.
+pub fn suffix_of(d: rustc_public::DefId) -> String {
+    ty::tls::with(|tcx| twin(tcx, rustc_public::rustc_internal::internal(tcx, d)))
+        .map_or(String::new(), |h| format!("#{h:x}"))
 }
 /// Lifetimes never affect a layout or the code, and some belong to a `for<'a>` outside the type.
 pub fn erased<'tcx>(tcx: TyCtxt<'tcx>, t: Ty<'tcx>) -> Ty<'tcx> {
@@ -81,21 +165,23 @@ fn hash<'tcx>(tcx: TyCtxt<'tcx>, t: Ty<'tcx>) -> u64 {
 pub fn of<'tcx>(tcx: TyCtxt<'tcx>, t: Ty<'tcx>) -> String {
     let t = erased(tcx, t);
     let mut s = with_no_trimmed_paths!(t.to_string());
+    let twins = twins(tcx, t).map_or(String::new(), |h| format!("#{h:x}"));
     let found = closures(t);
     if found.is_empty() {
-        return s;
+        return s + &twins;
     }
     for (d, _, text) in &found {
         s = s.replace(text, &format!("{{{}}}", tcx.def_path_str(*d)))
     }
-    format!("{s}#{:x}", identity(tcx, &found))
+    format!("{s}#{:x}{twins}", identity(tcx, &found))
 }
-/// What to add to a name made of these types: nothing unless they contain a closure inside something generic.
+/// What to add to a name made of these types: nothing unless they contain a closure inside something generic, or an
+/// item that shares its path with another.
 pub fn suffix(ts: &[rustc_public::ty::Ty]) -> String {
     let mut h = FNV;
     let mut any = false;
     for t in ts {
-        if let Some(x) = generic_closures(*t) {
+        if let Some(x) = unprinted(*t) {
             any = true;
             h = fnv(h, &x.to_le_bytes())
         }
@@ -107,23 +193,25 @@ pub fn suffix(ts: &[rustc_public::ty::Ty]) -> String {
     }
 }
 /// Nearly every name asks this about types seen before, so the answers are kept.
-fn generic_closures(t: rustc_public::ty::Ty) -> Option<u64> {
+fn unprinted(t: rustc_public::ty::Ty) -> Option<u64> {
     thread_local!(static KNOWN: std::cell::RefCell<bc::HashMap<rustc_public::ty::Ty, Option<u64>>> = Default::default());
     if let Some(r) = KNOWN.with_borrow(|m| m.get(&t).copied()) {
         return r;
     }
     let r = ty::tls::with(|tcx| {
-        let found = closures(erased(
-            tcx,
-            rustc_public::rustc_internal::internal(tcx, real(t)),
-        ));
-        found
+        let t = erased(tcx, rustc_public::rustc_internal::internal(tcx, real(t)));
+        let found = closures(t);
+        let generic = found
             .iter()
             .any(|(d, a, _)| {
                 let n = tcx.generics_of(tcx.typeck_root_def_id(*d)).count();
                 a.iter().take(n).any(|a| a.as_region().is_none())
             })
-            .then(|| identity(tcx, &found))
+            .then(|| identity(tcx, &found));
+        match (generic, twins(tcx, t)) {
+            (Some(a), Some(b)) => Some(fnv(a, &b.to_le_bytes())),
+            (a, b) => a.or(b),
+        }
     });
     KNOWN.with_borrow_mut(|m| m.insert(t, r));
     r

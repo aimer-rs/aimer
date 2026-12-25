@@ -1,4 +1,10 @@
 mod call;
+mod code;
+mod fold;
+mod fuse;
+mod parts;
+mod thread;
+mod tidy;
 
 use crate::{
     G,
@@ -64,9 +70,14 @@ impl Loc {
         }
     }
 }
+pub use code::{Code, body};
 struct L<'g> {
     g: &'g mut G,
-    body: Body,
+    code: Code,
+    /// The block that is being lowered.
+    here: usize,
+    /// Locals that have no place of their own, but are at an offset in another one.
+    shared: HashMap<usize, (usize, u32)>,
     off: Vec<u32>,
     floor: u32,
     cur: u32,
@@ -79,12 +90,23 @@ struct L<'g> {
     dropped: Option<Known>,
     uses: std::collections::BTreeSet<(String, u32)>,
     pads: Vec<u32>,
+    lines: Vec<u32>,
+    /// Which `refs` are places in the source.
+    places: std::collections::BTreeSet<u32>,
+    /// Where a function that asks for its caller finds the answer.
+    passed: Option<u32>,
+    tidy: tidy::Tidy,
 }
 impl<'g> L<'g> {
-    fn new(g: &'g mut G, body: Body) -> L<'g> {
+    fn new(g: &'g mut G, body: Body, own: bool, asks: bool, inline: bool) -> L<'g> {
+        let mut code = g.prepare(body, own, asks, inline);
+        let shared = tidy::share(&mut code, already_there);
+        let tidy = tidy::tidy(&mut code);
         L {
             g,
-            body,
+            code,
+            here: 0,
+            shared,
             off: vec![],
             floor: 0,
             cur: 0,
@@ -97,6 +119,10 @@ impl<'g> L<'g> {
             dropped: None,
             uses: Default::default(),
             pads: vec![],
+            lines: vec![],
+            places: Default::default(),
+            passed: None,
+            tidy,
         }
     }
 }
@@ -184,6 +210,73 @@ fn field_off(s: &LayoutShape, v: Option<usize>, i: usize) -> R<u32> {
         FieldsShape::Arbitrary { offsets } => offsets.get(i).ok_or("field index")?.bytes() as u32,
     })
 }
+/// Where the value of an assignment to `to` already is: in which local, and at which offset. That is so for a part of
+/// a local, for a conversion that keeps the bits, and for a wrapper around one value.
+fn already_there(c: &Code, to: &Place, r: &Rvalue) -> Option<(usize, u32)> {
+    let want = shape(c.locals[to.local].ty).ok()?;
+    let (o, at) = match r {
+        Rvalue::Use(o, _) => (o, 0),
+        Rvalue::Cast(k, o, _) => {
+            let from = o.ty(&c.locals).ok()?;
+            let keeps = match k {
+                CastKind::PtrToPtr
+                | CastKind::FnPtrToPtr
+                | CastKind::Transmute
+                | CastKind::BoxDerefTransmute
+                | CastKind::Subtype => true,
+                CastKind::IntToInt
+                | CastKind::PointerExposeAddress
+                | CastKind::PointerWithExposedProvenance => size(from).ok()? as usize == want.size.bytes(),
+                _ => false,
+            };
+            (keeps && size(from).ok()? as usize >= want.size.bytes()).then_some((o, 0))?
+        }
+        Rvalue::UnaryOp(UnOp::PtrMetadata, o) if want.size.bytes() == 8 => (o, 8),
+        Rvalue::Aggregate(k, os) => {
+            let t = c.locals[to.local].ty;
+            let plain = match k {
+                AggregateKind::Adt(d, ..) => d.kind() == AdtKind::Struct && tail::of(t).is_none(),
+                AggregateKind::Tuple | AggregateKind::Closure(..) => true,
+                _ => false,
+            };
+            let full = |o: &&Operand| o.ty(&c.locals).and_then(|t| Ok(size(t))).is_ok_and(|n| n != Ok(0));
+            let mut parts = os.iter().filter(full);
+            let o = parts.next().filter(|_| plain && parts.next().is_none())?;
+            let n = size(o.ty(&c.locals).ok()?).ok()?;
+            (n as usize == want.size.bytes()).then_some((o, 0))?
+        }
+        _ => return None,
+    };
+    let (Operand::Copy(p) | Operand::Move(p)) = o else {
+        return None;
+    };
+    let mut t = c.locals[p.local].ty;
+    let (mut offset, mut variant) = (at, None);
+    for e in &p.projection {
+        match e {
+            ProjectionElem::Field(i, _) => {
+                if let Some((key, k)) = tail::of(t)
+                    && let Some((_, k)) = k.part(key, variant)
+                    && k.tail.slots[k.fields[*i]].generation > 0
+                {
+                    return None;
+                }
+                offset += field_off(&*shape(t).ok()?, variant, *i).ok()?;
+                variant = None
+            }
+            ProjectionElem::Downcast(v) => {
+                variant = Some(v.to_index());
+                continue;
+            }
+            _ => return None,
+        }
+        t = e.ty(t).ok()?
+    }
+    // Compiled code may be given the address of a local, and expects it to be aligned.
+    let base = shape(c.locals[p.local].ty).ok()?;
+    let aligned = want.abi_align <= base.abi_align && offset as u64 % want.abi_align.max(1) == 0;
+    (want.is_sized() && aligned).then_some((p.local, offset))
+}
 /// Finds the single pointer inside `&T`, `Box<T>`, `Rc<T>`, ... and returns its pointee.
 fn pointee(t: Ty) -> R<Ty> {
     match rigid(t)? {
@@ -235,17 +328,23 @@ fn tail(t: Ty, u: Ty) -> R<(Ty, Ty)> {
     }
 }
 
-pub fn function(g: &mut G, name: String, body: Body, dropped: Option<Ty>) -> Func {
+pub fn function(g: &mut G, name: String, body: Body, own: bool, asks: bool, dropped: Option<Ty>) -> Func {
     for l in body.locals() {
         g.note_closure(l.ty)
     }
-    let mut l = L::new(g, body);
-    l.dropped = dropped.and_then(tail::of).map(|x| x.1);
+    let dropped = dropped.and_then(tail::of).map(|x| x.1);
+    // The end of such a function does more than the others, and has to stay one place.
+    let mut l = L::new(g, body, own, asks, dropped.is_none());
+    l.dropped = dropped;
     let mut args = vec![];
     let mut ret = 0;
     let r: R<()> = (|| {
-        for i in 0..l.body.locals().len() {
-            let t = l.body.locals()[i].ty;
+        for i in 0..l.code.locals.len() {
+            if l.shared.contains_key(&i) {
+                l.off.push(0);
+                continue;
+            }
+            let t = l.code.locals[i].ty;
             let s = shape(t)?;
             if s.is_unsized() {
                 return Err(format!("unsized local {t}"));
@@ -253,11 +352,22 @@ pub fn function(g: &mut G, name: String, body: Body, dropped: Option<Ty>) -> Fun
             let o = l.tmp(s.size.bytes() as u32, s.abi_align as u32);
             l.off.push(o);
         }
+        for i in l.shared.keys() {
+            let (mut at, mut offset) = (*i, 0);
+            while let Some((next, by)) = l.shared.get(&at) {
+                at = *next;
+                offset += by
+            }
+            l.off[*i] = l.off[at] + offset
+        }
+        if asks {
+            l.passed = Some(l.t8())
+        }
         l.floor = l.cur;
-        ret = size(l.body.locals()[0].ty)?;
-        for i in 1..=l.body.arg_locals().len() {
-            let t = l.body.locals()[i].ty;
-            if l.body.spread_arg() == Some(i) {
+        ret = size(l.code.locals[0].ty)?;
+        for i in 1..=l.code.parameters {
+            let t = l.code.locals[i].ty;
+            if l.code.spread == Some(i) {
                 let s = shape(t)?;
                 if let RigidTy::Tuple(ts) = rigid(t)? {
                     for (j, t) in ts.iter().enumerate() {
@@ -268,6 +378,7 @@ pub fn function(g: &mut G, name: String, body: Body, dropped: Option<Ty>) -> Fun
                 args.push((l.off[i], size(t)?))
             }
         }
+        args.extend(l.passed.map(|o| (o, 8)));
         Ok(())
     })();
     match r {
@@ -282,7 +393,12 @@ impl L<'_> {
         let mut bytes = vec![];
         l.ins.w(&mut bytes);
         l.pool.w(&mut bytes);
-        l.refs.w(&mut bytes);
+        // Without the lines of the source, so that adding one does not change every function below it.
+        for (i, r) in l.refs.iter().enumerate() {
+            if !l.places.contains(&(i as u32)) {
+                r.w(&mut bytes)
+            }
+        }
         args.w(&mut bytes);
         let uses: Vec<_> = l.uses.into_iter().collect();
         uses.w(&mut bytes);
@@ -290,6 +406,12 @@ impl L<'_> {
         l.max.w(&mut bytes);
         ret.w(&mut bytes);
         let h = fnv(FNV, &bytes) | 1;
+        bytes.clear();
+        for i in &l.places {
+            l.refs[*i as usize].w(&mut bytes)
+        }
+        l.lines.w(&mut bytes);
+        let places = fnv(FNV, &bytes);
         Func {
             name,
             hash: h,
@@ -301,6 +423,8 @@ impl L<'_> {
             refs: l.refs,
             uses,
             pads: l.pads,
+            lines: l.lines,
+            places,
         }
     }
 }
@@ -309,7 +433,7 @@ fn may_panic(op: Op) -> bool {
     use Op::*;
     matches!(
         op,
-        Call | CallNative | CallVirt | CallPtr | DropDyn | Assert | Trap
+        Call | CallNative | CallVirt | CallPtr | DropDyn | Assert | Trap | Over | OverImm | Check4 | Check4Imm | Check8 | Check8Imm | CheckF | CheckN | CheckNImm
     )
 }
 fn maker_name(key: &str, generation: u32) -> String {
@@ -318,7 +442,7 @@ fn maker_name(key: &str, generation: u32) -> String {
 /// The function that gives an existing value its block of one generation: `fn(*mut S) -> *mut Block`.
 pub fn tail_maker(g: &mut G, key: &str, known: &Known, types: &[Ty], generation: u32) -> Func {
     let body = g.any_body.clone().expect("a lowered function");
-    let mut l = L::new(g, body);
+    let mut l = L::new(g, body, true, false, false);
     let (out, this, none) = (l.t8(), l.t8(), l.t8());
     l.imm(none, 0, 8);
     l.tail_new(out, none, known, generation, false);
@@ -332,17 +456,26 @@ pub fn tail_maker(g: &mut G, key: &str, known: &Known, types: &[Ty], generation:
                 .ok_or_else(|| format!("no `Default` for the new field `{}` of `{key}`", s.name))?;
             let sh = shape(*t)?;
             let x = l.tmp(s.size, sh.abi_align as u32);
+            // Nobody wrote this call, so a panic names the function itself.
+            let mut caller = vec![];
+            if d.requires_caller_location() {
+                let b = d.body().ok_or("a `default` that asks for its caller")?;
+                let o = l.t8();
+                l.constant(&b.caller_location(&b.blocks[0].terminator, None), o)?;
+                caller.push(o)
+            }
+            let n = caller.len() as u16;
             match l.g.callee(d)? {
                 Ref::Native(m) => {
                     let abi = crate::abi::describe(&d.fn_abi().map_err(|e| format!("{e:?}"))?)?;
-                    let p = l.args(&[], &abi);
+                    let p = l.args(&caller, &abi);
                     let r = l.rf(Ref::Native(m));
-                    l.e(Op::CallNative, 0, r, p, x)
+                    l.e(Op::CallNative, n, r, p, x)
                 }
                 r => {
-                    let p = l.args(&[], &[]);
+                    let p = l.args(&caller, &[]);
                     let r = l.rf(r);
-                    l.e(Op::Call, 0, r, p, x)
+                    l.e(Op::Call, n, r, p, x)
                 }
             }
             l.write(
@@ -567,11 +700,17 @@ impl L<'_> {
     }
     fn index(&mut self, l: Loc, idx: u32, n: u32) -> R<Loc> {
         let p = self.t8();
-        self.addr(l, p);
         if n > 0xffff {
             return Err("element over 64 KB".into());
         }
-        self.e(Op::IdxAdd, n as u16, p, p, idx);
+        match l.b {
+            Base::Frame(o) => self.e(Op::IdxLea, n as u16, p, o, idx),
+            Base::Ptr(s, 0) => self.e(Op::IdxAdd, n as u16, p, s, idx),
+            _ => {
+                self.addr(l, p);
+                self.e(Op::IdxAdd, n as u16, p, p, idx)
+            }
+        }
         Ok(Loc {
             b: Base::Ptr(p, 0),
             meta: None,
@@ -594,7 +733,7 @@ impl L<'_> {
             b: Base::Frame(self.off[p.local]),
             meta: None,
         };
-        let mut t = self.body.locals()[p.local].ty;
+        let mut t = self.code.locals[p.local].ty;
         let mut variant = None;
         for (at, e) in p.projection.iter().enumerate() {
             added = false;
@@ -744,7 +883,7 @@ impl L<'_> {
                 let p = self.pool.len() as u32;
                 self.e(
                     Op::Intr,
-                    INTRINSICS.iter().position(|x| *x == "max_usize").unwrap() as u16,
+                    intr::max_usize,
                     al,
                     p,
                     8,
@@ -810,7 +949,7 @@ impl L<'_> {
         }
     }
     fn oty(&self, o: &Operand) -> R<Ty> {
-        o.ty(self.body.locals()).map_err(|e| format!("{e:?}"))
+        o.ty(&self.code.locals).map_err(|e| format!("{e:?}"))
     }
     fn operand(&mut self, o: &Operand) -> R<(u32, Ty)> {
         match o {
@@ -833,6 +972,17 @@ impl L<'_> {
         }
     }
     fn operand_to(&mut self, o: &Operand, l: Loc) -> R<()> {
+        if let (Operand::Copy(p) | Operand::Move(p), Base::Frame(x)) = (o, l.b) {
+            let (from, t) = self.place(p)?;
+            let n = size(t)?;
+            match from.b {
+                Base::Frame(s) => self.mov(x, s, n),
+                Base::Ptr(..) if n > 0xffff => return Err("load over 64 KB".into()),
+                Base::Ptr(..) if n == 0 => {}
+                Base::Ptr(s, d) => self.e(Op::Load, n as u16, x, s, d),
+            }
+            return Ok(());
+        }
         if let (Operand::Constant(c), Base::Frame(x)) = (o, l.b) {
             return self.constant(&c.const_, x);
         }
@@ -1128,6 +1278,11 @@ impl L<'_> {
                 }
             }
             Rvalue::BinaryOp(op, a, b) => self.binary(*op, a, b, out)?,
+            Rvalue::CheckedBinaryOp(op, a, b)
+                if let Some((k, x, y)) = self.with_constant(*op, a, b)? =>
+            {
+                self.e(Op::CheckedImm, k, out, x, y)
+            }
             Rvalue::CheckedBinaryOp(op, a, b) => {
                 let ((x, t), (y, _)) = (self.operand(a)?, self.operand(b)?);
                 let c = code(t)?;
@@ -1197,6 +1352,10 @@ impl L<'_> {
         self.write(dst, out, n)
     }
     fn binary(&mut self, op: BinOp, a: &Operand, b: &Operand, out: u32) -> R<()> {
+        if let Some((k, x, y)) = self.with_constant(op, a, b)? {
+            self.e(Op::BinImm, k, out, x, y);
+            return Ok(());
+        }
         let ((x, t), (mut y, u)) = (self.operand(a)?, self.operand(b)?);
         if op == BinOp::Offset {
             let e = size(pointee(t)?)?;
@@ -1217,26 +1376,7 @@ impl L<'_> {
         } else {
             code(t)?
         };
-        let k = match op {
-            BinOp::Add | BinOp::AddUnchecked => bin::ADD,
-            BinOp::Sub | BinOp::SubUnchecked => bin::SUB,
-            BinOp::Mul | BinOp::MulUnchecked => bin::MUL,
-            BinOp::Div => bin::DIV,
-            BinOp::Rem => bin::REM,
-            BinOp::BitXor => bin::XOR,
-            BinOp::BitAnd => bin::AND,
-            BinOp::BitOr => bin::OR,
-            BinOp::Shl | BinOp::ShlUnchecked => bin::SHL,
-            BinOp::Shr | BinOp::ShrUnchecked => bin::SHR,
-            BinOp::Eq => bin::EQ,
-            BinOp::Lt => bin::LT,
-            BinOp::Le => bin::LE,
-            BinOp::Ne => bin::NE,
-            BinOp::Ge => bin::GE,
-            BinOp::Gt => bin::GT,
-            BinOp::Cmp => bin::CMP,
-            BinOp::Offset => unreachable!(),
-        };
+        let k = fuse::number(op);
         if matches!(k, bin::SHL | bin::SHR) && code(u)? != c {
             let z = self.tmp(sc::size(c), sc::size(c));
             self.e(Op::Cast, (code(u)? << 8) | c, z, y, 0);
@@ -1245,12 +1385,27 @@ impl L<'_> {
         self.e(Op::Bin, (k << 8) | c, out, x, y);
         Ok(())
     }
+    /// Goes to block `b`, which is already at `at`.
+    fn back(&mut self, b: usize, at: usize) {
+        let first = self.ins[at];
+        if first.op == Op::Ret {
+            self.ins.push(first)
+        } else if fuse::jumps(first.op)
+            && let Some((_, out)) = self.pjumps.iter().copied().find(|p| p.0 == usize::MAX - at)
+        {
+            // A loop that goes on needs one jump this way, not one to the test and the test.
+            self.e(first.op, first.k ^ cmp::ALL, first.a, first.b, at as u32 + 1);
+            self.jump(out)
+        } else {
+            self.jump(b)
+        }
+    }
     fn jump(&mut self, b: usize) {
         self.jumps.push((self.ins.len(), b));
         self.e(Op::Jmp, 0, 0, 0, 0)
     }
     fn blocks(&mut self) {
-        let blocks = std::mem::take(&mut self.body.blocks);
+        let blocks = std::mem::take(&mut self.code.blocks);
         let mut start: bc::HashMap<usize, u32> = Default::default();
         let mut todo = vec![0];
         // Cleanup code goes last, out of the way of what normally runs.
@@ -1260,8 +1415,13 @@ impl L<'_> {
                 continue;
             }
             start.insert(b, self.ins.len() as u32);
-            for s in &blocks[b].statements {
+            self.here = b;
+            let fused = self.fused(&blocks[b]);
+            for (i, s) in blocks[b].statements.iter().enumerate() {
                 self.cur = self.floor;
+                if fused.as_ref().is_some_and(|f| f.statement == i) {
+                    continue;
+                }
                 let r = match &s.kind {
                     StatementKind::Assign(p, r) => self.assign(p, r),
                     StatementKind::SetDiscriminant {
@@ -1336,37 +1496,19 @@ impl L<'_> {
                         ..
                     } => {
                         next = Some(*target);
+                        let text = msg.description().unwrap_or("assertion failed");
+                        let term = &blocks[b].terminator;
+                        if let Some(f) = &fused {
+                            self.fused_assert(f, b, *expected, text)?;
+                            return self.checks(term);
+                        }
                         let (x, _) = self.operand(cond)?;
-                        let m = self.rf(Ref::Msg(
-                            msg.description().unwrap_or("assertion failed").into(),
-                        ));
-                        self.e(Op::Assert, *expected as u16, x, m, 0)
+                        let m = self.rf(Ref::Msg(text.into()));
+                        self.e(Op::Assert, *expected as u16, x, m, 0);
+                        self.checks(term)?
                     }
                     TerminatorKind::SwitchInt { discr, targets } => {
-                        let (x, t) = self.operand(discr)?;
-                        let n = sc::size(code(t)?) as u16;
-                        let br: Vec<_> = targets.branches().collect();
-                        if br.len() == 1 && br[0].0 <= u32::MAX as u128 && n <= 8 {
-                            self.pjumps.push((usize::MAX - self.ins.len(), br[0].1));
-                            self.e(Op::JmpEq, n, x, br[0].0 as u32, 0);
-                            todo.push(br[0].1);
-                            next = Some(targets.otherwise())
-                        } else {
-                            let p = self.pool.len();
-                            for (v, b) in &br {
-                                if *v > u64::MAX as u128 {
-                                    return Err("128-bit switch".into());
-                                }
-                                self.pool.extend([*v as u32, (*v >> 32) as u32]);
-                                self.pjumps.push((self.pool.len(), *b));
-                                self.pool.push(0);
-                                todo.push(*b)
-                            }
-                            self.pjumps.push((self.pool.len(), targets.otherwise()));
-                            self.pool.push(0);
-                            todo.push(targets.otherwise());
-                            self.e(Op::Switch, n, x, p as u32, br.len() as u32)
-                        }
+                        next = self.switch(discr, targets, fused.as_ref(), &blocks, &mut todo)?
                     }
                     TerminatorKind::InlineAsm {
                         template,
@@ -1415,8 +1557,8 @@ impl L<'_> {
             }
             // Fall through when the successor has not been placed yet.
             if let Some(n) = next {
-                if start.contains_key(&n) {
-                    self.jump(n)
+                if let Some(at) = start.get(&n) {
+                    self.back(n, *at as usize)
                 } else {
                     todo.push(n)
                 }

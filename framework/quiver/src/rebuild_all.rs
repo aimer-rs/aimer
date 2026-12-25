@@ -21,6 +21,9 @@ pub(crate) fn requests() -> u64 {
 /// framework update never needs this: it is for code that changed underneath the
 /// widgets without any of them being told, which is what a hot reload does.
 ///
+/// A widget that panicked and shows its error is tried again, with the state it had.
+/// If that panics as well, the error stays until the next call.
+///
 /// Calls made before the next frame are answered by one rebuild. Call it on the UI
 /// thread; called on any other thread it rebuilds nothing.
 ///
@@ -34,6 +37,7 @@ pub(crate) fn requests() -> u64 {
 /// aimer_quiver::rebuild_all_widgets();
 /// ```
 pub fn rebuild_all_widgets() {
+    aimer_widget::retry_panicked_widgets();
     REQUESTS.with(|requests| requests.set(requests.get() + 1));
     aimer_events::window::request_animation_frame_in_every_window();
 }

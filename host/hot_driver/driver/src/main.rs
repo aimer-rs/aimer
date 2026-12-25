@@ -46,10 +46,12 @@ pub struct G {
     native_abi: HashMap<String, Vec<u32>>,
     thunks: HashSet<String>,
     seen: HashSet<String>,
-    queue: VecDeque<(String, rustc_public::mir::Body, Option<Ty>)>,
+    queue: VecDeque<(String, rustc_public::mir::Body, bool, bool, Option<Ty>)>,
     tailed: HashSet<Ty>,
     facts: HashMap<(String, usize), (Option<String>, bool)>,
     any_body: Option<rustc_public::mir::Body>,
+    /// Library functions that are inlined, and those that were looked at in vain.
+    small: HashMap<Instance, Option<std::rc::Rc<lower::Code>>>,
     renumbers: HashMap<Ty, bool>,
     factual: HashSet<String>,
     noted: HashSet<Ty>,
@@ -189,6 +191,7 @@ impl G {
             }
         }
         let n = self.norm(i.name())
+            + &names::suffix_of(i.def.def_id())
             + &names::suffix(
                 &i.args()
                     .0
@@ -231,10 +234,10 @@ impl G {
             n
         }
     }
-    /// Names the callee: a compiled symbol when one exists, otherwise interpreted MIR.
-    pub fn callee(&mut self, i: Instance) -> Result<Ref, String> {
+    /// The compiled function a call goes to, if there is one.
+    pub fn elsewhere(&mut self, i: Instance) -> Result<Option<Ref>, String> {
         if let Some(r) = self.resolved.get(&i) {
-            return Ok(r.clone());
+            return Ok(Some(r.clone()).filter(|r| matches!(r, Ref::Native(_))));
         }
         // The VM catches panics with the stable `catch_unwind`, which has done the work of these two already.
         if !i.def.krate().is_local {
@@ -242,7 +245,7 @@ impl G {
                 Some("cleanup") if i.name() == "std::panicking::catch_unwind::cleanup" => {
                     let r = Ref::Native("vm:caught_panic".into());
                     self.resolved.insert(i, r.clone());
-                    return Ok(r);
+                    return Ok(Some(r));
                 }
                 // It would take the VM's pointer for a raw exception.
                 Some("__rust_panic_cleanup") => {
@@ -267,7 +270,7 @@ impl G {
             let m = i.mangled_name();
             if self.natives.contains(&m) {
                 self.resolved.insert(i, Ref::Native(m.clone()));
-                return Ok(Ref::Native(m));
+                return Ok(Some(Ref::Native(m)));
             }
         }
         if i.is_foreign_item() && i.mangled_name().starts_with("llvm.") {
@@ -275,7 +278,17 @@ impl G {
         }
         // C functions are found by the dynamic linker when the program loads.
         if i.is_foreign_item() && !i.mangled_name().contains("__rust") {
-            return Ok(Ref::Native(format!("c:{}", i.mangled_name())));
+            return Ok(Some(Ref::Native(format!("c:{}", i.mangled_name()))));
+        }
+        Ok(None)
+    }
+    /// Names the callee: a compiled symbol when one exists, otherwise interpreted MIR.
+    pub fn callee(&mut self, i: Instance) -> Result<Ref, String> {
+        if let Some(r) = self.resolved.get(&i) {
+            return Ok(r.clone());
+        }
+        if let Some(r) = self.elsewhere(i)? {
+            return Ok(r);
         }
         let s = self.sym(i);
         if self.seen.contains(&s) {
@@ -303,7 +316,7 @@ impl G {
         self.lower(i, s)
     }
     fn lower(&mut self, i: Instance, s: String) -> Result<Ref, String> {
-        let body = if i.is_foreign_item() { None } else { i.body() };
+        let body = if i.is_foreign_item() { None } else { lower::body(i) };
         let Some(body) = body else {
             *self.external.entry(s.clone()).or_default() += 1;
             self.resolved.remove(&i);
@@ -315,7 +328,7 @@ impl G {
         } else {
             None
         };
-        self.queue.push_back((s.clone(), body, dropped));
+        self.queue.push_back((s.clone(), body, i.def.krate().is_local, i.requires_caller_location(), dropped));
         Ok(Ref::Fn(s))
     }
     /// Like `callee`, for a function whose address is taken and may reach compiled code.
@@ -373,7 +386,7 @@ impl G {
         Err(format!("no accessor for thread-local `{}`", s.name()))
     }
     fn own_static(&mut self, s: StaticDef) -> Result<Ref, String> {
-        let n = format!("static:{}", s.name());
+        let n = format!("static:{}{}", s.name(), names::suffix_of(s.def_id()));
         if self.allocs.contains_key(&n) {
             return Ok(Ref::Data(n));
         }
@@ -535,8 +548,9 @@ impl G {
                 .into_iter()
                 .for_each(|t| self.note_closure(t));
             self.norm(format!(
-                "{}{:?}",
+                "{}{}{:?}",
                 p.def_id.name(),
+                names::suffix_of(p.def_id.def_id()),
                 p.generic_args
                     .0
                     .iter()
@@ -797,11 +811,11 @@ fn build(reuse: bool, symbols: &str) -> bool {
     }
     let mut again = 0;
     loop {
-        while let Some((name, body, dropped)) = g.queue.pop_front() {
+        while let Some((name, body, own, asks, dropped)) = g.queue.pop_front() {
             if g.any_body.is_none() {
                 g.any_body = Some(body.clone())
             }
-            let f = lower::function(&mut g, name, body, dropped);
+            let f = lower::function(&mut g, name, body, own, asks, dropped);
             g.m.funcs.push(f);
         }
         // Kept functions may call these without saying so here.
@@ -997,6 +1011,9 @@ fn main() {
             _ => std::process::exit(1),
         }
     }
+    // An optimised build would inline functions of the crate too, and edits of those would not reach a running loop.
+    // `lower::code` inlines library functions instead.
+    args.push("-Zinline-mir=no".into());
     if compile(&args) {
         return;
     }

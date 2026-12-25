@@ -319,6 +319,8 @@ fn manifest(package: &Value, root: &Table, directory: &Path, on: &[String]) -> R
     for name in FAST {
         let p = table(table(dev, "package")?, name)?;
         p.insert("opt-level".into(), 3.into());
+        // Else the interpreter checks its pointers at every instruction.
+        p.insert("debug-assertions".into(), false.into());
     }
     Ok(m)
 }
@@ -510,6 +512,10 @@ features = [] "#,
         assert_eq!(
             v["profile"]["dev"]["package"]["aimer_vm"]["opt-level"].as_integer(),
             Some(3)
+        );
+        assert_eq!(
+            v["profile"]["dev"]["package"]["aimer_vm"]["debug-assertions"].as_bool(),
+            Some(false)
         );
     }
 

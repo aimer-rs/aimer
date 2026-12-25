@@ -1,15 +1,15 @@
-tail_v1: 0 replaced, 242 new, 0 unchanged
+tail_v1: 0 replaced, 111 new, 0 unchanged
   a <Shell> session 7 has ["hello"] [+]
   a <Shell> session 7 has ["hello", "press 1"] [+]
 tail_nodefault: REFUSED, `Shell` has a new field `bad`, and `Noisy` has no `Default`
-tail_v2: 0 replaced, 20 new, 238 unchanged
+tail_v2: 0 replaced, 11 new, 108 unchanged
   a <Shell> session 7 has ["hello", "press 1"] zoom 110 title "!" [+]
   a <Shell> session 7 has ["hello", "press 1"] zoom 120 title "!!" [+]
   b <Shell> session 7 has ["hello"] zoom 110 title "!" [+]
   fresh 1
     log: drop fresh zoom, drop old field
   c <Shell> session 7 has ["hello"] zoom 510 title "made by v2!" [+]
-tail_v3: 0 replaced, 19 new, 256 unchanged
+tail_v3: 0 replaced, 9 new, 118 unchanged
   a <Shell> session 7 has ["hello", "press 1", "press 2"] zoom 130 title [1] theme "~" scroll 0 [+]
   b <Shell> session 7 has ["hello"] zoom 120 title [1] theme "~" scroll 0 [+]
   c <Shell> session 7 has ["hello"] zoom 520 title [1] theme "~" scroll 0 [+]
@@ -27,10 +27,10 @@ tail_v3: 0 replaced, 19 new, 256 unchanged
   dropped untouched
     log: drop old field
 tail_const: REFUSED, the layout of `Session` changed
-tail_const: 0 replaced, 243 new, 0 unchanged
+tail_const: 0 replaced, 112 new, 0 unchanged
   constant 42
   e <Shell> session 7 has ["hello"] [+]
-tail_race_v1: 0 replaced, 105 new, 0 unchanged
+tail_race_v1: 0 replaced, 46 new, 0 unchanged
   not patched
-tail_race_v2: 0 replaced, 275 new, 100 unchanged
+tail_race_v2: 0 replaced, 157 new, 43 unchanged
   200 values, 0 lost an update

@@ -28,6 +28,8 @@ pub use crate::semantic_annotation::Semantics;
 pub use crate::widget::child_builder::ChildBuilder;
 pub use crate::widget::retain::BuildContextRetain;
 #[doc(hidden)]
+pub use crate::widget::failure::retry_panicked_widgets;
+#[doc(hidden)]
 pub use crate::widget::stateful::{
     BuildElement, CreateState, KeyedStateScope, State, StateReadGuard, StateUpdater, StateView, StatefulElement,
 };

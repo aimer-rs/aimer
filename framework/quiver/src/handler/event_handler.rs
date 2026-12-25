@@ -98,7 +98,7 @@ impl WindowEventHandler {
                     // Nothing answering is the platform's to decide: winit tells
                     // Android every key was handled, so without this Back would
                     // never leave the app.
-                    if !aimer_events::back::request_back() && system_back::UNHANDLED_BACK_EXITS {
+                    if !aimer_utils::recover_handler(aimer_events::back::request_back).unwrap_or(true) && system_back::UNHANDLED_BACK_EXITS {
                         Self::close_window(app, event_loop);
                     }
                     return;
@@ -107,7 +107,9 @@ impl WindowEventHandler {
         }
         match event {
             WindowEvent::CloseRequested => {
-                if aimer_window::host::dispatch_close_request(aimer_window::WindowId::MAIN) {
+                // One that panicked must not keep the window open for good.
+                let held = || aimer_window::host::dispatch_close_request(aimer_window::WindowId::MAIN);
+                if aimer_utils::recover_handler(held).unwrap_or(false) {
                     app.request_full_redraw();
                 } else {
                     Self::close_window(app, event_loop);
@@ -332,7 +334,9 @@ impl WindowEventHandler {
     ) -> HeadlessEventAction {
         match event {
             WindowEvent::CloseRequested => {
-                if aimer_window::host::dispatch_close_request(aimer_window::WindowId::MAIN) {
+                // One that panicked must not keep the window open for good.
+                let held = || aimer_window::host::dispatch_close_request(aimer_window::WindowId::MAIN);
+                if aimer_utils::recover_handler(held).unwrap_or(false) {
                     HeadlessEventAction::Render
                 } else {
                     HeadlessEventAction::Exit

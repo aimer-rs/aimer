@@ -162,10 +162,10 @@ impl Program {
             return self.bytes.clone();
         }
         let (new, old_) = (&self.module, &old.module);
-        let hashes: HashMap<&str, u64> = old_.funcs.iter().map(|f| (&*f.name, f.hash)).collect();
+        let hashes: HashMap<&str, (u64, u64)> = old_.funcs.iter().map(|f| (&*f.name, (f.hash, f.places))).collect();
         let kept: HashSet<&str> = new.funcs.iter().map(|f| &*f.name).collect();
         let module = Module {
-            funcs: differing(&new.funcs, |f| hashes.get(&*f.name) == Some(&f.hash)),
+            funcs: differing(&new.funcs, |f| hashes.get(&*f.name) == Some(&(f.hash, f.places))),
             datas: changed(&new.datas, &old_.datas, |d| &d.name),
             dyns: dyns(&new.dyns, &old_.dyns),
             thunks: changed(&new.thunks, &old_.thunks, |t| &t.func),

@@ -3,8 +3,12 @@ mod update;
 pub use update::{Program, Update, open, seal, unseal};
 
 macro_rules! ops { ($($n:ident),* $(,)?) => {
-    #[allow(non_camel_case_types)] #[derive(Clone,Copy,Debug,PartialEq,Eq)] #[repr(u16)]
+    #[allow(non_camel_case_types)] 
+    #[derive(Clone,Copy,Debug,PartialEq,Eq)] 
+    #[repr(u16)]
     pub enum Op { $($n),* }
+    
+    
     pub const OPS: &[Op] = &[$(Op::$n),*];
 }}
 // a = destination frame offset unless noted; `k` carries sizes or type codes.
@@ -12,6 +16,14 @@ ops!(
     Nop, Imm, Bytes, DataPtr, FnPtr, Mov1, Mov4, Mov8, Mov16, MovN, Load, Store, Lea, PtrAdd, IdxAdd, Bin, Checked, Un,
     Cast, Niche, Fill, Jmp, JmpEq, Switch, Assert, Call, CallNative, CallVirt, CallPtr, DropDyn, MakeDyn, Tls, TlsOwn,
     Intr, Ret, Trap,
+    // Several steps in one. `Imm`: the second operand is a constant in the instruction, extended by its sign.
+    // IdxLea is IdxAdd on an address in the frame. Over is Checked that panics itself.
+    BinImm, CheckedImm, Over, OverImm, IdxLea,
+    // Jump if, or panic unless, a comparison holds; see `cmp`. 4 and 8 are the size of whole numbers, F is for floats
+    // and N for the other sizes.
+    Jmp4, Jmp4Imm, Jmp8, Jmp8Imm, JmpF, JmpN, JmpNImm, Check4, Check4Imm, Check8, Check8Imm, CheckF, CheckN, CheckNImm,
+    // Switch for the values from 0 on.
+    Table,
     // Tails, see `driver/src/tail.rs`. Find and Gone skip the next instruction: Find when it succeeds, Gone when there is nothing to drop.
     TailFind, TailNew, TailPush, TailGone, TailFree,
     // Turns the tag of an enum whose variants were renumbered into the discriminant the code expects.
@@ -46,6 +58,19 @@ pub mod ty {
         [1, 2, 4, 8, 16, 1, 2, 4, 8, 16, 4, 8][t as usize]
     }
 }
+/// The comparison of a `Jmp4` and its relatives: `k` has the outcomes that count, and above them the type.
+pub mod cmp {
+    pub const LESS: u16 = 1;
+    pub const EQUAL: u16 = 2;
+    pub const GREATER: u16 = 4;
+    /// Only with a NaN.
+    pub const NEITHER: u16 = 8;
+    pub const ALL: u16 = 15;
+    /// The type is in the bits from here on.
+    pub const TYPE: u16 = 4;
+    /// Set for signed numbers.
+    pub const SIGNED: u16 = 1 << 15;
+}
 /// Register part kinds in ABI descriptors; see `driver/src/abi.rs`.
 pub mod part {
     pub const ZEXT: u32 = 0;
@@ -72,69 +97,27 @@ pub mod bin {
     pub const GT: u16 = 15;
     pub const CMP: u16 = 16;
 }
-/// Intrinsics executed by the VM; `c` is an element size or a scalar type code.
-pub const INTRINSICS: &[&str] = &[
-    "copy_nonoverlapping",
-    "copy",
-    "write_bytes",
-    "compare_bytes",
-    "ptr_offset_from_unsigned",
-    "ptr_offset_from",
-    "black_box",
-    "ctpop",
-    "ctlz",
-    "cttz",
-    "rotate_left",
-    "rotate_right",
-    "saturating_add",
-    "saturating_sub",
-    "raw_eq",
-    "typed_swap_nonoverlapping",
-    "abort",
-    "arith_offset",
-    "ctlz_nonzero",
-    "cttz_nonzero",
-    "bswap",
-    "volatile_load",
-    "volatile_store",
-    "simd_eq",
-    "simd_ge",
-    "simd_lt",
-    "simd_or",
-    "simd_and",
-    "simd_splat",
-    "simd_extract",
-    "simd_shr",
-    "simd_shl",
-    "simd_add",
-    "simd_sub",
-    "simd_xor",
-    "simd_ne",
-    "simd_le",
-    "simd_gt",
-    "simd_cast",
-    "simd_bitmask",
-    "simd_reduce_all",
-    "simd_reduce_any",
-    "simd_reduce_max",
-    "simd_reduce_min",
-    "simd_shuffle",
-    "simd_umaxp",
-    "atomic_load",
-    "atomic_store",
-    "atomic_xchg",
-    "atomic_cxchg",
-    "atomic_cxchgweak",
-    "atomic_xadd",
-    "atomic_xsub",
-    "atomic_and",
-    "atomic_or",
-    "atomic_xor",
-    "atomic_fence",
-    "catch_unwind",
-    "max_usize",
-    "thread_register",
-];
+macro_rules! intrinsics { ($($n:ident),* $(,)?) => {
+    #[allow(non_camel_case_types)] #[repr(u16)]
+    enum Number { $($n),* }
+    /// The numbers of the intrinsics, for `Ins::k`.
+    #[allow(non_upper_case_globals)]
+    pub mod intr { $(pub const $n: u16 = super::Number::$n as u16;)* }
+    /// Intrinsics executed by the VM, by number; `c` is an element size or a scalar type code.
+    pub const INTRINSICS: &[&str] = &[$(stringify!($n)),*];
+}}
+intrinsics!(
+    copy_nonoverlapping, copy, write_bytes, compare_bytes, ptr_offset_from_unsigned, ptr_offset_from,
+    black_box, ctpop, ctlz, cttz, rotate_left, rotate_right,
+    saturating_add, saturating_sub, raw_eq, typed_swap_nonoverlapping, abort, arith_offset,
+    ctlz_nonzero, cttz_nonzero, bswap, volatile_load, volatile_store, simd_eq,
+    simd_ge, simd_lt, simd_or, simd_and, simd_splat, simd_extract,
+    simd_shr, simd_shl, simd_add, simd_sub, simd_xor, simd_ne,
+    simd_le, simd_gt, simd_cast, simd_bitmask, simd_reduce_all, simd_reduce_any,
+    simd_reduce_max, simd_reduce_min, simd_shuffle, simd_umaxp, atomic_load, atomic_store,
+    atomic_xchg, atomic_cxchg, atomic_cxchgweak, atomic_xadd, atomic_xsub, atomic_and,
+    atomic_or, atomic_xor, atomic_fence, catch_unwind, max_usize, thread_register,
+);
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ref {
@@ -160,9 +143,17 @@ pub struct Func {
     pub uses: Vec<(String, u32)>,
     /// Where a panic goes, as triples in order: first instruction, end, and the cleanup code or [`NO_UNWIND`].
     pub pads: Vec<u32>,
+    /// Which place in the source a check names when it fails, as pairs in order: the instruction, and the entry of `refs`
+    /// that is a `Location`. With [`PASSED`] added it is the offset in the frame where the caller put a pointer to one.
+    pub lines: Vec<u32>,
+    /// A hash of all places in the source that the function names. `hash` leaves them out, because a function that only
+    /// moved in its file is still the same.
+    pub places: u64,
 }
 /// In `Func::pads`: a panic must not pass here.
 pub const NO_UNWIND: u32 = u32::MAX;
+/// In `Func::lines`: the place is the caller's.
+pub const PASSED: u32 = 1 << 31;
 /// Constant or static memory. Relocations hold (offset, target, addend).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Data {
@@ -442,7 +433,9 @@ rec!(Func {
     pool,
     refs,
     uses,
-    pads
+    pads,
+    lines,
+    places
 });
 rec!(Data {
     name,

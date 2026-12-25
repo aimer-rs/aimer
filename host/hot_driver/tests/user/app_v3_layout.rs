@@ -39,6 +39,8 @@ pub fn start() -> App {
     })
 }
 
+// The attribute must not keep an edit from a loop that already runs.
+#[inline(always)]
 fn tick(i: i32) -> i32 {
     i * 10
 }
@@ -49,7 +51,9 @@ pub fn long_running() -> String {
         if i == 3 {
             reload_point()
         }
-        out.push_str(&format!("{} ", tick(i)));
+        // Once directly, and once through library functions, which are inlined.
+        let through = Some(i).into_iter().map(tick).sum::<i32>();
+        out.push_str(&format!("{} {through} ", tick(i)));
     }
     out
 }

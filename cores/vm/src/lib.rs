@@ -18,7 +18,7 @@ mod panics;
 use aimer_bytecode::{ty as sc, *};
 use native::Regs;
 pub use native::Symbols;
-use numbers::{binary, cast, checked};
+use numbers::{binary, cast, checked, holds_float, holds_small, holds4, holds8, over};
 use panics::{Running, catch, caught_panic};
 use std::{
     alloc::Layout,
@@ -45,6 +45,8 @@ pub struct LFunc {
     msgs: Vec<String>,
     uses: Vec<(String, u32)>,
     pads: Vec<u32>,
+    lines: Vec<u32>,
+    places: u64,
     world: usize,
 }
 /// Bookkeeping for one concrete type viewed as one trait. Compiled code sees only `vtable`.
@@ -119,6 +121,8 @@ struct Stack {
     frames: Frames,
     locals: HashMap<u64, *mut u8>,
 }
+/// By the numbers of the operators.
+const VERBS: [&str; 3] = ["add", "subtract", "multiply"];
 const STACK_BYTES: usize = 64 << 20;
 const RESERVE: usize = 1 << 20;
 /// Stacks of finished threads. Their pages are reused rather than returned to the system.
@@ -209,6 +213,9 @@ fn table<T>(n: usize) -> Box<[AtomicPtr<T>]> {
 #[derive(Debug)]
 pub struct Patch {
     pub changed: Vec<String>,
+    /// Functions that are the same but at other lines of the source. They are replaced as well, so that panics name the
+    /// right line.
+    pub moved: usize,
     pub added: usize,
     pub same: usize,
     pub bytes: usize,
@@ -514,6 +521,7 @@ impl Vm {
         l.tails.extend(m.tails.iter().cloned());
         let mut p = Patch {
             changed: vec![],
+            moved: 0,
             added: 0,
             same: 0,
             bytes: 0,
@@ -580,7 +588,8 @@ impl Vm {
         for mut f in new.into_iter().chain(old) {
             let id = l.names[&f.name];
             let old = self.func(id);
-            if !old.is_null() && unsafe { (*old).hash } == f.hash {
+            let same = !old.is_null() && unsafe { (*old).hash } == f.hash;
+            if same && unsafe { (*old).places } == f.places {
                 p.same += 1;
                 continue;
             }
@@ -589,6 +598,8 @@ impl Vm {
             p.bytes += w.len();
             if old.is_null() {
                 p.added += 1
+            } else if same {
+                p.moved += 1
             } else {
                 p.changed.push(f.name.clone())
             }
@@ -625,6 +636,8 @@ impl Vm {
                     msgs,
                     uses: f.uses,
                     pads: f.pads,
+                    lines: f.lines,
+                    places: f.places,
                     world: l.world,
                 })),
                 Release,
@@ -782,6 +795,16 @@ impl Vm {
             }
             // Calling a cold function here instead makes the whole loop more than twice as slow; run `host bench` after a change.
             macro_rules! bad { ($($t:tt)*) => {{ (*st).pc = pc; panic!("{} in `{}`", format!($($t)*), (*f).name) }} }
+            // The same for a check of the program itself, which names its place in the source.
+            macro_rules! fail {
+                ($($t:tt)*) => {{
+                    (*st).pc = pc;
+                    match panics::place(&*f, pc, base) {
+                        Some(at) => panics::panic_at(&format!($($t)*), at),
+                        None => panic!("{} in `{}`", format!($($t)*), (*f).name),
+                    }
+                }};
+            }
             // Runs compiled code, which may panic.
             macro_rules! outside {
                 ($e:expr) => {{
@@ -833,8 +856,33 @@ impl Vm {
                     let p = (*f).pool.as_ptr().add($i.b as usize);
                     let k = $i.k as usize;
                     let abi = &(&(*f).pool)[$i.b as usize + k..];
+                    // A closure that borrows the variable of the loop would keep it in memory for every instruction.
+                    let base = base;
                     outside!(native::invoke($target, abi, |j| at!(*p.add(j)), at!($i.c)))
                 }};
+            }
+            macro_rules! jump_if {
+                ($i:expr, $e:expr) => {
+                    if $e {
+                        pc = (*f).ins.as_ptr().add($i.c as usize)
+                    }
+                };
+            }
+            macro_rules! insist {
+                ($i:expr, $e:expr) => {
+                    if !$e {
+                        fail!("{}", (&(*f).msgs)[$i.c as usize])
+                    }
+                };
+            }
+            // The same for whole numbers of 64 bits, which can be an index and a length.
+            macro_rules! insist8 {
+                ($i:expr, $x:expr, $y:expr) => {
+                    let (x, y) = ($x, $y);
+                    if !holds8($i.k, x, y) {
+                        fail!("{}", panics::compared(&(&(*f).msgs)[$i.c as usize], $i.k, x, y))
+                    }
+                };
             }
             loop {
                 let i = &*pc;
@@ -877,12 +925,50 @@ impl Vm {
                     Op::Lea => wr!(i.a, at!(i.b)),
                     Op::PtrAdd => wr!(i.a, rd!(u64, i.b).wrapping_add(i.c as u64)),
                     Op::IdxAdd => wr!(i.a, rd!(u64, i.b).wrapping_add(rd!(u64, i.c).wrapping_mul(i.k as u64))),
+                    Op::IdxLea => wr!(
+                        i.a,
+                        (at!(i.b) as u64).wrapping_add(rd!(u64, i.c).wrapping_mul(i.k as u64))
+                    ),
                     Op::Bin => {
-                        if !binary(i.k, at!(i.a), at!(i.b), at!(i.c)) {
+                        if !binary(i.k, at!(i.a), at!(i.b), at!(i.c).cast_const()) {
                             bad!("invalid arithmetic")
                         }
                     }
-                    Op::Checked => checked(i.k, at!(i.a), at!(i.b), at!(i.c)),
+                    Op::Checked => checked(i.k, at!(i.a), at!(i.b), at!(i.c).cast_const()),
+                    Op::BinImm => {
+                        if !binary(i.k, at!(i.a), at!(i.b), i.c) {
+                            bad!("invalid arithmetic")
+                        }
+                    }
+                    Op::CheckedImm => checked(i.k, at!(i.a), at!(i.b), i.c),
+                    Op::Over => {
+                        if over(i.k, at!(i.a), at!(i.b), at!(i.c).cast_const()) {
+                            fail!("attempt to {} with overflow", VERBS[(i.k >> 8) as usize])
+                        }
+                    }
+                    Op::OverImm => {
+                        if over(i.k, at!(i.a), at!(i.b), i.c) {
+                            fail!("attempt to {} with overflow", VERBS[(i.k >> 8) as usize])
+                        }
+                    }
+                    Op::Jmp4 => jump_if!(i, holds4(i.k, rd!(u32, i.a), rd!(u32, i.b))),
+                    Op::Jmp4Imm => jump_if!(i, holds4(i.k, rd!(u32, i.a), i.b)),
+                    Op::Jmp8 => jump_if!(i, holds8(i.k, rd!(u64, i.a), rd!(u64, i.b))),
+                    Op::Jmp8Imm => jump_if!(i, holds8(i.k, rd!(u64, i.a), i.b as i32 as u64)),
+                    Op::JmpF => jump_if!(i, holds_float(i.k, at!(i.a), at!(i.b))),
+                    Op::JmpN => jump_if!(i, holds_small(i.k, at!(i.a), at!(i.b).cast_const())),
+                    Op::JmpNImm => jump_if!(i, holds_small(i.k, at!(i.a), i.b)),
+                    Op::Check4 => insist!(i, holds4(i.k, rd!(u32, i.a), rd!(u32, i.b))),
+                    Op::Check4Imm => insist!(i, holds4(i.k, rd!(u32, i.a), i.b)),
+                    Op::Check8 => {
+                        insist8!(i, rd!(u64, i.a), rd!(u64, i.b));
+                    }
+                    Op::Check8Imm => {
+                        insist8!(i, rd!(u64, i.a), i.b as i32 as u64);
+                    }
+                    Op::CheckF => insist!(i, holds_float(i.k, at!(i.a), at!(i.b))),
+                    Op::CheckN => insist!(i, holds_small(i.k, at!(i.a), at!(i.b).cast_const())),
+                    Op::CheckNImm => insist!(i, holds_small(i.k, at!(i.a), i.b)),
                     Op::Un => match (i.b, i.k) {
                         (b, sc::F32) => wr!(i.a, -rd!(f32, b)),
                         (b, sc::F64) => wr!(i.a, -rd!(f64, b)),
@@ -946,9 +1032,19 @@ impl Vm {
                         }
                         pc = (*f).ins.as_ptr().add(t as usize)
                     }
+                    Op::Table => {
+                        let v = match i.k {
+                            1 => rd!(u8, i.a) as u64,
+                            4 => rd!(u32, i.a) as u64,
+                            8 => rd!(u64, i.a),
+                            _ => rd!(u16, i.a) as u64,
+                        };
+                        let p = (*f).pool.as_ptr().add(i.b as usize);
+                        pc = (*f).ins.as_ptr().add(*p.add(v.min(i.c as u64) as usize) as usize)
+                    }
                     Op::Assert => {
                         if rd!(u8, i.a) as u16 != i.k {
-                            bad!("{}", (&(*f).msgs)[i.b as usize])
+                            fail!("{}", (&(*f).msgs)[i.b as usize])
                         }
                     }
                     Op::Call => enter!(i.a as usize, i, |s| s as *const u8),
@@ -995,48 +1091,50 @@ impl Vm {
                     ),
                     Op::TlsOwn => wr!(i.a, self.local((&(*f).addrs)[i.b as usize])),
                     Op::Intr => {
+                        // For the closures, as in `native!`.
+                        let base = base;
                         let p = (&(*f).pool).get(i.b as usize..).unwrap_or(&[]);
                         let s = i.c as usize;
                         let u = |j: usize| rd!(usize, p[j]);
-                        match INTRINSICS[i.k as usize] {
-                            "copy_nonoverlapping" | "copy" => ptr::copy(u(0) as *const u8, u(1) as *mut u8, u(2) * s),
-                            "write_bytes" => ptr::write_bytes(u(0) as *mut u8, rd!(u8, p[1]), u(2) * s),
-                            "compare_bytes" => {
+                        match i.k {
+                            intr::copy_nonoverlapping | intr::copy => ptr::copy(u(0) as *const u8, u(1) as *mut u8, u(2) * s),
+                            intr::write_bytes => ptr::write_bytes(u(0) as *mut u8, rd!(u8, p[1]), u(2) * s),
+                            intr::compare_bytes => {
                                 let (a, b) = (
                                     std::slice::from_raw_parts(u(0) as *const u8, u(2)),
                                     std::slice::from_raw_parts(u(1) as *const u8, u(2)),
                                 );
                                 wr!(i.a, a.cmp(b) as i32)
                             }
-                            "ptr_offset_from_unsigned" | "ptr_offset_from" => {
+                            intr::ptr_offset_from_unsigned | intr::ptr_offset_from => {
                                 wr!(i.a, (u(0) as isize - u(1) as isize) / s.max(1) as isize)
                             }
-                            "arith_offset" => wr!(
+                            intr::arith_offset => wr!(
                                 i.a,
                                 (u(0) as isize).wrapping_add(rd!(isize, p[1]).wrapping_mul(s as isize))
                             ),
-                            "black_box" => ptr::copy(at!(p[0]), at!(i.a), s),
-                            "raw_eq" => wr!(
+                            intr::black_box => ptr::copy(at!(p[0]), at!(i.a), s),
+                            intr::raw_eq => wr!(
                                 i.a,
                                 std::slice::from_raw_parts(u(0) as *const u8, s)
                                     == std::slice::from_raw_parts(u(1) as *const u8, s)
                             ),
-                            "typed_swap_nonoverlapping" => {
+                            intr::typed_swap_nonoverlapping => {
                                 ptr::swap_nonoverlapping(u(0) as *mut u8, u(1) as *mut u8, s)
                             }
-                            "volatile_load" => cp(u(0) as *const u8, at!(i.a), s),
-                            "volatile_store" => cp(at!(p[1]), u(0) as *mut u8, s),
-                            "abort" => bad!("abort"),
-                            n if n.starts_with("simd_") => vector(n, i.c, at!(i.a), |j| at!(p[j]), |j| p[j]),
-                            "thread_register" => {
+                            intr::volatile_load => cp(u(0) as *const u8, at!(i.a), s),
+                            intr::volatile_store => cp(at!(p[1]), u(0) as *mut u8, s),
+                            intr::abort => bad!("abort"),
+                            n @ intr::simd_eq..=intr::simd_umaxp => vector(n, i.c, at!(i.a), |j| at!(p[j]), |j| p[j]),
+                            intr::thread_register => {
                                 let v: usize;
                                 std::arch::asm!("mrs {}, tpidrro_el0", out(reg) v, options(nomem, nostack, preserves_flags));
                                 wr!(i.a, v)
                             }
-                            "max_usize" => wr!(i.a, u(0).max(u(1))),
-                            "atomic_fence" => std::sync::atomic::fence(std::sync::atomic::Ordering::SeqCst),
+                            intr::max_usize => wr!(i.a, u(0).max(u(1))),
+                            intr::atomic_fence => std::sync::atomic::fence(std::sync::atomic::Ordering::SeqCst),
                             // Function pointers are always real code addresses, so the platform's own unwinder can run them.
-                            "catch_unwind" => wr!(
+                            intr::catch_unwind => wr!(
                                 i.a,
                                 catch(
                                     std::mem::transmute::<usize, fn(*mut u8)>(u(0)),
@@ -1044,7 +1142,7 @@ impl Vm {
                                     std::mem::transmute::<usize, fn(*mut u8, *mut u8)>(u(2))
                                 )
                             ),
-                            n if n.starts_with("atomic_") => {
+                            n @ intr::atomic_load..=intr::atomic_xor => {
                                 use std::sync::atomic::{Ordering::SeqCst, *};
                                 let p_at = |j: usize| p[j];
                                 macro_rules! a {
@@ -1052,14 +1150,14 @@ impl Vm {
                                         let p = &*(u(0) as *const $a);
                                         let v = |j: usize| rd!($t, p_at(j));
                                         match n {
-                                            "atomic_load" => wr!(i.a, p.load(SeqCst)),
-                                            "atomic_store" => p.store(v(1), SeqCst),
-                                            "atomic_xchg" => wr!(i.a, p.swap(v(1), SeqCst)),
-                                            "atomic_xadd" => wr!(i.a, p.fetch_add(v(1), SeqCst)),
-                                            "atomic_xsub" => wr!(i.a, p.fetch_sub(v(1), SeqCst)),
-                                            "atomic_and" => wr!(i.a, p.fetch_and(v(1), SeqCst)),
-                                            "atomic_or" => wr!(i.a, p.fetch_or(v(1), SeqCst)),
-                                            "atomic_xor" => wr!(i.a, p.fetch_xor(v(1), SeqCst)),
+                                            intr::atomic_load => wr!(i.a, p.load(SeqCst)),
+                                            intr::atomic_store => p.store(v(1), SeqCst),
+                                            intr::atomic_xchg => wr!(i.a, p.swap(v(1), SeqCst)),
+                                            intr::atomic_xadd => wr!(i.a, p.fetch_add(v(1), SeqCst)),
+                                            intr::atomic_xsub => wr!(i.a, p.fetch_sub(v(1), SeqCst)),
+                                            intr::atomic_and => wr!(i.a, p.fetch_and(v(1), SeqCst)),
+                                            intr::atomic_or => wr!(i.a, p.fetch_or(v(1), SeqCst)),
+                                            intr::atomic_xor => wr!(i.a, p.fetch_xor(v(1), SeqCst)),
                                             _ => {
                                                 let r = p.compare_exchange(v(1), v(2), SeqCst, SeqCst);
                                                 wr!(i.a, r.unwrap_or_else(|e| e));
@@ -1073,7 +1171,7 @@ impl Vm {
                                     2 => a!(u16, AtomicU16),
                                     4 => a!(u32, AtomicU32),
                                     8 => a!(u64, AtomicU64),
-                                    _ => bad!("{n} of {s} bytes"),
+                                    _ => bad!("{} of {s} bytes", INTRINSICS[n as usize]),
                                 }
                             }
                             n => {
@@ -1082,24 +1180,24 @@ impl Vm {
                                 let mut v = 0u128;
                                 cp(at!(p[0]), (&raw mut v).cast(), bits as usize / 8);
                                 match n {
-                                    "ctpop" => wr!(i.a, v.count_ones()),
-                                    "ctlz" | "ctlz_nonzero" => {
+                                    intr::ctpop => wr!(i.a, v.count_ones()),
+                                    intr::ctlz | intr::ctlz_nonzero => {
                                         wr!(i.a, v.leading_zeros() - (128 - bits))
                                     }
-                                    "cttz" | "cttz_nonzero" => {
+                                    intr::cttz | intr::cttz_nonzero => {
                                         wr!(i.a, v.trailing_zeros().min(bits))
                                     }
-                                    "bswap" => {
+                                    intr::bswap => {
                                         let r = v.swap_bytes() >> (128 - bits);
                                         cp((&raw const r).cast(), at!(i.a), bits as usize / 8)
                                     }
-                                    "rotate_left" | "rotate_right" => {
+                                    intr::rotate_left | intr::rotate_right => {
                                         let k = rd!(u32, p[1]) % bits;
-                                        let k = if n == "rotate_left" { k } else { (bits - k) % bits };
+                                        let k = if n == intr::rotate_left { k } else { (bits - k) % bits };
                                         let r = if k == 0 { v } else { v << k | v >> (bits - k) };
                                         cp((&raw const r).cast(), at!(i.a), bits as usize / 8)
                                     }
-                                    "saturating_add" | "saturating_sub" => {
+                                    intr::saturating_add | intr::saturating_sub => {
                                         let (x, y) = (at!(p[0]), at!(p[1]));
                                         macro_rules! sat {
                                             ($t:ty) => {{
@@ -1109,7 +1207,7 @@ impl Vm {
                                                 );
                                                 wr!(
                                                     i.a,
-                                                    if n == "saturating_add" {
+                                                    if n == intr::saturating_add {
                                                         x.saturating_add(y)
                                                     } else {
                                                         x.saturating_sub(y)
@@ -1130,7 +1228,7 @@ impl Vm {
                                             _ => sat!(u128),
                                         }
                                     }
-                                    n => bad!("intrinsic {n} for type {t}"),
+                                    n => bad!("intrinsic {} for type {t}", INTRINSICS[n as usize]),
                                 }
                             }
                         }
@@ -1297,46 +1395,46 @@ unsafe fn push(new: *mut Block, this: *mut u8, at: u32) -> *mut Block {
     }
 }
 /// Lane-wise vector operations. `c` packs the lane type and the vector size.
-unsafe fn vector(n: &str, c: u32, out: *mut u8, arg: impl Fn(usize) -> *mut u8, word: impl Fn(usize) -> u32) {
+unsafe fn vector(n: u16, c: u32, out: *mut u8, arg: impl Fn(usize) -> *mut u8, word: impl Fn(usize) -> u32) {
     unsafe {
         let (t, total) = ((c >> 16) as u16, (c & 0xffff) as usize);
         let w = sc::size(t) as usize;
         let lanes = total / w;
         let set = |j: usize| *arg(0).add(j * w + w - 1) & 0x80 != 0; // lane sign bit; masks are all ones or all zeros
         match n {
-            "simd_splat" => {
+            intr::simd_splat => {
                 for j in 0..lanes {
                     cp(arg(0), out.add(j * w), w)
                 }
             }
-            "simd_extract" => cp(arg(0).add(arg(1).cast::<u32>().read_unaligned() as usize * w), out, w),
-            "simd_cast" => {
+            intr::simd_extract => cp(arg(0).add(arg(1).cast::<u32>().read_unaligned() as usize * w), out, w),
+            intr::simd_cast => {
                 let to = word(1) as u16;
                 for j in 0..lanes {
                     cast(t << 8 | to, out.add(j * sc::size(to) as usize), arg(0).add(j * w))
                 }
             }
-            "simd_bitmask" => {
+            intr::simd_bitmask => {
                 let mut m = 0u64;
                 for j in 0..lanes {
                     m |= (set(j) as u64) << j
                 }
                 cp((&raw const m).cast(), out, word(1) as usize)
             }
-            "simd_reduce_all" => *out = (0..lanes).all(set) as u8,
-            "simd_reduce_any" => *out = (0..lanes).any(set) as u8,
-            "simd_reduce_max" | "simd_reduce_min" => {
+            intr::simd_reduce_all => *out = (0..lanes).all(set) as u8,
+            intr::simd_reduce_any => *out = (0..lanes).any(set) as u8,
+            intr::simd_reduce_max | intr::simd_reduce_min => {
                 let mut best = 0;
                 for j in 1..lanes {
                     let mut less = 0u8;
-                    binary(bin::LT << 8 | t, &mut less, arg(0).add(best * w), arg(0).add(j * w));
-                    if (less != 0) == (n == "simd_reduce_max") {
+                    binary(bin::LT << 8 | t, &mut less, arg(0).add(best * w), arg(0).add(j * w).cast_const());
+                    if (less != 0) == (n == intr::simd_reduce_max) {
                         best = j
                     }
                 }
                 cp(arg(0).add(best * w), out, w)
             }
-            "simd_shuffle" => {
+            intr::simd_shuffle => {
                 let mut r = [0u8; 64];
                 let k = arg(2).cast::<u32>(); // as many indices as result lanes; the caller sized `out` from the result type
                 for j in 0..word(3) as usize {
@@ -1353,7 +1451,7 @@ unsafe fn vector(n: &str, c: u32, out: *mut u8, arg: impl Fn(usize) -> *mut u8, 
                 }
                 cp(r.as_ptr(), out, word(3) as usize * w)
             }
-            "simd_umaxp" => {
+            intr::simd_umaxp => {
                 let (mut r, m) = ([0u8; 16], |a: *mut u8, j: usize| (*a.add(j)).max(*a.add(j + 1)));
                 for j in 0..8 {
                     r[j] = m(arg(0), j * 2);
@@ -1363,24 +1461,24 @@ unsafe fn vector(n: &str, c: u32, out: *mut u8, arg: impl Fn(usize) -> *mut u8, 
             }
             _ => {
                 let k = match n {
-                    "simd_eq" => bin::EQ,
-                    "simd_ne" => bin::NE,
-                    "simd_ge" => bin::GE,
-                    "simd_gt" => bin::GT,
-                    "simd_lt" => bin::LT,
-                    "simd_le" => bin::LE,
-                    "simd_or" => bin::OR,
-                    "simd_and" => bin::AND,
-                    "simd_xor" => bin::XOR,
-                    "simd_add" => bin::ADD,
-                    "simd_sub" => bin::SUB,
-                    "simd_shl" => bin::SHL,
-                    "simd_shr" => bin::SHR,
-                    n => panic!("vector operation {n}"),
+                    intr::simd_eq => bin::EQ,
+                    intr::simd_ne => bin::NE,
+                    intr::simd_ge => bin::GE,
+                    intr::simd_gt => bin::GT,
+                    intr::simd_lt => bin::LT,
+                    intr::simd_le => bin::LE,
+                    intr::simd_or => bin::OR,
+                    intr::simd_and => bin::AND,
+                    intr::simd_xor => bin::XOR,
+                    intr::simd_add => bin::ADD,
+                    intr::simd_sub => bin::SUB,
+                    intr::simd_shl => bin::SHL,
+                    intr::simd_shr => bin::SHR,
+                    n => panic!("vector operation {}", INTRINSICS[n as usize]),
                 };
                 for j in 0..lanes {
                     let mut v = [0u8; 16];
-                    binary(k << 8 | t, v.as_mut_ptr(), arg(0).add(j * w), arg(1).add(j * w));
+                    binary(k << 8 | t, v.as_mut_ptr(), arg(0).add(j * w), arg(1).add(j * w).cast_const());
                     if (bin::EQ..=bin::GT).contains(&k) {
                         v = [if v[0] != 0 { 255 } else { 0 }; 16]
                     }

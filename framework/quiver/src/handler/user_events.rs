@@ -1,4 +1,5 @@
 use aimer_events::element::{ElementEvent, KeyAction, Modifiers, NamedKey};
+use aimer_utils::recover_handler;
 use aimer_widget::Widget;
 
 use crate::aimer_app::AimerNativePlatformEvent;
@@ -54,11 +55,11 @@ pub(crate) fn handle_user_event<W: Widget + 'static>(
         #[cfg(not(all(debug_assertions, not(target_arch = "wasm32"))))]
         AimerNativePlatformEvent::AttachmentChanged | AimerNativePlatformEvent::SyntheticPointer(_) => {}
         AimerNativePlatformEvent::OpenLinks => {
-            crate::link_inbox::deliver_posted_links();
+            recover_handler(crate::link_inbox::deliver_posted_links);
             // Opening a link changes navigator state, which asks for its own frame.
         }
         AimerNativePlatformEvent::OpenFiles => {
-            crate::file_inbox::deliver_posted_files();
+            recover_handler(crate::file_inbox::deliver_posted_files);
             // Opening a file changes the app's own state, which asks for its own frame.
         }
         AimerNativePlatformEvent::NativeInput { event, modifiers } => {
@@ -119,32 +120,32 @@ pub(crate) fn handle_user_event<W: Widget + 'static>(
         AimerNativePlatformEvent::MenuItem(item) => {
             // Chosen from the native menu bar, which is not the widget tree, so
             // the action runs here on the event-loop thread that owns the tree.
-            if aimer_shortcut::menu::activate_item(item) {
+            if recover_handler(|| aimer_shortcut::menu::activate_item(item)).unwrap_or(true) {
                 app.request_full_redraw();
             }
         }
         AimerNativePlatformEvent::GlobalShortcut(id) => {
             // Heard on a backend thread, run here on the loop that owns the tree.
-            if aimer_shortcut::global::dispatch(id) {
+            if recover_handler(|| aimer_shortcut::global::dispatch(id)).unwrap_or(true) {
                 app.request_full_redraw();
             }
         }
         AimerNativePlatformEvent::Tray { id, event } => {
             // Heard on whichever thread the tray reports from, run here on the
             // loop that owns the tree.
-            if aimer_platform::tray::dispatch(id, event) {
+            if recover_handler(|| aimer_platform::tray::dispatch(id, event)).unwrap_or(true) {
                 app.request_full_redraw();
             }
         }
         AimerNativePlatformEvent::Notification { id, event } => {
             // Heard on a thread of the platform's notification service, run here
             // on the loop that owns the tree.
-            if aimer_platform::notification::dispatch(id, event) {
+            if recover_handler(|| aimer_platform::notification::dispatch(id, event)).unwrap_or(true) {
                 app.request_full_redraw();
             }
         }
         AimerNativePlatformEvent::Reopen { has_visible_windows } => {
-            if aimer_platform::reopen::dispatch(has_visible_windows) {
+            if recover_handler(|| aimer_platform::reopen::dispatch(has_visible_windows)).unwrap_or(true) {
                 app.request_full_redraw();
             }
         }
@@ -157,7 +158,7 @@ pub(crate) fn handle_user_event<W: Widget + 'static>(
         // Only a platform with a window host asks, and the host answers it; this
         // path is for an application with no loop to end.
         AimerNativePlatformEvent::QuitRequested => {
-            if aimer_platform::quit_request::dispatch() {
+            if recover_handler(aimer_platform::quit_request::dispatch).unwrap_or(false) {
                 app.request_full_redraw();
             }
         }

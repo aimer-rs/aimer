@@ -51,8 +51,9 @@ impl L<'_> {
             }
             "exact_div" => return self.binary(BinOp::Div, &args[0], &args[1], out),
             "caller_location" => {
-                let c = self.body.caller_location(term, None);
-                return self.constant(&c, out);
+                let p = self.caller(term)?;
+                self.mov(out, p, 8);
+                return Ok(());
             }
             _ => {}
         }
@@ -145,7 +146,7 @@ impl L<'_> {
                 self.pool.extend(p);
                 self.e(
                     Op::Intr,
-                    INTRINSICS.iter().position(|x| *x == "simd_umaxp").unwrap() as u16,
+                    intr::simd_umaxp,
                     out,
                     at,
                     (sc::U8 as u32) << 16 | 16,
@@ -211,6 +212,11 @@ impl L<'_> {
                 ns.push(size(t)?)
             }
         }
+        // The place of the call is a hidden last argument.
+        if target.is_some_and(|i| i.requires_caller_location()) {
+            xs.push(self.caller(term)?);
+            ns.push(8)
+        }
         let k = xs.len() as u16;
         match target {
             None => {
@@ -218,39 +224,27 @@ impl L<'_> {
                 let RigidTy::FnPtr(sig) = rigid(ft)? else {
                     return Err("callee type".into());
                 };
-                let abi = crate::abi::describe(&sig.fn_ptr_abi().map_err(|e| format!("{e:?}"))?)?;
+                let full = sig.fn_ptr_abi().map_err(|e| format!("{e:?}"))?;
+                self.own_arguments(&full, args, &mut xs, &ns);
+                let abi = crate::abi::describe(&full)?;
                 let p = self.args(&xs, &abi);
                 self.e(Op::CallPtr, k, f, p, out)
             }
             Some(i) => {
                 if let InstanceKind::Virtual { idx } = i.kind {
-                    let abi = crate::abi::describe(&i.fn_abi().map_err(|e| format!("{e:?}"))?)?;
+                    let full = i.fn_abi().map_err(|e| format!("{e:?}"))?;
+                    self.own_arguments(&full, args, &mut xs, &ns);
+                    let abi = crate::abi::describe(&full)?;
                     let p = self.args(&xs, &abi);
                     self.e(Op::CallVirt, k, idx as u32, p, out)
                 } else {
                     match self.g.callee(i)? {
                         Ref::Native(m) => {
                             let full = i.fn_abi().map_err(|e| format!("{e:?}"))?;
-                            if full.args.len() == xs.len() + 1 && i.requires_caller_location() {
-                                let c = self.body.caller_location(term, None);
-                                let o = self.t8();
-                                self.constant(&c, o)?;
-                                xs.push(o);
-                                ns.push(8)
-                            }
                             if full.args.len() != xs.len() {
                                 return Err(format!("argument count for `{m}`"));
                             }
-                            // The callee owns indirect arguments, so a copied operand needs its own copy.
-                            for j in 0..args.len().min(xs.len()) {
-                                if crate::abi::is_indirect(&full, j)
-                                    && matches!(args[j], Operand::Copy(_))
-                                {
-                                    let o = self.tmp(ns[j], 16);
-                                    self.mov(o, xs[j], ns[j]);
-                                    xs[j] = o
-                                }
-                            }
+                            self.own_arguments(&full, args, &mut xs, &ns);
                             let abi = match self.g.native_abi.get(&m) {
                                 Some(a) => a.clone(),
                                 None => {
@@ -274,6 +268,59 @@ impl L<'_> {
             }
         }
         self.write(dst, out, n)
+    }
+    /// A pointer to what a function that is called here is told about its caller.
+    fn caller(&mut self, term: &Terminator) -> R<u32> {
+        match self.code.caller_location(self.here, term) {
+            None => self.passed.ok_or_else(|| "a caller that nobody passed".into()),
+            Some(c) => {
+                let first = self.refs.len();
+                let o = self.t8();
+                self.constant(&c, o)?;
+                self.places.extend(first as u32..self.refs.len() as u32);
+                Ok(o)
+            }
+        }
+    }
+    /// Notes which place the check that was just written names.
+    pub(super) fn checks(&mut self, term: &Terminator) -> R<()> {
+        let to = match self.code.caller_location(self.here, term) {
+            None => self.passed.ok_or("a caller that nobody passed")? | PASSED,
+            Some(c) => {
+                // Writes the constant to learn its name, and takes the instruction back.
+                let (first, n) = (self.refs.len(), self.ins.len());
+                let o = self.t8();
+                self.constant(&c, o)?;
+                self.places.extend(first as u32..self.refs.len() as u32);
+                let [Ins { op: Op::DataPtr, b, c: 0, .. }] = self.ins[n..] else {
+                    return Err("a place in the source that is no constant".into());
+                };
+                self.ins.truncate(n);
+                b
+            }
+        };
+        self.lines.extend([self.ins.len() as u32 - 1, to]);
+        Ok(())
+    }
+    /// Compiled code is given the address of a large argument and may change it. So what is only a copy, or shares its
+    /// place with something else, gets a place of its own.
+    fn own_arguments(&mut self, full: &FnAbi, args: &[Operand], xs: &mut [u32], ns: &[u32]) {
+        for j in 0..xs.len().min(full.args.len()) {
+            // The last one may be a tuple that is passed in pieces.
+            let Some(o) = args.get(j).or(args.last()) else { return };
+            let keep = match o {
+                Operand::Copy(_) => true,
+                Operand::Move(p) => {
+                    self.shared.contains_key(&p.local) || self.shared.values().any(|s| s.0 == p.local)
+                }
+                _ => false,
+            };
+            if keep && crate::abi::is_indirect(full, j) {
+                let o = self.tmp(ns[j], 16);
+                self.mov(o, xs[j], ns[j]);
+                xs[j] = o
+            }
+        }
     }
     pub(super) fn drop(&mut self, p: &Place) -> R<()> {
         let (l, t, added) = self.place_with(p, true)?;
@@ -338,11 +385,7 @@ impl L<'_> {
             let (p, _) = self.operand(&p)?;
             self.e(Op::Load, 8, x, p, 0)
         } else if known("String(mrs)", "tpidrro_el0") && n == 8 {
-            let k = INTRINSICS
-                .iter()
-                .position(|x| *x == "thread_register")
-                .unwrap();
-            self.e(Op::Intr, k as u16, x, 0, 8)
+            self.e(Op::Intr, intr::thread_register, x, 0, 8)
         } else {
             return Err(format!("inline assembly {template}"));
         }
