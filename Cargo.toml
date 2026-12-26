@@ -215,7 +215,7 @@ passkey = ["dep:aimer_passkey"]
 daemon = ["dep:aimer_daemon"]
 # Run an app from bytecode and replace its code while it runs, behind
 # `aimer::hot_reload`. For development, and so not part of `full`. It exists on
-# AArch64 macOS, iOS and Android only; elsewhere the feature does nothing.
+# AArch64 macOS, iOS and Android and on 64-bit Linux only; elsewhere the feature does nothing.
 hot-reload = ["dep:aimer_hot_reload"]
 apple-core-text = [
     "aimer_cupid/apple-core-text",

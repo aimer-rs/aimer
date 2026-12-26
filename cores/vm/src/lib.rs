@@ -1,6 +1,6 @@
 #![doc = include_str!("../README.md")]
 // Entering and leaving compiled code needs the platform's calling convention, and only this one is written.
-#![cfg(all(target_arch = "aarch64", any(target_vendor = "apple", target_os = "android")))]
+#![cfg(any(all(target_arch = "aarch64", any(target_vendor = "apple", target_os = "android")), all(target_os = "linux", any(target_arch = "aarch64", target_arch = "x86_64"))))]
 // The rules are about the web, where this crate is empty.
 #![allow(clippy::disallowed_macros, clippy::disallowed_methods, clippy::disallowed_types)]
 //!
@@ -437,7 +437,7 @@ impl Vm {
             let f = &*self.func(id);
             let base = (*st).sp;
             let (args, result) = native::describe(abi);
-            let mut assign = native::Assign::default();
+            let mut assign = native::Assign::new(&result);
             for p in args {
                 let (at, n) = f.args[p.arg];
                 let to = base.add(at as usize);
@@ -453,11 +453,11 @@ impl Vm {
                 }
             }
             let mut buf = [0u128; 4];
-            let direct = result.clone().next().is_none_or(|p| p.kind != part::INDIRECT);
+            let direct = !native::in_memory(&result);
             let out = if direct {
                 buf.as_mut_ptr().cast()
             } else {
-                r.x8 as *mut u8
+                r.result()
             };
             self.start(f, base, out);
             let (mut x, mut d) = (0, 0);
@@ -1213,14 +1213,7 @@ impl Vm {
                             intr::volatile_store => cp(at!(p[1]), u(0) as *mut u8, s),
                             intr::abort => bad!("abort"),
                             n @ intr::simd_eq..=intr::simd_umaxp => vector(n, i.c, at!(i.a), |j| at!(p[j]), |j| p[j]),
-                            intr::thread_register => {
-                                let v: usize;
-                                #[cfg(target_vendor = "apple")]
-                                std::arch::asm!("mrs {}, tpidrro_el0", out(reg) v, options(nomem, nostack, preserves_flags));
-                                #[cfg(not(target_vendor = "apple"))]
-                                std::arch::asm!("mrs {}, tpidr_el0", out(reg) v, options(nomem, nostack, preserves_flags));
-                                wr!(i.a, v)
-                            }
+                            intr::thread_register => wr!(i.a, native::thread_register()),
                             intr::max_usize => wr!(i.a, u(0).max(u(1))),
                             intr::atomic_fence => std::sync::atomic::fence(std::sync::atomic::Ordering::SeqCst),
                             // Function pointers are always real code addresses, so the platform's own unwinder can run them.
@@ -1236,8 +1229,9 @@ impl Vm {
                                 use std::sync::atomic::{Ordering::SeqCst, *};
                                 let p_at = |j: usize| p[j];
                                 macro_rules! a {
-                                    ($t:ty, $a:ty) => {{
+                                    ($t:ty, $a:ty, $signed:ty) => {{
                                         let p = &*(u(0) as *const $a);
+                                        let signed = &*(u(0) as *const $signed);
                                         let v = |j: usize| rd!($t, p_at(j));
                                         match n {
                                             intr::atomic_load => wr!(i.a, p.load(SeqCst)),
@@ -1247,6 +1241,11 @@ impl Vm {
                                             intr::atomic_xsub => wr!(i.a, p.fetch_sub(v(1), SeqCst)),
                                             intr::atomic_and => wr!(i.a, p.fetch_and(v(1), SeqCst)),
                                             intr::atomic_or => wr!(i.a, p.fetch_or(v(1), SeqCst)),
+                                            intr::atomic_nand => wr!(i.a, p.fetch_nand(v(1), SeqCst)),
+                                            intr::atomic_max => wr!(i.a, signed.fetch_max(v(1) as _, SeqCst)),
+                                            intr::atomic_min => wr!(i.a, signed.fetch_min(v(1) as _, SeqCst)),
+                                            intr::atomic_umax => wr!(i.a, p.fetch_max(v(1), SeqCst)),
+                                            intr::atomic_umin => wr!(i.a, p.fetch_min(v(1), SeqCst)),
                                             intr::atomic_xor => wr!(i.a, p.fetch_xor(v(1), SeqCst)),
                                             _ => {
                                                 let r = p.compare_exchange(v(1), v(2), SeqCst, SeqCst);
@@ -1257,10 +1256,10 @@ impl Vm {
                                     }};
                                 }
                                 match s {
-                                    1 => a!(u8, AtomicU8),
-                                    2 => a!(u16, AtomicU16),
-                                    4 => a!(u32, AtomicU32),
-                                    8 => a!(u64, AtomicU64),
+                                    1 => a!(u8, AtomicU8, AtomicI8),
+                                    2 => a!(u16, AtomicU16, AtomicI16),
+                                    4 => a!(u32, AtomicU32, AtomicI32),
+                                    8 => a!(u64, AtomicU64, AtomicI64),
                                     _ => bad!("{} of {s} bytes", INTRINSICS[n as usize]),
                                 }
                             }

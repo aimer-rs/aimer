@@ -1,14 +1,17 @@
-//! Describes how rustc passes a function's arguments, for the AArch64 calling convention.
+//! Describes how rustc passes a function's arguments, for the calling conventions of AArch64 and of x86-64 on Linux.
 //!
 //! A descriptor is `[argument parts, result parts, part...]`. Each part names one register:
 //! `argument << 24 | kind << 20 | size << 12 | offset within the value`.
 use bc::part;
 use rustc_public::abi::{
-    ArgAbi, ArgExtension, FnAbi, PassMode, Primitive, RegKind, Scalar, ValueRepr,
+    ArgAbi, ArgExtension, FnAbi, IndirectMode, PassMode, Primitive, Reg, RegKind, Scalar, ValueRepr,
 };
 
+/// On AArch64.
 const INT_REGS: usize = 8;
 const FLOAT_REGS: usize = 8;
+/// What the interpreter has room for.
+const MOST: usize = 40;
 
 fn scalar(value: Scalar, extend: ArgExtension) -> Result<(u32, u32), String> {
     let (Scalar::Initialized { value, .. } | Scalar::Union { value }) = value;
@@ -51,17 +54,38 @@ fn parts(index: usize, a: &ArgAbi, out: &mut Vec<u32>) -> Result<(), String> {
             push(k, n, b_offset.bytes() as u32);
         }
         (PassMode::Cast { cast, .. }, _) => {
-            if !cast.prefix.is_empty() || cast.rest_offset.is_some() {
+            if cast.rest_offset.is_some() {
                 return Err("mixed register aggregate in a native call".into());
             }
-            let (kind, unit) = match cast.rest.unit.kind {
-                RegKind::Integer => (part::ZEXT, 8),
-                RegKind::Float => (part::FLOAT, cast.rest.unit.size.bytes() as u32),
-                RegKind::Vector => return Err("vector in a native call".into()),
+            let register = |r: &Reg| match r.kind {
+                RegKind::Integer => Ok((part::ZEXT, 8)),
+                RegKind::Float => Ok((part::FLOAT, r.size.bytes() as u32)),
+                RegKind::Vector => Err("vector in a native call"),
             };
+            // On x86-64 a C struct may begin with an integer and go on with a float, or the other way round.
+            let mut first = 0;
+            for r in &cast.prefix {
+                let (kind, size) = register(r)?;
+                if size != 8 {
+                    return Err("mixed register aggregate in a native call".into());
+                }
+                push(kind, size, first);
+                first += size
+            }
+            let (kind, unit) = register(&cast.rest.unit)?;
             let total = a.layout.shape().size.bytes() as u32;
-            for offset in (0..total).step_by(unit as usize) {
+            for offset in (first..total).step_by(unit as usize) {
                 push(kind, unit.min(total - offset), offset)
+            }
+        }
+        (PassMode::Indirect { mode: IndirectMode::OnStack, .. }, _) => {
+            let shape = a.layout.shape();
+            let total = shape.size.bytes() as u32;
+            if shape.abi_align > 8 || total as usize > MOST * 8 {
+                return Err("large or aligned aggregate on the stack in a native call".into());
+            }
+            for offset in (0..total).step_by(8) {
+                push(part::STACK, 8.min(total - offset), offset)
             }
         }
         (PassMode::Indirect { .. }, _) => push(part::INDIRECT, 8, 0),
@@ -79,21 +103,23 @@ pub fn describe(abi: &FnAbi) -> Result<Vec<u32>, String> {
         parts(i, a, &mut args)?
     }
     parts(0, &abi.ret, &mut ret)?;
-    // An aggregate split over several registers moves to the stack as a unit; not modelled yet.
+    let arm = rustc_middle::ty::tls::with(|tcx| tcx.sess.target.arch == rustc_target::spec::Arch::AArch64);
+    // There an aggregate split over several registers moves to the stack as a unit; not modelled yet.
     let (mut ints, mut floats) = (0, 0);
     for (i, a) in abi.args.iter().enumerate() {
         let own: Vec<_> = args.iter().filter(|p| **p >> 24 == i as u32).collect();
         let f = own.iter().filter(|p| **p >> 20 & 15 == part::FLOAT).count();
         ints += own.len() - f;
         floats += f;
-        if own.len() > 1
+        if arm
+            && own.len() > 1
             && matches!(a.mode, PassMode::Cast { .. })
             && (ints > INT_REGS || floats > FLOAT_REGS)
         {
             return Err("native call with an aggregate on the stack".into());
         }
     }
-    if args.len() > 40 {
+    if args.len() > MOST {
         return Err("native call with too many arguments".into());
     }
     let mut out = vec![args.len() as u32, ret.len() as u32];
@@ -104,5 +130,8 @@ pub fn describe(abi: &FnAbi) -> Result<Vec<u32>, String> {
 
 /// Whether the callee may modify the caller's copy of argument `i`.
 pub fn is_indirect(abi: &FnAbi, i: usize) -> bool {
-    matches!(abi.args[i].mode, PassMode::Indirect { .. })
+    matches!(
+        abi.args[i].mode,
+        PassMode::Indirect { mode: IndirectMode::Pointer, .. } | PassMode::IndirectUnsized { .. }
+    )
 }

@@ -1,12 +1,12 @@
 //! A headless Aimer app from bytecode, next to the same one compiled by rustc.
-use crate::tools::{Fail, Package, at_once, command, krate, output, simulator, test};
+use crate::tools::{Fail, INTEL, Package, at_once, command, intel, krate, output, simulator, test};
 use aimer_hot_build::Output;
 use std::process::Command;
 
 pub fn run(in_simulator: bool) -> Fail {
     println!(
         "== counter, {}",
-        if in_simulator { "simulator" } else { "mac" }
+        if in_simulator { "simulator" } else { "here" }
     );
     let (package, program) = match in_simulator {
         true => (
@@ -18,7 +18,7 @@ pub fn run(in_simulator: bool) -> Fail {
             "counter",
         ),
         false => (
-            Package::prepare(test("counter"), &["aimer"], None)?,
+            Package::prepare(test("counter"), &["aimer"], intel().then_some(INTEL))?,
             "aimer-host",
         ),
     };

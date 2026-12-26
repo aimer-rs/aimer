@@ -133,7 +133,7 @@ impl L<'_> {
                 return Ok(());
             }
             // A hint to the processor while spinning.
-            if i.is_foreign_item() && i.mangled_name() == "llvm.aarch64.isb" {
+            if i.is_foreign_item() && matches!(&*i.mangled_name(), "llvm.aarch64.isb" | "llvm.x86.sse2.pause") {
                 return Ok(());
             }
             if i.is_foreign_item() && i.mangled_name() == "llvm.aarch64.neon.umaxp.v16i8" {
@@ -377,14 +377,21 @@ impl L<'_> {
         let known = |mnemonic: &str, rest: &str| {
             text.contains(mnemonic) && text.contains(rest) && operands.len() <= 2
         };
-        if known("String(ldr)", "String(,[)") && n == 8 {
+        // On x86-64 `mov` can be much else, so there the whole has to fit: `mov {}, qword ptr [{}]` and `mov {}, fs:0`.
+        let mov = |rest: &str| {
+            text.starts_with("[String(mov)") && text.ends_with(rest) && !text.contains("Some(") && n == 8
+        };
+        let load = mov("String(])]") && text.contains("String(,qwordptr[)") && operands.len() == 2;
+        if load || known("String(ldr)", "String(,[)") && n == 8 {
             let p = operands
                 .iter()
                 .find_map(|o| o.in_value.clone())
                 .ok_or("assembly input")?;
             let (p, _) = self.operand(&p)?;
             self.e(Op::Load, 8, x, p, 0)
-        } else if known("String(mrs)", "tpidr") && text.contains("_el0") && n == 8 {
+        } else if (mov("String(,fs:0)]") && operands.len() == 1)
+            || (known("String(mrs)", "tpidr") && text.contains("_el0") && n == 8)
+        {
             self.e(Op::Intr, intr::thread_register, x, 0, 8)
         } else {
             return Err(format!("inline assembly {template}"));

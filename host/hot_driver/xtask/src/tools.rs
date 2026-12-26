@@ -14,6 +14,13 @@ use std::time::{Duration, Instant};
 /// What went wrong, for people.
 pub type Fail<T = ()> = Result<T, String>;
 
+pub const INTEL: &str = "x86_64-unknown-linux-gnu";
+/// Whether the checks of this computer are for x86-64. With the variable `INTEL` they are on AArch64 Linux too, where
+/// QEMU has to run the programs and cargo has to know a linker for them.
+pub fn intel() -> bool {
+    cfg!(target_os = "linux") && (cfg!(target_arch = "x86_64") || std::env::var_os("INTEL").is_some())
+}
+
 /// The directory `host/hot_driver`.
 pub fn root() -> PathBuf {
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));

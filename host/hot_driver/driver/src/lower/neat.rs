@@ -323,6 +323,11 @@ impl Neat<'_> {
                     | intr::atomic_xsub
                     | intr::atomic_and
                     | intr::atomic_or
+                    | intr::atomic_nand
+                    | intr::atomic_max
+                    | intr::atomic_min
+                    | intr::atomic_umax
+                    | intr::atomic_umin
                     | intr::atomic_xor
                     | intr::volatile_load
                         if c <= 8 =>

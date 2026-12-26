@@ -12,8 +12,8 @@ To use it, run an app with
 
     aimer run --hot
 
-on macOS, the iOS Simulator, an iPhone, an iPad or Android. It finds the driver here, in the Aimer checkout the app uses, and builds
-it the first time. The driver itself runs on AArch64 macOS only so far.
+on macOS, the iOS Simulator, an iPhone, an iPad, Android or Linux. It finds the driver here, in the Aimer checkout the app uses, and builds
+it the first time. The driver itself runs on AArch64 macOS, and on AArch64 and x86-64 Linux (glibc) so far.
 
 This directory is a workspace of its own and not a member of Aimer's, because the driver needs the `rustc-dev` component.
 Run the commands below in it.
@@ -207,6 +207,17 @@ The library is a `cdylib` with the interpreter in it, for `aarch64-linux-android
 environment, so `aimer run --hot` writes what is in `RELOAD` elsewhere to the app's private file `files/aimer_reload`, and
 `adb reverse` leads the app's connection to the Mac. `cargo xtask small android` runs the feature checks on the device
 `adb` is connected to. Tried on the emulator (Android 17), not on a real phone.
+
+## Linux
+Everything runs on the same computer, and the program around the app is an ordinary executable. `cargo xtask small`,
+`small asan` and `counter` work there as on a Mac; `counter` needs a font to be installed. `small asan` does not look for
+leaks: what a finished thread and `Vm::restart` leave behind is on purpose. Tried on Debian 13 in a virtual machine, with
+`aimer run --hot` on a virtual X11 screen with software Vulkan; not with Wayland or a real graphics card.
+
+x86-64 passes arguments in other registers, and C structs partly on the stack; `native/x86_64.rs` in `aimer_vm` and
+`driver/src/abi.rs` know how. It was tried in the same way, but on a Mac that translates it (Rosetta), not on a real
+Intel or AMD processor. With `INTEL=1` and a cross linker in cargo's configuration, `small`, `small asan` and `counter` on
+AArch64 Linux check it too; `small asan` needs Rosetta, as AddressSanitizer does not start under QEMU.
 
 ## Reusing library code specialised for the program's types
 `Vec<Tab>::push` depends on the program, so the compile cache cannot hold it. `driver/src/reuse.rs` keeps such functions

@@ -57,4 +57,4 @@ opt-level = 3
 
 ## Platforms
 
-AArch64 macOS, iOS and Android. On any other target this crate is empty.
+AArch64 macOS, iOS and Android, and AArch64 and x86-64 Linux. On any other target this crate is empty.

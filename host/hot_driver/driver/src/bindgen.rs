@@ -116,9 +116,19 @@ pub fn run(tcx: TyCtxt<'_>, out: &str, crates: &[String]) -> ControlFlow<()> {
     for (i, n) in names.iter().enumerate() {
         // A thread-local's address differs per thread, so its entry is a function returning it.
         if let Some(n) = n.strip_prefix("tls:") {
-            // Android has none: the standard library uses `pthread_getspecific` there.
-            assert!(apple, "thread-local {n} on a platform without them");
             writeln!(asm, ".quad _aimer_tls_{i}").unwrap();
+            if !apple {
+                // Android has none: the standard library uses `pthread_getspecific` there.
+                let linux = tcx.sess.target.os == rustc_target::spec::Os::Linux;
+                assert!(linux, "thread-local {n} on a platform without them");
+                // How far it is from the thread's register, which the linker or the loader puts in the GOT.
+                if tcx.sess.target.arch == rustc_target::spec::Arch::X86_64 {
+                    writeln!(accessors, ".att_syntax prefix\n.p2align 4\n_aimer_tls_{i}:\nmovq %fs:0, %rax\naddq \"{n}\"@GOTTPOFF(%rip), %rax\nretq\n.intel_syntax noprefix").unwrap();
+                    continue;
+                }
+                writeln!(accessors, ".p2align 2\n_aimer_tls_{i}:\nmrs x0, tpidr_el0\nadrp x1, :gottprel:\"{n}\"\nldr x1, [x1, :gottprel_lo12:\"{n}\"]\nadd x0, x0, x1\nret").unwrap();
+                continue;
+            }
             writeln!(accessors, ".p2align 2\n_aimer_tls_{i}:\nstp x29, x30, [sp, #-16]!\nmov x29, sp\nadrp x0, \"_{n}\"@TLVPPAGE\nldr x0, [x0, \"_{n}\"@TLVPPAGEOFF]\nldr x8, [x0]\nblr x8\nldp x29, x30, [sp], #16\nret").unwrap();
         } else {
             writeln!(asm, ".quad \"{}{n}\"", if apple { "_" } else { "" }).unwrap()

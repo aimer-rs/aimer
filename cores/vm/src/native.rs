@@ -4,105 +4,33 @@
 //! platform refuses to run code created at runtime.
 
 use aimer_bytecode::part;
-use std::arch::{global_asm, naked_asm};
 use std::mem::MaybeUninit;
 
-/// Argument and result registers. The assembly below depends on this layout.
+#[cfg(target_arch = "aarch64")]
+#[path = "native/aarch64.rs"]
+mod cpu;
+#[cfg(target_arch = "x86_64")]
+#[path = "native/x86_64.rs"]
+mod cpu;
+pub use cpu::thread_register;
+use cpu::{HIDDEN_RESULT, INTS, SLOT_BYTES, call};
+
+/// Argument and result registers. The assembly for each processor depends on this layout.
 #[repr(C)]
 #[derive(Default)]
 pub struct Regs {
+    /// For integers, in the order the convention uses them. Results come in the first two.
     pub x: [u64; 8],
-    pub x8: u64,
+    /// Where a result in memory goes, if the convention has a register for just that.
+    x8: u64,
     _pad: u64,
     pub d: [u64; 8],
     stack: u64,
     stack_len: u64,
 }
 
-/// Loads every argument register, calls `target`, and stores the result registers.
-///
-/// # Safety
-/// `regs` must hold valid arguments for `target`'s real signature.
-#[unsafe(naked)]
-pub unsafe extern "C-unwind" fn call(target: usize, regs: *mut Regs) {
-    naked_asm!(
-        ".cfi_startproc",
-        "stp x29, x30, [sp, #-32]!",
-        ".cfi_def_cfa_offset 32",
-        ".cfi_offset w30, -24",
-        ".cfi_offset w29, -32",
-        "mov x29, sp",
-        ".cfi_def_cfa w29, 32",
-        "str x19, [sp, #16]",
-        ".cfi_offset w19, -16",
-        "mov x19, x1",
-        "mov x16, x0",
-        "ldp x9, x10, [x19, #144]",
-        "sub sp, sp, x10",
-        "mov x11, sp",
-        "2:",
-        "cbz x10, 3f",
-        "ldr x12, [x9], #8",
-        "str x12, [x11], #8",
-        "sub x10, x10, #8",
-        "b 2b",
-        "3:",
-        "ldp d0, d1, [x19, #80]",
-        "ldp d2, d3, [x19, #96]",
-        "ldp d4, d5, [x19, #112]",
-        "ldp d6, d7, [x19, #128]",
-        "ldr x8, [x19, #64]",
-        "ldp x0, x1, [x19]",
-        "ldp x2, x3, [x19, #16]",
-        "ldp x4, x5, [x19, #32]",
-        "ldp x6, x7, [x19, #48]",
-        "blr x16",
-        "stp x0, x1, [x19]",
-        "stp d0, d1, [x19, #80]",
-        "stp d2, d3, [x19, #96]",
-        "mov sp, x29",
-        "ldr x19, [sp, #16]",
-        "ldp x29, x30, [sp], #32",
-        "ret",
-        ".cfi_endproc",
-    )
-}
-
 /// Entry points handed to compiled code. Entry `n` tells [`enter`] that slot `n` was called.
 pub const SLOTS: usize = 1 << 18;
-#[cfg(target_vendor = "apple")]
-global_asm!(
-    ".text", ".p2align 3", "_aimer_slots:",
-    ".rept 262144", "adr x17, .", "b _aimer_slot_common", ".endr",
-    ".p2align 2", "_aimer_slot_common:", ".cfi_startproc",
-    "stp x29, x30, [sp, #-176]!", ".cfi_def_cfa_offset 176", ".cfi_offset w30, -168", ".cfi_offset w29, -176",
-    "mov x29, sp", ".cfi_def_cfa w29, 176",
-    "stp x0, x1, [sp, #16]", "stp x2, x3, [sp, #32]", "stp x4, x5, [sp, #48]", "stp x6, x7, [sp, #64]", "str x8, [sp, #80]",
-    "stp d0, d1, [sp, #96]", "stp d2, d3, [sp, #112]", "stp d4, d5, [sp, #128]", "stp d6, d7, [sp, #144]",
-    "add x0, sp, #16", "mov x1, x17", "bl {enter}",
-    "ldp x0, x1, [sp, #16]", "ldp d0, d1, [sp, #96]", "ldp d2, d3, [sp, #112]",
-    "ldp x29, x30, [sp], #176", "ret", ".cfi_endproc",
-    ".section __DATA,__const", ".p2align 3", "_aimer_slots_base:", ".quad _aimer_slots",
-    ".globl _aimer_slots_base", ".text",
-    enter = sym enter,
-);
-// The same with the names and sections of ELF.
-#[cfg(not(target_vendor = "apple"))]
-global_asm!(
-    ".text", ".p2align 3", "aimer_slots:",
-    ".rept 262144", "adr x17, .", "b aimer_slot_common", ".endr",
-    ".p2align 2", "aimer_slot_common:", ".cfi_startproc",
-    "stp x29, x30, [sp, #-176]!", ".cfi_def_cfa_offset 176", ".cfi_offset w30, -168", ".cfi_offset w29, -176",
-    "mov x29, sp", ".cfi_def_cfa w29, 176",
-    "stp x0, x1, [sp, #16]", "stp x2, x3, [sp, #32]", "stp x4, x5, [sp, #48]", "stp x6, x7, [sp, #64]", "str x8, [sp, #80]",
-    "stp d0, d1, [sp, #96]", "stp d2, d3, [sp, #112]", "stp d4, d5, [sp, #128]", "stp d6, d7, [sp, #144]",
-    "add x0, sp, #16", "mov x1, x17", "bl {enter}",
-    "ldp x0, x1, [sp, #16]", "ldp d0, d1, [sp, #96]", "ldp d2, d3, [sp, #112]",
-    "ldp x29, x30, [sp], #176", "ret", ".cfi_endproc",
-    ".section .data.rel.ro,\"aw\"", ".p2align 3", "aimer_slots_base:", ".quad aimer_slots",
-    ".hidden aimer_slots_base", ".globl aimer_slots_base", ".text",
-    enter = sym enter,
-);
 unsafe extern "C" {
     static aimer_slots_base: usize;
 }
@@ -174,12 +102,12 @@ pub fn c_symbol(name: &str) -> usize {
 }
 pub fn slot_address(slot: usize) -> usize {
     assert!(slot < SLOTS, "entry point pool exhausted");
-    unsafe { aimer_slots_base + slot * 8 }
+    unsafe { aimer_slots_base + slot * SLOT_BYTES }
 }
 /// Returns the slot an address belongs to, if it is one of ours.
 #[inline]
 pub fn slot_of(address: usize) -> Option<usize> {
-    let n = address.wrapping_sub(unsafe { aimer_slots_base }) / 8;
+    let n = address.wrapping_sub(unsafe { aimer_slots_base }) / SLOT_BYTES;
     (n < SLOTS).then_some(n)
 }
 
@@ -232,17 +160,26 @@ pub enum Place {
     Stack(usize),
 }
 /// Assigns registers, then stack slots: packed to their natural alignment on Apple's platforms, and 8 bytes each elsewhere.
-#[derive(Default)]
 pub struct Assign {
     x: usize,
     d: usize,
     stack: usize,
 }
 impl Assign {
+    /// For a function with these result parts.
+    #[inline(always)]
+    pub fn new(result: &(impl Iterator<Item = Part> + Clone)) -> Assign {
+        Assign {
+            x: (HIDDEN_RESULT && in_memory(result)) as usize,
+            d: 0,
+            stack: 0,
+        }
+    }
+    #[inline(always)]
     pub fn next(&mut self, p: &Part) -> Place {
         let float = p.kind == part::FLOAT;
-        let used = if float { &mut self.d } else { &mut self.x };
-        if *used < 8 {
+        let (used, all) = if float { (&mut self.d, 8) } else { (&mut self.x, INTS) };
+        if *used < all && !(HIDDEN_RESULT && p.kind == part::STACK) {
             *used += 1;
             return if float {
                 Place::Float(*used - 1)
@@ -260,7 +197,17 @@ impl Assign {
         Place::Stack(at)
     }
 }
+/// Whether the caller says where the result goes.
+#[inline(always)]
+pub fn in_memory(result: &(impl Iterator<Item = Part> + Clone)) -> bool {
+    result.clone().next().is_some_and(|p| p.kind == part::INDIRECT)
+}
 impl Regs {
+    /// Where the caller wants a result that is [`in_memory`].
+    #[inline(always)]
+    pub fn result(&self) -> *mut u8 {
+        (if HIDDEN_RESULT { self.x[0] } else { self.x8 }) as *mut u8
+    }
     /// Stack arguments of the compiled caller. Only valid for registers saved by an entry point.
     pub fn incoming_stack(&self) -> *const u8 {
         (&raw const *self).cast::<u8>().wrapping_add(160)
@@ -274,9 +221,9 @@ impl Regs {
 pub unsafe fn invoke(target: usize, abi: &[u32], arg: impl Fn(usize) -> *mut u8, ret: *mut u8) {
     unsafe {
         let (args, result) = describe(abi);
-        let (mut regs, mut assign) = (Regs::default(), Assign::default());
+        let (mut regs, mut assign) = (Regs::default(), Assign::new(&result));
         // Few calls have arguments here, so clearing it first would be most of the work.
-        let mut stack = MaybeUninit::<[u64; 32]>::uninit();
+        let mut stack = MaybeUninit::<[u64; 40]>::uninit();
         for p in args {
             let from = arg(p.arg).add(p.offset);
             let mut v = 0u64;
@@ -301,6 +248,9 @@ pub unsafe fn invoke(target: usize, abi: &[u32], arg: impl Fn(usize) -> *mut u8,
         regs.stack = stack.as_ptr() as u64;
         regs.stack_len = assign.stack.next_multiple_of(16) as u64;
         regs.x8 = ret as u64; // only read by callees that return through memory
+        if HIDDEN_RESULT && in_memory(&result) {
+            regs.x[0] = ret as u64
+        }
         call(target, &mut regs);
         let (mut x, mut d) = (0, 0);
         for p in result {

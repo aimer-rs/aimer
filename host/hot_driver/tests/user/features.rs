@@ -361,6 +361,30 @@ impl mini::spill::Wide for W {
 pub fn spill_callbacks() -> String {
     mini::spill::drive(&W(1))
 }
+pub fn c_structs() -> String {
+    use mini::c::*;
+    extern "C" fn my_mix(a: IntFloat, b: FloatInt, c: i8, d: bool) -> IntFloat {
+        IntFloat(a.0 * 2 + b.1 as i64 - c as i64, a.1 - b.0 - d as u8 as f64)
+    }
+    #[allow(clippy::too_many_arguments)]
+    extern "C" fn my_fill(
+        a: i32, d: i32, e: i32, f: i32, g: i64, h: u8, c: FloatInt, b: Large, i: Large, j: f32,
+    ) -> Large {
+        let ints = [a, d, e, f, h as i32, c.1 as i32].iter().fold(0, |s, x| s * 16 + *x as i64);
+        Large([ints + g, b.0[0] + i.0[2], ((c.0 + j as f64) * 8.0) as i64], b.1 * i.1)
+    }
+    extern "C" fn my_move(a: Points, by: f64) -> Points {
+        Points(a.2 * by as f32, a.0, a.1)
+    }
+    let (a, b) = (Large([1, -2, 30], 4), Large([5, 6, 7], 8));
+    format!(
+        "{:?} {:?} {:?} | {}",
+        mix(IntFloat(10, 1.5), FloatInt(2.0, 200), -3, true),
+        fill(1, -2, 3, 4, 5, 6, FloatInt(2.5, 2), a, b, 0.5),
+        moved(Points(1.5, 2.5, 3.5), 0.25),
+        drive(my_mix, my_fill, my_move)
+    )
+}
 pub fn rc_dyn() -> String {
     use std::rc::Rc;
     #[repr(align(16))]
@@ -408,6 +432,41 @@ pub fn atomics() -> String {
         Arc::strong_count(&a),
         n
     )
+}
+/// What was there before and what is there after, where signed and unsigned numbers differ and where nothing changes.
+pub fn atomics_that_compare() -> String {
+    use std::sync::{Arc, atomic::{Ordering::*, *}};
+    let mut o = String::new();
+    macro_rules! each {
+        ($($a:ident $t:ident)*) => { $(
+            for (x, y) in [($t::MAX, 1), ($t::MIN, 1), (3, 3), (5, $t::MAX), (1 as $t, !0)] {
+                let a = $a::new(x);
+                let max = (a.fetch_max(y, Relaxed), a.swap(x, SeqCst));
+                let min = (a.fetch_min(y, AcqRel), a.swap(x, SeqCst));
+                let nand = (a.fetch_nand(y, SeqCst), a.load(Acquire));
+                o += &format!("{max:?}{min:?}{nand:?} ");
+            }
+        )* };
+    }
+    each!(AtomicU8 u8 AtomicI8 i8 AtomicU16 u16 AtomicI16 i16 AtomicU32 u32 AtomicI32 i32 AtomicU64 u64 AtomicI64 i64
+        AtomicUsize usize AtomicIsize isize);
+    let (high, low) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicI64::new(0)));
+    let threads: Vec<_> = (1..5u32)
+        .map(|i| {
+            let (high, low) = (high.clone(), low.clone());
+            std::thread::spawn(move || {
+                for k in 0..500 {
+                    high.fetch_max(k * i, Relaxed);
+                    low.fetch_min(-((k * i) as i64), Relaxed);
+                }
+            })
+        })
+        .collect();
+    for t in threads {
+        t.join().unwrap()
+    }
+    let flag = AtomicBool::new(true);
+    format!("{o}{high:?} {low:?} {} {flag:?}", flag.fetch_nand(true, SeqCst))
 }
 pub fn catches() -> String {
     let mut log = Vec::new();
@@ -709,7 +768,9 @@ pub fn async_blocks() -> String {
     let s = log.borrow().join(",");
     format!("{:?} {} {} {}", r, polls, pending, s)
 }
-pub fn vectors_neon() -> String {
+/// What tables and text searches of libraries do with the vector instructions of this processor.
+#[cfg(target_arch = "aarch64")]
+pub fn vectors_of_the_processor() -> String {
     use std::arch::aarch64::*;
     let text: Vec<u8> = (0..200u32)
         .map(|i| {
@@ -750,6 +811,57 @@ pub fn vectors_neon() -> String {
             text.is_ascii()
         )
     }
+}
+#[cfg(target_arch = "x86_64")]
+pub fn vectors_of_the_processor() -> String {
+    use std::arch::x86_64::*;
+    let text: Vec<u8> = (0..200u32)
+        .map(|i| if i == 150 { 0x1b } else { 0x20 + (i % 90) as u8 })
+        .collect();
+    unsafe {
+        let a = _mm_loadu_si128(text.as_ptr().cast());
+        let b = _mm_loadu_si128(text.as_ptr().add(140).cast());
+        let eq = _mm_movemask_epi8(_mm_cmpeq_epi8(b, _mm_set1_epi8(0x1b)));
+        let full = _mm_movemask_epi8(_mm_or_si128(a, _mm_set1_epi8(-128)));
+        let mut o = [0u8; 16];
+        _mm_storeu_si128(o.as_mut_ptr().cast(), _mm_unpacklo_epi8(a, b));
+        let less = _mm_cmplt_epi8(a, _mm_set1_epi8(0x27));
+        let mut g = [0u8; 16];
+        _mm_storeu_si128(g.as_mut_ptr().cast(), _mm_andnot_si128(less, _mm_add_epi8(a, _mm_set1_epi8(3))));
+        format!(
+            "{eq:x} {full:x} {o:?} {g:?} {:?} {}",
+            text.iter().position(|x| *x == 0x1b),
+            text.is_ascii()
+        )
+    }
+}
+/// The assembly that `aimer_tls` has in functions a debug build does not inline.
+pub fn assembly_of_the_processor() -> String {
+    use std::arch::asm;
+    fn load(from: &u64) -> u64 {
+        let v: u64;
+        unsafe {
+            #[cfg(target_arch = "aarch64")]
+            asm!("ldr {v}, [{p}]", v = out(reg) v, p = in(reg) from, options(nostack, preserves_flags, readonly));
+            #[cfg(target_arch = "x86_64")]
+            asm!("mov {v}, qword ptr [{p}]", v = out(reg) v, p = in(reg) from, options(nostack, preserves_flags, readonly));
+        }
+        v
+    }
+    fn thread() -> usize {
+        let v: usize;
+        unsafe {
+            #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
+            asm!("mrs {}, tpidrro_el0", out(reg) v, options(nomem, nostack, preserves_flags));
+            #[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+            asm!("mrs {}, tpidr_el0", out(reg) v, options(nomem, nostack, preserves_flags));
+            #[cfg(target_arch = "x86_64")]
+            asm!("mov {}, fs:0", out(reg) v, options(nostack, preserves_flags, readonly));
+        }
+        v & !7
+    }
+    let (mine, other) = (thread(), std::thread::spawn(thread).join().unwrap());
+    format!("{:x} {} {}", load(&0x1234_5678_9abc_def0), mine == thread(), mine != other && other != 0)
 }
 pub fn text_scan() -> String {
     let mut s = "plain ascii line ".repeat(20);

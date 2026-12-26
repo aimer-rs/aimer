@@ -278,3 +278,51 @@ pub fn line_passed_on<T>(v: T) -> u32 {
 pub fn line_of_caller<T>(_: T) -> u32 {
     std::panic::Location::caller().line()
 }
+
+/// The calling convention of C, which passes structs in other ways than Rust does.
+pub mod c {
+    #[repr(C)]
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub struct IntFloat(pub i64, pub f64);
+    #[repr(C)]
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub struct FloatInt(pub f64, pub u8);
+    #[repr(C)]
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub struct Large(pub [i64; 3], pub u8);
+    #[repr(C)]
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub struct Points(pub f32, pub f32, pub f32);
+    pub type Mix = extern "C" fn(IntFloat, FloatInt, i8, bool) -> IntFloat;
+    pub type Fill = extern "C" fn(i32, i32, i32, i32, i64, u8, FloatInt, Large, Large, f32) -> Large;
+    pub type Move = extern "C" fn(Points, f64) -> Points;
+
+    #[inline(never)]
+    pub extern "C" fn mix(a: IntFloat, b: FloatInt, c: i8, d: bool) -> IntFloat {
+        IntFloat(a.0 + b.1 as i64 + c as i64, a.1 * b.0 + d as u8 as f64)
+    }
+    /// The integers leave no register for the first struct on x86-64, and the others are too large for any.
+    #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
+    pub extern "C" fn fill(
+        a: i32, d: i32, e: i32, f: i32, g: i64, h: u8, c: FloatInt, b: Large, i: Large, j: f32,
+    ) -> Large {
+        let sum = a as i64 + c.1 as i64 + d as i64 * 10 + e as i64 * 100 + f as i64 * 1000 + g * 10000;
+        Large([sum, b.0[2] - i.0[0], (c.0 * 100.0 * j as f64) as i64], b.1 + h + i.1)
+    }
+    #[inline(never)]
+    pub extern "C" fn moved(a: Points, by: f64) -> Points {
+        Points(a.1, a.2 + by as f32, a.0)
+    }
+    /// Calls the functions of the program from compiled code.
+    #[inline(never)]
+    pub fn drive(m: Mix, f: Fill, p: Move) -> String {
+        let b = Large([1, 2, 3], 4);
+        format!(
+            "{:?} {:?} {:?}",
+            m(IntFloat(1, 2.5), FloatInt(3.0, 4), -5, true),
+            f(1, -2, 3, 4, 5, 6, FloatInt(2.0, 3), b, Large([10, 11, 12], 13), 0.5),
+            p(Points(1.0, 2.0, 3.0), 0.25)
+        )
+    }
+}

@@ -1,5 +1,5 @@
 //! The checks on small programs that use only the library `mini`.
-use crate::tools::{Fail, at_once, cargo, command, driver, finish, krate, output, read, root, same, simulator, test, write};
+use crate::tools::{Fail, INTEL, at_once, cargo, command, driver, finish, intel, krate, output, read, root, same, simulator, test, write};
 use crate::{android, diff, version};
 use aimer_hot_build::{Compiler, Libraries, Output};
 use std::path::{Path, PathBuf};
@@ -7,8 +7,9 @@ use std::process::Command;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Place {
-    Mac,
-    /// The Mac, with everything built for AddressSanitizer.
+    /// This computer.
+    Here,
+    /// This computer, with everything built for AddressSanitizer.
     Asan,
     Simulator,
     /// The Android device or emulator that adb is connected to.
@@ -19,12 +20,15 @@ impl Place {
         match self {
             Place::Simulator => "aarch64-apple-ios-sim",
             Place::Android => "aarch64-linux-android",
+            _ if intel() => INTEL,
+            _ if cfg!(target_os = "linux") => "aarch64-unknown-linux-gnu",
             _ => "aarch64-apple-darwin",
         }
     }
     fn name(self) -> &'static str {
         match self {
-            Place::Mac => "mac",
+            Place::Here if cfg!(target_os = "linux") => "linux",
+            Place::Here => "mac",
             Place::Asan => "asan",
             Place::Simulator => "simulator",
             Place::Android => "android",
@@ -39,8 +43,8 @@ struct Setup {
 }
 impl Setup {
     fn new(place: Place) -> Fail<Setup> {
-        // A plain `cargo build` of the host uses the table for the Mac.
-        let out = if place == Place::Mac {
+        // A plain `cargo build` of the host uses the table for this computer.
+        let out = if place == Place::Here {
             root().join("out")
         } else {
             root().join("out").join(place.name())
@@ -127,6 +131,10 @@ impl Setup {
             Place::Android => return android::run(mode, changes),
             _ => Command::new(program),
         };
+        if cfg!(target_os = "linux") && self.place == Place::Asan {
+            // Only there it looks for leaks too. What a finished thread and `Vm::restart` leave behind is on purpose.
+            c.env("ASAN_OPTIONS", "detect_leaks=0");
+        }
         if changes {
             c.env("CHANGES", "1").env("SIMCTL_CHILD_CHANGES", "1");
         }
@@ -254,7 +262,7 @@ pub fn run(place: Place) -> Fail {
         // `simctl spawn` does not pass the signal on.
         result = result.and(setup.aborts());
     }
-    if place == Place::Mac {
+    if place == Place::Here {
         result = result
             .and(setup.shared_cache())
             .and(version::run(&setup.compiler));
@@ -325,7 +333,7 @@ impl Setup {
         // The sizes of new code are different with every compiler.
         let text: String = text.lines().map(|l| without_size(l) + "\n").collect();
         let expected = read(test(&format!("user/{expected}_expected.txt")))?;
-        if self.place == Place::Android {
+        if !self.place.target().contains("-apple-") {
             // The standard library is another one there, with more or fewer functions around the same program.
             let plain = |t: &str| t.lines().map(|l| without_counts(l) + "\n").collect::<String>();
             return same(&name, &plain(&expected), &plain(&text));
@@ -408,7 +416,7 @@ pub fn bench(place: Place) -> Fail {
     Ok(())
 }
 pub fn compile_programs(name: &str, files: &[&str]) -> Fail {
-    let setup = Setup::new(Place::Mac)?;
+    let setup = Setup::new(Place::Here)?;
     for f in files {
         let stem = Path::new(f)
             .file_stem()

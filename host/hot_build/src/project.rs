@@ -11,6 +11,33 @@ const HOST: &str = "aimer_hot_host";
 /// What the interpreter consists of. Unoptimized it would be many times slower.
 const FAST: [&str; 3] = ["aimer_bytecode", "aimer_hot_reload", "aimer_vm"];
 
+/// What the program that runs the app's bytecode is, to the launcher of a platform.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Kind {
+    /// A static library, which is linked into the launcher.
+    Static,
+    /// A library the launcher loads.
+    Shared,
+    /// A program of its own.
+    Program,
+}
+impl Kind {
+    fn of(triple: &str) -> Kind {
+        match triple {
+            t if t.ends_with("-android") => Kind::Shared,
+            t if t.contains("-linux-") => Kind::Program,
+            _ => Kind::Static,
+        }
+    }
+    /// Its first source file.
+    fn source(self) -> &'static str {
+        match self {
+            Kind::Program => "src/main.rs",
+            _ => "src/lib.rs",
+        }
+    }
+}
+
 /// An app and the small program that runs it from bytecode.
 ///
 /// The program is a package of its own in the app's build output, with the app's dependencies, features, profiles
@@ -46,13 +73,13 @@ impl Project {
         let host = target_directory.join("aimer-hot").join(name).join(triple);
         let root_manifest: Table = read_toml(&root.join("Cargo.toml"))?;
 
-        let manifest = manifest(&package, &root_manifest, &root, features)?;
+        let manifest = manifest(&package, &root_manifest, &root, features, Kind::of(triple))?;
         write_new(
             &host.join("Cargo.toml"),
             &toml::to_string(&manifest).map_err(|e| e.to_string())?,
         )?;
         write_new(&host.join("build.rs"), BUILD)?;
-        let source = host.join("src/lib.rs");
+        let source = host.join(Kind::of(triple).source());
         if !source.exists() {
             // Cargo wants a file before it tells what the libraries are.
             write_new(&source, "")?;
@@ -143,28 +170,28 @@ impl Project {
     pub fn libraries(&self, messages: &str) -> Result<Libraries, String> {
         Libraries::read(messages, &self.libraries, Some(&self.triple))
     }
-    /// Whether the launcher of the platform loads the program as a shared library instead of linking it.
-    fn shared(&self) -> bool {
-        self.triple.ends_with("-android")
-    }
-    /// The command that builds the program as a library, for the same launcher the app has: a shared one on Android,
-    /// and else a static one, for which it writes the flags for the linker to [`Project::link_flags`].
+    /// The command that builds the program for the same launcher the app has: as a program on Linux, as a shared
+    /// library on Android, and else as a static one, for which it writes the flags for the linker to
+    /// [`Project::link_flags`].
     pub fn build_host(&self) -> Command {
         let mut c = self.cargo("rustc");
-        if self.shared() {
-            c.args(["--lib", "--crate-type", "cdylib"]);
-            return c;
-        }
-        c.args(["--lib", "--crate-type", "staticlib", "--", "--print"]);
-        c.arg(format!("native-static-libs={}", self.link_flags().display()));
+        match Kind::of(&self.triple) {
+            Kind::Program => c.args(["--bin", HOST]),
+            Kind::Shared => c.args(["--lib", "--crate-type", "cdylib"]),
+            Kind::Static => c
+                .args(["--lib", "--crate-type", "staticlib", "--", "--print"])
+                .arg(format!("native-static-libs={}", self.link_flags().display())),
+        };
         c
     }
-    /// The library [`Project::build_host`] makes.
+    /// The library or program [`Project::build_host`] makes.
     pub fn host_library(&self) -> PathBuf {
-        self.target_directory
-            .join(&self.triple)
-            .join("debug")
-            .join(format!("lib{HOST}.{}", if self.shared() { "so" } else { "a" }))
+        let name = match Kind::of(&self.triple) {
+            Kind::Program => HOST.to_owned(),
+            Kind::Shared => format!("lib{HOST}.so"),
+            Kind::Static => format!("lib{HOST}.a"),
+        };
+        self.target_directory.join(&self.triple).join("debug").join(name)
     }
     /// The file with the flags the linker needs for [`Project::host_library`].
     pub fn link_flags(&self) -> PathBuf {
@@ -277,7 +304,7 @@ fn read_toml(file: &Path) -> Result<Table, String> {
 
 /// The manifest of the program for the app `package`, whose workspace has the manifest `root` in `directory`.
 /// The features in `on` become default ones, because cargo accepts none by name when it builds only libraries.
-fn manifest(package: &Value, root: &Table, directory: &Path, on: &[String]) -> Result<Table, String> {
+fn manifest(package: &Value, root: &Table, directory: &Path, on: &[String], kind: Kind) -> Result<Table, String> {
     let mut m = Table::new();
     let mut about = Table::new();
     for (k, v) in [("name", HOST), ("version", "0.0.0"), ("edition", "2024")] {
@@ -287,8 +314,10 @@ fn manifest(package: &Value, root: &Table, directory: &Path, on: &[String]) -> R
     m.insert("package".into(), about.into());
     // Not part of the app's workspace.
     m.insert("workspace".into(), Table::new().into());
-    let lib = Table::from_iter([("crate-type".to_owned(), Toml::from(vec!["staticlib"]))]);
-    m.insert("lib".into(), lib.into());
+    if kind != Kind::Program {
+        let lib = Table::from_iter([("crate-type".to_owned(), Toml::from(vec!["staticlib"]))]);
+        m.insert("lib".into(), lib.into());
+    }
 
     for d in package["dependencies"]
         .as_array()
@@ -501,7 +530,7 @@ features = [] "#,
         let root: Table = "[patch.crates-io]\nx = { path = \"../x\" }\n[profile.dev.package.simd]\nopt-level = 2\n"
             .parse()
             .unwrap();
-        let m = manifest(&package, &root, Path::new("/w"), &["y".into()]).unwrap();
+        let m = manifest(&package, &root, Path::new("/w"), &["y".into()], Kind::Static).unwrap();
         let v = Toml::from(m);
         assert_eq!(
             v["dependencies"].as_table().unwrap().keys().collect::<Vec<_>>(),
@@ -525,6 +554,25 @@ features = [] "#,
             v["profile"]["dev"]["package"]["aimer_vm"]["debug-assertions"].as_bool(),
             Some(false)
         );
+        assert!(v.get("lib").is_some());
+    }
+
+    #[test]
+    fn the_launcher_decides_what_the_program_is() {
+        for (triple, kind) in [
+            ("aarch64-apple-darwin", Kind::Static),
+            ("aarch64-apple-ios-sim", Kind::Static),
+            ("aarch64-linux-android", Kind::Shared),
+            ("aarch64-unknown-linux-gnu", Kind::Program),
+            ("x86_64-unknown-linux-gnu", Kind::Program),
+        ] {
+            assert_eq!(Kind::of(triple), kind, "{triple}")
+        }
+        let package = json!({"name": "app", "features": {}, "dependencies": []});
+        let m = manifest(&package, &Table::new(), Path::new("/w"), &[], Kind::Program).unwrap();
+        // Cargo would look for the source of a library.
+        assert!(!m.contains_key("lib"));
+        assert_eq!(Kind::Program.source(), "src/main.rs");
     }
 
     #[test]

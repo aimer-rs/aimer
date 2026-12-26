@@ -82,6 +82,8 @@ pub mod part {
     pub const SEXT: u32 = 1;
     pub const FLOAT: u32 = 2;
     pub const INDIRECT: u32 = 3;
+    /// Up to 8 bytes of a value that is on the stack as a whole.
+    pub const STACK: u32 = 4;
 }
 pub mod bin {
     pub const ADD: u16 = 0;
@@ -121,7 +123,8 @@ intrinsics!(
     simd_le, simd_gt, simd_cast, simd_bitmask, simd_reduce_all, simd_reduce_any,
     simd_reduce_max, simd_reduce_min, simd_shuffle, simd_umaxp, atomic_load, atomic_store,
     atomic_xchg, atomic_cxchg, atomic_cxchgweak, atomic_xadd, atomic_xsub, atomic_and,
-    atomic_or, atomic_xor, atomic_fence, catch_unwind, max_usize, thread_register,
+    atomic_or, atomic_nand, atomic_max, atomic_min, atomic_umax, atomic_umin,
+    atomic_xor, atomic_fence, catch_unwind, max_usize, thread_register,
 );
 
 #[derive(Clone, Debug, PartialEq)]
