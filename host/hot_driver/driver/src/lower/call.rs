@@ -384,7 +384,7 @@ impl L<'_> {
                 .ok_or("assembly input")?;
             let (p, _) = self.operand(&p)?;
             self.e(Op::Load, 8, x, p, 0)
-        } else if known("String(mrs)", "tpidrro_el0") && n == 8 {
+        } else if known("String(mrs)", "tpidr") && text.contains("_el0") && n == 8 {
             self.e(Op::Intr, intr::thread_register, x, 0, 8)
         } else {
             return Err(format!("inline assembly {template}"));

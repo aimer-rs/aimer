@@ -1504,3 +1504,51 @@ pub fn inlined_panics() -> String {
     }
     out.join("; ")
 }
+/// Branches on floats and constants, and on enums whose tag is stored as a small number or inside a value.
+pub fn constant_tests() -> String {
+    fn kind(v: f32) -> u8 {
+        if v == 0.0 {
+            return 0;
+        }
+        if v < -2.0 {
+            1
+        } else if v >= 100.0 {
+            2
+        } else if v > 0.5 {
+            3
+        } else {
+            4
+        }
+    }
+    fn wide(v: f64) -> bool {
+        if v != 3.0 { v <= 7.0 } else { false }
+    }
+    #[derive(Clone, Copy)]
+    enum Shape {
+        Flag(bool),
+        Empty,
+        Letter(char),
+        Full,
+    }
+    fn shape(s: &Shape) -> i32 {
+        match s {
+            Shape::Flag(f) => *f as i32,
+            Shape::Empty => 2,
+            Shape::Letter(c) => *c as i32,
+            Shape::Full => 3,
+        }
+    }
+    fn niche(v: &Option<Option<bool>>) -> &'static str {
+        match v {
+            None => "none",
+            Some(None) => "some none",
+            Some(Some(true)) => "yes",
+            Some(Some(false)) => "no",
+        }
+    }
+    let floats = [0.0, -0.0, f32::NAN, -2.0, -2.5, 100.0, 99.9, 0.5, 0.75, f32::INFINITY, f32::NEG_INFINITY];
+    let mut out = format!("{:?}", floats.map(kind));
+    out += &format!(" {:?}", [3.0, 7.0, 7.5, f64::NAN, -0.0].map(wide));
+    out += &format!(" {:?}", [Shape::Flag(true), Shape::Flag(false), Shape::Empty, Shape::Letter('x'), Shape::Full].map(|s| shape(&s)));
+    out + &format!(" {:?}", [None, Some(None), Some(Some(true)), Some(Some(false))].map(|v| niche(&v)))
+}

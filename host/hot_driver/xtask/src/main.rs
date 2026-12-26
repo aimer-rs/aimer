@@ -1,4 +1,5 @@
 //! Builds and checks hot reload. `cargo xtask` lists what it can do.
+mod android;
 mod counter;
 mod diff;
 mod phone;
@@ -17,11 +18,13 @@ const HELP: &str = "cargo xtask <what>
   small             57 features against native Rust, and reloading, structs, enums, generics, cache and versions
   small asan        the same under AddressSanitizer
   small simulator   the same in the booted iOS simulator
+  small android     the same on the Android device or emulator adb is connected to
   counter           a headless Aimer app against the same one compiled by rustc, on the Mac
   counter simulator the same in the booted simulator
   app               an iOS app in the booted simulator: clicks, edits while it runs, and its picture
   all               all of the above that need no simulator
   bench             how fast the interpreter is
+  bench android     the same on Android
 
   saltty compare    Saltty headless, from bytecode and compiled
   saltty cache      26 difficult edits, each compiled with and without the caches
@@ -33,7 +36,8 @@ const HELP: &str = "cargo xtask <what>
   compile <crate> <file.rs>...   compiles programs that use only `mini` to out/
   diff <a.abc> <b.abc> [--all]   compares two modules
 
-SALTTY names another Saltty checkout, DEVICE another simulator than the booted one, and AIMER_DRIVER another compiler.
+SALTTY names another Saltty checkout, DEVICE another simulator than the booted one, ANDROID_SERIAL
+an Android device when there are several, and AIMER_DRIVER another compiler.
 To run an app of your own: `aimer run --hot`.";
 
 fn main() {
@@ -43,11 +47,13 @@ fn main() {
         ["small"] => small::run(Place::Mac),
         ["small", "asan"] => small::run(Place::Asan),
         ["small", "simulator"] => small::run(Place::Simulator),
+        ["small", "android"] => small::run(Place::Android),
         ["counter"] => counter::run(false),
         ["counter", "simulator"] => counter::run(true),
         ["app"] => phone::run(),
         ["all"] => all(),
-        ["bench"] => small::bench(),
+        ["bench"] => small::bench(Place::Mac),
+        ["bench", "android"] => small::bench(Place::Android),
         ["saltty", "compare"] => saltty::compare(),
         ["saltty", "cache"] => saltty_cache::run(),
         ["saltty", "edits"] => saltty_edits::rehearse(),

@@ -106,17 +106,22 @@ pub fn run(tcx: TyCtxt<'_>, out: &str, crates: &[String]) -> ControlFlow<()> {
             }
         }
     }
-    let mut asm = String::from(
-        ".section __DATA,__const\n.p2align 3\n.globl _aimer_symbols\n_aimer_symbols:\n",
-    );
+    let apple = tcx.sess.target.is_like_darwin;
+    let mut asm = String::from(if apple {
+        ".section __DATA,__const\n.p2align 3\n.globl _aimer_symbols\n_aimer_symbols:\n"
+    } else {
+        ".section .data.rel.ro,\"aw\"\n.p2align 3\n.hidden aimer_symbols\n.globl aimer_symbols\naimer_symbols:\n"
+    });
     let mut accessors = String::from(".text\n");
     for (i, n) in names.iter().enumerate() {
         // A thread-local's address differs per thread, so its entry is a function returning it.
         if let Some(n) = n.strip_prefix("tls:") {
+            // Android has none: the standard library uses `pthread_getspecific` there.
+            assert!(apple, "thread-local {n} on a platform without them");
             writeln!(asm, ".quad _aimer_tls_{i}").unwrap();
             writeln!(accessors, ".p2align 2\n_aimer_tls_{i}:\nstp x29, x30, [sp, #-16]!\nmov x29, sp\nadrp x0, \"_{n}\"@TLVPPAGE\nldr x0, [x0, \"_{n}\"@TLVPPAGEOFF]\nldr x8, [x0]\nblr x8\nldp x29, x30, [sp], #16\nret").unwrap();
         } else {
-            writeln!(asm, ".quad \"_{n}\"").unwrap()
+            writeln!(asm, ".quad \"{}{n}\"", if apple { "_" } else { "" }).unwrap()
         }
     }
     asm += &accessors;

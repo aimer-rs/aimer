@@ -12,8 +12,8 @@ To use it, run an app with
 
     aimer run --hot
 
-on macOS, the iOS Simulator, an iPhone or an iPad. It finds the driver here, in the Aimer checkout the app uses, and builds
-it the first time. AArch64 macOS only so far.
+on macOS, the iOS Simulator, an iPhone, an iPad or Android. It finds the driver here, in the Aimer checkout the app uses, and builds
+it the first time. The driver itself runs on AArch64 macOS only so far.
 
 This directory is a workspace of its own and not a member of Aimer's, because the driver needs the `rustc-dev` component.
 Run the commands below in it.
@@ -85,6 +85,9 @@ each function before it writes instructions (`driver/src/lower/`):
   operations on constants, and tests whose outcome is known.
 - `fuse.rs` writes common groups as one instruction, such as an addition with its overflow check, or a comparison
   with the branch on it.
+- `neat.rs` goes over the finished instructions. Results go straight to where they end up instead of through a
+  temporary, what nobody reads is not written, and an enum is tested by its tag as it is stored. It leaves every place
+  alone whose address was taken, except for reading it before something else can write there.
 
 What a function becomes depends only on itself and on library code, never on what was lowered before it. The
 caches rely on that. rustc's debug checks for null and misaligned pointers are left out of library functions, and stay in those of the app.
@@ -198,6 +201,12 @@ Clicks in the check enter through `aimer_ios_pointer_event`, where the launcher 
 A real device enforces code signing, which the simulator does not. `aimer run --hot` was tried on an iPad Pro (iPadOS 27.4)
 with taps and five edits, by cable. A free Apple account allows three such apps per device, and its profiles expire after
 seven days.
+
+## Android
+The library is a `cdylib` with the interpreter in it, for `aarch64-linux-android` only. Android starts apps without an
+environment, so `aimer run --hot` writes what is in `RELOAD` elsewhere to the app's private file `files/aimer_reload`, and
+`adb reverse` leads the app's connection to the Mac. `cargo xtask small android` runs the feature checks on the device
+`adb` is connected to. Tried on the emulator (Android 17), not on a real phone.
 
 ## Reusing library code specialised for the program's types
 `Vec<Tab>::push` depends on the program, so the compile cache cannot hold it. `driver/src/reuse.rs` keeps such functions

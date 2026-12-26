@@ -86,7 +86,7 @@ fn main() {
                 );
                 return;
             }
-            t!(native_call callback generics errors vectors iterators dynamic enums strings function_pointers floats sorting debug_format hash_map overflow_panics user_display drop_order string_map slices wide_ints boxed_closures btree parse_std index_panics abi_scalars abi_aggregates abi_pairs abi_callbacks native_panics panic_round_trip spill_calls spill_callbacks rc_dyn any_types atomics catches once_boxed constructors functions_by_name same_names_in_blocks thread_locals upcasting threads async_blocks vectors_neon text_scan closures_in_generics panics_nested panics_in_threads panics_resumed panics_in_async panics_in_drop panics_poison unwinds_in_order unwinds_through_compiled unwinds_out_of_drop unwinds_release_locks unwinds_futures inlined_values inlined_numbers inlined_comparisons inlined_matches inlined_callers inlined_panics caller_lines panic_lines index_messages wide_matches);
+            t!(native_call callback generics errors vectors iterators dynamic enums strings function_pointers floats sorting debug_format hash_map overflow_panics user_display drop_order string_map slices wide_ints boxed_closures btree parse_std index_panics abi_scalars abi_aggregates abi_pairs abi_callbacks native_panics panic_round_trip spill_calls spill_callbacks rc_dyn any_types atomics catches once_boxed constructors functions_by_name same_names_in_blocks thread_locals upcasting threads async_blocks vectors_neon text_scan closures_in_generics panics_nested panics_in_threads panics_resumed panics_in_async panics_in_drop panics_poison unwinds_in_order unwinds_through_compiled unwinds_out_of_drop unwinds_release_locks unwinds_futures inlined_values inlined_numbers inlined_comparisons inlined_matches inlined_callers inlined_panics caller_lines panic_lines index_messages wide_matches constant_tests);
             println!("{ok} match native, {bad} do not");
             let deep = attempt(|| run::<String>("features::overflow_unwinds"));
             println!("stack overflow: {deep:?}");
@@ -350,7 +350,7 @@ fn main() {
         }
         "bench" => {
             load(&f("bench")).unwrap();
-            macro_rules! b { ($($n:ident)*) => {{ $( { let id = vm().id(concat!("bench::", stringify!($n))).unwrap(); let mut s: Vec<f64> = (0..11).map(|_| { let t = std::time::Instant::now(); for _ in 0..10 { let mut r = 0i32; unsafe { vm().call(id, &[], (&raw mut r).cast()) } assert_eq!(std::hint::black_box(r), bench::$n()); } t.elapsed().as_secs_f64() * 1e5 }).collect();
+            macro_rules! b { ($($n:ident)*) => {{ $( { let id = vm().id(concat!("bench::", stringify!($n))).unwrap(); let mut s: Vec<f64> = (0..11).map(|_| { let t = std::time::Instant::now(); for _ in 0..1000 { let mut r = 0i32; unsafe { vm().call(id, &[], (&raw mut r).cast()) } assert_eq!(std::hint::black_box(r), bench::$n()); } t.elapsed().as_secs_f64() * 1e3 }).collect();
                 s.sort_by(f64::total_cmp); println!("{:12} {:9.1} us/call", stringify!($n), s[5]); } )* }} }
             b!(locals branches calls recursion projections)
         }

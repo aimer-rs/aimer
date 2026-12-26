@@ -1,6 +1,6 @@
 //! The checks on small programs that use only the library `mini`.
 use crate::tools::{Fail, at_once, cargo, command, driver, finish, krate, output, read, root, same, simulator, test, write};
-use crate::{diff, version};
+use crate::{android, diff, version};
 use aimer_hot_build::{Compiler, Libraries, Output};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -11,11 +11,14 @@ pub enum Place {
     /// The Mac, with everything built for AddressSanitizer.
     Asan,
     Simulator,
+    /// The Android device or emulator that adb is connected to.
+    Android,
 }
 impl Place {
     fn target(self) -> &'static str {
         match self {
             Place::Simulator => "aarch64-apple-ios-sim",
+            Place::Android => "aarch64-linux-android",
             _ => "aarch64-apple-darwin",
         }
     }
@@ -24,6 +27,7 @@ impl Place {
             Place::Mac => "mac",
             Place::Asan => "asan",
             Place::Simulator => "simulator",
+            Place::Android => "android",
         }
     }
 }
@@ -57,7 +61,7 @@ impl Setup {
         };
         let id = output(&mut cargo(&root(), &["pkgid", "-p", "mini"]))?;
         let messages = output(
-            s.cargo("mini")
+            s.cargo("mini")?
                 .arg("--message-format=json-render-diagnostics"),
         )?;
         s.compiler.libraries = Libraries::read(
@@ -66,7 +70,7 @@ impl Setup {
             Some(place.target()),
         )?;
         s.compiler.bindgen()?;
-        output(&mut s.cargo("host"))?;
+        output(&mut s.cargo("host")?)?;
         Ok(s)
     }
     fn target_directory(&self) -> PathBuf {
@@ -75,7 +79,7 @@ impl Setup {
             _ => root().join("target"),
         }
     }
-    fn cargo(&self, package: &str) -> Command {
+    fn cargo(&self, package: &str) -> Fail<Command> {
         let mut c = cargo(
             &root(),
             &[
@@ -95,27 +99,37 @@ impl Setup {
             c.env("RUSTC_BOOTSTRAP", "1")
                 .env("RUSTFLAGS", "-Zsanitizer=address -Awarnings");
         }
-        c
+        if self.place == Place::Android {
+            android::build(&mut c)?;
+        }
+        Ok(c)
     }
     fn compile(&self, name: &str, source: &Path, to: &Output) -> Fail<String> {
         self.compiler
             .compile(&krate(name, source), to)
             .map_err(|e| format!("{} did not compile\n{e}", source.display()))
     }
-    /// The host in one of its modes.
-    fn host(&self, mode: &str) -> Fail<Command> {
-        let program = self
-            .target_directory()
+    fn program(&self) -> PathBuf {
+        self.target_directory()
             .join(self.place.target())
-            .join("debug/host");
+            .join("debug/host")
+    }
+    /// The host in one of its modes. With `changes`, it gets only the changes between two versions.
+    fn host(&self, mode: &str, changes: bool) -> Fail<Command> {
+        let program = self.program();
         let mut c = match self.place {
             Place::Simulator => {
                 let mut c = command("xcrun", &["simctl", "spawn", &simulator()?]);
                 c.arg(program);
                 c
             }
+            // It takes its files and its environment from there.
+            Place::Android => return android::run(mode, changes),
             _ => Command::new(program),
         };
+        if changes {
+            c.env("CHANGES", "1").env("SIMCTL_CHILD_CHANGES", "1");
+        }
         c.arg(mode).arg(&self.out);
         Ok(c)
     }
@@ -221,6 +235,9 @@ pub fn run(place: Place) -> Fail {
             .map(|s| Box::new(move |setup: &Setup| setup.session(&s)) as Job),
     );
     at_once(&jobs, |job| job(&setup))?;
+    if place == Place::Android {
+        android::push(&setup.program(), &setup.out)?;
+    }
 
     let modes = ["features", "reload", "tail", "stale", "enum", "generic"];
     // The modes that load one version over another do it again with only the changes between them.
@@ -251,11 +268,7 @@ impl Setup {
         } else {
             mode.to_owned()
         };
-        let mut c = self.host(mode)?;
-        if changes {
-            c.env("CHANGES", "1").env("SIMCTL_CHILD_CHANGES", "1");
-        }
-        let o = finish(&mut c)?;
+        let o = finish(&mut self.host(mode, changes)?)?;
         let (text, errors) = (
             String::from_utf8_lossy(&o.stdout),
             String::from_utf8_lossy(&o.stderr),
@@ -311,16 +324,18 @@ impl Setup {
         };
         // The sizes of new code are different with every compiler.
         let text: String = text.lines().map(|l| without_size(l) + "\n").collect();
-        same(
-            &name,
-            &read(test(&format!("user/{expected}_expected.txt")))?,
-            &text,
-        )
+        let expected = read(test(&format!("user/{expected}_expected.txt")))?;
+        if self.place == Place::Android {
+            // The standard library is another one there, with more or fewer functions around the same program.
+            let plain = |t: &str| t.lines().map(|l| without_counts(l) + "\n").collect::<String>();
+            return same(&name, &plain(&expected), &plain(&text));
+        }
+        same(&name, &expected, &text)
     }
     /// A panic in a destructor during a panic must end the program.
     fn aborts(&self) -> Fail {
         use std::os::unix::process::ExitStatusExt;
-        let status = finish(self.host("features")?.arg("aborts_in_drop"))?.status;
+        let status = finish(self.host("features", false)?.arg("aborts_in_drop"))?.status;
         let abort = 6;
         match status.signal() == Some(abort) || status.code() == Some(128 + abort) {
             true => Ok(()),
@@ -361,6 +376,13 @@ impl Setup {
         Ok(())
     }
 }
+/// Makes `1 replaced, 2 new, 3 unchanged` end after what was replaced.
+fn without_counts(line: &str) -> String {
+    match line.split_once(" replaced, ") {
+        Some((replaced, counts)) if counts.ends_with(" unchanged") => format!("{replaced} replaced"),
+        _ => line.to_owned(),
+    }
+}
 /// Cuts `, 123 bytes of new code []` off.
 fn without_size(line: &str) -> String {
     let cut = line.strip_suffix(" bytes of new code []").and_then(|l| {
@@ -372,14 +394,17 @@ fn without_size(line: &str) -> String {
     cut.unwrap_or_else(|| line.to_owned())
 }
 
-pub fn bench() -> Fail {
-    let setup = Setup::new(Place::Mac)?;
+pub fn bench(place: Place) -> Fail {
+    let setup = Setup::new(place)?;
     setup.session(&Session {
         name: "bench",
         layouts: None,
         sources: vec!["bench".into()],
     })?;
-    print!("{}", output(&mut setup.host("bench")?)?);
+    if place == Place::Android {
+        android::push(&setup.program(), &setup.out)?;
+    }
+    print!("{}", output(&mut setup.host("bench", false)?)?);
     Ok(())
 }
 pub fn compile_programs(name: &str, files: &[&str]) -> Fail {

@@ -50,7 +50,7 @@ fn outcomes(op: u16) -> Option<u16> {
 /// Whether an instruction jumps for some outcomes of a comparison.
 pub(super) fn jumps(op: Op) -> bool {
     use Op::*;
-    matches!(op, Jmp4 | Jmp4Imm | Jmp8 | Jmp8Imm | JmpF | JmpN | JmpNImm)
+    matches!(op, Jmp4 | Jmp4Imm | Jmp8 | Jmp8Imm | JmpF | JmpFImm | JmpN | JmpNImm | LoadEq)
 }
 /// The operator that gives the same result with its operands the other way round.
 fn mirrored(op: BinOp) -> Option<BinOp> {
@@ -86,12 +86,29 @@ pub(super) fn bits(o: &Operand) -> Option<u64> {
 }
 /// The constant of type `c` in 32 bits, when extending them by their sign gives it back.
 fn short(o: &Operand, c: u16) -> Option<u32> {
-    if matches!(c, sc::F32 | sc::F64 | sc::I128 | sc::U128) {
+    if matches!(c, sc::F32 | sc::F64) {
         return None;
     }
-    let v = bits(o)?;
-    let unused = 64 - sc::size(c) * 8;
-    ((v as u32 as i32 as u64) << unused == v << unused).then_some(v as u32)
+    small(bits(o)?, c)
+}
+/// The value of type `c` with these bits as the constant of an instruction, if it can be one: extended by its sign, or
+/// converted for a float, it has to give the same bits.
+pub(super) fn small(v: u64, c: u16) -> Option<u32> {
+    match c {
+        sc::I128 | sc::U128 => None,
+        sc::F32 => {
+            let n = f32::from_bits(v as u32) as i32;
+            ((n as f32).to_bits() == v as u32).then_some(n as u32)
+        }
+        sc::F64 => {
+            let n = f64::from_bits(v) as i32;
+            ((n as f64).to_bits() == v).then_some(n as u32)
+        }
+        _ => {
+            let unused = 64 - sc::size(c) * 8;
+            ((v as u32 as i32 as u64) << unused == v << unused).then_some(v as u32)
+        }
+    }
 }
 
 impl L<'_> {

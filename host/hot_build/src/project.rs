@@ -143,20 +143,28 @@ impl Project {
     pub fn libraries(&self, messages: &str) -> Result<Libraries, String> {
         Libraries::read(messages, &self.libraries, Some(&self.triple))
     }
-    /// The command that builds the program as a static library, for the same launcher the app has. It writes the
-    /// flags for the linker to [`Project::link_flags`].
+    /// Whether the launcher of the platform loads the program as a shared library instead of linking it.
+    fn shared(&self) -> bool {
+        self.triple.ends_with("-android")
+    }
+    /// The command that builds the program as a library, for the same launcher the app has: a shared one on Android,
+    /// and else a static one, for which it writes the flags for the linker to [`Project::link_flags`].
     pub fn build_host(&self) -> Command {
         let mut c = self.cargo("rustc");
+        if self.shared() {
+            c.args(["--lib", "--crate-type", "cdylib"]);
+            return c;
+        }
         c.args(["--lib", "--crate-type", "staticlib", "--", "--print"]);
         c.arg(format!("native-static-libs={}", self.link_flags().display()));
         c
     }
-    /// The static library [`Project::build_host`] makes.
+    /// The library [`Project::build_host`] makes.
     pub fn host_library(&self) -> PathBuf {
         self.target_directory
             .join(&self.triple)
             .join("debug")
-            .join(format!("lib{HOST}.a"))
+            .join(format!("lib{HOST}.{}", if self.shared() { "so" } else { "a" }))
     }
     /// The file with the flags the linker needs for [`Project::host_library`].
     pub fn link_flags(&self) -> PathBuf {

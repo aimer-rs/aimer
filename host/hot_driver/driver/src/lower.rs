@@ -1,7 +1,9 @@
 mod call;
 mod code;
 mod fold;
+mod finish;
 mod fuse;
+mod neat;
 mod parts;
 mod thread;
 mod tidy;
@@ -96,6 +98,8 @@ struct L<'g> {
     /// Where a function that asks for its caller finds the answer.
     passed: Option<u32>,
     tidy: tidy::Tidy,
+    /// What the frame consists of.
+    parts: neat::Parts,
 }
 impl<'g> L<'g> {
     fn new(g: &'g mut G, body: Body, own: bool, asks: bool, inline: bool) -> L<'g> {
@@ -123,6 +127,7 @@ impl<'g> L<'g> {
             places: Default::default(),
             passed: None,
             tidy,
+            parts: Default::default(),
         }
     }
 }
@@ -364,6 +369,7 @@ pub fn function(g: &mut G, name: String, body: Body, own: bool, asks: bool, drop
             l.passed = Some(l.t8())
         }
         l.floor = l.cur;
+        l.parts.locals = std::mem::take(&mut l.parts.temporaries).iter().map(|t| (t.1, t.2)).collect();
         ret = size(l.code.locals[0].ty)?;
         for i in 1..=l.code.parameters {
             let t = l.code.locals[i].ty;
@@ -386,48 +392,6 @@ pub fn function(g: &mut G, name: String, body: Body, own: bool, asks: bool, drop
         Ok(()) => l.blocks(),
     }
     l.finish(name, ret, args)
-}
-impl L<'_> {
-    fn finish(self, name: String, ret: u32, args: Vec<(u32, u32)>) -> Func {
-        let l = self;
-        let mut bytes = vec![];
-        l.ins.w(&mut bytes);
-        l.pool.w(&mut bytes);
-        // Without the lines of the source, so that adding one does not change every function below it.
-        for (i, r) in l.refs.iter().enumerate() {
-            if !l.places.contains(&(i as u32)) {
-                r.w(&mut bytes)
-            }
-        }
-        args.w(&mut bytes);
-        let uses: Vec<_> = l.uses.into_iter().collect();
-        uses.w(&mut bytes);
-        l.pads.w(&mut bytes);
-        l.max.w(&mut bytes);
-        ret.w(&mut bytes);
-        let h = fnv(FNV, &bytes) | 1;
-        bytes.clear();
-        for i in &l.places {
-            l.refs[*i as usize].w(&mut bytes)
-        }
-        l.lines.w(&mut bytes);
-        let places = fnv(FNV, &bytes);
-        Func {
-            name,
-            hash: h,
-            frame: l.max.next_multiple_of(16),
-            ret,
-            args,
-            ins: l.ins,
-            pool: l.pool,
-            refs: l.refs,
-            uses,
-            pads: l.pads,
-            lines: l.lines,
-            places,
-            library: false,
-        }
-    }
 }
 /// Whether an instruction can start a panic or let one through.
 fn may_panic(op: Op) -> bool {
@@ -628,6 +592,7 @@ impl L<'_> {
         let o = self.cur.next_multiple_of(align.max(1));
         self.cur = o + size;
         self.max = self.max.max(self.cur);
+        self.parts.temporaries.push((self.ins.len() as u32, o, size));
         o
     }
     fn t8(&mut self) -> u32 {
@@ -1420,6 +1385,7 @@ impl L<'_> {
             let fused = self.fused(&blocks[b]);
             for (i, s) in blocks[b].statements.iter().enumerate() {
                 self.cur = self.floor;
+                self.parts.statements.push(self.ins.len() as u32);
                 if fused.as_ref().is_some_and(|f| f.statement == i) {
                     continue;
                 }
@@ -1451,6 +1417,7 @@ impl L<'_> {
                 }
             }
             self.cur = self.floor;
+            self.parts.statements.push(self.ins.len() as u32);
             let mut next = None;
             let first = self.ins.len();
             let r: R<()> = (|| {
