@@ -5,7 +5,7 @@
 
 use aimer_bytecode::part;
 use std::arch::{global_asm, naked_asm};
-use std::ptr::copy_nonoverlapping as cp;
+use std::mem::MaybeUninit;
 
 /// Argument and result registers. The assembly below depends on this layout.
 #[repr(C)]
@@ -70,6 +70,7 @@ pub unsafe extern "C-unwind" fn call(target: usize, regs: *mut Regs) {
 
 /// Entry points handed to compiled code. Entry `n` tells [`enter`] that slot `n` was called.
 pub const SLOTS: usize = 1 << 18;
+#[cfg(target_vendor = "apple")]
 global_asm!(
     ".text", ".p2align 3", "_aimer_slots:",
     ".rept 262144", "adr x17, .", "b _aimer_slot_common", ".endr",
@@ -83,6 +84,23 @@ global_asm!(
     "ldp x29, x30, [sp], #176", "ret", ".cfi_endproc",
     ".section __DATA,__const", ".p2align 3", "_aimer_slots_base:", ".quad _aimer_slots",
     ".globl _aimer_slots_base", ".text",
+    enter = sym enter,
+);
+// The same with the names and sections of ELF.
+#[cfg(not(target_vendor = "apple"))]
+global_asm!(
+    ".text", ".p2align 3", "aimer_slots:",
+    ".rept 262144", "adr x17, .", "b aimer_slot_common", ".endr",
+    ".p2align 2", "aimer_slot_common:", ".cfi_startproc",
+    "stp x29, x30, [sp, #-176]!", ".cfi_def_cfa_offset 176", ".cfi_offset w30, -168", ".cfi_offset w29, -176",
+    "mov x29, sp", ".cfi_def_cfa w29, 176",
+    "stp x0, x1, [sp, #16]", "stp x2, x3, [sp, #32]", "stp x4, x5, [sp, #48]", "stp x6, x7, [sp, #64]", "str x8, [sp, #80]",
+    "stp d0, d1, [sp, #96]", "stp d2, d3, [sp, #112]", "stp d4, d5, [sp, #128]", "stp d6, d7, [sp, #144]",
+    "add x0, sp, #16", "mov x1, x17", "bl {enter}",
+    "ldp x0, x1, [sp, #16]", "ldp d0, d1, [sp, #96]", "ldp d2, d3, [sp, #112]",
+    "ldp x29, x30, [sp], #176", "ret", ".cfi_endproc",
+    ".section .data.rel.ro,\"aw\"", ".p2align 3", "aimer_slots_base:", ".quad aimer_slots",
+    ".hidden aimer_slots_base", ".globl aimer_slots_base", ".text",
     enter = sym enter,
 );
 unsafe extern "C" {
@@ -150,7 +168,7 @@ pub fn c_symbol(name: &str) -> usize {
     unsafe extern "C" {
         fn dlsym(handle: isize, name: *const std::ffi::c_char) -> usize;
     }
-    const RTLD_DEFAULT: isize = -2;
+    const RTLD_DEFAULT: isize = if cfg!(target_vendor = "apple") { -2 } else { 0 };
     let name = std::ffi::CString::new(name).expect("symbol names have no NUL");
     unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) }
 }
@@ -169,6 +187,23 @@ unsafe extern "C-unwind" fn enter(regs: *mut Regs, address: usize) {
     unsafe { crate::vm().entered(slot_of(address).unwrap_unchecked(), &mut *regs) }
 }
 
+/// Copies `n` bytes. Nearly all values have one of these sizes, for which a call of `memmove` takes longer than the copy.
+///
+/// # Safety
+/// As for [`std::ptr::copy`]: both must be valid for `n` bytes, and may overlap.
+#[inline(always)]
+pub unsafe fn copy(from: *const u8, to: *mut u8, n: usize) {
+    unsafe {
+        match n {
+            8 => to.cast::<u64>().write_unaligned(from.cast::<u64>().read_unaligned()),
+            4 => to.cast::<u32>().write_unaligned(from.cast::<u32>().read_unaligned()),
+            1 => to.write(from.read()),
+            16 => to.cast::<u128>().write_unaligned(from.cast::<u128>().read_unaligned()),
+            2 => to.cast::<u16>().write_unaligned(from.cast::<u16>().read_unaligned()),
+            n => std::ptr::copy(from, to, n),
+        }
+    }
+}
 /// One register's worth of an argument or result.
 #[derive(Clone, Copy)]
 pub struct Part {
@@ -179,7 +214,7 @@ pub struct Part {
 }
 /// Splits a descriptor into argument and result parts.
 #[inline]
-pub fn describe(abi: &[u32]) -> (impl Iterator<Item = Part> + '_, impl Iterator<Item = Part> + '_) {
+pub fn describe(abi: &[u32]) -> (impl Iterator<Item = Part> + Clone + '_, impl Iterator<Item = Part> + Clone + '_) {
     let decode = |w: &u32| Part {
         arg: (w >> 24) as usize,
         kind: w >> 20 & 15,
@@ -196,7 +231,7 @@ pub enum Place {
     Float(usize),
     Stack(usize),
 }
-/// Assigns registers, then stack slots packed to their natural alignment (Apple's AArch64 rule).
+/// Assigns registers, then stack slots: packed to their natural alignment on Apple's platforms, and 8 bytes each elsewhere.
 #[derive(Default)]
 pub struct Assign {
     x: usize,
@@ -215,8 +250,13 @@ impl Assign {
                 Place::Int(*used - 1)
             };
         }
-        let at = self.stack.next_multiple_of(p.size.next_power_of_two());
-        self.stack = at + p.size;
+        let (align, size) = if cfg!(target_vendor = "apple") {
+            (p.size.next_power_of_two(), p.size)
+        } else {
+            (8, 8)
+        };
+        let at = self.stack.next_multiple_of(align);
+        self.stack = at + size;
         Place::Stack(at)
     }
 }
@@ -234,7 +274,9 @@ impl Regs {
 pub unsafe fn invoke(target: usize, abi: &[u32], arg: impl Fn(usize) -> *mut u8, ret: *mut u8) {
     unsafe {
         let (args, result) = describe(abi);
-        let (mut regs, mut assign, mut stack) = (Regs::default(), Assign::default(), [0u64; 32]);
+        let (mut regs, mut assign) = (Regs::default(), Assign::default());
+        // Few calls have arguments here, so clearing it first would be most of the work.
+        let mut stack = MaybeUninit::<[u64; 32]>::uninit();
         for p in args {
             let from = arg(p.arg).add(p.offset);
             let mut v = 0u64;
@@ -248,12 +290,12 @@ pub unsafe fn invoke(target: usize, abi: &[u32], arg: impl Fn(usize) -> *mut u8,
                         _ => from.cast::<i64>().read_unaligned(),
                     } as u64
                 }
-                _ => cp(from, (&raw mut v).cast(), p.size),
+                _ => copy(from, (&raw mut v).cast(), p.size),
             }
             match assign.next(&p) {
                 Place::Int(i) => regs.x[i] = v,
                 Place::Float(i) => regs.d[i] = v,
-                Place::Stack(at) => cp((&raw const v).cast(), stack.as_mut_ptr().cast::<u8>().add(at), p.size),
+                Place::Stack(at) => copy((&raw const v).cast(), stack.as_mut_ptr().cast::<u8>().add(at), p.size),
             }
         }
         regs.stack = stack.as_ptr() as u64;
@@ -265,13 +307,33 @@ pub unsafe fn invoke(target: usize, abi: &[u32], arg: impl Fn(usize) -> *mut u8,
             match p.kind {
                 part::INDIRECT => {}
                 part::FLOAT => {
-                    cp((&raw const regs.d[d]).cast(), ret.add(p.offset), p.size);
+                    copy((&raw const regs.d[d]).cast(), ret.add(p.offset), p.size);
                     d += 1
                 }
                 _ => {
-                    cp((&raw const regs.x[x]).cast(), ret.add(p.offset), p.size);
+                    copy((&raw const regs.x[x]).cast(), ret.add(p.offset), p.size);
                     x += 1
                 }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copies_of_every_size_may_overlap() {
+        for n in 0..=40 {
+            for (from, to) in [(0, 50), (8, 9), (9, 8), (8, 16), (16, 8), (4, 4)] {
+                let mut bytes: Vec<u8> = (0..100).collect();
+                let mut want = bytes.clone();
+                want.copy_within(from..from + n, to);
+                let p = bytes.as_mut_ptr();
+                // SAFETY: both end before the 100 bytes do.
+                unsafe { copy(p.add(from), p.add(to), n) }
+                assert_eq!(bytes, want, "{n} bytes from {from} to {to}")
             }
         }
     }

@@ -753,27 +753,6 @@ fn lens_corner(point: vec2<f32>, half_size: vec2<f32>, radii: vec4<f32>, blend: 
     return vec3<f32>(radius, side.x, side.y);
 }
 
-// Half the straight edge left on each axis next to the corner `lens_corner` chose. A
-// square corner blends as on a plain box, whatever its neighbours take.
-fn lens_spare(half_size: vec2<f32>, radii: vec4<f32>, corner: vec3<f32>) -> vec2<f32> {
-    if uneven_continuous(radii) && corner.x > 0.0 {
-        let r = continuous_radii(half_size, radii);
-        let size = half_size * 2.0;
-        let spare_x = max((size.x - r - r.yxwz) * 0.5, vec4<f32>(0.0, 0.0, 0.0, 0.0));
-        let spare_y = max((size.y - r - r.wzyx) * 0.5, vec4<f32>(0.0, 0.0, 0.0, 0.0));
-        if corner.z < 0.0 {
-            if corner.y < 0.0 {
-                return vec2<f32>(spare_x.x, spare_y.x);
-            }
-            return vec2<f32>(spare_x.y, spare_y.y);
-        }
-        if corner.y < 0.0 {
-            return vec2<f32>(spare_x.w, spare_y.w);
-        }
-        return vec2<f32>(spare_x.z, spare_y.z);
-    }
-    return max(half_size - vec2<f32>(corner.x, corner.x), vec2<f32>(0.0, 0.0));
-}
 
 // Differentiate the rounded rectangle in device pixels. UV-space gradients
 // skew corner refraction when the lens width and height differ.
@@ -812,37 +791,6 @@ fn lens_band(point: vec2<f32>, half_size: vec2<f32>, radii: vec4<f32>, width: f3
     return vec3<f32>(outward, inset / max(inset + gap, 0.0001));
 }
 
-// Analytic inward rim: shape normals are measured in device pixels so a
-// wide pane catches the same light as a square pane. No backdrop is sampled.
-fn light_edge(pixel: vec2<f32>) -> vec4<f32> {
-    let half_size = material.bounds.zw * 0.5;
-    let point = pixel - material.bounds.xy - half_size;
-    let corner = lens_corner(point, half_size, material.radii, material.detail.w);
-    let radius = corner.x;
-    let q = point * corner.yz - half_size + vec2<f32>(radius);
-    let outer = max(q, vec2<f32>(0.0));
-    // Smooth only the lighting normal across straight/curved joins. Keep
-    // the exact SDF for coverage; limiting the blend to flat spans preserves circles.
-    let blend = min(vec2<f32>(material.detail.w), lens_spare(half_size, material.radii, corner));
-    let join = max(blend - abs(q), vec2<f32>(0.0));
-    let lighting_outer = outer + join * join / max(4.0 * blend, vec2<f32>(0.0001));
-    var outward = select(vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 0.0), q.x > q.y);
-    if dot(lighting_outer, lighting_outer) > 0.0 { outward = normalize(lighting_outer); }
-    outward *= corner.yz;
-    let distance = sdf_rounded_rect(point, half_size, material.radii);
-    // A cubic inward falloff has no solid band or abrupt inner boundary.
-    // Grazing light narrows the bevel; the opposite side catches a weaker reflection.
-    let alignment = dot(outward, material.effect.zw);
-    let width = max(material.detail.w * (0.35 + 0.65 * abs(alignment)), 0.0001);
-    let remaining = 1.0 - clamp(max(-distance, 0.0) / width, 0.0, 1.0);
-    let coverage = sdf_alpha(distance) * remaining * remaining * remaining;
-    let facing = pow(abs(alignment), 2.4) * select(material.light.w, 1.0, alignment >= 0.0);
-    let alpha = clamp(coverage * facing * material.detail.x * material.border_color.a
-        * material.effect.y * clip_alpha(pixel), 0.0, 1.0);
-    let rgb = material.border_color.rgb;
-    let converted = select(rgb, srgb_rgb_to_linear(rgb), material.viewport.z > 0.5);
-    return vec4<f32>(converted * alpha, alpha);
-}
 
 // Analytic color ramp. The ramp lives in slots the other kinds use for other
 // things (see `MaterialUniform::apply_gradient`): `tint` is the geometry,
@@ -923,7 +871,6 @@ fn gradient_fill(pixel: vec2<f32>) -> vec4<f32> {
 @fragment
 fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     if material.effect.x > 4.5 { return gradient_fill(input.pixel_pos); }
-    if material.effect.x > 3.5 { return light_edge(input.pixel_pos); }
     if material.effect.x > 1.5 && material.viewport.w < 0.5 {
         discard;
     }

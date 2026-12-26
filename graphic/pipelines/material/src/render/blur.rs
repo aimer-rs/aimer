@@ -71,7 +71,7 @@ impl<B: GpuBackend> BackdropBlur<B> {
                 &parent.bind_group_layout,
                 parent.backdrop_format,
                 crate::AntiAlias::Analytic,
-                true,
+                Pass::Filter,
             ),
             _texture: texture,
             view,
@@ -99,7 +99,7 @@ impl<B: GpuBackend> BackdropBlur<B> {
                     &parent.bind_group_layout,
                     parent.backdrop_format,
                     crate::AntiAlias::Analytic,
-                    true,
+                    Pass::Filter,
                 );
             }
             self._texture = create_texture(

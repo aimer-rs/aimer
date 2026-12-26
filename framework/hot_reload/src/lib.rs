@@ -1,6 +1,6 @@
 #![doc = include_str!("../README.md")]
 // Where the interpreter does not run, neither does this.
-#![cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
+#![cfg(all(target_arch = "aarch64", any(target_vendor = "apple", target_os = "android")))]
 
 mod app;
 mod host;

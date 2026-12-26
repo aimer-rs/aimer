@@ -530,6 +530,7 @@ impl GpuBackend for MetalBackend {
             .as_bytes(),
             BuiltinShader::FrameComposite => include_str!("../shaders/metal/frame_composite.metal").as_bytes(),
             BuiltinShader::Material => include_str!("../shaders/metal/material.metal").as_bytes(),
+            BuiltinShader::LightEdge => include_str!("../shaders/metal/light_edge.metal").as_bytes(),
             BuiltinShader::Morph => include_str!("../shaders/metal/morph.metal").as_bytes(),
         }
     }

@@ -4,11 +4,11 @@ use crate::{
     root,
     source::say,
 };
-use aimer_quiver::capture::{Captured, capture_app};
+use aimer_quiver::capture::{Captured, capture_app, restyle_windows};
 use aimer_quiver::{AimerApp, WindowAttr};
 use aimer_widget::AnyWidget;
 use std::any::Any;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 aimer_tls::thread_local! {
@@ -16,6 +16,8 @@ aimer_tls::thread_local! {
     static WIDGET: RefCell<Option<AnyWidget>> = const { RefCell::new(None) };
     /// What the app's setup returned, which lives as long as the app.
     static KEPT: RefCell<Vec<Box<dyn Any>>> = const { RefCell::new(vec![]) };
+    /// How many setups the app has.
+    static SETUPS: Cell<usize> = const { Cell::new(0) };
 }
 
 /// Runs the app's `main`, which hands over its application instead of starting it. `None` without a `main`.
@@ -30,6 +32,7 @@ fn main() -> Option<Result<Captured, String>> {
     })
 }
 fn setup(hooks: Vec<Box<dyn FnOnce() -> Box<dyn Any>>>) {
+    SETUPS.set(hooks.len());
     for hook in hooks {
         let kept = hook();
         KEPT.with_borrow_mut(|k| k.push(kept))
@@ -51,7 +54,8 @@ pub(crate) fn begin(app: AimerApp) -> Result<AimerApp, String> {
         None => app,
     })
 }
-/// Prepares an app that was just loaded into a program with a window, whose settings stay as they are.
+/// Prepares an app that was just loaded into a program with a window. Of its settings, only what the setup
+/// installs reaches that window.
 pub(crate) fn begin_again() -> Result<(), String> {
     if let Some(captured) = main() {
         let captured = captured?;
@@ -60,13 +64,23 @@ pub(crate) fn begin_again() -> Result<(), String> {
     } else if let Some(id) = find::<()>("setup") {
         run::<()>(id)
     }
+    restyle_windows(true);
     Ok(())
 }
-/// Shows the widget of a changed `main`. Whatever fits the old one keeps its state.
-pub(crate) fn remake() {
+/// Shows the widget of a changed `main`. Whatever fits the old one keeps its state. The setup runs again if it
+/// changed as well, or if there are more or fewer of them.
+pub(crate) fn remake(setup_changed: bool) {
     match main() {
         Some(Ok(captured)) => {
-            // The setup already ran for this app.
+            let again = setup_changed || captured.startup_hooks.len() != SETUPS.get();
+            if again {
+                // As after a restart, the old setup ends before the new one begins.
+                drop(KEPT.take());
+                if catch_unwind(AssertUnwindSafe(|| setup(captured.startup_hooks))).is_err() {
+                    say("the setup panicked, so the app goes on without all of it")
+                }
+            }
+            restyle_windows(again);
             WIDGET.set(Some(captured.widget));
             root::remake()
         }

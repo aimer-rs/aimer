@@ -56,6 +56,7 @@ impl GpuBackend for OpenGlBackend {
             BuiltinShader::Svg => crate::backend::glslpack::SVG,
             BuiltinShader::FrameComposite => crate::backend::glslpack::FRAME_COMPOSITE,
             BuiltinShader::Material => crate::backend::glslpack::MATERIAL,
+            BuiltinShader::LightEdge => crate::backend::glslpack::LIGHT_EDGE,
             BuiltinShader::Morph => crate::backend::glslpack::MORPH,
         }
     }

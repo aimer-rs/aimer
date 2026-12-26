@@ -8,7 +8,7 @@ use aimer_cupid_gpu::glsl_package::{self, GlslResource};
 use aimer_cupid_gpu::glslpack;
 use aimer_transpiler::resolve::FsLoader;
 
-const SHADERS: [(&str, &[u8]); 9] = [
+const SHADERS: [(&str, &[u8]); 10] = [
     ("rect", glslpack::RECT),
     ("image", glslpack::IMAGE),
     ("text", glslpack::TEXT),
@@ -17,6 +17,7 @@ const SHADERS: [(&str, &[u8]); 9] = [
     ("svg", glslpack::SVG),
     ("frame_composite", glslpack::FRAME_COMPOSITE),
     ("material", glslpack::MATERIAL),
+    ("light_edge", glslpack::LIGHT_EDGE),
     ("morph", glslpack::MORPH),
 ];
 

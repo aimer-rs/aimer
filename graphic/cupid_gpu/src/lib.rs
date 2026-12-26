@@ -762,6 +762,8 @@ pub enum BuiltinShader {
     Svg,
     FrameComposite,
     Material,
+    /// The light edge pass of the material pipeline.
+    LightEdge,
     /// Blends two offscreen pictures with a transition effect.
     Morph,
 }
@@ -807,6 +809,7 @@ impl BuiltinShader {
             .as_bytes(),
             Self::FrameComposite => include_str!("../shaders/wgsl/frame_composite.wgsl").as_bytes(),
             Self::Material => include_str!("../shaders/wgsl/material.wgsl").as_bytes(),
+            Self::LightEdge => include_str!("../shaders/wgsl/light_edge.wgsl").as_bytes(),
             Self::Morph => include_str!("../shaders/wgsl/morph.wgsl").as_bytes(),
         }
     }
@@ -1168,6 +1171,7 @@ pub mod glslpack {
         SVG => "svg.glslpack",
         FRAME_COMPOSITE => "frame_composite.glslpack",
         MATERIAL => "material.glslpack",
+        LIGHT_EDGE => "light_edge.glslpack",
         MORPH => "morph.glslpack",
     }
 }

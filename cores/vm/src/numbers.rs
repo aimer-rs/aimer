@@ -210,11 +210,11 @@ fn ordered(k: u16, o: std::cmp::Ordering) -> bool {
     k >> (o as i8 + 1) as u16 & 1 != 0
 }
 #[inline(always)]
-pub unsafe fn holds_float(k: u16, x: *const u8, y: *const u8) -> bool {
+pub unsafe fn holds_float(k: u16, x: *const u8, y: impl Second) -> bool {
     unsafe {
         match k >> cmp::TYPE {
-            sc::F32 => holds(k, ptr::read_unaligned(x as *const f32), ptr::read_unaligned(y as *const f32)),
-            _ => holds(k, ptr::read_unaligned(x as *const f64), ptr::read_unaligned(y as *const f64)),
+            sc::F32 => holds(k, ptr::read_unaligned(x as *const f32), y.get::<f32>()),
+            _ => holds(k, ptr::read_unaligned(x as *const f64), y.get::<f64>()),
         }
     }
 }

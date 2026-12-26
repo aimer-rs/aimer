@@ -12,7 +12,8 @@ const FIRST: Duration = Duration::from_secs(if cfg!(target_os = "macos") { 10 } 
 ///
 /// The app is a crate, and what it shows is what its `main` starts: interpreted, `main` hands its `AimerApp` to this
 /// host instead of starting it. Window and other settings count once, when the program starts. The setup runs again
-/// after a restart. When only `main` changed, it runs again too, but only for the widget.
+/// after a restart, and when it or another closure in `main` was edited; the open windows then take the
+/// `MacosWindowing` it installs. When only `main` itself changed, it runs again too, but only for the widget.
 ///
 /// `main` has to be in use, which `#[aimer::main]` takes care of. An app without one needs `pub fn root() -> AnyWidget`,
 /// and may have `pub fn setup()` and `pub fn window() -> WindowAttr`.

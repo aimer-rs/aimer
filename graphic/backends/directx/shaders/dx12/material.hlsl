@@ -615,27 +615,6 @@ float3 lens_corner(float2 position, float2 half_size, float4 radii, float blend)
     return float3(radius, side.x, side.y);
 }
 
-// Half the straight edge left on each axis next to the corner `lens_corner` chose. A
-// square corner blends as on a plain box, whatever its neighbours take.
-float2 lens_spare(float2 half_size, float4 radii, float3 corner) {
-    if (uneven_continuous(radii) && corner.x > 0.0) {
-        float4 r = continuous_radii(half_size, radii);
-        float2 size = half_size * 2.0;
-        float4 spare_x = max((size.x - r - r.yxwz) * 0.5, float4(0.0, 0.0, 0.0, 0.0));
-        float4 spare_y = max((size.y - r - r.wzyx) * 0.5, float4(0.0, 0.0, 0.0, 0.0));
-        if (corner.z < 0.0) {
-            if (corner.y < 0.0) {
-                return float2(spare_x.x, spare_y.x);
-            }
-            return float2(spare_x.y, spare_y.y);
-        }
-        if (corner.y < 0.0) {
-            return float2(spare_x.w, spare_y.w);
-        }
-        return float2(spare_x.z, spare_y.z);
-    }
-    return max(half_size - float2(corner.x, corner.x), float2(0.0, 0.0));
-}
 
 // Rounded-rectangle normal in device pixels, independent of aspect ratio.
 float3 lens_bevel_normal(float2 position, float2 half_size, float4 radii, float distance, float bevel_width) {
@@ -673,35 +652,6 @@ float3 lens_band(float2 p, float2 half_size, float4 radii, float width) {
     return float3(outward, inset / max(inset + gap, 0.0001));
 }
 
-float4 light_edge(float2 pixel) {
-    float2 half_size = material.bounds.zw * 0.5;
-    float2 position = pixel - material.bounds.xy - half_size;
-    float3 corner = lens_corner(position, half_size, material.radii, material.detail.w);
-    float radius = corner.x;
-    float2 q = position * corner.yz - half_size + float2(radius, radius);
-    float2 outer = max(q, float2(0.0, 0.0));
-    // Smooth only the lighting normal across straight/curved joins. Keep
-    // the exact SDF for coverage; limiting the blend to flat spans preserves circles.
-    float2 blend = min(float2(material.detail.w, material.detail.w), lens_spare(half_size, material.radii, corner));
-    float2 join = max(blend - abs(q), float2(0.0, 0.0));
-    float2 lighting_outer = outer + join * join / max(4.0 * blend, float2(0.0001, 0.0001));
-    float2 outward = q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0);
-    if (dot(lighting_outer, lighting_outer) > 0.0) outward = normalize(lighting_outer);
-    outward *= corner.yz;
-    float distance = rounded_rect_sdf(position, half_size, material.radii);
-    // A cubic inward falloff has no solid band or abrupt inner boundary.
-    // Grazing light narrows the bevel; the opposite side catches a weaker reflection.
-    float alignment = dot(outward, material.effect.zw);
-    float width = max(material.detail.w * (0.35 + 0.65 * abs(alignment)), 0.0001);
-    float remaining = 1.0 - clamp(max(-distance, 0.0) / width, 0.0, 1.0);
-    float coverage = sdf_alpha(distance) * remaining * remaining * remaining;
-    float facing = pow(abs(alignment), 2.4) * (alignment >= 0.0 ? 1.0 : material.light.w);
-    float alpha = clamp(coverage * facing * material.detail.x * material.border_color.a
-        * material.effect.y * clip_alpha(pixel), 0.0, 1.0);
-    float3 rgb = material.border_color.rgb;
-    float3 converted = material.viewport.z > 0.5 ? srgb_rgb_to_linear(rgb) : rgb;
-    return float4(converted * alpha, alpha);
-}
 
 // Analytic color ramp. The ramp lives in slots the other kinds use for other
 // things (see `MaterialUniform::apply_gradient`): `tint` is the geometry,
@@ -768,7 +718,6 @@ float4 gradient_fill(float2 pixel) {
 
 float4 fs_main(MaterialVaryings input) : SV_Target0 {
     if (material.effect.x > 4.5) return gradient_fill(input.pixel_pos);
-    if (material.effect.x > 3.5) return light_edge(input.pixel_pos);
     if (material.effect.x > 1.5 && material.viewport.w < 0.5) {
         discard;
     }

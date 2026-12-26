@@ -53,12 +53,15 @@ pub(crate) fn start(name: &str, symbols: aimer_vm::Symbols) {
 fn read(bytes: &[u8]) -> Result<Update, String> {
     vm().read(bytes)
 }
-/// Installs a module and describes what changed, and says whether the app's `main` did.
-fn install(update: Update) -> Result<(String, bool), String> {
+/// Installs a module and describes what changed, and says what of the app's `main` did.
+fn install(update: Update) -> Result<(String, Main), String> {
     let start = Instant::now();
     vm().load(update).map(|p| {
         let main = format!("{}::main", NAME.get().expect("a host was made"));
-        let main_changed = p.changed.iter().any(|f| is_function(f, &main));
+        let main = Main {
+            itself: p.changed.iter().any(|f| is_function(f, &main)),
+            closures: p.changed.iter().any(|f| is_closure_in(f, &main)),
+        };
         let moved = match p.moved {
             0 => String::new(),
             n => format!(" ({n} only moved)"),
@@ -71,8 +74,18 @@ fn install(update: Update) -> Result<(String, bool), String> {
             p.bytes / 1024,
             start.elapsed().as_secs_f64() * 1e3
         );
-        (report, main_changed)
+        (report, main)
     })
+}
+/// What changed of the app's `main`.
+struct Main {
+    itself: bool,
+    /// Something in a closure, which may be a setup.
+    closures: bool,
+}
+/// Whether `name` is a closure in the function `path`.
+fn is_closure_in(name: &str, path: &str) -> bool {
+    name.strip_prefix(path).is_some_and(|rest| rest.starts_with("::{closure"))
 }
 /// Whether `name`, which may end with a signature, is the function `path`.
 fn is_function(name: &str, path: &str) -> bool {
@@ -159,10 +172,10 @@ fn replace(bytes: Vec<u8>, update: Update) -> Outcome {
         return Outcome::Restart("a restart was under way".into());
     }
     match install(update) {
-        Ok((report, main_changed)) => {
+        Ok((report, main)) => {
             aimer_quiver::rebuild_all_widgets();
-            if main_changed {
-                app::remake()
+            if main.itself || main.closures {
+                app::remake(main.closures)
             }
             Outcome::Patched(report)
         }
@@ -401,6 +414,11 @@ mod tests {
             "app::x::main : fn()",
         ] {
             assert!(!is_function(other, "app::main"), "{other}");
+        }
+        assert!(is_closure_in("app::main::{closure#0} : fn()", "app::main"));
+        assert!(is_closure_in("app::main::{closure#0}::{closure#1}", "app::main"));
+        for other in ["app::main : fn()", "app::main_menu::{closure#0}", "app::x::main::{closure#0}"] {
+            assert!(!is_closure_in(other, "app::main"), "{other}");
         }
     }
 

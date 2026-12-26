@@ -1,7 +1,7 @@
 #![doc = include_str!("../README.md")]
 // Entering and leaving compiled code needs the platform's calling convention, and only this one is written.
-#![cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
-// The rules are about Android and the web, where this crate is empty.
+#![cfg(all(target_arch = "aarch64", any(target_vendor = "apple", target_os = "android")))]
+// The rules are about the web, where this crate is empty.
 #![allow(clippy::disallowed_macros, clippy::disallowed_methods, clippy::disallowed_types)]
 //!
 //! # Safety
@@ -447,14 +447,13 @@ impl Vm {
                     native::Place::Stack(at) => r.incoming_stack().add(at),
                 };
                 if p.kind == part::INDIRECT {
-                    cp(*from.cast::<*const u8>(), to, n as usize)
+                    native::copy(*from.cast::<*const u8>(), to, n as usize)
                 } else {
-                    cp(from, to.add(p.offset), p.size)
+                    native::copy(from, to.add(p.offset), p.size)
                 }
             }
             let mut buf = [0u128; 4];
-            let result: Vec<_> = result.collect();
-            let direct = result.first().is_none_or(|p| p.kind != part::INDIRECT);
+            let direct = result.clone().next().is_none_or(|p| p.kind != part::INDIRECT);
             let out = if direct {
                 buf.as_mut_ptr().cast()
             } else {
@@ -467,11 +466,11 @@ impl Vm {
                     let from = out.add(p.offset);
                     if p.kind == part::FLOAT {
                         r.d[d] = 0;
-                        cp(from, (&raw mut r.d[d]).cast(), p.size);
+                        native::copy(from, (&raw mut r.d[d]).cast(), p.size);
                         d += 1
                     } else {
                         r.x[x] = 0;
-                        cp(from, (&raw mut r.x[x]).cast(), p.size);
+                        native::copy(from, (&raw mut r.x[x]).cast(), p.size);
                         x += 1
                     }
                 }
@@ -906,7 +905,7 @@ impl Vm {
                         match n {
                             4 => ptr::write_unaligned(d as *mut u32, ptr::read_unaligned(s.cast())),
                             8 => ptr::write_unaligned(d as *mut u64, ptr::read_unaligned(s.cast())),
-                            n => cp(s, d, *n as usize),
+                            n => native::copy(s, d, *n as usize),
                         }
                     }
                     (*st).frames.push(Frame {
@@ -986,7 +985,7 @@ impl Vm {
                         match i.k {
                             4 => wr!(i.a, ptr::read_unaligned(p as *const u32)),
                             8 => wr!(i.a, ptr::read_unaligned(p as *const u64)),
-                            n => ptr::copy(p, at!(i.a), n as usize),
+                            n => native::copy(p, at!(i.a), n as usize),
                         }
                     }
                     Op::Store => {
@@ -994,7 +993,7 @@ impl Vm {
                         match i.k {
                             4 => ptr::write_unaligned(p as *mut u32, rd!(u32, i.b)),
                             8 => ptr::write_unaligned(p as *mut u64, rd!(u64, i.b)),
-                            n => ptr::copy(at!(i.b), p, n as usize),
+                            n => native::copy(at!(i.b), p, n as usize),
                         }
                     }
                     Op::Lea => wr!(i.a, at!(i.b)),
@@ -1030,7 +1029,8 @@ impl Vm {
                     Op::Jmp4Imm => jump_if!(i, holds4(i.k, rd!(u32, i.a), i.b)),
                     Op::Jmp8 => jump_if!(i, holds8(i.k, rd!(u64, i.a), rd!(u64, i.b))),
                     Op::Jmp8Imm => jump_if!(i, holds8(i.k, rd!(u64, i.a), i.b as i32 as u64)),
-                    Op::JmpF => jump_if!(i, holds_float(i.k, at!(i.a), at!(i.b))),
+                    Op::JmpF => jump_if!(i, holds_float(i.k, at!(i.a), at!(i.b).cast_const())),
+                    Op::JmpFImm => jump_if!(i, holds_float(i.k, at!(i.a), i.b)),
                     Op::JmpN => jump_if!(i, holds_small(i.k, at!(i.a), at!(i.b).cast_const())),
                     Op::JmpNImm => jump_if!(i, holds_small(i.k, at!(i.a), i.b)),
                     Op::Check4 => insist!(i, holds4(i.k, rd!(u32, i.a), rd!(u32, i.b))),
@@ -1041,7 +1041,7 @@ impl Vm {
                     Op::Check8Imm => {
                         insist8!(i, rd!(u64, i.a), i.b as i32 as u64);
                     }
-                    Op::CheckF => insist!(i, holds_float(i.k, at!(i.a), at!(i.b))),
+                    Op::CheckF => insist!(i, holds_float(i.k, at!(i.a), at!(i.b).cast_const())),
                     Op::CheckN => insist!(i, holds_small(i.k, at!(i.a), at!(i.b).cast_const())),
                     Op::CheckNImm => insist!(i, holds_small(i.k, at!(i.a), i.b)),
                     Op::Un => match (i.b, i.k) {
@@ -1088,6 +1088,18 @@ impl Vm {
                             4 => rd!(u32, i.a) as u64,
                             8 => rd!(u64, i.a),
                             _ => rd!(u16, i.a) as u64,
+                        };
+                        if v == i.b as u64 {
+                            pc = (*f).ins.as_ptr().add(i.c as usize)
+                        }
+                    }
+                    Op::LoadEq => {
+                        let p = rd!(*const u8, i.a).add((i.k >> 4) as usize);
+                        let v = match i.k & 15 {
+                            1 => p.read() as u64,
+                            4 => ptr::read_unaligned(p as *const u32) as u64,
+                            8 => ptr::read_unaligned(p as *const u64),
+                            _ => ptr::read_unaligned(p as *const u16) as u64,
                         };
                         if v == i.b as u64 {
                             pc = (*f).ins.as_ptr().add(i.c as usize)
@@ -1203,7 +1215,10 @@ impl Vm {
                             n @ intr::simd_eq..=intr::simd_umaxp => vector(n, i.c, at!(i.a), |j| at!(p[j]), |j| p[j]),
                             intr::thread_register => {
                                 let v: usize;
+                                #[cfg(target_vendor = "apple")]
                                 std::arch::asm!("mrs {}, tpidrro_el0", out(reg) v, options(nomem, nostack, preserves_flags));
+                                #[cfg(not(target_vendor = "apple"))]
+                                std::arch::asm!("mrs {}, tpidr_el0", out(reg) v, options(nomem, nostack, preserves_flags));
                                 wr!(i.a, v)
                             }
                             intr::max_usize => wr!(i.a, u(0).max(u(1))),
@@ -1383,7 +1398,7 @@ impl Vm {
                             0 => {}
                             4 => ptr::write_unaligned(dst as *mut u32, rd!(u32, 0)),
                             8 => ptr::write_unaligned(dst as *mut u64, rd!(u64, 0)),
-                            n => cp(base, dst, n as usize),
+                            n => native::copy(base, dst, n as usize),
                         }
                         (*st).sp = base;
                         if (*st).frames.len() == depth {

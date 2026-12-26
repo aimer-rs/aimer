@@ -507,6 +507,7 @@ impl GpuBackend for Dx12Backend {
             BuiltinShader::Svg => include_str!("../shaders/dx12/svg.hlsl").as_bytes(),
             BuiltinShader::FrameComposite => include_str!("../shaders/dx12/frame_composite.hlsl").as_bytes(),
             BuiltinShader::Material => include_str!("../shaders/dx12/material.hlsl").as_bytes(),
+            BuiltinShader::LightEdge => include_str!("../shaders/dx12/light_edge.hlsl").as_bytes(),
             BuiltinShader::Morph => include_str!("../shaders/dx12/morph.hlsl").as_bytes(),
         }
     }

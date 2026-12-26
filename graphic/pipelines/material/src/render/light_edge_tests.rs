@@ -23,6 +23,23 @@ fn light_edge_has_no_capture_and_fits_scaled_geometry_without_growing_uniforms()
     assert_eq!(uniform.radii, [0.25; 4]);
 }
 
+/// The two shaders together are more than the Metal compiler of macOS 27.4 takes
+/// from MoltenVK, so every app in the Android emulator stopped at its second frame.
+#[test]
+fn light_edge_has_a_shader_of_its_own() {
+    use crate::backend::BuiltinShader;
+    let (material, edge) = (BuiltinShader::Material.wgsl_str(), BuiltinShader::LightEdge.wgsl_str());
+    assert!(edge.contains("fn light_edge("));
+    assert!(!material.contains("light_edge("), "the material shader draws no light edge");
+    assert!(!edge.contains("backdrop_sampler"), "a light edge samples nothing");
+    // Both read the uniform that `MaterialUniform` writes.
+    let uniform = |source: &str| {
+        let fields = source.split_once('{').and_then(|(_, rest)| rest.split_once("};"));
+        fields.expect("the uniform comes first").0.to_owned()
+    };
+    assert_eq!(uniform(material), uniform(edge));
+}
+
 // These read `MaterialPipeline`'s private state, so they stay in this crate; the
 // Metal backend is a dev-dependency.
 #[cfg(all(not(feature = "wgpu"), any(target_os = "macos", target_os = "ios")))]

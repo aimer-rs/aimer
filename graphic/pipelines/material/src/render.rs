@@ -230,14 +230,18 @@ impl MaterialUniform {
 /// when capture is unavailable.
 /// Magnification samples the capture directly with configurable zoom, bulge,
 /// and bounded rounded-edge refraction, without a Gaussian intermediate.
-/// LightEdge draws an analytic inward highlight without capturing the backdrop.
+/// LightEdge draws an analytic inward highlight without capturing the backdrop,
+/// with a shader of its own: in one with the others, the material shader is so
+/// large that the Metal compiler of macOS 27.4 crashes on MoltenVK's version of it.
 pub struct MaterialPipeline<B: crate::backend::GpuBackend> {
     pipeline: B::RenderPipeline,
     // A filtered capture already contains the backdrop's alpha and must replace it.
     filter_pipeline: Option<B::RenderPipeline>,
+    light_edge_pipeline: Option<B::RenderPipeline>,
     blur: Option<blur::BackdropBlur<B>>,
     antialiasing: crate::AntiAlias,
     has_filter: bool,
+    has_light_edge: bool,
     bind_group_layout: B::BindGroupLayout,
     bind_group: B::BindGroup,
     uniform_buffer: B::Buffer,
@@ -340,14 +344,16 @@ impl<B: crate::backend::GpuBackend> MaterialPipeline<B> {
             &backdrop_view,
         );
 
-        let pipeline = create_material_pipeline(backend, &bind_group_layout, format, antialiasing, false);
+        let pipeline = create_material_pipeline(backend, &bind_group_layout, format, antialiasing, Pass::Surface);
 
         Self {
             pipeline,
             filter_pipeline: None,
+            light_edge_pipeline: None,
             blur: None,
             antialiasing,
             has_filter: false,
+            has_light_edge: false,
             bind_group_layout,
             bind_group,
             uniform_buffer,
@@ -439,21 +445,25 @@ impl<B: crate::backend::GpuBackend> MaterialPipeline<B> {
         );
     }
 
-    /// Builds the pipeline a backdrop filter draws with, ahead of the first one.
+    /// Builds the pipelines backdrop filters and light edges draw with, ahead of
+    /// the first one.
     ///
     /// Left alone, the first frame with a filter in it builds the pipeline, and
     /// that compiles the material shader in the middle of whatever animation
     /// brought the filter in. Building it here moves the same work to a frame
     /// nobody is watching.
     pub fn prewarm(&mut self, backend: &B, format: B::TextureFormat) {
-        if self.filter_pipeline.is_none() {
-            self.filter_pipeline = Some(create_material_pipeline(
-                backend,
-                &self.bind_group_layout,
-                format,
-                self.antialiasing,
-                true,
-            ));
+        self.build_pipelines(backend, format, true, true);
+    }
+
+    /// Builds those of the two pipelines that are asked for and do not exist yet.
+    fn build_pipelines(&mut self, backend: &B, format: B::TextureFormat, filter: bool, light_edge: bool) {
+        let build = |pass| create_material_pipeline(backend, &self.bind_group_layout, format, self.antialiasing, pass);
+        if filter && self.filter_pipeline.is_none() {
+            self.filter_pipeline = Some(build(Pass::Filter));
+        }
+        if light_edge && self.light_edge_pipeline.is_none() {
+            self.light_edge_pipeline = Some(build(Pass::LightEdge));
         }
     }
 
@@ -463,15 +473,7 @@ impl<B: crate::backend::GpuBackend> MaterialPipeline<B> {
         if self.requests.is_empty() {
             return;
         }
-        if self.has_filter && self.filter_pipeline.is_none() {
-            self.filter_pipeline = Some(create_material_pipeline(
-                ctx.backend,
-                &self.bind_group_layout,
-                ctx.format,
-                self.antialiasing,
-                true,
-            ));
-        }
+        self.build_pipelines(ctx.backend, ctx.format, self.has_filter, self.has_light_edge);
         let mut capture_extent = [1, 1];
         self.backdrop_regions
             .extend(self.requests.iter().copied().map(|request| {
@@ -626,13 +628,13 @@ impl<B: crate::backend::GpuBackend> MaterialPipeline<B> {
         let Some(index) = command_index.filter(|index| *index < self.requests.len()) else {
             return;
         };
-        let pipeline = if replaces_backdrop(self.requests[index].kind) {
-            let Some(pipeline) = &self.filter_pipeline else {
-                return;
-            };
-            pipeline
-        } else {
-            &self.pipeline
+        let pipeline = match Pass::of(self.requests[index].kind) {
+            Pass::Surface => Some(&self.pipeline),
+            Pass::Filter => self.filter_pipeline.as_ref(),
+            Pass::LightEdge => self.light_edge_pipeline.as_ref(),
+        };
+        let Some(pipeline) = pipeline else {
+            return;
         };
         pass.set_pipeline(pipeline);
         pass.set_bind_group(
@@ -657,6 +659,7 @@ impl<B: crate::backend::GpuBackend> aimer_pipeline_core::custom_pipeline::Custom
 
     fn begin_frame(&mut self) {
         self.has_filter = false;
+        self.has_light_edge = false;
         self.requests.clear();
         self.backdrop_regions.clear();
         self.upload.clear();
@@ -675,6 +678,7 @@ impl<B: crate::backend::GpuBackend> aimer_pipeline_core::custom_pipeline::Custom
         }
         let index = self.requests.len();
         self.has_filter |= replaces_backdrop(request.kind);
+        self.has_light_edge |= request.kind == MaterialKind::LightEdge;
         self.requests.push(request);
         Some(index)
     }
@@ -716,28 +720,45 @@ impl<B: crate::backend::GpuBackend> aimer_pipeline_core::custom_pipeline::Custom
     }
 }
 
+/// The pipelines a material can be drawn with.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pass {
+    /// Blends over the target.
+    Surface,
+    /// Replaces the target with the backdrop it captured.
+    Filter,
+    /// Blends over the target, with the light edge's own shader.
+    LightEdge,
+}
+
+impl Pass {
+    #[inline]
+    fn of(kind: MaterialKind) -> Self {
+        match kind {
+            MaterialKind::LightEdge => Self::LightEdge,
+            _ if replaces_backdrop(kind) => Self::Filter,
+            _ => Self::Surface,
+        }
+    }
+}
+
 fn create_material_pipeline<B: crate::backend::GpuBackend>(
     backend: &B,
     bind_group_layout: &B::BindGroupLayout,
     format: B::TextureFormat,
     antialiasing: crate::AntiAlias,
-    replace_backdrop: bool,
+    pass: Pass,
 ) -> B::RenderPipeline {
     use crate::backend::*;
-    let shader = backend.create_shader_module(
-        backend.builtin_shader_source(BuiltinShader::Material),
-        "material shader",
-    );
+    let (source, shader_label, label) = match pass {
+        Pass::Surface => (BuiltinShader::Material, "material shader", "material pipeline"),
+        Pass::Filter => (BuiltinShader::Material, "material shader", "backdrop filter pipeline"),
+        Pass::LightEdge => (BuiltinShader::LightEdge, "light edge shader", "light edge pipeline"),
+    };
+    let shader = backend.create_shader_module(backend.builtin_shader_source(source), shader_label);
     let pipeline_layout = backend.create_pipeline_layout(&[bind_group_layout]);
     backend.create_render_pipeline(&RenderPipelineDescriptor {
-        label: Some(
-            if replace_backdrop {
-                "backdrop filter pipeline"
-            } else {
-                "material pipeline"
-            }
-            .to_string(),
-        ),
+        label: Some(label.to_string()),
         layout: Some(&pipeline_layout),
         vertex: VertexState {
             module: &shader,
@@ -749,7 +770,7 @@ fn create_material_pipeline<B: crate::backend::GpuBackend>(
             entry_point: "fs_main",
             targets: &[Some(ColorTargetState {
                 format,
-                blend: if replace_backdrop {
+                blend: if pass == Pass::Filter {
                     None
                 } else {
                     Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING)

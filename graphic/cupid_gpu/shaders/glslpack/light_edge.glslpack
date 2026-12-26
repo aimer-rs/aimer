@@ -1,0 +1,375 @@
+AIMER-OPENGL-SHADER-PACK-1
+[VERTEX]
+#version 330 core
+struct MaterialUniform {
+    vec4 bounds;
+    vec4 tint;
+    vec4 border_color;
+    vec4 shadow;
+    vec4 effect;
+    vec4 light;
+    vec4 detail;
+    vec4 radii;
+    vec4 clip_rect;
+    vec4 clip_radii;
+    vec4 viewport;
+    vec4 backdrop_rect;
+    vec4 liquid;
+    vec4 liquid2_;
+};
+struct VertexOutput {
+    vec4 position;
+    vec2 uv;
+    vec2 pixel_pos;
+};
+layout(std140) uniform MaterialUniform_block_0Vertex { MaterialUniform _group_0_binding_0_vs; };
+
+smooth out vec2 _vs2fs_location0;
+smooth out vec2 _vs2fs_location1;
+
+void main() {
+    uint vertex_index = uint(gl_VertexID);
+    vec2 corners[6] = vec2[6](vec2(0.0, 0.0), vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(1.0, 0.0), vec2(1.0, 1.0), vec2(0.0, 1.0));
+    VertexOutput output_ = VertexOutput(vec4(0.0), vec2(0.0), vec2(0.0));
+    vec2 uv_10 = corners[vertex_index];
+    vec4 _e25 = _group_0_binding_0_vs.bounds;
+    vec4 _e29 = _group_0_binding_0_vs.bounds;
+    vec2 pixel_4 = (_e25.xy + (uv_10 * _e29.zw));
+    float _e37 = _group_0_binding_0_vs.viewport.x;
+    float _e49 = _group_0_binding_0_vs.viewport.y;
+    vec2 ndc = vec2((((pixel_4.x / max(_e37, 1.0)) * 2.0) - 1.0), (1.0 - ((pixel_4.y / max(_e49, 1.0)) * 2.0)));
+    output_.position = vec4(ndc, 0.0, 1.0);
+    output_.uv = uv_10;
+    output_.pixel_pos = pixel_4;
+    VertexOutput _e65 = output_;
+    gl_Position = _e65.position;
+    _vs2fs_location0 = _e65.uv;
+    _vs2fs_location1 = _e65.pixel_pos;
+    return;
+}
+
+[FRAGMENT]
+#version 330 core
+struct MaterialUniform {
+    vec4 bounds;
+    vec4 tint;
+    vec4 border_color;
+    vec4 shadow;
+    vec4 effect;
+    vec4 light;
+    vec4 detail;
+    vec4 radii;
+    vec4 clip_rect;
+    vec4 clip_radii;
+    vec4 viewport;
+    vec4 backdrop_rect;
+    vec4 liquid;
+    vec4 liquid2_;
+};
+struct VertexOutput {
+    vec4 position;
+    vec2 uv;
+    vec2 pixel_pos;
+};
+layout(std140) uniform MaterialUniform_block_0Fragment { MaterialUniform _group_0_binding_0_fs; };
+
+smooth in vec2 _vs2fs_location0;
+smooth in vec2 _vs2fs_location1;
+layout(location = 0) out vec4 _fs2p_location0;
+
+float selected_radius(vec2 point, vec4 radii) {
+    if ((point.x < 0.0)) {
+        if ((point.y < 0.0)) {
+            return radii.x;
+        }
+        return radii.w;
+    }
+    if ((point.y < 0.0)) {
+        return radii.y;
+    }
+    return radii.z;
+}
+
+// One corner of Apple's continuous shape. `inward` is the distance in from the
+// two edges that meet there and `reach` how far along each of them the curve
+// starts. `curve` is a fit of the Bezier path SwiftUI draws, as its distance in
+// from the edge in radii, over the direction `t` from the corner's inner origin
+// and the room `x`. The path's outer and middle segments are fitted apart, split
+// at `join`, to within 0.0002 radii.
+float continuous_corner(vec2 inward, float radius, vec2 reach) {
+    float near = min(inward.x, inward.y);
+    float room = inward.x > inward.y ? reach.x : reach.y;
+    float low = room - max(inward.x, inward.y);
+    if (low <= 0.0) {
+        return -near;
+    }
+    float t = low / (room - near);
+    float x = (room / radius - 1.0) / 0.528665;
+    float join = (room - 0.63149 * radius) / (room - 0.07491 * radius);
+    float curve;
+    if (t < join) {
+        float u = t / join;
+        vec4 powers = vec4(1.0, x, x * x, x * x * x);
+        curve = u * u * (dot(vec4(0.07490561, -0.5251924, 0.9621962, -0.5018064), powers)
+            + u * (dot(vec4(0.07234517, 1.047924, -2.789277, 1.618087), powers)
+            + u * (dot(vec4(-0.1271958, -0.6480645, 2.730154, -1.752133), powers)
+            + u * dot(vec4(0.05498874, 0.1251777, -0.9030471, 0.6359725), powers))));
+    } else {
+        vec3 powers = vec3(1.0, x, x * x);
+        curve = dot(vec3(0.02927194, 0.06454788, 0.1859326), powers)
+            + t * (dot(vec3(-0.1409242, -0.8825157, -0.5421271), powers)
+            + t * (dot(vec3(0.8555996, 1.470191, 0.5627541), powers)
+            + t * (dot(vec3(-0.5940329, -0.8141956, -0.2432254), powers)
+            + t * dot(vec3(0.1415881, 0.1619623, 0.03667098), powers))));
+    }
+    return max((radius * curve - near) * sqrt(1.0 + t * t), -near);
+}
+
+// The distance when one radius rounds the whole box. A negative radius is
+// Apple's continuous corner of that size, reaching 1.528665 radii along an edge
+// where there is space.
+float corner_distance(vec2 point, vec2 half_size, float signed_radius) {
+    float limit = min(half_size.x, half_size.y);
+    float radius = min(abs(signed_radius), limit);
+    if (signed_radius < 0.0 && radius > 0.0) {
+        float longest = radius * 1.528665;
+        return continuous_corner(half_size - abs(point), radius, min(vec2(longest, longest), half_size));
+    }
+    vec2 q = abs(point) - half_size + vec2(radius, radius);
+    return length(max(q, vec2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - radius;
+}
+
+// Whether the box has continuous corners of different sizes.
+bool uneven_continuous(vec4 radii) {
+    return (radii.x < 0.0 || radii.y < 0.0 || radii.z < 0.0 || radii.w < 0.0)
+        && (radii.x != radii.y || radii.x != radii.z || radii.x != radii.w);
+}
+
+// The size each of those corners is drawn at: radii are limited along the top and
+// bottom first, then along the sides.
+vec4 continuous_radii(vec2 half_size, vec4 radii) {
+    vec2 size = half_size * 2.0;
+    vec4 asked = abs(radii);
+    vec4 wide = min(asked, max(size.x - asked.yxwz, vec4(half_size.x, half_size.x, half_size.x, half_size.x)));
+    return min(wide, max(size.y - wide.wzyx, vec4(half_size.y, half_size.y, half_size.y, half_size.y)));
+}
+
+// Continuous corners of different sizes, as SwiftUI's `UnevenRoundedRectangle`
+// lays them out: radii are limited along the top and bottom first, then along the
+// sides, and the two corners on a side split it in proportion to their radii. A
+// corner may pass the middle of the box, so each is asked.
+// radii = (top-left, top-right, bottom-right, bottom-left)
+float uneven_distance(vec2 point, vec2 half_size, vec4 radii) {
+    vec2 size = half_size * 2.0;
+    vec4 r = continuous_radii(half_size, radii);
+    vec4 longest = r * 1.528665;
+    vec4 ex = min(longest, size.x * r / max(r + r.yxwz, vec4(0.000001, 0.000001, 0.000001, 0.000001)));
+    vec4 ey = min(longest, size.y * r / max(r + r.wzyx, vec4(0.000001, 0.000001, 0.000001, 0.000001)));
+    vec2 q = abs(point) - half_size;
+    float d = length(max(q, vec2(0.0, 0.0))) + min(max(q.x, q.y), 0.0);
+    vec2 from_min = half_size + point;
+    vec2 from_max = half_size - point;
+    if (r.x > 0.0) {
+        d = max(d, continuous_corner(vec2(from_min.x, from_min.y), r.x, vec2(ex.x, ey.x)));
+    }
+    if (r.y > 0.0) {
+        d = max(d, continuous_corner(vec2(from_max.x, from_min.y), r.y, vec2(ex.y, ey.y)));
+    }
+    if (r.z > 0.0) {
+        d = max(d, continuous_corner(vec2(from_max.x, from_max.y), r.z, vec2(ex.z, ey.z)));
+    }
+    if (r.w > 0.0) {
+        d = max(d, continuous_corner(vec2(from_min.x, from_max.y), r.w, vec2(ex.w, ey.w)));
+    }
+    return d;
+}
+
+float sdf_rounded_rect(vec2 point_1, vec2 half_size, vec4 radii_1) {
+    if (uneven_continuous(radii_1)) {
+        return uneven_distance(point_1, half_size, radii_1);
+    }
+    return corner_distance(point_1, half_size, selected_radius(point_1, radii_1));
+}
+
+float sdf_alpha(float distance_) {
+    float _e1 = fwidth(distance_);
+    float antialias = max(_e1, 0.65);
+    return (1.0 - smoothstep(-(antialias), antialias, distance_));
+}
+
+float clip_alpha(vec2 pixel) {
+    bool local = false;
+    float _e4 = _group_0_binding_0_fs.clip_rect.z;
+    if ((_e4 < 0.0)) {
+        return 1.0;
+    }
+    float _e11 = _group_0_binding_0_fs.clip_rect.z;
+    if (!((_e11 <= 0.0))) {
+        float _e20 = _group_0_binding_0_fs.clip_rect.w;
+        local = (_e20 <= 0.0);
+    } else {
+        local = true;
+    }
+    bool _e24 = local;
+    if (_e24) {
+        return 0.0;
+    }
+    vec4 _e28 = _group_0_binding_0_fs.clip_rect;
+    vec4 _e32 = _group_0_binding_0_fs.clip_rect;
+    vec2 point_4 = (pixel - (_e28.xy + (_e32.zw * 0.5)));
+    vec4 _e40 = _group_0_binding_0_fs.clip_rect;
+    vec4 _e46 = _group_0_binding_0_fs.clip_radii;
+    float _e47 = sdf_rounded_rect(point_4, (_e40.zw * 0.5), _e46);
+    float _e48 = sdf_alpha(_e47);
+    return _e48;
+}
+
+float srgb_to_linear(float value) {
+    if ((value <= 0.04045)) {
+        return (value / 12.92);
+    }
+    return pow(((value + 0.055) / 1.055), 2.4);
+}
+
+vec3 srgb_rgb_to_linear(vec3 color) {
+    float _e2 = srgb_to_linear(color.x);
+    float _e4 = srgb_to_linear(color.y);
+    float _e6 = srgb_to_linear(color.z);
+    return vec3(_e2, _e4, _e6);
+}
+
+// The circle a lens normal is taken from at `point`: its radius, then the signs
+// that fold its corner onto the bottom-right one. A continuous corner is stood in
+// for by a circle of its size. Uneven ones may pass the middle of the box, so the
+// corner is not simply the quadrant's: it is the one whose arc, or the `blend`
+// beyond the arc's ends, reaches the point. Where none does the edge is straight.
+vec3 lens_corner(vec2 point, vec2 half_size, vec4 radii, float blend) {
+    if (uneven_continuous(radii)) {
+        vec4 r = continuous_radii(half_size, radii);
+        vec2 size = half_size * 2.0;
+        vec4 extra_x = min(vec4(blend, blend, blend, blend), max((size.x - r - r.yxwz) * 0.5, vec4(0.0, 0.0, 0.0, 0.0)));
+        vec4 extra_y = min(vec4(blend, blend, blend, blend), max((size.y - r - r.wzyx) * 0.5, vec4(0.0, 0.0, 0.0, 0.0)));
+        vec3 best = vec3(0.0, point.x < 0.0 ? -1.0 : 1.0, point.y < 0.0 ? -1.0 : 1.0);
+        vec2 box = abs(point) - half_size;
+        // The straight edges compete too: a large corner's square can reach past the
+        // middle to pixels nearer the far edge. The margin lets a corner win a tie.
+        float strongest = length(max(box, vec2(0.0, 0.0))) + min(max(box.x, box.y), 0.0) - 0.01;
+        // A square corner owns its own blend zone, even where a large arc runs into it.
+        if (r.x <= 0.0 && half_size.x - point.x * -1.0 < blend && half_size.y - point.y * -1.0 < blend) {
+            return vec3(0.0, -1.0, -1.0);
+        }
+        if (r.y <= 0.0 && half_size.x - point.x * 1.0 < blend && half_size.y - point.y * -1.0 < blend) {
+            return vec3(0.0, 1.0, -1.0);
+        }
+        if (r.z <= 0.0 && half_size.x - point.x * 1.0 < blend && half_size.y - point.y * 1.0 < blend) {
+            return vec3(0.0, 1.0, 1.0);
+        }
+        if (r.w <= 0.0 && half_size.x - point.x * -1.0 < blend && half_size.y - point.y * 1.0 < blend) {
+            return vec3(0.0, -1.0, 1.0);
+        }
+        if (r.x > 0.0) {
+            vec2 q = vec2(point.x * -1.0, point.y * -1.0) - half_size + vec2(r.x, r.x);
+            if (q.x > -extra_x.x && q.y > -extra_y.x) {
+                float arc = length(max(q, vec2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - r.x;
+                if (arc > strongest) {
+                    strongest = arc;
+                    best = vec3(r.x, -1.0, -1.0);
+                }
+            }
+        }
+        if (r.y > 0.0) {
+            vec2 q = vec2(point.x * 1.0, point.y * -1.0) - half_size + vec2(r.y, r.y);
+            if (q.x > -extra_x.y && q.y > -extra_y.y) {
+                float arc = length(max(q, vec2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - r.y;
+                if (arc > strongest) {
+                    strongest = arc;
+                    best = vec3(r.y, 1.0, -1.0);
+                }
+            }
+        }
+        if (r.z > 0.0) {
+            vec2 q = vec2(point.x * 1.0, point.y * 1.0) - half_size + vec2(r.z, r.z);
+            if (q.x > -extra_x.z && q.y > -extra_y.z) {
+                float arc = length(max(q, vec2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - r.z;
+                if (arc > strongest) {
+                    strongest = arc;
+                    best = vec3(r.z, 1.0, 1.0);
+                }
+            }
+        }
+        if (r.w > 0.0) {
+            vec2 q = vec2(point.x * -1.0, point.y * 1.0) - half_size + vec2(r.w, r.w);
+            if (q.x > -extra_x.w && q.y > -extra_y.w) {
+                float arc = length(max(q, vec2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - r.w;
+                if (arc > strongest) {
+                    strongest = arc;
+                    best = vec3(r.w, -1.0, 1.0);
+                }
+            }
+        }
+        return best;
+    }
+    float radius = min(abs(selected_radius(point, radii)), min(half_size.x, half_size.y));
+    vec2 side = sign(point);
+    return vec3(radius, side.x, side.y);
+}
+
+// Half the straight edge left on each axis next to the corner `lens_corner` chose. A
+// square corner blends as on a plain box, whatever its neighbours take.
+vec2 lens_spare(vec2 half_size, vec4 radii, vec3 corner) {
+    if (uneven_continuous(radii) && corner.x > 0.0) {
+        vec4 r = continuous_radii(half_size, radii);
+        vec2 size = half_size * 2.0;
+        vec4 spare_x = max((size.x - r - r.yxwz) * 0.5, vec4(0.0, 0.0, 0.0, 0.0));
+        vec4 spare_y = max((size.y - r - r.wzyx) * 0.5, vec4(0.0, 0.0, 0.0, 0.0));
+        if (corner.z < 0.0) {
+            if (corner.y < 0.0) {
+                return vec2(spare_x.x, spare_y.x);
+            }
+            return vec2(spare_x.y, spare_y.y);
+        }
+        if (corner.y < 0.0) {
+            return vec2(spare_x.w, spare_y.w);
+        }
+        return vec2(spare_x.z, spare_y.z);
+    }
+    return max(half_size - vec2(corner.x, corner.x), vec2(0.0, 0.0));
+}
+
+vec4 light_edge(vec2 pixel) {
+    vec2 half_size = _group_0_binding_0_fs.bounds.zw * 0.5;
+    vec2 point = pixel - _group_0_binding_0_fs.bounds.xy - half_size;
+    vec3 corner = lens_corner(point, half_size, _group_0_binding_0_fs.radii, _group_0_binding_0_fs.detail.w);
+    float radius = corner.x;
+    vec2 q = point * corner.yz - half_size + vec2(radius, radius);
+    vec2 outer = max(q, vec2(0.0, 0.0));
+    // Smooth only the lighting normal across straight/curved joins. Keep
+    // the exact SDF for coverage; limiting the blend to flat spans preserves circles.
+    vec2 blend = min(vec2(_group_0_binding_0_fs.detail.w), lens_spare(half_size, _group_0_binding_0_fs.radii, corner));
+    vec2 join = max(blend - abs(q), vec2(0.0));
+    vec2 lighting_outer = outer + join * join / max(4.0 * blend, vec2(0.0001));
+    vec2 outward = q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+    if (dot(lighting_outer, lighting_outer) > 0.0) outward = normalize(lighting_outer);
+    outward *= corner.yz;
+    float distance = sdf_rounded_rect(point, half_size, _group_0_binding_0_fs.radii);
+    // A cubic inward falloff has no solid band or abrupt inner boundary.
+    // Grazing light narrows the bevel; the opposite side catches a weaker reflection.
+    float alignment = dot(outward, _group_0_binding_0_fs.effect.zw);
+    float width = max(_group_0_binding_0_fs.detail.w * (0.35 + 0.65 * abs(alignment)), 0.0001);
+    float remaining = 1.0 - clamp(max(-distance, 0.0) / width, 0.0, 1.0);
+    float coverage = sdf_alpha(distance) * remaining * remaining * remaining;
+    float facing = pow(abs(alignment), 2.4) * (alignment >= 0.0 ? 1.0 : _group_0_binding_0_fs.light.w);
+    float alpha = clamp(coverage * facing * _group_0_binding_0_fs.detail.x * _group_0_binding_0_fs.border_color.a
+        * _group_0_binding_0_fs.effect.y * clip_alpha(pixel), 0.0, 1.0);
+    vec3 rgb = _group_0_binding_0_fs.border_color.rgb;
+    vec3 converted = _group_0_binding_0_fs.viewport.z > 0.5 ? srgb_rgb_to_linear(rgb) : rgb;
+    return vec4(converted * alpha, alpha);
+}
+
+void main() {
+    _fs2p_location0 = light_edge(_vs2fs_location1);
+}
+
+[RESOURCES]
+UBO 0 0 MaterialUniform_block_0Fragment
+UBO 0 0 MaterialUniform_block_0Vertex

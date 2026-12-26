@@ -8,7 +8,13 @@ use winit::window::{Window, WindowAttributes};
 #[cfg(target_os = "macos")]
 mod fullscreen_titlebar;
 #[cfg(target_os = "macos")]
+mod restyle;
+#[cfg(target_os = "macos")]
 mod traffic_lights;
+
+#[doc(hidden)]
+#[cfg(target_os = "macos")]
+pub use restyle::restyle_open_windows;
 
 type WindowCreated = Box<dyn for<'window> FnOnce(MacosWindowHandle<'window>)>;
 
@@ -157,6 +163,9 @@ pub struct MacosWindowing {
     /// Keeps the full-screen titlebar's backdrop clear; belongs to the one window this was created for.
     #[cfg(target_os = "macos")]
     fullscreen_titlebar: Option<fullscreen_titlebar::FullscreenTitlebar>,
+    /// Which settings these are, counted by [`restyle_open_windows`].
+    #[cfg(target_os = "macos")]
+    change: u32,
     on_created: Option<WindowCreated>,
 }
 
@@ -185,6 +194,8 @@ impl MacosWindowing {
             traffic_light_keeper: None,
             #[cfg(target_os = "macos")]
             fullscreen_titlebar: None,
+            #[cfg(target_os = "macos")]
+            change: restyle::newest(),
             on_created: None,
         }
     }
@@ -371,6 +382,8 @@ impl MacosWindowing {
             traffic_light_keeper: None,
             #[cfg(target_os = "macos")]
             fullscreen_titlebar: None,
+            #[cfg(target_os = "macos")]
+            change: restyle::newest(),
             on_created: None,
         }
     }
@@ -633,6 +646,9 @@ impl MacosWindowing {
     #[doc(hidden)]
     #[cfg(target_os = "macos")]
     pub fn window_redraw_requested(&mut self, window: &Window) {
+        if let Some(new) = self.newer() {
+            self.restyle(window, new)
+        }
         if !self.traffic_light_layout_state.take_deferred_reapplication() {
             return;
         }
@@ -790,7 +806,8 @@ aimer_tls::thread_local! {
 #[doc(hidden)]
 #[cfg(target_os = "macos")]
 pub fn for_new_window() -> MacosWindowing {
-    if let Some(pending) = PENDING.with(|pending| pending.take()) {
+    if let Some(mut pending) = PENDING.with(|pending| pending.take()) {
+        pending.change = restyle::newest();
         INSTALLED.with(|installed| installed.replace(Some(pending.settings_copy())));
         return pending;
     }
@@ -807,6 +824,10 @@ pub fn for_new_window() -> MacosWindowing {
 pub fn for_new_window() -> MacosWindowing {
     MacosWindowing::new()
 }
+
+#[doc(hidden)]
+#[cfg(not(target_os = "macos"))]
+pub fn restyle_open_windows(_or_plain: bool) {}
 
 #[doc(hidden)]
 #[cfg(target_os = "macos")]

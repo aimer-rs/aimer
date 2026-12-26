@@ -47,6 +47,13 @@ pub fn capture_app(main: impl FnOnce()) -> Option<Captured> {
     }
 }
 
+/// Lets the open windows take the settings that `main` or a startup hook installed again. With `or_plain`, windows
+/// for which none were installed become ordinary ones. Does something on macOS only.
+#[doc(hidden)]
+pub fn restyle_windows(or_plain: bool) {
+    aimer_clipboard::macos_windowing::restyle_open_windows(or_plain)
+}
+
 /// Whether applications are captured on this thread.
 // Not inlined: an interpreted caller could not reach the thread-local variable of the compiled program.
 #[doc(hidden)]

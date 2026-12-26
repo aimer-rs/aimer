@@ -37,6 +37,8 @@ objc2-app-kit = { workspace = true, features = [
     "NSView",
     "NSTrackingArea",
     "NSWindow",
+    # `NSWindow::layoutIfNeeded`.
+    "NSLayoutConstraint",
     "NSPasteboard",
     "NSPasteboardItem",
 ] }

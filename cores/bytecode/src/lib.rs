@@ -24,6 +24,10 @@ ops!(
     Jmp4, Jmp4Imm, Jmp8, Jmp8Imm, JmpF, JmpN, JmpNImm, Check4, Check4Imm, Check8, Check8Imm, CheckF, CheckN, CheckNImm,
     // Switch for the values from 0 on.
     Table,
+    // JmpF with a constant, which is a whole number.
+    JmpFImm,
+    // Load and JmpEq: `a` has the pointer, `k` the offset above four bits for the size.
+    LoadEq,
     // Tails, see `driver/src/tail.rs`. Find and Gone skip the next instruction: Find when it succeeds, Gone when there is nothing to drop.
     TailFind, TailNew, TailPush, TailGone, TailFree,
     // Turns the tag of an enum whose variants were renumbered into the discriminant the code expects.
@@ -54,6 +58,7 @@ pub mod ty {
     pub const U128: u16 = 9;
     pub const F32: u16 = 10;
     pub const F64: u16 = 11;
+    #[inline]
     pub fn size(t: u16) -> u32 {
         [1, 2, 4, 8, 16, 1, 2, 4, 8, 16, 4, 8][t as usize]
     }

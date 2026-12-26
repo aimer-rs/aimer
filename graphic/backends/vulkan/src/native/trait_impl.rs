@@ -124,6 +124,7 @@ impl GpuBackend for VulkanBackend {
                 include_bytes!("../../shaders/vulkan/frame_composite.spv")
             }
             BuiltinShader::Material => include_bytes!("../../shaders/vulkan/material.spv"),
+            BuiltinShader::LightEdge => include_bytes!("../../shaders/vulkan/light_edge.spv"),
             BuiltinShader::Morph => include_bytes!("../../shaders/vulkan/morph.spv"),
         }
     }

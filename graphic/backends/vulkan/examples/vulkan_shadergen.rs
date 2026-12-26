@@ -53,6 +53,10 @@ const SHADERS: &[(&str, &str)] = &[
         "material",
         include_str!("../../../cupid_gpu/shaders/wgsl/material.wgsl"),
     ),
+    (
+        "light_edge",
+        include_str!("../../../cupid_gpu/shaders/wgsl/light_edge.wgsl"),
+    ),
 ];
 
 #[cfg(any(target_os = "linux", target_os = "android"))]
@@ -115,6 +119,7 @@ mod tests {
                 include_bytes!("../shaders/vulkan/frame_composite.spv")
             }
             "material" => include_bytes!("../shaders/vulkan/material.spv"),
+            "light_edge" => include_bytes!("../shaders/vulkan/light_edge.spv"),
             _ => panic!("unlisted Vulkan shader {name}"),
         }
     }

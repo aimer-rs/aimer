@@ -28,8 +28,11 @@ pub enum Source {
 }
 impl Source {
     /// The address in the environment variable `RELOAD`, or nowhere without it.
+    ///
+    /// Android starts apps without an environment of their own. There it is in the file `aimer_reload` among the app's
+    /// files, which no other app can read. `adb shell run-as` can write it when the app is built for debugging.
     pub fn from_env() -> Source {
-        std::env::var("RELOAD").map_or(Source::None, |address| Source::Network { address, click: None })
+        given().map_or(Source::None, |address| Source::Network { address, click: None })
     }
     /// Sets what a click asked for by the other computer does. For tests that cannot touch the screen.
     pub fn on_click(mut self, f: fn(f64, f64)) -> Source {
@@ -38,6 +41,17 @@ impl Source {
         }
         self
     }
+}
+#[cfg(not(target_os = "android"))]
+fn given() -> Option<String> {
+    std::env::var("RELOAD").ok()
+}
+#[cfg(target_os = "android")]
+fn given() -> Option<String> {
+    let app = aimer_quiver::aimer_app::ANDROID_APP.get()?;
+    let text = std::fs::read_to_string(app.internal_data_path()?.join("aimer_reload")).ok()?;
+    let address = text.trim();
+    (!address.is_empty()).then(|| address.to_owned())
 }
 /// The other computer, while there is a connection.
 static PEER: Mutex<Option<TcpStream>> = Mutex::new(None);

@@ -21,7 +21,7 @@ mod frame_wake;
 mod ios_input;
 /// For `aimer_hot_reload`, on the platforms it exists on.
 #[doc(hidden)]
-#[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
+#[cfg(all(target_arch = "aarch64", any(target_vendor = "apple", target_os = "android")))]
 pub mod capture;
 mod rebuild_all;
 mod window_locals;
