@@ -12,8 +12,8 @@ pub enum Place {
     /// This computer, with everything built for AddressSanitizer.
     Asan,
     Simulator,
-    /// The Android device or emulator that adb is connected to.
-    Android,
+    /// The Android device or emulator that adb is connected to, with this Rust target.
+    Android(&'static str),
     /// Another computer or a virtual machine, see [`windows`].
     Windows,
 }
@@ -21,7 +21,7 @@ impl Place {
     fn target(self) -> &'static str {
         match self {
             Place::Simulator => "aarch64-apple-ios-sim",
-            Place::Android => "aarch64-linux-android",
+            Place::Android(target) => target,
             Place::Windows => "aarch64-pc-windows-msvc",
             _ if intel() => INTEL,
             _ if cfg!(target_os = "linux") => "aarch64-unknown-linux-gnu",
@@ -37,7 +37,7 @@ impl Place {
             Place::Here => "mac",
             Place::Asan => "asan",
             Place::Simulator => "simulator",
-            Place::Android => "android",
+            Place::Android(_) => "android",
             Place::Windows => "windows",
         }
     }
@@ -110,8 +110,8 @@ impl Setup {
             c.env("RUSTC_BOOTSTRAP", "1")
                 .env("RUSTFLAGS", "-Zsanitizer=address -Awarnings");
         }
-        if self.place == Place::Android {
-            android::build(&mut c)?;
+        if let Place::Android(target) = self.place {
+            android::build(&mut c, target)?;
         }
         if self.place == Place::Windows {
             windows::build(&mut c, self.place.target())?;
@@ -138,7 +138,7 @@ impl Setup {
                 c
             }
             // It takes its files and its environment from there.
-            Place::Android => return android::run(mode, changes),
+            Place::Android(_) => return android::run(mode, changes),
             Place::Windows => return windows::run(mode, changes),
             _ => Command::new(program),
         };
@@ -254,7 +254,7 @@ pub fn run(place: Place) -> Fail {
             .map(|s| Box::new(move |setup: &Setup| setup.session(&s)) as Job),
     );
     at_once(&jobs, |job| job(&setup))?;
-    if place == Place::Android {
+    if let Place::Android(_) = place {
         android::push(&setup.program(), &setup.out)?;
     }
     if place == Place::Windows {
@@ -440,7 +440,7 @@ pub fn bench(place: Place) -> Fail {
         layouts: None,
         sources: vec!["bench".into()],
     })?;
-    if place == Place::Android {
+    if let Place::Android(_) = place {
         android::push(&setup.program(), &setup.out)?;
     }
     if place == Place::Windows {

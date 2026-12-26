@@ -1,6 +1,6 @@
 #![doc = include_str!("../README.md")]
 // Entering and leaving compiled code needs the platform's calling convention, and only this one is written.
-#![cfg(any(all(target_arch = "aarch64", any(target_vendor = "apple", target_os = "android")), all(target_os = "linux", any(target_arch = "aarch64", target_arch = "x86_64")), all(target_os = "windows", any(target_arch = "aarch64", target_arch = "x86_64"))))]
+#![cfg(any(all(target_arch = "aarch64", target_vendor = "apple"), all(any(target_os = "android", target_os = "linux", target_os = "windows"), any(target_arch = "aarch64", target_arch = "x86_64"))))]
 // The rules are about the web, where this crate is empty.
 #![allow(clippy::disallowed_macros, clippy::disallowed_methods, clippy::disallowed_types)]
 //!

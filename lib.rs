@@ -64,9 +64,11 @@ pub use aimer_haptics as haptics;
 #[cfg(all(
     feature = "hot-reload",
     any(
-        all(target_arch = "aarch64", any(target_vendor = "apple", target_os = "android")),
-        all(target_os = "linux", any(target_arch = "aarch64", target_arch = "x86_64")),
-        all(target_os = "windows", any(target_arch = "aarch64", target_arch = "x86_64"))
+        all(target_arch = "aarch64", target_vendor = "apple"),
+        all(
+            any(target_os = "android", target_os = "linux", target_os = "windows"),
+            any(target_arch = "aarch64", target_arch = "x86_64")
+        )
     )
 ))]
 pub use aimer_hot_reload as hot_reload;

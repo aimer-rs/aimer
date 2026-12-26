@@ -12,7 +12,7 @@ resolver = "3"
 workspace = true
 
 # The crate is empty on every other target, so it needs nothing there.
-[target.'cfg(any(all(target_arch = "aarch64", any(target_vendor = "apple", target_os = "android")), all(target_os = "linux", any(target_arch = "aarch64", target_arch = "x86_64")), all(target_os = "windows", any(target_arch = "aarch64", target_arch = "x86_64"))))'.dependencies]
+[target.'cfg(any(all(target_arch = "aarch64", target_vendor = "apple"), all(any(target_os = "android", target_os = "linux", target_os = "windows"), any(target_arch = "aarch64", target_arch = "x86_64"))))'.dependencies]
 aimer_bytecode.workspace = true
 aimer_container.workspace = true
 aimer_quiver = { workspace = true, features = ["native"] }
@@ -22,5 +22,5 @@ aimer_venus.workspace = true
 aimer_vm.workspace = true
 aimer_widget.workspace = true
 
-[target.'cfg(any(all(target_arch = "aarch64", any(target_vendor = "apple", target_os = "android")), all(target_os = "linux", any(target_arch = "aarch64", target_arch = "x86_64")), all(target_os = "windows", any(target_arch = "aarch64", target_arch = "x86_64"))))'.dev-dependencies]
+[target.'cfg(any(all(target_arch = "aarch64", target_vendor = "apple"), all(any(target_os = "android", target_os = "linux", target_os = "windows"), any(target_arch = "aarch64", target_arch = "x86_64"))))'.dev-dependencies]
 aimer_modal.workspace = true
