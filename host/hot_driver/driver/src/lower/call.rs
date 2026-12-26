@@ -377,7 +377,8 @@ impl L<'_> {
         let known = |mnemonic: &str, rest: &str| {
             text.contains(mnemonic) && text.contains(rest) && operands.len() <= 2
         };
-        // On x86-64 `mov` can be much else, so there the whole has to fit: `mov {}, qword ptr [{}]` and `mov {}, fs:0`.
+        // On x86-64 `mov` can be much else, so there the whole has to fit: `mov {}, qword ptr [{}]`,
+        // and `mov {}, fs:0` or on Windows `mov {}, gs:[0x30]`.
         let mov = |rest: &str| {
             text.starts_with("[String(mov)") && text.ends_with(rest) && !text.contains("Some(") && n == 8
         };
@@ -389,7 +390,7 @@ impl L<'_> {
                 .ok_or("assembly input")?;
             let (p, _) = self.operand(&p)?;
             self.e(Op::Load, 8, x, p, 0)
-        } else if (mov("String(,fs:0)]") && operands.len() == 1)
+        } else if ((mov("String(,fs:0)]") || mov("String(,gs:[0x30])]")) && operands.len() == 1)
             || (known("String(mrs)", "tpidr") && text.contains("_el0") && n == 8)
         {
             self.e(Op::Intr, intr::thread_register, x, 0, 8)

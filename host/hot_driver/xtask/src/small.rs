@@ -25,6 +25,7 @@ impl Place {
             Place::Windows => "aarch64-pc-windows-msvc",
             _ if intel() => INTEL,
             _ if cfg!(target_os = "linux") => "aarch64-unknown-linux-gnu",
+            _ if cfg!(all(windows, target_arch = "x86_64")) => "x86_64-pc-windows-msvc",
             _ if cfg!(windows) => "aarch64-pc-windows-msvc",
             _ => "aarch64-apple-darwin",
         }
@@ -156,14 +157,14 @@ impl Setup {
 /// Programs compiled one after the other as one editing session: the first is a fresh build, the others are patches.
 struct Session {
     name: &'static str,
-    /// The file with the record of layouts.
-    layouts: Option<&'static str>,
+    /// The file with the record of layouts. Sessions run at the same time, so each needs its own.
+    layouts: Option<String>,
     sources: Vec<String>,
 }
 fn sessions() -> Vec<Session> {
-    let session = |name, layouts, sources: &[&str]| Session {
+    let session = |name, layouts: Option<&str>, sources: &[&str]| Session {
         name,
-        layouts,
+        layouts: layouts.map(str::to_owned),
         sources: sources.iter().map(|s| s.to_string()).collect(),
     };
     let mut all = vec![
@@ -177,7 +178,7 @@ fn sessions() -> Vec<Session> {
             Some("tail"),
             &["tail_v1", "tail_v2", "tail_v3", "tail_const"],
         ),
-        session("tail", Some("race"), &["tail_race_v1", "tail_race_v2"]),
+        session("tail", Some("tail_race"), &["tail_race_v1", "tail_race_v2"]),
         session(
             "en",
             Some("enum"),
@@ -192,7 +193,7 @@ fn sessions() -> Vec<Session> {
     for n in ["callback", "same", "generic", "frame", "thread", "enum"] {
         all.push(Session {
             name: "stale",
-            layouts: Some(n),
+            layouts: Some(format!("stale_{n}")),
             sources: ["v1", "v2"].map(|v| format!("stale_{n}_{v}")).into(),
         })
     }
@@ -203,7 +204,7 @@ impl Setup {
         for (i, source) in s.sources.iter().enumerate() {
             let to = Output {
                 module: self.out.join(format!("{source}.abc")),
-                layouts: s.layouts.map(|l| self.out.join(format!("{l}.layouts"))),
+                layouts: s.layouts.as_ref().map(|l| self.out.join(format!("{l}.layouts"))),
                 cache: None,
                 patch: i > 0,
             };
@@ -468,6 +469,16 @@ pub fn compile_programs(name: &str, files: &[&str]) -> Fail {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_two_sessions_write_the_same_file() {
+        let all = sessions();
+        let mut files: Vec<_> = all.iter().filter_map(|s| s.layouts.as_ref()).collect();
+        let n = files.len();
+        files.sort();
+        files.dedup();
+        assert_eq!(files.len(), n)
+    }
 
     #[test]
     fn only_the_size_of_new_code_is_cut_off() {

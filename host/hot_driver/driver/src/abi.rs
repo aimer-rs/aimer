@@ -1,4 +1,4 @@
-//! Describes how rustc passes a function's arguments, for the calling conventions of AArch64 and of x86-64 on Linux.
+//! Describes how rustc passes a function's arguments, for the calling conventions of AArch64 and of x86-64.
 //!
 //! A descriptor is `[argument parts, result parts, part...]`. Each part names one register:
 //! `argument << 24 | kind << 20 | size << 12 | offset within the value`.

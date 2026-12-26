@@ -861,7 +861,9 @@ pub fn assembly_of_the_processor() -> String {
             }
             #[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
             asm!("mrs {}, tpidr_el0", out(reg) v, options(nomem, nostack, preserves_flags));
-            #[cfg(target_arch = "x86_64")]
+            #[cfg(all(target_arch = "x86_64", windows))]
+            asm!("mov {}, gs:[0x30]", out(reg) v, options(nostack, preserves_flags, readonly));
+            #[cfg(all(target_arch = "x86_64", not(windows)))]
             asm!("mov {}, fs:0", out(reg) v, options(nostack, preserves_flags, readonly));
         }
         v & !7

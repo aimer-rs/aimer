@@ -6,6 +6,10 @@ use std::arch::{asm, global_asm, naked_asm};
 pub const INTS: usize = 6;
 /// Whether the address for a result in memory is an argument before the others, or has a register of its own.
 pub const HIDDEN_RESULT: bool = true;
+/// Whether an argument's position alone decides its register, so that integers and floats use up each other's.
+pub const BY_POSITION: bool = false;
+/// Bytes between the return address and the arguments on the stack.
+pub const SHADOW: usize = 0;
 /// From one entry point to the next.
 pub const SLOT_BYTES: usize = 16;
 

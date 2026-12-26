@@ -1454,7 +1454,7 @@ impl AimerApp {
     }
 }
 
-#[cfg(any(all(target_arch = "aarch64", any(target_vendor = "apple", target_os = "android")), all(target_os = "linux", any(target_arch = "aarch64", target_arch = "x86_64")), all(target_os = "windows", target_arch = "aarch64")))]
+#[cfg(any(all(target_arch = "aarch64", any(target_vendor = "apple", target_os = "android")), all(target_os = "linux", any(target_arch = "aarch64", target_arch = "x86_64")), all(target_os = "windows", any(target_arch = "aarch64", target_arch = "x86_64"))))]
 impl AimerApp<aimer_widget::AnyWidget> {
     /// Takes the application apart for [`capture_app`](crate::capture::capture_app).
     pub(crate) fn into_captured(self) -> crate::capture::Captured {
@@ -1493,7 +1493,7 @@ impl<W> AimerApp<W> {
     #[cfg(any(
         target_os = "macos",
         all(target_os = "linux", any(target_arch = "aarch64", target_arch = "x86_64")),
-        all(target_os = "windows", target_arch = "aarch64")
+        all(target_os = "windows", any(target_arch = "aarch64", target_arch = "x86_64"))
     ))]
     pub(crate) fn window_attributes(&self) -> &WindowAttr {
         &self.window_attr
@@ -1516,7 +1516,7 @@ impl<W: Widget + 'static> AimerApp<W> {
     /// Starts this configured application on the native event loop.
     pub fn run(self) {
         // Hot reload runs an application's `main` for what it would start.
-        #[cfg(any(all(target_arch = "aarch64", any(target_vendor = "apple", target_os = "android")), all(target_os = "linux", any(target_arch = "aarch64", target_arch = "x86_64")), all(target_os = "windows", target_arch = "aarch64")))]
+        #[cfg(any(all(target_arch = "aarch64", any(target_vendor = "apple", target_os = "android")), all(target_os = "linux", any(target_arch = "aarch64", target_arch = "x86_64")), all(target_os = "windows", any(target_arch = "aarch64", target_arch = "x86_64"))))]
         if crate::capture::is_capturing() {
             let (app, child) = self.replace_child(());
             return crate::capture::hand_over(app.replace_child(child.boxed()).0);

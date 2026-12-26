@@ -9,11 +9,14 @@ use std::mem::MaybeUninit;
 #[cfg(target_arch = "aarch64")]
 #[path = "native/aarch64.rs"]
 mod cpu;
-#[cfg(target_arch = "x86_64")]
+#[cfg(all(target_arch = "x86_64", not(windows)))]
 #[path = "native/x86_64.rs"]
 mod cpu;
+#[cfg(all(target_arch = "x86_64", windows))]
+#[path = "native/x86_64_windows.rs"]
+mod cpu;
 pub use cpu::thread_register;
-use cpu::{HIDDEN_RESULT, INTS, SLOT_BYTES, call};
+use cpu::{BY_POSITION, HIDDEN_RESULT, INTS, SHADOW, SLOT_BYTES, call};
 
 /// Argument and result registers. The assembly for each processor depends on this layout.
 #[repr(C)]
@@ -195,6 +198,7 @@ pub enum Place {
 }
 /// Assigns registers, then stack slots: packed to their natural alignment on Apple's platforms, and 8 bytes each elsewhere.
 pub struct Assign {
+    /// With [`BY_POSITION`], this counts the arguments in registers of either kind.
     x: usize,
     d: usize,
     stack: usize,
@@ -212,7 +216,7 @@ impl Assign {
     #[inline(always)]
     pub fn next(&mut self, p: &Part) -> Place {
         let float = p.kind == part::FLOAT;
-        let (used, all) = if float { (&mut self.d, 8) } else { (&mut self.x, INTS) };
+        let (used, all) = if float && !BY_POSITION { (&mut self.d, 8) } else { (&mut self.x, INTS) };
         if *used < all && !(HIDDEN_RESULT && p.kind == part::STACK) {
             *used += 1;
             return if float {
@@ -244,7 +248,7 @@ impl Regs {
     }
     /// Stack arguments of the compiled caller. Only valid for registers saved by an entry point.
     pub fn incoming_stack(&self) -> *const u8 {
-        (&raw const *self).cast::<u8>().wrapping_add(160)
+        (&raw const *self).cast::<u8>().wrapping_add(160 + SHADOW)
     }
 }
 
@@ -320,5 +324,71 @@ mod tests {
                 assert_eq!(bytes, want, "{n} bytes from {from} to {to}")
             }
         }
+    }
+
+    /// Describes arguments of one part each, and results.
+    fn abi(args: &[(u32, u32)], result: &[(u32, u32, u32)]) -> Vec<u32> {
+        let mut all = vec![args.len() as u32, result.len() as u32];
+        all.extend(args.iter().enumerate().map(|(i, (kind, size))| (i as u32) << 24 | kind << 20 | size << 12));
+        all.extend(result.iter().map(|(kind, size, offset)| kind << 20 | size << 12 | offset));
+        all
+    }
+    #[test]
+    fn mixed_arguments_arrive_in_registers_and_on_the_stack() {
+        extern "C" fn digits(a: u64, b: f64, c: i32, d: f32, e: u64, f: f64, g: u64, h: u64, i: u64, j: f64) -> f64 {
+            [a as f64, b, c as f64, d as f64, e as f64, f, g as f64, h as f64, i as f64, j]
+                .iter()
+                .fold(0.0, |all, x| all * 10.0 + x)
+        }
+        let (mut c, mut d) = (3i32, 4f32);
+        let mut ints = [1u64, 5, 7, 8, 9];
+        let mut floats = [2f64, 6.0, 0.0];
+        let (int, float) = ((part::ZEXT, 8), (part::FLOAT, 8));
+        let abi = abi(
+            &[int, float, (part::SEXT, 4), (part::FLOAT, 4), int, float, int, int, int, float],
+            &[(part::FLOAT, 8, 0)],
+        );
+        let (x, y) = (ints.as_mut_ptr(), floats.as_mut_ptr());
+        // SAFETY: each is within its array.
+        let at = unsafe {
+            [x.cast(), y.cast(), (&raw mut c).cast(), (&raw mut d).cast(), x.add(1).cast(), y.add(1).cast(),
+             x.add(2).cast(), x.add(3).cast(), x.add(4).cast(), y.add(2).cast::<u8>()]
+        };
+        let mut result = 0f64;
+        // SAFETY: `abi` describes `digits`.
+        unsafe { invoke(digits as *const () as usize, &abi, |i| at[i], (&raw mut result).cast()) }
+        assert_eq!(result, 1234567890.0)
+    }
+    #[test]
+    fn a_result_in_memory_moves_the_arguments() {
+        #[repr(C)]
+        #[derive(Debug, Default, PartialEq)]
+        struct Large([f64; 5]);
+        extern "C" fn large(a: f64, b: u64, c: f64, d: u64, e: f64) -> Large {
+            Large([a, b as f64, c, d as f64, e])
+        }
+        let (mut floats, mut ints) = ([1f64, 3.0, 5.0], [2u64, 4]);
+        let (int, float) = ((part::ZEXT, 8), (part::FLOAT, 8));
+        let abi = abi(&[float, int, float, int, float], &[(part::INDIRECT, 8, 0)]);
+        let (x, y) = (ints.as_mut_ptr(), floats.as_mut_ptr());
+        // SAFETY: each is within its array.
+        let at = unsafe { [y.cast(), x.cast(), y.add(1).cast(), x.add(1).cast(), y.add(2).cast::<u8>()] };
+        let mut result = Large([0.0; 5]);
+        // SAFETY: `abi` describes `large`.
+        unsafe { invoke(large as *const () as usize, &abi, |i| at[i], (&raw mut result).cast()) }
+        assert_eq!(result, Large([1.0, 2.0, 3.0, 4.0, 5.0]))
+    }
+    #[test]
+    fn a_panic_passes_through_a_call() {
+        extern "C-unwind" fn fails(_: u64, _: u64, _: u64, _: u64, _: u64, x: u64) {
+            std::panic::panic_any(x)
+        }
+        let mut x = 7u64;
+        let from = &raw mut x;
+        let abi = abi(&[(part::ZEXT, 8); 6], &[]);
+        // SAFETY: `abi` describes `fails`.
+        let call = || unsafe { invoke(fails as *const () as usize, &abi, |_| from.cast(), std::ptr::null_mut()) };
+        let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(call)).expect_err("it panics");
+        assert_eq!(panic.downcast_ref(), Some(&7u64))
     }
 }

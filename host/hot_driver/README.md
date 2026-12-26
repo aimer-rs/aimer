@@ -13,7 +13,7 @@ To use it, run an app with
     aimer run --hot
 
 on macOS, the iOS Simulator, an iPhone, an iPad, Android, Linux or Windows. It finds the driver here, in the Aimer checkout the app uses, and builds
-it the first time. The driver itself runs on AArch64 macOS, on AArch64 and x86-64 Linux (glibc), and on AArch64 Windows.
+it the first time. The driver itself runs on AArch64 macOS, on AArch64 and x86-64 Linux (glibc), and on AArch64 and x86-64 Windows.
 
 This directory is a workspace of its own and not a member of Aimer's, because the driver needs the `rustc-dev` component.
 Run the commands below in it.
@@ -221,9 +221,11 @@ AArch64 Linux check it too; `small asan` needs Rosetta, as AddressSanitizer does
 
 ## Windows
 
-On ARM (`aarch64-pc-windows-msvc`) only so far. The app is a program with the interpreter in it, as on Linux. Windows
-differs in how a function finds the thread-locals (`bindgen.rs`), in the tables for unwinding and in the lookup of C
-functions (`native.rs` and `native/aarch64.rs` in `aimer_vm`). `aimer_hot_build` puts the compiler's libraries into the
+On ARM (`aarch64-pc-windows-msvc`) and on Intel and AMD (`x86_64-pc-windows-msvc`). The app is a program with the
+interpreter in it, as on Linux. Windows differs in how a function finds the thread-locals (`bindgen.rs`), in the tables
+for unwinding and in the lookup of C functions (`native.rs` in `aimer_vm`). On x86-64 it also passes arguments in other
+registers: the first four by position, whether integers or floats, with 32 bytes kept free on the stack
+(`native/x86_64_windows.rs`). `aimer_hot_build` puts the compiler's libraries into the
 driver's `PATH`, and a long list of libraries into a file, as a command may have 32 KiB only.
 
 It needs Microsoft's C++ Build Tools. The TLS library that Aimer uses needs their component "C++ Clang Compiler for
@@ -233,5 +235,5 @@ Windows" too, with or without hot reload.
 
     WINDOWS='ssh me@address' cargo xtask small windows
 
-builds the small programs here and runs them there. It needs the Windows SDK that `cargo xwin` downloads, the target
+builds the small programs for ARM here and runs them there. It needs the Windows SDK that `cargo xwin` downloads, the target
 `aarch64-pc-windows-msvc`, and an OpenSSH server on Windows that accepts a key.

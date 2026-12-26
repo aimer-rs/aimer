@@ -122,6 +122,10 @@ pub fn run(tcx: TyCtxt<'_>, out: &str, crates: &[String]) -> ControlFlow<()> {
             writeln!(asm, ".quad _aimer_tls_{i}").unwrap();
             if windows {
                 // Where the program's thread-locals are for this thread, and how far this one is from there.
+                if tcx.sess.target.arch == rustc_target::spec::Arch::X86_64 {
+                    writeln!(accessors, ".att_syntax prefix\n.p2align 4\n_aimer_tls_{i}:\nmovl _tls_index(%rip), %eax\nmovq %gs:88, %rcx\nmovq (%rcx,%rax,8), %rax\nleaq \"{n}\"@SECREL32(%rax), %rax\nretq\n.intel_syntax noprefix").unwrap();
+                    continue;
+                }
                 writeln!(accessors, ".p2align 2\n_aimer_tls_{i}:\nadrp x8, _tls_index\nldr w8, [x8, :lo12:_tls_index]\nldr x9, [x18, #88]\nldr x8, [x9, x8, lsl #3]\nadd x0, x8, :secrel_hi12:\"{n}\"\nadd x0, x0, :secrel_lo12:\"{n}\"\nret").unwrap();
                 continue;
             }
