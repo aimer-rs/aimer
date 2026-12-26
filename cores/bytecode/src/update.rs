@@ -10,7 +10,18 @@ const FORMAT: u64 = format_of(include_bytes!("lib.rs"), include_bytes!("update.r
 const WHOLE: u64 = 0;
 
 const fn format_of(library: &[u8], update: &[u8]) -> u64 {
-    fnv(fnv(FNV, library), update)
+    text_hash(text_hash(FNV, library), update)
+}
+/// Continues a hash with a text. Git may have changed the ends of its lines on Windows, which does not count.
+const fn text_hash(mut hash: u64, text: &[u8]) -> u64 {
+    let mut i = 0;
+    while i < text.len() {
+        if text[i] != b'\r' {
+            hash = fnv(hash, &[text[i]]);
+        }
+        i += 1;
+    }
+    hash
 }
 
 /// Whether this crate reads what the version of it with its package in `directory` writes, and the other way round.
@@ -243,6 +254,10 @@ mod tests {
         std::fs::write(dir.join("src/lib.rs"), include_bytes!("lib.rs")).unwrap();
         assert_eq!(has_format_of(&dir), None);
         std::fs::write(dir.join("src/update.rs"), include_bytes!("update.rs")).unwrap();
+        assert_eq!(has_format_of(&dir), Some(true));
+        // As Git writes it on Windows.
+        let windows = include_str!("lib.rs").replace('\n', "\r\n");
+        std::fs::write(dir.join("src/lib.rs"), windows).unwrap();
         assert_eq!(has_format_of(&dir), Some(true));
         std::fs::write(dir.join("src/update.rs"), "// older").unwrap();
         assert_eq!(has_format_of(&dir), Some(false));

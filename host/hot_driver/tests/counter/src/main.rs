@@ -12,7 +12,7 @@ use std::time::Instant;
 mod counter;
 
 fn bytes(name: &str) -> Vec<u8> {
-    std::fs::read(format!("{}/{name}.abc", env!("AIMER_SYMBOLS"))).unwrap()
+    std::fs::read(std::path::Path::new(env!("AIMER_SYMBOLS")).join(format!("{name}.abc"))).unwrap()
 }
 fn load(name: &str) -> String {
     match hot::load(&bytes(name)) {

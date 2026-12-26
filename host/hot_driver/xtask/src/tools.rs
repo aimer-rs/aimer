@@ -297,7 +297,7 @@ impl Package {
             .join("target")
             .join(self.target.unwrap_or(""))
             .join("debug")
-            .join(program))
+            .join(format!("{program}{}", std::env::consts::EXE_SUFFIX)))
     }
 }
 

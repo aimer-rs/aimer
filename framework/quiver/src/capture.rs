@@ -47,6 +47,15 @@ pub fn capture_app(main: impl FnOnce()) -> Option<Captured> {
     }
 }
 
+/// Lets the window the application started with take the attributes of `app` that are not the ones it has.
+#[doc(hidden)]
+pub fn restyle_window(app: &AimerApp) {
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    aimer_window::host::leave_attributes(app.window_attributes().clone());
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    let _ = app;
+}
+
 /// Lets the open windows take the settings that `main` or a startup hook installed again. With `or_plain`, windows
 /// for which none were installed become ordinary ones. Does something on macOS only.
 #[doc(hidden)]

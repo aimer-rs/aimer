@@ -853,7 +853,13 @@ pub fn assembly_of_the_processor() -> String {
         unsafe {
             #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
             asm!("mrs {}, tpidrro_el0", out(reg) v, options(nomem, nostack, preserves_flags));
-            #[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+            #[cfg(all(target_arch = "aarch64", windows))]
+            {
+                // `aimer_tls` reads no register there.
+                thread_local!(static HERE: u64 = const { 0 });
+                v = HERE.with(|h| h as *const u64 as usize)
+            }
+            #[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
             asm!("mrs {}, tpidr_el0", out(reg) v, options(nomem, nostack, preserves_flags));
             #[cfg(target_arch = "x86_64")]
             asm!("mov {}, fs:0", out(reg) v, options(nostack, preserves_flags, readonly));
@@ -1568,7 +1574,7 @@ pub fn panic_lines() -> String {
     std::panic::set_hook(Box::new(move |i| {
         if std::thread::current().id() == here {
             let l = i.location().unwrap();
-            let file = l.file().rsplit('/').next().unwrap().to_string();
+            let file = l.file().rsplit(['/', '\\']).next().unwrap().to_string();
             seen.lock().unwrap().push(format!("{file}:{}:{}", l.line(), l.column()))
         }
     }));

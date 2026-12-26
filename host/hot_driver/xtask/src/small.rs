@@ -1,6 +1,6 @@
 //! The checks on small programs that use only the library `mini`.
 use crate::tools::{Fail, INTEL, at_once, cargo, command, driver, finish, intel, krate, output, read, root, same, simulator, test, write};
-use crate::{android, diff, version};
+use crate::{android, diff, version, windows};
 use aimer_hot_build::{Compiler, Libraries, Output};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -14,24 +14,30 @@ pub enum Place {
     Simulator,
     /// The Android device or emulator that adb is connected to.
     Android,
+    /// Another computer or a virtual machine, see [`windows`].
+    Windows,
 }
 impl Place {
     fn target(self) -> &'static str {
         match self {
             Place::Simulator => "aarch64-apple-ios-sim",
             Place::Android => "aarch64-linux-android",
+            Place::Windows => "aarch64-pc-windows-msvc",
             _ if intel() => INTEL,
             _ if cfg!(target_os = "linux") => "aarch64-unknown-linux-gnu",
+            _ if cfg!(windows) => "aarch64-pc-windows-msvc",
             _ => "aarch64-apple-darwin",
         }
     }
     fn name(self) -> &'static str {
         match self {
             Place::Here if cfg!(target_os = "linux") => "linux",
+            Place::Here if cfg!(windows) => "windows",
             Place::Here => "mac",
             Place::Asan => "asan",
             Place::Simulator => "simulator",
             Place::Android => "android",
+            Place::Windows => "windows",
         }
     }
 }
@@ -106,6 +112,9 @@ impl Setup {
         if self.place == Place::Android {
             android::build(&mut c)?;
         }
+        if self.place == Place::Windows {
+            windows::build(&mut c, self.place.target())?;
+        }
         Ok(c)
     }
     fn compile(&self, name: &str, source: &Path, to: &Output) -> Fail<String> {
@@ -116,7 +125,7 @@ impl Setup {
     fn program(&self) -> PathBuf {
         self.target_directory()
             .join(self.place.target())
-            .join("debug/host")
+            .join(if self.place.target().contains("-windows-") { "debug/host.exe" } else { "debug/host" })
     }
     /// The host in one of its modes. With `changes`, it gets only the changes between two versions.
     fn host(&self, mode: &str, changes: bool) -> Fail<Command> {
@@ -129,6 +138,7 @@ impl Setup {
             }
             // It takes its files and its environment from there.
             Place::Android => return android::run(mode, changes),
+            Place::Windows => return windows::run(mode, changes),
             _ => Command::new(program),
         };
         if cfg!(target_os = "linux") && self.place == Place::Asan {
@@ -246,6 +256,9 @@ pub fn run(place: Place) -> Fail {
     if place == Place::Android {
         android::push(&setup.program(), &setup.out)?;
     }
+    if place == Place::Windows {
+        windows::push(&setup.program(), &setup.out)?;
+    }
 
     let modes = ["features", "reload", "tail", "stale", "enum", "generic"];
     // The modes that load one version over another do it again with only the changes between them.
@@ -342,10 +355,17 @@ impl Setup {
     }
     /// A panic in a destructor during a panic must end the program.
     fn aborts(&self) -> Fail {
-        use std::os::unix::process::ExitStatusExt;
         let status = finish(self.host("features", false)?.arg("aborts_in_drop"))?.status;
-        let abort = 6;
-        match status.signal() == Some(abort) || status.code() == Some(128 + abort) {
+        let aborted = if self.place.target().contains("-windows-") {
+            // Windows ends a program that asks for it with this. SSH passes on the last byte.
+            let fail_fast = 0xC000_0409_u32;
+            let code = if self.place == Place::Windows { fail_fast & 0xFF } else { fail_fast };
+            status.code() == Some(code as i32)
+        } else {
+            let abort = 6;
+            signal(status) == Some(abort) || status.code() == Some(128 + abort)
+        };
+        match aborted {
             true => Ok(()),
             false => Err(format!(
                 "a panic in a destructor during a panic ended the program with {status}"
@@ -384,6 +404,16 @@ impl Setup {
         Ok(())
     }
 }
+/// The signal that ended a program here.
+fn signal(status: std::process::ExitStatus) -> Option<i32> {
+    #[cfg(unix)]
+    return std::os::unix::process::ExitStatusExt::signal(&status);
+    #[cfg(not(unix))]
+    {
+        let _ = status;
+        None
+    }
+}
 /// Makes `1 replaced, 2 new, 3 unchanged` end after what was replaced.
 fn without_counts(line: &str) -> String {
     match line.split_once(" replaced, ") {
@@ -411,6 +441,9 @@ pub fn bench(place: Place) -> Fail {
     })?;
     if place == Place::Android {
         android::push(&setup.program(), &setup.out)?;
+    }
+    if place == Place::Windows {
+        windows::push(&setup.program(), &setup.out)?;
     }
     print!("{}", output(&mut setup.host("bench", false)?)?);
     Ok(())

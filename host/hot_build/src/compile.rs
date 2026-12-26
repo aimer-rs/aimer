@@ -2,6 +2,7 @@ use crate::Libraries;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::OnceLock;
 
 /// The driver, the compiler for hot reload, with everything it needs to know about the libraries.
 #[derive(Clone, Debug)]
@@ -54,13 +55,29 @@ const OPTIONS: [&str; 9] = [
 
 impl Compiler {
     fn command(&self, edition: &str) -> Command {
-        let mut c = Command::new(&self.driver);
+        let mut c = driver_command(&self.driver);
         for o in OPTIONS {
             c.env_remove(o);
         }
         c.args(["--edition", edition, "--crate-type", "lib", "-Awarnings"]);
-        c.args(&self.flags).args(self.libraries.arguments());
+        c.args(&self.flags);
+        // Windows allows 32 KiB for a whole command, and an app has hundreds of libraries.
+        let most = if cfg!(windows) { 16 << 10 } else { usize::MAX };
+        c.args(self.library_arguments(most));
         c
+    }
+    /// The arguments for the libraries. If they are longer than `most` bytes, it is one for a file with all of them.
+    fn library_arguments(&self, most: usize) -> Vec<String> {
+        let all = self.libraries.arguments();
+        if all.iter().map(|a| a.len() + 1).sum::<usize>() <= most {
+            return all;
+        }
+        let file = self.symbols.join("libraries.args");
+        match write_new(&file, &all.join("\n")) {
+            Ok(_) => vec![format!("@{}", file.display())],
+            // Starting the driver fails then, and says that this is too long.
+            Err(_) => all,
+        }
     }
     /// Lists what the libraries export. The program that runs the bytecode has to be built after this, and again
     /// whenever this returns `true`: then the list is another one than before.
@@ -137,8 +154,38 @@ pub(crate) fn write_new(file: &Path, text: &str) -> Result<bool, String> {
 pub fn driver_path(aimer: &Path) -> PathBuf {
     match std::env::var_os("AIMER_DRIVER") {
         Some(d) => PathBuf::from(d),
-        None => driver_source(aimer).join("target/debug/driver"),
+        None => driver_source(aimer)
+            .join("target/debug")
+            .join(format!("driver{}", std::env::consts::EXE_SUFFIX)),
     }
+}
+
+/// A command that runs the driver at `driver`, without arguments.
+///
+/// The driver uses the libraries of the Rust it was built with. Elsewhere it knows where they are, but Windows looks
+/// for them in `PATH` only.
+pub fn driver_command(driver: &Path) -> Command {
+    let mut c = Command::new(driver);
+    if cfg!(windows) {
+        // Asking takes a while, and there is one driver.
+        static PATH: OnceLock<Option<OsString>> = OnceLock::new();
+        if let Some(path) = PATH.get_or_init(|| path_with_compiler(driver)) {
+            c.env("PATH", path);
+        }
+    }
+    c
+}
+/// `PATH`, with the compiler's libraries before everything else.
+fn path_with_compiler(driver: &Path) -> Option<OsString> {
+    let mut rustc = Command::new("rustc");
+    // There rustup finds the `rust-toolchain.toml` the driver was built with.
+    rustc.args(["--print", "sysroot"]).current_dir(driver.parent()?);
+    if std::env::var_os("AIMER_DRIVER").is_none() {
+        rustc.env_remove("RUSTUP_TOOLCHAIN");
+    }
+    let sysroot = String::from_utf8(rustc.output().ok()?.stdout).ok()?;
+    let old = std::env::var_os("PATH").unwrap_or_default();
+    std::env::join_paths([Path::new(sysroot.trim()).join("bin")].into_iter().chain(std::env::split_paths(&old))).ok()
 }
 
 /// The directory of the driver in the checkout `aimer`. Its `rust-toolchain.toml` names the Rust it is written for,
@@ -175,9 +222,9 @@ pub fn find_driver(aimer: &Path, project: &Path) -> Result<PathBuf, String> {
         run(driver_build(aimer)?.arg("-q"))
             .map_err(|e| format!("The compiler for hot reload could not be built.\n{e}"))?;
     }
-    let version = |program: &Path| {
-        let o = Command::new(program).arg("-vV").current_dir(project).output();
-        let o = o.map_err(|e| format!("{}: {e}", program.display()))?;
+    let version = |mut program: Command| {
+        let o = program.arg("-vV").current_dir(project).output();
+        let o = o.map_err(|e| format!("{}: {e}", program.get_program().display()))?;
         let text = String::from_utf8_lossy(&o.stdout).into_owned();
         Ok::<_, String>(
             text.lines()
@@ -185,7 +232,7 @@ pub fn find_driver(aimer: &Path, project: &Path) -> Result<PathBuf, String> {
                 .unwrap_or(text),
         )
     };
-    let (ours, theirs) = (version(&driver)?, version(Path::new("rustc"))?);
+    let (ours, theirs) = (version(driver_command(&driver))?, version(Command::new("rustc"))?);
     if ours != theirs {
         return Err(format!(
             "The compiler for hot reload was built with another Rust ({ours}) than this project uses ({theirs}). Use the same rust-toolchain.toml in both."
@@ -243,6 +290,24 @@ mod tests {
         assert_eq!(env("CARGO_PKG_NAME").as_deref(), Some("app"));
     }
 
+    #[test]
+    fn many_libraries_are_listed_in_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let compiler = Compiler {
+            driver: "driver".into(),
+            symbols: dir.path().into(),
+            libraries: Libraries::at(
+                vec![("aimer".into(), "/a b/libaimer.rmeta".into())],
+                ["/deps".into()].into(),
+            ),
+            flags: vec![],
+        };
+        let all = ["--extern=aimer=/a b/libaimer.rmeta", "-Ldependency=/deps"];
+        assert_eq!(compiler.library_arguments(100), all);
+        let file = dir.path().join("libraries.args");
+        assert_eq!(compiler.library_arguments(20), [format!("@{}", file.display())]);
+        assert_eq!(std::fs::read_to_string(file).unwrap(), all.join("\n"));
+    }
     #[test]
     fn an_equal_file_is_not_written_again() {
         let dir = tempfile::tempdir().unwrap();

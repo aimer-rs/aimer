@@ -107,7 +107,10 @@ pub fn run(tcx: TyCtxt<'_>, out: &str, crates: &[String]) -> ControlFlow<()> {
         }
     }
     let apple = tcx.sess.target.is_like_darwin;
-    let mut asm = String::from(if apple {
+    let windows = tcx.sess.target.is_like_windows;
+    let mut asm = String::from(if windows {
+        ".section .rdata,\"dr\"\n.p2align 3\n.globl aimer_symbols\naimer_symbols:\n"
+    } else if apple {
         ".section __DATA,__const\n.p2align 3\n.globl _aimer_symbols\n_aimer_symbols:\n"
     } else {
         ".section .data.rel.ro,\"aw\"\n.p2align 3\n.hidden aimer_symbols\n.globl aimer_symbols\naimer_symbols:\n"
@@ -117,6 +120,11 @@ pub fn run(tcx: TyCtxt<'_>, out: &str, crates: &[String]) -> ControlFlow<()> {
         // A thread-local's address differs per thread, so its entry is a function returning it.
         if let Some(n) = n.strip_prefix("tls:") {
             writeln!(asm, ".quad _aimer_tls_{i}").unwrap();
+            if windows {
+                // Where the program's thread-locals are for this thread, and how far this one is from there.
+                writeln!(accessors, ".p2align 2\n_aimer_tls_{i}:\nadrp x8, _tls_index\nldr w8, [x8, :lo12:_tls_index]\nldr x9, [x18, #88]\nldr x8, [x9, x8, lsl #3]\nadd x0, x8, :secrel_hi12:\"{n}\"\nadd x0, x0, :secrel_lo12:\"{n}\"\nret").unwrap();
+                continue;
+            }
             if !apple {
                 // Android has none: the standard library uses `pthread_getspecific` there.
                 let linux = tcx.sess.target.os == rustc_target::spec::Os::Linux;

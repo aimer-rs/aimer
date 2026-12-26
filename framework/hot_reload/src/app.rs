@@ -4,7 +4,7 @@ use crate::{
     root,
     source::say,
 };
-use aimer_quiver::capture::{Captured, capture_app, restyle_windows};
+use aimer_quiver::capture::{Captured, capture_app, restyle_window, restyle_windows};
 use aimer_quiver::{AimerApp, WindowAttr};
 use aimer_widget::AnyWidget;
 use std::any::Any;
@@ -54,11 +54,12 @@ pub(crate) fn begin(app: AimerApp) -> Result<AimerApp, String> {
         None => app,
     })
 }
-/// Prepares an app that was just loaded into a program with a window. Of its settings, only what the setup
-/// installs reaches that window.
+/// Prepares an app that was just loaded into a program with a window. Of its settings, only the attributes of the
+/// window and what the setup installs reach that window.
 pub(crate) fn begin_again() -> Result<(), String> {
     if let Some(captured) = main() {
         let captured = captured?;
+        restyle_window(&captured.app);
         WIDGET.set(Some(captured.widget));
         setup(captured.startup_hooks);
     } else if let Some(id) = find::<()>("setup") {
@@ -80,6 +81,7 @@ pub(crate) fn remake(setup_changed: bool) {
                     say("the setup panicked, so the app goes on without all of it")
                 }
             }
+            restyle_window(&captured.app);
             restyle_windows(again);
             WIDGET.set(Some(captured.widget));
             root::remake()

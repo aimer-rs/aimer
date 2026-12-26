@@ -25,7 +25,7 @@ impl Kind {
     fn of(triple: &str) -> Kind {
         match triple {
             t if t.ends_with("-android") => Kind::Shared,
-            t if t.contains("-linux-") => Kind::Program,
+            t if t.contains("-linux-") || t.contains("-windows-") => Kind::Program,
             _ => Kind::Static,
         }
     }
@@ -170,7 +170,7 @@ impl Project {
     pub fn libraries(&self, messages: &str) -> Result<Libraries, String> {
         Libraries::read(messages, &self.libraries, Some(&self.triple))
     }
-    /// The command that builds the program for the same launcher the app has: as a program on Linux, as a shared
+    /// The command that builds the program for the same launcher the app has: as a program on Linux and Windows, as a shared
     /// library on Android, and else as a static one, for which it writes the flags for the linker to
     /// [`Project::link_flags`].
     pub fn build_host(&self) -> Command {
@@ -187,6 +187,7 @@ impl Project {
     /// The library or program [`Project::build_host`] makes.
     pub fn host_library(&self) -> PathBuf {
         let name = match Kind::of(&self.triple) {
+            Kind::Program if self.triple.contains("-windows-") => format!("{HOST}.exe"),
             Kind::Program => HOST.to_owned(),
             Kind::Shared => format!("lib{HOST}.so"),
             Kind::Static => format!("lib{HOST}.a"),
@@ -565,6 +566,7 @@ features = [] "#,
             ("aarch64-linux-android", Kind::Shared),
             ("aarch64-unknown-linux-gnu", Kind::Program),
             ("x86_64-unknown-linux-gnu", Kind::Program),
+            ("aarch64-pc-windows-msvc", Kind::Program),
         ] {
             assert_eq!(Kind::of(triple), kind, "{triple}")
         }

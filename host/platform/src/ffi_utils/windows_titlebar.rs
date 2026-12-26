@@ -91,6 +91,8 @@ struct ExtendedTitlebarState {
     prev_wndproc: WndProc,
     border_x: i32,
     border_y: i32,
+    /// Off for a window that has its titlebar back. The procedure stays, as another one may be on top of it.
+    extended: bool,
 }
 
 #[cfg(target_os = "windows")]
@@ -251,16 +253,56 @@ pub fn install(window: &Window) -> bool {
                     prev_wndproc,
                     border_x: 8,
                     border_y: 8,
+                    extended: true,
                 },
             );
         });
 
-        let margins = Margins {
-            left: 0,
-            right: 0,
-            top: 1,
-            bottom: 0,
-        };
+        frame_changed(hwnd, 1);
+    }
+    true
+}
+
+/// Extends `window`'s client area into its titlebar like [`install`], or gives it an ordinary titlebar again.
+///
+/// Must be called on the UI thread that owns `window`. Returns whether the window is as asked for.
+#[cfg(target_os = "windows")]
+pub fn set_extended(window: &Window, extended: bool) -> bool {
+    let Ok(handle) = window.window_handle() else {
+        return false;
+    };
+    let RawWindowHandle::Win32(handle) = handle.as_raw() else {
+        return false;
+    };
+    let hwnd = handle.hwnd.get() as *mut c_void;
+    let was = HOOKED_WINDOWS.with(|map| {
+        let mut map = map.borrow_mut();
+        map.get_mut(&(hwnd as isize)).map(|state| std::mem::replace(&mut state.extended, extended))
+    });
+    match was {
+        None if extended => return install(window),
+        None => {}
+        Some(was) if was == extended => {}
+        // SAFETY: `hwnd` is a valid live Win32 window of this thread. No borrow is held, as this calls its procedure.
+        Some(_) => unsafe { frame_changed(hwnd, i32::from(extended)) },
+    }
+    true
+}
+
+/// Lets Windows compute the frame of a window again, of which `top` pixels are drawn below the client area.
+///
+/// # Safety
+/// `hwnd` is a live window of this thread.
+#[cfg(target_os = "windows")]
+unsafe fn frame_changed(hwnd: *mut c_void, top: i32) {
+    let margins = Margins {
+        left: 0,
+        right: 0,
+        top,
+        bottom: 0,
+    };
+    // SAFETY: as above, and `margins` outlives the call.
+    unsafe {
         let _ = DwmExtendFrameIntoClientArea(hwnd, &margins);
         let _ = SetWindowPos(
             hwnd,
@@ -272,7 +314,6 @@ pub fn install(window: &Window) -> bool {
             SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
         );
     }
-    true
 }
 
 #[cfg(target_os = "windows")]
@@ -288,7 +329,7 @@ unsafe extern "system" fn extended_titlebar_wndproc(
     };
 
     match msg {
-        WM_NCCALCSIZE if wparam != 0 && lparam != 0 => {
+        WM_NCCALCSIZE if state.extended && wparam != 0 && lparam != 0 => {
             // SAFETY: When `wparam != 0`, Win32 guarantees `lparam` points to a
             // valid, writable `NCCALCSIZE_PARAMS` for the duration of the call.
             let params = unsafe { &mut *(lparam as *mut NcCalcSizeParams) };
@@ -315,7 +356,7 @@ unsafe extern "system" fn extended_titlebar_wndproc(
             });
             0
         }
-        WM_NCHITTEST => {
+        WM_NCHITTEST if state.extended => {
             // SAFETY: Forwarding to the original window procedure with no borrow held.
             let hit = unsafe { CallWindowProcW(state.prev_wndproc, hwnd, msg, wparam, lparam) };
             if hit != HTCLIENT {

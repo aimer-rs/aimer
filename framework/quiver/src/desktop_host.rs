@@ -835,6 +835,16 @@ impl ApplicationHandler<AimerNativePlatformEvent> for DesktopHost {
                 event_loop.set_control_flow(ControlFlow::WaitUntil(std::time::Instant::now() + DEPARTURE_POLL));
             }
         }
+        // Only a hot reload leaves any.
+        if let Some(new) = aimer_window::host::take_attributes()
+            && let Some(window) = self.windows.iter_mut().find(|window| window.is_main)
+        {
+            let _active = enter_window_scope(window.key);
+            if let Some(native) = window.app.native_window() {
+                aimer_window::host::restyle_window(native, &window.app.window_attr, &new);
+            }
+            window.app.window_attr = new;
+        }
         for window in &mut self.windows {
             #[cfg(target_os = "macos")]
             {

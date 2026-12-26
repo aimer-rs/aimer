@@ -12,8 +12,8 @@ To use it, run an app with
 
     aimer run --hot
 
-on macOS, the iOS Simulator, an iPhone, an iPad, Android or Linux. It finds the driver here, in the Aimer checkout the app uses, and builds
-it the first time. The driver itself runs on AArch64 macOS, and on AArch64 and x86-64 Linux (glibc) so far.
+on macOS, the iOS Simulator, an iPhone, an iPad, Android, Linux or Windows. It finds the driver here, in the Aimer checkout the app uses, and builds
+it the first time. The driver itself runs on AArch64 macOS, on AArch64 and x86-64 Linux (glibc), and on AArch64 Windows.
 
 This directory is a workspace of its own and not a member of Aimer's, because the driver needs the `rustc-dev` component.
 Run the commands below in it.
@@ -219,19 +219,19 @@ x86-64 passes arguments in other registers, and C structs partly on the stack; `
 Intel or AMD processor. With `INTEL=1` and a cross linker in cargo's configuration, `small`, `small asan` and `counter` on
 AArch64 Linux check it too; `small asan` needs Rosetta, as AddressSanitizer does not start under QEMU.
 
-## Reusing library code specialised for the program's types
-`Vec<Tab>::push` depends on the program, so the compile cache cannot hold it. `driver/src/reuse.rs` keeps such functions
-in a second file, `$ABC_CACHE.types`, and takes one again only if
-- every type, trait, impl, constant and `const fn` of the program is the same (one fingerprint, about 1 ms);
-- its type arguments are the same all the way down: what closures capture, what async blocks hold, `impl Trait`;
-- the recorded struct and enum layouts are the same;
-- every function of the program it can reach still exists with the same signature.
+## Windows
 
-Functions of the program itself are always lowered. Changing a definition lowers everything once. `ABC_NO_REUSE=1`
-turns it off. `cargo xtask saltty cache` was tried with drivers that each lack one of these rules except the layout one, and
-noticed every time.
+On ARM (`aarch64-pc-windows-msvc`) only so far. The app is a program with the interpreter in it, as on Linux. Windows
+differs in how a function finds the thread-locals (`bindgen.rs`), in the tables for unwinding and in the lookup of C
+functions (`native.rs` and `native/aarch64.rs` in `aimer_vm`). `aimer_hot_build` puts the compiler's libraries into the
+driver's `PATH`, and a long list of libraries into a file, as a command may have 32 KiB only.
 
-## Where the compile time goes
-Saving a body edit in Saltty takes about 0.48 s: rustc's own checks 0.27 s (with `-Zthreads=4`, which the driver adds),
-lowering 0.15 s, the caches and the file 0.05 s. After a changed definition it is about 0.78 s. `ABC_VERBOSE=1` prints
-the parts. Of 8,700 functions that depend on the program, 7,100 are library functions, which are kept.
+It needs Microsoft's C++ Build Tools. The TLS library that Aimer uses needs their component "C++ Clang Compiler for
+Windows" too, with or without hot reload.
+
+`cargo xtask small` and `cargo xtask counter` run there. From another computer,
+
+    WINDOWS='ssh me@address' cargo xtask small windows
+
+builds the small programs here and runs them there. It needs the Windows SDK that `cargo xwin` downloads, the target
+`aarch64-pc-windows-msvc`, and an OpenSSH server on Windows that accepts a key.

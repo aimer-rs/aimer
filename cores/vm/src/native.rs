@@ -92,6 +92,40 @@ macro_rules! symbols {
         }
     }};
 }
+/// The address of a C function that the program or one of its libraries exports, or 0.
+#[cfg(windows)]
+pub fn c_symbol(name: &str) -> usize {
+    use std::ffi::{CString, c_char, c_void};
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentProcess() -> *mut c_void;
+        fn K32EnumProcessModules(process: *mut c_void, modules: *mut *mut c_void, bytes: u32, needed: *mut u32) -> i32;
+        fn GetProcAddress(module: *mut c_void, name: *const c_char) -> usize;
+    }
+    let name = CString::new(name).expect("symbol names have no NUL");
+    let (mut all, mut needed) = (vec![std::ptr::null_mut(); 256], 0);
+    loop {
+        let room = size_of_val(&*all) as u32;
+        // SAFETY: it writes at most `room` bytes.
+        if unsafe { K32EnumProcessModules(GetCurrentProcess(), all.as_mut_ptr(), room, &mut needed) } == 0 {
+            return 0;
+        }
+        let n = needed as usize / size_of::<*mut c_void>();
+        let fits = n <= all.len();
+        all.resize(n, std::ptr::null_mut());
+        if fits {
+            break;
+        }
+    }
+    // Windows has no search through all of them, and the first is the program itself.
+    all.into_iter()
+        // SAFETY: the modules were loaded a moment ago, and what a program needs from the start stays loaded.
+        .map(|m| unsafe { GetProcAddress(m, name.as_ptr()) })
+        .find(|a| *a != 0)
+        .unwrap_or(0)
+}
+/// The address of a C function that the program or one of its libraries exports, or 0.
+#[cfg(not(windows))]
 pub fn c_symbol(name: &str) -> usize {
     unsafe extern "C" {
         fn dlsym(handle: isize, name: *const std::ffi::c_char) -> usize;

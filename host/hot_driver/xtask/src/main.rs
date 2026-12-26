@@ -9,6 +9,7 @@ mod saltty_edits;
 mod small;
 mod tools;
 mod version;
+mod windows;
 
 use small::Place;
 use tools::Fail;
@@ -19,6 +20,7 @@ const HELP: &str = "cargo xtask <what>
   small asan        the same under AddressSanitizer
   small simulator   the same in the booted iOS simulator
   small android     the same on the Android device or emulator adb is connected to
+  small windows     the same on Windows, which the command in the variable WINDOWS reaches (`ssh me@address`)
   counter           a headless Aimer app against the same one compiled by rustc
   counter simulator the same in the booted simulator
   app               an iOS app in the booted simulator: clicks, edits while it runs, and its picture
@@ -48,12 +50,14 @@ fn main() {
         ["small", "asan"] => small::run(Place::Asan),
         ["small", "simulator"] => small::run(Place::Simulator),
         ["small", "android"] => small::run(Place::Android),
+        ["small", "windows"] => small::run(Place::Windows),
         ["counter"] => counter::run(false),
         ["counter", "simulator"] => counter::run(true),
         ["app"] => phone::run(),
         ["all"] => all(),
         ["bench"] => small::bench(Place::Here),
         ["bench", "android"] => small::bench(Place::Android),
+        ["bench", "windows"] => small::bench(Place::Windows),
         ["saltty", "compare"] => saltty::compare(),
         ["saltty", "cache"] => saltty_cache::run(),
         ["saltty", "edits"] => saltty_edits::rehearse(),

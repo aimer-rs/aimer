@@ -6,7 +6,7 @@ use std::time::Duration;
 
 /// How long an app without a file may wait for its code before it shows a window. On a phone the first connection
 /// only succeeds after the user allowed it, and the system ends apps that take long to start.
-const FIRST: Duration = Duration::from_secs(if cfg!(any(target_os = "macos", target_os = "linux")) { 10 } else { 0 });
+const FIRST: Duration = Duration::from_secs(if cfg!(any(target_os = "macos", target_os = "linux", windows)) { 10 } else { 0 });
 
 /// A program that shows an app from bytecode and keeps it up to date.
 ///

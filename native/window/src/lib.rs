@@ -7,6 +7,7 @@ mod exit_policy;
 mod id;
 mod new_window;
 mod request;
+mod restyle;
 mod window_widget;
 
 pub mod window_attr;
@@ -28,6 +29,7 @@ pub mod host {
     pub use crate::request::{
         OpenRequest, Request, WindowCommand, drain, mark_closed, mark_focused, mark_maximized, mark_open,
     };
+    pub use crate::restyle::{leave_attributes, restyle_window, take_attributes};
 }
 
 /// Asks the application to end, whatever its [`ExitPolicy`] says.
