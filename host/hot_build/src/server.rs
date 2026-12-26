@@ -238,7 +238,11 @@ fn serve(shared: &Shared, stream: TcpStream, secret: &str) -> std::io::Result<()
             (state.runs, state.waiting) = (version, false);
             if apps.programs.last().is_some_and(|p| p.version() == version) {
                 (shared.tell)(Event::Current)
-            } else if apps.programs.last().is_some_and(|p| apps.apps[i].state.sent == Some((p.version(), true))) {
+            } else if apps
+                .programs
+                .last()
+                .is_some_and(|p| apps.apps[i].state.sent == Some((p.version(), true)))
+            {
                 (shared.tell)(Event::Refused)
             }
             advance(&mut apps, i, shared)

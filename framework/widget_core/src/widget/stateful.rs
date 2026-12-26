@@ -1499,11 +1499,7 @@ impl StatefulElement {
                     })
                 });
                 if let Err(diagnostic) = mounted {
-                    return recover_failure(
-                        &failure_for_rebuild,
-                        &dirty_source_for_rebuild,
-                        diagnostic,
-                    );
+                    return recover_failure(&failure_for_rebuild, &dirty_source_for_rebuild, diagnostic);
                 }
             }
             // Drain all pending mutations before rebuilding.
@@ -1518,33 +1514,21 @@ impl StatefulElement {
                 });
             });
             if let Err(diagnostic) = mutation_result {
-                return recover_failure(
-                    &failure_for_rebuild,
-                    &dirty_source_for_rebuild,
-                    diagnostic,
-                );
+                return recover_failure(&failure_for_rebuild, &dirty_source_for_rebuild, diagnostic);
             }
             ctx.with_build_consumer(consumer_for_rebuild.clone(), |ctx| {
                 let view = StateView::new(init_updater);
                 let child_widget = match recover_operation(debug_name, BuildPhase::Build, || S::build(view, ctx)) {
                     Ok(widget) => widget,
                     Err(diagnostic) => {
-                        return recover_failure(
-                            &failure_for_rebuild,
-                            &dirty_source_for_rebuild,
-                            diagnostic,
-                        );
+                        return recover_failure(&failure_for_rebuild, &dirty_source_for_rebuild, diagnostic);
                     }
                 };
                 match recover_operation(debug_name, BuildPhase::ToElement, || {
                     Widget::to_element(child_widget, ctx)
                 }) {
                     Ok(element) => element,
-                    Err(diagnostic) => recover_failure(
-                        &failure_for_rebuild,
-                        &dirty_source_for_rebuild,
-                        diagnostic,
-                    ),
+                    Err(diagnostic) => recover_failure(&failure_for_rebuild, &dirty_source_for_rebuild, diagnostic),
                 }
             })
         });

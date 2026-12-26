@@ -4,11 +4,11 @@ use super::*;
 
 use aimer_events::element::{KeyAction, Modifiers, NamedKey};
 use aimer_input::button::Button;
-use winit::event::{ElementState, MouseButton};
 use aimer_shortcut::menu::{AppMenu, Menu, clear_app_menu, set_app_menu};
 use aimer_shortcut::{ChordMods, Key as ChordKey, KeyChord};
 use aimer_utils::callback::VoidCallback;
 use aimer_widget::Shortcuts;
+use winit::event::{ElementState, MouseButton};
 
 /// A handler that panics on its first `bad` calls and counts the others.
 #[derive(Clone, Default)]
@@ -104,10 +104,8 @@ fn an_async_handler_may_panic() {
         let calls = calls.clone();
         VoidCallback::from_async(move || async move { calls.run() })
     };
-    let mut app = open(Column::new().children([
-        button().on_press(handler(&first)),
-        button().on_press(handler(&second)),
-    ]));
+    let mut app =
+        open(Column::new().children([button().on_press(handler(&first)), button().on_press(handler(&second))]));
 
     click(&mut app, 10.0, 20.0);
     assert_eq!((first.bad.get(), first.good.get()), (0, 0), "the handler did not run");
@@ -141,10 +139,13 @@ fn a_shortcut_that_panics_keeps_its_chord() {
     let chord = KeyChord::new(ChordMods::CTRL, ChordKey::Char('k'));
     let (scope, menu) = (Calls::new(1), Calls::new(0));
     let (run, in_menu) = (scope.clone(), menu.clone());
-    set_app_menu(
-        AppMenu::new().menu(Menu::new("File").item_with("Again", Some(chord.clone()), move || in_menu.run())),
+    set_app_menu(AppMenu::new().menu(Menu::new("File").item_with("Again", Some(chord.clone()), move || in_menu.run())));
+    let mut app = open(
+        Shortcuts::new()
+            .window(true)
+            .bind(chord, move || run.run())
+            .child(button()),
     );
-    let mut app = open(Shortcuts::new().window(true).bind(chord, move || run.run()).child(button()));
 
     let modifiers = Modifiers {
         ctrl: true,

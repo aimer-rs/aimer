@@ -135,7 +135,10 @@ mod tests {
 
         let hidden = MacosWindowing::new().titlebar_hidden(true);
         assert_eq!(hidden.style_mask(full, false), NSWindowStyleMask::Resizable);
-        assert_eq!(MacosWindowing::new().style_mask(NSWindowStyleMask::Resizable, true), plain);
+        assert_eq!(
+            MacosWindowing::new().style_mask(NSWindowStyleMask::Resizable, true),
+            plain
+        );
         // A window without decorations of its own stays without them.
         assert_eq!(
             MacosWindowing::new().style_mask(NSWindowStyleMask::Resizable, false),

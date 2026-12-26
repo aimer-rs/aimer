@@ -241,13 +241,21 @@ mod tests {
         Func { library: true, ..f }
     }
     fn with(funcs: Vec<Func>) -> Module {
-        Module { funcs, ..Module::default() }
+        Module {
+            funcs,
+            ..Module::default()
+        }
     }
     fn load(module: Module) {
         try_load(module).expect("a good module")
     }
     fn try_load(module: Module) -> Result<(), String> {
-        let update = Update { version: 1, base: None, module, removed: vec![] };
+        let update = Update {
+            version: 1,
+            base: None,
+            module,
+            removed: vec![],
+        };
         vm().load(update).map(drop)
     }
     fn restart_with(funcs: Vec<Func>) {
@@ -270,7 +278,13 @@ mod tests {
     #[test]
     fn restarts_do_not_use_up_the_table() {
         let _one = begin();
-        let app = |n| vec![func("app::a", n, &["app::b", "lib::c"]), func("app::b", n, &[]), library(func("lib::c", 7, &[]))];
+        let app = |n| {
+            vec![
+                func("app::a", n, &["app::b", "lib::c"]),
+                func("app::b", n, &[]),
+                library(func("lib::c", 7, &[])),
+            ]
+        };
         restart_with(app(1));
         let (before, c) = (places(), id("lib::c"));
         for n in 2..50 {
@@ -285,9 +299,19 @@ mod tests {
     fn code_with_an_entry_point_outlives_the_restart_with_all_it_calls() {
         let _one = begin();
         let before = places();
-        let callback = Thunk { func: "app::callback".into(), abi: vec![] };
-        let funcs = vec![func("app::callback", 1, &["app::inner"]), func("app::inner", 2, &[]), func("app::other", 3, &[])];
-        load(Module { thunks: vec![callback], ..with(funcs) });
+        let callback = Thunk {
+            func: "app::callback".into(),
+            abi: vec![],
+        };
+        let funcs = vec![
+            func("app::callback", 1, &["app::inner"]),
+            func("app::inner", 2, &[]),
+            func("app::other", 3, &[]),
+        ];
+        load(Module {
+            thunks: vec![callback],
+            ..with(funcs)
+        });
         let (callback, inner) = (id("app::callback"), id("app::inner"));
         restart_with(vec![func("app::callback", 4, &[]), func("app::new", 5, &[])]);
         assert_ne!(id("app::callback"), callback, "old values keep their old code");
@@ -308,7 +332,10 @@ mod tests {
             methods: vec![],
             library: false,
         };
-        load(Module { dyns: vec![table], ..with(vec![func("app::drop", 6, &[])]) });
+        load(Module {
+            dyns: vec![table],
+            ..with(vec![func("app::drop", 6, &[])])
+        });
         let drop = id("app::drop");
         restart_with(vec![func("app::x", 1, &[])]);
         assert_eq!(run(drop), 6);
@@ -317,8 +344,14 @@ mod tests {
     #[test]
     fn library_code_that_changed_is_not_put_in_the_place_of_the_old() {
         let _one = begin();
-        let callback = Thunk { func: "lib::f".into(), abi: vec![] };
-        load(Module { thunks: vec![callback], ..with(vec![library(func("lib::f", 1, &[]))]) });
+        let callback = Thunk {
+            func: "lib::f".into(),
+            abi: vec![],
+        };
+        load(Module {
+            thunks: vec![callback],
+            ..with(vec![library(func("lib::f", 1, &[]))])
+        });
         let old = id("lib::f");
         restart_with(vec![library(func("lib::f", 2, &[]))]);
         assert_ne!(id("lib::f"), old);
@@ -372,7 +405,10 @@ mod tests {
         let _one = begin();
         load(with(vec![func("app::a", 1, &[])]));
         let free = crate::MAX_FUNCS - places();
-        let many = (0..=free).map(|n| Func { name: format!("app::f{n}"), ..Func::default() });
+        let many = (0..=free).map(|n| Func {
+            name: format!("app::f{n}"),
+            ..Func::default()
+        });
         let why = try_load(with(many.collect())).unwrap_err();
         assert!(why.contains("start the program again"), "{why}");
         assert_eq!(run(id("app::a")), 1);
@@ -398,12 +434,23 @@ mod tests {
                 data("static:S", to("data:behind")),
                 data("data:behind", None),
             ],
-            thunks: vec![Thunk { func: "app::f".into(), abi: vec![] }],
+            thunks: vec![Thunk {
+                func: "app::f".into(),
+                abi: vec![],
+            }],
             ..with(vec![func("app::f", 1, &[])])
         };
         let addresses = || {
             let l = vm().loader.lock().unwrap();
-            ["data:outer", "data:inner", "data:app", "data:callback", "static:S", "data:behind"].map(|n| l.datas[n].at as usize)
+            [
+                "data:outer",
+                "data:inner",
+                "data:app",
+                "data:callback",
+                "static:S",
+                "data:behind",
+            ]
+            .map(|n| l.datas[n].at as usize)
         };
         load(module());
         let old = addresses();

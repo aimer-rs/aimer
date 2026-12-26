@@ -112,7 +112,11 @@ mod tests {
     fn only_what_is_different_changes() {
         let old = WindowAttr::new().title("Calendar").inner_size(1024, 712);
         assert_eq!(changes(&old, &old), []);
-        let new = old.clone().title("Hello").extend_into_titlebar(true).titlebar_drag_height(52.0);
+        let new = old
+            .clone()
+            .title("Hello")
+            .extend_into_titlebar(true)
+            .titlebar_drag_height(52.0);
         let expected = [Change::Title("Hello".into()), Change::ExtendIntoTitlebar(true)];
         assert_eq!(changes(&old, &new), expected);
         let back = [Change::Title("Calendar".into()), Change::ExtendIntoTitlebar(false)];

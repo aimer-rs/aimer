@@ -21,7 +21,10 @@ pub(super) fn shorten(text: &str, max_width: f32, mut measure: impl FnMut(&str) 
         shown.push('…');
         shown
     };
-    let ends: Vec<usize> = line.grapheme_indices(true).map(|(start, cluster)| start + cluster.len()).collect();
+    let ends: Vec<usize> = line
+        .grapheme_indices(true)
+        .map(|(start, cluster)| start + cluster.len())
+        .collect();
     let fitting = ends.partition_point(|end| measure(&with_ellipsis(*end)) <= max_width);
     Some(with_ellipsis(fitting.checked_sub(1).map_or(0, |last| ends[last])))
 }

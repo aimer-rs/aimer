@@ -185,7 +185,12 @@ fn path_with_compiler(driver: &Path) -> Option<OsString> {
     }
     let sysroot = String::from_utf8(rustc.output().ok()?.stdout).ok()?;
     let old = std::env::var_os("PATH").unwrap_or_default();
-    std::env::join_paths([Path::new(sysroot.trim()).join("bin")].into_iter().chain(std::env::split_paths(&old))).ok()
+    std::env::join_paths(
+        [Path::new(sysroot.trim()).join("bin")]
+            .into_iter()
+            .chain(std::env::split_paths(&old)),
+    )
+    .ok()
 }
 
 /// The directory of the driver in the checkout `aimer`. Its `rust-toolchain.toml` names the Rust it is written for,

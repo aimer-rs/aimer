@@ -99,7 +99,10 @@ fn every_widget_builds_again_and_keeps_its_state() {
     app.pump_frames(8);
 
     assert!(outer.builds.get() > outer_builds, "the root was not built again");
-    assert!(inner.builds.get() > inner_builds, "the widget below it was not built again");
+    assert!(
+        inner.builds.get() > inner_builds,
+        "the widget below it was not built again"
+    );
     assert_eq!((outer.shown.get(), inner.shown.get()), (3, 5), "state was lost");
     assert_eq!(outer.creates.get(), 1, "the root's state was made again");
 
@@ -152,7 +155,11 @@ fn a_request_without_a_window_is_harmless_and_not_kept_for_a_later_one() {
     let mut app = open(&journal, None);
     app.render_frame();
 
-    assert_eq!(journal.builds.get(), 1, "a tree made after the request was rebuilt for it");
+    assert_eq!(
+        journal.builds.get(),
+        1,
+        "a tree made after the request was rebuilt for it"
+    );
 }
 
 /// Counts, and panics above a limit that a hot reload can lift.
@@ -217,12 +224,19 @@ struct FragileParentState {
 
 impl State<FragileParent> for FragileParentState {
     fn create(widget: FragileParent) -> Self {
-        FragileParentState { shared: widget.0, label: 0 }
+        FragileParentState {
+            shared: widget.0,
+            label: 0,
+        }
     }
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         this.shared.parent.set(Some(this.updater()));
-        Fragile { shared: this.shared.clone(), label: this.label, key: this.shared.key.clone() }
+        Fragile {
+            shared: this.shared.clone(),
+            label: this.label,
+            key: this.shared.key.clone(),
+        }
     }
 }
 
@@ -305,7 +319,11 @@ fn a_parent_that_builds_again_does_not_take_the_state_of_a_panicked_widget() {
         limit.highest.set(10);
         crate::rebuild_all_widgets();
         app.pump_frames(8);
-        assert_eq!(limit.shown.get(), Some((2, 3)), "the parent's newest label and the old count");
+        assert_eq!(
+            limit.shown.get(),
+            Some((2, 3)),
+            "the parent's newest label and the old count"
+        );
     }
 }
 

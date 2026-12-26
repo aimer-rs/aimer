@@ -3,12 +3,12 @@ mod update;
 pub use update::{Program, Update, has_format_of, open, seal, unseal};
 
 macro_rules! ops { ($($n:ident),* $(,)?) => {
-    #[allow(non_camel_case_types)] 
-    #[derive(Clone,Copy,Debug,PartialEq,Eq)] 
+    #[allow(non_camel_case_types)]
+    #[derive(Clone,Copy,Debug,PartialEq,Eq)]
     #[repr(u16)]
     pub enum Op { $($n),* }
-    
-    
+
+
     pub const OPS: &[Op] = &[$(Op::$n),*];
 }}
 // a = destination frame offset unless noted; `k` carries sizes or type codes.
@@ -23,10 +23,8 @@ ops!(
     // and N for the other sizes.
     Jmp4, Jmp4Imm, Jmp8, Jmp8Imm, JmpF, JmpN, JmpNImm, Check4, Check4Imm, Check8, Check8Imm, CheckF, CheckN, CheckNImm,
     // Switch for the values from 0 on.
-    Table,
-    // JmpF with a constant, which is a whole number.
-    JmpFImm,
-    // Load and JmpEq: `a` has the pointer, `k` the offset above four bits for the size.
+    Table, // JmpF with a constant, which is a whole number.
+    JmpFImm, // Load and JmpEq: `a` has the pointer, `k` the offset above four bits for the size.
     LoadEq,
     // Tails, see `driver/src/tail.rs`. Find and Gone skip the next instruction: Find when it succeeds, Gone when there is nothing to drop.
     TailFind, TailNew, TailPush, TailGone, TailFree,
@@ -114,17 +112,71 @@ macro_rules! intrinsics { ($($n:ident),* $(,)?) => {
     pub const INTRINSICS: &[&str] = &[$(stringify!($n)),*];
 }}
 intrinsics!(
-    copy_nonoverlapping, copy, write_bytes, compare_bytes, ptr_offset_from_unsigned, ptr_offset_from,
-    black_box, ctpop, ctlz, cttz, rotate_left, rotate_right,
-    saturating_add, saturating_sub, raw_eq, typed_swap_nonoverlapping, abort, arith_offset,
-    ctlz_nonzero, cttz_nonzero, bswap, volatile_load, volatile_store, simd_eq,
-    simd_ge, simd_lt, simd_or, simd_and, simd_splat, simd_extract,
-    simd_shr, simd_shl, simd_add, simd_sub, simd_xor, simd_ne,
-    simd_le, simd_gt, simd_cast, simd_bitmask, simd_reduce_all, simd_reduce_any,
-    simd_reduce_max, simd_reduce_min, simd_shuffle, simd_umaxp, atomic_load, atomic_store,
-    atomic_xchg, atomic_cxchg, atomic_cxchgweak, atomic_xadd, atomic_xsub, atomic_and,
-    atomic_or, atomic_nand, atomic_max, atomic_min, atomic_umax, atomic_umin,
-    atomic_xor, atomic_fence, catch_unwind, max_usize, thread_register,
+    copy_nonoverlapping,
+    copy,
+    write_bytes,
+    compare_bytes,
+    ptr_offset_from_unsigned,
+    ptr_offset_from,
+    black_box,
+    ctpop,
+    ctlz,
+    cttz,
+    rotate_left,
+    rotate_right,
+    saturating_add,
+    saturating_sub,
+    raw_eq,
+    typed_swap_nonoverlapping,
+    abort,
+    arith_offset,
+    ctlz_nonzero,
+    cttz_nonzero,
+    bswap,
+    volatile_load,
+    volatile_store,
+    simd_eq,
+    simd_ge,
+    simd_lt,
+    simd_or,
+    simd_and,
+    simd_splat,
+    simd_extract,
+    simd_shr,
+    simd_shl,
+    simd_add,
+    simd_sub,
+    simd_xor,
+    simd_ne,
+    simd_le,
+    simd_gt,
+    simd_cast,
+    simd_bitmask,
+    simd_reduce_all,
+    simd_reduce_any,
+    simd_reduce_max,
+    simd_reduce_min,
+    simd_shuffle,
+    simd_umaxp,
+    atomic_load,
+    atomic_store,
+    atomic_xchg,
+    atomic_cxchg,
+    atomic_cxchgweak,
+    atomic_xadd,
+    atomic_xsub,
+    atomic_and,
+    atomic_or,
+    atomic_nand,
+    atomic_max,
+    atomic_min,
+    atomic_umax,
+    atomic_umin,
+    atomic_xor,
+    atomic_fence,
+    catch_unwind,
+    max_usize,
+    thread_register,
 );
 
 #[derive(Clone, Debug, PartialEq)]

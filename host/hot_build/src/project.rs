@@ -542,7 +542,10 @@ features = [] "#,
             Some("1")
         );
         assert_eq!(v["features"]["default"], Toml::from(vec!["x", "y"]));
-        assert_eq!(v["patch"]["crates-io"]["x"]["path"].as_str().map(Path::new), Some(Path::new("/w/../x")));
+        assert_eq!(
+            v["patch"]["crates-io"]["x"]["path"].as_str().map(Path::new),
+            Some(Path::new("/w/../x"))
+        );
         assert_eq!(
             v["profile"]["dev"]["package"]["simd"]["opt-level"].as_integer(),
             Some(2)

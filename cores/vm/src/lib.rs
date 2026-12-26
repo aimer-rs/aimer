@@ -1,6 +1,12 @@
 #![doc = include_str!("../README.md")]
 // Entering and leaving compiled code needs the platform's calling convention, and only this one is written.
-#![cfg(any(all(target_arch = "aarch64", target_vendor = "apple"), all(any(target_os = "android", target_os = "linux", target_os = "windows"), any(target_arch = "aarch64", target_arch = "x86_64"))))]
+#![cfg(any(
+    all(target_arch = "aarch64", target_vendor = "apple"),
+    all(
+        any(target_os = "android", target_os = "linux", target_os = "windows"),
+        any(target_arch = "aarch64", target_arch = "x86_64")
+    )
+))]
 // The rules are about the web, where this crate is empty.
 #![allow(clippy::disallowed_macros, clippy::disallowed_methods, clippy::disallowed_types)]
 //!
@@ -373,7 +379,9 @@ impl Vm {
         // SAFETY: this is the stack of this thread, and pinned, it keeps the function in memory.
         unsafe {
             let _pin = Pin::new(stack());
-            self.func(id).as_ref().is_some_and(|f| f.args.is_empty() && f.ret as usize == size)
+            self.func(id)
+                .as_ref()
+                .is_some_and(|f| f.args.is_empty() && f.ret as usize == size)
         }
     }
     /// Forgets the app, so the next module starts fresh. Library code stays, as it would be the
@@ -454,11 +462,7 @@ impl Vm {
             }
             let mut buf = [0u128; 4];
             let direct = !native::in_memory(&result);
-            let out = if direct {
-                buf.as_mut_ptr().cast()
-            } else {
-                r.result()
-            };
+            let out = if direct { buf.as_mut_ptr().cast() } else { r.result() };
             self.start(f, base, out);
             let (mut x, mut d) = (0, 0);
             if direct {
@@ -514,10 +518,15 @@ impl Vm {
         if l.current.is_empty() {
             // SAFETY: only the loader frees functions.
             let same = |f: &Func, id: usize| unsafe {
-                self.func(id).as_ref().is_some_and(|old| old.hash == f.hash && f.library)
+                self.func(id)
+                    .as_ref()
+                    .is_some_and(|old| old.hash == f.hash && f.library)
             };
             // Old values lead to the library code that stayed, so it must never be replaced by other code.
-            if m.funcs.iter().any(|f| l.names.get(&f.name).is_some_and(|id| !same(f, *id))) {
+            if m.funcs
+                .iter()
+                .any(|f| l.names.get(&f.name).is_some_and(|id| !same(f, *id)))
+            {
                 l.names.clear();
                 l.entries.clear();
                 l.dyns.clear();
@@ -606,12 +615,22 @@ impl Vm {
         l.sweep |= !gone.is_empty() || before.iter().any(|id| l.current.binary_search(id).is_err());
         let mut fresh = std::collections::HashSet::new();
         for d in &m.datas {
-            if l.datas.get(&d.name).is_none_or(|o| o.layout.size() != d.bytes.len().max(1)) {
+            if l.datas
+                .get(&d.name)
+                .is_none_or(|o| o.layout.size() != d.bytes.len().max(1))
+            {
                 unsafe {
                     let y = Layout::from_size_align_unchecked(d.bytes.len().max(1), d.align.max(1) as usize);
                     let a = std::alloc::alloc(y);
                     cp(d.bytes.as_ptr(), a, d.bytes.len());
-                    l.datas.insert(d.name.clone(), Memory { at: a, layout: y, library: false });
+                    l.datas.insert(
+                        d.name.clone(),
+                        Memory {
+                            at: a,
+                            layout: y,
+                            library: false,
+                        },
+                    );
                     if d.name.starts_with("static:") {
                         l.layouts.insert(a as u64, y);
                     }
@@ -954,7 +973,10 @@ impl Vm {
                 ($i:expr, $x:expr, $y:expr) => {
                     let (x, y) = ($x, $y);
                     if !holds8($i.k, x, y) {
-                        fail!("{}", panics::compared(&(&(*f).msgs)[$i.c as usize], $i.k, x, y))
+                        fail!(
+                            "{}",
+                            panics::compared(&(&(*f).msgs)[$i.c as usize], $i.k, x, y)
+                        )
                     }
                 };
             }
@@ -1184,7 +1206,9 @@ impl Vm {
                         let s = i.c as usize;
                         let u = |j: usize| rd!(usize, p[j]);
                         match i.k {
-                            intr::copy_nonoverlapping | intr::copy => ptr::copy(u(0) as *const u8, u(1) as *mut u8, u(2) * s),
+                            intr::copy_nonoverlapping | intr::copy => {
+                                ptr::copy(u(0) as *const u8, u(1) as *mut u8, u(2) * s)
+                            }
                             intr::write_bytes => ptr::write_bytes(u(0) as *mut u8, rd!(u8, p[1]), u(2) * s),
                             intr::compare_bytes => {
                                 let (a, b) = (
@@ -1516,7 +1540,12 @@ unsafe fn vector(n: u16, c: u32, out: *mut u8, arg: impl Fn(usize) -> *mut u8, w
                 let mut best = 0;
                 for j in 1..lanes {
                     let mut less = 0u8;
-                    binary(bin::LT << 8 | t, &mut less, arg(0).add(best * w), arg(0).add(j * w).cast_const());
+                    binary(
+                        bin::LT << 8 | t,
+                        &mut less,
+                        arg(0).add(best * w),
+                        arg(0).add(j * w).cast_const(),
+                    );
                     if (less != 0) == (n == intr::simd_reduce_max) {
                         best = j
                     }
@@ -1567,7 +1596,12 @@ unsafe fn vector(n: u16, c: u32, out: *mut u8, arg: impl Fn(usize) -> *mut u8, w
                 };
                 for j in 0..lanes {
                     let mut v = [0u8; 16];
-                    binary(k << 8 | t, v.as_mut_ptr(), arg(0).add(j * w), arg(1).add(j * w).cast_const());
+                    binary(
+                        k << 8 | t,
+                        v.as_mut_ptr(),
+                        arg(0).add(j * w),
+                        arg(1).add(j * w).cast_const(),
+                    );
                     if (bin::EQ..=bin::GT).contains(&k) {
                         v = [if v[0] != 0 { 255 } else { 0 }; 16]
                     }

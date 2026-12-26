@@ -179,7 +179,12 @@ pub struct Part {
 }
 /// Splits a descriptor into argument and result parts.
 #[inline]
-pub fn describe(abi: &[u32]) -> (impl Iterator<Item = Part> + Clone + '_, impl Iterator<Item = Part> + Clone + '_) {
+pub fn describe(
+    abi: &[u32],
+) -> (
+    impl Iterator<Item = Part> + Clone + '_,
+    impl Iterator<Item = Part> + Clone + '_,
+) {
     let decode = |w: &u32| Part {
         arg: (w >> 24) as usize,
         kind: w >> 20 & 15,
@@ -216,7 +221,11 @@ impl Assign {
     #[inline(always)]
     pub fn next(&mut self, p: &Part) -> Place {
         let float = p.kind == part::FLOAT;
-        let (used, all) = if float && !BY_POSITION { (&mut self.d, 8) } else { (&mut self.x, INTS) };
+        let (used, all) = if float && !BY_POSITION {
+            (&mut self.d, 8)
+        } else {
+            (&mut self.x, INTS)
+        };
         if *used < all && !(HIDDEN_RESULT && p.kind == part::STACK) {
             *used += 1;
             return if float {
@@ -329,30 +338,61 @@ mod tests {
     /// Describes arguments of one part each, and results.
     fn abi(args: &[(u32, u32)], result: &[(u32, u32, u32)]) -> Vec<u32> {
         let mut all = vec![args.len() as u32, result.len() as u32];
-        all.extend(args.iter().enumerate().map(|(i, (kind, size))| (i as u32) << 24 | kind << 20 | size << 12));
-        all.extend(result.iter().map(|(kind, size, offset)| kind << 20 | size << 12 | offset));
+        all.extend(
+            args.iter()
+                .enumerate()
+                .map(|(i, (kind, size))| (i as u32) << 24 | kind << 20 | size << 12),
+        );
+        all.extend(
+            result
+                .iter()
+                .map(|(kind, size, offset)| kind << 20 | size << 12 | offset),
+        );
         all
     }
     #[test]
     fn mixed_arguments_arrive_in_registers_and_on_the_stack() {
         extern "C" fn digits(a: u64, b: f64, c: i32, d: f32, e: u64, f: f64, g: u64, h: u64, i: u64, j: f64) -> f64 {
-            [a as f64, b, c as f64, d as f64, e as f64, f, g as f64, h as f64, i as f64, j]
-                .iter()
-                .fold(0.0, |all, x| all * 10.0 + x)
+            [
+                a as f64, b, c as f64, d as f64, e as f64, f, g as f64, h as f64, i as f64, j,
+            ]
+            .iter()
+            .fold(0.0, |all, x| all * 10.0 + x)
         }
         let (mut c, mut d) = (3i32, 4f32);
         let mut ints = [1u64, 5, 7, 8, 9];
         let mut floats = [2f64, 6.0, 0.0];
         let (int, float) = ((part::ZEXT, 8), (part::FLOAT, 8));
         let abi = abi(
-            &[int, float, (part::SEXT, 4), (part::FLOAT, 4), int, float, int, int, int, float],
+            &[
+                int,
+                float,
+                (part::SEXT, 4),
+                (part::FLOAT, 4),
+                int,
+                float,
+                int,
+                int,
+                int,
+                float,
+            ],
             &[(part::FLOAT, 8, 0)],
         );
         let (x, y) = (ints.as_mut_ptr(), floats.as_mut_ptr());
         // SAFETY: each is within its array.
         let at = unsafe {
-            [x.cast(), y.cast(), (&raw mut c).cast(), (&raw mut d).cast(), x.add(1).cast(), y.add(1).cast(),
-             x.add(2).cast(), x.add(3).cast(), x.add(4).cast(), y.add(2).cast::<u8>()]
+            [
+                x.cast(),
+                y.cast(),
+                (&raw mut c).cast(),
+                (&raw mut d).cast(),
+                x.add(1).cast(),
+                y.add(1).cast(),
+                x.add(2).cast(),
+                x.add(3).cast(),
+                x.add(4).cast(),
+                y.add(2).cast::<u8>(),
+            ]
         };
         let mut result = 0f64;
         // SAFETY: `abi` describes `digits`.
@@ -372,7 +412,15 @@ mod tests {
         let abi = abi(&[float, int, float, int, float], &[(part::INDIRECT, 8, 0)]);
         let (x, y) = (ints.as_mut_ptr(), floats.as_mut_ptr());
         // SAFETY: each is within its array.
-        let at = unsafe { [y.cast(), x.cast(), y.add(1).cast(), x.add(1).cast(), y.add(2).cast::<u8>()] };
+        let at = unsafe {
+            [
+                y.cast(),
+                x.cast(),
+                y.add(1).cast(),
+                x.add(1).cast(),
+                y.add(2).cast::<u8>(),
+            ]
+        };
         let mut result = Large([0.0; 5]);
         // SAFETY: `abi` describes `large`.
         unsafe { invoke(large as *const () as usize, &abi, |i| at[i], (&raw mut result).cast()) }

@@ -15,14 +15,20 @@ pub(crate) use aimer_platform::shutdown_signals;
 pub(crate) use aimer_platform::{ffi_utils, file_inbox, link_inbox};
 #[cfg(target_os = "android")]
 pub use android_storage::register_android_app;
+/// For `aimer_hot_reload`, on the platforms it exists on.
+#[doc(hidden)]
+#[cfg(any(
+    all(target_arch = "aarch64", target_vendor = "apple"),
+    all(
+        any(target_os = "android", target_os = "linux", target_os = "windows"),
+        any(target_arch = "aarch64", target_arch = "x86_64")
+    )
+))]
+pub mod capture;
 mod first_frame;
 mod frame_wake;
 #[cfg(any(target_os = "ios", test))]
 mod ios_input;
-/// For `aimer_hot_reload`, on the platforms it exists on.
-#[doc(hidden)]
-#[cfg(any(all(target_arch = "aarch64", target_vendor = "apple"), all(any(target_os = "android", target_os = "linux", target_os = "windows"), any(target_arch = "aarch64", target_arch = "x86_64"))))]
-pub mod capture;
 mod rebuild_all;
 mod window_locals;
 pub use aimer_render::RenderMode;

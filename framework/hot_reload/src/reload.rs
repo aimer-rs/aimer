@@ -85,7 +85,8 @@ struct Main {
 }
 /// Whether `name` is a closure in the function `path`.
 fn is_closure_in(name: &str, path: &str) -> bool {
-    name.strip_prefix(path).is_some_and(|rest| rest.starts_with("::{closure"))
+    name.strip_prefix(path)
+        .is_some_and(|rest| rest.starts_with("::{closure"))
 }
 /// Whether `name`, which may end with a signature, is the function `path`.
 fn is_function(name: &str, path: &str) -> bool {
@@ -417,7 +418,11 @@ mod tests {
         }
         assert!(is_closure_in("app::main::{closure#0} : fn()", "app::main"));
         assert!(is_closure_in("app::main::{closure#0}::{closure#1}", "app::main"));
-        for other in ["app::main : fn()", "app::main_menu::{closure#0}", "app::x::main::{closure#0}"] {
+        for other in [
+            "app::main : fn()",
+            "app::main_menu::{closure#0}",
+            "app::x::main::{closure#0}",
+        ] {
             assert!(!is_closure_in(other, "app::main"), "{other}");
         }
     }

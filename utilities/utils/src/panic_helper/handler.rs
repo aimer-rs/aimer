@@ -85,7 +85,10 @@ mod tests {
     fn a_handler_that_panics_has_no_result() {
         assert_eq!(recover_handler(|| 5), Some(5));
         assert_eq!(recover_handler(|| -> i32 { panic!("a bug") }), None);
-        assert_eq!(recover_handler(|| recover_handler(|| -> i32 { panic!("a bug") })), Some(None));
+        assert_eq!(
+            recover_handler(|| recover_handler(|| -> i32 { panic!("a bug") })),
+            Some(None)
+        );
     }
 
     #[test]

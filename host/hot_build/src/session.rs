@@ -284,7 +284,10 @@ mod tests {
     fn asking_is_answered_when_every_edit_is_sent_too() {
         assert_eq!(follow(false, &[SaveAndAsk(2)]), ["sent 1", "compiled", "sent 2"]);
         let log = follow(false, &[Save(2), Ask, Break, Ask]);
-        assert_eq!(log, ["sent 1", "compiled", "sent 2", "nothing new", "failed", "still broken"]);
+        assert_eq!(
+            log,
+            ["sent 1", "compiled", "sent 2", "nothing new", "failed", "still broken"]
+        );
     }
     #[test]
     fn without_asking_every_edit_is_sent() {

@@ -98,7 +98,9 @@ impl WindowEventHandler {
                     // Nothing answering is the platform's to decide: winit tells
                     // Android every key was handled, so without this Back would
                     // never leave the app.
-                    if !aimer_utils::recover_handler(aimer_events::back::request_back).unwrap_or(true) && system_back::UNHANDLED_BACK_EXITS {
+                    if !aimer_utils::recover_handler(aimer_events::back::request_back).unwrap_or(true)
+                        && system_back::UNHANDLED_BACK_EXITS
+                    {
                         Self::close_window(app, event_loop);
                     }
                     return;

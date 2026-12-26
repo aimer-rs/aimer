@@ -277,7 +277,8 @@ pub fn set_extended(window: &Window, extended: bool) -> bool {
     let hwnd = handle.hwnd.get() as *mut c_void;
     let was = HOOKED_WINDOWS.with(|map| {
         let mut map = map.borrow_mut();
-        map.get_mut(&(hwnd as isize)).map(|state| std::mem::replace(&mut state.extended, extended))
+        map.get_mut(&(hwnd as isize))
+            .map(|state| std::mem::replace(&mut state.extended, extended))
     });
     match was {
         None if extended => return install(window),

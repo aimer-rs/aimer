@@ -28,7 +28,24 @@ required-features = ["passkey-server"]
 [dependencies]
 aimer_time.workspace = true
 aimer_tls.workspace = true
-aimer = { path = "../..", features = ["markdown", "icons", "svg", "provider", "custom-paint", "effects", "media-io", "platform-services", "passkey", "lottie", "daemon", "live-activity", "media", "storage", "image", "clipboard"] }
+aimer = { path = "../..", features = [
+    "markdown",
+    "icons",
+    "svg",
+    "provider",
+    "custom-paint",
+    "effects",
+    "media-io",
+    "platform-services",
+    "passkey",
+    "lottie",
+    "daemon",
+    "live-activity",
+    "media",
+    "storage",
+    "image",
+    "clipboard",
+] }
 aimer_widget = { path = "../../framework/widget" }
 uuid = { version = "1.22.0", features = ["js", "v4"] }
 reqwest.workspace = true
@@ -50,4 +67,3 @@ passkey-server = ["dep:ring"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen-futures = "0.4.50"
-

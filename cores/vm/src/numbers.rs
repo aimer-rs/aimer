@@ -4,10 +4,7 @@ use std::ptr;
 
 macro_rules! int {
     ($t:ty, $op:expr, $a:expr, $b:expr, $c:expr) => {{
-        let (x, y) = (
-            ptr::read_unaligned($b as *const $t),
-            $c.get::<$t>(),
-        );
+        let (x, y) = (ptr::read_unaligned($b as *const $t), $c.get::<$t>());
         macro_rules! w {
             ($v:expr) => {
                 ptr::write_unaligned($a.cast(), $v)
@@ -42,10 +39,7 @@ macro_rules! int {
 }
 macro_rules! flt {
     ($t:ty, $op:expr, $a:expr, $b:expr, $c:expr) => {{
-        let (x, y) = (
-            ptr::read_unaligned($b as *const $t),
-            $c.get::<$t>(),
-        );
+        let (x, y) = (ptr::read_unaligned($b as *const $t), $c.get::<$t>());
         macro_rules! w {
             ($v:expr) => {
                 ptr::write_unaligned($a.cast(), $v)
@@ -93,10 +87,7 @@ pub unsafe fn checked(k: u16, a: *mut u8, b: *const u8, c: impl Second) {
     unsafe {
         macro_rules! g {
             ($t:ty) => {{
-                let (x, y) = (
-                    ptr::read_unaligned(b as *const $t),
-                    c.get::<$t>(),
-                );
+                let (x, y) = (ptr::read_unaligned(b as *const $t), c.get::<$t>());
                 let (v, o) = match k >> 8 {
                     bin::ADD => x.overflowing_add(y),
                     bin::SUB => x.overflowing_sub(y),

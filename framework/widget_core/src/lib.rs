@@ -26,9 +26,9 @@ pub use crate::diagnostics::{ErrorElement, ErrorWidget, OverflowEdges, OverflowI
 pub use crate::repaint_boundary::RepaintBoundary;
 pub use crate::semantic_annotation::Semantics;
 pub use crate::widget::child_builder::ChildBuilder;
-pub use crate::widget::retain::BuildContextRetain;
 #[doc(hidden)]
 pub use crate::widget::failure::retry_panicked_widgets;
+pub use crate::widget::retain::BuildContextRetain;
 #[doc(hidden)]
 pub use crate::widget::stateful::{
     BuildElement, CreateState, KeyedStateScope, State, StateReadGuard, StateUpdater, StateView, StatefulElement,

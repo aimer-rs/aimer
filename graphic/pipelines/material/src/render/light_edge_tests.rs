@@ -30,7 +30,10 @@ fn light_edge_has_a_shader_of_its_own() {
     use crate::backend::BuiltinShader;
     let (material, edge) = (BuiltinShader::Material.wgsl_str(), BuiltinShader::LightEdge.wgsl_str());
     assert!(edge.contains("fn light_edge("));
-    assert!(!material.contains("light_edge("), "the material shader draws no light edge");
+    assert!(
+        !material.contains("light_edge("),
+        "the material shader draws no light edge"
+    );
     assert!(!edge.contains("backdrop_sampler"), "a light edge samples nothing");
     // Both read the uniform that `MaterialUniform` writes.
     let uniform = |source: &str| {

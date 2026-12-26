@@ -2,9 +2,9 @@
 
 use std::cell::{Cell, RefCell};
 
-use crate::{AnyElement, Element};
 use crate::components::element::DirtySource;
 use crate::widget::recovery::PanicDiagnostic;
+use crate::{AnyElement, Element};
 
 aimer_tls::thread_local! {
     /// How often [`retry_panicked_widgets`] was called on this thread.

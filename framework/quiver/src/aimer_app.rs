@@ -1454,7 +1454,13 @@ impl AimerApp {
     }
 }
 
-#[cfg(any(all(target_arch = "aarch64", target_vendor = "apple"), all(any(target_os = "android", target_os = "linux", target_os = "windows"), any(target_arch = "aarch64", target_arch = "x86_64"))))]
+#[cfg(any(
+    all(target_arch = "aarch64", target_vendor = "apple"),
+    all(
+        any(target_os = "android", target_os = "linux", target_os = "windows"),
+        any(target_arch = "aarch64", target_arch = "x86_64")
+    )
+))]
 impl AimerApp<aimer_widget::AnyWidget> {
     /// Takes the application apart for [`capture_app`](crate::capture::capture_app).
     pub(crate) fn into_captured(self) -> crate::capture::Captured {
@@ -1516,7 +1522,13 @@ impl<W: Widget + 'static> AimerApp<W> {
     /// Starts this configured application on the native event loop.
     pub fn run(self) {
         // Hot reload runs an application's `main` for what it would start.
-        #[cfg(any(all(target_arch = "aarch64", target_vendor = "apple"), all(any(target_os = "android", target_os = "linux", target_os = "windows"), any(target_arch = "aarch64", target_arch = "x86_64"))))]
+        #[cfg(any(
+            all(target_arch = "aarch64", target_vendor = "apple"),
+            all(
+                any(target_os = "android", target_os = "linux", target_os = "windows"),
+                any(target_arch = "aarch64", target_arch = "x86_64")
+            )
+        ))]
         if crate::capture::is_capturing() {
             let (app, child) = self.replace_child(());
             return crate::capture::hand_over(app.replace_child(child.boxed()).0);
@@ -1885,6 +1897,8 @@ mod tests {
     mod capture_widget;
     mod caret_reveal;
     mod floating_isolation;
+    #[cfg(all(debug_assertions, panic = "unwind"))]
+    mod handler_panics;
     mod injected_input;
     #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
     mod inspect_request;
@@ -1896,8 +1910,6 @@ mod tests {
     mod offscreen_sync;
     mod open_files;
     mod post_bar_toggle;
-    #[cfg(all(debug_assertions, panic = "unwind"))]
-    mod handler_panics;
     mod rebuild_all;
     #[cfg(not(target_arch = "wasm32"))]
     mod render_worker;
