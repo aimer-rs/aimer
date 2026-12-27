@@ -3,7 +3,7 @@
 //! Thai, Lao, Khmer, and Myanmar all use combining marks and font-specific
 //! GSUB/GPOS data, but they do not share one universal syllable algorithm.
 //! This module therefore keeps the Unicode work deliberately bounded: it
-//! recognizes one script per run, applies Khmer/Myanmar syllable ordering and
+//! recognizes one script per run, hands Khmer to its own module, applies Myanmar syllable ordering and
 //! the Thai/Lao pre-base reorder, and delegates font-specific forms and mark
 //! anchors to the checked OpenType lookup readers. A lookup kind outside this
 //! slice returns `Ok(None)` so the checked scalar layout retains ownership of
@@ -13,7 +13,7 @@
 use super::super::{FontMetrics, SfntError, SfntFace};
 use super::indic::{apply_alternate_lookup, apply_ligature_lookup, apply_multiple_lookup, apply_single_lookup};
 use super::{
-    ABVM_TAG, AimerShapedRun, BLWM_TAG, DIST_TAG, GPOS_TAG, Gdef, KERN_TAG, KHMER_GSUB_FEATURE_TAGS, KHMR_TAG,
+    ABVM_TAG, AimerShapedRun, BLWM_TAG, DIST_TAG, GPOS_TAG, Gdef, KERN_TAG, KHMR_TAG,
     LAOO_TAG, LayoutGlyph, LayoutState, LayoutTableState, MARK_TAG, MAX_EXTENSION_DEPTH, MKMK_TAG,
     MYANMAR_GSUB_FEATURE_TAGS, MYM2_TAG, MYMR_TAG, SOUTHEAST_ASIAN_GPOS_FEATURE_TAGS,
     SOUTHEAST_ASIAN_GSUB_FEATURE_TAGS, THAI_TAG, Tag, apply_gpos, checked_add, checked_mul, context, coverage_index,
@@ -94,7 +94,7 @@ fn script_for_codepoint(codepoint: char) -> Option<SoutheastAsianScript> {
 }
 
 #[inline]
-fn is_script_codepoint(script: SoutheastAsianScript, codepoint: char) -> bool {
+pub(super) fn is_script_codepoint(script: SoutheastAsianScript, codepoint: char) -> bool {
     script_for_codepoint(codepoint) == Some(script)
 }
 
@@ -161,6 +161,9 @@ pub(super) fn shape_run_with_layout(
     let Some(script) = script_for_text(text) else {
         return Ok(None);
     };
+    if script == SoutheastAsianScript::Khmer {
+        return super::khmer::shape_run(face, layout, text, scratch);
+    }
     let metrics = face.metrics()?;
     let advances = face.glyph_advances_with_metrics(metrics)?;
     scratch.codepoints.clear();
@@ -178,28 +181,16 @@ pub(super) fn shape_run_with_layout(
             scratch.glyphs.push(LayoutGlyph::from_glyph_id(glyph_id, cluster, 0));
             continue;
         }
-        // U+17C4 KHMER VOWEL SIGN OO is decomposed by the Khmer shaper into
-        // E + AA before the font's GSUB lookups run. A one-codepoint cmap
-        // lookup cannot reproduce that shaping input, and faces such as
-        // Google Sans consequently lose the `លោក` sign unless the same
-        // bounded decomposition is made explicit.
-        let decomposition: &[char] = if codepoint == '\u{17c4}' {
-            &KHMER_OO_DECOMPOSITION
-        } else {
-            std::slice::from_ref(&codepoint)
+        let Some(glyph_id) = face.glyph_index(codepoint as u32)? else {
+            return Ok(None);
         };
-        for &shaping_codepoint in decomposition {
-            let Some(glyph_id) = face.glyph_index(shaping_codepoint as u32)? else {
-                return Ok(None);
-            };
-            let Some(advance) = advances.get(usize::from(glyph_id)).copied() else {
-                return Ok(None);
-            };
-            scratch.codepoints.push(shaping_codepoint);
-            scratch
-                .glyphs
-                .push(LayoutGlyph::from_glyph_id(glyph_id, cluster, advance));
-        }
+        let Some(advance) = advances.get(usize::from(glyph_id)).copied() else {
+            return Ok(None);
+        };
+        scratch.codepoints.push(codepoint);
+        scratch
+            .glyphs
+            .push(LayoutGlyph::from_glyph_id(glyph_id, cluster, advance));
     }
 
     scratch.items.clear();
@@ -214,8 +205,7 @@ pub(super) fn shape_run_with_layout(
             .map(|(codepoint, glyph)| (glyph.cluster, *codepoint)),
     );
     // The cmap pass is in source order, so cluster keys are already sorted.
-    // Keep this map before visual reordering; it also preserves the first
-    // source codepoint for the Khmer composite glyph's duplicate cluster.
+    // Keep this map before visual reordering.
     let reordered = reorder_prebase_marks(&mut scratch.items, script, &mut scratch.myanmar_replacement);
     scratch.glyphs.extend(scratch.items.drain(..).map(|(_, glyph)| glyph));
 
@@ -265,16 +255,11 @@ pub(super) fn shape_run_with_layout(
     }))
 }
 
-const KHMER_OO_DECOMPOSITION: [char; 2] = ['\u{17c1}', '\u{17b6}'];
-
 fn reorder_prebase_marks(
     items: &mut Vec<(char, LayoutGlyph)>,
     script: SoutheastAsianScript,
     myanmar_replacement: &mut Vec<(char, LayoutGlyph)>,
 ) -> bool {
-    if matches!(script, SoutheastAsianScript::Khmer) {
-        return reorder_khmer_syllables(items);
-    }
     if matches!(script, SoutheastAsianScript::Myanmar) {
         return reorder_myanmar_syllables(items, myanmar_replacement);
     }
@@ -441,97 +426,12 @@ fn is_myanmar_below_vowel(codepoint: char) -> bool {
     matches!(codepoint, '\u{102f}' | '\u{1030}')
 }
 
-fn reorder_khmer_syllables(items: &mut Vec<(char, LayoutGlyph)>) -> bool {
-    let mut changed = false;
-    let mut segment_start = 0;
-    while segment_start < items.len() {
-        while segment_start < items.len() && !is_script_codepoint(SoutheastAsianScript::Khmer, items[segment_start].0) {
-            segment_start += 1;
-        }
-        if segment_start == items.len() {
-            break;
-        }
-        let segment_end = items[segment_start..]
-            .iter()
-            .position(|(codepoint, _)| !is_script_codepoint(SoutheastAsianScript::Khmer, *codepoint))
-            .map_or(items.len(), |offset| segment_start + offset);
-
-        let mut syllable_start = segment_start;
-        for index in segment_start..segment_end {
-            if index > segment_start && is_khmer_base_start(items, index) {
-                changed |= reorder_khmer_syllable(items, syllable_start, index);
-                syllable_start = index;
-            }
-        }
-        changed |= reorder_khmer_syllable(items, syllable_start, segment_end);
-        segment_start = segment_end;
-    }
-    changed
-}
-
 #[inline]
-fn is_khmer_base_start(items: &[(char, LayoutGlyph)], index: usize) -> bool {
+pub(super) fn is_khmer_base_start(items: &[(char, LayoutGlyph)], index: usize) -> bool {
     is_base(SoutheastAsianScript::Khmer, items[index].0)
         && !items
             .get(index.checked_sub(1).unwrap_or(index))
             .is_some_and(|(codepoint, _)| *codepoint == '\u{17d2}')
-}
-
-fn reorder_khmer_syllable(items: &mut Vec<(char, LayoutGlyph)>, start: usize, end: usize) -> bool {
-    if start >= end {
-        return false;
-    }
-    let Some(base_index) = (start..end).find(|index| is_khmer_base_start(items, *index)) else {
-        return false;
-    };
-
-    // Khmer's composite OO sign is expanded into E + AA before this pass.
-    // Move the E component before the base, but leave the AA component after
-    // it so the font's contextual lookups can turn the pair into the same
-    // base-plus-AA form as the platform shaper. A raw E + OO pair follows the
-    // same visual ordering through the `composite_oo_component` guard. The
-    // subscript-RA leg is the other structural reorder this bounded path
-    // performs before GSUB.
-    let mut prebase_parts = Vec::new();
-    let mut body = Vec::with_capacity(end - base_index);
-    for (source_index, item) in items[base_index..end].iter().copied().enumerate() {
-        let composite_oo_component =
-            item.0 == '\u{17c4}' && source_index > 0 && items[base_index + source_index - 1].0 == '\u{17c1}';
-        if is_khmer_prebase_vowel(item.0) && !composite_oo_component {
-            prebase_parts.push(item);
-        } else {
-            body.push(item);
-        }
-    }
-    let mut preposed_ra = None;
-    let mut index = 1;
-    while index + 1 < body.len() {
-        if body[index].0 == '\u{17d2}' && body[index + 1].0 == '\u{179a}' {
-            preposed_ra = Some(index);
-            break;
-        }
-        if is_base(SoutheastAsianScript::Khmer, body[index].0) && body[index].0 != '\u{17d2}' {
-            break;
-        }
-        index += 1;
-    }
-    if let Some(index) = preposed_ra {
-        prebase_parts.extend(body.drain(index..index + 2));
-    }
-    if prebase_parts.is_empty() {
-        return false;
-    }
-
-    let mut replacement = items[start..base_index].to_vec();
-    replacement.extend(prebase_parts);
-    replacement.extend(body);
-    items.splice(start..end, replacement);
-    true
-}
-
-#[inline]
-fn is_khmer_prebase_vowel(codepoint: char) -> bool {
-    matches!(codepoint as u32, 0x17c1..=0x17c5)
 }
 
 fn apply_southeast_asian_gsub(
@@ -548,7 +448,6 @@ fn apply_southeast_asian_gsub(
     };
     let advances = face.glyph_advances_with_metrics(metrics)?;
     let feature_tags = match script {
-        SoutheastAsianScript::Khmer => KHMER_GSUB_FEATURE_TAGS,
         SoutheastAsianScript::Myanmar => MYANMAR_GSUB_FEATURE_TAGS,
         _ => SOUTHEAST_ASIAN_GSUB_FEATURE_TAGS,
     };
@@ -762,7 +661,7 @@ fn apply_southeast_asian_single_positioning(
     Ok(Some(changed))
 }
 
-fn single_position_adjustment(
+pub(super) fn single_position_adjustment(
     table: &[u8],
     subtable_offset: usize,
     lookup_type: u16,
@@ -824,10 +723,9 @@ fn apply_sea_mark_positioning(
         return Ok(None);
     }
 
-    // Khmer applies below-base positioning first; Myanmar uses its required
-    // `mark` feature before the optional above/below mark features.
+    // Myanmar uses its required `mark` feature before the optional
+    // above/below mark features.
     let base_feature_tags = match script {
-        SoutheastAsianScript::Khmer => [BLWM_TAG, ABVM_TAG, MARK_TAG],
         SoutheastAsianScript::Myanmar => [MARK_TAG, ABVM_TAG, BLWM_TAG],
         _ => [ABVM_TAG, BLWM_TAG, MARK_TAG],
     };
@@ -1056,40 +954,6 @@ mod tests {
         assert_eq!(
             items.iter().map(|(codepoint, _)| *codepoint).collect::<Vec<_>>(),
             vec!['\u{1031}', '\u{1000}', '\u{1001}']
-        );
-    }
-
-    #[test]
-    fn reorders_khmer_preposed_ra_and_e_vowel_inside_one_syllable() {
-        let mut ra_items = vec![
-            ('\u{1780}', LayoutGlyph::from_glyph_id(1, 0, 600)),
-            ('\u{17d2}', LayoutGlyph::from_glyph_id(2, 0, 0)),
-            ('\u{179a}', LayoutGlyph::from_glyph_id(3, 0, 292)),
-        ];
-        assert!(reorder_prebase_marks(
-            &mut ra_items,
-            SoutheastAsianScript::Khmer,
-            &mut Vec::new(),
-        ));
-        assert_eq!(
-            ra_items.iter().map(|(codepoint, _)| *codepoint).collect::<Vec<_>>(),
-            vec!['\u{17d2}', '\u{179a}', '\u{1780}']
-        );
-
-        let mut e_items = vec![
-            ('\u{1781}', LayoutGlyph::from_glyph_id(4, 0, 590)),
-            ('\u{17d2}', LayoutGlyph::from_glyph_id(5, 0, 0)),
-            ('\u{1798}', LayoutGlyph::from_glyph_id(6, 0, 0)),
-            ('\u{17c1}', LayoutGlyph::from_glyph_id(7, 0, 312)),
-        ];
-        assert!(reorder_prebase_marks(
-            &mut e_items,
-            SoutheastAsianScript::Khmer,
-            &mut Vec::new(),
-        ));
-        assert_eq!(
-            e_items.iter().map(|(codepoint, _)| *codepoint).collect::<Vec<_>>(),
-            vec!['\u{17c1}', '\u{1781}', '\u{17d2}', '\u{1798}']
         );
     }
 }

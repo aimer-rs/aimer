@@ -358,6 +358,21 @@ impl<'a> FrameCanvas<'a> {
             .layout_text_styled_shared(text, font_size, max_width, font_family, font_style, font_weight)
     }
 
+    /// How far the glyphs of one line of `text` reach above and below its baseline, or zeros for
+    /// text whose characters are not joined or stacked, which stays in its line.
+    #[inline]
+    pub fn stacked_ink_extent_styled(
+        &self,
+        text: &str,
+        font_size: f32,
+        font_family: FontFamily,
+        font_style: FontStyle,
+        font_weight: u16,
+    ) -> (f32, f32) {
+        self.inner
+            .stacked_ink_extent_styled(text, font_size, font_family, font_style, font_weight)
+    }
+
     /// Measures paragraph text metrics at the given font size and optional max
     /// width.
     #[allow(dead_code)]

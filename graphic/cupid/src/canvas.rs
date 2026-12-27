@@ -376,6 +376,12 @@ impl CupidCanvas {
                 .measure_text_metrics_styled(text, font_size, 0.0, font_family, font_style, font_weight)
                 .width;
         }
+        if crate::text_layout::width_needs_shaping(text) {
+            return self
+                .measure_text_line_widths_styled(text, font_size, 0.0, font_family, font_style, font_weight)
+                .iter()
+                .sum();
+        }
 
         self.rasterizer.borrow_mut().measure_text_for_family(
             text,
@@ -467,6 +473,30 @@ impl CupidCanvas {
     }
 
     #[allow(clippy::too_many_arguments)]
+    /// How far the glyphs of one line of `text` reach above and below its baseline, or zeros for
+    /// text whose characters are not joined or stacked, which stays in its line.
+    pub fn stacked_ink_extent_styled(
+        &self,
+        text: &str,
+        font_size: f32,
+        font_family: FontFamily,
+        font_style: FontStyle,
+        font_weight: u16,
+    ) -> (f32, f32) {
+        if !crate::text_layout::width_needs_shaping(text) {
+            return (0.0, 0.0);
+        }
+        let language = self.text_language();
+        crate::text_layout::ink_extent(&self.shape_text_styled_cached(
+            text,
+            font_size,
+            font_family,
+            font_style,
+            font_weight,
+            language,
+        ))
+    }
+
     fn shape_text_styled_cached(
         &self,
         text: &str,
@@ -641,6 +671,23 @@ impl CupidCanvas {
         self.metrics_cache_misses
             .set(self.metrics_cache_misses.get().saturating_add(1));
 
+        if crate::text_layout::width_needs_shaping(text) {
+            // The shaping is kept, so drawing the text does not shape it again.
+            let shaped = self.shape_text_styled_cached(text, font_size, font_family, font_style, font_weight, language);
+            let line_widths = crate::text_layout::wrapped_line_widths(&shaped, max_width);
+            let metrics = TextMetrics {
+                width: line_widths.iter().copied().fold(0.0, f32::max),
+                height: line_widths.len() as f32 * shaped.line_height - shaped.line_gap,
+                ascent: shaped.ascent,
+                descent: shaped.descent,
+                line_gap: shaped.line_gap,
+                line_height: shaped.line_height,
+                line_count: line_widths.len(),
+            };
+            self.keep_metrics(slot, &lookup, metrics, line_widths);
+            return metrics;
+        }
+
         let mut rasterizer = self.rasterizer.borrow_mut();
         // Measuring must choose the same faces the shaping pass will, or the
         // line that gets painted can wrap at a different boundary.
@@ -725,21 +772,26 @@ impl CupidCanvas {
             line_count,
         };
 
+        self.keep_metrics(slot, &lookup, metrics, line_widths);
+        metrics
+    }
+
+    /// Keeps what was measured for `lookup`, in the metrics cache and in the table before it.
+    fn keep_metrics(&self, slot: usize, lookup: &TextMetricsKeyRef<'_>, metrics: TextMetrics, line_widths: Vec<f32>) {
         let key = TextMetricsKey {
-            text: text.to_string(),
-            font_size_tenths,
-            max_width_tenths,
-            font_family,
-            font_style,
-            font_weight,
-            language,
-            font_revision,
+            text: lookup.text.to_string(),
+            font_size_tenths: lookup.font_size_tenths,
+            max_width_tenths: lookup.max_width_tenths,
+            font_family: lookup.font_family,
+            font_style: lookup.font_style,
+            font_weight: lookup.font_weight,
+            language: lookup.language,
+            font_revision: lookup.font_revision,
         };
         self.metrics_cache
             .borrow_mut()
             .insert(key, CachedTextMetrics { metrics, line_widths });
-        self.remember_metrics(slot, &lookup, metrics);
-        metrics
+        self.remember_metrics(slot, lookup, metrics);
     }
 
     /// Keeps `metrics` as the answer for `lookup` in `slot` of the table in front
@@ -1149,6 +1201,30 @@ mod family_metrics_tests {
         line_widths.push(current);
         rasterizer.end_script_run();
         (width, lines as f32 * line_height - line_gap, lines, line_widths)
+    }
+
+    /// Scripts whose letters join or stack are narrower than the sum of their characters, so
+    /// text in them is measured as it is drawn.
+    #[test]
+    fn joined_scripts_are_measured_as_wide_as_they_are_drawn() {
+        let canvas = CupidCanvas::new();
+        for text in ["ខ្មែរ", "កន្ត្រក", "ឧសភា 2024", "Khmer ខ្មែរ text", "สวัสดี", "नमस्ते", "مرحبا", "ខ្មែរ
+កន្ត្រក"] {
+            for max_width in [0.0, 30.0] {
+                let family = FontFamily::SANS_SERIF;
+                let measured =
+                    canvas.measure_text_line_widths_styled(text, 20.0, max_width, family, FontStyle::Normal, 400);
+                let drawn = canvas.layout_text_styled(text, 20.0, max_width, family, FontStyle::Normal, 400);
+                assert_eq!(measured.len(), drawn.lines.len(), "lines of {text:?} at {max_width}");
+                for (measured, line) in measured.iter().zip(&drawn.lines) {
+                    assert!(
+                        (measured - line.width).abs() < 0.01,
+                        "{text:?} at {max_width}: measured {measured}, drawn {}",
+                        line.width
+                    );
+                }
+            }
+        }
     }
 
     #[test]

@@ -76,6 +76,88 @@ fn text_may_run_right_to_left(text: &str) -> bool {
     false
 }
 
+/// Whether `text` has a character of a script whose letters join, stack or reorder.
+///
+/// The width of such a text is only known once it is shaped: a leg under a Khmer base takes no
+/// room of its own, while the character it is written with is as wide as a base. Measure it
+/// with [`wrapped_line_widths`]; the characters of any other text can be measured one by one.
+pub fn width_needs_shaping(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let mut at = 0;
+    // These scripts have lead bytes from 0xD8 to 0xE1, and 0xEA for the later additions. ASCII
+    // is passed over a vector at a time, and an ideograph by its lead byte alone.
+    while at < bytes.len() {
+        if bytes[at] < 0xD8 {
+            match aimer_simd::kernels::find_byte_at_least(&bytes[at..], 0xD8) {
+                Some(found) => at += found,
+                None => return false,
+            }
+        }
+        let lead = bytes[at];
+        if matches!(lead, 0xD8..=0xE1 | 0xEA)
+            && text[at..]
+                .chars()
+                .next()
+                .is_some_and(|c| script_requires_neutral_boundary(Some(Script::for_codepoint(c))))
+        {
+            return true;
+        }
+        at += if lead < 0xE0 {
+            2
+        } else if lead < 0xF0 {
+            3
+        } else {
+            4
+        };
+    }
+    false
+}
+
+/// How far the glyphs of horizontal `shaped` text reach above and below its baseline.
+///
+/// This is where they are drawn, and not what the font says a line takes: a second leg under a
+/// Khmer base is below the descent of most fonts.
+pub fn ink_extent(shaped: &ShapedText) -> (f32, f32) {
+    let (mut above, mut below) = (0.0_f32, 0.0_f32);
+    for glyph in shaped.clusters.iter().flat_map(|cluster| &cluster.glyphs) {
+        if glyph.height > 0 {
+            let bottom = glyph.y_offset - glyph.offset_y;
+            above = above.max(glyph.height as f32 - bottom);
+            below = below.max(bottom);
+        }
+    }
+    (above, below)
+}
+
+/// The width of each line of `shaped` wrapped to `max_width`, or of each line it is written in
+/// when `max_width` is zero. The lines are the ones [`layout_shaped_text`] draws.
+pub fn wrapped_line_widths(shaped: &ShapedText, max_width: f32) -> Vec<f32> {
+    let mut lines = Vec::new();
+    let mut width = 0.0_f32;
+    let mut last_break: Option<f32> = None;
+    for cluster in &shaped.clusters {
+        if is_hard_break(&cluster.text) {
+            lines.push(width);
+            width = 0.0;
+            last_break = None;
+            continue;
+        }
+        if cluster.can_break_before {
+            last_break = Some(width);
+        }
+        if max_width > 0.0 && width > 0.0 && width + cluster.width > max_width {
+            // What follows the last place the line may break moves to the next one; with no
+            // such place, the line ends here.
+            let end = last_break.take().unwrap_or(width);
+            lines.push(end);
+            width -= end;
+        }
+        width += cluster.width;
+    }
+    lines.push(width);
+    lines
+}
+
 #[derive(Default)]
 struct UnicodeLayoutScratch {
     cluster_plans: Vec<UnicodeClusterPlan>,

@@ -587,6 +587,7 @@ impl Paragraph {
                     height: fragment.height,
                     ascent: fragment.ascent,
                     descent: fragment.descent,
+                    ink: fragment.ink,
                 });
             }
             for grapheme in &part.graphemes {

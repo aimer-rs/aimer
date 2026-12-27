@@ -2,6 +2,8 @@
 
 use core::fmt;
 
+use crate::Weekday;
+
 const MIN_YEAR: i32 = 1;
 const MAX_YEAR: i32 = 9999;
 
@@ -167,54 +169,6 @@ impl Month {
         let month = target.rem_euclid(12) + 1;
         let year = i32::try_from(year).ok()?;
         Self::try_new(year, month as u8).ok()
-    }
-}
-
-/// Weekdays in Monday-first order.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub enum Weekday {
-    /// Monday.
-    Monday,
-    /// Tuesday.
-    Tuesday,
-    /// Wednesday.
-    Wednesday,
-    /// Thursday.
-    Thursday,
-    /// Friday.
-    Friday,
-    /// Saturday.
-    Saturday,
-    /// Sunday.
-    Sunday,
-}
-
-impl Weekday {
-    /// Returns the zero-based Monday-first index.
-    #[inline]
-    pub const fn index(self) -> u8 {
-        match self {
-            Self::Monday => 0,
-            Self::Tuesday => 1,
-            Self::Wednesday => 2,
-            Self::Thursday => 3,
-            Self::Friday => 4,
-            Self::Saturday => 5,
-            Self::Sunday => 6,
-        }
-    }
-
-    /// Returns the weekday with a zero-based Monday-first index. Those past Sunday are taken for it.
-    pub(crate) const fn from_index(index: u8) -> Self {
-        match index {
-            0 => Self::Monday,
-            1 => Self::Tuesday,
-            2 => Self::Wednesday,
-            3 => Self::Thursday,
-            4 => Self::Friday,
-            5 => Self::Saturday,
-            _ => Self::Sunday,
-        }
     }
 }
 

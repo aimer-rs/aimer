@@ -22,6 +22,7 @@ use crate::unicode_script::Script;
 mod compiled;
 mod context;
 mod indic;
+mod khmer;
 #[cfg(test)]
 mod shared_lookups_tests;
 mod southeast_asian;
@@ -122,10 +123,15 @@ const SOUTHEAST_ASIAN_GSUB_FEATURE_TAGS: &[Tag] = &[
     BLWF_TAG, ABVF_TAG, HALF_TAG, PSTF_TAG, VATU_TAG, CJCT_TAG, PRES_TAG, ABVS_TAG, BLWS_TAG, PSTS_TAG, HALN_TAG,
     RCLT_TAG,
 ];
-// Khmer uses its own ordered language-form and typographic-form stages.
-const KHMER_GSUB_FEATURE_TAGS: &[Tag] = &[
-    LOCL_TAG, CCMP_TAG, PREF_TAG, BLWF_TAG, ABVF_TAG, PSTF_TAG, PRES_TAG, BLWS_TAG, ABVS_TAG, PSTS_TAG, CLIG_TAG,
+// Khmer's lookups run in two stages, each in the order of the font's lookup list: the forms of
+// legs and signs, and then the joining of those forms to each other.
+const KHMER_GSUB_STAGES: [&[Tag]; 2] = [
+    &[LOCL_TAG, CCMP_TAG, PREF_TAG, BLWF_TAG, ABVF_TAG, PSTF_TAG],
+    &[
+        PRES_TAG, BLWS_TAG, ABVS_TAG, PSTS_TAG, CLIG_TAG, CALT_TAG, RLIG_TAG, RCLT_TAG,
+    ],
 ];
+const KHMER_GPOS_STAGES: [&[Tag]; 2] = [&[DIST_TAG, ABVM_TAG, BLWM_TAG, MARK_TAG, MKMK_TAG], &[]];
 const MYANMAR_GSUB_FEATURE_TAGS: &[Tag] = &[
     LOCL_TAG, CCMP_TAG, RPHF_TAG, PREF_TAG, BLWF_TAG, PSTF_TAG, PRES_TAG, ABVS_TAG, BLWS_TAG, PSTS_TAG,
 ];
@@ -223,6 +229,8 @@ struct LayoutTableState {
     lookups: Vec<LookupState>,
     feature_lookups: Vec<FeatureLookupState>,
     feature_lookup_map: HashMap<FeatureQueryKey, usize>,
+    /// The lookups of each stage of Khmer shaping, in the order they run.
+    khmer_lookups: [Vec<u16>; 2],
     /// What the pair lookups of this table said of the pairs seen so far; see
     /// [`PairAdjustmentCache`].
     pair_adjustments: PairAdjustmentCache,
@@ -310,7 +318,9 @@ impl Clone for PairAdjustmentCache {
 struct LookupState {
     lookup_type: u16,
     execution_type: u16,
-    lookup_flags: u16,
+    /// The lookup's own flags in the low half, and in the high half the mark filtering set it
+    /// names when it has the `0x10` flag.
+    lookup_flags: u32,
     // Shared, not owned: every feature plan that references a lookup holds a
     // clone of this state, and deep-copying the compiled kerning and ligature
     // tables per plan multiplied the font's layout memory by the number of
@@ -449,6 +459,14 @@ impl LayoutTableState {
             feature_specs_with_indices.push((script_tag, language_tag, wanted, lookup_indices));
         }
 
+        let stages = if tag == GSUB_TAG { KHMER_GSUB_STAGES } else { KHMER_GPOS_STAGES };
+        let mut khmer_lookups = [Vec::new(), Vec::new()];
+        for (lookups, wanted) in khmer_lookups.iter_mut().zip(stages) {
+            // Every one of these features is among the ones asked for above, so the lookups are
+            // already checked and marked active.
+            *lookups = feature_lookup_indices_with_language(table, tag, KHMR_TAG, None, wanted)?;
+        }
+
         let mut lookups = Vec::with_capacity(lookup_count);
         for lookup_index in 0..lookup_count {
             let lookup_offset = relative_offset(
@@ -463,12 +481,12 @@ impl LayoutTableState {
             )?;
             let lookup = slice_from(table, lookup_offset, tag)?;
             let lookup_type = read_u16(lookup, 0, tag)?;
-            let lookup_flags = read_u16(lookup, 2, tag)?;
+            let mut lookup_flags = u32::from(read_u16(lookup, 2, tag)?);
             let subtable_count = usize::from(read_u16(lookup, 4, tag)?);
             ensure(lookup, 6, checked_mul(subtable_count, 2)?, tag)?;
             if lookup_flags & 0x0010 != 0 {
                 let filtering_set = checked_add(6, checked_mul(subtable_count, 2)?)?;
-                let _ = read_u16(lookup, filtering_set, tag)?;
+                lookup_flags |= u32::from(read_u16(lookup, filtering_set, tag)?) << 16;
             }
 
             let mut subtable_offsets = Vec::with_capacity(subtable_count);
@@ -568,6 +586,7 @@ impl LayoutTableState {
             lookups,
             feature_lookups,
             feature_lookup_map,
+            khmer_lookups,
             pair_adjustments: PairAdjustmentCache::default(),
         })
     }
@@ -1350,12 +1369,20 @@ fn shape_arabic_run_with_layout(
 #[derive(Clone)]
 struct Gdef {
     glyph_class: Option<ClassDef>,
+    /// The sets of marks a lookup may name as the only ones it sees.
+    mark_sets: Vec<compiled::CoveragePlan>,
 }
+
+/// The lookup flags that make a lookup pass over some glyphs.
+const IGNORING_FLAGS: u32 = 0x001e;
 
 impl Gdef {
     fn parse(table: Option<&[u8]>) -> Result<Self, SfntError> {
         let Some(table) = table else {
-            return Ok(Self { glyph_class: None });
+            return Ok(Self {
+                glyph_class: None,
+                mark_sets: Vec::new(),
+            });
         };
         ensure(table, 0, 12, GDEF_TAG)?;
         if read_u16(table, 0, GDEF_TAG)? != 1 {
@@ -1365,7 +1392,40 @@ impl Gdef {
         let glyph_class_offset = usize::from(read_u16(table, 4, GDEF_TAG)?);
         Ok(Self {
             glyph_class: ClassDef::new(table, glyph_class_offset, GDEF_TAG)?,
+            mark_sets: Self::parse_mark_sets(table)?,
         })
+    }
+
+    fn parse_mark_sets(table: &[u8]) -> Result<Vec<compiled::CoveragePlan>, SfntError> {
+        // The field was added in version 1.2.
+        if read_u16(table, 2, GDEF_TAG)? < 2 {
+            return Ok(Vec::new());
+        }
+        let offset = usize::from(read_u16(table, 12, GDEF_TAG)?);
+        if offset == 0 {
+            return Ok(Vec::new());
+        }
+        let sets = slice_from(table, offset, GDEF_TAG)?;
+        if read_u16(sets, 0, GDEF_TAG)? != 1 {
+            return Ok(Vec::new());
+        }
+        let count = usize::from(read_u16(sets, 2, GDEF_TAG)?);
+        ensure(sets, 4, checked_mul(count, 4)?, GDEF_TAG)?;
+        (0..count)
+            .map(|index| {
+                let coverage = usize::try_from(read_u32(sets, 4 + index * 4, GDEF_TAG)?)
+                    .map_err(|_| SfntError::ArithmeticOverflow)?;
+                compiled::CoveragePlan::parse(sets, coverage, GDEF_TAG)
+            })
+            .collect()
+    }
+
+    /// Whether the mark `glyph_id` is in the set numbered `set`. A set the font does not have
+    /// holds no mark.
+    fn in_mark_set(&self, glyph_id: u16, set: u32) -> bool {
+        self.mark_sets
+            .get(set as usize)
+            .is_some_and(|marks| marks.index(glyph_id).is_some())
     }
 
     fn class(&self, glyph_id: u16) -> Result<u16, SfntError> {
@@ -1374,14 +1434,15 @@ impl Gdef {
             .map_or(Ok(0), |definition| definition.class(glyph_id))
     }
 
-    fn ignores(&self, glyph_id: u16, lookup_flags: u16) -> Result<bool, SfntError> {
-        if lookup_flags & 0x000e == 0 {
+    fn ignores(&self, glyph_id: u16, lookup_flags: u32) -> Result<bool, SfntError> {
+        if lookup_flags & IGNORING_FLAGS == 0 {
             return Ok(false);
         }
         let class = self.class(glyph_id)?;
         Ok((lookup_flags & 0x0002 != 0 && class == 1)
             || (lookup_flags & 0x0004 != 0 && class == 2)
-            || (lookup_flags & 0x0008 != 0 && class == 3))
+            || (class == 3
+                && (lookup_flags & 0x0008 != 0 || (lookup_flags & 0x0010 != 0 && !self.in_mark_set(glyph_id, lookup_flags >> 16)))))
     }
 }
 
@@ -2146,7 +2207,7 @@ fn apply_gsub_single_at(
     face: &SfntFace<'_>,
     metrics: super::FontMetrics,
     glyph: &mut LayoutGlyph,
-    lookup_flags: u16,
+    lookup_flags: u32,
     lookup_type: u16,
     subtable: &[u8],
     extension_depth: u8,
@@ -2281,7 +2342,7 @@ fn apply_gsub_lookup_at(
     metrics: super::FontMetrics,
     glyphs: &mut Vec<LayoutGlyph>,
     gdef: &Gdef,
-    lookup_flags: u16,
+    lookup_flags: u32,
     lookup_type: u16,
     subtable: &[u8],
     target_index: usize,
@@ -2300,6 +2361,29 @@ fn apply_gsub_lookup_at(
             subtable,
             extension_depth,
         ),
+        2 => {
+            let glyph = glyphs[target_index];
+            if gdef.ignores(glyph.glyph_id, lookup_flags)? {
+                return Ok(false);
+            }
+            let Some(replacement) = indic::multiple_substitution_for_glyph(glyph.glyph_id, 2, subtable, 0)? else {
+                return Ok(false);
+            };
+            if replacement.is_empty() {
+                return Err(malformed(GSUB_TAG));
+            }
+            let replacement = replacement
+                .into_iter()
+                .map(|glyph_id| {
+                    let advance = face
+                        .glyph_advance_with_metrics(glyph_id, metrics)?
+                        .ok_or_else(|| malformed(GSUB_TAG))?;
+                    Ok(LayoutGlyph::from_glyph_id(glyph_id, glyph.cluster, advance))
+                })
+                .collect::<Result<Vec<_>, SfntError>>()?;
+            glyphs.splice(target_index..=target_index, replacement);
+            Ok(true)
+        }
         3 => {
             if lookup_flags != 0 && gdef.ignores(glyphs[target_index].glyph_id, lookup_flags)? {
                 return Ok(false);
@@ -2339,7 +2423,7 @@ fn apply_gsub_subtable(
     metrics: super::FontMetrics,
     glyphs: &mut Vec<LayoutGlyph>,
     gdef: &Gdef,
-    lookup_flags: u16,
+    lookup_flags: u32,
     lookup_type: u16,
     subtable: &[u8],
     extension_depth: u8,
@@ -2372,12 +2456,59 @@ fn apply_gsub_subtable(
     }
 }
 
+/// Whether the glyphs from `first` on are the components of a ligature, the first of which is
+/// already known to match. `expected` gives the glyph of each component after it, from 1.
+///
+/// A glyph the lookup ignores is passed over: a base joins the vowel after it although a leg or
+/// another mark stands between them.
+fn ligature_matches(
+    glyphs: &[LayoutGlyph],
+    first: usize,
+    component_count: usize,
+    lookup_flags: u32,
+    gdef: &Gdef,
+    mut expected: impl FnMut(usize) -> Result<u16, SfntError>,
+) -> Result<bool, SfntError> {
+    let mut previous = first;
+    for component in 1..component_count {
+        let Some(candidate) = next_unignored(glyphs, previous + 1, lookup_flags, gdef)? else {
+            return Ok(false);
+        };
+        if glyphs[candidate].glyph_id != expected(component)? {
+            return Ok(false);
+        }
+        previous = candidate;
+    }
+    Ok(true)
+}
+
+/// Removes the components after the first of a ligature that [`ligature_matches`] found, and
+/// keeps the glyphs it passed over.
+fn remove_ligature_components(
+    glyphs: &mut Vec<LayoutGlyph>,
+    first: usize,
+    component_count: usize,
+    lookup_flags: u32,
+    gdef: &Gdef,
+) -> Result<(), SfntError> {
+    if lookup_flags & IGNORING_FLAGS == 0 {
+        glyphs.drain(first + 1..first + component_count);
+        return Ok(());
+    }
+    for _ in 1..component_count {
+        if let Some(component) = next_unignored(glyphs, first + 1, lookup_flags, gdef)? {
+            glyphs.remove(component);
+        }
+    }
+    Ok(())
+}
+
 fn apply_ligature_substitution(
     face: &SfntFace<'_>,
     metrics: super::FontMetrics,
     glyphs: &mut Vec<LayoutGlyph>,
     gdef: &Gdef,
-    lookup_flags: u16,
+    lookup_flags: u32,
     subtable: &[u8],
 ) -> Result<(), SfntError> {
     if read_u16(subtable, 0, GSUB_TAG)? != 1 {
@@ -2425,17 +2556,9 @@ fn apply_ligature_substitution(
                 continue;
             }
 
-            let mut matches = true;
-            for component_index in 1..component_count {
-                let candidate = index + component_index;
-                if gdef.ignores(glyphs[candidate].glyph_id, lookup_flags)?
-                    || glyphs[candidate].glyph_id
-                        != read_u16(subtable, ligature_offset + 2 + component_index * 2, GSUB_TAG)?
-                {
-                    matches = false;
-                    break;
-                }
-            }
+            let matches = ligature_matches(glyphs, index, component_count, lookup_flags, gdef, |component| {
+                read_u16(subtable, ligature_offset + 2 + component * 2, GSUB_TAG)
+            })?;
             if matches
                 && best
                     .as_ref()
@@ -2454,7 +2577,7 @@ fn apply_ligature_substitution(
         };
         let cluster = glyphs[index].cluster;
         glyphs[index] = LayoutGlyph::from_glyph_id(ligature_glyph, cluster, advance);
-        glyphs.drain(index + 1..index + component_count);
+        remove_ligature_components(glyphs, index, component_count, lookup_flags, gdef)?;
         if component_count == 1 {
             index += 1;
         }
@@ -2468,7 +2591,7 @@ fn apply_ligature_substitution_at(
     metrics: super::FontMetrics,
     glyphs: &mut Vec<LayoutGlyph>,
     gdef: &Gdef,
-    lookup_flags: u16,
+    lookup_flags: u32,
     subtable: &[u8],
     target_index: usize,
 ) -> Result<bool, SfntError> {
@@ -2518,17 +2641,9 @@ fn apply_ligature_substitution_at(
         if component_count > glyphs.len() - target_index {
             continue;
         }
-        let mut matches = true;
-        for component_index in 1..component_count {
-            let candidate = target_index + component_index;
-            if gdef.ignores(glyphs[candidate].glyph_id, lookup_flags)?
-                || glyphs[candidate].glyph_id
-                    != read_u16(subtable, ligature_offset + 2 + component_index * 2, GSUB_TAG)?
-            {
-                matches = false;
-                break;
-            }
-        }
+        let matches = ligature_matches(glyphs, target_index, component_count, lookup_flags, gdef, |component| {
+            read_u16(subtable, ligature_offset + 2 + component * 2, GSUB_TAG)
+        })?;
         if matches
             && best
                 .as_ref()
@@ -2546,7 +2661,7 @@ fn apply_ligature_substitution_at(
     };
     let cluster = glyphs[target_index].cluster;
     glyphs[target_index] = LayoutGlyph::from_glyph_id(ligature_glyph, cluster, advance);
-    glyphs.drain(target_index + 1..target_index + component_count);
+    remove_ligature_components(glyphs, target_index, component_count, lookup_flags, gdef)?;
     Ok(true)
 }
 
@@ -2571,7 +2686,7 @@ fn apply_gpos(
 
     let has_ignored_pair_lookup = lookups
         .iter()
-        .any(|lookup| matches!(lookup.lookup_type, 2 | 9) && lookup.lookup_flags & 0x000e != 0);
+        .any(|lookup| matches!(lookup.lookup_type, 2 | 9) && lookup.lookup_flags & IGNORING_FLAGS != 0);
     if !has_ignored_pair_lookup {
         let mut changed = false;
         let mut pair_cache = layout.pair_adjustments.lock();
@@ -2616,7 +2731,7 @@ fn apply_gpos(
     let mut changed = false;
     let mut pair_cache = layout.pair_adjustments.lock();
     for lookup in lookups.iter().filter(|lookup| matches!(lookup.lookup_type, 2 | 9)) {
-        let skips_glyphs = lookup.lookup_flags & 0x000e != 0;
+        let skips_glyphs = lookup.lookup_flags & IGNORING_FLAGS != 0;
         // What this lookup does to a pair is found once and kept; the subtables of a lookup are
         // alternatives, so the first that has an adjustment for the pair is the lookup's answer.
         let this_lookup = std::ptr::from_ref(lookup) as usize;
@@ -2728,7 +2843,7 @@ fn pair_adjustment_for_lookup(
 fn next_unignored(
     glyphs: &[LayoutGlyph],
     start: usize,
-    lookup_flags: u16,
+    lookup_flags: u32,
     gdef: &Gdef,
 ) -> Result<Option<usize>, SfntError> {
     for index in start..glyphs.len() {
@@ -2742,7 +2857,7 @@ fn next_unignored(
 fn previous_unignored(
     glyphs: &[LayoutGlyph],
     before: usize,
-    lookup_flags: u16,
+    lookup_flags: u32,
     gdef: &Gdef,
 ) -> Result<Option<usize>, SfntError> {
     let mut index = before;

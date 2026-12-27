@@ -200,9 +200,11 @@ mod tests {
 
     #[test]
     fn recovered_diagnostic_points_at_the_panicking_source_line() {
-        let expected_line = line!() + 2;
-        let diagnostic = recover_operation("PanickingWidget", BuildPhase::Build, || Option::<i32>::None.unwrap())
-            .expect_err("panic should be recovered");
+        // Kept as its own short statement so that reformatting cannot move it away from `line!()`.
+        let panicking = || Option::<i32>::None.unwrap();
+        let expected_line = line!() - 1;
+        let diagnostic =
+            recover_operation("PanickingWidget", BuildPhase::Build, panicking).expect_err("panic should be recovered");
 
         let message = diagnostic.to_string();
         assert!(

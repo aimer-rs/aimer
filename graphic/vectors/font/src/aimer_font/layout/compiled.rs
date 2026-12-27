@@ -18,13 +18,13 @@ pub(super) enum CompiledSubtable {
 }
 
 #[derive(Clone)]
-enum CoveragePlan {
+pub(super) enum CoveragePlan {
     Format1(Vec<u16>),
     Format2(Vec<CoverageRange>),
 }
 
 #[derive(Clone, Copy)]
-struct CoverageRange {
+pub(super) struct CoverageRange {
     start: u16,
     end: u16,
     base: usize,
@@ -161,7 +161,7 @@ fn compile_subtable_bytes(
 }
 
 impl CoveragePlan {
-    fn parse(table: &[u8], offset: usize, tag: Tag) -> Result<Self, SfntError> {
+    pub(super) fn parse(table: &[u8], offset: usize, tag: Tag) -> Result<Self, SfntError> {
         let coverage = slice_from(table, offset, tag)?;
         match read_u16(coverage, 0, tag)? {
             1 => {
@@ -201,7 +201,7 @@ impl CoveragePlan {
         }
     }
 
-    fn index(&self, glyph_id: u16) -> Option<usize> {
+    pub(super) fn index(&self, glyph_id: u16) -> Option<usize> {
         match self {
             Self::Format1(glyphs) => glyphs.binary_search(&glyph_id).ok(),
             Self::Format2(ranges) => {
@@ -474,7 +474,7 @@ impl CompiledSubtable {
         advances: &[u16],
         glyphs: &mut Vec<LayoutGlyph>,
         gdef: &Gdef,
-        lookup_flags: u16,
+        lookup_flags: u32,
     ) -> Result<Option<()>, SfntError> {
         let Self::Ligature(plan) = self else {
             return Ok(None);
@@ -495,16 +495,14 @@ impl CompiledSubtable {
                 if rule.components.len() > glyphs.len() - index - 1 {
                     continue;
                 }
-                let mut matches = true;
-                for (offset, expected) in rule.components.iter().enumerate() {
-                    let candidate = index + offset + 1;
-                    if (lookup_flags != 0 && gdef.ignores(glyphs[candidate].glyph_id, lookup_flags)?)
-                        || glyphs[candidate].glyph_id != *expected
-                    {
-                        matches = false;
-                        break;
-                    }
-                }
+                let matches = super::ligature_matches(
+                    glyphs,
+                    index,
+                    rule.components.len() + 1,
+                    lookup_flags,
+                    gdef,
+                    |component| Ok(rule.components[component - 1]),
+                )?;
                 if matches
                     && best
                         .as_ref()
@@ -522,7 +520,7 @@ impl CompiledSubtable {
             };
             let cluster = glyphs[index].cluster;
             glyphs[index] = LayoutGlyph::from_glyph_id(ligature_glyph, cluster, advance);
-            glyphs.drain(index + 1..index + component_count);
+            super::remove_ligature_components(glyphs, index, component_count, lookup_flags, gdef)?;
             if component_count == 1 {
                 index += 1;
             }
@@ -645,7 +643,7 @@ mod tests {
         let mut glyphs = vec![LayoutGlyph::from_glyph_id(10, 0, 500)];
         let advances = vec![500; 21];
 
-        plan.apply_ligature(&advances, &mut glyphs, &Gdef { glyph_class: None }, 0)
+        plan.apply_ligature(&advances, &mut glyphs, &Gdef { glyph_class: None, mark_sets: Vec::new() }, 0)
             .expect("the one-component replacement should be executable");
 
         assert_eq!(glyphs.len(), 1);

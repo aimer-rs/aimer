@@ -77,6 +77,9 @@ pub use aimer_i18n as i18n;
 pub use aimer_image_picker as image_picker;
 pub use aimer_indicator as indicator;
 pub use aimer_input as input;
+/// Shows the messages of `i18n` in the language of the reader; see [`localization::Localized`].
+pub use aimer_localization as localization;
+pub use aimer_localization::{L10n, LocaleController, Localized, Translation};
 pub use aimer_macro::{Router, StatefulWidget, StatelessWidget, Theme, assets, declare_assets, key, main};
 #[cfg(feature = "video")]
 pub use aimer_video as video;

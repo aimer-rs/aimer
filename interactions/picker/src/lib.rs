@@ -22,7 +22,8 @@ pub use calendar::{
     DateSelectionMode, RangeOrderPolicy,
 };
 pub use color::{ColorChannel, ColorError, ColorKey, ColorPicker, Hsva, Swatch, SwatchId};
-pub use date::{Date, DateBounds, DateError, Month, Weekday};
+pub use aimer_i18n::Weekday;
+pub use date::{Date, DateBounds, DateError, Month};
 pub use datetime::{
     DateTime, DateTimeBounds, DateTimeError, DateTimePicker, DateTimePickerError, DateTimePickerPolicy, TimeError,
     TimeOfDay, TimePicker, TimePickerError, TimeZonePolicy,

@@ -481,6 +481,7 @@ mod tests {
                 height: 12.0,
                 ascent: 8.0,
                 descent: 4.0,
+                ink: (0.0, 0.0),
             },
             PreparedFragment {
                 span_index: 1,
@@ -494,6 +495,7 @@ mod tests {
                 height: 12.0,
                 ascent: 8.0,
                 descent: 4.0,
+                ink: (0.0, 0.0),
             },
             PreparedFragment {
                 span_index: 2,
@@ -507,6 +509,7 @@ mod tests {
                 height: 12.0,
                 ascent: 8.0,
                 descent: 4.0,
+                ink: (0.0, 0.0),
             },
             PreparedFragment {
                 span_index: 0,
@@ -520,6 +523,7 @@ mod tests {
                 height: 16.0,
                 ascent: 12.0,
                 descent: 4.0,
+                ink: (0.0, 0.0),
             },
         ];
 
@@ -562,6 +566,7 @@ mod tests {
             height: 12.0,
             ascent: 8.0,
             descent: 4.0,
+            ink: (0.0, 0.0),
         };
         let fragments = vec![
             fragment(0, 0.0),
@@ -603,6 +608,7 @@ mod tests {
             height: 10.0,
             ascent: 8.0,
             descent: 2.0,
+            ink: (0.0, 0.0),
         }];
 
         assert!(prepare_background_runs(&fragments, &spans).is_empty());
@@ -631,6 +637,7 @@ mod tests {
             height: 12.0,
             ascent: 8.0,
             descent: 4.0,
+            ink: (0.0, 0.0),
         };
         let runs = prepare_background_runs(&[fragment(0, 0.0), fragment(1, 10.0)], &spans);
         assert_eq!(runs.len(), 1);
@@ -654,6 +661,7 @@ mod tests {
             height: 12.0,
             ascent: 8.0,
             descent: 4.0,
+            ink: (0.0, 0.0),
         }
     }
 

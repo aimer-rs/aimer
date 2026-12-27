@@ -38,6 +38,9 @@ pub(crate) struct PreparedFragment {
     pub height: f32,
     pub ascent: f32,
     pub descent: f32,
+    /// How far stacked letters are drawn above and below the baseline, which can be past the
+    /// ascent and the descent. Zeros for text that is not stacked.
+    pub ink: (f32, f32),
 }
 
 /// Cached line geometry for one decorated fragment.
@@ -279,6 +282,31 @@ impl Paragraph {
         matches!(self.overflow, TextOverflow::Clip | TextOverflow::Ellipsis)
     }
 
+    /// The rectangle a text that [needs a clip](Self::needs_clip) is clipped to, in a box of
+    /// `width` by `height` at `origin`.
+    ///
+    /// The clip is there for the lines that do not fit. Letters stacked past the first or the
+    /// last line belong to a line that does, and are kept.
+    pub(crate) fn clip_rect(
+        &self,
+        layout: &PreparedLayout,
+        origin: Vec2d,
+        width: f32,
+        height: f32,
+    ) -> aimer_cupid::utilities::Rect {
+        // Boxes that hug a text are rounded.
+        const ROUNDING: f32 = 0.5;
+        let (mut top, mut bottom) = (0.0_f32, height);
+        let fits = layout.size.height <= height + ROUNDING;
+        for fragment in &layout.fragments {
+            top = top.min(fragment.baseline - fragment.ink.0);
+            if fits {
+                bottom = bottom.max(fragment.baseline + fragment.ink.1);
+            }
+        }
+        aimer_cupid::utilities::Rect::new(origin.x, origin.y + top, width, bottom - top)
+    }
+
     pub(crate) fn supports_retained_v2_rich_text(&self) -> bool {
         *self
             .retained_v2_support
@@ -356,8 +384,8 @@ impl Paragraph {
                 left -= overhang;
                 right += overhang;
             }
-            let top = fragment.baseline - fragment.ascent;
-            let bottom = top + fragment.height;
+            let top = fragment.baseline - fragment.ascent.max(fragment.ink.0);
+            let bottom = (fragment.baseline - fragment.ascent + fragment.height).max(fragment.baseline + fragment.ink.1);
             min_x = min_x.min(left);
             min_y = min_y.min(top);
             max_x = max_x.max(right);
@@ -1199,7 +1227,16 @@ impl Paragraph {
             .into_iter()
             .map(|fragment| {
                 let line_offset = self.line_offset(width, line_width[fragment.line]);
+                let style = self.spans[fragment.span_index].style;
+                let ink = ctx.canvas.stacked_ink_extent_styled(
+                    &fragment.text,
+                    style.font_size.max(1) as f32,
+                    style.font_family,
+                    style.font_style,
+                    style.font_weight.numeric(),
+                );
                 PreparedFragment {
+                    ink,
                     span_index: fragment.span_index,
                     text: fragment.text,
                     source_range: fragment.source_range,
@@ -2152,6 +2189,135 @@ mod tests {
         }
         let measured = layout.graphemes.iter().map(|grapheme| grapheme.width).sum::<f32>();
         assert!((measured - fragment.width).abs() < 1.0);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    mod stacked_letters {
+        //! Khmer writes consonants under each other, and a syllable is one piece.
+
+        use std::rc::Rc;
+
+        use aimer_attribute::{ResolvedSize, Vec2d};
+        use aimer_canvas::{FrameCanvas, InnerCanvas};
+        use aimer_style::{TextAlign, TextOverflow, TextStyle};
+        use aimer_widget::base::{BuildContext, WindowHandle};
+
+        use super::super::{Paragraph, PreparedLayout, geometry};
+        use crate::text_span::ResolvedTextSpan;
+
+        /// "basket", three syllables: the middle one has two legs.
+        const BASKET: &str = "ក\u{1793}\u{17d2}\u{178f}\u{17d2}\u{179a}ក";
+
+        fn prepared(text: &str, width: f32, style: TextStyle) -> Rc<PreparedLayout> {
+            let inner = InnerCanvas::new();
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .expect("a runtime starts");
+            let context = BuildContext::new(
+                FrameCanvas::new(&inner),
+                ResolvedSize { width, height: 100.0 },
+                1.0,
+                Vec2d::default(),
+                Vec2d::default(),
+                WindowHandle::headless(winit::dpi::PhysicalSize::new(200, 100), 1.0),
+                runtime.handle().clone(),
+            );
+            Paragraph::new(
+                vec![ResolvedTextSpan::plain(Rc::from(text), style)],
+                TextAlign::TopLeft,
+                TextOverflow::Wrap,
+            )
+            .prepare(&context)
+        }
+
+        #[test]
+        fn letter_spacing_goes_between_syllables() {
+            let plain = prepared(BASKET, 400.0, TextStyle::new().font_size(20));
+            let spaced = prepared(BASKET, 400.0, TextStyle::new().font_size(20).letter_spacing(5.0));
+
+            let painted: Vec<&str> = spaced.paint_runs[0]
+                .iter()
+                .map(|run| &BASKET[run.rendered_range.clone()])
+                .collect();
+            assert_eq!(painted, ["ក", "\u{1793}\u{17d2}\u{178f}\u{17d2}\u{179a}", "ក"]);
+            // The width of the glyphs that are drawn, and not the one that was measured.
+            let drawn = plain.aimer_interaction.as_ref().expect("the text is shaped").metrics.width;
+            let added = spaced.fragments[0].width - drawn;
+            assert!((added - 10.0).abs() < 0.1, "two gaps of 5, not {added}");
+        }
+
+        #[test]
+        fn a_selection_covers_the_syllables_it_touches() {
+            for spacing in [0.0, 5.0] {
+                let layout = prepared(BASKET, 400.0, TextStyle::new().font_size(20).letter_spacing(spacing));
+                let boxes = &layout.graphemes;
+                assert_eq!(boxes.len(), 3, "one box a syllable at spacing {spacing}");
+                if spacing == 0.0 {
+                    let drawn = layout.aimer_interaction.as_ref().expect("the text is shaped");
+                    assert_eq!(drawn.clusters.len(), 3);
+                    for (shown, cluster) in boxes.iter().zip(&drawn.clusters) {
+                        assert_eq!(shown.source_range, cluster.text_range);
+                        assert!((shown.x - cluster.start_x).abs() < 0.1, "{} is drawn at {}", shown.x, cluster.start_x);
+                        assert!((shown.x + shown.width - cluster.end_x).abs() < 0.1);
+                    }
+                }
+                let end = boxes[2].x + boxes[2].width;
+                assert!(
+                    (end - layout.fragments[0].width).abs() < 0.1,
+                    "the boxes end at {end}, the text at {}",
+                    layout.fragments[0].width
+                );
+
+                // From the middle of the second syllable to its end.
+                let runs = geometry::selection_runs(&layout, 9..18, None, 1.0);
+                assert_eq!(runs.len(), 1);
+                assert!((runs[0].x - boxes[1].x).abs() <= 1.0);
+                assert!((runs[0].width - boxes[1].width).abs() <= 2.0);
+            }
+        }
+
+        #[test]
+        fn legs_below_the_line_are_not_clipped() {
+            let style = TextStyle::new().font_size(36).letter_spacing(5.0);
+            let clip = |text: &str, fitting: bool| {
+                let layout = prepared(text, 400.0, style);
+                let height = layout.size.height * if fitting { 1.0 } else { 0.5 };
+                let paragraph = Paragraph::new(Vec::new(), TextAlign::TopLeft, TextOverflow::Clip);
+                let rect = paragraph.clip_rect(&layout, Vec2d::default(), 400.0, height);
+                (rect.y + rect.height - height, layout)
+            };
+
+            let (spill, layout) = clip(BASKET, true);
+            let fragment = &layout.fragments[0];
+            assert!(fragment.ink.1 > fragment.descent, "the second leg is below the descent");
+            assert!((spill - (fragment.baseline + fragment.ink.1 - layout.size.height)).abs() < 0.01);
+            assert!(spill > 0.0);
+            let paragraph = Paragraph::new(
+                vec![ResolvedTextSpan::plain(Rc::from(BASKET), style)],
+                TextAlign::TopLeft,
+                TextOverflow::Clip,
+            );
+            assert!((paragraph.paint_outsets(&layout)[3] - spill).abs() < 0.01, "what is painted is repainted");
+
+            assert_eq!(clip(BASKET, false).0, 0.0, "a box too low for the text still cuts it");
+            assert_eq!(clip("gypsy", true).0, 0.0, "other text stays in its line");
+        }
+
+        #[test]
+        fn a_line_does_not_break_inside_a_syllable() {
+            let text = BASKET.repeat(6);
+            for width in 20..90 {
+                let layout = prepared(&text, width as f32, TextStyle::new().font_size(20));
+                assert!(layout.fragments.len() > 1, "wrapped at {width}");
+                for fragment in &layout.fragments {
+                    assert!(
+                        !fragment.text.ends_with('\u{17d2}'),
+                        "a line at {width} ends inside a syllable: {:?}",
+                        fragment.text
+                    );
+                }
+            }
+        }
     }
 
     mod inline_boxes {

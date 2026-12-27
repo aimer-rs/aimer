@@ -401,12 +401,13 @@ impl RawTextWidget {
             };
             #[cfg(debug_assertions)]
             self.note_painted_offset(data.aligned);
-            let clipped = self.with_paragraph(|paragraph| paragraph.needs_clip());
-            if clipped {
-                canvas.push_clip(
-                    aimer_cupid::utilities::Rect::new(draw_origin.x, draw_origin.y, data.width, data.height),
-                    [0.0; 4],
-                );
+            let clip = self.with_paragraph(|paragraph| {
+                paragraph
+                    .needs_clip()
+                    .then(|| paragraph.clip_rect(&data.layout, draw_origin, data.width, data.height))
+            });
+            if let Some(clip) = clip {
+                canvas.push_clip(clip, [0.0; 4]);
             }
             self.with_paragraph(|paragraph| {
                 paragraph.record_retained_v2_backgrounds(canvas, &data.layout, draw_origin);
@@ -423,7 +424,7 @@ impl RawTextWidget {
                     false,
                 );
             });
-            if clipped {
+            if clip.is_some() {
                 canvas.pop_clip();
             }
             return true;

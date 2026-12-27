@@ -12,6 +12,7 @@
 use std::rc::Rc;
 
 use aimer::grid::{Grid, GridAlignment, GridItem, GridTrack};
+use aimer::i18n::Locale;
 use aimer::picker::{
     Calendar, CalendarView, ColorNotation, ColorPanel, ColorPicker, ColorPickerView, Date,
     DateBounds, DatePanel, DatePicker, DatePickerView, DatePreset, DateRangePolicy, DateSelection,
@@ -830,22 +831,7 @@ fn working_days() -> Calendar {
 }
 
 fn french() -> PickerLocale {
-    PickerLocale::new()
-        .months([
-            "janvier",
-            "février",
-            "mars",
-            "avril",
-            "mai",
-            "juin",
-            "juillet",
-            "août",
-            "septembre",
-            "octobre",
-            "novembre",
-            "décembre",
-        ])
-        .weekdays(["lu", "ma", "me", "je", "ve", "sa", "di"])
+    Locale::new("fr").into()
 }
 
 #[cfg(test)]

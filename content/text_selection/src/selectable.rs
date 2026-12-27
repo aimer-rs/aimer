@@ -190,14 +190,15 @@ impl TextGeometry {
                 return false;
             };
             let left = snapshot.layout.origin_x;
-            // `origin_y` is the first line's baseline, while `metrics.height`
-            // covers the full line box. Subtract the ascent and half the line
-            // gap to recover that box's top and keep hit testing aligned with
-            // the painted selection band.
+            // The top of the first line's box, found from its own baseline as the
+            // painted selection band is. A composed layout is written from its top
+            // left corner, so its `origin_y` is not a baseline.
             let top = match snapshot.layout.writing_mode {
-                TextWritingMode::HorizontalTb => {
-                    snapshot.layout.origin_y - snapshot.layout.metrics.ascent - snapshot.layout.metrics.line_gap * 0.5
-                }
+                TextWritingMode::HorizontalTb => snapshot
+                    .layout
+                    .lines
+                    .first()
+                    .map_or(snapshot.layout.origin_y, |line| line.baseline - line.ascent - line.line_gap * 0.5),
                 TextWritingMode::VerticalRl => snapshot.layout.origin_y,
             };
             return local_x >= left
@@ -534,6 +535,17 @@ mod tests {
             Selectable::caret_rect(&geometry, 1),
             Some(Bounds::new(30.0, 74.0, 0.0, 20.0))
         );
+    }
+
+    #[test]
+    fn a_layout_written_from_its_corner_is_pressed_where_its_line_is() {
+        let geometry = TextGeometry::new(WindowHandle::headless(PhysicalSize::new(200, 200), 1.0));
+        // The line is from 4 to 20, and `origin_y` is 0.
+        geometry.save_painted_bounds(Mat3::identity(), 10.0, 20.0);
+        geometry.set_interaction_layout(Some(interaction_layout()), Mat3::identity());
+
+        assert!(geometry.contains_point(5.0, 19.0), "the lower half of the line");
+        assert!(!geometry.contains_point(5.0, 1.0), "above the line");
     }
 
     #[test]

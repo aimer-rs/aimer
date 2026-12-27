@@ -18,10 +18,10 @@ use crate::{
 /// What every panel can be told.
 macro_rules! panel_settings {
     () => {
-        /// Sets the names the panel shows, and the day its weeks begin with.
+        /// Sets the names the panel shows, and the day its weeks begin with: an [`aimer_i18n::Locale`], or names of your own.
         #[inline]
-        pub fn locale(mut self, locale: PickerLocale) -> Self {
-            self.0.locale = locale;
+        pub fn locale(mut self, locale: impl Into<PickerLocale>) -> Self {
+            self.0.locale = locale.into();
             self
         }
 

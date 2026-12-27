@@ -2,47 +2,59 @@
 
 use std::rc::Rc;
 
+use aimer_i18n::Locale;
+
 use crate::{Date, DateSelection, DateSelectionMode, DateTime, TimeOfDay, Weekday};
 
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-const WEEKDAYS: [&str; 7] = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
-const PERIODS: [&str; 2] = ["AM", "PM"];
+/// The names of a locale, or the application's own.
+#[derive(Clone, Debug)]
+enum Names<const N: usize> {
+    Known(&'static [&'static str; N]),
+    Given(Rc<[String; N]>),
+}
+
+impl<const N: usize> Names<N> {
+    #[inline]
+    fn get(&self, index: usize) -> &str {
+        match self {
+            Self::Known(names) => names[index],
+            Self::Given(names) => &names[index],
+        }
+    }
+}
+
+impl<const N: usize> PartialEq for Names<N> {
+    fn eq(&self, other: &Self) -> bool {
+        (0..N).all(|index| self.get(index) == other.get(index))
+    }
+}
+
+impl<const N: usize> Eq for Names<N> {}
 
 /// The names a picker shows, and the day its weeks begin with. English and Monday, unless it is said.
+///
+/// An [`aimer_i18n::Locale`] becomes one, so a picker can be given the locale itself. Its names can then be replaced.
 ///
 /// # Examples
 ///
 /// ```
+/// use aimer_i18n::Locale;
 /// use aimer_picker::{PickerLocale, Weekday};
 ///
-/// let french = PickerLocale::new()
-///     .first_weekday(Weekday::Monday)
-///     .weekdays(["lu", "ma", "me", "je", "ve", "sa", "di"])
-///     .months([
-///         "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre",
-///     ]);
+/// let french = PickerLocale::from(Locale::new("fr"));
 /// assert_eq!(french.month_name(5), "mai");
+/// assert_eq!(french.first_day_of_week(), Weekday::Monday);
+///
+/// let initials = french.weekdays(["L", "M", "M", "J", "V", "S", "D"]);
+/// assert_eq!(initials.weekday_name(Weekday::Wednesday), "M");
 /// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PickerLocale {
     first_weekday: Weekday,
-    // `None` is English, so that the usual locale has nothing on the heap.
-    months: Option<Rc<[String; 12]>>,
-    weekdays: Option<Rc<[String; 7]>>,
-    periods: Option<Rc<[String; 2]>>,
+    // Those of a locale are not on the heap.
+    months: Names<12>,
+    weekdays: Names<7>,
+    periods: Names<2>,
 }
 
 impl Default for PickerLocale {
@@ -51,40 +63,47 @@ impl Default for PickerLocale {
     }
 }
 
+impl From<Locale> for PickerLocale {
+    /// Takes the names of the locale, and the day weeks begin with in its region.
+    fn from(locale: Locale) -> Self {
+        Self {
+            first_weekday: locale.first_weekday(),
+            months: Names::Known(locale.month_names()),
+            weekdays: Names::Known(locale.short_weekday_names()),
+            periods: Names::Known(locale.day_period_names()),
+        }
+    }
+}
+
 impl PickerLocale {
     /// Creates the English locale, whose weeks begin with Monday.
     #[inline]
-    pub const fn new() -> Self {
-        Self {
-            first_weekday: Weekday::Monday,
-            months: None,
-            weekdays: None,
-            periods: None,
-        }
+    pub fn new() -> Self {
+        Self::from(Locale::new("en")).first_weekday(Weekday::Monday)
     }
 
     /// Sets the day the weeks begin with, which is that of the first column.
     #[inline]
-    pub const fn first_weekday(mut self, weekday: Weekday) -> Self {
+    pub fn first_weekday(mut self, weekday: Weekday) -> Self {
         self.first_weekday = weekday;
         self
     }
 
     /// Sets the names of the months, from January.
     pub fn months(mut self, names: [impl Into<String>; 12]) -> Self {
-        self.months = Some(Rc::new(names.map(Into::into)));
+        self.months = Names::Given(Rc::new(names.map(Into::into)));
         self
     }
 
     /// Sets the short names of the days over the columns, from Monday, whatever the weeks begin with.
     pub fn weekdays(mut self, names: [impl Into<String>; 7]) -> Self {
-        self.weekdays = Some(Rc::new(names.map(Into::into)));
+        self.weekdays = Names::Given(Rc::new(names.map(Into::into)));
         self
     }
 
     /// Sets the names of the halves of the day in the 12-hour clock, the one before noon first.
     pub fn periods(mut self, names: [impl Into<String>; 2]) -> Self {
-        self.periods = Some(Rc::new(names.map(Into::into)));
+        self.periods = Names::Given(Rc::new(names.map(Into::into)));
         self
     }
 
@@ -101,13 +120,13 @@ impl PickerLocale {
     /// Panics when `month` is not in `1..=12`.
     pub fn month_name(&self, month: u8) -> &str {
         let index = usize::from(month) - 1;
-        self.months.as_ref().map_or(MONTHS[index], |names| &names[index])
+        self.months.get(index)
     }
 
     /// Returns the short name of `weekday`.
     pub fn weekday_name(&self, weekday: Weekday) -> &str {
         let index = usize::from(weekday.index());
-        self.weekdays.as_ref().map_or(WEEKDAYS[index], |names| &names[index])
+        self.weekdays.get(index)
     }
 
     /// Whether the half of the day whose name begins with `ch` is the one after noon. Names that begin alike are told apart by the
@@ -129,7 +148,7 @@ impl PickerLocale {
     /// Returns the name of the half of the day `hour`, in `0..=23`, is in.
     pub fn period_name(&self, hour: u8) -> &str {
         let index = usize::from(hour >= 12);
-        self.periods.as_ref().map_or(PERIODS[index], |names| &names[index])
+        self.periods.get(index)
     }
 
     /// The month whose name begins with `text`, which has three letters or more, or is the whole name.
@@ -359,6 +378,24 @@ mod tests {
         }
         // `Jul` is one month, and `Jan` in full is found before what it begins.
         assert_eq!(parse_date("Jul 1 2024", &locale), Some(date(2024, 7, 1)));
+    }
+
+    #[test]
+    fn a_locale_brings_its_names_and_its_first_day() {
+        let korean = PickerLocale::from(Locale::new("ko"));
+        assert_eq!(korean.month_name(5), "5월");
+        assert_eq!(korean.weekday_name(Weekday::Monday), "월");
+        assert_eq!((korean.period_name(11), korean.period_name(12)), ("오전", "오후"));
+        assert_eq!(korean.first_day_of_week(), Weekday::Sunday);
+        assert_eq!(parse_date("15 май 2024", &Locale::new("ru").into()), Some(date(2024, 5, 15)));
+    }
+
+    #[test]
+    fn names_are_equal_whoever_gave_them() {
+        let locale = PickerLocale::new();
+        let given = PickerLocale::new().months(*Locale::new("en").month_names());
+        assert_eq!(locale, given);
+        assert_ne!(locale, given.periods(["am", "pm"]));
     }
 
     #[test]

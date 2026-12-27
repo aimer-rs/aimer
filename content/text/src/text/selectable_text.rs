@@ -249,7 +249,7 @@ impl Drawable for RawSelectableText {
         let canvas = aimer_canvas::Canvas::of(ctx);
         if self.paragraph.needs_clip() {
             canvas.push_clip(
-                aimer_cupid::utilities::Rect::new(origin_offset.x, origin_offset.y, data.width, data.height),
+                self.paragraph.clip_rect(&data.layout, origin_offset, data.width, data.height),
                 [0.0; 4],
             );
         }

@@ -66,6 +66,44 @@ pub(super) fn apply_contextual_substitutions(
     Ok(changed)
 }
 
+/// Runs one contextual lookup over `glyphs`, whichever features it belongs to.
+pub(super) fn apply_contextual_lookup(
+    face: &SfntFace<'_>,
+    metrics: FontMetrics,
+    glyphs: &mut Vec<LayoutGlyph>,
+    gdef: &Gdef,
+    gsub: &LayoutTableState,
+    lookup: &super::LookupState,
+    candidates: &mut Vec<u16>,
+) -> Result<bool, SfntError> {
+    let table = gsub.table(face)?;
+    let mut changed = false;
+    candidates.clear();
+    candidates.extend(glyphs.iter().map(|glyph| glyph.glyph_id));
+    for subtable_offset in lookup.subtable_offsets.iter() {
+        let subtable = slice_from(table, *subtable_offset, GSUB_TAG)?;
+        if context_subtable_may_match(subtable, lookup.lookup_type, candidates, 0)? == Some(false) {
+            continue;
+        }
+        if apply_gsub_contextual_subtable(
+            table,
+            face,
+            metrics,
+            glyphs,
+            gdef,
+            gsub,
+            lookup.lookup_flags,
+            lookup.lookup_type,
+            subtable,
+            0,
+        )? {
+            changed = true;
+            candidates.extend(glyphs.iter().map(|glyph| glyph.glyph_id));
+        }
+    }
+    Ok(changed)
+}
+
 /// Adds the currently present glyph IDs to a compact reusable candidate list.
 /// Contextual subtables are tried in their original order, but most of a large
 /// lookup's subtables have a disjoint first-input coverage. Keeping this
@@ -164,7 +202,7 @@ fn apply_gsub_contextual_subtable(
     glyphs: &mut Vec<LayoutGlyph>,
     gdef: &Gdef,
     gsub: &LayoutTableState,
-    lookup_flags: u16,
+    lookup_flags: u32,
     lookup_type: u16,
     subtable: &[u8],
     context_depth: u8,
@@ -277,7 +315,7 @@ fn apply_gsub_context_format1(
     glyphs: &mut Vec<LayoutGlyph>,
     gdef: &Gdef,
     gsub: &LayoutTableState,
-    lookup_flags: u16,
+    lookup_flags: u32,
     subtable: &[u8],
     context_depth: u8,
 ) -> Result<bool, SfntError> {
@@ -291,6 +329,7 @@ fn apply_gsub_context_format1(
     let mut first_index = 0;
 
     while first_index < glyphs.len() {
+        let length = glyphs.len();
         if gdef.ignores(glyphs[first_index].glyph_id, lookup_flags)? {
             first_index += 1;
             continue;
@@ -373,7 +412,8 @@ fn apply_gsub_context_format1(
             }
             break;
         }
-        first_index += 1;
+        // Past what the rule added too, or it would match its own output again.
+        first_index += 1 + glyphs.len().saturating_sub(length);
     }
     Ok(changed)
 }
@@ -385,7 +425,7 @@ fn apply_gsub_context_format2(
     glyphs: &mut Vec<LayoutGlyph>,
     gdef: &Gdef,
     gsub: &LayoutTableState,
-    lookup_flags: u16,
+    lookup_flags: u32,
     subtable: &[u8],
     context_depth: u8,
 ) -> Result<bool, SfntError> {
@@ -398,6 +438,7 @@ fn apply_gsub_context_format2(
     let mut first_index = 0;
 
     while first_index < glyphs.len() {
+        let length = glyphs.len();
         if gdef.ignores(glyphs[first_index].glyph_id, lookup_flags)?
             || super::coverage_index(subtable, coverage_offset, glyphs[first_index].glyph_id, GSUB_TAG)?.is_none()
         {
@@ -481,7 +522,8 @@ fn apply_gsub_context_format2(
             }
             break;
         }
-        first_index += 1;
+        // Past what the rule added too, or it would match its own output again.
+        first_index += 1 + glyphs.len().saturating_sub(length);
     }
 
     Ok(changed)
@@ -494,7 +536,7 @@ fn apply_gsub_context_format3(
     glyphs: &mut Vec<LayoutGlyph>,
     gdef: &Gdef,
     gsub: &LayoutTableState,
-    lookup_flags: u16,
+    lookup_flags: u32,
     subtable: &[u8],
     context_depth: u8,
 ) -> Result<bool, SfntError> {
@@ -510,6 +552,7 @@ fn apply_gsub_context_format3(
     let mut first_index = 0;
 
     while first_index < glyphs.len() {
+        let length = glyphs.len();
         let Some(input_indices) =
             match_coverage_sequence(subtable, 6, glyph_count, first_index, glyphs, lookup_flags, gdef)?
         else {
@@ -531,7 +574,8 @@ fn apply_gsub_context_format3(
         )? {
             changed = true;
         }
-        first_index += 1;
+        // Past what the rule added too, or it would match its own output again.
+        first_index += 1 + glyphs.len().saturating_sub(length);
     }
 
     Ok(changed)
@@ -547,7 +591,7 @@ fn match_coverage_sequence(
     glyph_count: usize,
     first_index: usize,
     glyphs: &[LayoutGlyph],
-    lookup_flags: u16,
+    lookup_flags: u32,
     gdef: &Gdef,
 ) -> Result<Option<Vec<usize>>, SfntError> {
     if glyphs.get(first_index).is_none() || gdef.ignores(glyphs[first_index].glyph_id, lookup_flags)? {
@@ -592,7 +636,7 @@ fn apply_gsub_chain_context_format1(
     glyphs: &mut Vec<LayoutGlyph>,
     gdef: &Gdef,
     gsub: &LayoutTableState,
-    lookup_flags: u16,
+    lookup_flags: u32,
     subtable: &[u8],
     context_depth: u8,
 ) -> Result<bool, SfntError> {
@@ -606,6 +650,7 @@ fn apply_gsub_chain_context_format1(
     let mut first_index = 0;
 
     while first_index < glyphs.len() {
+        let length = glyphs.len();
         if gdef.ignores(glyphs[first_index].glyph_id, lookup_flags)? {
             first_index += 1;
             continue;
@@ -671,7 +716,8 @@ fn apply_gsub_chain_context_format1(
                 changed = true;
             }
         }
-        first_index += 1;
+        // Past what the rule added too, or it would match its own output again.
+        first_index += 1 + glyphs.len().saturating_sub(length);
     }
 
     Ok(changed)
@@ -684,7 +730,7 @@ fn apply_gsub_chain_context_format2(
     glyphs: &mut Vec<LayoutGlyph>,
     gdef: &Gdef,
     gsub: &LayoutTableState,
-    lookup_flags: u16,
+    lookup_flags: u32,
     subtable: &[u8],
     context_depth: u8,
 ) -> Result<bool, SfntError> {
@@ -698,6 +744,7 @@ fn apply_gsub_chain_context_format2(
     let mut first_index = 0;
 
     while first_index < glyphs.len() {
+        let length = glyphs.len();
         if gdef.ignores(glyphs[first_index].glyph_id, lookup_flags)?
             || super::coverage_index(subtable, coverage_offset, glyphs[first_index].glyph_id, GSUB_TAG)?.is_none()
         {
@@ -763,7 +810,8 @@ fn apply_gsub_chain_context_format2(
             }
             break;
         }
-        first_index += 1;
+        // Past what the rule added too, or it would match its own output again.
+        first_index += 1 + glyphs.len().saturating_sub(length);
     }
 
     Ok(changed)
@@ -774,7 +822,7 @@ fn match_gsub_chain_rule_format2(
     rule_offset: usize,
     first_index: usize,
     glyphs: &[LayoutGlyph],
-    lookup_flags: u16,
+    lookup_flags: u32,
     gdef: &Gdef,
     backtrack_class_definition: Option<&ClassDef>,
     input_class_definition: Option<&ClassDef>,
@@ -849,7 +897,7 @@ fn apply_gsub_chain_context_format3(
     glyphs: &mut Vec<LayoutGlyph>,
     gdef: &Gdef,
     gsub: &LayoutTableState,
-    lookup_flags: u16,
+    lookup_flags: u32,
     subtable: &[u8],
     context_depth: u8,
 ) -> Result<bool, SfntError> {
@@ -876,6 +924,7 @@ fn apply_gsub_chain_context_format3(
     let mut changed = false;
     let mut first_index = 0;
     while first_index < glyphs.len() {
+        let length = glyphs.len();
         let Some(input_indices) = match_coverage_sequence(
             subtable,
             input_offsets_start,
@@ -945,7 +994,8 @@ fn apply_gsub_chain_context_format3(
         {
             changed = true;
         }
-        first_index += 1;
+        // Past what the rule added too, or it would match its own output again.
+        first_index += 1 + glyphs.len().saturating_sub(length);
     }
 
     Ok(changed)
@@ -956,7 +1006,7 @@ fn match_gsub_chain_rule_format1(
     rule_offset: usize,
     first_index: usize,
     glyphs: &[LayoutGlyph],
-    lookup_flags: u16,
+    lookup_flags: u32,
     gdef: &Gdef,
 ) -> Result<Option<(Vec<usize>, usize, usize)>, SfntError> {
     let mut cursor = rule_offset;
@@ -1035,13 +1085,22 @@ fn apply_gsub_context_records(
     context_depth: u8,
 ) -> Result<bool, SfntError> {
     let mut changed = false;
+    // Where glyphs were added by a record, and how many: the inputs after them have moved.
+    let mut added: Vec<(usize, usize)> = Vec::new();
     for index in 0..substitution_count {
         let record = checked_add(record_offset, checked_mul(index, 4)?)?;
         let sequence_index = usize::from(read_u16(subtable, record, GSUB_TAG)?);
         let lookup_index = read_u16(subtable, checked_add(record, 2)?, GSUB_TAG)?;
-        let Some(target_index) = input_indices.get(sequence_index).copied() else {
+        let Some(matched_index) = input_indices.get(sequence_index).copied() else {
             return Err(malformed(GSUB_TAG));
         };
+        let target_index = matched_index
+            + added
+                .iter()
+                .filter(|(position, _)| *position < matched_index)
+                .map(|(_, count)| count)
+                .sum::<usize>();
+        let length = glyphs.len();
         if apply_gsub_lookup_at(
             table,
             face,
@@ -1054,6 +1113,9 @@ fn apply_gsub_context_records(
             context_depth,
         )? {
             changed = true;
+            if glyphs.len() > length {
+                added.push((matched_index, glyphs.len() - length));
+            }
         }
     }
     Ok(changed)

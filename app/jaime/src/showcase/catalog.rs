@@ -684,7 +684,7 @@ impl ExampleId {
                 "Compare semantic theme variants, component states, density, contrast, and motion."
             }
             Self::I18n => {
-                "Format translations, plurals, numbers, dates, times, and RTL navigation deterministically."
+                "Switch the language of translations, plurals, numbers, dates, and a calendar while they are shown."
             }
             Self::LucideIcons => "Browse every Lucide icon with its filename label.",
             Self::SvgCompletion => {

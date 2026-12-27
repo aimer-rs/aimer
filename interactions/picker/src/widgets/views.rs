@@ -50,10 +50,10 @@ macro_rules! field_view {
                 self
             }
 
-            /// Sets the names the panel shows, and the day its weeks begin with.
+            /// Sets the names the panel shows, and the day its weeks begin with: an [`aimer_i18n::Locale`], or names of your own.
             #[inline]
-            pub fn locale(mut self, locale: PickerLocale) -> Self {
-                self.locale = locale;
+            pub fn locale(mut self, locale: impl Into<PickerLocale>) -> Self {
+                self.locale = locale.into();
                 self
             }
         }
