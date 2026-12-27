@@ -399,8 +399,10 @@ impl SelectionSession {
     pub fn begin(self: &Rc<Self>, point: SelectionPoint, pointer: PointerKey) {
         self.ui.hide_menu();
         self.ui.set_touch(pointer.source == PointerSource::Touch);
-        claim_pointer(pointer);
+        // The session that held the selection gives back its own claim, which can be on
+        // this very pointer, so that comes before taking it.
         self.claim();
+        claim_pointer(pointer);
         self.focus();
         self.state.borrow_mut().begin(point, pointer);
         self.window.request_redraw();
@@ -416,8 +418,8 @@ impl SelectionSession {
     pub fn begin_range(self: &Rc<Self>, anchor: SelectionPoint, focus: SelectionPoint, pointer: PointerKey) {
         self.ui.hide_menu();
         self.ui.set_touch(pointer.source == PointerSource::Touch);
-        claim_pointer(pointer);
         self.claim();
+        claim_pointer(pointer);
         self.focus();
         {
             let mut state = self.state.borrow_mut();
@@ -1152,6 +1154,22 @@ mod tests {
         assert_eq!(second.selected_range(), Some(0..0));
         assert_eq!(third.selected_range(), Some(0..5));
         assert_eq!(session.selected_text(), "first\n\nthird");
+    }
+
+    #[test]
+    fn a_gesture_keeps_its_pointer_when_the_session_before_never_heard_the_release() {
+        let window = window();
+        let coordinator = Rc::new(SelectionCoordinator::default());
+        let sessions = [0, 1].map(|_| SelectionSession::new(window.clone(), coordinator.clone(), SELECTION_COLOR));
+        let (_first_geometry, first) = participant(&sessions[0], &window, "first", 0.0);
+        let (_second_geometry, second) = participant(&sessions[1], &window, "second", 40.0);
+        let pointer = PointerKey::new(aimer_events::pointer::PointerSource::Mouse, 0);
+
+        sessions[0].begin(SelectionPoint::new(first, 0), pointer);
+        sessions[1].begin(SelectionPoint::new(second, 0), pointer);
+
+        assert_eq!(sessions[1].active_pointer(), Some(pointer));
+        sessions[1].end(pointer);
     }
 
     #[test]

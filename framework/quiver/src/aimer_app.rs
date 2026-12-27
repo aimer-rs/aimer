@@ -1958,6 +1958,7 @@ mod tests {
     mod touch_scroll;
     mod trackpad_gestures;
     mod transparent_elements;
+    mod two_selection_areas;
     mod window_drag;
     mod window_resize;
 

@@ -41,7 +41,7 @@
 //! assert!(!is_pointer_claimed(finger));
 //! ```
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use crate::components::event_element::PointerKey;
 
@@ -59,6 +59,9 @@ aimer_tls::thread_local! {
     /// event loop and read by the widget tree on that same thread.
     static CLAIMED: RefCell<[Option<PointerKey>; MAX_CLAIMED_POINTERS]> =
         const { RefCell::new([None; MAX_CLAIMED_POINTERS]) };
+
+    /// How many deliveries of a pointer release are in progress, one inside the other.
+    static RELEASES_IN_DELIVERY: Cell<usize> = const { Cell::new(0) };
 }
 
 /// Takes the gesture of `pointer` for the caller.
@@ -107,6 +110,38 @@ pub fn release_pointer(pointer: PointerKey) -> bool {
     })
 }
 
+/// The delivery of one pointer release, from the dispatcher it entered by down to the elements.
+///
+/// An element with a child view of its own delivers the release again, through a dispatcher of its
+/// own, and may offer it to several of them: a scrollable asks its bars before its content. The
+/// claim has to stand until the last of them has heard, since a gesture tells its own release by
+/// the claim it holds, so it expires when the delivery that is around all the others ends.
+///
+/// The end is noted on drop, so that a handler that panics cannot leave a delivery open.
+pub(crate) struct ReleaseDelivery {
+    pointer: PointerKey,
+}
+
+impl ReleaseDelivery {
+    /// Begins delivering the release of `pointer`.
+    pub(crate) fn begin(pointer: PointerKey) -> Self {
+        RELEASES_IN_DELIVERY.with(|depth| depth.set(depth.get() + 1));
+        Self { pointer }
+    }
+}
+
+impl Drop for ReleaseDelivery {
+    fn drop(&mut self) {
+        let around = RELEASES_IN_DELIVERY.with(|depth| {
+            depth.set(depth.get() - 1);
+            depth.get()
+        });
+        if around == 0 {
+            release_pointer(self.pointer);
+        }
+    }
+}
+
 /// Reports whether a descendant has already begun a gesture with `pointer`.
 ///
 /// This is the question an ancestor that arbitrates drags asks before starting
@@ -144,6 +179,19 @@ mod tests {
     use aimer_events::pointer::PointerSource;
 
     use super::*;
+
+    #[test]
+    fn a_claim_stands_until_the_outermost_delivery_of_the_release_ends() {
+        let pointer = PointerKey::new(PointerSource::Mouse, 71);
+        claim_pointer(pointer);
+
+        let outer = ReleaseDelivery::begin(pointer);
+        drop(ReleaseDelivery::begin(pointer));
+        assert!(is_pointer_claimed(pointer), "another child view is still to hear the release");
+        drop(outer);
+
+        assert!(!is_pointer_claimed(pointer));
+    }
 
     fn finger(id: u64) -> PointerKey {
         PointerKey::new(PointerSource::Touch, id)

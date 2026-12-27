@@ -942,7 +942,8 @@ impl EventDispatcher {
     /// Delivery is also where a [pointer claim](crate::pointer_claim) expires: a
     /// claim describes a gesture in progress, so it cannot outlive the pointer
     /// that made it. Whatever a descendant forgot to give back is released once
-    /// the pointer goes up, and cancellation drops every claim at once — without
+    /// the pointer has gone up for every element, those in a child view with a
+    /// dispatcher of its own included, and cancellation drops every claim at once — without
     /// which a single missed release would leave an enclosing scrollable
     /// standing down forever.
     pub fn dispatch(&mut self, root: &dyn Element, pos: Vec2d, event: &ElementEvent) -> EventResult {
@@ -952,12 +953,17 @@ impl EventDispatcher {
         // Hit testing is by position, so an element that must see a scroll before
         // its children can absorb it learns here that this is one.
         aimer_events::pointer::note_routing_scroll(matches!(event, ElementEvent::Scroll { .. }));
+        let release = match event {
+            ElementEvent::PointerUp(pointer) => Some(pointer_claim::ReleaseDelivery::begin(PointerKey::new(
+                pointer.source,
+                pointer.id,
+            ))),
+            _ => None,
+        };
         let result = self.route(root, pos, event);
+        drop(release);
         aimer_events::pointer::note_routing_scroll(false);
         match event {
-            ElementEvent::PointerUp(pointer) => {
-                pointer_claim::release_pointer(PointerKey::new(pointer.source, pointer.id));
-            }
             ElementEvent::PointerExited(source, id) => {
                 // The exit was routed like any other event, by position, which
                 // reaches only what is under wherever the pointer happens to be

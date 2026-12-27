@@ -99,6 +99,7 @@ aimer_svg.workspace = true
 # Locates widget content for the capture widget's tests.
 aimer_capture.workspace = true
 aimer_text.workspace = true
+aimer_text_selection.workspace = true
 aimer_space.workspace = true
 aimer_macro.workspace = true
 aimer_container.workspace = true
