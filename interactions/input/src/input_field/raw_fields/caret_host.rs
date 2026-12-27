@@ -311,6 +311,7 @@ impl Drawable for RawTextFieldHost {
         self.learn_identity();
         self.field.update(ctx);
         self.sync_caret_placement(ctx);
+        self.field.sync_touch_handles(ctx);
         self.sync_embed_placement(ctx);
         // The caret is drawn last, over the embeds: what hangs from it, a completion menu, reaches over
         // the lines below the caret, and a rendered block there must not be drawn over it.
@@ -323,6 +324,7 @@ impl Drawable for RawTextFieldHost {
             return false;
         }
         self.sync_caret_placement(ctx);
+        self.field.sync_touch_handles(ctx);
         self.sync_embed_placement(ctx);
         true
     }
@@ -331,6 +333,7 @@ impl Drawable for RawTextFieldHost {
         self.learn_identity();
         self.field.update_retained(ctx);
         self.sync_caret_placement(ctx);
+        self.field.sync_touch_handles(ctx);
         self.sync_embed_placement(ctx);
         // The caret is drawn last, over the embeds: what hangs from it, a completion menu, reaches over
         // the lines below the caret, and a rendered block there must not be drawn over it.

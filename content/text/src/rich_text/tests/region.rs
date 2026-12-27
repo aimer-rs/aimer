@@ -516,7 +516,13 @@ fn dragging_a_knob_that_sits_over_the_glyphs_adjusts_the_selection_instead_of_re
         end.center_y,
         0,
     )));
-    let _ = texts[0].on_event(&ElementEvent::PointerMove(touch_at(25.0, 40.0, 0)));
+    // One row down and 25 back, wherever on the knob the finger landed: a knob
+    // follows the finger's travel, not the line the finger happens to cover.
+    let _ = texts[0].on_event(&ElementEvent::PointerMove(touch_at(
+        end.center_x - 25.0,
+        end.center_y + 30.0,
+        0,
+    )));
 
     assert!(grab.is_consumed(), "the knob takes the press");
     assert_eq!(selected(&texts[0]), Some(0..5), "the start stayed put");

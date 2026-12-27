@@ -1951,6 +1951,7 @@ mod tests {
     mod text_field_caret;
     mod text_field_chrome;
     mod text_field_in_scrollable;
+    mod text_field_touch_handles;
     mod text_follows_resize;
     mod theme_controller;
     mod theme_switch;
@@ -1958,6 +1959,7 @@ mod tests {
     mod touch_scroll;
     mod trackpad_gestures;
     mod transparent_elements;
+    mod selection_edge_scroll;
     mod two_selection_areas;
     mod window_drag;
     mod window_resize;

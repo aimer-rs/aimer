@@ -818,6 +818,8 @@ pub(crate) struct RawTextField {
     pub touch_hold: TouchHold,
     /// The shared selection participant installed by the enclosing area.
     pub(crate) selection: RefCell<Option<SelectionParticipant>>,
+    /// The knobs a finger drags to adjust the selection, shared with the field this one replaces.
+    pub(super) touch_handles: RefCell<Rc<super::touch_handles::TouchHandles>>,
     /// The area endpoints last mirrored with the cursor, together with the
     /// controller revision they belonged to, so unchanged layout passes skip
     /// copying the text and recounting graphemes.
@@ -872,6 +874,7 @@ impl Rebuildable for RawTextField {
 
         self.highlights.adopt(&old.highlights);
         self.adopt_menu_from(old);
+        self.touch_handles.replace(old.touch_handles());
         self.focused.set(old.focused.get());
         self.observed_revision.set(old.observed_revision.get());
         self.native_session.set(old.native_session.get());
@@ -1140,6 +1143,7 @@ impl RawTextField {
             menu_shape: Cell::new(None),
             touch_hold: TouchHold::new(),
             selection: RefCell::new(selection),
+            touch_handles: RefCell::default(),
             synced_area_endpoints: Cell::new(None),
             #[cfg(test)]
             area_sync_scans: Cell::new(0),

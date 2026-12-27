@@ -910,6 +910,7 @@ impl Drawable for RawRichText {
         }
         if self.selectable && self.owns_session() {
             let session = self.session();
+            session.follow_scroll();
             ui::track_menu(&session);
             ui::track_handles(&session);
         }
@@ -1088,6 +1089,7 @@ impl Drawable for RawRichText {
         // through the modal host's overlay, clear of every clip.
         if self.selectable && self.owns_session() {
             let session = self.session();
+            session.follow_scroll();
             ui::track_menu(&session);
             ui::track_handles(&session);
         }

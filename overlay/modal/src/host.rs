@@ -917,9 +917,16 @@ impl EventElement for RawModalOverlay {
             return EventResult::ignored().with_pointer_release(pointer);
         }
         let mut result = EventResult::ignored();
+        let mut swallows = !entries.is_empty();
         for entry in entries.iter().rev() {
             let pos = hit_position(event);
             let entry_result = dispatch_hosted_event(entry, pos, event);
+            if PRESS_THROUGH.take() {
+                // What is under this entry is asked next: another one, or the page.
+                swallows = false;
+                continue;
+            }
+            swallows = true;
             if let Some(pointer) = pointer {
                 self.track_promoted_capture(entry_result, pointer);
             }
@@ -928,7 +935,7 @@ impl EventElement for RawModalOverlay {
                 return self.forward_child_redraw(result);
             }
         }
-        self.forward_child_redraw(result.merge(EventResult::from(!entries.is_empty())))
+        self.forward_child_redraw(result.merge(EventResult::from(swallows)))
     }
 }
 
@@ -1091,6 +1098,16 @@ fn event_pointer_key(event: &ElementEvent) -> Option<PointerKey> {
         ElementEvent::PointerExited(source, id) => Some(PointerKey::new(*source, *id)),
         _ => None,
     }
+}
+
+thread_local! {
+    /// Set by an entry that dismisses itself for a press it leaves to what is under it.
+    static PRESS_THROUGH: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Leaves the press being dispatched to what is under the entry that answers it.
+pub(crate) fn let_press_through() {
+    PRESS_THROUGH.set(true);
 }
 
 fn dispatch_hosted_event(entry: &HostedModal, pos: aimer_attribute::Vec2d, event: &ElementEvent) -> EventResult {

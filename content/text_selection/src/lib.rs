@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 pub mod cursor;
 pub mod handles;
+mod order;
 mod participant;
 pub mod selectable;
 mod selection_area;
@@ -206,6 +207,9 @@ pub struct SelectionState {
     selection_before_gesture: Option<Option<PointSelection>>,
     active_pointer: Option<PointerKey>,
     dragged: bool,
+    /// The two ends of the word a touch hold began the gesture with, in document
+    /// order. It stays selected whichever way the finger then goes.
+    held_word: Option<(SelectionPoint, SelectionPoint)>,
 }
 
 impl SelectionState {
@@ -215,6 +219,22 @@ impl SelectionState {
         self.selection = Some(PointSelection::collapsed(point));
         self.active_pointer = Some(pointer);
         self.dragged = false;
+        self.held_word = None;
+    }
+
+    /// Selects the word `start..end` and takes ownership of `pointer`, keeping
+    /// that word selected for as long as the gesture lasts.
+    ///
+    /// `start` must not come after `end` in the text.
+    pub fn begin_word(&mut self, start: SelectionPoint, end: SelectionPoint, pointer: PointerKey) {
+        self.begin(start.clone(), pointer);
+        self.held_word = Some((start, end.clone()));
+        self.update(end, pointer);
+    }
+
+    /// The word the current gesture is holding, if a touch hold began it.
+    pub fn held_word(&self) -> Option<&(SelectionPoint, SelectionPoint)> {
+        self.held_word.as_ref()
     }
 
     /// Moves the focus to `point`, ignoring pointers that did not begin the
@@ -238,6 +258,7 @@ impl SelectionState {
         }
         self.active_pointer = None;
         self.selection_before_gesture = None;
+        self.held_word = None;
         true
     }
 
@@ -246,6 +267,7 @@ impl SelectionState {
         if let Some(selection) = self.selection_before_gesture.take() {
             self.selection = selection;
         }
+        self.held_word = None;
         self.active_pointer = None;
         self.dragged = false;
     }
@@ -253,6 +275,7 @@ impl SelectionState {
     /// Drops the selection and any gesture in progress.
     pub fn clear(&mut self) {
         self.selection = None;
+        self.held_word = None;
         self.selection_before_gesture = None;
         self.active_pointer = None;
         self.dragged = false;
@@ -261,6 +284,7 @@ impl SelectionState {
     /// Replaces the selection outside of any gesture.
     pub fn set(&mut self, selection: PointSelection) {
         self.selection = Some(selection);
+        self.held_word = None;
         self.selection_before_gesture = None;
         self.active_pointer = None;
         self.dragged = false;

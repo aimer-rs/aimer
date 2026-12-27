@@ -228,6 +228,27 @@ impl VisitorElement for SelectionAreaElement {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
+
+    /// Keeps a press on a knob from the subtree.
+    ///
+    /// The knobs are drawn over everything in the region, but routing asks the
+    /// innermost element first. A scroll view inside the region would take the
+    /// press on a knob for the start of a scroll, wherever the knob hangs over a
+    /// gap and not over a text that would have known better. A wheel is not about
+    /// the knob, and still reaches what is under it.
+    fn hit_test_children_at<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
+        if aimer_events::pointer::is_routing_scroll() || !self.session.is_over_handle(pos) {
+            visitor(self.child.as_ref());
+        }
+    }
+
+    fn hit_test_children_at_reversed<'a>(&'a self, pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
+        self.hit_test_children_at(pos, visitor);
+    }
+
+    fn occlusion_children_at<'a>(&'a self, _pos: Vec2d, visitor: &mut dyn FnMut(&'a dyn Element)) {
+        visitor(self.child.as_ref());
+    }
 }
 
 impl Element for SelectionAreaElement {
@@ -240,6 +261,7 @@ impl Drawable for SelectionAreaElement {
     fn update(&self, ctx: &BuildContext) {
         self.session.begin_frame();
         self.scoped(ctx, |ctx| self.child.update(ctx));
+        self.session.follow_scroll();
         // Neither piece of furniture is painted into this canvas: each knob
         // hangs outside the line it marks and the callout floats above the
         // whole selection, so both go through the modal host's overlay, where

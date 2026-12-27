@@ -421,7 +421,7 @@ pub fn frame_origin(abs_x: f32, abs_y: f32) -> Vec2d {
 /// single transition from waiting to active selection.
 pub fn enter_hold(session: &Rc<SelectionSession>, slot: &Rc<SelectionSlot>, offset: usize, pointer: PointerKey) {
     let word = word_range_at(&slot.text(), offset);
-    session.begin_range(
+    session.begin_word(
         SelectionPoint::new(Rc::clone(slot), word.start),
         SelectionPoint::new(Rc::clone(slot), word.end),
         pointer,
@@ -638,5 +638,54 @@ mod tests {
     #[test]
     fn an_empty_text_selects_nothing() {
         assert_eq!(word_range_at("", 0), 0..0);
+    }
+
+    /// One line of `text`, ten logical pixels a character, at `y = 0`.
+    fn held_line(text: &str) -> (Rc<SelectionSession>, Rc<SelectionSlot>, Rc<crate::selectable::TextGeometry>) {
+        let window = aimer_widget::base::WindowHandle::headless(winit::dpi::PhysicalSize::new(400, 800), 1.0);
+        let session = SelectionSession::new(
+            window.clone(),
+            Rc::new(crate::selectable::SelectionCoordinator::default()),
+            aimer_widget::base::Color::Rgba(51, 153, 255, 96),
+        );
+        let geometry = Rc::new(crate::selectable::TextGeometry::new(window));
+        geometry.bounds.save(0.0, 0.0, text.len() as f32 * 10.0, 16.0);
+        *geometry.regions.borrow_mut() = (0..text.len())
+            .map(|index| {
+                crate::TextHitRegion::new(
+                    index..index + 1,
+                    aimer_attribute::Bounds::new(index as f32 * 10.0, 0.0, 10.0, 16.0),
+                )
+            })
+            .collect();
+        let slot = session.register(Rc::from(text), Rc::downgrade(&geometry) as _);
+        slot.stamp();
+        session.begin_frame();
+        (session, slot, geometry)
+    }
+
+    #[test]
+    fn a_held_word_stays_selected_whichever_way_the_finger_then_goes() {
+        let (session, slot, _geometry) = held_line("one three five");
+        enter_hold(&session, &slot, 6, pointer(0));
+        assert_eq!(slot.selected_range(), Some(4..9), "the word under the finger");
+
+        for (x, expected) in [(60.0, 4..9), (10.0, 1..9), (120.0, 4..12), (0.0, 0..9), (70.0, 4..9)] {
+            assert!(session.extend_to_position(x, 8.0, pointer(0)));
+            assert_eq!(slot.selected_range(), Some(expected), "finger at {x}");
+        }
+        session.end(pointer(0));
+        assert_eq!(slot.selected_range(), Some(4..9));
+    }
+
+    #[test]
+    fn a_word_held_in_an_earlier_gesture_does_not_hold_the_next_one() {
+        let (session, slot, _geometry) = held_line("one three five");
+        enter_hold(&session, &slot, 6, pointer(0));
+        session.end(pointer(0));
+
+        session.begin(SelectionPoint::new(Rc::clone(&slot), 0), pointer(1));
+        assert!(session.extend_to_position(20.0, 8.0, pointer(1)));
+        assert_eq!(slot.selected_range(), Some(0..2));
     }
 }

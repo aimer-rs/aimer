@@ -35,6 +35,7 @@ pub mod pointer_occlusion;
 pub mod rebuild_stats;
 // #[doc(hidden)]
 pub mod caret_reveal;
+pub mod edge_scroll;
 pub mod keyboard_inset;
 pub mod reconciliation_plan;
 pub mod relative_units;

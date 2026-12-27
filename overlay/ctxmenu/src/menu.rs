@@ -83,6 +83,7 @@ pub struct ContextMenu {
     dismiss_on_select: bool,
     barrier_color: Color,
     animation: Option<ModalAnimation>,
+    press_through: Option<Rc<dyn Fn(Vec2d) -> bool>>,
     /// Custom content, or `None` to build rows from the items.
     child: Option<ChildBuilder>,
     /// Where this widget was created, for an inspector.
@@ -113,6 +114,7 @@ impl ContextMenu {
             dismiss_on_select: true,
             barrier_color: Color::Transparent,
             animation: None,
+            press_through: None,
             child: None,
         }
     }
@@ -218,6 +220,14 @@ impl ContextMenu {
         self
     }
 
+    /// Lets a press outside the menu reach what is under it where `press_through` says
+    /// so; it closes the menu as well. See [`Floating::press_through`].
+    #[inline]
+    pub fn press_through(mut self, press_through: impl Fn(Vec2d) -> bool + 'static) -> Self {
+        self.press_through = Some(Rc::new(press_through));
+        self
+    }
+
     /// Replaces the rows with content of one's own.
     ///
     /// The style's panel and padding are still drawn around it, and the content
@@ -287,6 +297,9 @@ impl ContextMenu {
             .barrier_color(barrier_color);
         if let Some(animation) = animation {
             floating = floating.animation(animation);
+        }
+        if let Some(press_through) = self.press_through.clone() {
+            floating = floating.press_through(move |pos| press_through(pos));
         }
         let handle = floating.child(self).show();
         dismiss.claim(handle.clone());

@@ -4,14 +4,21 @@ use aimer_canvas::Canvas;
 use aimer_cupid::draw_cmd::Rect;
 use aimer_events::element::ElementEvent;
 use aimer_events::pointer::{PointerButton, PointerInfo};
+use aimer_utils::AnimInstant;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{Drawable, Element, LayoutElement};
 use aimer_widget::{request_mouse_region_hover_reconciliation, with_deferred_mouse_region_hover_reconciliation};
 
 use crate::raw_scroll::{DragMode, RawScrollableContainer};
 use crate::scrollable::cache_extent::cache_rect;
-use crate::scrollable::constants::SNAP_EPSILON;
+use crate::scrollable::constants::{FRAME_REF_120, MAX_FRAME_DT, SNAP_EPSILON};
 use crate::scrollable::recovery_end::finish_overscroll_recovery;
+
+/// One pixel the way `velocity` goes, and none where it is zero.
+#[inline]
+fn axis_step(velocity: f32) -> f32 {
+    if velocity == 0.0 { 0.0 } else { velocity.signum() }
+}
 
 /// Logical pixels kept between a revealed caret and the edge of the view.
 const CARET_MARGIN: f32 = 16.0;
@@ -400,6 +407,15 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
         self.ctrl.device_scale.set(ctx.device_scale);
 
         self.reveal_caret(ctx, transform, (viewport_w, viewport_h));
+        if let Some(drag) = aimer_widget::edge_scroll::pending_for(self.caret_scope()) {
+            let since_last_frame = self
+                .ctrl
+                .last_frame_time
+                .get()
+                .map_or(FRAME_REF_120, |last| AnimInstant::now().duration_since(last).as_secs_f32())
+                .min(MAX_FRAME_DT);
+            self.scroll_at_edge(ctx, transform, (viewport_w, viewport_h), drag, since_last_frame);
+        }
 
         let mut offset = self.ctrl.scroll_offset.get();
 
@@ -807,6 +823,70 @@ impl<E: Element> RawScrollableContainer<E> {
         aimer_widget::caret_reveal::consume_by(moved.x, moved.y);
         // The next update answers the rest: the keyboard may still be making room.
         self.ctrl.request_animation_frame();
+    }
+
+    /// Moves the content while a drag, such as a selection knob, is held at an edge
+    /// of this viewport, by as far as `elapsed` seconds carry it.
+    ///
+    /// An axis that has nothing to move, because the finger is clear of its edges or
+    /// the content is at its end, is left to the scrollable around this one.
+    fn scroll_at_edge(
+        &self,
+        ctx: &BuildContext,
+        origin: (f32, f32),
+        viewport: (f32, f32),
+        drag: aimer_widget::edge_scroll::EdgeDrag,
+        elapsed: f32,
+    ) {
+        use aimer_widget::edge_scroll::{edge_velocity, hand_over, scrolled};
+
+        let axis = self.ctrl.axis;
+        let ready = !self.ctrl.awaiting_first_range();
+        let mut view_end = origin.1 + viewport.1;
+        // Behind the keyboard there is no edge to reach.
+        if let Some(keyboard_top) = self.keyboard_top(ctx)
+            && keyboard_top > origin.1
+        {
+            view_end = view_end.min(keyboard_top);
+        }
+        let view_y = axis.scrolls_vertically().then_some((origin.1, view_end));
+        let view_x = axis.scrolls_horizontally().then_some((origin.0, origin.0 + viewport.0));
+        let speed = |asked: bool, view: Option<(f32, f32)>, at: f32| match view {
+            Some((start, end)) if ready && asked => edge_velocity(start, end, at),
+            _ => 0.0,
+        };
+        let velocity = Vec2d {
+            x: speed(drag.horizontal, view_x, drag.at.x),
+            y: speed(drag.vertical, view_y, drag.at.y),
+        };
+        // The internal offset is negative toward the content end. Whether there is
+        // room is asked with a whole pixel, not with this frame's step, which can be
+        // too small to show in the offset of a long page.
+        let before = self.ctrl.scroll_offset.get();
+        let probe = self.ctrl.clamp_offset(Vec2d {
+            x: before.x - axis_step(velocity.x),
+            y: before.y - axis_step(velocity.y),
+        });
+        let (moves_x, moves_y) = (probe.x != before.x, probe.y != before.y);
+        if drag.vertical && !moves_y {
+            hand_over(true, view_y);
+        }
+        if drag.horizontal && !moves_x {
+            hand_over(false, view_x);
+        }
+        if !moves_x && !moves_y {
+            return;
+        }
+        let target = self.ctrl.clamp_offset(Vec2d {
+            x: if moves_x { before.x - velocity.x * elapsed } else { before.x },
+            y: if moves_y { before.y - velocity.y * elapsed } else { before.y },
+        });
+        self.ctrl.cancel_fling();
+        self.ctrl.begin_scroll();
+        self.ctrl.set_scroll_offset(target);
+        scrolled();
+        // Not a scroll frame: the selection has to be placed again as well.
+        aimer_events::window::request_animation_frame();
     }
 
     fn anchored<R>(&self, visible: Vec2d, window: (f32, f32, f32, f32), layout: impl FnOnce() -> R) -> (R, f32) {

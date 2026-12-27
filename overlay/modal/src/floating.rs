@@ -70,6 +70,7 @@ pub struct Floating<W = RequiredChild> {
     barrier_dismissible: bool,
     escape_dismissible: bool,
     on_escape: Option<Rc<dyn Fn()>>,
+    press_through: Option<Rc<dyn Fn(Vec2d) -> bool>>,
     viewport_margin: f32,
     respect_safe_area: bool,
     scope: Option<ModalScope>,
@@ -100,6 +101,7 @@ impl Floating {
             barrier_dismissible: true,
             escape_dismissible: true,
             on_escape: None,
+            press_through: None,
             viewport_margin: 0.0,
             respect_safe_area: true,
             scope: None,
@@ -205,6 +207,19 @@ impl Floating {
         self
     }
 
+    /// Lets a press outside the panel reach what is under it where `press_through`
+    /// says so, in the logical pixels of the window.
+    ///
+    /// The press still dismisses the panel. Without this it does only that, and what is
+    /// under the finger needs a second one. It is for what the panel is about and leaves
+    /// in sight, such as the knobs of the selection that a callout belongs to: answer
+    /// `false` for anything that does not take the pointer itself.
+    #[inline]
+    pub fn press_through(mut self, press_through: impl Fn(Vec2d) -> bool + 'static) -> Self {
+        self.press_through = Some(Rc::new(press_through));
+        self
+    }
+
     /// Sets a margin the panel keeps from every edge of the viewport.
     ///
     /// It is folded into the region the system already reserves, so it only
@@ -248,6 +263,7 @@ impl Floating {
             barrier_dismissible: self.barrier_dismissible,
             escape_dismissible: self.escape_dismissible,
             on_escape: self.on_escape,
+            press_through: self.press_through,
             viewport_margin: self.viewport_margin,
             respect_safe_area: self.respect_safe_area,
             scope: self.scope,
@@ -308,6 +324,7 @@ impl<W: Widget + 'static> Floating<W> {
             barrier_dismissible: self.barrier_dismissible,
             escape_dismissible: self.escape_dismissible,
             on_escape: self.on_escape,
+            press_through: self.press_through,
             viewport_margin: self.viewport_margin,
             respect_safe_area: self.respect_safe_area,
             child_bounds: RefCell::new(None),
@@ -364,6 +381,7 @@ struct RawFloating {
     barrier_dismissible: bool,
     escape_dismissible: bool,
     on_escape: Option<Rc<dyn Fn()>>,
+    press_through: Option<Rc<dyn Fn(Vec2d) -> bool>>,
     viewport_margin: f32,
     respect_safe_area: bool,
     child_bounds: RefCell<Option<(Vec2d, Vec2d)>>,
@@ -555,6 +573,9 @@ impl EventElement for RawFloating {
             ElementEvent::PointerDown(pointer)
                 if self.barrier_dismissible && !contains(&self.child_bounds, pointer.pos) =>
             {
+                if self.press_through.as_ref().is_some_and(|through| through(pointer.pos)) {
+                    host::let_press_through();
+                }
                 true
             }
             ElementEvent::KeyInput {

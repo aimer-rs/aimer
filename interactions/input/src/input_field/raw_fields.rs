@@ -117,6 +117,7 @@ mod link;
 mod locate;
 mod menu;
 mod semantics;
+mod touch_handles;
 
 mod event;
 mod layout;

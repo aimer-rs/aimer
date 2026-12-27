@@ -163,6 +163,13 @@ pub fn enter_scope(id: usize) -> ScopeGuard {
     ScopeGuard(())
 }
 
+/// The innermost scope that is open, which is the scrollable around whatever is
+/// updating now.
+#[inline]
+pub fn innermost_scope() -> Option<usize> {
+    SCOPES.with(|scopes| scopes.borrow().last().copied())
+}
+
 /// Records where the focused field's caret is, and which scopes enclose it.
 ///
 /// Called from the field's paint. A caret that merely moved because something

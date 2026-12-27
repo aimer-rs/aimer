@@ -143,7 +143,10 @@ impl RawTextField {
         let on_chosen = Rc::clone(&shared);
         self.close_menu();
         let listed = in_groups(before, items(&actions, super::PLATFORM_IS_MAC), after);
+        let knobs = Rc::downgrade(&self.touch_handles());
         let handle = ContextMenu::new()
+            // The knobs it is offered with are dragged by the press that closes it.
+            .press_through(move |pos| knobs.upgrade().is_some_and(|knobs| knobs.has_knob_at(pos)))
             .shape(shape)
             // The look is for the list of a desktop: a pill that a finger asks for keeps the one that suits a finger.
             .style(self.menu_style(shape))

@@ -199,7 +199,7 @@ impl LayoutElement for RawTextField {
     /// elements: without these bounds a focus wrapper is treated as covering
     /// the whole window, so the last field in a form wins every pointer press.
     fn pos_start_end(&self) -> Option<(aimer_attribute::Vec2d, aimer_attribute::Vec2d)> {
-        self.cached_bounds.pos_start_end()
+        self.bounds_with_handles()
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {

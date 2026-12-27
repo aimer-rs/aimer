@@ -21,6 +21,12 @@ impl EventElement for RawTextField {
             self.sync_cursor_from_area();
             return result.with_redraw();
         }
+        if self.enable
+            && self.area_participant().is_none()
+            && let Some(result) = self.touch_handles_event(event)
+        {
+            return result;
+        }
         let active_before = self.mouse_held.get();
         let consumed = (|| {
             if !self.enable && !matches!(event, ElementEvent::FocusLost | ElementEvent::PointerExited(_, _)) {

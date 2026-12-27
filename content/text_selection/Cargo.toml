@@ -34,8 +34,13 @@ aimer_widget.workspace = true
 unicode-segmentation.workspace = true
 unicode-bidi.workspace = true
 
+[[bench]]
+name = "drag"
+harness = false
+
 [dev-dependencies]
 aimer_text.workspace = true
+criterion.workspace = true
 winit.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]

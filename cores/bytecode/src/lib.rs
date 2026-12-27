@@ -23,7 +23,7 @@ ops!(
     // and N for the other sizes.
     Jmp4, Jmp4Imm, Jmp8, Jmp8Imm, JmpF, JmpN, JmpNImm, Check4, Check4Imm, Check8, Check8Imm, CheckF, CheckN, CheckNImm,
     // Switch for the values from 0 on.
-    Table, // JmpF with a constant, which is a whole number.
+    Table,   // JmpF with a constant, which is a whole number.
     JmpFImm, // Load and JmpEq: `a` has the pointer, `k` the offset above four bits for the size.
     LoadEq,
     // Tails, see `driver/src/tail.rs`. Find and Gone skip the next instruction: Find when it succeeds, Gone when there is nothing to drop.

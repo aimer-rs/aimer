@@ -2,16 +2,34 @@ use std::cell::{Cell, RefCell};
 use std::ops::Range;
 use std::rc::{Rc, Weak};
 
-use aimer_attribute::Bounds;
+use aimer_attribute::{Bounds, Vec2d};
 use aimer_events::pointer::PointerSource;
 use aimer_widget::base::{Color, WindowHandle};
-use aimer_widget::{FocusNode, PointerKey, claim_pointer, is_pointer_claimed, release_pointer};
+use aimer_widget::{FocusNode, PointerKey, claim_pointer, edge_scroll, is_pointer_claimed, release_pointer};
 
 use crate::TextSource;
 use crate::handles::HandleSide;
+use crate::order::{DocumentOrder, PaintedFrame};
 use crate::selectable::{Selectable, SelectionCoordinator};
 use crate::ui::SelectionUi;
 use crate::{PointSelection, SelectionPoint, SelectionState};
+
+/// How far a finger travels before holding it at an edge scrolls, in logical
+/// pixels. A word held near the edge of the screen must not run off by itself.
+const EDGE_SCROLL_TRAVEL: f32 = 10.0;
+
+/// The finger that is dragging a selection or one of its knobs.
+#[derive(Clone, Copy)]
+pub(crate) struct FingerDrag {
+    /// Where the drag began.
+    pub from: Vec2d,
+    /// Where the finger is now.
+    pub at: Vec2d,
+    /// The [`edge_scroll::generation`] the selection was last placed under.
+    pub generation: u64,
+    /// Whether the finger has travelled far enough to scroll at an edge.
+    pub travelled: bool,
+}
 
 /// A participant's registration inside a [`SelectionSession`].
 ///
@@ -29,8 +47,15 @@ use crate::{PointSelection, SelectionPoint, SelectionState};
 pub struct SelectionSlot {
     session: Weak<SelectionSession>,
     text: RefCell<TextSource>,
-    draw_stamp: Cell<u64>,
-    pending_stamp: Cell<u64>,
+    /// The place of this participant in the [document order](crate::order).
+    pub(crate) rank: Cell<u64>,
+    /// When it last painted: the frame, and the turn within it. Zero is never.
+    pub(crate) painted_in: Cell<u64>,
+    pub(crate) turn: Cell<u64>,
+    /// The first frame it painted in, before which nothing said where it belongs.
+    pub(crate) first_painted_in: Cell<u64>,
+    /// The innermost scrollable this participant last updated in.
+    scroll_scope: Cell<Option<usize>>,
     selectable: Weak<dyn Selectable>,
 }
 
@@ -72,8 +97,9 @@ impl SelectionSlot {
     #[inline]
     pub fn stamp(&self) {
         if let Some(session) = self.session() {
-            self.pending_stamp.set(session.next_stamp());
+            session.collecting.note(self);
         }
+        self.scroll_scope.set(edge_scroll::innermost_scope());
     }
 
     /// The part of this participant's text that is selected, if any.
@@ -93,23 +119,10 @@ impl SelectionSlot {
         self.session()?.endpoints_of(self)
     }
 
-    /// Draw order of the last completed frame; participants that never painted
-    /// come last.
-    fn order(&self) -> u64 {
-        match self.draw_stamp.get() {
-            0 => u64::MAX,
-            stamp => stamp,
-        }
-    }
-
-    /// Publishes the stamp collected during the last frame as this
-    /// participant's document order.
+    /// The place of this participant in the document order.
     #[inline]
-    fn commit_stamp(&self) {
-        let pending = self.pending_stamp.get();
-        if pending != 0 {
-            self.draw_stamp.set(pending);
-        }
+    fn order(&self) -> u64 {
+        self.rank.get()
     }
 
     fn geometry(&self) -> Option<Rc<dyn Selectable>> {
@@ -134,9 +147,10 @@ impl SelectionSlot {
 /// assert_eq!(session.selected_text(), "Hello");
 /// ```
 pub struct SelectionSession {
-    slots: RefCell<Vec<Weak<SelectionSlot>>>,
+    slots: RefCell<DocumentOrder>,
     state: RefCell<SelectionState>,
-    next_stamp: Cell<u64>,
+    /// What painted in this frame, until the next one opens.
+    collecting: PaintedFrame,
     focused: Cell<bool>,
     /// The keyboard focus of the element that owns this session — the region,
     /// or a standalone text.
@@ -151,6 +165,8 @@ pub struct SelectionSession {
     window: WindowHandle,
     coordinator: Rc<SelectionCoordinator>,
     selection_color: Color,
+    /// The finger dragging the selection or a knob, while there is one.
+    pub(crate) finger: Cell<Option<FingerDrag>>,
     /// The knobs and the callout offered on top of the selection.
     pub ui: SelectionUi,
 }
@@ -161,11 +177,12 @@ impl SelectionSession {
         // Cyclic because the callout's overlay painter has to reach back into
         // the session while it paints, and must do so weakly.
         Rc::new_cyclic(|session| Self {
-            slots: RefCell::new(Vec::new()),
+            slots: RefCell::new(DocumentOrder::default()),
             state: RefCell::new(SelectionState::default()),
-            next_stamp: Cell::new(0),
+            collecting: PaintedFrame::default(),
             focused: Cell::new(false),
             focus_node: RefCell::new(FocusNode::new()),
+            finger: Cell::new(None),
             ui: SelectionUi::new(session.clone()),
             window,
             coordinator,
@@ -211,13 +228,14 @@ impl SelectionSession {
         let slot = Rc::new(SelectionSlot {
             session: Rc::downgrade(self),
             text: RefCell::new(text.into()),
-            draw_stamp: Cell::new(0),
-            pending_stamp: Cell::new(0),
+            rank: Cell::new(0),
+            painted_in: Cell::new(0),
+            turn: Cell::new(0),
+            first_painted_in: Cell::new(0),
+            scroll_scope: Cell::new(None),
             selectable,
         });
-        let mut slots = self.slots.borrow_mut();
-        slots.retain(|slot| slot.strong_count() > 0);
-        slots.push(Rc::downgrade(&slot));
+        self.slots.borrow_mut().join(&slot);
         slot
     }
 
@@ -227,10 +245,9 @@ impl SelectionSession {
     /// Called from the region's `draw`, before the subtree paints, so the order
     /// stays frozen for the whole frame.
     pub fn begin_frame(&self) {
-        for slot in self.slots.borrow().iter().filter_map(Weak::upgrade) {
-            slot.commit_stamp();
+        if let Some(frame) = self.collecting.finish() {
+            self.slots.borrow_mut().merge_frame(frame);
         }
-        self.next_stamp.set(0);
     }
 
     /// Takes the selection for this session, clearing whichever session held it.
@@ -299,6 +316,44 @@ impl SelectionSession {
         Some((start_caret, end_caret))
     }
 
+    /// The caret rectangle of one end, whether or not the other end has painted.
+    pub(crate) fn endpoint_caret(&self, side: HandleSide) -> Option<Bounds> {
+        let state = self.state.borrow();
+        let (start, end) = self.document_order(state.selection()?);
+        let point = match side {
+            HandleSide::Start => start,
+            HandleSide::End => end,
+        };
+        point.slot.geometry()?.caret_rect(point.offset)
+    }
+
+    /// Records where the dragging finger is, and scrolls what is under it while it
+    /// is held at an edge.
+    pub(crate) fn note_finger(&self, at: Vec2d) {
+        let mut drag = self.finger.get().unwrap_or_else(|| FingerDrag {
+            from: at,
+            at,
+            generation: edge_scroll::generation(),
+            travelled: false,
+        });
+        drag.at = at;
+        let (dx, dy) = (at.x - drag.from.x, at.y - drag.from.y);
+        drag.travelled |= dx * dx + dy * dy >= EDGE_SCROLL_TRAVEL * EDGE_SCROLL_TRAVEL;
+        self.finger.set(Some(drag));
+        if drag.travelled {
+            let state = self.state.borrow();
+            let scope = state.selection().and_then(|selection| selection.focus.slot.scroll_scope.get());
+            edge_scroll::track(scope, at);
+        }
+    }
+
+    /// Forgets the finger, whose gesture is over, and the scroll it was driving.
+    pub(crate) fn forget_finger(&self) {
+        if self.finger.take().is_some() {
+            edge_scroll::end();
+        }
+    }
+
     /// The rectangle the callout is placed against: the caret the selection
     /// *starts* at, in document order.
     ///
@@ -319,8 +374,8 @@ impl SelectionSession {
     /// of the pill's edge.
     pub fn menu_anchor(&self) -> Option<Bounds> {
         let anchor = self.selection_start_caret().or_else(|| self.selection_bounds())?;
-        Some(match self.handle_circles() {
-            Some((start, _)) => union_of(anchor, start.circle_bounds()),
+        Some(match self.handle_circle(HandleSide::Start) {
+            Some(start) => union_of(anchor, start.circle_bounds()),
             None => anchor,
         })
     }
@@ -339,7 +394,7 @@ impl SelectionSession {
     /// The rectangle every selected participant painted into.
     pub fn selection_bounds(&self) -> Option<Bounds> {
         let mut union: Option<Bounds> = None;
-        for slot in self.ordered_slots() {
+        for slot in self.slots.borrow().iter() {
             let Some(range) = self.range_of(&slot) else {
                 continue;
             };
@@ -360,9 +415,9 @@ impl SelectionSession {
     /// Moves one end of the selection to the offset nearest an absolute logical
     /// position, leaving the other end where it is.
     ///
-    /// This is what dragging a handle does. `side` is in document order, so the
-    /// end being dragged keeps its identity even when it overtakes the other
-    /// one.
+    /// This is what dragging a handle does. `side` is in document order, so an end
+    /// that overtakes the other one is the *other* side from then on: a drag must
+    /// ask [`Self::focus_side`] which end it holds before it moves it again.
     pub fn set_endpoint(&self, side: HandleSide, x: f32, y: f32) -> bool {
         let Some((slot, offset)) = self.offset_nearest(x, y) else {
             return false;
@@ -384,10 +439,28 @@ impl SelectionSession {
         if anchor.offset == focus.offset && Rc::ptr_eq(&anchor.slot, &focus.slot) {
             return false;
         }
+        if state
+            .selection()
+            .is_some_and(|now| now.anchor.is_same(&anchor) && now.focus.is_same(&focus))
+        {
+            // Within one character, which most moves of a finger are.
+            return true;
+        }
         state.set(PointSelection { anchor, focus });
         drop(state);
         self.window.request_redraw();
         true
+    }
+
+    /// The side, in document order, of the end that moved last.
+    pub(crate) fn focus_side(&self) -> Option<HandleSide> {
+        let state = self.state.borrow();
+        let selection = state.selection()?;
+        Some(if is_before(&selection.focus, &selection.anchor) {
+            HandleSide::Start
+        } else {
+            HandleSide::End
+        })
     }
 
     /// Starts a gesture, collapsing the selection at `point`.
@@ -429,6 +502,22 @@ impl SelectionSession {
         self.window.request_redraw();
     }
 
+    /// Starts a gesture on the word `start..end`, which stays selected however
+    /// the finger then moves.
+    ///
+    /// Extending from one fixed offset would drop the held word as soon as the
+    /// finger went back past it, so the anchor is whichever end of the word is
+    /// away from the finger.
+    pub fn begin_word(self: &Rc<Self>, start: SelectionPoint, end: SelectionPoint, pointer: PointerKey) {
+        self.ui.hide_menu();
+        self.ui.set_touch(pointer.source == PointerSource::Touch);
+        self.claim();
+        claim_pointer(pointer);
+        self.focus();
+        self.state.borrow_mut().begin_word(start, end, pointer);
+        self.window.request_redraw();
+    }
+
     /// Extends the selection to the offset nearest an absolute logical position.
     ///
     /// The participant is chosen by distance, so a position in the gap between
@@ -440,14 +529,32 @@ impl SelectionSession {
         let Some((slot, offset)) = self.offset_nearest(x, y) else {
             return false;
         };
-        if !self
-            .state
-            .borrow_mut()
-            .update(SelectionPoint::new(slot, offset), pointer)
-        {
-            return false;
+        let point = SelectionPoint::new(slot, offset);
+        let mut state = self.state.borrow_mut();
+        let before = state.selection().cloned();
+        match state.held_word().cloned() {
+            Some((start, end)) => {
+                let (anchor, focus) = around_word(start, end, point);
+                state.replace_selection(PointSelection { anchor, focus });
+            }
+            None => {
+                if !state.update(point, pointer) {
+                    return false;
+                }
+            }
         }
-        self.window.request_redraw();
+        let moved = match (&before, state.selection()) {
+            (Some(before), Some(now)) => !(before.anchor.is_same(&now.anchor) && before.focus.is_same(&now.focus)),
+            _ => true,
+        };
+        drop(state);
+        if pointer.source == PointerSource::Touch {
+            self.note_finger(Vec2d { x, y });
+        }
+        // Most moves of a pointer stay within one character and change nothing.
+        if moved {
+            self.window.request_redraw();
+        }
         true
     }
 
@@ -457,7 +564,11 @@ impl SelectionSession {
     /// next drag of that pointer is a scroll again.
     pub fn end(&self, pointer: PointerKey) -> bool {
         release_pointer(pointer);
-        self.state.borrow_mut().end(pointer)
+        let ended = self.state.borrow_mut().end(pointer);
+        if ended {
+            self.forget_finger();
+        }
+        ended
     }
 
     /// Reports whether the current gesture ever covered more than one offset.
@@ -489,6 +600,7 @@ impl SelectionSession {
     /// Restores the selection from before the current gesture.
     pub fn cancel(&self) {
         self.release_gesture_claim();
+        self.forget_finger();
         self.state.borrow_mut().cancel();
         self.window.request_redraw();
     }
@@ -507,6 +619,7 @@ impl SelectionSession {
     /// Drops the selection and the keyboard focus.
     pub fn clear(&self) {
         self.release_gesture_claim();
+        self.forget_finger();
         self.ui.hide_menu();
         self.ui.forget_gesture();
         self.state.borrow_mut().clear();
@@ -538,14 +651,18 @@ impl SelectionSession {
     pub fn select_all(self: &Rc<Self>) {
         self.claim();
         self.focus();
-        let ordered = self.ordered_slots();
-        let (Some(first), Some(last)) = (ordered.first(), ordered.last()) else {
+        let (first, last) = {
+            let slots = self.slots.borrow();
+            let ends = (slots.iter().next(), slots.iter().next_back());
+            ends
+        };
+        let (Some(first), Some(last)) = (first, last) else {
             return;
         };
         let end = last.text().len();
         self.state.borrow_mut().set(PointSelection {
-            anchor: SelectionPoint::new(Rc::clone(first), 0),
-            focus: SelectionPoint::new(Rc::clone(last), end),
+            anchor: SelectionPoint::new(first, 0),
+            focus: SelectionPoint::new(last, end),
         });
         self.window.request_redraw();
     }
@@ -569,7 +686,7 @@ impl SelectionSession {
     /// clipped or scrolled out of view still contribute.
     pub fn selected_text(&self) -> String {
         let mut parts = Vec::new();
-        for slot in self.ordered_slots() {
+        for slot in self.slots.borrow().iter() {
             let Some(range) = self.range_of(&slot) else {
                 continue;
             };
@@ -587,7 +704,13 @@ impl SelectionSession {
         let state = self.state.borrow();
         let selection = state.selection()?;
         let (start, end) = self.document_order(selection);
-        let length = slot.text().len();
+        // Every text of the region asks this in every frame, and most of them are
+        // outside the selection: they are told so before anything else is read.
+        let order = slot.order();
+        if order < start.slot.order() || order > end.slot.order() {
+            return None;
+        }
+        let length = slot.text.borrow().len();
 
         if Rc::ptr_eq(&start.slot, &end.slot) {
             if !std::ptr::eq(Rc::as_ptr(&start.slot), slot) {
@@ -606,11 +729,7 @@ impl SelectionSession {
         if is_end {
             return Some(0..end.offset.min(length));
         }
-        let order = slot.order();
-        if order > start.slot.order() && order < end.slot.order() {
-            return Some(0..length);
-        }
-        None
+        Some(0..length)
     }
 
     /// `(anchor, focus)` of the current selection as seen from `slot`; see
@@ -649,19 +768,6 @@ impl SelectionSession {
         }
     }
 
-    fn next_stamp(&self) -> u64 {
-        let stamp = self.next_stamp.get() + 1;
-        self.next_stamp.set(stamp);
-        stamp
-    }
-
-    /// The live participants, ordered by the draw order of the last frame.
-    fn ordered_slots(&self) -> Vec<Rc<SelectionSlot>> {
-        let mut slots = self.slots.borrow().iter().filter_map(Weak::upgrade).collect::<Vec<_>>();
-        slots.sort_by_key(|slot| slot.order());
-        slots
-    }
-
     /// Clamps a live endpoint inside `slot` after its text shrank.
     fn clamp_endpoints(&self, slot: &SelectionSlot, length: usize) {
         let mut state = self.state.borrow_mut();
@@ -686,9 +792,9 @@ impl SelectionSession {
     /// Picks the participant nearest an absolute logical position and asks it
     /// for the offset there.
     fn offset_nearest(&self, x: f32, y: f32) -> Option<(Rc<SelectionSlot>, usize)> {
-        let ordered = self.ordered_slots();
+        let slots = self.slots.borrow();
         let mut best: Option<(Rc<SelectionSlot>, Rc<dyn Selectable>, f32)> = None;
-        for slot in ordered {
+        for slot in slots.iter() {
             let Some(geometry) = slot.geometry() else {
                 continue;
             };
@@ -698,6 +804,10 @@ impl SelectionSession {
             let distance = distance_to_bounds(bounds, x, y);
             if best.as_ref().is_none_or(|(_, _, closest)| distance < *closest) {
                 best = Some((slot, geometry, distance));
+            }
+            if distance == 0.0 {
+                // Under the finger: nothing is nearer.
+                break;
             }
         }
         let (slot, geometry, _) = best?;
@@ -717,6 +827,28 @@ fn is_before(left: &SelectionPoint, right: &SelectionPoint) -> bool {
         return left_order < right_order;
     }
     left.offset < right.offset
+}
+
+/// The `(anchor, focus)` that covers the held word `start..end` and reaches
+/// `point`.
+///
+/// The ends of the word are clamped to the text as it is now, which can have
+/// shrunk under the finger.
+fn around_word(
+    mut start: SelectionPoint,
+    mut end: SelectionPoint,
+    point: SelectionPoint,
+) -> (SelectionPoint, SelectionPoint) {
+    for edge in [&mut start, &mut end] {
+        edge.offset = edge.offset.min(edge.slot.text().len());
+    }
+    if is_before(&point, &start) {
+        (end, point)
+    } else if is_before(&end, &point) {
+        (start, point)
+    } else {
+        (start, end)
+    }
 }
 
 /// The smallest rectangle covering both.

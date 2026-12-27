@@ -44,11 +44,11 @@ use aimer_events::element::ElementEvent;
 use aimer_events::pointer::PointerSource;
 use aimer_modal::{AnchorHandle, ModalHandle, OverlayLayer, OverlayLayerHandle, OverlayPainter};
 use aimer_widget::base::{BuildContext, Color};
-use aimer_widget::{EventResult, PointerKey, claim_pointer, release_pointer};
+use aimer_widget::{EventResult, PointerKey, claim_pointer, edge_scroll, release_pointer};
 
 use crate::handles::{HANDLE_RADIUS, HandleCircle, HandleSide, grab_span, handle_at};
 use crate::selectable::{Selectable, TextGeometry};
-use crate::session::{SelectionSession, SelectionSlot};
+use crate::session::{FingerDrag, SelectionSession, SelectionSlot};
 use crate::touch_hold::enter_hold;
 
 /// The blue of the handles — the platform tint every system uses for them.
@@ -127,6 +127,12 @@ pub struct SelectionUi {
     anchor: AnchorHandle,
     /// The knob a finger is dragging, and the pointer dragging it.
     dragging: Cell<Option<(HandleSide, PointerKey)>>,
+    /// From the finger to the middle of the caret it is dragging, taken when the
+    /// knob was grabbed.
+    ///
+    /// The knob hangs outside its line, so the finger itself is over a
+    /// neighbouring one: what it points at is the caret, this far away.
+    grab: Cell<Vec2d>,
     /// The overlay layer the knobs paint through, while there are knobs.
     layer: Cell<Option<OverlayLayerHandle>>,
     /// Whether the current selection was made by a finger, which is what
@@ -149,6 +155,7 @@ impl SelectionUi {
             shape: Cell::new(None),
             anchor: AnchorHandle::new(),
             dragging: Cell::new(None),
+            grab: Cell::new(Vec2d::ZERO),
             layer: Cell::new(None),
             touch: Cell::new(false),
             style: RefCell::new(None),
@@ -198,7 +205,10 @@ impl SelectionUi {
         self.hide_menu();
         self.anchor.set_bounds(anchor);
         let session = self.session.clone();
+        let knobs = self.session.clone();
         let handle = ContextMenu::new()
+            // The knobs it is offered with are dragged by the press that closes it.
+            .press_through(move |pos| knobs.upgrade().is_some_and(|session| session.is_over_handle(pos)))
             .shape(shape)
             // After the shape, which sets the default look of it.
             .style(self.menu_style(shape))
@@ -321,6 +331,74 @@ impl SelectionSession {
         ))
     }
 
+    /// The knob at one end of the current selection.
+    ///
+    /// Unlike [`Self::handle_circles`] this does not need the *other* end to have
+    /// painted: after a select-all, or a drag that scrolled the page, one end is
+    /// usually off screen, and the one that shows must still be there to grab.
+    pub fn handle_circle(&self, side: HandleSide) -> Option<HandleCircle> {
+        if !self.ui.is_touch() || !self.has_selection() {
+            return None;
+        }
+        Some(HandleCircle::of(self.endpoint_caret(side)?, side))
+    }
+
+    /// The knob a press at `(x, y)` grabs.
+    fn handle_under(&self, x: f32, y: f32) -> Option<HandleCircle> {
+        knob_under(self.knobs(), x, y)
+    }
+
+    /// Whether a press at `pos` would grab a knob.
+    pub(crate) fn is_over_handle(&self, pos: Vec2d) -> bool {
+        self.handle_under(pos.x, pos.y).is_some()
+    }
+
+    /// Whether any knob shows.
+    fn has_handles(&self) -> bool {
+        self.knobs().iter().any(Option::is_some)
+    }
+
+    /// The knobs that show: the start and the end of the selection.
+    fn knobs(&self) -> [Option<HandleCircle>; 2] {
+        [HandleSide::Start, HandleSide::End].map(|side| self.handle_circle(side))
+    }
+
+    /// Moves the end a finger grabbed to where the finger now points.
+    fn drag_handle(&self, at: Vec2d) {
+        let Some((side, pointer)) = self.ui.dragging() else {
+            return;
+        };
+        let grab = self.ui.grab.get();
+        // A knob dragged past the other one is the other side now, and the end
+        // that was not touched must be the one that stays put.
+        if self.set_endpoint(side, at.x + grab.x, at.y + grab.y)
+            && let Some(side) = self.focus_side()
+        {
+            self.ui.dragging.set(Some((side, pointer)));
+        }
+    }
+
+    /// Looks again at what the finger is over, when a scroll moved the content
+    /// under a finger that did not move.
+    ///
+    /// Called once per frame, after the participants have updated. Costs two reads
+    /// of a [`Cell`] on a frame without a drag.
+    pub fn follow_scroll(&self) {
+        let Some(drag) = self.finger.get() else {
+            return;
+        };
+        let generation = edge_scroll::generation();
+        if drag.generation == generation {
+            return;
+        }
+        self.finger.set(Some(FingerDrag { generation, ..drag }));
+        if self.ui.dragging().is_some() {
+            self.drag_handle(drag.at);
+        } else if let Some(pointer) = self.active_pointer() {
+            self.extend_to_position(drag.at.x, drag.at.y, pointer);
+        }
+    }
+
     /// Runs one of the callout's actions.
     ///
     /// Copying dismisses the callout, the way accepting any menu does;
@@ -359,9 +437,13 @@ pub fn intercept(session: &Rc<SelectionSession>, event: &ElementEvent) -> Option
     match event {
         ElementEvent::PointerDown(info) => {
             let pointer = PointerKey::new(info.source, info.id);
-            let (start, end) = session.handle_circles()?;
-            let side = handle_at(start, end, info.pos.x, info.pos.y)?;
+            let HandleCircle { side, caret, .. } = session.handle_under(info.pos.x, info.pos.y)?;
             session.ui.dragging.set(Some((side, pointer)));
+            session.note_finger(info.pos);
+            session.ui.grab.set(Vec2d {
+                x: caret.x + caret.width * 0.5 - info.pos.x,
+                y: caret.y + caret.height * 0.5 - info.pos.y,
+            });
             session.ui.hide_menu();
             // Adjusting a selection is a drag of its own, so the knob takes the
             // pointer for itself and an enclosing scrollable leaves it alone.
@@ -370,11 +452,12 @@ pub fn intercept(session: &Rc<SelectionSession>, event: &ElementEvent) -> Option
         }
         ElementEvent::PointerMove(info) => {
             let pointer = PointerKey::new(info.source, info.id);
-            let (side, owner) = session.ui.dragging()?;
+            let (_, owner) = session.ui.dragging()?;
             if owner != pointer {
                 return None;
             }
-            session.set_endpoint(side, info.pos.x, info.pos.y);
+            session.drag_handle(info.pos);
+            session.note_finger(info.pos);
             Some(EventResult::consumed())
         }
         ElementEvent::PointerUp(info) => {
@@ -384,6 +467,7 @@ pub fn intercept(session: &Rc<SelectionSession>, event: &ElementEvent) -> Option
                 return None;
             }
             session.ui.dragging.set(None);
+            session.forget_finger();
             release_pointer(pointer);
             if session.has_selection() {
                 session.ui.show_menu();
@@ -393,6 +477,7 @@ pub fn intercept(session: &Rc<SelectionSession>, event: &ElementEvent) -> Option
         }
         ElementEvent::Cancel => {
             session.ui.forget_gesture();
+            session.forget_finger();
             None
         }
         _ => None,
@@ -483,7 +568,7 @@ pub fn track_menu(session: &Rc<SelectionSession>) {
 ///
 /// Costs one [`Cell`] read per frame once installed.
 pub fn track_handles(session: &Rc<SelectionSession>) {
-    match (session.handle_circles().is_some(), session.ui.layer.get()) {
+    match (session.has_handles(), session.ui.layer.get()) {
         (true, None) => session
             .ui
             .layer
@@ -512,6 +597,82 @@ fn handles_painter(session: &Rc<SelectionSession>) -> OverlayPainter {
     })
 }
 
+/// The knobs of a widget that keeps a selection of its own, outside any session.
+///
+/// A text field has its own cursor and anchor, and hands the text of a session
+/// nothing. It says once per frame where its two carets are, and this paints the
+/// knobs above every clip, as [`track_handles`] does for a session.
+#[derive(Default)]
+pub struct HandleLayer {
+    knobs: Rc<Cell<[Option<HandleCircle>; 2]>>,
+    layer: Cell<Option<OverlayLayerHandle>>,
+}
+
+impl HandleLayer {
+    /// Shows a knob for the start and the end of the selection, or takes away the
+    /// ones that are `None`.
+    pub fn show(&self, knobs: [Option<HandleCircle>; 2]) {
+        self.knobs.set(knobs);
+        let wanted = knobs.iter().any(Option::is_some);
+        match (wanted, self.layer.get()) {
+            (true, None) => {
+                let shared = Rc::downgrade(&self.knobs);
+                let painter: OverlayPainter = Rc::new(move |_ctx: &BuildContext, canvas: &aimer_canvas::Canvas| {
+                    let Some(knobs) = shared.upgrade() else {
+                        return false;
+                    };
+                    paint_knobs(canvas, knobs.get());
+                    true
+                });
+                self.layer.set(Some(OverlayLayer::install(painter)));
+            }
+            (false, Some(layer)) => {
+                layer.remove();
+                self.layer.set(None);
+            }
+            _ => {}
+        }
+    }
+
+    /// The knobs that show: the start and the end of the selection.
+    #[inline]
+    pub fn knobs(&self) -> [Option<HandleCircle>; 2] {
+        self.knobs.get()
+    }
+
+    /// The knob a press at `(x, y)` grabs.
+    #[inline]
+    pub fn knob_at(&self, x: f32, y: f32) -> Option<HandleCircle> {
+        knob_under(self.knobs.get(), x, y)
+    }
+
+    /// `bounds` grown to cover the knobs; see [`hit_bounds_with_handles`].
+    #[inline]
+    pub fn hit_bounds(&self, bounds: Option<(Vec2d, Vec2d)>) -> Option<(Vec2d, Vec2d)> {
+        grown_by_knobs(self.knobs.get(), bounds)
+    }
+}
+
+impl Drop for HandleLayer {
+    fn drop(&mut self) {
+        if let Some(layer) = self.layer.take() {
+            layer.remove();
+        }
+    }
+}
+
+/// The knob a press at `(x, y)` grabs, of the start and the end one.
+fn knob_under(knobs: [Option<HandleCircle>; 2], x: f32, y: f32) -> Option<HandleCircle> {
+    match knobs {
+        [Some(start), Some(end)] => handle_at(start, end, x, y).map(|side| match side {
+            HandleSide::Start => start,
+            HandleSide::End => end,
+        }),
+        [Some(knob), None] | [None, Some(knob)] => knob.contains(x, y).then_some(knob),
+        [None, None] => None,
+    }
+}
+
 /// Grows `bounds` to cover the knobs of `session`, in absolute logical pixels.
 ///
 /// The box an element reports is what routing tests a press against, and a knob
@@ -523,11 +684,18 @@ pub fn hit_bounds_with_handles(
     session: &Rc<SelectionSession>,
     bounds: Option<(Vec2d, Vec2d)>,
 ) -> Option<(Vec2d, Vec2d)> {
+    grown_by_knobs(session.knobs(), bounds)
+}
+
+fn grown_by_knobs(
+    [start, end]: [Option<HandleCircle>; 2],
+    bounds: Option<(Vec2d, Vec2d)>,
+) -> Option<(Vec2d, Vec2d)> {
     let (from, to) = bounds?;
-    let Some((start, end)) = session.handle_circles() else {
-        return Some((from, to));
+    let span = match (start.or(end), end.or(start)) {
+        (Some(start), Some(end)) => grab_span(start, end),
+        _ => return Some((from, to)),
     };
-    let span = grab_span(start, end);
     Some((
         Vec2d {
             x: from.x.min(span.x),
@@ -545,14 +713,15 @@ pub fn hit_bounds_with_handles(
 /// The layer covers the window from its origin, so a knob's absolute logical
 /// bounds are already the coordinates it is recorded at.
 fn paint_handles(ctx: &BuildContext, canvas: &aimer_canvas::Canvas, session: &Rc<SelectionSession>) {
-    let Some((start, end)) = session.handle_circles() else {
-        return;
-    };
     let _ = ctx;
+    paint_knobs(canvas, session.knobs());
+}
+
+fn paint_knobs(canvas: &aimer_canvas::Canvas, knobs: [Option<HandleCircle>; 2]) {
     let (red, green, blue, alpha) = HANDLE_COLOR.to_rgba();
     let color = aimer_cupid::utilities::Color::rgba8(red, green, blue, alpha);
     let rect = |bounds: Bounds| aimer_cupid::draw_cmd::Rect::new(bounds.x, bounds.y, bounds.width, bounds.height);
-    for knob in [start, end] {
+    for knob in knobs.into_iter().flatten() {
         canvas.fill_rect(rect(knob.bar_bounds()), [red, green, blue, alpha]);
         canvas.fill_rect_styled(
             rect(knob.circle_bounds()),
@@ -1151,5 +1320,76 @@ mod tests {
         track_menu(&session);
 
         assert!(!session.ui.is_menu_open());
+    }
+
+    /// Two lines of ten characters with no gap between them, the layout in which
+    /// a knob always hangs over the neighbouring line.
+    fn two_lines() -> (Rc<SelectionSession>, Rc<SelectionSlot>, Rc<TextGeometry>) {
+        let window = window();
+        let session = SelectionSession::new(
+            window.clone(),
+            Rc::new(SelectionCoordinator::default()),
+            SELECTION_COLOR,
+        );
+        let text = "abcdefghijklmnopqrst";
+        let geometry = Rc::new(TextGeometry::new(window));
+        geometry.bounds.save(0.0, 100.0, 100.0, 32.0);
+        *geometry.regions.borrow_mut() = (0..text.len())
+            .map(|index| {
+                let (column, line) = ((index % 10) as f32, (index / 10) as f32);
+                TextHitRegion::new(index..index + 1, Bounds::new(column * 10.0, 100.0 + line * 16.0, 10.0, 16.0))
+            })
+            .collect();
+        let slot = session.register(Rc::from(text), Rc::downgrade(&geometry) as _);
+        slot.stamp();
+        session.begin_frame();
+        (session, slot, geometry)
+    }
+
+    #[test]
+    fn a_grabbed_end_knob_stays_on_its_line_until_the_finger_travels_a_line() {
+        let (session, slot, _geometry) = two_lines();
+        select(&session, &slot, 2..5);
+        let (_, end) = session.handle_circles().expect("a touch selection has knobs");
+        let (x, y) = (end.center_x, end.center_y);
+
+        let _ = intercept(&session, &press(x, y, PointerSource::Touch));
+        let _ = intercept(&session, &moved(x + 1.0, y, PointerSource::Touch));
+        assert_eq!(slot.selected_range(), Some(2..5), "the finger covers the knob, not the next line");
+
+        let _ = intercept(&session, &moved(x + 20.0, y, PointerSource::Touch));
+        assert_eq!(slot.selected_range(), Some(2..7));
+
+        let _ = intercept(&session, &moved(x, y + 16.0, PointerSource::Touch));
+        assert_eq!(slot.selected_range(), Some(2..15), "one line down is one line down");
+    }
+
+    #[test]
+    fn a_grabbed_start_knob_stays_on_its_line_until_the_finger_travels_a_line() {
+        let (session, slot, _geometry) = two_lines();
+        select(&session, &slot, 14..18);
+        let (start, _) = session.handle_circles().expect("a touch selection has knobs");
+        let (x, y) = (start.center_x, start.center_y);
+
+        let _ = intercept(&session, &press(x, y, PointerSource::Touch));
+        let _ = intercept(&session, &moved(x + 1.0, y, PointerSource::Touch));
+        assert_eq!(slot.selected_range(), Some(14..18));
+
+        let _ = intercept(&session, &moved(x, y - 16.0, PointerSource::Touch));
+        assert_eq!(slot.selected_range(), Some(4..18));
+    }
+
+    #[test]
+    fn a_knob_dragged_past_the_other_leaves_the_other_end_where_it_was() {
+        let (session, slot, _geometry) = session();
+        select(&session, &slot, 4..7);
+        let (_, end) = session.handle_circles().expect("a touch selection has knobs");
+        let y = end.center_y;
+
+        let _ = intercept(&session, &press(end.center_x, y, PointerSource::Touch));
+        for (x, expected) in [(30.0, 3..4), (20.0, 2..4), (10.0, 1..4), (60.0, 4..6), (90.0, 4..9)] {
+            let _ = intercept(&session, &moved(x, y, PointerSource::Touch));
+            assert_eq!(slot.selected_range(), Some(expected), "finger at {x}");
+        }
     }
 }
