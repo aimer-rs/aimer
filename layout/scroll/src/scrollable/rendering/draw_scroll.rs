@@ -22,6 +22,8 @@ fn axis_step(velocity: f32) -> f32 {
 
 /// Logical pixels kept between a revealed caret and the edge of the view.
 const CARET_MARGIN: f32 = 16.0;
+/// How much of a viewport has to show over the keyboard to reveal a field in it.
+const ROOM_TO_REVEAL: f32 = 80.0;
 
 fn snap_scroll_offset(offset: Vec2d, device_scale: f32) -> Vec2d {
     Vec2d {
@@ -63,6 +65,7 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
 
     #[inline]
     fn adopt_interaction_source(&self, source: aimer_widget::InteractionSource) {
+        self.ctrl.scope_view.adopt(source.clone());
         self.bounds.adopt(source);
     }
 
@@ -406,6 +409,11 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
 
         self.ctrl.device_scale.set(ctx.device_scale);
 
+        self.ctrl.scope_view.publish(
+            self.caret_scope(),
+            aimer_attribute::Bounds::new(transform.0, transform.1, layout_size.width, layout_size.height),
+            aimer_attribute::Bounds::new(transform.0, transform.1, viewport_w, viewport_h),
+        );
         self.reveal_caret(ctx, transform, (viewport_w, viewport_h));
         if let Some(drag) = aimer_widget::edge_scroll::pending_for(self.caret_scope()) {
             let since_last_frame = self
@@ -577,6 +585,8 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
             let draw_content = || {
                 // A focused field painted in here reports its caret to this scrollable.
                 let _caret_scope = aimer_widget::caret_reveal::enter_scope(self.caret_scope());
+                let _keyboard =
+                    aimer_widget::caret_reveal::enter_scrollable(self.clears_keyboard(ctx, transform.1, viewport_h));
                 // Rows above the viewport that the content corrects while it
                 // updates move the rows on screen. Follow them in this frame:
                 // the content is placed again before anything is presented.
@@ -762,6 +772,17 @@ impl<E: Element> RawScrollableContainer<E> {
         (origin_y + viewport_h - keyboard_top).clamp(0.0, viewport_h.max(0.0))
     }
 
+    /// Whether a field in here can be scrolled above the keyboard: this viewport scrolls that
+    /// way and enough of it shows over the keyboard. Where it is without the lift of the
+    /// page counts, which depends on the answer.
+    #[inline]
+    fn clears_keyboard(&self, ctx: &BuildContext, origin_y: f32, viewport_h: f32) -> bool {
+        self.keyboard_top(ctx).is_none_or(|keyboard_top| {
+            let shows = keyboard_top - origin_y - aimer_widget::caret_reveal::layer_lift();
+            !self.ctrl.reverse && self.ctrl.axis.scrolls_vertically() && shows >= viewport_h.min(ROOM_TO_REVEAL)
+        })
+    }
+
     /// Scrolls to the focused field's caret when something asked for it and this is the
     /// innermost scrollable around it.
     ///
@@ -781,15 +802,21 @@ impl<E: Element> RawScrollableContainer<E> {
         let mut delta = Vec2d::ZERO;
         if axis.scrolls_vertically() {
             let (view_start, mut view_end) = (origin.1, (origin.1 + viewport.1));
+            let mut target = region;
             // A scrollable that runs under the keyboard (nothing around it makes room)
             // still must not leave the caret behind it.
             if let Some(keyboard_top) = self.keyboard_top(ctx) {
                 if keyboard_top > view_start {
                     view_end = view_end.min(keyboard_top);
                 }
+                // The keyboard came up for the whole field, so all of it shows if it can.
+                let field = aimer_widget::caret_reveal::published_field();
+                if field.bottom - field.top + 2.0 * CARET_MARGIN <= view_end - view_start {
+                    target = field;
+                }
             }
             delta.y =
-                aimer_widget::caret_reveal::reveal_delta(view_start, view_end, region.top, region.bottom, CARET_MARGIN);
+                aimer_widget::caret_reveal::reveal_delta(view_start, view_end, target.top, target.bottom, CARET_MARGIN);
         }
         if axis.scrolls_horizontally() {
             let (view_start, view_end) = (origin.0, (origin.0 + viewport.0));

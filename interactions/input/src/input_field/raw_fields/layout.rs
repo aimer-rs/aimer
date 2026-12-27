@@ -244,6 +244,11 @@ fn publish_selection_geometry(
         return;
     };
     let bounds = aimer_attribute::Bounds::new(abs_x + pad_left, abs_y + pad_top, content_width, content_height);
+    // The participant is in the text, which is a scrollable of its own to a selection.
+    let handles = field.touch_handles();
+    let place = field.cached_bounds.canvas_bounds().unwrap_or(bounds);
+    handles.view.publish(handles.scope(), place, bounds);
+    let _text = aimer_widget::caret_reveal::enter_scope(handles.scope());
     selection.set_text(Rc::from(source_text));
 
     let Some(layout) = geometry.interaction.as_ref() else {
@@ -551,6 +556,7 @@ impl Drawable for RawTextField {
 
     #[inline]
     fn adopt_interaction_source(&self, source: aimer_widget::InteractionSource) {
+        self.touch_handles.borrow().view.adopt(source.clone());
         self.cached_bounds.adopt(source);
     }
 
@@ -561,6 +567,7 @@ impl Drawable for RawTextField {
 
     fn sync_paint_state(&self, ctx: &BuildContext) -> bool {
         self.begin_locate();
+        self.scroll_at_edge();
         if self.observed_revision.get() != self.controller.revision() {
             self.sync_cursor_from_controller();
             self.sync_preedit_from_controller();
@@ -745,7 +752,7 @@ impl Drawable for RawTextField {
                 selection.set_range(value.byte_of_grapheme(anchor), value.byte_of_grapheme(focus));
             }
             self.sync_selection_to_controller();
-            self.reveal_caret.set(true);
+            self.reveal_caret.set(!self.is_edge_held());
             self.cursor.reset_blink();
         }
 
@@ -784,7 +791,7 @@ impl Drawable for RawTextField {
             // Asked for by whatever moved the caret or changed the text. A wheel or a drag of the
             // scroll bar is not such a thing: it looks away from the caret on purpose, and a paint
             // must not pull the text back to it. A single line has no wheel, so it always follows.
-            let reveal = !is_multiline || self.reveal_caret.get();
+            let reveal = if is_multiline { self.reveal_caret.get() } else { !self.is_edge_held() };
             if is_multiline {
                 let scroll_extent = vertical_scroll_extent(total_height, content_height);
                 let current_scroll = self.scroll_y.get();
@@ -938,6 +945,7 @@ impl Drawable for RawTextField {
     fn update(&self, ctx: &BuildContext) {
         // Before the area is mirrored into the field: a jump that lands in the middle of a press ends the press.
         self.begin_locate();
+        self.scroll_at_edge();
         if self.observed_revision.get() != self.controller.revision() {
             self.sync_cursor_from_controller();
         }
@@ -1123,7 +1131,7 @@ impl Drawable for RawTextField {
                 selection.set_range(value.byte_of_grapheme(anchor), value.byte_of_grapheme(focus));
             }
             self.sync_selection_to_controller();
-            self.reveal_caret.set(true);
+            self.reveal_caret.set(!self.is_edge_held());
             self.cursor.reset_blink();
         }
 
@@ -1293,7 +1301,9 @@ impl Drawable for RawTextField {
             } else {
                 // --- Single-line rendering (with horizontal scroll) ---
                 let composition_width = self.with_preedit(|preedit| self.preedit_width(&content_ctx, preedit));
-                self.ensure_cursor_visible(content_width, &geometry, composition_width);
+                if !self.is_edge_held() {
+                    self.ensure_cursor_visible(content_width, &geometry, composition_width);
+                }
                 let scroll = self.scroll_x.get();
                 let base_y = vertical_block_offset(self.text_align, content_height, line_height);
 

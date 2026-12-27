@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 pub mod cursor;
 pub mod handles;
+mod loupe;
 mod order;
 mod participant;
 pub mod selectable;
@@ -295,6 +296,25 @@ impl SelectionState {
     /// Used when a participant's text changed under a live selection.
     pub fn replace_selection(&mut self, selection: PointSelection) {
         self.selection = Some(selection);
+    }
+
+    /// Moves every end that is in `gone` into `by`, the same text built again.
+    pub(crate) fn replace_slot(&mut self, gone: &Rc<SelectionSlot>, by: &Rc<SelectionSlot>) {
+        let before = self.selection_before_gesture.iter_mut().flatten();
+        let selections = self.selection.iter_mut().chain(before);
+        let word = self.held_word.iter_mut().flat_map(|(start, end)| [start, end]);
+        let ends = selections.flat_map(|selection| [&mut selection.anchor, &mut selection.focus]);
+        for point in ends.chain(word) {
+            if Rc::ptr_eq(&point.slot, gone) {
+                let text = by.text();
+                // The text can have changed while it was away.
+                let mut offset = point.offset.min(text.len());
+                while !text.is_char_boundary(offset) {
+                    offset -= 1;
+                }
+                *point = SelectionPoint::new(Rc::clone(by), offset);
+            }
+        }
     }
 
     /// The current selection, if there is one.

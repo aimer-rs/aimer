@@ -5,12 +5,14 @@ use std::rc::{Rc, Weak};
 use aimer_attribute::{Bounds, Vec2d};
 use aimer_events::pointer::PointerSource;
 use aimer_widget::base::{Color, WindowHandle};
+use aimer_widget::caret_reveal;
+use aimer_widget::list_row::{ListRow, current_row};
 use aimer_widget::{FocusNode, PointerKey, claim_pointer, edge_scroll, is_pointer_claimed, release_pointer};
 
 use crate::TextSource;
 use crate::handles::HandleSide;
-use crate::order::{DocumentOrder, PaintedFrame};
-use crate::selectable::{Selectable, SelectionCoordinator};
+use crate::order::{DocumentOrder, PaintedFrame, Takeover};
+use crate::selectable::{Selectable, SelectionCoordinator, TextGeometry};
 use crate::ui::SelectionUi;
 use crate::{PointSelection, SelectionPoint, SelectionState};
 
@@ -54,6 +56,10 @@ pub struct SelectionSlot {
     pub(crate) turn: Cell<u64>,
     /// The first frame it painted in, before which nothing said where it belongs.
     pub(crate) first_painted_in: Cell<u64>,
+    /// The row of a windowed list this participant is in.
+    pub(crate) row: Cell<Option<ListRow>>,
+    /// How far that row moved in its list since the order last took it in.
+    pub(crate) moved_by: Cell<isize>,
     /// The innermost scrollable this participant last updated in.
     scroll_scope: Cell<Option<usize>>,
     selectable: Weak<dyn Selectable>,
@@ -96,6 +102,15 @@ impl SelectionSlot {
     /// after it would compare against a half-updated order and paint nothing.
     #[inline]
     pub fn stamp(&self) {
+        // An update that does not come through the list says nothing about the row.
+        if let Some(row) = current_row() {
+            match self.row.replace(Some(row)) {
+                Some(old) if old.list == row.list && old.index != row.index => {
+                    self.moved_by.set(self.moved_by.get() + row.index as isize - old.index as isize);
+                }
+                _ => {}
+            }
+        }
         if let Some(session) = self.session() {
             session.collecting.note(self);
         }
@@ -128,6 +143,54 @@ impl SelectionSlot {
     fn geometry(&self) -> Option<Rc<dyn Selectable>> {
         self.selectable.upgrade()
     }
+
+    /// Whether this is a row of a windowed list whose element is gone, and that only a
+    /// selection still knows.
+    #[inline]
+    pub(crate) fn is_gone(&self) -> bool {
+        self.row.get().is_some() && self.selectable.strong_count() == 0
+    }
+
+    /// Whether `caret` is in the part of its scrollable that shows.
+    fn shows(&self, caret: Bounds) -> bool {
+        let Some(view) = self.scroll_scope.get().and_then(caret_reveal::view_of) else {
+            return true;
+        };
+        let (x, y) = (caret.x + caret.width * 0.5, caret.y + caret.height * 0.5);
+        // The caret after the last character of a full line is on the very edge.
+        x >= view.x - 1.0 && x <= view.x + view.width + 1.0 && y >= view.y && y <= view.y + view.height
+    }
+}
+
+/// A row that was dropped with its list's window, until the session knows whether it is
+/// selected.
+struct DroppedRow {
+    rank: u64,
+    row: ListRow,
+    text: TextSource,
+}
+
+impl Drop for SelectionSlot {
+    /// Hands the text of a dropped row over to a session that has something selected.
+    ///
+    /// Only noted here: a slot can be dropped by the very change of the selection that
+    /// lets go of it.
+    fn drop(&mut self) {
+        let Some(row) = self.row.get() else {
+            return;
+        };
+        let Some(session) = self.session.upgrade() else {
+            return;
+        };
+        let selecting = session.state.try_borrow().map_or(true, |state| state.selection().is_some());
+        if selecting {
+            session.dropped.borrow_mut().push(DroppedRow {
+                rank: self.rank.get(),
+                row,
+                text: std::mem::take(self.text.get_mut()),
+            });
+        }
+    }
 }
 
 /// One continuous selection shared by every selectable text of a region.
@@ -148,7 +211,9 @@ impl SelectionSlot {
 /// ```
 pub struct SelectionSession {
     slots: RefCell<DocumentOrder>,
-    state: RefCell<SelectionState>,
+    pub(crate) state: RefCell<SelectionState>,
+    /// The rows that went away since [`Self::settle_dropped`].
+    dropped: RefCell<Vec<DroppedRow>>,
     /// What painted in this frame, until the next one opens.
     collecting: PaintedFrame,
     focused: Cell<bool>,
@@ -179,6 +244,7 @@ impl SelectionSession {
         Rc::new_cyclic(|session| Self {
             slots: RefCell::new(DocumentOrder::default()),
             state: RefCell::new(SelectionState::default()),
+            dropped: RefCell::default(),
             collecting: PaintedFrame::default(),
             focused: Cell::new(false),
             focus_node: RefCell::new(FocusNode::new()),
@@ -225,6 +291,8 @@ impl SelectionSession {
         text: impl Into<TextSource>,
         selectable: Weak<dyn Selectable>,
     ) -> Rc<SelectionSlot> {
+        // Joining may clear out the places of the dead, which the dropped rows need.
+        self.settle_dropped();
         let slot = Rc::new(SelectionSlot {
             session: Rc::downgrade(self),
             text: RefCell::new(text.into()),
@@ -232,6 +300,8 @@ impl SelectionSession {
             painted_in: Cell::new(0),
             turn: Cell::new(0),
             first_painted_in: Cell::new(0),
+            row: Cell::new(current_row()),
+            moved_by: Cell::new(0),
             scroll_scope: Cell::new(None),
             selectable,
         });
@@ -245,8 +315,53 @@ impl SelectionSession {
     /// Called from the region's `draw`, before the subtree paints, so the order
     /// stays frozen for the whole frame.
     pub fn begin_frame(&self) {
+        self.settle_dropped();
         if let Some(frame) = self.collecting.finish() {
-            self.slots.borrow_mut().merge_frame(frame);
+            let takeovers = self.slots.borrow_mut().correct(frame);
+            if !takeovers.is_empty() {
+                let mut state = self.state.borrow_mut();
+                for Takeover { gone, by } in &takeovers {
+                    state.replace_slot(gone, by);
+                }
+            }
+        }
+        if self.state.borrow().selection().is_none() {
+            self.slots.borrow_mut().forget_kept();
+        }
+    }
+
+    /// Keeps the rows between the ends of the selection that were dropped since the last
+    /// call, and forgets the others.
+    ///
+    /// Called before anything that reads the order or moves the selection. A row that an
+    /// end is in needs no keeping, as the end holds it.
+    fn settle_dropped(&self) {
+        if self.dropped.borrow().is_empty() {
+            return;
+        }
+        let dropped = self.dropped.take();
+        let state = self.state.borrow();
+        let Some(selection) = state.selection() else {
+            return;
+        };
+        let (start, end) = self.document_order(selection);
+        let selected = start.slot.order() + 1..end.slot.order();
+        for DroppedRow { rank, row, text } in dropped {
+            if !selected.contains(&rank) {
+                continue;
+            }
+            self.slots.borrow_mut().keep(Rc::new(SelectionSlot {
+                session: start.slot.session.clone(),
+                text: RefCell::new(text),
+                rank: Cell::new(rank),
+                painted_in: Cell::new(0),
+                turn: Cell::new(0),
+                first_painted_in: Cell::new(0),
+                row: Cell::new(Some(row)),
+                moved_by: Cell::new(0),
+                scroll_scope: Cell::new(None),
+                selectable: Weak::<TextGeometry>::new(),
+            }));
         }
     }
 
@@ -324,7 +439,9 @@ impl SelectionSession {
             HandleSide::Start => start,
             HandleSide::End => end,
         };
-        point.slot.geometry()?.caret_rect(point.offset)
+        let caret = point.slot.geometry()?.caret_rect(point.offset)?;
+        // The knobs paint above every clip, so an end that is scrolled away has none.
+        point.slot.shows(caret).then_some(caret)
     }
 
     /// Records where the dragging finger is, and scrolls what is under it while it
@@ -340,6 +457,8 @@ impl SelectionSession {
         let (dx, dy) = (at.x - drag.from.x, at.y - drag.from.y);
         drag.travelled |= dx * dx + dy * dy >= EDGE_SCROLL_TRAVEL * EDGE_SCROLL_TRAVEL;
         self.finger.set(Some(drag));
+        // The loupe goes with the finger, also where the selection stays as it is.
+        aimer_events::window::request_animation_frame();
         if drag.travelled {
             let state = self.state.borrow();
             let scope = state.selection().and_then(|selection| selection.focus.slot.scroll_scope.get());
@@ -351,6 +470,8 @@ impl SelectionSession {
     pub(crate) fn forget_finger(&self) {
         if self.finger.take().is_some() {
             edge_scroll::end();
+            // For the loupe to go.
+            aimer_events::window::request_animation_frame();
         }
     }
 
@@ -419,7 +540,8 @@ impl SelectionSession {
     /// that overtakes the other one is the *other* side from then on: a drag must
     /// ask [`Self::focus_side`] which end it holds before it moves it again.
     pub fn set_endpoint(&self, side: HandleSide, x: f32, y: f32) -> bool {
-        let Some((slot, offset)) = self.offset_nearest(x, y) else {
+        self.settle_dropped();
+        let Some((slot, offset)) = self.offset_nearest(x, y, true) else {
             return false;
         };
         let moved = SelectionPoint::new(slot, offset);
@@ -526,7 +648,8 @@ impl SelectionSession {
         if self.state.borrow().active_pointer() != Some(pointer) {
             return false;
         }
-        let Some((slot, offset)) = self.offset_nearest(x, y) else {
+        self.settle_dropped();
+        let Some((slot, offset)) = self.offset_nearest(x, y, pointer.source == PointerSource::Touch) else {
             return false;
         };
         let point = SelectionPoint::new(slot, offset);
@@ -685,6 +808,7 @@ impl SelectionSession {
     /// The text comes from the slots' snapshots, so participants that are
     /// clipped or scrolled out of view still contribute.
     pub fn selected_text(&self) -> String {
+        self.settle_dropped();
         let mut parts = Vec::new();
         for slot in self.slots.borrow().iter() {
             let Some(range) = self.range_of(&slot) else {
@@ -791,7 +915,7 @@ impl SelectionSession {
 
     /// Picks the participant nearest an absolute logical position and asks it
     /// for the offset there.
-    fn offset_nearest(&self, x: f32, y: f32) -> Option<(Rc<SelectionSlot>, usize)> {
+    fn offset_nearest(&self, x: f32, y: f32, finger: bool) -> Option<(Rc<SelectionSlot>, usize)> {
         let slots = self.slots.borrow();
         let mut best: Option<(Rc<SelectionSlot>, Rc<dyn Selectable>, f32)> = None;
         for slot in slots.iter() {
@@ -811,6 +935,16 @@ impl SelectionSession {
             }
         }
         let (slot, geometry, _) = best?;
+        // A finger past the edge means the last text that shows there. What is scrolled
+        // away comes to it by `edge_scroll`.
+        let view = slot.scroll_scope.get().filter(|_| finger).and_then(caret_reveal::view_of);
+        let (x, y) = match view {
+            Some(view) => (
+                x.max(view.x).min(view.x + view.width - 1.0),
+                y.max(view.y).min(view.y + view.height - 1.0),
+            ),
+            None => (x, y),
+        };
         let offset = geometry.offset_at(x, y)?;
         Some((slot, offset))
     }

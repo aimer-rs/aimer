@@ -9,8 +9,16 @@
 //! The shape is the input device's choice, not the platform's, so a phone
 //! browser and a desktop browser each get the shape their user is holding.
 
+use std::time::Duration;
+
 use aimer_events::pointer::PointerSource;
-use aimer_modal::{FloatingAlign, FloatingSide, OverflowPolicy, PlacementSpec};
+use aimer_modal::{FloatingAlign, FloatingSide, ModalAnimation, OverflowPolicy, PlacementSpec};
+
+/// How long the pill takes to pop up, and to go, which is out of the way of what is next.
+const PILL_ENTER: Duration = Duration::from_millis(180);
+const PILL_EXIT: Duration = Duration::from_millis(120);
+/// The size the pill grows from.
+const PILL_SCALE_FROM: f32 = 0.8;
 
 /// Which of the two shapes a menu is drawn in.
 ///
@@ -84,6 +92,32 @@ impl ContextMenuShape {
         match self {
             Self::Pill => spec.side(FloatingSide::Top).align(FloatingAlign::Center),
             Self::List => spec.side(FloatingSide::Bottom).align(FloatingAlign::Start),
+        }
+    }
+
+    /// How a menu that appears on its own, beside what it is about, comes and goes.
+    ///
+    /// The pill pops up over a selection, so it grows into place and fades away. The list
+    /// is there with the click that asks for it, as on every desktop: it has none. Give it
+    /// to [`ContextMenu::animation`](crate::ContextMenu::animation); no menu has it unasked.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use aimer_ctxmenu::ContextMenuShape;
+    ///
+    /// assert!(ContextMenuShape::Pill.popup_animation().is_some());
+    /// assert!(ContextMenuShape::List.popup_animation().is_none());
+    /// ```
+    pub fn popup_animation(self) -> Option<ModalAnimation> {
+        match self {
+            Self::Pill => Some(
+                ModalAnimation::new()
+                    .enter_duration(PILL_ENTER)
+                    .exit_duration(PILL_EXIT)
+                    .content_scale_from(PILL_SCALE_FROM),
+            ),
+            Self::List => None,
         }
     }
 }

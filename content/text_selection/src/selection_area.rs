@@ -1,4 +1,5 @@
 use aimer_widget::CreatedAt;
+use std::any::TypeId;
 use std::rc::Rc;
 
 use aimer_attribute::{ResolvedSize, Size, Vec2d};
@@ -258,6 +259,17 @@ impl Element for SelectionAreaElement {
 }
 
 impl Drawable for SelectionAreaElement {
+    /// Opens the scope for the passes that walk the tree without calling
+    /// [`update`](Self::update), as a list can build rows in those too.
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, _child: &dyn Element) -> Option<BuildContext<'a>> {
+        let context = ctx.with_private_inherited_states();
+        context
+            .inherited_states()
+            .borrow_mut()
+            .insert(TypeId::of::<SelectionScope>(), Rc::new(SelectionScope(Rc::clone(&self.session))));
+        Some(context)
+    }
+
     fn update(&self, ctx: &BuildContext) {
         self.session.begin_frame();
         self.scoped(ctx, |ctx| self.child.update(ctx));

@@ -42,11 +42,13 @@ use aimer_attribute::{Bounds, ResolvedSize, Vec2d};
 use aimer_ctxmenu::{ContextMenu, ContextMenuItem, ContextMenuShape, ContextMenuStyle};
 use aimer_events::element::ElementEvent;
 use aimer_events::pointer::PointerSource;
+use aimer_utils::AnimInstant;
 use aimer_modal::{AnchorHandle, ModalHandle, OverlayLayer, OverlayLayerHandle, OverlayPainter};
 use aimer_widget::base::{BuildContext, Color};
 use aimer_widget::{EventResult, PointerKey, claim_pointer, edge_scroll, release_pointer};
 
 use crate::handles::{HANDLE_RADIUS, HandleCircle, HandleSide, grab_span, handle_at};
+use crate::loupe::{Loupe, LoupeMotion};
 use crate::selectable::{Selectable, TextGeometry};
 use crate::session::{FingerDrag, SelectionSession, SelectionSlot};
 use crate::touch_hold::enter_hold;
@@ -124,7 +126,7 @@ pub struct SelectionUi {
     shape: Cell<Option<ContextMenuShape>>,
     /// The rectangle the callout is pinned to, rewritten every frame while the
     /// pill is up so it follows a selection being adjusted.
-    anchor: AnchorHandle,
+    anchor: RefCell<AnchorHandle>,
     /// The knob a finger is dragging, and the pointer dragging it.
     dragging: Cell<Option<(HandleSide, PointerKey)>>,
     /// From the finger to the middle of the caret it is dragging, taken when the
@@ -135,6 +137,8 @@ pub struct SelectionUi {
     grab: Cell<Vec2d>,
     /// The overlay layer the knobs paint through, while there are knobs.
     layer: Cell<Option<OverlayLayerHandle>>,
+    /// The loupe over a dragged end, on its way in or out.
+    loupe: LoupeMotion<HeldEnd>,
     /// Whether the current selection was made by a finger, which is what
     /// decides that handles are drawn at all.
     touch: Cell<bool>,
@@ -153,10 +157,11 @@ impl SelectionUi {
         Self {
             open: RefCell::new(None),
             shape: Cell::new(None),
-            anchor: AnchorHandle::new(),
+            anchor: RefCell::new(AnchorHandle::new()),
             dragging: Cell::new(None),
             grab: Cell::new(Vec2d::ZERO),
             layer: Cell::new(None),
+            loupe: LoupeMotion::default(),
             touch: Cell::new(false),
             style: RefCell::new(None),
             session,
@@ -200,19 +205,21 @@ impl SelectionUi {
         self.open(ContextMenuShape::List, Bounds::new(pos.x, pos.y, 0.0, 0.0));
     }
 
-    /// Presents the callout in `shape`, pinned to `anchor`.
-    fn open(&self, shape: ContextMenuShape, anchor: Bounds) {
+    /// Presents the callout in `shape`, pinned to `at`.
+    fn open(&self, shape: ContextMenuShape, at: Bounds) {
         self.hide_menu();
-        self.anchor.set_bounds(anchor);
+        // One of its own: the callout before it may still be fading away where it was.
+        let anchor = AnchorHandle::new();
+        anchor.set_bounds(at);
         let session = self.session.clone();
         let knobs = self.session.clone();
-        let handle = ContextMenu::new()
+        let mut menu = ContextMenu::new()
             // The knobs it is offered with are dragged by the press that closes it.
             .press_through(move |pos| knobs.upgrade().is_some_and(|session| session.is_over_handle(pos)))
             .shape(shape)
             // After the shape, which sets the default look of it.
             .style(self.menu_style(shape))
-            .anchor(self.anchor.clone())
+            .anchor(anchor.clone())
             .items(menu_items(shape, PLATFORM_IS_MAC))
             // The verb decides what becomes of the callout: `Copy` finishes the
             // job and closes it, `Select All` only reshapes what it acts on.
@@ -223,9 +230,12 @@ impl SelectionUi {
                 {
                     session.perform(action);
                 }
-            })
-            .show();
-        *self.open.borrow_mut() = Some(handle);
+            });
+        if let Some(animation) = shape.popup_animation() {
+            menu = menu.animation(animation);
+        }
+        *self.anchor.borrow_mut() = anchor;
+        *self.open.borrow_mut() = Some(menu.show());
         self.shape.set(Some(shape));
     }
 
@@ -273,7 +283,7 @@ impl SelectionUi {
     #[cfg(any(test, feature = "test-support"))]
     #[inline]
     pub fn menu_anchor_bounds(&self) -> Option<Bounds> {
-        self.anchor.bounds()
+        self.anchor.borrow().bounds()
     }
 
     /// Records whether the current selection came from a finger.
@@ -376,6 +386,22 @@ impl SelectionSession {
         {
             self.ui.dragging.set(Some((side, pointer)));
         }
+    }
+
+    /// The end that a finger is dragging, by its knob or since it held a word.
+    ///
+    /// `None` for a mouse, which hides nothing, and for an end that is out of view.
+    pub fn held_end(&self) -> Option<HeldEnd> {
+        let finger = self.finger.get()?.at;
+        let (side, grab) = match self.ui.dragging() {
+            Some((side, _)) => (side, self.ui.grab.get()),
+            None => (self.focus_side()?, Vec2d::ZERO),
+        };
+        Some(HeldEnd {
+            caret: self.endpoint_caret(side)?,
+            x: finger.x + grab.x,
+            finger,
+        })
     }
 
     /// Looks again at what the finger is over, when a scroll moved the content
@@ -550,7 +576,7 @@ pub fn track_menu(session: &Rc<SelectionSession>) {
         return;
     }
     match session.menu_anchor() {
-        Some(anchor) => session.ui.anchor.set_bounds(anchor),
+        Some(anchor) => session.ui.anchor.borrow().set_bounds(anchor),
         None => session.ui.hide_menu(),
     }
 }
@@ -576,6 +602,7 @@ pub fn track_handles(session: &Rc<SelectionSession>) {
         (false, Some(layer)) => {
             layer.remove();
             session.ui.layer.set(None);
+            session.ui.loupe.reset();
         }
         _ => {}
     }
@@ -604,24 +631,65 @@ fn handles_painter(session: &Rc<SelectionSession>) -> OverlayPainter {
 /// knobs above every clip, as [`track_handles`] does for a session.
 #[derive(Default)]
 pub struct HandleLayer {
-    knobs: Rc<Cell<[Option<HandleCircle>; 2]>>,
+    shown: Rc<Shown>,
     layer: Cell<Option<OverlayLayerHandle>>,
+}
+
+/// What a [`HandleLayer`] paints.
+#[derive(Default)]
+struct Shown {
+    knobs: Cell<[Option<HandleCircle>; 2]>,
+    held: Cell<Option<HeldEnd>>,
+    loupe: LoupeMotion<HeldEnd>,
+}
+
+/// The end of a selection that a finger is dragging, for the loupe over it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HeldEnd {
+    /// The caret at that end.
+    pub caret: Bounds,
+    /// Where the finger wants it, which can be between two characters.
+    pub x: f32,
+    /// Where the finger is.
+    pub finger: Vec2d,
+}
+
+impl HeldEnd {
+    /// The loupe over this end, in the window of `ctx`.
+    fn loupe(&self, ctx: &BuildContext) -> Option<Loupe> {
+        let (size, scale) = (ctx.window().inner_size(), ctx.window().scale_factor() as f32);
+        let window = Vec2d {
+            x: size.width as f32 / scale,
+            y: size.height as f32 / scale,
+        };
+        Loupe::over(self.caret, self.x, self.finger, window)
+    }
+}
+
+/// Draws the loupe over the end that is `held`, or what is still to be seen of the last one.
+fn paint_loupe(ctx: &BuildContext, canvas: &aimer_canvas::Canvas, motion: &LoupeMotion<HeldEnd>, held: Option<HeldEnd>) {
+    if let Some((over, progress)) = motion.frame(held, AnimInstant::now())
+        && let Some(loupe) = over.loupe(ctx)
+    {
+        loupe.grown(progress).paint(canvas);
+    }
 }
 
 impl HandleLayer {
     /// Shows a knob for the start and the end of the selection, or takes away the
     /// ones that are `None`.
     pub fn show(&self, knobs: [Option<HandleCircle>; 2]) {
-        self.knobs.set(knobs);
+        self.shown.knobs.set(knobs);
         let wanted = knobs.iter().any(Option::is_some);
         match (wanted, self.layer.get()) {
             (true, None) => {
-                let shared = Rc::downgrade(&self.knobs);
-                let painter: OverlayPainter = Rc::new(move |_ctx: &BuildContext, canvas: &aimer_canvas::Canvas| {
-                    let Some(knobs) = shared.upgrade() else {
+                let shared = Rc::downgrade(&self.shown);
+                let painter: OverlayPainter = Rc::new(move |ctx: &BuildContext, canvas: &aimer_canvas::Canvas| {
+                    let Some(shown) = shared.upgrade() else {
                         return false;
                     };
-                    paint_knobs(canvas, knobs.get());
+                    paint_knobs(canvas, shown.knobs.get());
+                    paint_loupe(ctx, canvas, &shown.loupe, shown.held.get());
                     true
                 });
                 self.layer.set(Some(OverlayLayer::install(painter)));
@@ -629,27 +697,41 @@ impl HandleLayer {
             (false, Some(layer)) => {
                 layer.remove();
                 self.layer.set(None);
+                self.shown.loupe.reset();
             }
             _ => {}
         }
     }
 
+    /// Shows a loupe over the end that a finger is dragging, or takes it away. There is
+    /// none without a knob to go with it.
+    #[inline]
+    pub fn magnify(&self, held: Option<HeldEnd>) {
+        self.shown.held.set(held);
+    }
+
+    /// The end the loupe is over.
+    #[inline]
+    pub fn magnified(&self) -> Option<HeldEnd> {
+        self.shown.held.get()
+    }
+
     /// The knobs that show: the start and the end of the selection.
     #[inline]
     pub fn knobs(&self) -> [Option<HandleCircle>; 2] {
-        self.knobs.get()
+        self.shown.knobs.get()
     }
 
     /// The knob a press at `(x, y)` grabs.
     #[inline]
     pub fn knob_at(&self, x: f32, y: f32) -> Option<HandleCircle> {
-        knob_under(self.knobs.get(), x, y)
+        knob_under(self.knobs(), x, y)
     }
 
     /// `bounds` grown to cover the knobs; see [`hit_bounds_with_handles`].
     #[inline]
     pub fn hit_bounds(&self, bounds: Option<(Vec2d, Vec2d)>) -> Option<(Vec2d, Vec2d)> {
-        grown_by_knobs(self.knobs.get(), bounds)
+        grown_by_knobs(self.knobs(), bounds)
     }
 }
 
@@ -713,8 +795,9 @@ fn grown_by_knobs(
 /// The layer covers the window from its origin, so a knob's absolute logical
 /// bounds are already the coordinates it is recorded at.
 fn paint_handles(ctx: &BuildContext, canvas: &aimer_canvas::Canvas, session: &Rc<SelectionSession>) {
-    let _ = ctx;
     paint_knobs(canvas, session.knobs());
+    // Last, as it shows what is behind it, and the knobs belong to that.
+    paint_loupe(ctx, canvas, &session.ui.loupe, session.held_end());
 }
 
 fn paint_knobs(canvas: &aimer_canvas::Canvas, knobs: [Option<HandleCircle>; 2]) {

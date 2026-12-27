@@ -3,6 +3,7 @@ use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_macro::{EventElement, Rebuildable};
 use aimer_style::LayoutSpacing;
+use aimer_widget::caret_reveal::{AroundGuard, leave_room};
 use aimer_widget::base::BuildContext;
 use aimer_widget::{AnyElement, AnyWidget, Drawable, Element, LayoutElement, RequiredChild, VisitorElement, Widget};
 use aimer_widget::{ContentHash, ContentHasher, CreatedAt};
@@ -29,6 +30,8 @@ use std::hash::Hash;
 pub struct Padding<W = RequiredChild> {
     padding: LayoutSpacing,
     child: W,
+    /// Whether the padding is the room that the on-screen keyboard takes.
+    for_keyboard: bool,
     /// Where this widget was created, for an inspector.
     created_at: CreatedAt,
 }
@@ -51,6 +54,7 @@ impl Padding {
             created_at: CreatedAt::here(),
             padding: LayoutSpacing::default(),
             child: RequiredChild,
+            for_keyboard: false,
         }
     }
 
@@ -72,7 +76,16 @@ impl Padding {
             created_at: self.created_at,
             padding: self.padding,
             child,
+            for_keyboard: self.for_keyboard,
         }
+    }
+
+    /// Says that this is the room the on-screen keyboard takes, so that the page is not lifted
+    /// for a field in it as well.
+    #[inline]
+    pub(crate) fn for_keyboard(mut self) -> Self {
+        self.for_keyboard = true;
+        self
     }
 
     /// Attaches `child` and erases the completed widget's concrete type.
@@ -167,6 +180,7 @@ impl<W: Widget + 'static> Widget for Padding<W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         RawPadding {
             padding: self.padding,
+            for_keyboard: self.for_keyboard,
             child: self.child.to_element(ctx),
         }
         .boxed()
@@ -195,6 +209,7 @@ impl<W: Widget + 'static> Widget for Margin<W> {
 #[derive(EventElement, Rebuildable)]
 struct RawPadding {
     padding: LayoutSpacing,
+    for_keyboard: bool,
     child: AnyElement,
 }
 
@@ -202,6 +217,20 @@ struct RawPadding {
 struct RawMargin {
     margin: LayoutSpacing,
     child: AnyElement,
+}
+
+impl RawPadding {
+    #[inline]
+    fn leave_room(&self) -> Option<AroundGuard> {
+        self.for_keyboard.then(leave_room)
+    }
+}
+
+impl RawMargin {
+    #[inline]
+    fn leave_room(&self) -> Option<AroundGuard> {
+        None
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -362,6 +391,7 @@ macro_rules! impl_spacing_element {
                     x: spacing.left,
                     y: spacing.top,
                 });
+                let _room = self.leave_room();
                 self.child.update(&child_ctx);
                 ctx.canvas.restore();
             }

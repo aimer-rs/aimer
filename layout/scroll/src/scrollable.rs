@@ -655,6 +655,7 @@ impl<W: Widget + 'static> ScrollableState<W> {
             pointer_velocity: Cell::new(initial_velocity),
             last_event_time: Cell::new(None),
             last_frame_time: Cell::new(None),
+            scope_view: Default::default(),
             v_scroll_multiplier: Cell::new(0.0),
             h_scroll_multiplier: Cell::new(0.0),
             device_scale: Cell::new(ctx.device_scale),

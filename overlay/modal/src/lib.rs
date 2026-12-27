@@ -3,6 +3,7 @@ mod animated_content;
 mod animation;
 mod floating;
 pub(crate) mod host;
+mod keyboard_lift;
 mod modal;
 mod paint;
 mod placement;
@@ -13,7 +14,7 @@ pub use animation::ModalAnimation;
 pub use floating::Floating;
 pub use host::{
     ModalController, ModalHandle, ModalHost, ModalId, OverlayContentHandle, OverlayLayer, OverlayLayerHandle,
-    OverlayPainter, WindowModalState, prepare_retained_render_tree,
+    OverlayPainter, WindowModalState, prepare_retained_render_tree, settle_hosted_focus,
 };
 pub use modal::Modal;
 pub use placement::{FloatingAlign, FloatingPlacement, FloatingSide, OverflowPolicy, PlacementSpec, resolve_placement};

@@ -67,6 +67,7 @@ use std::rc::Rc;
 
 use aimer_rubick::ShareRef;
 use aimer_widget::base::BuildContext;
+use aimer_widget::list_row::{ListId, ListRow, enter_row};
 use aimer_widget::{AnyElement, Element, Key, Widget, carry_element_state};
 
 /// Derives the identity of a datum, so a row can be recognised after the data
@@ -200,6 +201,11 @@ pub(crate) trait ChildrenSource {
     #[inline]
     fn is_windowed(&self) -> bool {
         false
+    }
+
+    /// What the rows are named after, for a source that drops and builds them.
+    fn list_id(&self) -> Option<&ListId> {
+        None
     }
 
     /// Materializes every child and stops windowing for good.
@@ -366,6 +372,8 @@ impl Window {
 /// resident cost is the size of the data — four bytes per item for a range of
 /// `u32` — plus the couple of dozen elements a frame can actually show.
 pub(crate) struct WindowedChildren<T: 'static, F> {
+    /// What the rows are named after.
+    list_id: ListId,
     /// Shared with the widget that produced it: [`Widget::to_element`] takes
     /// `&self`, so the data cannot be moved out of the widget. It is the
     /// caller's own allocation when they supplied a shared one, so a rebuild
@@ -413,6 +421,7 @@ impl<T, F> WindowedChildren<T, F> {
     #[inline]
     pub(crate) fn new(items: ShareRef<[T]>, builder: Rc<F>, keyed: Option<KeyMapper<T>>) -> Self {
         Self {
+            list_id: ListId::default(),
             len: items.get().len(),
             items,
             builder,
@@ -569,7 +578,12 @@ where
         // row is built on the spot.
         let deferred =
             (!unsafe { self.inherited_mut() }.is_empty()).then(aimer_widget::widget::stateful::DeferredBuilds::enter);
+        let row = enter_row(ListRow {
+            list: self.list_id.get(),
+            index,
+        });
         let element = Box::new((self.builder)(&self.items.get()[index]).to_element(ctx));
+        drop(row);
         self.revive(index, &element, ctx);
         if let Some(deferred) = deferred {
             deferred.finish(element.as_ref().as_ref(), ctx);
@@ -696,6 +710,11 @@ where
     #[inline]
     fn probe_index(&self) -> Option<usize> {
         self.live_start().or(self.probe.get())
+    }
+
+    #[inline]
+    fn list_id(&self) -> Option<&ListId> {
+        Some(&self.list_id)
     }
 
     #[inline]

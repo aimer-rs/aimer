@@ -17,11 +17,16 @@ use aimer_attribute::position::Vec2d;
 use aimer_events::element::ElementEvent;
 use aimer_events::pointer::PointerSource;
 use aimer_text_selection::handles::{HandleCircle, HandleSide};
-use aimer_text_selection::ui::HandleLayer;
+use aimer_text_selection::ui::{HandleLayer, HeldEnd};
 use aimer_widget::base::BuildContext;
-use aimer_widget::{EventResult, PointerKey, claim_pointer, release_pointer};
+use aimer_utils::AnimInstant;
+use aimer_widget::caret_reveal::ScopeView;
+use aimer_widget::{EventResult, PointerKey, claim_pointer, edge_scroll, release_pointer};
 
 use super::{MenuOrigin, RawTextField};
+
+/// How far a finger goes with a knob before it can scroll the text, in logical pixels.
+const EDGE_SCROLL_TRAVEL: f32 = 10.0;
 
 /// What the knobs remember, shared by a field and the one that replaces it.
 #[derive(Default)]
@@ -32,9 +37,22 @@ pub(crate) struct TouchHandles {
     /// The finger dragging a knob, and from it to the middle of the caret it drags:
     /// the knob hangs outside its line, so the finger is over another one.
     drag: Cell<Option<(PointerKey, Vec2d)>>,
+    /// Where that finger came down and where it is, and whether it went anywhere: a knob
+    /// that is grabbed near an edge does not scroll the text at once.
+    finger: Cell<Option<(Vec2d, Vec2d, bool)>>,
+    /// When the text was last scrolled for a finger at its edge.
+    pub(super) stepped: Cell<Option<AnimInstant>>,
+    /// Where the text shows, for the knobs of a selection area.
+    pub(super) view: ScopeView,
 }
 
 impl TouchHandles {
+    /// The name of the text as a scrollable: see [`edge_scroll`].
+    #[inline]
+    pub(super) fn scope(&self) -> usize {
+        std::ptr::from_ref(self) as usize
+    }
+
     /// Whether a finger at `pos` is on a knob.
     pub(super) fn has_knob_at(&self, pos: Vec2d) -> bool {
         self.layer.knob_at(pos.x, pos.y).is_some()
@@ -66,6 +84,7 @@ impl RawTextField {
                     y: knob.caret.y + knob.caret.height * 0.5 - info.pos.y,
                 };
                 handles.drag.set(Some((pointer, grab)));
+                handles.finger.set(Some((info.pos, info.pos, false)));
                 self.dismiss_menu();
                 self.cursor.set_selection_anchor(Some(fixed));
                 self.cursor.set_offset(dragged);
@@ -84,10 +103,14 @@ impl RawTextField {
                 if pointer != PointerKey::new(info.source, info.id) {
                     return None;
                 }
-                self.queue_drag_position(Vec2d {
-                    x: info.pos.x + grab.x,
-                    y: info.pos.y + grab.y,
-                });
+                let (from, _, travelled) = handles.finger.get().unwrap_or((info.pos, info.pos, false));
+                let (dx, dy) = (info.pos.x - from.x, info.pos.y - from.y);
+                let travelled = travelled || dx * dx + dy * dy >= EDGE_SCROLL_TRAVEL * EDGE_SCROLL_TRAVEL;
+                handles.finger.set(Some((from, info.pos, travelled)));
+                if travelled {
+                    edge_scroll::track(Some(handles.scope()), info.pos);
+                }
+                self.drag_knob_to(info.pos, grab);
                 Some(EventResult::consumed().with_redraw())
             }
             ElementEvent::PointerUp(info) => {
@@ -96,6 +119,8 @@ impl RawTextField {
                     return None;
                 }
                 handles.drag.set(None);
+                handles.finger.set(None);
+                edge_scroll::end();
                 self.mouse_held.set(None);
                 release_pointer(pointer);
                 self.request_menu(MenuOrigin::Hold);
@@ -104,10 +129,29 @@ impl RawTextField {
             ElementEvent::Cancel | ElementEvent::FocusLost => {
                 if let Some((pointer, _)) = handles.drag.take() {
                     release_pointer(pointer);
+                    handles.finger.set(None);
+                    edge_scroll::end();
                 }
                 None
             }
             _ => None,
+        }
+    }
+
+    /// Moves the end that a finger at `at` drags, `grab` away from it.
+    fn drag_knob_to(&self, at: Vec2d, grab: Vec2d) {
+        self.queue_drag_position(self.within_text_box(Vec2d {
+            x: at.x + grab.x,
+            y: at.y + grab.y,
+        }));
+    }
+
+    /// Looks again at what a finger that drags a knob of this field is over, after the
+    /// text was scrolled under it.
+    pub(super) fn follow_scrolled_text(&self) {
+        let handles = self.touch_handles();
+        if let (Some((_, grab)), Some((_, at, _))) = (handles.drag.get(), handles.finger.get()) {
+            self.drag_knob_to(at, grab);
         }
     }
 
@@ -137,6 +181,18 @@ impl RawTextField {
                 Some([knob(start, HandleSide::Start), knob(end, HandleSide::End)])
             })
             .unwrap_or_default();
+        // What the finger drags is where the cursor is.
+        let held = handles.drag.get().zip(handles.finger.get()).and_then(|((_, grab), (_, at, _))| {
+            let (start, _) = selection?;
+            let [first, second] = knobs;
+            let knob = if self.cursor.offset() == start { first } else { second }?;
+            Some(HeldEnd {
+                caret: knob.caret,
+                x: at.x + grab.x,
+                finger: at,
+            })
+        });
+        handles.layer.magnify(held);
         handles.layer.show(knobs);
     }
 
@@ -282,5 +338,24 @@ mod tests {
         frame(&field, &ctx);
 
         assert_eq!(field.cursor.selection_range(), Some((0, 10)));
+    }
+
+    #[test]
+    fn the_end_a_finger_drags_is_magnified_until_it_lifts() {
+        let ctx = dummy_build_context(300.0, 200.0);
+        let field = selected(&ctx, 0, 5);
+        let magnified = |field: &RawTextField| field.touch_handles().layer.magnified();
+        assert_eq!(magnified(&field), None, "nothing is dragged");
+        let end = field.touch_handles().layer.knobs()[1].expect("the end shows");
+
+        drag(&field, &ctx, end, &[(1.0, 0.0)]);
+        let held = magnified(&field).expect("the finger is down");
+        assert_eq!(held.finger.x, end.center_x + 1.0);
+        assert_eq!(held.x, end.caret.x + 1.0, "between two characters, where the finger wants it");
+        assert_eq!(held.caret, end.caret);
+
+        let _ = field.on_event(&ElementEvent::PointerUp(touch(end.center_x, end.center_y)));
+        frame(&field, &ctx);
+        assert_eq!(magnified(&field), None);
     }
 }

@@ -224,6 +224,13 @@ impl InteractionBounds {
             .map_or((0.0, 0.0), |tree| (tree.x - canvas.x, tree.y - canvas.y))
     }
 
+    /// Whether the element had a place in the render tree and has none now, as a row
+    /// that a list took out of its window but keeps. Where it was last says nothing
+    /// then of where it is.
+    pub fn has_left(&self) -> bool {
+        self.source.get().is_some_and(|cell| cell.bounds().is_none())
+    }
+
     /// Forgets the canvas measurement, for an element that has no hit area this
     /// frame (an unsupported transform, for instance). An adopted source is
     /// unaffected.

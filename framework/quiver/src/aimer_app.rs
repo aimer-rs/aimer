@@ -1904,6 +1904,7 @@ mod tests {
     mod inspect_request;
     mod ios_input;
     mod keyboard_avoiding;
+    mod keyboard_lift;
     mod layout_sync;
     mod loading_damage;
     mod modal_isolation;
@@ -1952,6 +1953,7 @@ mod tests {
     mod text_field_chrome;
     mod text_field_in_scrollable;
     mod text_field_touch_handles;
+    mod text_field_edge_scroll;
     mod text_follows_resize;
     mod theme_controller;
     mod theme_switch;
@@ -1960,6 +1962,8 @@ mod tests {
     mod trackpad_gestures;
     mod transparent_elements;
     mod selection_edge_scroll;
+    mod selection_popup_motion;
+    mod selection_windowed_list;
     mod two_selection_areas;
     mod window_drag;
     mod window_resize;

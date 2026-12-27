@@ -15,6 +15,7 @@ use aimer_attribute::{BoxConstraint, Dimension};
 use aimer_style::LayoutSpacing;
 use aimer_widget::CreatedAt;
 use aimer_widget::base::BuildContext;
+use aimer_widget::list_row::{ListId, ListRow, enter_row};
 use aimer_widget::{
     AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutCache, LayoutElement, Rebuildable,
     VisitorElement, Widget,
@@ -1364,6 +1365,7 @@ impl Drawable for RawFlex {
         } else {
             None
         };
+        let list = self.children.list_id().map(ListId::get);
         order.visit(range.clone(), |index| {
             let Some(child) = self.children.get(index) else {
                 return;
@@ -1418,7 +1420,9 @@ impl Drawable for RawFlex {
 
             draw_ctx.canvas.save();
             draw_ctx.canvas.translate(Vec2d { x: rx, y: ry });
+            let row = list.map(|list| enter_row(ListRow { list, index }));
             Self::render_child(child, &draw_ctx);
+            drop(row);
             draw_ctx.canvas.restore();
         });
 
@@ -1756,6 +1760,10 @@ impl Rebuildable for RawFlex {
         match rows {
             Some(rows) => self.children.adopt_window(rows),
             None => self.children.adopt_retained(old.children.take_retained()),
+        }
+
+        if let (Some(id), Some(old)) = (self.children.list_id(), old.children.list_id()) {
+            id.adopt(old);
         }
 
         let same_rules = old.direction == self.direction

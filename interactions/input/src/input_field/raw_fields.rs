@@ -88,6 +88,7 @@ use embed_host::*;
 mod inlay_host;
 use inlay_host::*;
 mod composition;
+mod edge_drag;
 mod edit_helpers;
 mod underline_paint;
 use edit_helpers::*;

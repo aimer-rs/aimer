@@ -17,6 +17,7 @@ use aimer_widget::{
 use crate::ModalAnimation;
 use crate::animated_content::wrap_animated_content;
 use crate::host::{self, ModalHandle, ModalId, ModalTimeline};
+use crate::keyboard_lift::KeyboardLift;
 use crate::paint::{contains, overlay_child_context, viewport_constraint};
 use crate::scope::ModalScope;
 
@@ -145,8 +146,10 @@ impl<W: Widget + 'static> Modal<W> {
     /// as soon as the root host is built.
     pub fn show(self) -> ModalHandle {
         let animation = self.animation.clone();
+        // A dialog is a mode even where its barrier is clear.
         host::show(
             animation,
+            true,
             Box::new(move |ctx, id, timeline| self.to_raw_element(ctx, Some(id), timeline)),
         )
     }
@@ -184,6 +187,7 @@ impl<W: Widget + 'static> Modal<W> {
             barrier_dismissible: self.barrier_dismissible,
             escape_dismissible: self.escape_dismissible,
             child_bounds: RefCell::new(None),
+            lift: KeyboardLift::default(),
         }
         .boxed()
     }
@@ -225,13 +229,20 @@ struct RawModal {
     barrier_dismissible: bool,
     escape_dismissible: bool,
     child_bounds: RefCell<Option<(Vec2d, Vec2d)>>,
+    /// How far the content is moved up for a field in it that the on-screen keyboard would cover.
+    lift: KeyboardLift,
 }
 
 impl Drawable for RawModal {
     fn update(&self, ctx: &BuildContext) {
         self.barrier.update(ctx);
+        let (_, moved) = self.lift.tick(ctx.device_scale);
         let child_size = self.child.computed_size(ctx);
-        let (offset_x, offset_y) = alignment_offset(self.alignment, ctx.parent_size, child_size);
+        let (offset_x, offset_y) = self.content_offset(ctx, child_size);
+        if moved {
+            let place = aimer_cupid::draw_cmd::Rect::new(offset_x, offset_y, child_size.width, child_size.height);
+            aimer_widget::update_v2_render_node_geometry(self.child.id(), place, None);
+        }
         let child_ctx = overlay_child_context(
             ctx,
             child_size,
@@ -246,8 +257,24 @@ impl Drawable for RawModal {
             x: offset_x,
             y: offset_y,
         });
-        self.child.update(&child_ctx);
+        {
+            let _layer = self.lift.enter();
+            self.child.update(&child_ctx);
+        }
         ctx.canvas.restore();
+        // A dialog that fits over the keyboard goes there as a whole, with its buttons.
+        self.lift.follow(ctx, |room| {
+            (child_size.height <= room).then(|| {
+                let left = ResolvedSize {
+                    width: ctx.parent_size.width,
+                    height: ctx.parent_size.height - aimer_widget::keyboard_insets().bottom,
+                };
+                let (_, rest) = alignment_offset(self.alignment, ctx.parent_size, child_size);
+                // Not under the status bar, unless that is where it was.
+                let status_bar = aimer_widget::safe_area_insets().top.min(rest);
+                rest - alignment_offset(self.alignment, left, child_size).1.max(status_bar)
+            })
+        });
     }
 
     fn can_paint(&self, _ctx: &BuildContext) -> bool {
@@ -312,6 +339,12 @@ impl EventElement for RawModal {
 }
 
 impl RawModal {
+    /// Where the content is in the window, with the lift of this frame.
+    fn content_offset(&self, ctx: &BuildContext, child_size: ResolvedSize) -> (f32, f32) {
+        let (x, y) = alignment_offset(self.alignment, ctx.parent_size, child_size);
+        (x, y - self.lift.lift())
+    }
+
     fn contains_child(&self, position: Vec2d) -> bool {
         contains(&self.child_bounds, position)
     }
@@ -329,7 +362,7 @@ impl RawModal {
         {
             return None;
         }
-        let (offset_x, offset_y) = alignment_offset(self.alignment, ctx.parent_size, child_size);
+        let (offset_x, offset_y) = self.content_offset(ctx, child_size);
         if !offset_x.is_finite() || !offset_y.is_finite() {
             return None;
         }

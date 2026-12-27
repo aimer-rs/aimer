@@ -171,11 +171,21 @@ impl RawTextField {
         if self.max_lines == Some(1) || !self.scrolls_horizontally() {
             return false;
         }
-        let (Some(geometry), Some((content_width, _))) = (self.geometry_cache.latest(), self.caret_viewport.get())
-        else {
+        self.shift_horizontal(delta_x)
+    }
+
+    /// How far the text can be scrolled sideways, once it has been laid out.
+    pub(super) fn horizontal_extent(&self) -> Option<f32> {
+        let geometry = self.geometry_cache.latest()?;
+        let (content_width, _) = self.caret_viewport.get()?;
+        Some((geometry.text_width - content_width).max(0.0))
+    }
+
+    /// Scrolls the text sideways by `delta_x`, and returns whether that moved it.
+    pub(super) fn shift_horizontal(&self, delta_x: f32) -> bool {
+        let Some(extent) = self.horizontal_extent() else {
             return false;
         };
-        let extent = (geometry.text_width - content_width).max(0.0);
         let current = self.scroll_x.get();
         let target = vertical_scroll_target(current, delta_x, extent);
         if target == current {

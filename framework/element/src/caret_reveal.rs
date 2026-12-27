@@ -26,9 +26,18 @@
 //! to scroll into may not exist yet: the keyboard's animation shrinks the viewport
 //! a little more each frame, and the range to scroll grows with it.
 //!
+//! A field that no scrollable can bring above the on-screen keyboard is brought there by
+//! what holds the whole page or dialog, its *layer*: it opens [`enter_layer`] around its
+//! content and asks [`caret_in_layer`] after it, which says whether that is needed.
+//!
 //! Nothing here is read on a frame that has no focused caret and no request.
 
 use std::cell::{Cell, RefCell};
+use std::rc::{Rc, Weak};
+
+use aimer_attribute::Bounds;
+
+use crate::components::interaction_bounds::{InteractionBounds, InteractionSource};
 
 /// How many scrollable updates a request stays pending for.
 ///
@@ -127,14 +136,39 @@ pub fn reveal_delta(view_start: f32, view_end: f32, target_start: f32, target_en
 #[derive(Default)]
 struct Published {
     region: CaretRegion,
+    /// The whole field.
+    field: CaretRegion,
+    /// What it was painted in.
+    around: Around,
     /// The scopes open when it was painted, outermost first.
     ancestors: Vec<usize>,
     present: bool,
 }
 
+/// What the content that is updating now is in, as far as the keyboard goes.
+#[derive(Clone, Copy, Default)]
+struct Around {
+    /// The layer, and how far it is lifted.
+    layer: Option<(usize, f32)>,
+    /// Whether something in the layer keeps the content clear of the keyboard: room that is
+    /// left for it, or the innermost scrollable.
+    sheltered: bool,
+    /// The same without the innermost scrollable, for what is in another one.
+    room_left: bool,
+}
+
 aimer_tls::thread_local! {
+    static AROUND: Cell<Around> = const {
+        Cell::new(Around {
+            layer: None,
+            sheltered: false,
+            room_left: false,
+        })
+    };
     /// The scopes currently open, outermost first.
     static SCOPES: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
+    /// Where the viewport of each scope is, for as long as its [`ScopeView`] lives.
+    static VIEWS: RefCell<Vec<(usize, Weak<View>)>> = const { RefCell::new(Vec::new()) };
     static CARET: RefCell<Published> = RefCell::new(Published::default());
     /// Scrollable updates the current request has left.
     static PENDING: Cell<u32> = const { Cell::new(0) };
@@ -163,6 +197,174 @@ pub fn enter_scope(id: usize) -> ScopeGuard {
     ScopeGuard(())
 }
 
+/// Restores what was around the content before it when dropped.
+#[must_use = "it ends as soon as the guard is dropped"]
+pub struct AroundGuard(Around);
+
+impl Drop for AroundGuard {
+    fn drop(&mut self) {
+        AROUND.set(self.0);
+    }
+}
+
+/// Opens the layer `id`: a page or a dialog, which is drawn `lift` logical pixels above its
+/// place to keep the field in it clear of the on-screen keyboard.
+pub fn enter_layer(id: usize, lift: f32) -> AroundGuard {
+    AroundGuard(AROUND.replace(Around {
+        layer: Some((id, lift)),
+        ..Around::default()
+    }))
+}
+
+/// Says that what updates while the guard lives is laid out in the room the keyboard
+/// leaves, so that no layer has to be lifted for it.
+pub fn leave_room() -> AroundGuard {
+    let around = AROUND.get();
+    AROUND.set(Around {
+        sheltered: true,
+        room_left: true,
+        ..around
+    });
+    AroundGuard(around)
+}
+
+/// Says that what updates while the guard lives is in a scrollable, and whether that one
+/// can scroll it above the keyboard.
+pub fn enter_scrollable(clears_keyboard: bool) -> AroundGuard {
+    let around = AROUND.get();
+    AROUND.set(Around {
+        sheltered: clears_keyboard || around.room_left,
+        ..around
+    });
+    AroundGuard(around)
+}
+
+/// How far the layer that is updating now is lifted.
+///
+/// What decides whether a lift is needed adds this to where it is, or the answer would
+/// depend on the lift that follows from it.
+#[inline]
+pub fn layer_lift() -> f32 {
+    AROUND.get().layer.map_or(0.0, |(_, lift)| lift)
+}
+
+/// The focused field, as a layer sees it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum LayerCaret {
+    /// There is none, or it is in another layer.
+    Elsewhere,
+    /// Something in the layer keeps it clear of the keyboard.
+    Sheltered,
+    /// Only the layer can. Both are where they would be without the lift.
+    Exposed {
+        /// The caret.
+        caret: CaretRegion,
+        /// The whole field.
+        field: CaretRegion,
+    },
+}
+
+/// Where the focused field is for the layer `id`.
+pub fn caret_in_layer(id: usize) -> LayerCaret {
+    CARET.with(|published| {
+        let published = published.borrow();
+        match published.around.layer {
+            Some((layer, lift)) if published.present && layer == id => {
+                if published.around.sheltered {
+                    return LayerCaret::Sheltered;
+                }
+                LayerCaret::Exposed {
+                    caret: published.region.shifted(0.0, lift),
+                    field: published.field.shifted(0.0, lift),
+                }
+            }
+            _ => LayerCaret::Elsewhere,
+        }
+    })
+}
+
+/// Where the viewport of a scrollable is, for what paints above every clip and has to
+/// leave out what is scrolled away. Kept by the scrollable, and forgotten with it.
+///
+/// The viewport is kept by its place in the scrollable. A page that slides in is drawn
+/// somewhere else in every frame without being updated, so where it was at its last
+/// update says nothing.
+#[derive(Default)]
+pub struct ScopeView {
+    view: Rc<View>,
+    /// The scope it is known as, so that a frame does not look it up again.
+    known_as: Cell<Option<usize>>,
+}
+
+struct View {
+    /// The scrollable itself, which moves with its render node.
+    place: InteractionBounds,
+    /// The viewport as it was measured together with `place`.
+    measured: Cell<Bounds>,
+    /// The scope around the scrollable, which clips it.
+    around: Cell<Option<usize>>,
+}
+
+impl Default for View {
+    fn default() -> Self {
+        Self {
+            place: InteractionBounds::new(),
+            measured: Cell::new(Bounds::new(0.0, 0.0, 0.0, 0.0)),
+            around: Cell::new(None),
+        }
+    }
+}
+
+impl ScopeView {
+    /// Says that the scope `id` shows its content at `view`, while the scrollable itself
+    /// is at `place`, both in logical window pixels.
+    ///
+    /// Called before the scope is entered: only the part inside the scrollables around
+    /// it shows.
+    pub fn publish(&self, id: usize, place: Bounds, view: Bounds) {
+        self.view.place.set_bounds(place);
+        self.view.measured.set(view);
+        self.view.around.set(innermost_scope());
+        if self.known_as.replace(Some(id)) == Some(id) {
+            return;
+        }
+        VIEWS.with(|views| {
+            let mut views = views.borrow_mut();
+            views.retain(|(known, view)| *known != id && view.strong_count() > 0);
+            views.push((id, Rc::downgrade(&self.view)));
+        });
+    }
+
+    /// Follows the render node of the scrollable: `source` is the one its own
+    /// [`InteractionBounds`] adopts.
+    #[inline]
+    pub fn adopt(&self, source: InteractionSource) {
+        self.view.place.adopt(source);
+    }
+}
+
+/// The part of the window the scope `id` shows its content in, in logical pixels.
+pub fn view_of(id: usize) -> Option<Bounds> {
+    let view = VIEWS.with(|views| {
+        let views = views.borrow();
+        views.iter().find(|(known, _)| *known == id)?.1.upgrade()
+    })?;
+    let (measured, (dx, dy)) = (view.measured.get(), view.place.origin_shift());
+    let shown = Bounds::new(measured.x + dx, measured.y + dy, measured.width, measured.height);
+    // A scope is never around itself; the check keeps a stale name from looping.
+    match view.around.get().filter(|around| *around != id).and_then(view_of) {
+        Some(around) => Some(overlap(shown, around)),
+        None => Some(shown),
+    }
+}
+
+fn overlap(one: Bounds, other: Bounds) -> Bounds {
+    let (x, y) = (one.x.max(other.x), one.y.max(other.y));
+    let right = (one.x + one.width).min(other.x + other.width);
+    let bottom = (one.y + one.height).min(other.y + other.height);
+    Bounds::new(x, y, (right - x).max(0.0), (bottom - y).max(0.0))
+}
+
 /// The innermost scope that is open, which is the scrollable around whatever is
 /// updating now.
 #[inline]
@@ -176,10 +378,18 @@ pub fn innermost_scope() -> Option<usize> {
 /// scrolled asks for nothing, or the scroll would start over; only the first
 /// caret after there was none asks, and only while a keyboard is up.
 pub fn publish_caret(region: CaretRegion) {
+    publish_field(region, region);
+}
+
+/// Like [`publish_caret`], with the box of the `field` as well: over the on-screen keyboard
+/// all of a field shows that fits there, and not only the line of its caret.
+pub fn publish_field(region: CaretRegion, field: CaretRegion) {
     let first = CARET.with(|caret| {
         let mut caret = caret.borrow_mut();
         let first = !caret.present;
         caret.region = region;
+        caret.field = field;
+        caret.around = AROUND.get();
         caret.present = true;
         caret.ancestors.clear();
         SCOPES.with(|scopes| caret.ancestors.extend_from_slice(&scopes.borrow()));
@@ -227,6 +437,11 @@ pub fn pending_for(id: usize) -> Option<CaretRegion> {
     })
 }
 
+/// The box of the field that [`pending_for`] gave the caret of.
+pub fn published_field() -> CaretRegion {
+    CARET.with(|caret| caret.borrow().field)
+}
+
 /// Reports that the scope the caret is in moved its content `moved` logical
 /// pixels toward its end along the vertical (`vertical`) or horizontal axis.
 ///
@@ -257,6 +472,7 @@ pub fn consume_by(dx: f32, dy: f32) {
     CARET.with(|caret| {
         let mut caret = caret.borrow_mut();
         caret.region = caret.region.shifted(-dx, -dy);
+        caret.field = caret.field.shifted(-dx, -dy);
     });
 }
 
@@ -296,6 +512,40 @@ mod tests {
     }
 
     #[test]
+    fn a_layer_is_told_of_its_own_caret_unless_something_in_it_makes_room() {
+        reset();
+        let (caret, field) = (CaretRegion::new(0.0, 310.0, 1.0, 330.0), CaretRegion::new(0.0, 300.0, 90.0, 340.0));
+        assert_eq!(caret_in_layer(1), LayerCaret::Elsewhere);
+        let publish = || {
+            publish_field(caret, field);
+            caret_in_layer(1)
+        };
+        let exposed = LayerCaret::Exposed {
+            caret: caret.shifted(0.0, 25.0),
+            field: field.shifted(0.0, 25.0),
+        };
+        {
+            let _layer = enter_layer(1, 25.0);
+            assert_eq!(layer_lift(), 25.0);
+            assert_eq!(publish(), exposed, "where it would be without the lift");
+            assert_eq!(caret_in_layer(2), LayerCaret::Elsewhere);
+            {
+                let _page = enter_scrollable(true);
+                assert_eq!(publish(), LayerCaret::Sheltered);
+                let _row = enter_scrollable(false);
+                assert_eq!(publish(), exposed, "only the innermost one acts");
+            }
+            let _room = leave_room();
+            assert_eq!(publish(), LayerCaret::Sheltered);
+            let _row = enter_scrollable(false);
+            assert_eq!(publish(), LayerCaret::Sheltered, "the room is around the row too");
+        }
+        assert_eq!(layer_lift(), 0.0);
+        reset();
+        assert_eq!(caret_in_layer(1), LayerCaret::Elsewhere);
+    }
+
+    #[test]
     fn a_target_below_the_view_scrolls_forward_by_what_hangs_out_and_the_margin() {
         assert_eq!(reveal_delta(100.0, 500.0, 505.0, 525.0, 10.0), 35.0);
     }
@@ -322,6 +572,24 @@ mod tests {
         assert_eq!(reveal_delta(f32::NAN, 500.0, 505.0, 525.0, 10.0), 0.0);
         assert_eq!(reveal_delta(100.0, 500.0, f32::INFINITY, 525.0, 10.0), 0.0);
         assert_eq!(reveal_delta(500.0, 100.0, 505.0, 525.0, 10.0), 0.0, "an inverted view");
+    }
+
+    #[test]
+    fn a_view_is_clipped_by_the_one_around_it_and_forgotten_with_its_scrollable() {
+        reset();
+        let (outer, inner) = (ScopeView::default(), ScopeView::default());
+        let page = Bounds::new(0.0, 100.0, 300.0, 200.0);
+        outer.publish(71, page, page);
+        {
+            let _outer = enter_scope(71);
+            let block = Bounds::new(10.0, 250.0, 100.0, 100.0);
+            inner.publish(72, block, block);
+        }
+        let shows = view_of(72).expect("just published");
+        assert_eq!((shows.x, shows.y, shows.width, shows.height), (10.0, 250.0, 100.0, 50.0));
+        drop(inner);
+        assert!(view_of(72).is_none());
+        assert!(view_of(71).is_some());
     }
 
     #[test]
@@ -556,5 +824,21 @@ mod tests {
         assert!(pending_for(7).is_some());
         crate::set_keyboard_insets(crate::KeyboardInsets::HIDDEN);
         reset();
+    }
+
+    /// A page that is pushed updates once, off screen, and is then only drawn elsewhere.
+    #[test]
+    fn a_view_goes_where_its_scrollable_is_drawn() {
+        use aimer_cupid::draw_cmd::{Rect, RenderTree};
+        reset();
+        let tree = RenderTree::new();
+        let node = tree.add_root(Rect::new(400.0, 50.0, 300.0, 200.0)).unwrap();
+        let view = ScopeView::default();
+        // The text begins ten pixels into the field.
+        view.publish(73, Bounds::new(400.0, 50.0, 300.0, 200.0), Bounds::new(410.0, 60.0, 280.0, 180.0));
+        view.adopt(InteractionSource::new(tree.clone(), node, (300.0, 200.0)));
+        assert_eq!(view_of(73).map(|view| (view.x, view.y)), Some((410.0, 60.0)));
+        tree.set_bounds(node, Rect::new(0.0, 50.0, 300.0, 200.0)).unwrap();
+        assert_eq!(view_of(73).map(|view| (view.x, view.y)), Some((10.0, 60.0)));
     }
 }

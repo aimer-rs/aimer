@@ -1,0 +1,86 @@
+shader loupe;
+
+import aimer::clip::clip_alpha;
+
+// The magnifier over a finger that drags the end of a selection. Everything above `lens`
+// is the header every effect has; the rest is written by `LoupeEffect::write_params`, in
+// logical pixels from the corner of `rect`.
+//
+// `rect` holds both the lens and the text it magnifies, because the frame behind an
+// effect is only there inside of its rectangle.
+uniform struct Frame {
+    target_size: vec2,
+    surface_is_srgb: f32,
+    opacity: f32,
+    rect: vec4,
+    clip_rect: vec4,
+    clip_radii: vec4,
+    lens: vec4,
+    focus: vec2,
+    zoom: f32,
+    width: f32,
+    shown: f32,
+    _pad0: f32,
+    _pad1: f32,
+    _pad2: f32,
+}
+
+#[bind(0, 0)]
+uniform frame: Frame;
+#[bind(0, 1)]
+texture backdrop: texture2d;
+#[bind(0, 2)]
+sampler backdrop_sampler;
+
+#[varying]
+struct VertexOutput {
+    @position position: vec4,
+    pixel_pos: vec2,
+}
+
+const CORNERS: [vec2; 6] = [
+    vec2(0.0, 0.0),
+    vec2(1.0, 0.0),
+    vec2(0.0, 1.0),
+    vec2(1.0, 0.0),
+    vec2(1.0, 1.0),
+    vec2(0.0, 1.0),
+];
+
+#[vertex]
+fn vs_main(vi: @vertex_index) -> VertexOutput {
+    let pixel = frame.rect.xy + CORNERS[vi] * frame.rect.zw;
+    let ndc = vec2(
+        pixel.x / frame.target_size.x * 2.0 - 1.0,
+        1.0 - pixel.y / frame.target_size.y * 2.0,
+    );
+    VertexOutput { position: vec4(ndc, 0.0, 1.0), pixel_pos: pixel }
+}
+
+// How far `from_center` is outside a pill of the size `half * 2`.
+fn pill_distance(from_center: vec2, half: vec2) -> f32 {
+    let radius = min(half.x, half.y);
+    let corner = abs(from_center) - half + vec2(radius, radius);
+    length(max(corner, vec2(0.0, 0.0))) + min(max(corner.x, corner.y), 0.0) - radius
+}
+
+#[fragment]
+fn fs_main(input: VertexOutput) -> @frag_color {
+    let scale = frame.rect.z / frame.width;
+    let half = frame.lens.zw * 0.5;
+    let from_center = (input.pixel_pos - frame.rect.xy) / scale - frame.lens.xy - half;
+    let outside = pill_distance(from_center, half);
+    let inside = clamp(0.5 - outside * scale, 0.0, 1.0);
+
+    let source = frame.rect.xy + (frame.focus + from_center / frame.zoom) * scale;
+    let seen = backdrop.sample(backdrop_sampler, source / frame.target_size);
+    // A hairline of gray all around, and a shadow that falls a little down.
+    let edge = clamp(1.5 + outside * scale, 0.0, 1.0) * 0.35;
+    let lens = mix(seen.rgb, vec3(0.5, 0.5, 0.5), edge);
+    let from_shadow = pill_distance(from_center - vec2(0.0, 3.0), half);
+    let shadow = (1.0 - smoothstep(-4.0, 12.0, from_shadow)) * 0.28;
+
+    let coverage = clip_alpha(input.pixel_pos, frame.clip_rect, frame.clip_radii) * frame.opacity * frame.shown;
+    // Premultiplied: the lens over its shadow, which is black.
+    vec4(lens * inside, inside + shadow * (1.0 - inside)) * coverage
+}

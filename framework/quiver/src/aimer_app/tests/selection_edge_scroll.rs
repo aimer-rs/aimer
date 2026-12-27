@@ -17,10 +17,10 @@ const LINES: usize = 80;
 /// More frames than any of these scrolls takes, however fast the machine draws them.
 const FRAME_LIMIT: usize = 20_000;
 
-type Session = Rc<RefCell<Option<Rc<SelectionSession>>>>;
+pub(super) type Session = Rc<RefCell<Option<Rc<SelectionSession>>>>;
 
 /// Hands out the session of the area it is in.
-struct Spy(Session);
+pub(super) struct Spy(pub(super) Session);
 
 impl Widget for Spy {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
@@ -30,17 +30,17 @@ impl Widget for Spy {
     }
 }
 
-fn line(index: usize) -> String {
+pub(super) fn line(index: usize) -> String {
     format!("line {index} of the page")
 }
 
-fn content(session: Session) -> aimer_widget::AnyWidget {
+pub(super) fn content(session: Session) -> aimer_widget::AnyWidget {
     let mut children = vec![Spy(session).boxed()];
     children.extend((0..LINES).map(|index| Text::new(line(index)).boxed()));
     Column::new().children(children).boxed()
 }
 
-fn touch(app: &mut HeadlessAimerApp<impl Widget + 'static>, phase: TouchPhase, x: f32, y: f32) {
+pub(super) fn touch(app: &mut HeadlessAimerApp<impl Widget + 'static>, phase: TouchPhase, x: f32, y: f32) {
     app.send_window_event(WindowEvent::Touch(Touch {
         device_id: DeviceId::dummy(),
         phase,
@@ -52,7 +52,7 @@ fn touch(app: &mut HeadlessAimerApp<impl Widget + 'static>, phase: TouchPhase, x
 }
 
 /// Everything selected by a finger, and the start knob then dragged to `to`.
-fn drag_start_knob(
+pub(super) fn drag_start_knob(
     app: &mut HeadlessAimerApp<impl Widget + 'static>,
     session: &Rc<SelectionSession>,
     to: f32,
@@ -68,7 +68,7 @@ fn drag_start_knob(
     (x, to)
 }
 
-fn start(root: impl Widget + 'static, session: &Session) -> (HeadlessAimerApp<impl Widget + 'static>, Rc<SelectionSession>) {
+pub(super) fn start(root: impl Widget + 'static, session: &Session) -> (HeadlessAimerApp<impl Widget + 'static>, Rc<SelectionSession>) {
     let mut app = AimerApp::start_headless_with(
         root,
         HeadlessOptions {
@@ -96,7 +96,7 @@ fn pump_until(app: &mut HeadlessAimerApp<impl Widget + 'static>, done: impl Fn()
 
 /// The selection must be the end of the page from some line on, with no line lost
 /// or repeated, and that line is returned.
-fn first_selected_line(session: &SelectionSession) -> usize {
+pub(super) fn first_selected_line(session: &SelectionSession) -> usize {
     let text = session.selected_text();
     let mut lines = text.lines();
     let _partial = lines.next().expect("something is selected");
@@ -205,4 +205,20 @@ fn a_knob_is_dragged_by_the_press_that_closes_the_callout() {
     touch(&mut app, TouchPhase::Ended, 200.0, clear);
     assert!(!session.ui.is_menu_showing());
     assert_eq!(session.selected_text(), selected);
+}
+
+#[test]
+fn the_end_a_finger_drags_is_magnified_until_it_lifts() {
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let session = Session::default();
+    let (mut app, session) = start(SelectionArea::new().child(content(session.clone())).boxed(), &session);
+    assert_eq!(session.held_end(), None);
+
+    let (x, y) = drag_start_knob(&mut app, &session, HEIGHT as f32 / 2.0);
+    let held = session.held_end().expect("the finger is down");
+    let caret = session.handle_circle(HandleSide::Start).expect("it shows").caret;
+    assert_eq!((held.caret, held.finger.x, held.finger.y), (caret, x, y));
+
+    touch(&mut app, TouchPhase::Ended, x, y);
+    assert_eq!(session.held_end(), None);
 }

@@ -286,6 +286,7 @@ impl<W: Widget + 'static> Floating<W> {
         let animation = self.animation.clone();
         host::show(
             animation,
+            self.barrier_color.to_rgba().3 != 0,
             Box::new(move |ctx, id, timeline| self.to_raw_element(ctx, Some(id), timeline)),
         )
     }
@@ -328,6 +329,7 @@ impl<W: Widget + 'static> Floating<W> {
             viewport_margin: self.viewport_margin,
             respect_safe_area: self.respect_safe_area,
             child_bounds: RefCell::new(None),
+            placed: Cell::new(Vec2d::default()),
         }
         .boxed()
     }
@@ -385,6 +387,8 @@ struct RawFloating {
     viewport_margin: f32,
     respect_safe_area: bool,
     child_bounds: RefCell<Option<(Vec2d, Vec2d)>>,
+    /// Where the panel was drawn last.
+    placed: Cell<Vec2d>,
 }
 
 impl RawFloating {
@@ -408,7 +412,10 @@ impl RawFloating {
     /// build time, because a rotation moves it without rebuilding anything.
     fn frame_placement(&self, ctx: &BuildContext) -> PlacementSpec {
         let system = if self.respect_safe_area {
-            aimer_widget::safe_area_insets()
+            // A panel under the on-screen keyboard is no more use than one under the status bar.
+            let mut system = aimer_widget::safe_area_insets();
+            system.bottom = system.bottom.max(aimer_widget::keyboard_insets().bottom);
+            system
         } else {
             SafeAreaInsets::ZERO
         };
@@ -421,6 +428,17 @@ impl RawFloating {
                 y: offset.y,
             })
             .safe_area(reserved)
+    }
+
+    /// Moves the panel in the retained tree if it is drawn somewhere else than before.
+    ///
+    /// The keyboard, or an anchor on a page that rises with it, moves the panel without a
+    /// layout that would carry it there.
+    fn place(&self, offset: Vec2d, size: ResolvedSize) {
+        if self.placed.replace(offset) != offset {
+            let place = aimer_cupid::draw_cmd::Rect::new(offset.x, offset.y, size.width, size.height);
+            aimer_widget::update_v2_render_node_geometry(self.child.id(), place, None);
+        }
     }
 
     fn retained_child_layout<'a>(&self, ctx: &BuildContext<'a>) -> Option<(ResolvedSize, Vec2d, BuildContext<'a>)> {
@@ -490,6 +508,7 @@ impl Drawable for RawFloating {
             x: placement.origin.x - ctx.parent_pos().x,
             y: placement.origin.y - ctx.parent_pos().y,
         };
+        self.place(offset, child_size);
         let child_ctx = overlay_child_context(ctx, child_size, offset, &self.child_bounds);
         ctx.canvas.save();
         ctx.canvas.translate(offset);
@@ -523,7 +542,8 @@ impl Drawable for RawFloating {
         if barrier_animation_needs_sync {
             self.barrier.update(ctx);
         }
-        if let Some((_, offset, child_ctx)) = self.retained_child_layout(ctx) {
+        if let Some((size, offset, child_ctx)) = self.retained_child_layout(ctx) {
+            self.place(offset, size);
             ctx.canvas.save();
             ctx.canvas.translate(offset);
             self.child.update(&child_ctx);

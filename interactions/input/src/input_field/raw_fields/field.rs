@@ -1555,12 +1555,22 @@ impl RawTextField {
             .is_some_and(|(x, y)| {
                 (x - local_x).abs() > Self::CARET_MOVE_EPSILON || (y - local_y).abs() > Self::CARET_MOVE_EPSILON
             });
-        aimer_widget::caret_reveal::publish_caret(aimer_widget::caret_reveal::CaretRegion::new(
+        let caret = aimer_widget::caret_reveal::CaretRegion::new(
             area.x,
             area.y,
             area.x + area.width,
             area.y + area.height,
-        ));
+        );
+        // Measured in this same update, so in the same place as the caret.
+        let field = self.cached_bounds.canvas_bounds().map_or(caret, |field| {
+            aimer_widget::caret_reveal::CaretRegion::new(
+                field.x,
+                field.y,
+                field.x + field.width,
+                field.y + field.height,
+            )
+        });
+        aimer_widget::caret_reveal::publish_field(caret, field);
         if moved {
             aimer_widget::caret_reveal::request_reveal();
         }
@@ -1685,7 +1695,7 @@ impl RawTextField {
         self.observed_revision.set(next_revision);
         self.synced_area_endpoints
             .set(Some((next_revision, anchor_byte, focus_byte)));
-        self.reveal_caret.set(true);
+        self.reveal_caret.set(!self.is_edge_held());
     }
 
     /// Mirrors a canvas-driven cursor or selection change into the retained

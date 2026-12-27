@@ -159,7 +159,7 @@ impl<W: Widget + 'static> State<KeyboardAvoiding<W>> for KeyboardAvoidingState<W
         // animation (Android, the web) reports none, and a zero duration is an instant jump;
         // switching to a different widget for it would mount the child again, and a field
         // inside would lose focus the moment the keyboard it asked for arrived.
-        ImplicitAnimatedBuilder::new(bottom, keyboard.duration, curves::EASE_OUT, move |bottom| {
+        ImplicitAnimatedBuilder::new(bottom, keyboard.duration, curves::KEYBOARD, move |bottom| {
             padded(*bottom, child.clone())
         })
         .boxed()
@@ -171,5 +171,6 @@ impl<W: Widget + 'static> State<KeyboardAvoiding<W>> for KeyboardAvoidingState<W
 fn padded(bottom: f32, child: ChildBuilder) -> Padding<ChildBuilder> {
     Padding::new()
         .padding(LayoutSpacing::new().bottom(Dimension::Px(bottom)))
+        .for_keyboard()
         .child(child)
 }

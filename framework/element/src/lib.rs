@@ -36,6 +36,7 @@ pub mod rebuild_stats;
 // #[doc(hidden)]
 pub mod caret_reveal;
 pub mod edge_scroll;
+pub mod list_row;
 pub mod keyboard_inset;
 pub mod reconciliation_plan;
 pub mod relative_units;

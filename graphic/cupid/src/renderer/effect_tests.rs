@@ -121,3 +121,91 @@ fn an_effect_can_sample_what_was_drawn_behind_it() {
         "the disc beside the effect is untouched",
     );
 }
+
+/// The loupe of the text selection, as `aimer_text_selection` draws it.
+struct Loupe {
+    lens: [f32; 4],
+    focus: [f32; 2],
+    zoom: f32,
+    width: f32,
+    shown: f32,
+}
+
+impl ShaderEffect for Loupe {
+    const NAME: &'static str = "test-loupe";
+    const SOURCE: &'static str = include_str!("../../../../content/text_selection/src/shaders/loupe.aimer");
+    const SAMPLES_BACKDROP: bool = true;
+
+    fn write_params(&self, params: &mut ParamWriter) {
+        params.vec4(self.lens).vec2(self.focus).f32(self.zoom).f32(self.width).f32(self.shown).pad(12);
+    }
+}
+
+/// A red and a blue bar, and a loupe above them on the edge between the two.
+fn render_loupe(shown: f32) -> Vec<u8> {
+    register::<Loupe>().unwrap();
+    let tree = RenderTree::new();
+    let root = tree.add_root(Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32)).unwrap();
+    let node = tree.add_child(root, Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32)).unwrap();
+    let bar = |x: f32, color| DrawCommand::FillRect {
+        rect: Rect::new(x, 90.0, 10.0, 20.0),
+        color,
+        border_radius: [0.0; 4],
+        border_width: [0.0; 4],
+        border_color: Color::transparent(),
+        outline_width: [0.0; 4],
+        outline_color: Color::transparent(),
+    };
+    record(
+        &tree,
+        node,
+        vec![
+            DrawCommand::FillRect {
+                rect: Rect::new(0.0, 0.0, SIZE as f32, SIZE as f32),
+                color: Color::rgba8(255, 255, 255, 255),
+                border_radius: [0.0; 4],
+                border_width: [0.0; 4],
+                border_color: Color::transparent(),
+                outline_width: [0.0; 4],
+                outline_color: Color::transparent(),
+            },
+            // Red up to the focus, at 64, and blue after it.
+            bar(54.0, Color::rgba8(255, 0, 0, 255)),
+            bar(64.0, Color::rgba8(0, 0, 255, 255)),
+            custom(
+                &Loupe {
+                    lens: [24.0, 24.0, 80.0, 40.0],
+                    focus: [64.0, 100.0],
+                    zoom: 2.0,
+                    width: SIZE as f32,
+                    shown,
+                },
+                [0.0, 0.0, SIZE as f32, SIZE as f32],
+            ),
+        ],
+    );
+    render(AntiAlias::Analytic, &tree)
+}
+
+#[test]
+fn a_loupe_that_is_coming_is_seen_through() {
+    let pixels = render_loupe(0.5);
+    let red = pixel(&pixels, 60, 44);
+    assert!(red[0] > 250 && (100..200).contains(&red[1]), "half of the white behind it: {red:?}");
+    near(pixel(&render_loupe(0.0), 60, 44), [255, 255, 255, 255], 2, "not there yet");
+}
+
+#[test]
+fn a_loupe_shows_enlarged_what_is_somewhere_else() {
+    let pixels = render_loupe(1.0);
+
+    // The middle of the lens is the focus, and ten pixels of a bar are twenty in it.
+    near(pixel(&pixels, 60, 44), [255, 0, 0, 255], 3, "left of the focus");
+    near(pixel(&pixels, 68, 44), [0, 0, 255, 255], 3, "right of the focus");
+    near(pixel(&pixels, 46, 44), [255, 0, 0, 255], 3, "still the red bar, enlarged");
+    near(pixel(&pixels, 40, 44), [255, 255, 255, 255], 3, "past the end of it");
+    near(pixel(&pixels, 60, 100), [255, 0, 0, 255], 3, "the text itself is as it was");
+    near(pixel(&pixels, 10, 10), [255, 255, 255, 255], 2, "and so is the rest");
+    let under = pixel(&pixels, 64, 67);
+    assert!(under[0] < 240 && under[0] == under[2], "a shadow below the lens: {under:?}");
+}

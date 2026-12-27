@@ -151,3 +151,68 @@ mod focus_ring {
         assert_eq!(seen.last().copied(), Some(1.0), "and it settles focused");
     }
 }
+
+/// A dialog dispatches on its own, apart from the page. Its fields are owed the same.
+#[test]
+fn an_autofocus_field_in_a_dialog_takes_focus_from_the_page_and_gives_it_back() {
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let (page, dialog) = (counter(), counter());
+    let mut app = headless(TextField::new().auto_focus(true).on_focus(counting(&page)));
+    app.pump_frames(3);
+    assert_eq!(page.load(Ordering::Relaxed), 1);
+
+    let handle = aimer_modal::Modal::new()
+        .child(
+            SizedBox::new()
+                .width(200.0)
+                .height(40.0)
+                .box_child(TextField::new().auto_focus(true).on_focus(counting(&dialog))),
+        )
+        .show();
+    app.pump_frames(4);
+    assert_eq!(dialog.load(Ordering::Relaxed), 1, "no event was sent");
+    app.pump_frames(4);
+    assert_eq!(dialog.load(Ordering::Relaxed), 1, "and it hears of it once");
+    assert_eq!(page.load(Ordering::Relaxed), 1);
+
+    assert!(handle.dismiss());
+    app.pump_frames(4);
+    assert_eq!(page.load(Ordering::Relaxed), 2, "the page has it back");
+}
+
+#[test]
+fn of_two_dialogs_only_the_upper_one_takes_focus() {
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let (lower, upper) = (counter(), counter());
+    let mut app = headless(SizedBox::new());
+    let show = |count| {
+        aimer_modal::Modal::new()
+            .child(
+                SizedBox::new()
+                    .width(200.0)
+                    .height(40.0)
+                    .box_child(TextField::new().auto_focus(true).on_focus(counting(count))),
+            )
+            .show()
+    };
+    let _lower = show(&lower);
+    let handle = show(&upper);
+    app.pump_frames(4);
+    assert_eq!((lower.load(Ordering::Relaxed), upper.load(Ordering::Relaxed)), (0, 1));
+
+    assert!(handle.dismiss());
+    app.pump_frames(4);
+    assert_eq!((lower.load(Ordering::Relaxed), upper.load(Ordering::Relaxed)), (1, 1));
+}
+
+#[test]
+fn a_dialog_whose_field_does_not_ask_for_focus_gives_it_none() {
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let gained = counter();
+    let mut app = headless(SizedBox::new());
+    let _handle = aimer_modal::Modal::new()
+        .child(TextField::new().on_focus(counting(&gained)))
+        .show();
+    app.pump_frames(4);
+    assert_eq!(gained.load(Ordering::Relaxed), 0);
+}

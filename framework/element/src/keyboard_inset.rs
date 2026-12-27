@@ -208,6 +208,8 @@ pub fn set_keyboard_insets(insets: KeyboardInsets) -> usize {
         // the scrollable holding it brings the caret back above the keyboard.
         crate::caret_reveal::request_reveal();
     }
+    // The page follows the keyboard also where no widget does.
+    aimer_events::window::request_animation_frame();
     notify()
 }
 

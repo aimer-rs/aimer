@@ -267,6 +267,9 @@ impl TextGeometry {
 impl Selectable for TextGeometry {
     #[inline]
     fn painted_bounds(&self) -> Option<Bounds> {
+        if self.bounds.has_left() {
+            return None;
+        }
         let (shift_x, shift_y) = self.shift();
         self.bounds
             .canvas_bounds()
@@ -285,6 +288,9 @@ impl Selectable for TextGeometry {
     }
 
     fn caret_rect(&self, offset: usize) -> Option<Bounds> {
+        if self.bounds.has_left() {
+            return None;
+        }
         let (shift_x, shift_y) = self.shift();
         self.caret_rect_painted(offset)
             .map(|caret| Bounds::new(caret.x + shift_x, caret.y + shift_y, caret.width, caret.height))

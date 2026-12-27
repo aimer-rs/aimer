@@ -144,7 +144,7 @@ impl RawTextField {
         self.close_menu();
         let listed = in_groups(before, items(&actions, super::PLATFORM_IS_MAC), after);
         let knobs = Rc::downgrade(&self.touch_handles());
-        let handle = ContextMenu::new()
+        let mut menu = ContextMenu::new()
             // The knobs it is offered with are dragged by the press that closes it.
             .press_through(move |pos| knobs.upgrade().is_some_and(|knobs| knobs.has_knob_at(pos)))
             .shape(shape)
@@ -158,9 +158,11 @@ impl RawTextField {
                 on_chosen.choose(index);
                 // The verb is applied by the field's next frame, which the menu's own row does not ask for.
                 aimer_events::window::request_animation_frame();
-            })
-            .show();
-        *self.menu_shared().handle.borrow_mut() = Some(handle);
+            });
+        if let Some(animation) = shape.popup_animation() {
+            menu = menu.animation(animation);
+        }
+        *self.menu_shared().handle.borrow_mut() = Some(menu.show());
         self.menu_shape.set(Some(shape));
     }
 

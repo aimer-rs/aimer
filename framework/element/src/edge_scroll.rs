@@ -87,6 +87,7 @@ impl Calm {
 
 aimer_tls::thread_local! {
     static TRACKED: Cell<Option<Tracked>> = const { Cell::new(None) };
+    static HELD: Cell<Option<usize>> = const { Cell::new(None) };
     static GENERATION: Cell<u64> = const { Cell::new(0) };
     static CALM: Cell<Option<Calm>> = const { Cell::new(None) };
 }
@@ -98,6 +99,7 @@ pub fn track(scope: Option<usize>, at: Vec2d) {
         end();
         return;
     }
+    HELD.set(scope);
     if CALM.get().is_some_and(|calm| calm.holds(scope, at)) {
         TRACKED.set(None);
         return;
@@ -114,8 +116,16 @@ pub fn track(scope: Option<usize>, at: Vec2d) {
 /// Forgets the drag, because the finger lifted or the gesture was cancelled.
 #[inline]
 pub fn end() {
+    HELD.set(None);
     TRACKED.set(None);
     CALM.set(None);
+}
+
+/// The scope of the content a drag is over, from the first [`track`] of the drag to its
+/// [`end`], whether or not that scope is the one asked to scroll.
+#[inline]
+pub fn held_scope() -> Option<usize> {
+    HELD.get()
 }
 
 /// What the scope `id` is asked to do, if anything.

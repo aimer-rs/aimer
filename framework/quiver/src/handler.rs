@@ -1419,13 +1419,18 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
     /// decide pays two comparisons. A grant is a change like any other and
     /// asks for the frame that shows it.
     fn settle_pending_focus(&mut self) {
-        if !self.event_dispatcher.has_pending_focus_work() || self.active_root().is_none() {
+        if self.active_root().is_none() {
             return;
         }
-        let result = self.with_event_root(|dispatcher, root| dispatcher.settle_focus(root));
-        // A request made while the grant was delivered stays pending, and so
-        // does the frame that settles it.
-        if result.needs_redraw() || self.event_dispatcher.has_pending_focus_work() {
+        let mut needs_frame = false;
+        if self.event_dispatcher.has_pending_focus_work() {
+            let result = self.with_event_root(|dispatcher, root| dispatcher.settle_focus(root));
+            // A request made while the grant was delivered stays pending, and so
+            // does the frame that settles it.
+            needs_frame = result.needs_redraw() || self.event_dispatcher.has_pending_focus_work();
+        }
+        // After the page, so that it has let go of the focus that a dialog takes.
+        if aimer_modal::settle_hosted_focus() || needs_frame {
             self.request_animation_frame();
         }
     }

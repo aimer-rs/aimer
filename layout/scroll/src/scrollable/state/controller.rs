@@ -112,6 +112,8 @@ pub struct ScrollState {
     pub(crate) pointer_velocity: Cell<Vec2d>,
     pub(crate) last_event_time: Cell<Option<AnimInstant>>,
     pub(crate) last_frame_time: Cell<Option<AnimInstant>>,
+    /// Where the viewport is, for what paints above its clip.
+    pub(crate) scope_view: aimer_widget::caret_reveal::ScopeView,
     pub(crate) v_scroll_multiplier: Cell<f32>,
     pub(crate) h_scroll_multiplier: Cell<f32>,
     /// The device scale last drawn at, so that what counts as too small to see is measured in device pixels.
@@ -264,6 +266,7 @@ impl ScrollState {
             pointer_velocity: Cell::new(Vec2d { x: 0.0, y: 0.0 }),
             last_event_time: Cell::new(None),
             last_frame_time: Cell::new(None),
+            scope_view: Default::default(),
             v_scroll_multiplier: Cell::new(0.0),
             h_scroll_multiplier: Cell::new(0.0),
             device_scale: Cell::new(1.0),

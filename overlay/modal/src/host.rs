@@ -6,6 +6,7 @@ use std::rc::Rc;
 use aimer_animation::{AnimInstant, Curve};
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_canvas::Canvas;
+use aimer_cupid::draw_cmd::Rect;
 use aimer_events::element::ElementEvent;
 use aimer_events::window::request_animation_frame;
 use aimer_macro::Rebuildable;
@@ -19,6 +20,7 @@ use aimer_widget::{
 use aimer_widget::{COVERED_CURSOR, request_pointer_view_frame};
 
 use crate::ModalAnimation;
+use crate::keyboard_lift::KeyboardLift;
 
 type EntryBuilder = Box<dyn FnOnce(&BuildContext, ModalId, Rc<RefCell<ModalTimeline>>) -> AnyElement>;
 
@@ -633,6 +635,7 @@ impl<W: Widget + 'static> Widget for ModalHost<W> {
             child: self.child.to_element(ctx),
             overlay: RawModalOverlay::default().boxed(),
             page_covered: Cell::new(false),
+            lift: KeyboardLift::default(),
         }
         .boxed()
         .created_at(self.created_at)
@@ -649,6 +652,8 @@ struct RawModalHost {
     /// Whether the page was last painted under a modal, so a change can ask for
     /// the frame on which the page finds out.
     page_covered: Cell<bool>,
+    /// How far the page is moved up for a field that the on-screen keyboard would cover.
+    lift: KeyboardLift,
 }
 
 impl aimer_widget::Rebuildable for RawModalHost {
@@ -666,15 +671,36 @@ impl RawModalHost {
     /// as a layer under a covering one is in a `Stack`: what it hovered stops
     /// being hovered, and nothing starts.
     fn page_context<'a>(&self, ctx: &BuildContext<'a>) -> Option<BuildContext<'a>> {
-        let covered = with_entries(|entries| !entries.is_empty());
+        let covered = with_entries(|entries| entries.iter().any(HostedModal::takes_events));
         if self.page_covered.replace(covered) != covered {
             request_pointer_view_frame();
         }
-        covered.then(|| {
+        let lift = self.lift.lift();
+        (covered || lift != 0.0).then(|| {
             let mut page = ctx.clone();
-            page.set_cursor_pos(COVERED_CURSOR);
+            if covered {
+                page.set_cursor_pos(COVERED_CURSOR);
+            }
+            if lift != 0.0 {
+                let origin = ctx.parent_pos();
+                page.set_parent_pos(aimer_attribute::Vec2d {
+                    x: origin.x,
+                    y: origin.y - lift,
+                });
+                page.set_visible_rect(
+                    ctx.visible_rect()
+                        .map(|(x, y, width, height)| (x, y + lift, width, height)),
+                );
+            }
             page
         })
+    }
+
+    /// Where the page is drawn.
+    fn page_geometry(&self, ctx: &BuildContext) -> (Rect, Option<Rect>) {
+        let (pos, size) = (self.child.pos().unwrap_or_default(), self.child.computed_size(ctx));
+        let place = Rect::new(pos.x, pos.y - self.lift.lift(), size.width, size.height);
+        (place, self.child.retained_clip(ctx))
     }
 
     fn prepare_pending_commands(&self, ctx: &BuildContext) {
@@ -698,6 +724,27 @@ pub fn prepare_retained_render_tree(root: &dyn Element, ctx: &BuildContext) {
     root.visit_children(&mut |child| prepare_retained_render_tree(child, ctx));
 }
 
+/// Grants the focus that what is presented over the page is owed after a frame, such as to a
+/// field that focuses itself on arrival. Returns whether the change needs another frame.
+///
+/// Every entry dispatches on its own, so the dispatcher of the window cannot do it for them.
+/// Costs two comparisons for an entry that has nothing to decide.
+#[doc(hidden)]
+pub fn settle_hosted_focus() -> bool {
+    with_entries(|entries| {
+        let mut needs_frame = false;
+        for entry in entries {
+            let mut dispatcher = entry.dispatcher.borrow_mut();
+            if dispatcher.has_pending_focus_work() {
+                let result = dispatcher.settle_focus(entry.element.as_ref());
+                // Asked for while the grant was delivered: the next frame settles it.
+                needs_frame |= result.needs_redraw() || dispatcher.has_pending_focus_work();
+            }
+        }
+        needs_frame
+    })
+}
+
 impl Drop for RawModalHost {
     fn drop(&mut self) {
         clear_registry();
@@ -707,10 +754,25 @@ impl Drop for RawModalHost {
 impl Drawable for RawModalHost {
     fn update(&self, ctx: &BuildContext) {
         self.prepare_pending_commands(ctx);
-        match self.page_context(ctx) {
-            Some(covered) => self.child.update(&covered),
-            None => self.child.update(ctx),
+        let (lift, moved) = self.lift.tick(ctx.device_scale);
+        let page = self.page_context(ctx);
+        let page = page.as_ref().unwrap_or(ctx);
+        if moved {
+            let (place, clip) = self.page_geometry(page);
+            aimer_widget::update_v2_render_node_geometry(self.child.id(), place, clip);
         }
+        {
+            let _layer = self.lift.enter();
+            if lift == 0.0 {
+                self.child.update(page);
+            } else {
+                ctx.canvas.save();
+                ctx.canvas.translate(aimer_attribute::Vec2d { x: 0.0, y: -lift });
+                self.child.update(page);
+                ctx.canvas.restore();
+            }
+        }
+        self.lift.follow(ctx, |_| None);
         self.overlay.update(ctx);
     }
 
@@ -720,6 +782,10 @@ impl Drawable for RawModalHost {
         } else {
             None
         }
+    }
+
+    fn child_geometry(&self, ctx: &BuildContext, child: &dyn Element) -> Option<(Rect, Option<Rect>)> {
+        (self.lift.lift() != 0.0 && std::ptr::eq(child, self.child.as_ref())).then(|| self.page_geometry(ctx))
     }
 
     fn can_paint(&self, _ctx: &BuildContext) -> bool {
@@ -881,7 +947,8 @@ impl EventElement for RawModalOverlay {
             // topmost modal directly so an anchored wheel can consume a
             // trackpad or mouse-wheel frame instead of the page beneath
             // it. Pointer events still use normal hit testing/capture.
-            return self.forward_child_redraw(entries.last().map_or_else(EventResult::ignored, |entry| {
+            let top = entries.iter().rev().find(|entry| entry.takes_events());
+            return self.forward_child_redraw(top.map_or_else(EventResult::ignored, |entry| {
                 dispatch_focused_event(entry.element.as_ref(), event)
             }));
         }
@@ -895,7 +962,9 @@ impl EventElement for RawModalOverlay {
         ) {
             return self.forward_child_redraw(
                 entries
-                    .last()
+                    .iter()
+                    .rev()
+                    .find(|entry| entry.takes_events())
                     .map_or_else(EventResult::ignored, |entry| entry.element.on_event(event)),
             );
         }
@@ -917,8 +986,8 @@ impl EventElement for RawModalOverlay {
             return EventResult::ignored().with_pointer_release(pointer);
         }
         let mut result = EventResult::ignored();
-        let mut swallows = !entries.is_empty();
-        for entry in entries.iter().rev() {
+        let mut swallows = false;
+        for entry in entries.iter().rev().filter(|entry| entry.takes_events()) {
             let pos = hit_position(event);
             let entry_result = dispatch_hosted_event(entry, pos, event);
             if PRESS_THROUGH.take() {
@@ -1013,6 +1082,7 @@ enum ModalCommand {
     Show {
         id: ModalId,
         animation: Option<ModalAnimation>,
+        barrier_shows: bool,
         build: EntryBuilder,
     },
     Dismiss(ModalId),
@@ -1024,6 +1094,8 @@ struct HostedModal {
     element: AnyElement,
     animation: Option<ModalAnimation>,
     timeline: Rc<RefCell<ModalTimeline>>,
+    /// Whether what is behind the entry is seen to be covered.
+    barrier_shows: bool,
     dispatcher: RefCell<EventDispatcher>,
     focus_trap: RefCell<Option<FocusTrap>>,
 }
@@ -1061,6 +1133,16 @@ impl HostedModalEntries {
 }
 
 impl HostedModal {
+    /// Whether events are for this entry, and not for what is behind it.
+    ///
+    /// All are while it is presented. Once it is dismissed and only fades away, a panel
+    /// without a visible barrier is gone for the user, who goes on with the page: it
+    /// takes nothing then, as if it had no exit animation. A visible barrier says that the
+    /// page is still covered, so there a second press does not fall through.
+    fn takes_events(&self) -> bool {
+        self.barrier_shows || !self.timeline.borrow().is_closing()
+    }
+
     /// Stops confining keyboard focus to this entry.
     ///
     /// Called when dismissal begins rather than when the entry is finally
@@ -1240,7 +1322,12 @@ fn process_commands(ctx: &BuildContext) -> bool {
     let mut added_entry = false;
     for command in commands {
         match command {
-            ModalCommand::Show { id, animation, build } => {
+            ModalCommand::Show {
+                id,
+                animation,
+                barrier_shows,
+                build,
+            } => {
                 with_entries(|entries| {
                     for entry in entries {
                         cancel_hosted_entry(entry);
@@ -1261,6 +1348,7 @@ fn process_commands(ctx: &BuildContext) -> bool {
                         element,
                         animation,
                         timeline,
+                        barrier_shows,
                         dispatcher: RefCell::new(dispatcher),
                         focus_trap: RefCell::new(Some(focus_trap)),
                     });
@@ -1309,14 +1397,21 @@ fn clear_registry() {
     LAYERS.with(|layers| layers.borrow_mut().clear());
 }
 
-pub(crate) fn show(animation: Option<ModalAnimation>, build: EntryBuilder) -> ModalHandle {
+/// Presents what `build` makes. `barrier_shows` says whether it visibly covers the page; see
+/// [`HostedModal::takes_events`].
+pub(crate) fn show(animation: Option<ModalAnimation>, barrier_shows: bool, build: EntryBuilder) -> ModalHandle {
     let id = NEXT_ID.with(|next_id| {
         let id = ModalId(next_id.get());
         next_id.set(next_id.get().wrapping_add(1).max(1));
         id
     });
     let dismissed = Rc::new(Cell::new(false));
-    enqueue(ModalCommand::Show { id, animation, build });
+    enqueue(ModalCommand::Show {
+        id,
+        animation,
+        barrier_shows,
+        build,
+    });
     ModalHandle { id, dismissed }
 }
 
@@ -1489,6 +1584,7 @@ mod tests {
             .boxed(),
             overlay: super::RawModalOverlay::default().boxed(),
             page_covered: Cell::new(false),
+            lift: Default::default(),
         };
 
         assert_eq!(host.event_tree_role(), EventTreeRole::IndexedTarget);
@@ -1508,6 +1604,7 @@ mod tests {
             element,
             animation: None,
             timeline: Rc::new(RefCell::new(ModalTimeline::new(false))),
+            barrier_shows: true,
             dispatcher: RefCell::new(dispatcher),
             focus_trap: RefCell::new(Some(focus_trap)),
         }
@@ -1602,6 +1699,22 @@ mod tests {
         drop(entry);
 
         assert_eq!(active_focus_trap(), None);
+    }
+
+    #[test]
+    fn an_entry_that_fades_away_takes_events_only_while_its_barrier_shows() {
+        for (barrier_shows, taken) in [(true, true), (false, false)] {
+            let mut entry = trapping_entry(
+                CapturingModalElement {
+                    events: Rc::new(Cell::new(0)),
+                }
+                .boxed(),
+            );
+            entry.barrier_shows = barrier_shows;
+            assert!(entry.takes_events(), "it is presented");
+            entry.timeline.borrow_mut().begin_exit(true);
+            assert_eq!(entry.takes_events(), taken);
+        }
     }
 
     #[test]
@@ -1724,6 +1837,7 @@ mod tests {
             .boxed(),
             overlay: super::RawModalOverlay::default().boxed(),
             page_covered: Cell::new(false),
+            lift: Default::default(),
         }
         .boxed();
         let mut dispatcher = EventDispatcher::new();
@@ -1766,7 +1880,7 @@ mod tests {
     #[test]
     fn a_handle_reports_its_modal_showing_until_it_is_dismissed() {
         super::reset_registry_for_test();
-        let handle = super::show(None, Box::new(|_ctx, _id, _timeline| unreachable!()));
+        let handle = super::show(None, true, Box::new(|_ctx, _id, _timeline| unreachable!()));
 
         assert!(
             handle.is_showing(),
@@ -1780,7 +1894,7 @@ mod tests {
     #[test]
     fn a_handle_reports_a_modal_dismissed_by_someone_else() {
         super::reset_registry_for_test();
-        let handle = super::show(None, Box::new(|_ctx, _id, _timeline| unreachable!()));
+        let handle = super::show(None, true, Box::new(|_ctx, _id, _timeline| unreachable!()));
 
         // What the barrier and `Escape` do: dismiss by id, without the handle.
         super::dismiss(handle.id());
