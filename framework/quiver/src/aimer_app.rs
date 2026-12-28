@@ -1952,6 +1952,7 @@ mod tests {
     mod text_field_caret;
     mod text_field_chrome;
     mod text_field_in_scrollable;
+    mod text_field_menu;
     mod text_field_touch_handles;
     mod text_field_edge_scroll;
     mod text_follows_resize;
@@ -2852,6 +2853,8 @@ mod selection_menu_items;
             aimer_cupid::draw_cmd::RenderPaintSource::LocalV2
         );
 
+        // The field raised its menu in that frame, once the click was a selection: the next one has the panel.
+        let (_, menu_packet) = direct_headless_frame_packet(&mut app);
         let panel_id =
             retained_element_id_named(&app, "ContextMenu").expect("the hosted panel is part of the overlay tree");
         let panel_node = app

@@ -8,6 +8,7 @@ mod pipeline;
 mod registry;
 mod sdf;
 mod source;
+mod sprite;
 mod stdlib;
 
 pub use contract::{EffectProgram, analyze};
@@ -17,3 +18,6 @@ pub use params::ParamWriter;
 pub use pipeline::EffectPipeline;
 pub use registry::{EffectSpec, generation, register, registered, samples_backdrop};
 pub use sdf::{SDF_PAYLOAD_SIZE, SDF_PIPELINE_NAME, SdfDraw, SdfPipeline};
+pub use sprite::{
+    SPRITE_PIPELINE_NAME, Sprite, SpriteBatch, SpriteFilter, SpritePipeline, SpriteSheet, SpriteSheetError,
+};

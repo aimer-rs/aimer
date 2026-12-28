@@ -26,3 +26,12 @@ Through the umbrella crate this is `aimer::cupid::effects`.
   only; sampling outside it returns stale texels.
 * Backends: wgpu, WebGPU, Metal, Vulkan (through WGSL, compiled by `naga`),
   Direct3D 12 and OpenGL/GLES. WebGL takes no run-time shaders yet.
+
+## Sprites
+
+`SpritePipeline` is built in: it draws a [`SpriteBatch`], any number of sprites
+cut from one [`SpriteSheet`], as one instanced draw. A [`Sprite`] has a source
+rectangle, a pivot, rotation, scale (negative mirrors), a tint, and an
+`additive` amount for glows. `Canvas::draw_sprites` records a batch. Hold the
+sheet for as long as it is drawn, and pack images into one sheet to keep a scene
+in one batch.

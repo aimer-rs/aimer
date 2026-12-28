@@ -140,6 +140,7 @@ pub struct GestureDetector<W = RequiredChild> {
     on_gesture: GestureStreamCallback,
     handlers: Rc<GestureHandlers>,
     behavior: GestureDetectorBehavior,
+    keeps_focus: bool,
     child: W,
     /// Where this widget was created, for an inspector.
     created_at: CreatedAt,
@@ -174,6 +175,7 @@ impl GestureDetector {
             on_gesture: GestureStreamCallback::default(),
             handlers: Rc::new(GestureHandlers::new()),
             behavior: GestureDetectorBehavior::PassThrough,
+            keeps_focus: false,
             child: RequiredChild,
         }
     }
@@ -262,6 +264,7 @@ impl<W> GestureDetector<W> {
             on_gesture: self.on_gesture,
             handlers: self.handlers,
             behavior: self.behavior,
+            keeps_focus: self.keeps_focus,
             child,
         }
     }
@@ -275,6 +278,18 @@ impl<W> GestureDetector<W> {
     #[inline]
     pub fn behavior(mut self, behavior: GestureDetectorBehavior) -> Self {
         self.behavior = behavior;
+        self
+    }
+
+    /// Sets whether a press leaves keyboard focus where it is.
+    ///
+    /// By default a press here blurs whatever owns the keyboard, as a press on
+    /// empty space does. A detector that makes a button out of its child sets
+    /// this, so that using it does not interrupt typing. A press that also hits
+    /// something focusable moves focus there either way.
+    #[inline]
+    pub fn keeps_focus(mut self, keeps_focus: bool) -> Self {
+        self.keeps_focus = keeps_focus;
         self
     }
 
@@ -300,6 +315,7 @@ impl<W: Widget + 'static> Widget for GestureDetector<W> {
             handlers: self.handlers.clone(),
             state: RefCell::new(GestureState::default()),
             behavior: self.behavior,
+            keeps_focus: self.keeps_focus,
         }
         .boxed()
         .created_at(self.created_at)
@@ -318,6 +334,7 @@ pub struct RawGestureDetector<E: Element> {
     pub(crate) window: WindowHandle,
     pub(crate) handlers: Rc<GestureHandlers>,
     pub(crate) behavior: GestureDetectorBehavior,
+    pub(crate) keeps_focus: bool,
     /// Interior mutability because `on_event` takes `&self`.
     pub(crate) state: RefCell<GestureState>,
 }
@@ -571,7 +588,12 @@ impl<E: Element> EventElement for RawGestureDetector<E> {
 
         self.handlers.dispatch_all(output);
         self.window.request_redraw();
-        pointer_capture_effect(EventResult::consumed().with_redraw(), event)
+        let result = pointer_capture_effect(EventResult::consumed().with_redraw(), event);
+        if self.keeps_focus && matches!(event, ElementEvent::PointerDown(_)) {
+            result.with_focus_kept()
+        } else {
+            result
+        }
     }
 }
 
@@ -771,6 +793,7 @@ mod tests {
             handlers: Rc::new(handlers),
             state: RefCell::new(GestureState::default()),
             behavior: GestureDetectorBehavior::PassThrough,
+            keeps_focus: false,
         }
     }
 
@@ -858,6 +881,7 @@ mod tests {
             handlers: Rc::new(GestureHandlers::new()),
             state: RefCell::new(GestureState::default()),
             behavior,
+            keeps_focus: false,
         }
         .boxed()
     }
@@ -1168,6 +1192,24 @@ mod tests {
         let _ = detector.on_event(&ElementEvent::PointerUp(pointer));
     }
 
+    #[test]
+    fn only_the_press_of_a_detector_that_was_told_to_keeps_focus() {
+        let mut detector = small_control(Rc::default());
+        let pointer = PointerInfo::mouse(Vec2d { x: 110.0, y: 110.0 }, PointerButton::Primary);
+        let down = ElementEvent::PointerDown(pointer);
+        let up = ElementEvent::PointerUp(pointer);
+
+        assert!(!detector.on_event(&down).keeps_focus());
+        let _ = detector.on_event(&up);
+
+        detector.keeps_focus = true;
+        let pressed = detector.on_event(&down);
+        assert!(pressed.keeps_focus() && pressed.is_consumed());
+        assert!(!detector.on_event(&up).keeps_focus());
+        let outside = PointerInfo::mouse(Vec2d { x: 10.0, y: 10.0 }, PointerButton::Primary);
+        assert!(!detector.on_event(&ElementEvent::PointerDown(outside)).keeps_focus());
+    }
+
     /// Runs `test` with the touch target at 44px and the pointer source restored.
     fn with_touch_target(test: impl FnOnce()) {
         let previous = aimer_events::pointer::min_touch_target();
@@ -1249,6 +1291,7 @@ mod tests {
                 handlers: Rc::new(handlers),
                 state: RefCell::new(GestureState::default()),
                 behavior: GestureDetectorBehavior::PassThrough,
+                keeps_focus: false,
             }
             .boxed();
             let pointer = touch(90.0, 110.0, 1);
@@ -1417,6 +1460,7 @@ mod tests {
             handlers: Rc::new(handlers),
             state: RefCell::new(GestureState::default()),
             behavior: GestureDetectorBehavior::PassThrough,
+            keeps_focus: false,
         }
     }
 

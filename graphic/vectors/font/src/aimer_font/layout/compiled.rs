@@ -138,8 +138,11 @@ fn compile_subtable_bytes(
             // The existing Arabic fixture uses lookup type 5 for a
             // mark-to-mark record, while OpenType uses type 6 for
             // mark-to-mark. Keep both checked paths until the old fixture is
-            // retired.
-            5 | 6 => Ok(Some(CompiledSubtable::MarkToMark(parse_mark(subtable)?))),
+            // retired. A real type 5 table attaches marks to ligatures and has
+            // another layout, so not fitting this one does not make it broken:
+            // it is left out, or the font would lose all of its text.
+            5 => Ok(parse_mark(subtable).ok().map(CompiledSubtable::MarkToMark)),
+            6 => Ok(Some(CompiledSubtable::MarkToMark(parse_mark(subtable)?))),
             9 => {
                 if extension_depth >= MAX_EXTENSION_DEPTH {
                     return Err(malformed(GPOS_TAG));
@@ -648,5 +651,23 @@ mod tests {
 
         assert_eq!(glyphs.len(), 1);
         assert_eq!(glyphs[0].glyph_id, 20);
+    }
+
+    #[test]
+    fn a_mark_to_ligature_table_does_not_reject_the_font() {
+        let table: Vec<u8> = [
+            1u16, 12, 18, 1, 24, 36, // format, coverages, one class, mark array, ligature array
+            1, 1, 30, // the mark's coverage
+            1, 1, 40, // the ligature's coverage
+            1, 0, 6, 1, 5, 5, // one mark of class 0 with its anchor
+            1, 4, // one ligature
+            1, 0, // of one component without an anchor
+        ]
+        .into_iter()
+        .flat_map(u16::to_be_bytes)
+        .collect();
+
+        assert!(compile_subtable(&table, GPOS_TAG, 5, 0).expect("the font stays usable").is_none());
+        assert!(compile_subtable(&table, GPOS_TAG, 6, 0).is_err());
     }
 }

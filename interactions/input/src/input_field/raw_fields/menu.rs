@@ -93,7 +93,8 @@ impl RawTextField {
         let count = self.controller.grapheme_count();
         let selection = self.cursor.selection_range();
         FieldMenuState {
-            has_selection: selection.is_some(),
+            // A hidden text is not given to the clipboard, so it is not offered either.
+            has_selection: selection.is_some() && !self.input_type.is_obscured(),
             has_text: count > 0,
             all_selected: matches!(selection, Some((0, end)) if end >= count),
             read_only: self.read_only,

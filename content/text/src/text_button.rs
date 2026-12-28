@@ -519,7 +519,12 @@ impl EventElement for RawTextButton {
             ElementEvent::PointerDown(info) => {
                 let inside = self.bounds.is_inside(info.x(), info.y());
                 self.interaction.borrow_mut().pointer_down(inside, self.widget.disabled);
-                EventResult::from(inside && !self.widget.disabled)
+                if inside && !self.widget.disabled {
+                    // Pressing a button is not a press beside the focused field.
+                    EventResult::consumed().with_focus_kept()
+                } else {
+                    EventResult::ignored()
+                }
             }
             ElementEvent::PointerUp(info) => {
                 let action = self

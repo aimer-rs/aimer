@@ -1,0 +1,106 @@
+shader sprite;
+
+import aimer::color::*;
+import aimer::clip::clip_alpha;
+
+// Draws a batch of sprites cut from one sheet, one instance each.
+//
+// An instance is a parallelogram in the recording element's local space: a
+// corner and the two edges that leave it, so it may be rotated, mirrored or
+// skewed. The batch's own transform then places it in the target.
+//
+// The sheet holds sRGB premultiplied by alpha. The tint is sRGB with straight
+// alpha and multiplies the texel in sRGB. The result is premultiplied; an
+// additive sprite gives up its alpha, so the ordinary blend adds its color
+// without hiding what is behind it.
+
+uniform struct Frame {
+    target_size: vec2,
+    surface_is_srgb: f32,
+    opacity: f32,
+    rect: vec4,
+    clip_rect: vec4,
+    clip_radii: vec4,
+    // Local to target pixels: the images of the x axis (xy) and y axis (zw).
+    axes: vec4,
+    // The image of the origin (xy), and the sheet's size in texels (zw).
+    placement: vec4,
+}
+
+#[bind(0, 0)]
+uniform frame: Frame;
+#[bind(1, 0)]
+texture sheet: texture2d;
+#[bind(1, 1)]
+sampler sheet_sampler;
+
+#[varying]
+struct VertexOutput {
+    @position position: vec4,
+    pixel_pos: vec2,
+    uv: vec2,
+    uv_bounds: vec4,
+    tint: vec4,
+    additive: f32,
+}
+
+#[input(step = instance)]
+struct SpriteInstance {
+    corner: vec2,
+    edge_x: vec2,
+    edge_y: vec2,
+    // x, y, width, height in texels.
+    source: vec4,
+    tint: vec4,
+    // additive, unused.
+    look: vec2,
+}
+
+const CORNERS: [vec2; 6] = [
+    vec2(0.0, 0.0),
+    vec2(1.0, 0.0),
+    vec2(0.0, 1.0),
+    vec2(1.0, 0.0),
+    vec2(1.0, 1.0),
+    vec2(0.0, 1.0),
+];
+
+#[vertex]
+fn vs_main(vi: @vertex_index, inst: SpriteInstance) -> VertexOutput {
+    let corner = CORNERS[vi];
+    let local = inst.corner + inst.edge_x * corner.x + inst.edge_y * corner.y;
+    let pixel = frame.axes.xy * local.x + frame.axes.zw * local.y + frame.placement.xy;
+    let ndc = vec2(
+        pixel.x / frame.target_size.x * 2.0 - 1.0,
+        1.0 - pixel.y / frame.target_size.y * 2.0,
+    );
+
+    let mut out: VertexOutput;
+    out.position = vec4(ndc, 0.0, 1.0);
+    out.pixel_pos = pixel;
+    out.uv = (inst.source.xy + corner * inst.source.zw) / frame.placement.zw;
+    // The centres of the outermost texels: sampling never reaches a neighbour
+    // in the sheet, whatever the rotation or the filter.
+    out.uv_bounds = vec4(
+        (inst.source.xy + vec2(0.5, 0.5)) / frame.placement.zw,
+        (inst.source.xy + inst.source.zw - vec2(0.5, 0.5)) / frame.placement.zw,
+    );
+    out.tint = inst.tint;
+    out.additive = inst.look.x;
+    out
+}
+
+#[fragment]
+fn fs_main(input: VertexOutput) -> @frag_color {
+    let uv = min(max(input.uv, input.uv_bounds.xy), input.uv_bounds.zw);
+    let texel = sheet.sample(sheet_sampler, uv);
+    let mut rgb = texel.rgb * input.tint.rgb;
+    if frame.surface_is_srgb > 0.5 && frame.surface_is_srgb < 1.5 {
+        // The target blends in linear light: convert the straight color.
+        if texel.a > 0.00001 {
+            rgb = srgb_color_to_linear(vec4(rgb / texel.a, 1.0)).rgb * texel.a;
+        }
+    }
+    let coverage = input.tint.a * frame.opacity * clip_alpha(input.pixel_pos, frame.clip_rect, frame.clip_radii);
+    vec4(rgb * coverage, texel.a * coverage * (1.0 - input.additive))
+}

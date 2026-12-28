@@ -42,6 +42,9 @@ const PRESSED_DARKEN: f32 = 0.15;
 /// [`BoxDecoration`], feedback changes retained paint directly; custom
 /// state decorations rebuild only their decoration owner.
 ///
+/// Pressing an enabled button leaves keyboard focus where it is, so a field
+/// being typed in stays focused.
+///
 /// The default button is enabled, has an empty [`BoxDecoration`], and has no-op
 /// callbacks. Finish construction with [`Button::child`] or
 /// [`Button::box_child`], or use [`Button::build`] for a complete custom visual.
@@ -527,6 +530,7 @@ impl<W: Widget + 'static> ButtonState<W> {
     fn wrap_input<C: Widget + 'static>(&self, child: C, feedback: visual::Feedback) -> AnyWidget {
         let mut detector = GestureDetector::new()
             .behavior(GestureDetectorBehavior::BlockChild)
+            .keeps_focus(true)
             .on_tap(self.on_press.clone())
             .on_right_tap(self.on_right_press.clone())
             .on_gesture({

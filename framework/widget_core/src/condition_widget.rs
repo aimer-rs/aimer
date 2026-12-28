@@ -44,6 +44,15 @@ impl Conditional {
             on_true: RequiredChild,
         }
     }
+    
+    /// Creates a builder that need to provide `condition` as argument
+    #[inline]
+    pub fn with(condition: bool) -> Self {
+        Self {
+            condition,
+            on_true: RequiredChild,
+        }
+    }
 
     /// Sets whether the widget is built.
     #[inline]

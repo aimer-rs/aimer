@@ -10,6 +10,11 @@ use winit::window::{CursorIcon, Theme, WindowId};
 use crate::handler::system_back::{self, BackKey};
 use crate::handler::{AimerApplicationHandler, platform_gesture};
 
+#[path = "event_handler/typed_text.rs"]
+mod typed_text;
+
+use typed_text::typed_text;
+
 pub struct WindowEventHandler;
 
 /// Whether a press begins a drag of the window.
@@ -860,16 +865,7 @@ impl WindowEventHandler {
             return;
         }
 
-        let text_input: Option<String> = match &event.text {
-            Some(t) => Some(t.to_string()),
-            #[cfg(target_arch = "wasm32")]
-            None => match &event.logical_key {
-                Key::Character(ch) => Some(ch.to_string()),
-                _ => None,
-            },
-            #[cfg(not(target_arch = "wasm32"))]
-            _ => None,
-        };
+        let text_input = typed_text(event.text.as_deref(), &event.logical_key, event.state);
 
         if let Some(text) = text_input
             && !text.is_empty()

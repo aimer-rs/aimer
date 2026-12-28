@@ -866,6 +866,18 @@ impl Canvas {
         });
     }
 
+    /// Draws a batch of sprites, in the order they were pushed, as one draw
+    /// call.
+    ///
+    /// The batch's coordinates are this element's local ones. The caller keeps
+    /// the batch's sheet alive for as long as the recording is shown; see
+    /// [`SpriteSheet`](aimer_cupid::effects::SpriteSheet).
+    pub fn draw_sprites(&self, batch: &aimer_cupid::effects::SpriteBatch) {
+        if !batch.is_empty() {
+            self.draw_custom(aimer_cupid::effects::SPRITE_PIPELINE_NAME, batch.encode());
+        }
+    }
+
     /// Declares that this element's commands show only where its descendants
     /// have coverage, and that the descendants are not drawn themselves.
     ///

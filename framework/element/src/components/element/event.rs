@@ -1272,6 +1272,8 @@ impl EventDispatcher {
         }
         let pointer_focus_result = if matches!(event, ElementEvent::PointerDown(_))
             && !self.defers_focus
+            // What the press hit may ask that it is not taken for a press beside the owner.
+            && (outcome.focus_owner.is_some() || !outcome.result.keeps_focus())
             && self.press_may_move_focus(root, outcome.focus_owner.as_ref())
         {
             self.transition_focus(root, outcome.focus_owner.clone())

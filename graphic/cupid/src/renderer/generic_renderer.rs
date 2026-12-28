@@ -423,11 +423,12 @@ impl<B: GpuBackend> Renderer<B> {
             group_seed_target: PersistentTargetGeneric::default(),
             group_seed_bind_group: None,
             group_cache: group_cache::GroupCache::default(),
-            // Morphing shapes are built in. It compiles and allocates nothing
-            // until the first shape is drawn.
-            custom_pipelines: vec![CustomPipelineSlotGeneric::new(crate::effects::SdfPipeline::<B>::new(
-                antialiasing,
-            ))],
+            // Morphing shapes and sprites are built in. Each compiles and
+            // allocates nothing until it is first drawn.
+            custom_pipelines: vec![
+                CustomPipelineSlotGeneric::new(crate::effects::SdfPipeline::<B>::new(antialiasing)),
+                CustomPipelineSlotGeneric::new(crate::effects::SpritePipeline::<B>::new(antialiasing)),
+            ],
             effects_generation: 0,
             antialiasing,
             material_pipeline_enabled: initialize_all,

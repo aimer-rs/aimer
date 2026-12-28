@@ -186,9 +186,11 @@ impl EventElement for RawTextField {
                         // caret: it neither moves the selection it is about to
                         // act on nor starts a drag.
                         if info.button == PointerButton::Secondary {
-                            // A field that adds to its menu keeps the right click for it: an enclosing selection area has a menu of its own,
-                            // of copying only, and the rows that are added are not in it.
-                            if self.context_menu_extras.is_none()
+                            // The menu of the selection area around the field is of copying only. It is for a field that is only read, whose
+                            // text may be selected together with what is around it. One that is written in has more to offer, and one that
+                            // adds rows of its own has them in its own menu.
+                            if self.read_only
+                                && self.context_menu_extras.is_none()
                                 && let Some(selection) = self.area_participant()
                                 && selection.open_context_menu(*pos, PointerKey::new(info.source, info.id))
                             {

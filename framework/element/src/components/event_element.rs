@@ -126,6 +126,7 @@ pub enum FollowUp {
 pub struct EventResult {
     consumed: bool,
     needs_redraw: bool,
+    keeps_focus: bool,
     capture_request: CaptureRequest,
     follow_up: FollowUp,
 }
@@ -137,6 +138,7 @@ impl EventResult {
         Self {
             consumed: false,
             needs_redraw: false,
+            keeps_focus: false,
             capture_request: CaptureRequest::None,
             follow_up: FollowUp::None,
         }
@@ -188,6 +190,36 @@ impl EventResult {
     pub const fn without_redraw(mut self) -> Self {
         self.needs_redraw = false;
         self
+    }
+
+    /// Leaves keyboard focus where it is, for a press that is not about focus.
+    ///
+    /// A press takes focus away from its owner unless it landed on something
+    /// focusable. A control that acts without wanting the keyboard — a button in
+    /// a toolbar beside the text it formats — answers the press with this, so
+    /// its user can go on typing. A press that also hit a focus target still
+    /// moves focus there, and the request means nothing for any other event.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use aimer_element::EventResult;
+    ///
+    /// let pressed = EventResult::consumed().with_focus_kept();
+    ///
+    /// assert!(pressed.is_consumed() && pressed.keeps_focus());
+    /// assert!(!EventResult::consumed().keeps_focus());
+    /// ```
+    #[inline]
+    pub const fn with_focus_kept(mut self) -> Self {
+        self.keeps_focus = true;
+        self
+    }
+
+    /// Returns whether the handled press leaves keyboard focus where it is.
+    #[inline]
+    pub const fn keeps_focus(self) -> bool {
+        self.keeps_focus
     }
 
     /// Requests persistent ownership of `pointer` by the producing element.
@@ -245,12 +277,13 @@ impl EventResult {
 
     /// Combines effects produced along one dispatch path.
     ///
-    /// Consumption and redraw are accumulated independently.
+    /// Consumption, redraw and kept focus are accumulated independently.
     #[inline]
     pub const fn merge(self, other: Self) -> Self {
         Self {
             consumed: self.consumed || other.consumed,
             needs_redraw: self.needs_redraw || other.needs_redraw,
+            keeps_focus: self.keeps_focus || other.keeps_focus,
             capture_request: match self.capture_request {
                 CaptureRequest::None => other.capture_request,
                 request => request,
@@ -461,6 +494,16 @@ mod tests {
 
         assert!(result.is_consumed());
         assert!(result.needs_redraw());
+    }
+
+    #[test]
+    fn kept_focus_survives_merging_on_either_side() {
+        let kept = EventResult::ignored().with_focus_kept();
+
+        assert!(kept.merge(EventResult::consumed()).keeps_focus());
+        assert!(EventResult::consumed().merge(kept).keeps_focus());
+        assert!(!kept.is_consumed());
+        assert!(!EventResult::consumed().merge(EventResult::redraw()).keeps_focus());
     }
 
     #[test]
