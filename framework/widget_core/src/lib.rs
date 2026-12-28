@@ -7,6 +7,7 @@ pub mod diagnostics;
 pub mod reconcile;
 pub mod repaint_boundary;
 mod semantic_annotation;
+mod condition_widget;
 // #[doc(hidden)]
 pub mod widget;
 
@@ -22,6 +23,7 @@ pub mod widget;
 /// ```
 pub struct RequiredChild;
 
+pub use crate::condition_widget::Conditional;
 pub use crate::diagnostics::{ErrorElement, ErrorWidget, OverflowEdges, OverflowIndicator, detect_overflow};
 pub use crate::repaint_boundary::RepaintBoundary;
 pub use crate::semantic_annotation::Semantics;

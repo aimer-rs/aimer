@@ -9,6 +9,7 @@ element tree and stays in sync with it.
 - Panic recovery that turns a failing build into an error widget, and the
   `ErrorWidget` / `OverflowIndicator` diagnostics.
 - `RepaintBoundary` and `Semantics`.
+- `Conditional`, which builds its widget only while a condition is true.
 
 It sits on `aimer_element` (elements, contexts, events). `aimer_async_builder` and `aimer_focusable` build on it; most
 applications reach everything through `aimer_widget`, which re-exports every
