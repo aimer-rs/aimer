@@ -534,7 +534,8 @@ fn the_number_of_an_embedded_row_is_at_its_top_in_a_window_that_starts_deep_in_t
     let mut config = super::test_support::field_config(TextEditingController::with_text(&text));
     config.line_numbers = Some(LineNumbers::new());
     config.embedder = Some(embedder);
-    config.max_lines = Some(8);
+    // Lines of text, enough of them to show the 120 px box and the rows around it.
+    config.max_lines = Some(24);
     config.wrap = true;
     let mut field = RawTextField::new(
         config,
@@ -607,7 +608,8 @@ fn no_band_is_drawn_for_a_caret_inside_an_embedded_widget_deep_in_the_text() {
         config.line_numbers = Some(LineNumbers::new());
         config.current_line = Some(BAND);
         config.embedder = Some(embedder);
-        config.max_lines = Some(8);
+        // Lines of text, enough of them to show the 120 px box and the rows around it.
+        config.max_lines = Some(24);
         config.wrap = true;
         let mut field = RawTextField::new(
             config,

@@ -641,6 +641,7 @@ pub struct TextField {
     caret_marks: Option<CaretMarks>,
     hover: Option<TextHover>,
     pub padding: LayoutSpacing,
+    context_menu_style: Option<aimer_ctxmenu::ContextMenuStyle>,
     widget_key: Option<Key>,
 }
 
@@ -884,6 +885,7 @@ impl TextField {
             caret_marks: None,
             hover: None,
             padding: LayoutSpacing::default(),
+            context_menu_style: None,
             widget_key: None,
         }
     }
@@ -949,7 +951,7 @@ impl TextField {
             on_command_click: None,
             on_command_click_at: None,
             context_menu_extras: None,
-            context_menu_style: None,
+            context_menu_style: self.context_menu_style.clone(),
             link_range: None,
             locate_color: None,
             line_bars: None,
@@ -1201,6 +1203,15 @@ impl TextField {
     #[inline]
     pub fn builder<W: Widget + 'static>(mut self, build: impl Fn(TextFieldVisualState) -> W + 'static) -> Self {
         self.visual_builder = Some(Rc::new(move |state| build(state).boxed()));
+        self
+    }
+
+    /// Sets the look of the context menu that a right click raises, as
+    /// [`TextArea::context_menu_style`](crate::TextArea::context_menu_style) does. The pill that
+    /// a long press raises on a touch screen keeps the look that suits a finger.
+    #[inline]
+    pub fn context_menu_style(mut self, style: aimer_ctxmenu::ContextMenuStyle) -> Self {
+        self.context_menu_style = Some(style);
         self
     }
 

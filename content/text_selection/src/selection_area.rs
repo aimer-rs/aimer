@@ -14,7 +14,7 @@ use aimer_ctxmenu::ContextMenuStyle;
 
 use crate::selectable::{SelectionScope, selection_coordinator};
 use crate::session::SelectionSession;
-use crate::ui;
+use crate::ui::{self, SelectionMenuItem};
 
 /// The default highlight color of a selection region.
 const DEFAULT_SELECTION_COLOR: Color = Color::Rgba(51, 153, 255, 96);
@@ -67,6 +67,7 @@ pub struct SelectionArea<W = RequiredChild> {
     selection_color: Color,
     focus_selection: bool,
     context_menu_style: Option<ContextMenuStyle>,
+    menu_items: Vec<SelectionMenuItem>,
     child: W,
     /// Where this widget was created, for an inspector.
     created_at: CreatedAt,
@@ -82,6 +83,7 @@ impl SelectionArea {
             selection_color: DEFAULT_SELECTION_COLOR,
             focus_selection: true,
             context_menu_style: None,
+            menu_items: Vec::new(),
             child: RequiredChild,
         }
     }
@@ -123,11 +125,38 @@ impl<W> SelectionArea<W> {
     /// [`ContextMenuStyle`] styles any menu. It is the look of the list a desktop gets; the pill that a long press raises on a touch
     /// screen keeps the look that suits a finger. Without one the list has the default look.
     ///
+    /// A region inside this one that is given no look, such as the one round a block of code
+    /// in a Markdown text, has this one too.
+    ///
     /// For an app that has a look of its own for menus, and a text that is in a region it did not make, such as the blocks drawn inside
     /// an editor.
     #[inline]
     pub fn context_menu_style(mut self, style: ContextMenuStyle) -> Self {
         self.context_menu_style = Some(style);
+        self
+    }
+
+    /// Adds a row to the menu that a right-click or a long press raises over the
+    /// selection, above `Copy`. Choosing it closes the menu and calls `on_select`
+    /// with the selected text.
+    ///
+    /// A region inside this one that adds no rows of its own, such as the one round
+    /// a block of code in a Markdown text, offers these too.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use aimer_text::{SelectionArea, Text};
+    ///
+    /// # fn ui() -> impl aimer_widget::Widget {
+    /// SelectionArea::new()
+    ///     .menu_item("Quote", |text| println!("> {text}"))
+    ///     .child(Text::new("Selectable"))
+    /// # }
+    /// ```
+    #[inline]
+    pub fn menu_item(mut self, label: impl Into<Rc<str>>, on_select: impl Fn(&str) + 'static) -> Self {
+        self.menu_items.push(SelectionMenuItem::new(label, on_select));
         self
     }
 
@@ -139,6 +168,7 @@ impl<W> SelectionArea<W> {
             selection_color: self.selection_color,
             focus_selection: self.focus_selection,
             context_menu_style: self.context_menu_style,
+            menu_items: self.menu_items,
             child,
         }
     }
@@ -151,6 +181,7 @@ impl<W> SelectionArea<W> {
             selection_color: self.selection_color,
             focus_selection: self.focus_selection,
             context_menu_style: self.context_menu_style,
+            menu_items: self.menu_items,
             child,
         }
         .boxed()
@@ -161,6 +192,10 @@ impl<W: Widget + 'static> Widget for SelectionArea<W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let session = SelectionSession::new(ctx.window().clone(), selection_coordinator(ctx), self.selection_color);
         session.ui.set_menu_style(self.context_menu_style);
+        session.ui.set_items(self.menu_items.into());
+        if let Some(outer) = ctx.get_state::<SelectionScope>() {
+            session.ui.inherit_setup(&outer.0.ui);
+        }
         let child = ctx.with_state(SelectionScope(Rc::clone(&session)), |ctx| self.child.to_element(ctx));
         let region = SelectionAreaElement::new(Rc::clone(&session), child).boxed();
         if self.focus_selection {
@@ -423,6 +458,14 @@ impl Rebuildable for SelectionAreaElement {
 
     fn is_carry_state(&self) -> bool {
         true
+    }
+
+    /// The texts of a rebuilt region stay in the session they were in, so its menu
+    /// is given the rows and the look they have now.
+    fn adopt_runtime_state_from(&self, old: &dyn Element) {
+        if let Some(old) = old.option_any().and_then(|value| value.downcast_ref::<Self>()) {
+            self.session.ui.adopt_setup(&old.session.ui);
+        }
     }
 
     fn mark_needs_rebuild(&self) {

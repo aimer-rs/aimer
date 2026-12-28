@@ -12,7 +12,7 @@ pub use aimer_rubick::ShareRef;
 pub(crate) use aimer_text_selection as selection;
 pub use aimer_text_selection::TextSource;
 pub use aimer_text_selection::{
-    SelectionArea, SelectionAreaElement, SelectionParticipant, SelectionRegion, TextSelection,
+    SelectionArea, SelectionAreaElement, SelectionExclusion, SelectionMenuItem, SelectionParticipant, SelectionRegion, TextSelection,
 };
 pub use aimer_text_selection::{
     TextAccessibilityCaret, TextAccessibilityCluster, TextAccessibilityLine, TextAccessibilitySelectionRect,

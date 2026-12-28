@@ -96,6 +96,34 @@ impl MenuAction {
 /// The actions the callout offers, in the order they are drawn.
 const MENU_ACTIONS: [MenuAction; 2] = [MenuAction::Copy, MenuAction::SelectAll];
 
+/// A row an app adds to the callout, above the ones it always has; see
+/// [`SelectionArea::menu_item`](crate::SelectionArea::menu_item).
+#[derive(Clone)]
+pub struct SelectionMenuItem {
+    label: Rc<str>,
+    on_select: Rc<dyn Fn(&str)>,
+}
+
+impl SelectionMenuItem {
+    /// A row labelled `label`, which hands the selected text to `on_select`.
+    pub fn new(label: impl Into<Rc<str>>, on_select: impl Fn(&str) + 'static) -> Self {
+        Self {
+            label: label.into(),
+            on_select: Rc::new(on_select),
+        }
+    }
+}
+
+/// What an app made of the callout: the rows it added, and the look of the desktop list.
+#[derive(Clone)]
+struct MenuSetup {
+    items: Rc<[SelectionMenuItem]>,
+    style: Option<ContextMenuStyle>,
+}
+
+/// A setup in a cell that several sessions of one region can read.
+type SharedSetup = Rc<RefCell<MenuSetup>>;
+
 /// Whether the keys are the Mac's.
 const PLATFORM_IS_MAC: bool = cfg!(any(target_os = "macos", target_os = "ios"));
 
@@ -142,8 +170,9 @@ pub struct SelectionUi {
     /// Whether the current selection was made by a finger, which is what
     /// decides that handles are drawn at all.
     touch: Cell<bool>,
-    /// The look the app gave the desktop list, if it did; see [`Self::set_menu_style`].
-    style: RefCell<Option<ContextMenuStyle>>,
+    /// What the app made of the callout, shared with the sessions of the same region
+    /// before it was rebuilt; see [`Self::adopt_setup`].
+    setup: RefCell<SharedSetup>,
     /// The session this furniture belongs to, held weakly: a callout must never
     /// be the reason a region stays alive.
     session: Weak<SelectionSession>,
@@ -163,7 +192,10 @@ impl SelectionUi {
             layer: Cell::new(None),
             loupe: LoupeMotion::default(),
             touch: Cell::new(false),
-            style: RefCell::new(None),
+            setup: RefCell::new(Rc::new(RefCell::new(MenuSetup {
+                items: Rc::from([]),
+                style: None,
+            }))),
             session,
         }
     }
@@ -171,12 +203,48 @@ impl SelectionUi {
     /// Sets the look of the desktop list that a right-click raises, or takes it away with `None`, which is the default look of the list.
     /// The pill that a finger raises keeps the look that suits a finger.
     pub fn set_menu_style(&self, style: Option<ContextMenuStyle>) {
-        *self.style.borrow_mut() = style;
+        self.setup.borrow().borrow_mut().style = style;
+    }
+
+    /// Sets the rows the app adds to the callout, above `Copy`.
+    pub fn set_items(&self, items: Rc<[SelectionMenuItem]>) {
+        self.setup.borrow().borrow_mut().items = items;
+    }
+
+    /// The rows the app added to the callout.
+    pub fn items(&self) -> Rc<[SelectionMenuItem]> {
+        Rc::clone(&self.setup.borrow().borrow().items)
+    }
+
+    /// Offers what the callout of `outer`, the region round this one, does, and in its
+    /// look, wherever this one was not given its own.
+    pub(crate) fn inherit_setup(&self, outer: &Self) {
+        let outer = outer.setup.borrow().borrow().clone();
+        let setup = self.setup.borrow();
+        let mut setup = setup.borrow_mut();
+        if setup.items.is_empty() {
+            setup.items = outer.items;
+        }
+        if setup.style.is_none() {
+            setup.style = outer.style;
+        }
+    }
+
+    /// Gives `old`, the same furniture before the region was rebuilt, the rows and the
+    /// look of this one, now and from here on.
+    ///
+    /// The texts of a rebuilt region stay in the session they were first in, however
+    /// often it is rebuilt, and it is that session's callout they raise.
+    pub(crate) fn adopt_setup(&self, old: &Self) {
+        let setup = self.setup.borrow().borrow().clone();
+        let shared = Rc::clone(&old.setup.borrow());
+        *shared.borrow_mut() = setup;
+        *self.setup.borrow_mut() = shared;
     }
 
     /// The look of a callout in `shape`: the app's for the list, when it gave one, and else the default of the shape.
     fn menu_style(&self, shape: ContextMenuShape) -> ContextMenuStyle {
-        match (&*self.style.borrow(), shape) {
+        match (&self.setup.borrow().borrow().style, shape) {
             (Some(style), ContextMenuShape::List) => style.clone(),
             _ => ContextMenuStyle::for_shape(shape),
         }
@@ -213,6 +281,15 @@ impl SelectionUi {
         anchor.set_bounds(at);
         let session = self.session.clone();
         let knobs = self.session.clone();
+        let added = self.items();
+        let rows = added
+            .iter()
+            .map(|item| ContextMenuItem::new(item.label.to_string()))
+            .chain(menu_items(shape, PLATFORM_IS_MAC))
+            .enumerate()
+            // A line sets the app's rows apart from the ones that are always there.
+            .map(|(index, row)| row.separator_before(index > 0 && index == added.len()))
+            .collect::<Vec<_>>();
         let mut menu = ContextMenu::new()
             // The knobs it is offered with are dragged by the press that closes it.
             .press_through(move |pos| knobs.upgrade().is_some_and(|session| session.is_over_handle(pos)))
@@ -220,14 +297,17 @@ impl SelectionUi {
             // After the shape, which sets the default look of it.
             .style(self.menu_style(shape))
             .anchor(anchor.clone())
-            .items(menu_items(shape, PLATFORM_IS_MAC))
+            .items(rows)
             // The verb decides what becomes of the callout: `Copy` finishes the
             // job and closes it, `Select All` only reshapes what it acts on.
             .dismiss_on_select(false)
             .on_select(move |index| {
-                if let Some(session) = session.upgrade()
-                    && let Some(action) = MENU_ACTIONS.get(index).copied()
-                {
+                let Some(session) = session.upgrade() else {
+                    return;
+                };
+                if let Some(item) = added.get(index) {
+                    session.perform_item(item);
+                } else if let Some(action) = MENU_ACTIONS.get(index - added.len()).copied() {
                     session.perform(action);
                 }
             });
@@ -423,6 +503,16 @@ impl SelectionSession {
         } else if let Some(pointer) = self.active_pointer() {
             self.extend_to_position(drag.at.x, drag.at.y, pointer);
         }
+    }
+
+    /// Runs a row the app added, and dismisses the callout.
+    pub fn perform_item(&self, item: &SelectionMenuItem) {
+        let text = self.selected_text();
+        self.ui.hide_menu();
+        if !text.is_empty() {
+            (item.on_select)(&text);
+        }
+        self.window().request_redraw();
     }
 
     /// Runs one of the callout's actions.
@@ -909,6 +999,34 @@ mod tests {
             OverlayLayer::is_installed(),
             "the knobs paint above every clip, the way the callout does"
         );
+    }
+
+    #[test]
+    fn a_new_look_reaches_the_first_session_however_often_the_region_is_rebuilt() {
+        let height = |session: &SelectionSession| session.ui.menu_style(ContextMenuShape::List).row_height;
+        let (first, _slot, _geometry) = session();
+        let mut before = Rc::clone(&first);
+        for row in [31.0, 32.0, 33.0] {
+            let (rebuilt, _slot, _geometry) = session();
+            rebuilt.ui.set_menu_style(Some(ContextMenuStyle::list().row_height(row)));
+            rebuilt.ui.adopt_setup(&before.ui);
+            assert_eq!((height(&first), height(&rebuilt)), (row, row));
+            before = rebuilt;
+        }
+    }
+
+    #[test]
+    fn a_region_in_a_region_has_its_look_unless_it_was_given_one() {
+        let height = |session: &SelectionSession| session.ui.menu_style(ContextMenuShape::List).row_height;
+        let (outer, _a, _b) = session();
+        outer.ui.set_menu_style(Some(ContextMenuStyle::list().row_height(40.0)));
+        let (plain, _c, _d) = session();
+        plain.ui.inherit_setup(&outer.ui);
+        assert_eq!(height(&plain), 40.0);
+        let (styled, _e, _f) = session();
+        styled.ui.set_menu_style(Some(ContextMenuStyle::list().row_height(50.0)));
+        styled.ui.inherit_setup(&outer.ui);
+        assert_eq!(height(&styled), 50.0);
     }
 
     #[test]

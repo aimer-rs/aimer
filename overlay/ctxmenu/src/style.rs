@@ -10,6 +10,10 @@
 //! here has to be set to get a menu that looks right; see
 //! [`ContextMenuStyle::for_shape`].
 
+use std::rc::Rc;
+use std::sync::Arc;
+
+use aimer_cupid::svg::SvgScene;
 use aimer_style::{BoxDecoration, LayoutSpacing, TextStyle};
 use aimer_widget::base::Color;
 
@@ -157,7 +161,12 @@ pub struct ContextMenuStyle {
     /// a menu opened next to the status bar or the home indicator stays
     /// pressable.
     pub screen_margin: f32,
+    /// Finds the icon of a row by its label; see [`Self::row_icons`].
+    pub row_icon: Option<RowIcon>,
 }
+
+/// Finds the icon of a row by its label, or none for a row that has no icon.
+pub type RowIcon = Rc<dyn Fn(&str) -> Option<Arc<SvgScene>>>;
 
 impl Default for ContextMenuStyle {
     #[inline]
@@ -200,6 +209,7 @@ impl ContextMenuStyle {
             min_width: 0.0,
             gap: PILL_GAP,
             screen_margin: SCREEN_MARGIN,
+            row_icon: None,
         }
     }
 
@@ -227,6 +237,7 @@ impl ContextMenuStyle {
             min_width: LIST_MIN_WIDTH,
             gap: 0.0,
             screen_margin: SCREEN_MARGIN,
+            row_icon: None,
         }
     }
 
@@ -318,6 +329,15 @@ impl ContextMenuStyle {
     #[inline]
     pub fn icon_gap(mut self, icon_gap: f32) -> Self {
         self.icon_gap = icon_gap;
+        self
+    }
+
+    /// Gives the rows of a list icons, found by their labels: for the rows a menu has of
+    /// its own, such as `Copy`, which nobody but the look can give one. An icon that a row
+    /// was given itself is kept.
+    #[inline]
+    pub fn row_icons(mut self, icon: impl Fn(&str) -> Option<Arc<SvgScene>> + 'static) -> Self {
+        self.row_icon = Some(Rc::new(icon));
         self
     }
 

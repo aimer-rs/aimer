@@ -561,6 +561,14 @@ pub(crate) struct RawTextField {
     pub controller: TextEditingController,
     pub controller_attachment: ControllerAttachment,
     pub observed_revision: Cell<u64>,
+    /// The width the field was last given and the height it wanted at it, before the room there is
+    /// held it back. `None` for a field that fills the height it is given.
+    pub(super) wanted_size: Cell<Option<(f32, f32)>>,
+    /// `wanted_size` as it was when the field was last painted; see
+    /// [`report_height`](Self::report_height).
+    pub(super) painted_size: Cell<Option<(f32, f32)>>,
+    /// Has the elements above measure the field again; the host visits it.
+    pub(super) height_mark: aimer_widget::LayoutMark,
     pub native_session: Cell<u64>,
     /// Floor of the native delta acceptance window: the controller revision
     /// carried by the last snapshot pushed to the platform text editor.
@@ -1011,6 +1019,9 @@ impl RawTextField {
             controller: config.controller,
             controller_attachment,
             observed_revision: Cell::new(observed_revision),
+            wanted_size: Cell::new(None),
+            painted_size: Cell::new(None),
+            height_mark: aimer_widget::LayoutMark::new(),
             native_session: Cell::new(0),
             native_base_revision: Cell::new(0),
             native_mirror_revision: Cell::new(0),

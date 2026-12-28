@@ -78,13 +78,9 @@ impl RawContextMenuPanel {
     fn retained_child_layout<'a>(&self, ctx: &BuildContext<'a>) -> (Vec2d, ResolvedSize, BuildContext<'a>) {
         let size = self.panel_size(ctx);
         let (left, top, right, bottom) = self.insets(ctx);
-        let outsets = self
-            .retained_panel_metrics(ctx)
-            .map_or([0.0; 4], |metrics| metrics.paint_outsets);
-        let offset = Vec2d {
-            x: left + outsets[0],
-            y: top + outsets[1],
-        };
+        // From the panel's own corner: the room its shadow is painted in is added to the
+        // place of what is in it by whoever draws the tree.
+        let offset = Vec2d { x: left, y: top };
         let child_size = ResolvedSize {
             width: (size.width - left - right).max(0.0),
             height: (size.height - top - bottom).max(0.0),

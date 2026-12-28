@@ -18,7 +18,7 @@ use aimer_widget::{
 use crate::anchor::AnchorHandle;
 use crate::animated_content::wrap_animated_content;
 use crate::host::{self, ModalHandle, ModalId, ModalTimeline};
-use crate::paint::{contains, overlay_child_context, viewport_constraint};
+use crate::paint::{contains, move_child, overlay_child_context, viewport_constraint};
 use crate::placement::{FloatingAlign, FloatingSide, OverflowPolicy, PlacementSpec};
 use crate::scope::ModalScope;
 use crate::{ModalAnimation, resolve_placement};
@@ -434,10 +434,9 @@ impl RawFloating {
     ///
     /// The keyboard, or an anchor on a page that rises with it, moves the panel without a
     /// layout that would carry it there.
-    fn place(&self, offset: Vec2d, size: ResolvedSize) {
+    fn place(&self, child_ctx: &BuildContext, offset: Vec2d, size: ResolvedSize) {
         if self.placed.replace(offset) != offset {
-            let place = aimer_cupid::draw_cmd::Rect::new(offset.x, offset.y, size.width, size.height);
-            aimer_widget::update_v2_render_node_geometry(self.child.id(), place, None);
+            move_child(self.child.as_ref(), child_ctx, offset, size);
         }
     }
 
@@ -508,8 +507,8 @@ impl Drawable for RawFloating {
             x: placement.origin.x - ctx.parent_pos().x,
             y: placement.origin.y - ctx.parent_pos().y,
         };
-        self.place(offset, child_size);
         let child_ctx = overlay_child_context(ctx, child_size, offset, &self.child_bounds);
+        self.place(&child_ctx, offset, child_size);
         ctx.canvas.save();
         ctx.canvas.translate(offset);
         self.child.update(&child_ctx);
@@ -543,7 +542,7 @@ impl Drawable for RawFloating {
             self.barrier.update(ctx);
         }
         if let Some((size, offset, child_ctx)) = self.retained_child_layout(ctx) {
-            self.place(offset, size);
+            self.place(&child_ctx, offset, size);
             ctx.canvas.save();
             ctx.canvas.translate(offset);
             self.child.update(&child_ctx);

@@ -306,6 +306,20 @@ impl ContextMenu {
         handle
     }
 
+    /// Gives the rows without an icon the one that the look has for them.
+    fn find_icons(&mut self) {
+        let Some(find) = self.style.row_icon.clone() else {
+            return;
+        };
+        for item in &mut self.items {
+            if item.icon_scene().is_none()
+                && let Some(icon) = find(item.label())
+            {
+                *item = item.clone().icon(icon);
+            }
+        }
+    }
+
     /// The rows the items produce, in this menu's shape and look.
     fn rows(&self) -> ContextMenuRows {
         let mut rows = ContextMenuRows::new()
@@ -324,6 +338,7 @@ impl ContextMenu {
 
 impl Widget for ContextMenu {
     fn to_element(mut self, ctx: &BuildContext) -> AnyElement {
+        self.find_icons();
         let style = self.style.clone();
         let content = match self.child.take() {
             Some(child) => child.to_element(ctx),
@@ -453,6 +468,28 @@ mod tests {
         assert!(dismiss.is_claimed(), "so a row chosen inside the menu can close it");
         assert!(handle.dismiss());
         assert!(!dismiss.dismiss(), "and it closes only once");
+    }
+
+    #[test]
+    fn the_look_gives_an_icon_to_the_rows_that_have_none() {
+        let scene = || {
+            let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>"#;
+            std::sync::Arc::new(aimer_cupid::svg::parse_svg(svg).expect("a scene"))
+        };
+        let (own, found) = (scene(), scene());
+        let of_look = found.clone();
+        let mut menu = ContextMenu::new()
+            .style(ContextMenuStyle::list().row_icons(move |label| (label != "Rename").then(|| of_look.clone())))
+            .items(vec![
+                ContextMenuItem::new("Copy"),
+                ContextMenuItem::new("Paste").icon(own.clone()),
+                ContextMenuItem::new("Rename"),
+            ]);
+        menu.find_icons();
+        let icon = |row: usize| menu.items[row].icon_scene();
+        assert!(std::sync::Arc::ptr_eq(icon(0).unwrap(), &found));
+        assert!(std::sync::Arc::ptr_eq(icon(1).unwrap(), &own));
+        assert!(icon(2).is_none());
     }
 
     #[test]

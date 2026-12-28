@@ -7,6 +7,7 @@
 
 use super::*;
 
+use aimer_container::Container;
 use winit::event::{ElementState, Ime, Touch};
 
 fn press_at(app: &mut HeadlessAimerApp<impl Widget + 'static>, x: f64, y: f64) {
@@ -132,4 +133,64 @@ fn pressing_empty_space_in_a_scrollable_takes_focus_from_the_field() {
     form.app.send_window_event(WindowEvent::Ime(Ime::Commit("z".into())));
     form.app.pump_frames(3);
     assert!(form.first.0.value().text().is_empty());
+}
+
+/// How tall the field is drawn after each of `edits`, typed into a field of no fixed height above
+/// another widget in a scroll, and nothing in the app rebuilt by it.
+fn heights_after(edits: &[&str]) -> Vec<f32> {
+    let (controller, node) = (TextEditingController::new(), FocusNode::new());
+    let area = aimer_input::TextArea::new()
+        .controller(controller)
+        .focus_node(node.clone())
+        .min_lines(1)
+        .max_lines(None);
+    let root = Scrollable::new().box_child(Column::new().children([
+        Container::new().box_child(area).boxed(),
+        SizedBox::new().height(20.0).boxed(),
+    ]));
+    let mut app = AimerApp::start_headless_with(
+        root,
+        HeadlessOptions {
+            size: PhysicalSize::new(300, 400),
+            scale_factor: 1.0,
+        },
+    );
+    app.pump_frames(3);
+    node.request_focus();
+    app.pump_frames(3);
+    edits
+        .iter()
+        .map(|edit| {
+            app.send_window_event(WindowEvent::Ime(Ime::Commit((*edit).into())));
+            app.pump_frames(4);
+            app.render_frame();
+            let [_, top, _, bottom] = app
+                .interaction_rects()
+                .into_iter()
+                .find(|(name, _)| *name == "TextArea")
+                .and_then(|(_, rect)| rect)
+                .expect("the field is drawn");
+            bottom - top
+        })
+        .collect()
+}
+
+#[test]
+fn a_field_in_a_scrollable_is_as_tall_as_what_is_typed_in_it() {
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    // Longer than the window, so that the page also scrolls after the caret.
+    let heights = heights_after(&["line\n"; 40]);
+    let line = heights[1] - heights[0];
+    assert!(line > 5.0, "{heights:?}");
+    for (at, pair) in heights.windows(2).enumerate() {
+        assert!((pair[1] - pair[0] - line).abs() < 0.5, "line {}: {heights:?}", at + 1);
+    }
+}
+
+#[test]
+fn a_field_in_a_scrollable_grows_when_a_line_wraps() {
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let heights = heights_after(&["word ", &"word ".repeat(40), " end"]);
+    assert!(heights[1] > heights[0] * 2.0, "{heights:?}");
+    assert_eq!(heights[1], heights[2], "nothing more wrapped");
 }

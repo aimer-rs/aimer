@@ -526,11 +526,20 @@ impl LayoutElement for RawTextFieldHost {
 }
 
 impl Rebuildable for RawTextFieldHost {
-    /// Only hands a mark on to its child, so placing it again leaves the
-    /// dirty-path index as it was; see [`Rebuildable::forwards_marks_only`].
+    /// A mark that reaches the host is only handed on to its children: the work it does itself, in
+    /// `rebuild_if_dirty`, has a source of its own that keeps it on the dirty-path index. So
+    /// placing the field again leaves the index as it was; see
+    /// [`Rebuildable::forwards_marks_only`].
     #[inline]
     fn forwards_marks_only(&self) -> bool {
         true
+    }
+
+    /// Nothing here is rebuilt, but a field that wants another height has what the elements above
+    /// it measured retired; see [`RawTextField::report_height`].
+    fn rebuild_if_dirty(&self, ctx: &BuildContext) {
+        self.field.height_mark.visit();
+        self.visit_children(&mut |child| child.rebuild_if_dirty(ctx));
     }
 
     fn is_carry_state(&self) -> bool {

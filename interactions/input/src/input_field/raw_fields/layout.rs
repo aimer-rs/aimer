@@ -579,6 +579,7 @@ impl Drawable for RawTextField {
             return false;
         }
         let (box_width, box_height) = self.compute_dimensions(ctx);
+        self.report_height(ctx);
         let (outline_left, outline_top, outline_right, outline_bottom) = self.outline_strokes(box_width, box_height);
         if [
             box_width,

@@ -65,6 +65,25 @@ pub(crate) fn contains(child_bounds: &RefCell<Option<(Vec2d, Vec2d)>>, position:
     })
 }
 
+/// Moves `child`, whose box is `size`, to `offset` in the retained tree.
+///
+/// The tree keeps the room that a shadow is drawn in as part of the place of what casts it,
+/// and what is inside is placed from there: a move to the bare box would carry the shadow's
+/// room into the panel, and everything on it down and to the right.
+pub(crate) fn move_child(child: &dyn aimer_widget::Element, ctx: &BuildContext, offset: Vec2d, size: ResolvedSize) {
+    let [left, top, right, bottom] = child
+        .paint_outsets(ctx)
+        .filter(|room| room.iter().all(|side| side.is_finite() && *side >= 0.0))
+        .unwrap_or_default();
+    let place = aimer_cupid::draw_cmd::Rect::new(
+        offset.x - left,
+        offset.y - top,
+        size.width + left + right,
+        size.height + top + bottom,
+    );
+    aimer_widget::update_v2_render_node_geometry(child.id(), place, None);
+}
+
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;

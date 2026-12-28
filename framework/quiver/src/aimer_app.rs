@@ -1962,6 +1962,7 @@ mod tests {
     mod trackpad_gestures;
     mod transparent_elements;
     mod selection_edge_scroll;
+mod selection_menu_items;
     mod selection_popup_motion;
     mod selection_windowed_list;
     mod two_selection_areas;

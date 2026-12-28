@@ -18,7 +18,7 @@ use crate::ModalAnimation;
 use crate::animated_content::wrap_animated_content;
 use crate::host::{self, ModalHandle, ModalId, ModalTimeline};
 use crate::keyboard_lift::KeyboardLift;
-use crate::paint::{contains, overlay_child_context, viewport_constraint};
+use crate::paint::{move_child, contains, overlay_child_context, viewport_constraint};
 use crate::scope::ModalScope;
 
 /// Displays content above the entire application render tree.
@@ -240,8 +240,11 @@ impl Drawable for RawModal {
         let child_size = self.child.computed_size(ctx);
         let (offset_x, offset_y) = self.content_offset(ctx, child_size);
         if moved {
-            let place = aimer_cupid::draw_cmd::Rect::new(offset_x, offset_y, child_size.width, child_size.height);
-            aimer_widget::update_v2_render_node_geometry(self.child.id(), place, None);
+            let offset = Vec2d {
+                x: offset_x,
+                y: offset_y,
+            };
+            move_child(self.child.as_ref(), ctx, offset, child_size);
         }
         let child_ctx = overlay_child_context(
             ctx,

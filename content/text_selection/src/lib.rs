@@ -6,6 +6,7 @@ mod order;
 mod participant;
 pub mod selectable;
 mod selection_area;
+mod selection_exclusion;
 pub mod session;
 mod text_accessibility;
 mod text_source;
@@ -13,6 +14,8 @@ pub mod touch_hold;
 pub mod ui;
 
 pub use selection_area::{SelectionArea, SelectionAreaElement};
+pub use selection_exclusion::SelectionExclusion;
+pub use ui::SelectionMenuItem;
 pub use text_accessibility::{
     TextAccessibilityCaret, TextAccessibilityCluster, TextAccessibilityLine, TextAccessibilitySelectionRect,
     TextAccessibilitySnapshot,

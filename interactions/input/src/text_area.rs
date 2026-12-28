@@ -174,6 +174,9 @@ impl TextArea {
     ///
     /// Values below one resolve to one when the field state is created. If the
     /// configured maximum is smaller, that maximum resolves to this minimum.
+    ///
+    /// With a highlighter or an embedder, which can make one line much taller
+    /// than the others, a line here is one of the area's own text style.
     #[inline]
     pub fn min_lines(mut self, min_lines: usize) -> Self {
         self.min_lines = min_lines;
@@ -184,7 +187,8 @@ impl TextArea {
     ///
     /// Passing an integer sets a finite maximum, while `None` allows the area to
     /// grow without a line limit. A finite value below [`Self::min_lines`] is
-    /// raised to the resolved minimum when the field state is created.
+    /// raised to the resolved minimum when the field state is created. Lines are
+    /// counted as by [`Self::min_lines`].
     #[inline]
     pub fn max_lines(mut self, max_lines: impl Into<Option<usize>>) -> Self {
         let max_lines = max_lines.into();

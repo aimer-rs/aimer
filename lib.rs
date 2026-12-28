@@ -216,7 +216,7 @@ pub use aimer_space::*;
 pub use aimer_svg as svg;
 
 pub mod text {
-    pub use aimer_text::{RichText, SelectionArea, SpanStyle, Text, TextButton, TextSpan, trigger_gc};
+    pub use aimer_text::{RichText, SelectionArea, SelectionExclusion, SpanStyle, Text, TextButton, TextSpan, trigger_gc};
     pub use aimer_text::{
         TextAccessibilityCaret, TextAccessibilityCluster, TextAccessibilityLine, TextAccessibilitySelectionRect,
         TextAccessibilitySnapshot,
@@ -4437,6 +4437,7 @@ mod widget_source_coverage {
     const WITHOUT: &[(&str, &str)] = &[
         ("AnyWidget", "hands back the element of the widget it holds"),
         ("ChildBuilder", "hands back the element of the widget it holds"),
+        ("Conditional", "hands back the element of the widget it builds"),
         ("NamedWidget", "may hand back the element of the widget it names"),
         ("CopyScope", "hands back the element of the widget it holds"),
         ("Repeated", "hands back the element of the widget it holds"),
