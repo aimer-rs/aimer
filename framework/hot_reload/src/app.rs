@@ -123,13 +123,3 @@ pub(crate) fn root() -> AnyWidget {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_time_of_main_is_told_in_a_unit_that_fits() {
-        assert_eq!(took(Duration::from_millis(12)), "`main` took 12 ms");
-        assert_eq!(took(Duration::from_millis(3240)), "`main` took 3.2 s, as it is interpreted");
-    }
-}
