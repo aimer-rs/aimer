@@ -6,10 +6,12 @@ use crate::{
 };
 use aimer_quiver::capture::{Captured, capture_app, restyle_window, restyle_windows};
 use aimer_quiver::{AimerApp, WindowAttr};
+use aimer_time::Instant;
 use aimer_widget::AnyWidget;
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::time::Duration;
 
 aimer_tls::thread_local! {
     /// The widget `main` wanted to show, until the root shows it.
@@ -21,15 +23,30 @@ aimer_tls::thread_local! {
 }
 
 /// Runs the app's `main`, which hands over its application instead of starting it. `None` without a `main`.
+///
+/// It is interpreted, and there is no window or an old picture until it ends. An app that prepares its pictures
+/// there can take seconds, so it is told before as well as after.
 fn main() -> Option<Result<Captured, String>> {
     let id = find::<()>("main")?;
+    say("running the app's `main`...");
+    let start = Instant::now();
     // The message of a panic was shown when it happened.
     let captured = catch_unwind(AssertUnwindSafe(|| capture_app(|| run::<()>(id))));
+    if matches!(captured, Ok(Some(_))) {
+        say(&took(start.elapsed()));
+    }
     Some(match captured {
         Ok(Some(captured)) => Ok(captured),
         Ok(None) => Err("`main` ended without starting an `AimerApp`".into()),
         Err(_) => Err("`main` panicked".into()),
     })
+}
+/// Says how long `main` took.
+fn took(time: Duration) -> String {
+    match time.as_secs_f64() {
+        s if s < 1.0 => format!("`main` took {:.0} ms", s * 1e3),
+        s => format!("interpreted took `main` {s:.1} s"),
+    }
 }
 fn setup(hooks: Vec<Box<dyn FnOnce() -> Box<dyn Any>>>) {
     SETUPS.set(hooks.len());
@@ -103,5 +120,16 @@ pub(crate) fn root() -> AnyWidget {
     match main() {
         Some(captured) => captured.unwrap_or_else(|e| panic!("{e}")).widget,
         None => run(find::<AnyWidget>("root").expect("the app needs a `main`, or `pub fn root() -> AnyWidget`")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_time_of_main_is_told_in_a_unit_that_fits() {
+        assert_eq!(took(Duration::from_millis(12)), "`main` took 12 ms");
+        assert_eq!(took(Duration::from_millis(3240)), "`main` took 3.2 s, as it is interpreted");
     }
 }

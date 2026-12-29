@@ -62,6 +62,11 @@ opt-level = 3
 opt-level = 3
 ```
 
+The app's own code is interpreted, its `main` included. Work done there on every
+pixel of the pictures, for example, can take seconds before the window shows,
+and again at every restart. The log says when `main` begins and how long it
+took.
+
 ## Platforms
 
 AArch64 macOS and iOS, and AArch64 and x86-64 Android, Linux and Windows. On any other target this crate is empty.

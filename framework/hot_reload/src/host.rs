@@ -87,6 +87,7 @@ impl Host {
             && e.kind() == ErrorKind::NotFound
         {
             reload::begin_blank();
+            source::say("waiting for the app's code...");
             source::start(self.source);
             if reload::first(FIRST) {
                 match app::begin(self.app) {
@@ -97,6 +98,8 @@ impl Host {
                         reload::begin_blank()
                     }
                 }
+            } else {
+                source::say("the app is blank until its code arrives")
             }
         } else {
             let file = self.module.display().to_string();
