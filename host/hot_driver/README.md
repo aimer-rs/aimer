@@ -24,7 +24,7 @@ This directory is a workspace of its own and not a member of Aimer's, because th
 
 | Command                                     | What it does                                                                                                 |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `cargo xtask small`                         | Compares 57 features with native Rust, runs the reload, struct, enum, generic, cache and version scenarios   |
+| `cargo xtask small`                         | Compares 73 features with native Rust, runs the reload, struct, enum, generic, cache and version scenarios   |
 | `cargo xtask small asan` / `simulator`      | The same under AddressSanitizer / inside the booted iOS simulator                                            |
 | `cargo xtask counter` / `counter simulator` | A headless Aimer app from bytecode, next to the same one compiled by rustc                                   |
 | `cargo xtask app`                           | An iOS app in the booted simulator: clicks, edits while it runs, and its picture                             |
@@ -173,7 +173,7 @@ written.
 | Command                             | What it does                                                                                  |
 | ----------------------------------- | --------------------------------------------------------------------------------------------- |
 | `cargo xtask saltty compare`        | Runs the same scripted session from bytecode and compiled                                     |
-| `cargo xtask saltty cache`          | Compares cached and uncached builds after 26 difficult edits, on fresh and on patched layouts |
+| `cargo xtask saltty cache`          | Compares cached and uncached builds after 41 difficult edits, on fresh and on patched layouts |
 | `cargo xtask saltty edits` / `demo` | An editing session, headless / in a window                                                    |
 | `cargo xtask saltty structs`        | Changes to the struct that owns the shells, headless and in a window                          |
 | `cargo xtask saltty window`         | Real window; saving a file in `Saltty/src` reloads it                                         |
@@ -230,8 +230,19 @@ shell-owning struct.
 
 `ABC_CACHE` names a file holding lowered library functions that mention no type of the user crate.
 No edit can change those, so they are reused until the driver, the libraries or the flags change.
-The next section covers the other library functions. An empty `ABC_CACHE` turns both off;
-`cargo xtask diff` compares two builds.
+
+A second file beside it, `<ABC_CACHE>.types`, holds everything else: the app's own functions, and the
+library functions made for its types. They are reused as long as every type, trait, impl and constant
+item of the app is the same, so an edit inside of a function lowers little more than that function:
+
+- One of the app's functions is lowered again when its code is another (`bodies.rs`): its MIR, a
+  constant inside of it, the line of a call or a check, or a closure, async block or hidden type it
+  mentions. A line added at the top of a file therefore lowers what is below it in that file.
+- Those that call it stay, since they only have its name. A new signature makes a new name.
+- `reuse.rs` keeps track of what leads where, and finds generic functions that only kept ones reach.
+
+An empty `ABC_CACHE` turns both off, and `ABC_NO_REUSE` the second. `ABC_VERBOSE` says how much was
+lowered. `cargo xtask diff` compares two builds.
 
 ## iOS
 

@@ -616,6 +616,24 @@ pub fn thread_locals() -> String {
     T.with(|t| t.set(4));
     format!("{}", r)
 }
+/// The macro writes the same closure for each, at the same place in its own source.
+pub fn thread_locals_alike() -> String {
+    use std::cell::Cell;
+    thread_local! {
+        static A: Cell<u16> = const { Cell::new(1) };
+        static B: Cell<u16> = const { Cell::new(2) };
+        static C: Cell<u16> = Cell::new(3);
+        static D: Cell<u16> = Cell::new(4);
+    }
+    let all = || [A.get(), B.get(), C.get(), D.get()];
+    let before = all();
+    A.set(10);
+    C.set(30);
+    let after = all();
+    A.set(1);
+    C.set(3);
+    format!("{before:?} {after:?}")
+}
 trait Base1 {
     fn b1(&self) -> i32;
 }

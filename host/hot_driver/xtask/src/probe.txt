@@ -30,4 +30,28 @@ pub fn probe() -> String {
     let fut: Vec<std::pin::Pin<Box<dyn std::future::Future<Output = u8>>>> = vec![Box::pin(whole(3))];
     let named: u8 = vec![1u8, 2].into_iter().map(pick).sum(); let futs: Vec<std::pin::Pin<Box<dyn std::future::Future<Output = u8>>>> = vec![1u8, 2].into_iter().map(whole).map(|f| Box::pin(f) as _).collect();
     let mut order = vec![Wide::default(), Wide::default()]; order.sort_by_key(|w| w.0[0]);
-    format!("{v:?}{:?}{eq}{by}{}{}{hid}{}{q}{}{named}{}", sides(vec![Guard(2)]), w.len(), f[0](1), fut.len(), order.len(), futs.len()) }
+    format!("{v:?}{:?}{eq}{by}{}{}{hid}{}{q}{}{named}{}{}", sides(vec![Guard(2)]), w.len(), f[0](1), fut.len(), order.len(), futs.len(), kept()) }
+// Functions of the crate can be kept as well, and these are easy to get wrong.
+pub struct Plain(u8);
+pub trait Loud { fn tell(&self) -> u8 { 1 } }
+impl Loud for Plain {}
+impl Plain { /*INHERENT*/ }
+fn outer<T: Clone>(t: T) -> u8 { vec![t].iter().map(|t| middle(t, 1)).sum() }
+fn middle<T: Clone>(t: &T, n: u8) -> u8 { let _ = t.clone(); deepest::<T>(n) }
+fn deepest<T>(n: u8) -> u8 { n + std::mem::size_of::<T>() as u8 }
+fn sized<T>() -> usize { const { std::mem::size_of::<T>() + 3 } }
+fn quiet() -> usize { let f = std::mem::ManuallyDrop::new(async { let k = 1u8; std::future::ready(()).await; k as u8 }); std::mem::size_of_val(&f) }
+fn later<T: Copy + 'static>(t: T) -> std::pin::Pin<Box<dyn std::future::Future<Output = T>>> { Box::pin(async move { let x = t; x }) }
+fn given<R>(f: fn(u8) -> R, g: impl Fn(u8) -> R) -> usize { std::mem::size_of_val(&f(1)) + std::mem::size_of_val(&g(1)) }
+fn each<T>(xs: Vec<T>) -> usize { xs.into_iter().map(|_| 1usize).sum() }
+async fn holds() -> usize { let s = String::from("s"); part(1).await; s.len() }
+fn twice(x: u8) -> u8 { x * 2 }
+static TABLE: [u8; 3] = [1, 2, 3];
+static JUMP: fn(u8) -> u8 = twice;
+const ADD: fn(u8) -> u8 = |x| x.wrapping_add(1);
+thread_local! { static ONE: std::cell::Cell<u32> = const { std::cell::Cell::new(11) }; static TWO: std::cell::Cell<u32> = const { std::cell::Cell::new(22) }; }
+fn kept() -> String {
+    let loud: Box<dyn Loud> = Box::new(Plain(1));
+    let held: Vec<std::pin::Pin<Box<dyn std::future::Future<Output = usize>>>> = vec![Box::pin(holds())];
+    format!("{}{}{}{}{}{}{}{}{}{}{}{}{}{}", Plain(1).tell(), loud.tell(), outer(3u16), outer(String::new()), sized::<u16>() + quiet(), std::mem::size_of_val(&*later(7u8)), given(whole, whole),
+        each(vec![1u8]), TABLE[2], JUMP(3), ADD(1), ONE.get(), TWO.get(), held.len()) }

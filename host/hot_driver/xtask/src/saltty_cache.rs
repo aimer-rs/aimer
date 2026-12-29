@@ -17,7 +17,7 @@ enum Text {
 }
 /// What each edit is, its result, and whether it leaves every definition alone, so that most kept code must be used
 /// again.
-const EDITS: [(&str, Text, bool); 26] = [
+const EDITS: [(&str, Text, bool); 41] = [
     ("new code", Text::Probe(&[]), false),
     ("nothing changed", Text::Probe(&[]), true),
     ("lines moved", Text::Moved, true),
@@ -110,6 +110,82 @@ const EDITS: [(&str, Text, bool); 26] = [
             ("order.sort_by_key(|w| w.0[0]);", "order.reverse();"),
         ]),
         true,
+    ),
+    (
+        "method hides one of a trait",
+        Text::Probe(&[("/*INHERENT*/", "fn tell(&self) -> u8 { 2 }")]),
+        true,
+    ),
+    (
+        "constant inside of a body",
+        Text::Probe(&[("() + 3 }", "() + 4 }")]),
+        true,
+    ),
+    (
+        "generic behind generic ones",
+        Text::Probe(&[("{ n + std::mem", "{ n * 2 + std::mem")]),
+        true,
+    ),
+    (
+        "async block in a generic one",
+        Text::Probe(&[("let x = t; x", "let x = t; let y = [x; 2]; y[1]")]),
+        true,
+    ),
+    (
+        "space in an async block",
+        Text::Probe(&[("let x = t; x", "let  x = t; x")]),
+        true,
+    ),
+    (
+        "async given by name holds more",
+        Text::Probe(&[("async fn whole(n: u8) -> u8 {", "async fn whole(n: u8) -> u8 { let k = [n; 90]; part(k[8]).await; let n = k[7];")]),
+        true,
+    ),
+    (
+        "async nobody else sees holds more",
+        Text::Probe(&[("let k = 1u8;", "let k = 1u64;")]),
+        true,
+    ),
+    (
+        "async starts with something else",
+        Text::Probe(&[("part(1).await; s.len()", "let _n = std::hint::black_box(1u32); part(1).await; s.len()")]),
+        true,
+    ),
+    (
+        "async ends with something else",
+        Text::Probe(&[("part(1).await; s.len()", "part(1).await; drop(s); 1")]),
+        true,
+    ),
+    (
+        "closure in a generic one",
+        Text::Probe(&[("|_| 1usize", "|_| 2usize")]),
+        true,
+    ),
+    (
+        "closure of a constant",
+        Text::Probe(&[("x.wrapping_add(1)", "x.wrapping_add(2)")]),
+        true,
+    ),
+    (
+        "value of a static",
+        Text::Probe(&[("[1, 2, 3]", "[1, 2, 4]")]),
+        true,
+    ),
+    (
+        "static names another function",
+        Text::Probe(&[("u8 = twice", "u8 = pick")]),
+        true,
+    ),
+    (
+        "start of a thread-local",
+        Text::Probe(&[("Cell::new(22)", "Cell::new(23)")]),
+        // The macro makes a constant of it.
+        false,
+    ),
+    (
+        "dyn method wants its caller",
+        Text::Probe(&[("fn tell(&self) -> u8 { 1 }", "#[track_caller] fn tell(&self) -> u8 { 1 }")]),
+        false,
     ),
     (
         "constant names another function",
@@ -268,6 +344,12 @@ fn edits(s: &Saltty, mode: &str, patch: bool) -> Fail {
         if same && kept * 6 < all.iter().sum() {
             problems.push("KEPT TOO LITTLE")
         }
+        // `own functions: 5 of 2000` says how many of the crate's were lowered. None is in the library caches.
+        let lowered = number_before(&said, " of ").unwrap_or(usize::MAX);
+        let own = number_before(&said, ", kept ones lowered again").unwrap_or(0);
+        if same && lowered.saturating_mul(3) > own {
+            problems.push("LOWERED TOO MUCH")
+        }
         if said.contains("without the layouts") || said_plain.contains("without the layouts") {
             problems.push("LOST THE LAYOUTS")
         }
@@ -280,7 +362,7 @@ fn edits(s: &Saltty, mode: &str, patch: bool) -> Fail {
             problems.join(", ")
         };
         println!(
-            "  {mode} {what:33} {verdict}, {} left over, {kept} kept",
+            "  {mode} {what:33} {verdict}, {} left over, {kept} kept, {lowered} of {own} own ones lowered",
             diff.lines.len() - wrong.len()
         );
         for l in wrong.iter().take(6) {

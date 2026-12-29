@@ -13,6 +13,7 @@ extern crate rustc_target;
 extern crate rustc_trait_selection;
 mod abi;
 mod bindgen;
+mod bodies;
 mod cache;
 mod consts;
 mod lower;
@@ -39,9 +40,9 @@ enum Wanted {
 pub struct G {
     cache: cache::Cache,
     reuse: reuse::Reuse,
+    bodies: bodies::Bodies,
     own: HashSet<String>,
     wanted: HashMap<String, Wanted>,
-    eager: Vec<Ty>,
     resolved: HashMap<Instance, Ref>,
     natives: HashSet<String>,
     native_abi: HashMap<String, Vec<u32>>,
@@ -57,7 +58,9 @@ pub struct G {
     factual: HashSet<String>,
     noted: HashSet<Ty>,
     m: Module,
-    closures: HashMap<String, String>,
+    /// What each closure is called. Not by what rustc prints, which is the same for all that a macro of a library wrote:
+    /// every `thread_local!` has one.
+    closures: HashMap<Ty, String>,
     types: HashSet<String>,
     allocs: HashMap<String, String>,
     pub traps: BTreeMap<String, usize>,
@@ -79,16 +82,12 @@ impl G {
         let TyKind::RigidTy(r) = t.kind() else { return };
         match r {
             RigidTy::Closure(d, a) => {
-                if d.krate().is_local {
-                    self.eager.push(t)
-                }
                 self.note_args(&a, seen);
-                let key = t.to_string();
+                let key = names::closure_key(t);
                 if self.closures.contains_key(&key) {
                     return;
                 }
-                self.closures
-                    .insert(key.clone(), format!("{{{}}}", d.name()));
+                self.closures.insert(key, format!("{{{}}}", d.name()));
                 // A closure of the user crate that captures something else is another closure: values
                 // made before a patch then keep the code that understands them.
                 if d.krate().is_local {
@@ -97,16 +96,12 @@ impl G {
                 }
             }
             RigidTy::Coroutine(d, a) => {
-                if d.krate().is_local {
-                    self.eager.push(t)
-                }
                 self.note_args(&a, seen);
-                let key = t.to_string();
+                let key = names::closure_key(t);
                 if self.closures.contains_key(&key) {
                     return;
                 }
-                self.closures
-                    .insert(key.clone(), format!("{{{}}}", d.name()));
+                self.closures.insert(key, format!("{{{}}}", d.name()));
                 // A suspended coroutine resumes by state number, which only means something to the
                 // code it was made by, so any edit of its body makes it another coroutine.
                 if d.krate().is_local {
@@ -161,16 +156,19 @@ impl G {
             }
         }
     }
-    pub fn norm(&self, s: String) -> String {
+    /// Puts these names into `s`, which is made of the types `ts`.
+    pub fn norm(&self, s: String, ts: &[Ty]) -> String {
         if !s.contains('@') {
             return s;
         }
+        let found: Vec<_> = ts.iter().map(|t| names::closures_in(*t)).collect();
         let (mut out, mut rest) = (String::new(), s.as_str());
         while let Some(i) = rest.find('{') {
             out.push_str(&rest[..i]);
             rest = &rest[i..];
             let n = rest.find('}').map_or(1, |j| j + 1);
-            if let Some(x) = self.closures.get(&rest[..n]) {
+            let closure = found.iter().flat_map(|f| f.iter()).find(|c| c.0 == rest[..n]);
+            if let Some(x) = closure.and_then(|c| self.closures.get(&c.1)) {
                 out.push_str(x);
                 rest = &rest[n..]
             } else {
@@ -183,7 +181,7 @@ impl G {
     /// The name of a type whose closures were noted.
     fn name(&self, t: Ty) -> String {
         let t = names::real(t);
-        self.norm(t.to_string()) + &names::suffix(&[t])
+        self.norm(t.to_string(), &[t]) + &names::suffix(&[t])
     }
     pub fn sym(&mut self, i: Instance) -> String {
         for a in &i.args().0 {
@@ -191,15 +189,10 @@ impl G {
                 self.note_closure(*t)
             }
         }
-        let n = self.norm(i.name())
+        let types: Vec<Ty> = i.args().0.iter().filter_map(|a| a.ty().copied()).collect();
+        let n = self.norm(i.name(), &types)
             + &names::suffix_of(i.def.def_id())
-            + &names::suffix(
-                &i.args()
-                    .0
-                    .iter()
-                    .filter_map(|a| a.ty().copied())
-                    .collect::<Vec<_>>(),
-            );
+            + &names::suffix(&types);
         let n = match i.ty().kind() {
             TyKind::RigidTy(RigidTy::Closure(d, _)) if d.krate().is_local => {
                 self.note_closure(i.ty());
@@ -223,7 +216,7 @@ impl G {
                     .join(", ");
                 format!(
                     "{n} : {}{}",
-                    self.norm(types),
+                    self.norm(types, &sig.inputs_and_output),
                     names::suffix(&sig.inputs_and_output)
                 )
             }
@@ -307,7 +300,9 @@ impl G {
             if own {
                 self.own.insert(s.clone());
             }
-            if self.reuse.want(&s, key_of(&i, own)) && !own {
+            let made_of = if own { Some(i) } else { async_dropped(&i) };
+            let code = made_of.and_then(|x| self.code_of(&x, x == i));
+            if self.reuse.want(&s, key_of(&i, own), code) && made_of.is_some() == code.is_some() {
                 self.seen.insert(s.clone());
                 self.wanted.insert(s.clone(), Wanted::Fn(i));
                 return Ok(Ref::Fn(s));
@@ -315,6 +310,41 @@ impl G {
             self.reuse.waiting.remove(&s);
         }
         self.lower(i, s)
+    }
+    /// What a function of the crate is lowered from. `itself` is false for one that rustc derives from it.
+    fn code_of(&mut self, i: &Instance, itself: bool) -> Option<bodies::Code> {
+        use rustc_public::rustc_internal::{internal, stable};
+        let (mut code, types) = rustc_middle::ty::tls::with(|tcx| {
+            let i = internal(tcx, *i);
+            let (code, types) = self.bodies.get(tcx, i.def.def_id(), i.args)?;
+            let types: Vec<Ty> = types.into_iter().map(|t| stable(names::erased(tcx, t))).collect();
+            Some((code, types))
+        })?;
+        for t in &types {
+            self.note_closure(*t)
+        }
+        code.types = bodies::mix(types.iter().map(|t| (self.name(*t), names::deep(*t))));
+        code.direct &= itself && i.kind == InstanceKind::Item;
+        Some(code)
+    }
+    /// Meets the closures and statics that kept functions refer to, as far as they can be named without knowing who
+    /// uses them. Usually only the functions around them bring them in, and those may all be kept.
+    fn meet(&mut self) {
+        for t in rustc_middle::ty::tls::with(bodies::closures) {
+            if let Some(i) = body_of(t) {
+                let s = self.sym(i);
+                if self.reuse.knows(&s) {
+                    let _ = self.callee(i);
+                }
+            }
+        }
+        for item in rustc_public::all_local_items() {
+            if let Ok(s) = StaticDef::try_from(item)
+                && self.reuse.knows_static(&static_name(s))
+            {
+                let _ = self.own_static(s);
+            }
+        }
     }
     fn lower(&mut self, i: Instance, s: String) -> Result<Ref, String> {
         let body = if i.is_foreign_item() { None } else { lower::body(i) };
@@ -387,7 +417,7 @@ impl G {
         Err(format!("no accessor for thread-local `{}`", s.name()))
     }
     fn own_static(&mut self, s: StaticDef) -> Result<Ref, String> {
-        let n = format!("static:{}{}", s.name(), names::suffix_of(s.def_id()));
+        let n = static_name(s);
         if self.allocs.contains_key(&n) {
             return Ok(Ref::Data(n));
         }
@@ -541,30 +571,15 @@ impl G {
         let ty = self.name(t);
         let trait_ = principal.as_ref().map_or("auto".to_string(), |p| {
             let p = p.clone().skip_binder();
-            p.generic_args
-                .0
-                .iter()
-                .filter_map(|a| a.ty().copied())
-                .collect::<Vec<_>>()
-                .into_iter()
-                .for_each(|t| self.note_closure(t));
-            self.norm(format!(
+            let types: Vec<Ty> = p.generic_args.0.iter().filter_map(|a| a.ty().copied()).collect();
+            types.iter().for_each(|t| self.note_closure(*t));
+            let text = format!(
                 "{}{}{:?}",
                 p.def_id.name(),
                 names::suffix_of(p.def_id.def_id()),
-                p.generic_args
-                    .0
-                    .iter()
-                    .filter_map(|a| a.ty())
-                    .map(|t| names::real(*t).to_string())
-                    .collect::<Vec<_>>()
-            )) + &names::suffix(
-                &p.generic_args
-                    .0
-                    .iter()
-                    .filter_map(|a| a.ty().copied())
-                    .collect::<Vec<_>>(),
-            )
+                types.iter().map(|t| names::real(*t).to_string()).collect::<Vec<_>>()
+            );
+            self.norm(text, &types) + &names::suffix(&types)
         });
         let name = format!("{ty} as {trait_}");
         (name, trait_)
@@ -607,7 +622,7 @@ impl G {
                 }
             }
             let n = reuse::dyn_key(&name);
-            if self.reuse.want(&n, key) {
+            if self.reuse.want(&n, key, None) {
                 self.wanted.insert(n, Wanted::Dyn(t, principal));
                 return Ok(Ref::Dyn(name));
             }
@@ -743,6 +758,24 @@ fn key_of(i: &Instance, own: bool) -> u64 {
     }
     h
 }
+/// The async block that this function drops, if it does that. What there is to drop is up to the code of the block.
+fn async_dropped(i: &Instance) -> Option<Instance> {
+    use rustc_middle::ty::{self, InstanceKind::Shim, ShimKind};
+    rustc_middle::ty::tls::with(|tcx| {
+        let Shim(ShimKind::DropGlue(_, Some(t))) = rustc_public::rustc_internal::internal(tcx, *i).def else {
+            return None;
+        };
+        match t.kind() {
+            ty::Coroutine(d, a) if d.is_local() => {
+                Some(rustc_public::rustc_internal::stable(ty::Instance::new_raw(*d, *a)))
+            }
+            _ => None,
+        }
+    })
+}
+fn static_name(s: StaticDef) -> String {
+    format!("static:{}{}", s.name(), names::suffix_of(s.def_id()))
+}
 /// The function holding the body of a closure or async block of the crate.
 fn body_of(t: Ty) -> Option<Instance> {
     rustc_middle::ty::tls::with(|tcx| {
@@ -788,6 +821,11 @@ fn build(reuse: bool, symbols: &str) -> bool {
             eprintln!("  time    definitions {:?}", t0.elapsed() - t1)
         }
         g.reuse = reuse::Reuse::open(&g.cache, d, &tail::base(), reuse);
+        let t = t0.elapsed();
+        g.bodies = rustc_middle::ty::tls::with(bodies::Bodies::of_crate);
+        if verbose {
+            eprintln!("  time    bodies {:?}", t0.elapsed() - t)
+        }
     }
     if verbose {
         eprintln!(
@@ -807,8 +845,15 @@ fn build(reuse: bool, symbols: &str) -> bool {
         if let Ok(i) = Instance::try_from(item)
             && let Ok(Ref::Fn(s)) = g.callee(i)
         {
+            // It may be that no function is lowered at all.
+            if g.any_body.is_none() {
+                g.any_body = lower::body(i)
+            }
             roots.push(s)
         }
+    }
+    if g.reuse.on {
+        g.meet()
     }
     let mut again = 0;
     loop {
@@ -818,18 +863,6 @@ fn build(reuse: bool, symbols: &str) -> bool {
             }
             let f = lower::function(&mut g, name, body, own, asks, dropped);
             g.m.funcs.push(f);
-        }
-        // Kept functions may call these without saying so here.
-        let eager = std::mem::take(&mut g.eager);
-        if g.reuse.on {
-            for t in eager {
-                if let Some(i) = body_of(t) {
-                    let _ = g.callee(i);
-                }
-            }
-            if !g.queue.is_empty() {
-                continue;
-            }
         }
         // Lowering these can bring in more functions, and those more structs.
         let more: Vec<Ty> = g.tailed.drain().collect();
@@ -843,7 +876,7 @@ fn build(reuse: bool, symbols: &str) -> bool {
             continue;
         }
         let allocs = &g.allocs;
-        let spoiled = g.reuse.spoiled(|s| allocs.contains_key(s));
+        let spoiled = g.reuse.spoiled(&g.bodies, |s| allocs.contains_key(s));
         if spoiled.is_empty() {
             break;
         }
@@ -936,7 +969,7 @@ fn build(reuse: bool, symbols: &str) -> bool {
             return false;
         }
     };
-    g.reuse.save(&out, &g.cache, &g.own);
+    g.reuse.save(&out, &g.cache);
     let t3 = t0.elapsed();
     let mut bytes = vec![];
     out.write(&mut bytes);
@@ -945,8 +978,9 @@ fn build(reuse: bool, symbols: &str) -> bool {
     tail::save(&out.tails);
     if verbose {
         eprintln!(
-            "  time    lowering {:?} (own functions: {}, kept ones lowered again: {again}), cache {:?}, writing {:?}",
+            "  time    lowering {:?} (own functions: {} of {}, kept ones lowered again: {again}), cache {:?}, writing {:?}",
             t2,
+            g.m.funcs.iter().filter(|f| g.own.contains(&f.name)).count(),
             g.own.len(),
             t3 - t2,
             t0.elapsed() - t3

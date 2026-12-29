@@ -1,4 +1,5 @@
-//! Keeps lowered library functions that are specialised for the user crate's types between runs.
+//! Keeps between runs what was lowered for the user crate: its own functions, and the library functions that are
+//! specialised for its types.
 //!
 //! `Vec<Tab>::push` cannot be kept like a pure function (see `cache`), because it depends on the crate. But
 //! it only depends on part of it, and most edits only change function bodies. It is used again when
@@ -8,16 +9,26 @@
 //! - every function of the crate it can reach still exists with the same signature. A signature shows the type
 //!   behind `impl Trait`, the one thing a body edit can change for others.
 //!
-//! Functions of the crate itself are always lowered. A kept function that fails the last rule is lowered
-//! again, and so is each kept function that leads to it. That finds functions of the crate that are only
-//! reached through kept ones, since their names alone do not say how to get at them.
+//! A function of the crate itself also needs the same code, see `bodies`. New code alone is no reason to lower
+//! those that call it: they only have its name.
+//!
+//! Most functions of the crate are met in every run, whoever calls them. One that is generic may only be reached
+//! through kept functions, and its name alone does not say how to get at it. When its code has changed, the kept
+//! functions that lead to it are lowered again, from the nearest one this run has met. That one meets the next.
 use bc::{HashMap, HashSet, *};
+use crate::bodies::{Bodies, Code};
 use rustc_hir::def::DefKind;
 use rustc_middle::ty::TyCtxt;
+
+/// So many functions are rather lowered again in each run than writing all that is kept. That takes as long as
+/// lowering some hundreds.
+const SPARE: usize = 64;
 
 #[derive(Default)]
 struct Node {
     key: u64,
+    /// For a function of the crate.
+    code: Option<Code>,
     always: bool,
     nodes: Vec<u32>,
     outside: Vec<u32>,
@@ -40,6 +51,8 @@ pub struct Reuse {
     outside: Vec<(String, Option<u64>)>,
     /// The key of each function (or `dyn:` table) this run has met, and which of them it wants to take from here.
     pub keys: HashMap<String, u64>,
+    /// The same for the code of the crate's functions.
+    codes: HashMap<String, Code>,
     pub waiting: HashSet<String>,
     /// Kept items that no longer fit this build.
     bad: HashSet<String>,
@@ -96,6 +109,7 @@ impl Reuse {
         let plain = u32::r(&mut i) != 0;
         let m = Module::r(&mut i);
         let keys: HashMap<String, u64> = Vec::<(String, u64)>::r(&mut i).into_iter().collect();
+        let codes: HashMap<String, Code> = Vec::<(String, Code)>::r(&mut i).into_iter().collect();
         if base.is_empty() {
             if !plain {
                 return r;
@@ -129,6 +143,7 @@ impl Reuse {
                         refs: &mut dyn Iterator<Item = (u8, &String)>| {
             let mut n = Node {
                 key: keys.get(name).copied().unwrap_or(0),
+                code: codes.get(name).copied(),
                 always,
                 ..Node::default()
             };
@@ -185,17 +200,27 @@ impl Reuse {
     /// Whether the kept version of an item is the one this run has.
     fn same(&self, name: &str, key: &str, list: &HashMap<String, u32>) -> bool {
         list.get(name).is_some_and(|i| {
-            self.keys
-                .get(key)
-                .is_none_or(|k| *k == self.nodes[*i as usize].key)
+            let n = &self.nodes[*i as usize];
+            self.keys.get(key).is_none_or(|k| *k == n.key) && self.same_code(key, n)
+        })
+    }
+    /// Whether this run has the function with the code it was lowered from, or has not met it.
+    fn same_code(&self, name: &str, n: &Node) -> bool {
+        self.codes.get(name).is_none_or(|c| {
+            n.code
+                .is_some_and(|k| (k.item, k.code, k.types) == (c.item, c.code, c.types))
         })
     }
     pub fn enabled(&self) -> bool {
         self.path.is_some()
     }
-    /// Notes that this run needs `name`. True when it may come from here, until `spoiled` says otherwise.
-    pub fn want(&mut self, name: &str, key: u64) -> bool {
+    /// Notes that this run needs `name`. True when it may come from here, until `spoiled` says otherwise. `code` is for
+    /// a function of the crate.
+    pub fn want(&mut self, name: &str, key: u64, code: Option<Code>) -> bool {
         self.keys.insert(name.to_owned(), key);
+        if let Some(c) = code {
+            self.codes.insert(name.to_owned(), c);
+        }
         if !self.on {
             return false;
         }
@@ -203,14 +228,18 @@ impl Reuse {
             Some(d) => self.dyns.get(d),
             None => self.funcs.get(name),
         };
-        let ok = i.is_some_and(|i| self.nodes[*i as usize].key == key);
+        let ok = i.is_some_and(|i| {
+            let n = &self.nodes[*i as usize];
+            n.key == key && self.same_code(name, n)
+        });
         if ok {
             self.waiting.insert(name.to_owned());
         }
         ok
     }
-    /// Takes out everything waiting that leads to something this build does not have in the same form.
-    pub fn spoiled(&mut self, has_static: impl Fn(&str) -> bool) -> Vec<String> {
+    /// Takes out everything waiting that leads to something this build does not have in the same form, unless there is
+    /// something else waiting on the way.
+    pub fn spoiled(&mut self, bodies: &Bodies, has_static: impl Fn(&str) -> bool) -> Vec<String> {
         if !self.on {
             return vec![];
         }
@@ -223,7 +252,7 @@ impl Reuse {
                 Some(k) => self.keys.get(n) != Some(k),
             })
             .collect();
-        // 1: used as it is. 2: this run has another version. 3: this run lowered the same one.
+        // 1: used as it is. 2: this run has another version. 3: this run lowered one that is called the same way.
         let state: Vec<u8> = self
             .nodes
             .iter()
@@ -233,6 +262,8 @@ impl Reuse {
                     1
                 } else {
                     match self.keys.get(name) {
+                        // It would have been met, or it is to be found.
+                        None if n.code.is_some_and(|c| c.direct || !bodies.has(&c)) => 2,
                         None => 1,
                         Some(k) if *k != n.key => 2,
                         Some(_) if self.waiting.contains(name) => 1,
@@ -259,6 +290,10 @@ impl Reuse {
             }
         }
         while let Some(i) = todo.pop() {
+            // Those that lead to it only have its name, which stays right.
+            if self.waiting.contains(&self.names[i]) {
+                continue;
+            }
             for b in &back[i] {
                 if !std::mem::replace(&mut bad[*b as usize], true) {
                     todo.push(*b as usize)
@@ -306,6 +341,10 @@ impl Reuse {
     pub fn knows(&self, n: &str) -> bool {
         self.funcs.contains_key(n)
     }
+    /// Whether a kept function may refer to this static of the crate.
+    pub fn knows_static(&self, n: &str) -> bool {
+        self.outside.iter().any(|(s, _)| s == n)
+    }
     pub fn makers(&self) -> impl Iterator<Item = &String> {
         self.m
             .funcs
@@ -317,28 +356,29 @@ impl Reuse {
     pub fn thunk(&self, n: &str) -> Option<&Thunk> {
         self.thunks.get(n).map(|i| &self.m.thunks[*i as usize])
     }
-    /// Keeps what the finished build has beyond the pure items. `own` tells the crate's functions apart.
-    pub fn save(&self, out: &Built, cache: &crate::cache::Cache, own: &HashSet<String>) {
+    /// How much of the finished build could not be taken from here.
+    fn missing(&self, out: &Built, cache: &crate::cache::Cache) -> usize {
+        let funcs = out.funcs.iter().filter(|f| {
+            !cache.funcs.contains_key(&f.name) && !self.same(&f.name, &f.name, &self.funcs)
+        });
+        let dyns = out.dyns.iter().filter(|d| {
+            !cache.dyns.contains_key(&d.name) && !self.same(&d.name, &dyn_key(&d.name), &self.dyns)
+        });
+        let thunks = out
+            .thunks
+            .iter()
+            .filter(|t| !cache.thunks.contains_key(&t.func) && !self.thunks.contains_key(&t.func));
+        self.bad.len()
+            + out.types.len().abs_diff(self.m.types.len())
+            + funcs.count()
+            + dyns.count()
+            + thunks.count()
+    }
+    /// Keeps what the finished build has beyond the pure items.
+    pub fn save(&self, out: &Built, cache: &crate::cache::Cache) {
         let Some(path) = &self.path else { return };
-        // Most edits leave nothing new to keep.
-        if self.on
-            && self.bad.is_empty()
-            && out.tails.len() == self.m.tails.len()
-            && out.types.len() == self.m.types.len()
-            && out.funcs.iter().all(|f| {
-                own.contains(&f.name)
-                    || cache.funcs.contains_key(&f.name)
-                    || self.same(&f.name, &f.name, &self.funcs)
-            })
-            && out.dyns.iter().all(|d| {
-                cache.dyns.contains_key(&d.name)
-                    || self.same(&d.name, &dyn_key(&d.name), &self.dyns)
-            })
-            && out
-                .thunks
-                .iter()
-                .all(|t| cache.thunks.contains_key(&t.func) || self.thunks.contains_key(&t.func))
-        {
+        // Most edits leave little new to keep. A layout has to be, or the next fresh build could use nothing.
+        if self.on && out.tails.len() == self.m.tails.len() && self.missing(out, cache) <= SPARE {
             return;
         }
         let mut b = vec![];
@@ -354,7 +394,7 @@ impl Reuse {
             .funcs
             .iter()
             .copied()
-            .filter(|f| !own.contains(&f.name) && !cache.funcs.contains_key(&f.name))
+            .filter(|f| !cache.funcs.contains_key(&f.name))
             .collect();
         let dyns: Vec<&Dyn> = out
             .dyns
@@ -406,6 +446,15 @@ impl Reuse {
             keys.entry(n.clone()).or_insert(k);
         }
         keys.into_iter().collect::<Vec<_>>().w(&mut b);
+        let codes: Vec<(String, Code)> = out
+            .funcs
+            .iter()
+            .filter_map(|f| {
+                let kept = || self.nodes[*self.funcs.get(&f.name)? as usize].code;
+                Some((f.name.clone(), self.codes.get(&f.name).copied().or_else(kept)?))
+            })
+            .collect();
+        codes.w(&mut b);
         let tmp = format!("{path}.{}", std::process::id());
         if std::fs::write(&tmp, b).is_ok() {
             let _ = std::fs::rename(&tmp, path);
@@ -514,7 +563,7 @@ pub fn assemble<'a>(
     }
     Ok(out)
 }
-/// Whether a nested constant is part of the body of a function, which is always lowered again.
+/// Whether a nested constant is part of the body of a function, so that `bodies` has it.
 fn in_function(tcx: TyCtxt<'_>, mut d: rustc_hir::def_id::DefId) -> bool {
     while matches!(tcx.def_kind(d), DefKind::AnonConst | DefKind::Closure) {
         d = tcx.parent(d)
@@ -595,6 +644,15 @@ pub fn definitions(tcx: TyCtxt<'_>) -> u64 {
                         body!()
                     }
                     DefKind::AnonConst if !in_function(tcx, d) => body!(),
+                    // A call through a `dyn` names no function whose signature could be compared.
+                    DefKind::AssocFn if matches!(tcx.def_kind(tcx.parent(d)), DefKind::Trait) => {
+                        use rustc_middle::middle::codegen_fn_attrs::CodegenFnAttrFlags;
+                        let flags = tcx.codegen_fn_attrs(d).flags;
+                        add!(tcx.fn_sig(d), flags.contains(CodegenFnAttrFlags::TRACK_CALLER));
+                        if tcx.is_const_fn(d) {
+                            body!()
+                        }
+                    }
                     DefKind::Fn | DefKind::AssocFn if tcx.is_const_fn(d) => body!(),
                     _ => continue,
                 }

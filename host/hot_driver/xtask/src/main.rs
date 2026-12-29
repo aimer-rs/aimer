@@ -16,7 +16,7 @@ use tools::Fail;
 
 const HELP: &str = "cargo xtask <what>
 
-  small             57 features against native Rust, and reloading, structs, enums, generics, cache and versions
+  small             73 features against native Rust, and reloading, structs, enums, generics, cache and versions
   small asan        the same under AddressSanitizer
   small simulator   the same in the booted iOS simulator
   small android     the same on the Android device or emulator adb is connected to
@@ -29,7 +29,7 @@ const HELP: &str = "cargo xtask <what>
   bench android     the same on Android
 
   saltty compare    Saltty headless, from bytecode and compiled
-  saltty cache      26 difficult edits, each compiled with and without the caches
+  saltty cache      41 difficult edits, each compiled with and without the caches
   saltty edits      a scripted editing session, headless
   saltty structs    changes to the struct that owns Saltty's shells, headless and in a window
   saltty window     Saltty in a window; saving a file in its `src` reloads it

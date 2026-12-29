@@ -20,6 +20,35 @@ fn closures<'tcx>(t: Ty<'tcx>) -> Vec<(DefId, ty::GenericArgs<'tcx>, String)> {
     }
     out
 }
+/// The closures and async blocks a type mentions, by what rustc prints for each, and as `closure_key` has them. The
+/// outermost come first.
+pub fn closures_in(t: rustc_public::ty::Ty) -> std::rc::Rc<Vec<(String, rustc_public::ty::Ty)>> {
+    type Found = std::rc::Rc<Vec<(String, rustc_public::ty::Ty)>>;
+    thread_local!(static FOUND: std::cell::RefCell<bc::HashMap<rustc_public::ty::Ty, Found>> = Default::default());
+    if let Some(r) = FOUND.with_borrow(|m| m.get(&t).cloned()) {
+        return r;
+    }
+    let r = std::rc::Rc::new(ty::tls::with(|tcx| {
+        let t = rustc_public::rustc_internal::internal(tcx, real(t));
+        t.walk()
+            .filter_map(|a| a.as_type())
+            .filter(|c| matches!(c.kind(), ty::Closure(..) | ty::Coroutine(..)))
+            .map(|c| rustc_public::rustc_internal::stable(c))
+            .map(|c: rustc_public::ty::Ty| (c.to_string(), closure_key(c)))
+            .collect::<Vec<_>>()
+    }));
+    FOUND.with_borrow_mut(|m| m.insert(t, r.clone()));
+    r
+}
+/// A closure whatever its lifetimes.
+pub fn closure_key(t: rustc_public::ty::Ty) -> rustc_public::ty::Ty {
+    ty::tls::with(|tcx| {
+        rustc_public::rustc_internal::stable(erased(
+            tcx,
+            rustc_public::rustc_internal::internal(tcx, t),
+        ))
+    })
+}
 /// Tells apart items that have the same path: `#[derive(Deserialize)]` makes a `__DeserializeWith` for each field that
 /// has a function of its own, in blocks beside each other. `None` for the first of a name, so nearly always.
 fn twin(tcx: TyCtxt<'_>, d: DefId) -> Option<u64> {
@@ -175,8 +204,8 @@ pub fn of<'tcx>(tcx: TyCtxt<'tcx>, t: Ty<'tcx>) -> String {
     }
     format!("{s}#{:x}{twins}", identity(tcx, &found))
 }
-/// What to add to a name made of these types: nothing unless they contain a closure inside something generic, or an
-/// item that shares its path with another.
+/// What to add to a name made of these types: nothing unless they contain a closure inside something generic, several
+/// that a macro made at the same place, or an item that shares its path with another.
 pub fn suffix(ts: &[rustc_public::ty::Ty]) -> String {
     let mut h = FNV;
     let mut any = false;
@@ -203,9 +232,10 @@ fn unprinted(t: rustc_public::ty::Ty) -> Option<u64> {
         let found = closures(t);
         let generic = found
             .iter()
-            .any(|(d, a, _)| {
+            .enumerate()
+            .any(|(i, (d, a, text))| {
                 let n = tcx.generics_of(tcx.typeck_root_def_id(*d)).count();
-                a.iter().take(n).any(|a| a.as_region().is_none())
+                a.iter().take(n).any(|a| a.as_region().is_none()) || found[..i].iter().any(|x| x.2 == *text)
             })
             .then(|| identity(tcx, &found));
         match (generic, twins(tcx, t)) {
@@ -218,7 +248,7 @@ fn unprinted(t: rustc_public::ty::Ty) -> Option<u64> {
 }
 
 /// Tells a type apart from every other version of it: its name, what the closures in it capture and return, and
-/// what the async blocks in it hold while they wait.
+/// what the async blocks in it hold while they wait. A function in it counts with what it returns.
 pub fn deep(t: rustc_public::ty::Ty) -> u64 {
     ty::tls::with(|tcx| {
         deep_in(
@@ -237,11 +267,32 @@ fn deep_in<'tcx>(tcx: TyCtxt<'tcx>, t: Ty<'tcx>) -> u64 {
     // An async function that calls itself holds its own type. Inside itself the name has to do.
     let mut h = hash(tcx, t);
     DEEP.with_borrow_mut(|m| m.insert(key, h));
+    let real = |t| {
+        let t = tcx
+            .try_normalize_erasing_regions(
+                ty::TypingEnv::fully_monomorphized(),
+                ty::Unnormalized::new_wip(t),
+            )
+            .unwrap_or(t);
+        erased(tcx, t)
+    };
     for a in t.walk() {
+        // Whoever is given an async function by name can hold what it returns.
+        if let Some(c) = a.as_type()
+            && let ty::FnDef(d, args) = c.kind()
+            && d.is_local()
+            && crate::bodies::returns_hidden(tcx, *d)
+        {
+            let args = tcx.instantiate_bound_regions_with_erased(*args);
+            let sig = tcx.fn_sig(*d).instantiate(tcx, args).skip_normalization();
+            let returned = erased(tcx, sig.skip_binder().output());
+            h = fnv(h, &deep_in(tcx, real(returned)).to_le_bytes())
+        }
         if let Some(c) = a.as_type()
             && let ty::Coroutine(d, args) = c.kind()
             && d.is_local()
-            && let Some(l) = tcx.mir_coroutine_witnesses(*d)
+            // Not `mir_coroutine_witnesses`, which comes too early to have the flags for what is still to be dropped.
+            && let Ok(l) = tcx.coroutine_layout(*d, *args)
         {
             h = fnv(
                 h,
@@ -251,13 +302,7 @@ fn deep_in<'tcx>(tcx: TyCtxt<'tcx>, t: Ty<'tcx>) -> u64 {
                 let f = ty::EarlyBinder::bind(tcx, f.ty)
                     .instantiate(tcx, args)
                     .skip_normalization();
-                let f = tcx
-                    .try_normalize_erasing_regions(
-                        ty::TypingEnv::fully_monomorphized(),
-                        ty::Unnormalized::new_wip(f),
-                    )
-                    .unwrap_or(f);
-                h = fnv(h, &deep_in(tcx, erased(tcx, f)).to_le_bytes())
+                h = fnv(h, &deep_in(tcx, real(f)).to_le_bytes())
             }
         }
     }
