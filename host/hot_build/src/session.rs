@@ -1,4 +1,4 @@
-use crate::{Compiler, Crate, Output, Server, Watch};
+use crate::{Compiler, Crate, Members, Output, Server, Watch};
 use aimer_bytecode::Program;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -10,9 +10,11 @@ const LOOK: Duration = Duration::from_millis(50);
 pub struct Session {
     pub compiler: Compiler,
     pub app: Crate,
+    /// What else runs from bytecode. The compiler's libraries name those the app uses.
+    pub members: Members,
     /// The directory for what is written.
     pub output: PathBuf,
-    /// The source files.
+    /// The app's source files.
     pub sources: Vec<PathBuf>,
 }
 /// How a compilation ended.
@@ -48,7 +50,7 @@ enum Next {
 impl Session {
     /// Compiles the app for a copy that is started afterwards. Edits from here on are noticed by [`Session::run`].
     pub fn first(&self) -> Result<(Program, Watch), String> {
-        let watch = Watch::new(self.sources.clone());
+        let watch = self.watch();
         let program = self.compile(false)?;
         if !["main", "root"]
             .iter()
@@ -66,7 +68,12 @@ impl Session {
         }
         Ok((program, watch))
     }
+    fn watch(&self) -> Watch {
+        let members = self.members.sources().map(PathBuf::from);
+        Watch::new(self.sources.iter().cloned().chain(members).collect())
+    }
     fn compile(&self, patch: bool) -> Result<Program, String> {
+        self.members.build(&self.compiler)?;
         let module = self.output.join(format!("{}.abc", self.app.name));
         let to = Output {
             layouts: Some(self.output.join("layouts")),
@@ -187,6 +194,7 @@ mod tests {
                 flags: vec![],
                 env: vec![],
             },
+            members: Members::default(),
             output: dir.into(),
             sources: vec![source],
         }
@@ -196,7 +204,7 @@ mod tests {
     fn follow(ask: bool, steps: &[Step]) -> Vec<String> {
         let dir = tempfile::tempdir().unwrap();
         let s = session(dir.path());
-        let first = (s.compile(false).unwrap(), Watch::new(s.sources.clone()));
+        let first = (s.compile(false).unwrap(), s.watch());
         let (log, asked, step, quiet) = (RefCell::new(vec![]), Cell::new(false), Cell::new(0), Cell::new(0));
         let go_on = || {
             // Two calls without news in between: the last step had its effect.

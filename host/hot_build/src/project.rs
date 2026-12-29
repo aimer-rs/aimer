@@ -1,6 +1,7 @@
 use crate::compile::write_new;
-use crate::{Crate, Libraries};
+use crate::{Crate, Libraries, Member, Members};
 use serde_json::Value;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -57,6 +58,17 @@ pub struct Project {
     features: Vec<String>,
     /// The name and package id of each library the app can name.
     libraries: Vec<(String, String)>,
+    /// The members of the app's workspace that run from bytecode too, each after those it uses.
+    members: Vec<Part>,
+}
+/// A package that runs from bytecode besides the app.
+#[derive(Clone, Debug)]
+struct Part {
+    id: String,
+    package: Value,
+    features: Vec<String>,
+    /// The name and package id of each library it can name.
+    libraries: Vec<(String, String)>,
 }
 impl Project {
     /// Reads the package `name` of the project in `directory` and writes the program for the platform `triple`.
@@ -101,26 +113,7 @@ impl Project {
             .flatten()
             .find(|n| n["id"] == whole["resolve"]["root"]);
         let node = node.ok_or("cargo did not resolve the program")?;
-        let on = |v: &Value| {
-            v.as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|f| f.as_str().map(str::to_owned))
-                .collect()
-        };
-        let libraries: Vec<(String, String)> = node["deps"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|d| {
-                d["dep_kinds"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .any(|k| k["kind"].is_null())
-            })
-            .map(|d| (text(&d["name"]), text(&d["pkg"])))
-            .collect();
+        let libraries = dependencies(node);
         write_new(&source, &program(&crate_name(&package)?, &libraries))?;
         let id = &libraries
             .iter()
@@ -133,11 +126,20 @@ impl Project {
             .flatten()
             .find(|p| p["id"] == **id)
             .map(|p| path(&p["manifest_path"]));
+        let aimer = aimer
+            .and_then(|m| m.parent().map(Path::to_path_buf))
+            .ok_or("cargo does not know where `aimer` is")?;
+        // An older Aimer has a compiler that knows nothing of members.
+        let members = if crate::driver_source(&aimer).join("driver/src/own.rs").is_file() {
+            let manifests = about["packages"].as_array().into_iter().flatten();
+            parts(&whole, id, &manifests.map(|p| text(&p["manifest_path"])).collect())
+        } else {
+            vec![]
+        };
         Ok(Project {
-            aimer: aimer
-                .and_then(|m| m.parent().map(Path::to_path_buf))
-                .ok_or("cargo does not know where `aimer` is")?,
-            features: on(&node["features"]),
+            aimer,
+            features: strings(&node["features"]),
+            members,
             libraries,
             triple: triple.into(),
             package,
@@ -155,8 +157,7 @@ impl Project {
     }
     /// The directory with the app's source files.
     pub fn sources(&self) -> Result<PathBuf, String> {
-        let root = self.root()?;
-        Ok(root.parent().unwrap_or(Path::new(".")).to_path_buf())
+        Ok(directory_of(&source_of(&self.package)?))
     }
     /// The command that builds all libraries. What it writes to its output is for [`Project::libraries`].
     pub fn build_libraries(&self) -> Command {
@@ -168,7 +169,47 @@ impl Project {
     }
     /// Reads the output of a successful [`Project::build_libraries`].
     pub fn libraries(&self, messages: &str) -> Result<Libraries, String> {
-        Libraries::read(messages, &self.libraries, Some(&self.triple))
+        self.libraries_of(messages, &self.libraries)
+    }
+    /// The members of the workspace that run from bytecode, as the app does. `messages` is what
+    /// [`Project::libraries`] reads too.
+    ///
+    /// These are the ones the app depends on, except for
+    /// - a macro, or a package with a build script, and all that either depends on;
+    /// - one that a library from outside of the workspace depends on, or Aimer;
+    /// - one whose manifest says `hot-reload = false` in `[package.metadata.aimer]`, and all it depends on.
+    pub fn members(&self, messages: &str) -> Result<Members, String> {
+        let list = self.members.iter().map(|m| {
+            let krate = crate_of(&m.package, &m.features)?;
+            Ok(Member {
+                sources: directory_of(&krate.source),
+                krate,
+                libraries: self.libraries_of(messages, &m.libraries)?,
+                needs: (0..self.members.len())
+                    .filter(|i| m.libraries.iter().any(|(_, id)| *id == self.members[*i].id))
+                    .collect(),
+            })
+        });
+        Ok(Members::new(self.members_output(), list.collect::<Result<_, String>>()?))
+    }
+    fn members_output(&self) -> PathBuf {
+        self.output().join("members")
+    }
+    /// Tells the libraries cargo compiled from the members that run from bytecode.
+    fn libraries_of(&self, messages: &str, wanted: &[(String, String)]) -> Result<Libraries, String> {
+        let (mut compiled, mut members) = (vec![], vec![]);
+        for (name, id) in wanted {
+            match self.members.iter().find(|m| m.id == *id) {
+                Some(m) => members.push((name.clone(), crate_name(&m.package)?)),
+                None => compiled.push((name.clone(), id.clone())),
+            }
+        }
+        let l = Libraries::read(messages, &compiled, Some(&self.triple))?;
+        Ok(if self.members.is_empty() {
+            l
+        } else {
+            l.with_members(&self.members_output(), &members)
+        })
     }
     /// The command that builds the program for the same launcher the app has: as a program on Linux and Windows, as a shared
     /// library on Android, and else as a static one, for which it writes the flags for the linker to
@@ -210,58 +251,147 @@ impl Project {
         c.current_dir(&self.host);
         c
     }
-    fn root(&self) -> Result<PathBuf, String> {
-        root(&self.package).map(|t| PathBuf::from(text(&t["src_path"])))
-    }
     /// The app as a crate to compile.
     pub fn app(&self) -> Result<Crate, String> {
-        let target = root(&self.package)?;
-        let p = &self.package;
-        let mut env: Vec<(String, OsString)> = vec![];
-        let mut set = |name: &str, value: String| env.push((name.into(), value.into()));
-        let version = text(&p["version"]);
-        let (numbers, pre) = version
-            .split('+')
-            .next()
-            .unwrap_or("")
-            .split_once('-')
-            .unwrap_or((&version, ""));
-        for (name, number) in ["MAJOR", "MINOR", "PATCH"].iter().zip(numbers.split('.')) {
-            set(&format!("CARGO_PKG_VERSION_{name}"), number.into())
-        }
-        set("CARGO_PKG_VERSION_PRE", pre.into());
-        set("CARGO_PKG_VERSION", version.clone());
-        for name in [
-            "name",
-            "description",
-            "homepage",
-            "repository",
-            "license",
-            "rust_version",
-        ] {
-            set(&format!("CARGO_PKG_{}", name.to_uppercase()), text(&p[name]))
-        }
-        let authors: Vec<String> = p["authors"].as_array().into_iter().flatten().map(text).collect();
-        set("CARGO_PKG_AUTHORS", authors.join(":"));
-        set("CARGO_CRATE_NAME", crate_name(p)?);
-        let manifest = text(&p["manifest_path"]);
-        set(
-            "CARGO_MANIFEST_DIR",
-            Path::new(&manifest)
-                .parent()
-                .unwrap_or(Path::new(""))
-                .display()
-                .to_string(),
-        );
-        set("CARGO_MANIFEST_PATH", manifest);
-        Ok(Crate {
-            name: crate_name(p)?,
-            source: self.root()?,
-            edition: text(&target["edition"]),
-            flags: self.features.iter().map(|f| format!("--cfg=feature=\"{f}\"")).collect(),
-            env,
-        })
+        crate_of(&self.package, &self.features)
     }
+}
+/// What cargo would compile a package's library as, with these features.
+fn crate_of(p: &Value, features: &[String]) -> Result<Crate, String> {
+    let target = root(p)?;
+    let mut env: Vec<(String, OsString)> = vec![];
+    let mut set = |name: &str, value: String| env.push((name.into(), value.into()));
+    let version = text(&p["version"]);
+    let (numbers, pre) = version
+        .split('+')
+        .next()
+        .unwrap_or("")
+        .split_once('-')
+        .unwrap_or((&version, ""));
+    for (name, number) in ["MAJOR", "MINOR", "PATCH"].iter().zip(numbers.split('.')) {
+        set(&format!("CARGO_PKG_VERSION_{name}"), number.into())
+    }
+    set("CARGO_PKG_VERSION_PRE", pre.into());
+    set("CARGO_PKG_VERSION", version.clone());
+    for name in [
+        "name",
+        "description",
+        "homepage",
+        "repository",
+        "license",
+        "rust_version",
+    ] {
+        set(&format!("CARGO_PKG_{}", name.to_uppercase()), text(&p[name]))
+    }
+    let authors: Vec<String> = p["authors"].as_array().into_iter().flatten().map(text).collect();
+    set("CARGO_PKG_AUTHORS", authors.join(":"));
+    set("CARGO_CRATE_NAME", crate_name(p)?);
+    let manifest = text(&p["manifest_path"]);
+    set(
+        "CARGO_MANIFEST_DIR",
+        Path::new(&manifest)
+            .parent()
+            .unwrap_or(Path::new(""))
+            .display()
+            .to_string(),
+    );
+    set("CARGO_MANIFEST_PATH", manifest);
+    Ok(Crate {
+        name: crate_name(p)?,
+        source: source_of(p)?,
+        edition: text(&target["edition"]),
+        flags: features.iter().map(|f| format!("--cfg=feature=\"{f}\"")).collect(),
+        env,
+    })
+}
+/// The file with the root module of a package.
+fn source_of(package: &Value) -> Result<PathBuf, String> {
+    root(package).map(|t| PathBuf::from(text(&t["src_path"])))
+}
+fn directory_of(source: &Path) -> PathBuf {
+    source.parent().unwrap_or(Path::new(".")).to_path_buf()
+}
+fn strings(v: &Value) -> Vec<String> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|f| f.as_str().map(str::to_owned))
+        .collect()
+}
+/// The name and package id of each library that the package of a node of `cargo metadata` can name.
+fn dependencies(node: &Value) -> Vec<(String, String)> {
+    let ordinary = |d: &&Value| {
+        let kinds = d["dep_kinds"].as_array();
+        kinds.into_iter().flatten().any(|k| k["kind"].is_null())
+    };
+    let all = node["deps"].as_array().into_iter().flatten();
+    all.filter(ordinary)
+        .map(|d| (text(&d["name"]), text(&d["pkg"])))
+        .collect()
+}
+/// Which packages run from bytecode besides the app, in the order to compile them. `whole` is what `cargo metadata`
+/// tells about the program around the app, `aimer` the id of that package, and `manifests` those of the workspace.
+fn parts(whole: &Value, aimer: &str, manifests: &HashSet<String>) -> Vec<Part> {
+    let list = |v: &'static str, of: &Value| -> Vec<Value> { of[v].as_array().cloned().unwrap_or_default() };
+    let packages: HashMap<String, Value> = list("packages", whole)
+        .into_iter()
+        .map(|p| (text(&p["id"]), p))
+        .collect();
+    let nodes: HashMap<String, Value> = list("nodes", &whole["resolve"])
+        .into_iter()
+        .map(|n| (text(&n["id"]), n))
+        .collect();
+    let is = |id: &str, kinds: &[&str]| {
+        list("targets", &packages[id])
+            .iter()
+            .any(|t| strings(&t["kind"]).iter().any(|k| kinds.contains(&&**k)))
+    };
+    let member = |id: &str| manifests.contains(&text(&packages[id]["manifest_path"]));
+    // In Aimer's own workspace nearly everything would be one.
+    if member(aimer) {
+        return vec![];
+    }
+    // All that is in the program, each after what it uses. A macro is not, nor what it is made of.
+    fn visit(id: &str, needs: &dyn Fn(&str) -> Vec<String>, seen: &mut HashSet<String>, order: &mut Vec<String>) {
+        if seen.insert(id.into()) {
+            for d in needs(id) {
+                visit(&d, needs, seen, order)
+            }
+            order.push(id.into())
+        }
+    }
+    let needs = |id: &str| -> Vec<String> {
+        let all = dependencies(&nodes[id]).into_iter().map(|d| d.1);
+        all.filter(|d| !is(d, &["proc-macro"])).collect()
+    };
+    let program = text(&whole["resolve"]["root"]);
+    let mut order = vec![];
+    visit(&program, &needs, &mut HashSet::new(), &mut order);
+    order.pop();
+    // Compiled code cannot use what is not compiled. Users come before what they use here.
+    let mut compiled: HashSet<String> = HashSet::new();
+    for id in order.iter().rev() {
+        let able = member(id)
+            && is(id, &["lib", "rlib", "dylib"])
+            && !is(id, &["custom-build"])
+            && packages[id]["metadata"]["aimer"]["hot-reload"] != false;
+        if !able {
+            compiled.insert(id.clone());
+        }
+        if compiled.contains(id) {
+            compiled.extend(needs(id))
+        }
+    }
+    order.retain(|id| !compiled.contains(id));
+    order
+        .into_iter()
+        .map(|id| Part {
+            package: packages[&id].clone(),
+            features: strings(&nodes[&id]["features"]),
+            libraries: dependencies(&nodes[&id]).into_iter().filter(|d| !d.0.is_empty()).collect(),
+            id,
+        })
+        .collect()
 }
 fn text(v: &Value) -> String {
     v.as_str().unwrap_or_default().to_owned()
@@ -605,5 +735,46 @@ features = [] "#,
                 .unwrap_err()
                 .contains("neither")
         );
+    }
+
+    #[test]
+    fn members_run_from_bytecode_unless_compiled_code_needs_them() {
+        // Each package with what it is and what it uses. The first ones are the workspace.
+        let all: [(&str, &str, &[&str]); 11] = [
+            ("top", "lib", &["base", "aimer", "macros", "serde"]),
+            ("base", "lib", &[]),
+            ("scripted", "custom-build", &["below"]),
+            ("below", "lib", &[]),
+            ("macros", "proc-macro", &["base"]),
+            ("off", "lib", &["below_off"]),
+            ("below_off", "lib", &[]),
+            ("patched", "lib", &[]),
+            ("host", "bin", &["base", "top", "scripted", "off", "serde", "aimer", "patched"]),
+            ("aimer", "lib", &[]),
+            ("serde", "lib", &["patched"]),
+        ];
+        let packages: Vec<Value> = all
+            .iter()
+            .map(|(n, kind, _)| {
+                let kinds = if *kind == "custom-build" { vec!["lib", kind] } else { vec![*kind] };
+                let targets: Vec<Value> = kinds.iter().map(|k| json!({"kind": [k], "name": n})).collect();
+                json!({"id": n, "name": n, "manifest_path": n, "targets": targets,
+                       "metadata": {"aimer": {"hot-reload": *n != "off"}}})
+            })
+            .collect();
+        let nodes: Vec<Value> = all
+            .iter()
+            .map(|(n, _, needs)| {
+                let deps: Vec<Value> =
+                    needs.iter().map(|d| json!({"name": d, "pkg": d, "dep_kinds": [{"kind": null}]})).collect();
+                json!({"id": n, "features": [], "deps": deps})
+            })
+            .collect();
+        let whole = json!({"packages": packages, "resolve": {"root": "host", "nodes": nodes}});
+        let mut workspace: HashSet<String> = all[..8].iter().map(|p| p.0.to_owned()).collect();
+        let found = |w: &HashSet<String>| parts(&whole, "aimer", w).into_iter().map(|p| p.id).collect::<Vec<_>>();
+        assert_eq!(found(&workspace), ["base", "top"]);
+        workspace.insert("aimer".into());
+        assert!(found(&workspace).is_empty(), "Aimer's own workspace");
     }
 }

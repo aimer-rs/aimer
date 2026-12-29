@@ -571,13 +571,14 @@ fn in_function(tcx: TyCtxt<'_>, mut d: rustc_hir::def_id::DefId) -> bool {
     matches!(tcx.def_kind(d), DefKind::Fn | DefKind::AssocFn) && !tcx.is_const_fn(d)
 }
 /// One number for everything in the crate that can matter to a library function, except what `Reuse` tracks by
-/// name. Source positions are left out, so moving code changes nothing, and so is the order of items.
+/// name. Source positions are left out, so moving code changes nothing, and so is the order of items. Members of the
+/// workspace count with all they are.
 pub fn definitions(tcx: TyCtxt<'_>) -> u64 {
     use rustc_data_structures::{
         fingerprint::Fingerprint,
         stable_hash::{StableHash, StableHasher},
     };
-    let mut sum = 0u64;
+    let mut sum = crate::own::members(tcx);
     tcx.with_stable_hashing_context(|mut cx| {
         cx.while_hashing_spans(false, |cx| {
             for id in tcx.iter_local_def_id() {

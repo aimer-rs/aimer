@@ -26,6 +26,8 @@ pub use android_storage::register_android_app;
 ))]
 pub mod capture;
 mod first_frame;
+#[doc(hidden)]
+pub mod frame_panic;
 mod frame_wake;
 #[cfg(any(target_os = "ios", test))]
 mod ios_input;

@@ -15,6 +15,9 @@ side, in the running app.
 
 [`Session`] puts the last two together.
 
+The members of the app's workspace that it uses run from bytecode too, as [`Members`]. Each is
+compiled to a file with its types and all its code first, which the app is then compiled against.
+
 An app that already runs keeps its state, so nothing here restarts anything.
-What cannot be changed in a running app is everything outside its own crate:
-dependencies, the manifest and the platform project.
+What cannot be changed in a running app is everything outside of these crates:
+other dependencies, the manifest and the platform project.

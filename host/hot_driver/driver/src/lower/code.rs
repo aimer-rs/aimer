@@ -258,7 +258,7 @@ impl G {
     }
     fn small_body(&mut self, i: Instance) -> Option<Code> {
         if i.kind != InstanceKind::Item
-            || i.def.krate().is_local
+            || crate::own::has(i.def.def_id())
             || i.is_foreign_item()
             || super::constructor(i).is_some()
             || matches!(i.ty().kind(), TyKind::RigidTy(RigidTy::Coroutine(..)))

@@ -18,7 +18,8 @@ impl Watch {
         std::mem::replace(&mut self.seen, now) != now
     }
 }
-fn look(places: &[PathBuf]) -> u64 {
+/// One number for the state of all files in `places`.
+pub(crate) fn look(places: &[PathBuf]) -> u64 {
     let mut h = DefaultHasher::new();
     for p in places {
         add(p, &mut h)

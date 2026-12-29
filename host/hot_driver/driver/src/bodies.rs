@@ -132,6 +132,15 @@ impl Bodies {
 fn hash_of(tcx: TyCtxt<'_>, d: DefId) -> u64 {
     tcx.def_path_hash(d).0.to_smaller_hash().as_u64()
 }
+/// A hash of the code of a function, without places in the source.
+pub fn mir_hash(tcx: TyCtxt<'_>, d: DefId) -> u64 {
+    let mut h = StableHasher::new();
+    tcx.with_stable_hashing_context(|mut cx| {
+        cx.while_hashing_spans(false, |cx| tcx.instance_mir(ty::InstanceKind::Item(d)).stable_hash(cx, &mut h))
+    });
+    let h: Fingerprint = h.finish();
+    h.to_smaller_hash().as_u64()
+}
 /// A hash of the body of an item, and the types in it that have to be looked into. `None` for what is not code of a
 /// function.
 fn look<'tcx>(tcx: TyCtxt<'tcx>, id: LocalDefId) -> Option<(u64, Vec<Ty<'tcx>>)> {

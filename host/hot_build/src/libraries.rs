@@ -9,6 +9,8 @@ pub struct Libraries {
     externs: Vec<(String, PathBuf)>,
     /// Where these find the ones they need themselves.
     directories: BTreeSet<PathBuf>,
+    /// Where the members of the workspace are that run from bytecode.
+    members: Option<PathBuf>,
 }
 impl Libraries {
     /// Reads what `cargo build --message-format=json` said. `wanted` holds the name and the cargo package id of each
@@ -64,7 +66,26 @@ impl Libraries {
     }
     /// Libraries at known places, without looking at what cargo did.
     pub fn at(externs: Vec<(String, PathBuf)>, directories: BTreeSet<PathBuf>) -> Libraries {
-        Libraries { externs, directories }
+        Libraries {
+            externs,
+            directories,
+            members: None,
+        }
+    }
+    /// Adds members of the workspace that are compiled by [`Members`](crate::Members) to `directory`. `named` holds, for
+    /// each that the crate can name, that name and the member's own.
+    pub fn with_members(mut self, directory: &Path, named: &[(String, String)]) -> Libraries {
+        for (name, krate) in named {
+            self.externs
+                .push((name.clone(), crate::members::file(directory, krate)))
+        }
+        self.directories.insert(directory.into());
+        self.members = Some(directory.into());
+        self
+    }
+    /// The directory of the members.
+    pub(crate) fn members(&self) -> Option<&Path> {
+        self.members.as_deref()
     }
     /// The names a crate can use.
     pub fn names(&self) -> impl Iterator<Item = &str> {

@@ -22,3 +22,7 @@ stale_thread_v2: REFUSED, `stale::busy` is running and uses the removed field `l
   thread saw "3 label 3"
 stale_thread_v2: loaded
   only 4
+stale_async_v1: loaded
+stale_async_v2: loaded
+  waited: v1 2
+  new: v2 [1, 1, 1, 1, 1] [1]

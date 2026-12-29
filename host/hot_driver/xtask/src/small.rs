@@ -1,7 +1,7 @@
 //! The checks on small programs that use only the library `mini`.
 use crate::tools::{Fail, INTEL, at_once, cargo, command, driver, finish, intel, krate, output, read, root, same, simulator, test, write};
 use crate::{android, diff, version, windows};
-use aimer_hot_build::{Compiler, Libraries, Output};
+use aimer_hot_build::{Compiler, Libraries, Member, Members, Output};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -190,7 +190,7 @@ fn sessions() -> Vec<Session> {
             &["gen_v1", "gen_v2", "gen_v3", "gen_nodefault"],
         ),
     ];
-    for n in ["callback", "same", "generic", "frame", "thread", "enum"] {
+    for n in ["callback", "same", "generic", "frame", "thread", "enum", "async"] {
         all.push(Session {
             name: "stale",
             layouts: Some(format!("stale_{n}")),
@@ -222,6 +222,52 @@ impl Setup {
         };
         self.compile("app", &source, &to).map(drop)
     }
+    /// An app with two members of its workspace, one of which only the other one uses, and edits of that one.
+    fn members(&self) -> Fail {
+        let place = self.out.join("members");
+        let named = |names: &[&str]| -> Libraries {
+            let names: Vec<_> = names.iter().map(|n| (n.to_string(), n.to_string())).collect();
+            self.compiler.libraries.clone().with_members(&place, &names)
+        };
+        let source = |name: &str| self.out.join(format!("sources/{name}/lib.rs"));
+        let member = |name: &str, uses: &[&str], needs: &[usize]| Member {
+            krate: krate(name, &source(name)),
+            libraries: named(uses),
+            sources: self.out.join("sources").join(name),
+            needs: needs.into(),
+        };
+        let members = Members::new(
+            place.clone(),
+            vec![member("member_deep", &[], &[]), member("member", &["member_deep"], &[0])],
+        );
+        let compiler = Compiler {
+            libraries: named(&["member"]),
+            ..self.compiler.clone()
+        };
+        for f in ["member.abc", "member.abc.types"] {
+            let _ = std::fs::remove_file(self.out.join(f));
+        }
+        write(source("member_deep"), &read(user("member_deep"))?)?;
+        for (i, version) in ["member_v1", "member_v2", "member_v3"].iter().enumerate() {
+            write(source("member"), &read(user(version))?)?;
+            members.build(&compiler)?;
+            let to = |name: &str, cache| Output {
+                module: self.out.join(format!("{name}.abc")),
+                layouts: Some(self.out.join(format!("{name}.layouts"))),
+                cache,
+                patch: i > 0,
+            };
+            let app = krate("member_app", &user("member_app"));
+            // What is kept from the version before must not show.
+            let (with, without) = (to(version, Some(self.out.join("member.abc"))), to("member_plain", None));
+            compiler.compile(&app, &with)?;
+            compiler.compile(&app, &without)?;
+            if let Some(l) = diff::files(&without.module, &with.module)?.lines.first() {
+                return Err(format!("{version} differs with a cache: {l}"));
+            }
+        }
+        Ok(())
+    }
     /// The edit is refused when it is loaded, so it must not become part of the record `tail` goes on with.
     fn refused_edit(&self) -> Fail {
         let to = |module: &str, patch| Output {
@@ -247,7 +293,7 @@ pub fn run(place: Place) -> Fail {
     println!("== small programs, {}", place.name());
     let setup = Setup::new(place)?;
     type Job = Box<dyn Fn(&Setup) -> Fail + Send + Sync>;
-    let mut jobs: Vec<Job> = vec![Box::new(Setup::refused_edit), Box::new(Setup::moved_down)];
+    let mut jobs: Vec<Job> = vec![Box::new(Setup::refused_edit), Box::new(Setup::moved_down), Box::new(Setup::members)];
     jobs.extend(
         sessions()
             .into_iter()
@@ -261,7 +307,7 @@ pub fn run(place: Place) -> Fail {
         windows::push(&setup.program(), &setup.out)?;
     }
 
-    let modes = ["features", "reload", "tail", "stale", "enum", "generic"];
+    let modes = ["features", "reload", "tail", "stale", "enum", "generic", "member"];
     // The modes that load one version over another do it again with only the changes between them.
     let runs: Vec<(&str, bool)> = modes
         .iter()

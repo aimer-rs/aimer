@@ -1,7 +1,7 @@
 //! An iOS app in the booted simulator. It is clicked and edited while it runs, and must keep its state. Then its picture
 //! is compared with the one of the same app compiled by rustc.
 use crate::tools::{Fail, Package, aimer, cargo, command, krate, output, read, serve, simulator, sub, test, wait, write};
-use aimer_hot_build::Session;
+use aimer_hot_build::{Members, Session};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -231,6 +231,7 @@ pub fn run() -> Fail {
     let session = |source: &Path| Session {
         compiler: phone.package.compiler.clone(),
         app: krate("demo", source),
+        members: Members::default(),
         output: phone.package.out(""),
         sources: vec![source.into()],
     };

@@ -1,12 +1,13 @@
 //! Keeps lowered library code between runs.
 //!
 //! A function is *pure* when neither it nor its type arguments mention anything defined in the
-//! crate being compiled. Rust's coherence rules mean such a function cannot reach that crate:
+//! crate being compiled or a member of its workspace that is interpreted too (see `own`). No library uses those. Rust's coherence rules mean such a function cannot reach that crate:
 //! everything it calls, every constant it reads and every vtable it builds is pure as well.
 //! So pure items form a closed set that no edit of the crate can change, and they stay valid
 //! until the driver, the libraries or the compiler flags change.
 use bc::*;
 use bc::{HashMap, HashSet};
+use crate::own;
 use rustc_public::{CrateDef, mir::mono::Instance, ty::*};
 
 #[derive(Default)]
@@ -47,7 +48,10 @@ impl Cache {
             });
             for line in text.lines() {
                 key = fnv(key, line.as_bytes());
-                if let Some((_, file)) = line.rsplit_once('=') {
+                // Another version of a member is no other library.
+                if let Some((_, file)) = line.rsplit_once('=')
+                    && !own::file(file.as_ref())
+                {
                     key = fnv(key, stamp(file).as_bytes())
                 }
             }
@@ -80,7 +84,7 @@ impl Cache {
         self.funcs.contains_key(name) || self.dyns.contains_key(name) || self.fresh.contains(name)
     }
     pub fn pure_instance(&mut self, i: &Instance) -> bool {
-        !i.def.krate().is_local && self.pure_args(&i.args()) && self.pure(i.ty())
+        !own::has(i.def.def_id()) && self.pure_args(&i.args()) && self.pure(i.ty())
     }
     fn pure_args(&mut self, a: &GenericArgs) -> bool {
         a.0.iter().all(|a| match a {
@@ -104,11 +108,11 @@ impl Cache {
             | RigidTy::Float(_)
             | RigidTy::Str
             | RigidTy::Never => true,
-            RigidTy::Foreign(d) => !d.krate().is_local,
-            RigidTy::Adt(d, a) => !d.krate().is_local && self.pure_args(&a),
-            RigidTy::FnDef(d, a) => !d.krate().is_local && self.pure_args(&a),
-            RigidTy::Closure(d, a) => !d.krate().is_local && self.pure_args(&a),
-            RigidTy::Coroutine(d, a) => !d.krate().is_local && self.pure_args(&a),
+            RigidTy::Foreign(d) => !own::has(d.def_id()),
+            RigidTy::Adt(d, a) => !own::has(d.def_id()) && self.pure_args(&a),
+            RigidTy::FnDef(d, a) => !own::has(d.def_id()) && self.pure_args(&a),
+            RigidTy::Closure(d, a) => !own::has(d.def_id()) && self.pure_args(&a),
+            RigidTy::Coroutine(d, a) => !own::has(d.def_id()) && self.pure_args(&a),
             RigidTy::Array(t, _)
             | RigidTy::Slice(t)
             | RigidTy::Ref(_, t, _)
@@ -122,17 +126,17 @@ impl Cache {
                 .all(|t| self.pure(t)),
             RigidTy::Dynamic(ps, _) => ps.into_iter().all(|p| match p.skip_binder() {
                 ExistentialPredicate::Trait(t) => {
-                    !t.def_id.krate().is_local && self.pure_args(&t.generic_args)
+                    !own::has(t.def_id.def_id()) && self.pure_args(&t.generic_args)
                 }
                 ExistentialPredicate::Projection(p) => {
-                    !p.def_id.krate().is_local
+                    !own::has(p.def_id.def_id())
                         && self.pure_args(&p.generic_args)
                         && match p.term {
                             TermKind::Type(t) => self.pure(t),
                             TermKind::Const(_) => true,
                         }
                 }
-                ExistentialPredicate::AutoTrait(d) => !d.krate().is_local,
+                ExistentialPredicate::AutoTrait(d) => !own::has(d.def_id()),
             }),
             _ => false,
         };

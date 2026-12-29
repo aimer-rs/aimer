@@ -5,7 +5,7 @@ Runs Rust programs from bytecode, for hot reload while developing
 changed, and the running program keeps its state. This also works where new machine code is not
 allowed, such as iOS.
 
-User code is compiled by rustc's frontend to MIR, lowered to bytecode, and interpreted. Libraries
+User code, which is the app and the members of its workspace it uses, is compiled by rustc's frontend to MIR, lowered to bytecode, and interpreted. Libraries
 stay machine code. No bindings are written by hand: the driver lists every symbol of the compiled
 libraries, and the bytecode carries rustc's own calling convention for each call.
 
@@ -88,6 +88,19 @@ it received:
 An app without any code yet is blank until the first module arrives, so nothing has to be put into
 its bundle.
 
+## Members of the app's workspace
+
+An app can be made of several crates. The driver compiles each member the app uses to metadata, with
+`ABC_METADATA=<file>`, and has rustc put the code of every function in there, not only of generic
+ones. The app is compiled against these files instead of the libraries cargo made. They are all in
+one directory, `ABC_OWN`, by which the driver knows that their code is the user's and not a
+library's (`driver/src/own.rs`). `aimer_hot_build` decides which members that are, and compiles only
+those an edit concerns.
+
+Members differ from the app in two ways. Their structs and enums have no tail (see below), so that
+another field needs a restart. And an edit of one lowers all code of the app again, as the second
+compile cache only follows edits within the app.
+
 ## Making the bytecode fast
 
 A call costs the interpreter far more than what `Range::next` or `Cell::get` does, so the driver
@@ -160,7 +173,8 @@ replaced code:
 - A closure that captures something else is a new closure; existing ones keep their old code.
 - A changed struct or enum of the user crate that cannot be patched in place (see below) is refused
   until the host drops its state and calls `Vm::restart`.
-- A changed function signature or async block is a new function; whoever holds the old one keeps it.
+- A changed function signature, async function or async block is a new function; whoever holds the
+  old one keeps it. One that waits for a changed one while it is suspended is a new one as well.
 - Threads can keep running during a patch. After a struct change the host clears the widget tree,
   draws a frame, then restarts: old and new versions of a type share a `TypeId`, so they must never
   meet.

@@ -1,4 +1,4 @@
-use crate::Libraries;
+use crate::{Libraries, Member};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -41,14 +41,16 @@ pub struct Output {
 }
 
 /// What the driver is told through its environment. None of it may come from outside by accident.
-const OPTIONS: [&str; 9] = [
+const OPTIONS: [&str; 11] = [
     "ABC_BINDGEN",
     "ABC_CACHE",
     "ABC_CRATES",
     "ABC_LAYOUTS",
+    "ABC_METADATA",
     "ABC_NATIVES",
     "ABC_NO_REUSE",
     "ABC_OUT",
+    "ABC_OWN",
     "ABC_PATCH",
     "ABC_VERBOSE",
 ];
@@ -58,6 +60,9 @@ impl Compiler {
         let mut c = driver_command(&self.driver);
         for o in OPTIONS {
             c.env_remove(o);
+        }
+        if let Some(d) = self.libraries.members() {
+            c.env("ABC_OWN", d);
         }
         c.args(["--edition", edition, "--crate-type", "lib", "-Awarnings"]);
         c.args(&self.flags);
@@ -105,12 +110,24 @@ impl Compiler {
     pub fn compile(&self, krate: &Crate, to: &Output) -> Result<String, String> {
         run(&mut self.command_for(krate, to))
     }
-    /// The command [`Compiler::compile`] runs, for a caller who wants to change it.
-    pub fn command_for(&self, krate: &Crate, to: &Output) -> Command {
+    /// Compiles a member of the workspace to `file`, for those that use it.
+    pub(crate) fn compile_member(&self, member: &Member, file: &Path) -> Result<(), String> {
+        let compiler = Compiler {
+            libraries: member.libraries.clone(),
+            ..self.clone()
+        };
+        run(compiler.command_of(&member.krate).env("ABC_METADATA", file)).map(drop)
+    }
+    fn command_of(&self, krate: &Crate) -> Command {
         let mut c = self.command(&krate.edition);
         c.args(["--crate-name", &krate.name, "-Coverflow-checks=on"])
             .args(&krate.flags);
         c.arg(&krate.source).envs(krate.env.iter().map(|(k, v)| (k, v)));
+        c
+    }
+    /// The command [`Compiler::compile`] runs, for a caller who wants to change it.
+    pub fn command_for(&self, krate: &Crate, to: &Output) -> Command {
+        let mut c = self.command_of(krate);
         c.env("ABC_NATIVES", self.symbols.join("symbols.txt"))
             .env("ABC_OUT", &to.module);
         for (name, file) in [("ABC_CACHE", &to.cache), ("ABC_LAYOUTS", &to.layouts)] {

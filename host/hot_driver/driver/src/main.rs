@@ -18,6 +18,7 @@ mod cache;
 mod consts;
 mod lower;
 mod names;
+mod own;
 mod reuse;
 mod tail;
 use bc::*;
@@ -90,7 +91,7 @@ impl G {
                 self.closures.insert(key, format!("{{{}}}", d.name()));
                 // A closure of the user crate that captures something else is another closure: values
                 // made before a patch then keep the code that understands them.
-                if d.krate().is_local {
+                if own::has(d.def_id()) {
                     let h = self.layout_hash(t, &mut HashSet::default());
                     self.closures.insert(key, format!("{{{}#{h:x}}}", d.name()));
                 }
@@ -104,25 +105,33 @@ impl G {
                 self.closures.insert(key, format!("{{{}}}", d.name()));
                 // A suspended coroutine resumes by state number, which only means something to the
                 // code it was made by, so any edit of its body makes it another coroutine.
-                if d.krate().is_local {
+                if own::has(d.def_id()) {
                     let text = rustc_middle::ty::tls::with(|tcx| {
-                        let d =
-                            rustc_public::rustc_internal::internal(tcx, d.def_id()).expect_local();
+                        let d = rustc_public::rustc_internal::internal(tcx, d.def_id());
+                        // Metadata has the code of a member, but not where its body is.
+                        let Some(d) = d.as_local() else {
+                            return format!("{:x}", bodies::mir_hash(tcx, d));
+                        };
                         tcx.sess
                             .source_map()
                             .span_to_snippet(tcx.hir_span_with_body(tcx.local_def_id_to_hir_id(d)))
                             .unwrap_or_default()
                     });
-                    let h = fnv(
+                    let mut h = fnv(
                         self.layout_hash(t, &mut HashSet::default()),
                         text.as_bytes(),
                     );
+                    // Nor may it go on with another version of what it waits for.
+                    for held in names::held(t) {
+                        self.note(held, seen);
+                        h = fnv(h, self.name(held).as_bytes())
+                    }
                     self.closures.insert(key, format!("{{{}#{h:x}}}", d.name()));
                 }
             }
             RigidTy::Adt(d, a) => {
                 self.note_args(&a, seen);
-                if d.krate().is_local {
+                if own::has(d.def_id()) {
                     if tail::enabled() {
                         if tail::of(t).is_some() {
                             self.tailed.insert(t);
@@ -158,7 +167,7 @@ impl G {
     }
     /// Puts these names into `s`, which is made of the types `ts`.
     pub fn norm(&self, s: String, ts: &[Ty]) -> String {
-        if !s.contains('@') {
+        if !s.contains('{') {
             return s;
         }
         let found: Vec<_> = ts.iter().map(|t| names::closures_in(*t)).collect();
@@ -166,9 +175,9 @@ impl G {
         while let Some(i) = rest.find('{') {
             out.push_str(&rest[..i]);
             rest = &rest[i..];
-            let n = rest.find('}').map_or(1, |j| j + 1);
-            let closure = found.iter().flat_map(|f| f.iter()).find(|c| c.0 == rest[..n]);
-            if let Some(x) = closure.and_then(|c| self.closures.get(&c.1)) {
+            // Not up to the next `}`: the path of a closure in another crate can have some of its own.
+            let closure = found.iter().flat_map(|f| f.iter()).find(|c| rest.starts_with(&*c.0));
+            if let Some((n, x)) = closure.and_then(|c| Some((c.0.len(), self.closures.get(&c.1)?))) {
                 out.push_str(x);
                 rest = &rest[n..]
             } else {
@@ -194,16 +203,16 @@ impl G {
             + &names::suffix_of(i.def.def_id())
             + &names::suffix(&types);
         let n = match i.ty().kind() {
-            TyKind::RigidTy(RigidTy::Closure(d, _)) if d.krate().is_local => {
+            TyKind::RigidTy(RigidTy::Closure(d, _)) if own::has(d.def_id()) => {
                 self.note_closure(i.ty());
                 format!("{n} of {}", self.name(i.ty()))
             }
-            TyKind::RigidTy(RigidTy::Coroutine(d, _)) if d.krate().is_local => {
+            TyKind::RigidTy(RigidTy::Coroutine(d, _)) if own::has(d.def_id()) => {
                 self.note_closure(i.ty());
                 format!("{n} of {}", self.name(i.ty()))
             }
             // Running code may still call the version with the old signature, so that is another function.
-            k @ TyKind::RigidTy(RigidTy::FnDef(d, _)) if d.krate().is_local => {
+            k @ TyKind::RigidTy(RigidTy::FnDef(d, _)) if own::has(d.def_id()) => {
                 let sig = k.fn_sig().unwrap().skip_binder();
                 for t in &sig.inputs_and_output {
                     self.note_closure(*t)
@@ -234,7 +243,7 @@ impl G {
             return Ok(Some(r.clone()).filter(|r| matches!(r, Ref::Native(_))));
         }
         // The VM catches panics with the stable `catch_unwind`, which has done the work of these two already.
-        if !i.def.krate().is_local {
+        if !own::has(i.def.def_id()) {
             match i.name().rsplit("::").next() {
                 Some("cleanup") if i.name() == "std::panicking::catch_unwind::cleanup" => {
                     let r = Ref::Native("vm:caught_panic".into());
@@ -296,6 +305,7 @@ impl G {
             }
             self.cache.note_fresh(&s)
         } else if self.reuse.enabled() {
+            // Members are the same here as whatever is kept, see `reuse::definitions`.
             let own = i.def.krate().is_local;
             if own {
                 self.own.insert(s.clone());
@@ -359,7 +369,7 @@ impl G {
         } else {
             None
         };
-        self.queue.push_back((s.clone(), body, i.def.krate().is_local, i.requires_caller_location(), dropped));
+        self.queue.push_back((s.clone(), body, own::has(i.def.def_id()), i.requires_caller_location(), dropped));
         Ok(Ref::Fn(s))
     }
     /// Like `callee`, for a function whose address is taken and may reach compiled code.
@@ -399,7 +409,7 @@ impl G {
         if self.natives.contains(&m) {
             return Ok(Ref::Native(m));
         }
-        if !s.krate().is_local {
+        if !own::has(s.def_id()) {
             return Err(format!("static of another crate `{}`", s.name()));
         }
         self.own_static(s)
@@ -411,7 +421,7 @@ impl G {
             return Ok(Ref::Native(m));
         }
         // Only interpreted code can name this one; the VM makes a copy of it for each thread.
-        if s.krate().is_local {
+        if own::has(s.def_id()) {
             return self.own_static(s);
         }
         Err(format!("no accessor for thread-local `{}`", s.name()))
@@ -596,7 +606,7 @@ impl G {
         if self.cache.pure(t)
             && principal.as_ref().is_none_or(|p| {
                 let p = p.clone().skip_binder();
-                !p.def_id.krate().is_local
+                !own::has(p.def_id.def_id())
                     && p.generic_args
                         .0
                         .iter()
@@ -644,7 +654,7 @@ impl G {
         };
         let mut methods = vec![];
         if let Some(p) = principal {
-            let principal_is_local = p.clone().skip_binder().def_id.krate().is_local;
+            let principal_is_local = own::has(p.clone().skip_binder().def_id.def_id());
             // Bound lifetimes (`dyn for<'a> Fn(&'a T)`) must be erased before asking for the vtable.
             let tr = rustc_middle::ty::tls::with(|tcx| {
                 let b = rustc_public::rustc_internal::internal(tcx, p.with_self_ty(t));
@@ -1051,6 +1061,13 @@ fn main() {
             Err(rustc_public::CompilerError::Interrupted(())) => return,
             _ => std::process::exit(1),
         }
+    }
+    if let Ok(file) = std::env::var("ABC_METADATA") {
+        args.extend(own::metadata_arguments(&file));
+        struct Plain;
+        impl rustc_driver::Callbacks for Plain {}
+        let done = rustc_driver::catch_fatal_errors(|| rustc_driver::compiler_entrypoint(&args, &mut Plain));
+        std::process::exit(done.is_err() as i32)
     }
     // An optimised build would inline functions of the crate too, and edits of those would not reach a running loop.
     // `lower::code` inlines library functions instead.

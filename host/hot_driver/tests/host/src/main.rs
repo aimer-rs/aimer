@@ -343,6 +343,40 @@ fn main() {
             std::thread::sleep(std::time::Duration::from_millis(50));
             patch("stale_thread_v2");
             println!("  {}", run::<String>("stale::now"));
+            vm().restart();
+            // A waiting async function goes on with the code that knows what it holds.
+            patch("stale_async_v1");
+            run::<u32>("stale::begin");
+            patch("stale_async_v2");
+            println!("  waited: {}", run::<String>("stale::end"));
+            run::<u32>("stale::begin");
+            println!("  new: {}", run::<String>("stale::end"));
+        }
+        // The code that changes is in another crate than the app's.
+        "member" => {
+            let report = || println!("  {}", run::<String>("member_app::report"));
+            show("v1", &load(&f("member_v1")).map(|p| Patch { bytes: 0, ..p }));
+            report();
+            let mut ui: mini::App = run("member_app::start");
+            ui.render();
+            ui.press("one pressed 0 at (3, 4)");
+            run::<u32>("member_app::begin");
+            println!("  {}", ui.render());
+            let p = load(&f("member_v2")).unwrap();
+            println!("v2: replaced {:?}", p.changed);
+            report();
+            println!("  {}", ui.render());
+            ui.press("two pressed 5 at (3, 4)");
+            println!("  {}", ui.render());
+            println!("  waited: {}", run::<u32>("member_app::end"));
+            println!("  {:?}", attempt(|| run::<u32>("member_app::fails")));
+            // A static of the crate has another type.
+            println!("v3: refused {}", load(&f("member_v3")).is_err());
+            println!("  {}", ui.render());
+            drop(ui);
+            vm().restart();
+            load(&f("member_v3")).unwrap();
+            println!("  {}", run::<mini::App>("member_app::start").render());
         }
         "diff" => {
             load(&f(&a[3])).unwrap();

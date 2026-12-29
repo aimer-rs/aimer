@@ -284,6 +284,14 @@ impl WindowRenderTree {
         }
     }
 
+    /// Makes the next frame synchronize the whole tree and walk all of it, whatever this one was.
+    fn distrust(&mut self) {
+        self.synced = None;
+        self.sync_cache = None;
+        self.walk_cursor = None;
+        self.animation_baseline = None;
+    }
+
     /// Whether the last synchronization succeeded and nothing it depends on has
     /// moved since, other than subtrees replaced by ones of the same shape.
     ///
@@ -1708,12 +1716,32 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
         let allocator = self.ui_allocator.clone();
         #[cfg(debug_assertions)]
         let debug_started = self.debug_overlay.is_visible().then(aimer_utils::AnimInstant::now);
-        let result = allocator.scope(|| self.draw_scoped(canvas, width, height));
+        let drawn = crate::frame_panic::guard(|| allocator.scope(|| self.draw_scoped(canvas, width, height)));
+        let result = drawn.unwrap_or_else(|panicked| {
+            let nothing = self.give_up_frame(canvas, width, height);
+            panicked.report();
+            nothing
+        });
         #[cfg(debug_assertions)]
         if let Some(started) = debug_started {
             self.debug_overlay.record_draw(started);
         }
         result
+    }
+
+    /// Leaves nothing of a frame that panicked, wherever it got to: the target keeps its pixels, and the next frame
+    /// synchronizes and repaints everything instead of building on what this one may have left half done.
+    #[cold]
+    fn give_up_frame(&mut self, canvas: &aimer_canvas::InnerCanvas, width: u32, height: u32) -> (f32, DamageSet) {
+        // The transforms and clips of the elements that did not finish, and their commands.
+        canvas.begin_frame();
+        self.window_render_tree.distrust();
+        aimer_widget::set_frame_rebuilt_roots(&[]);
+        let _ = aimer_widget::take_unmapped_draws();
+        // Taken first, because full damage marked while a frame has a set would end with that frame.
+        let _ = aimer_widget::take_paint_frame_damage(width, height);
+        aimer_widget::mark_paint_damage_full();
+        (self.scale, DamageSet::new(width, height))
     }
 
     fn draw_scoped(&mut self, canvas: &aimer_canvas::InnerCanvas, width: u32, height: u32) -> (f32, DamageSet) {

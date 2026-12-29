@@ -72,6 +72,7 @@ impl State<Root> for RootState {
             && let Some(venus) = Venus::current()
         {
             this.live.set(false);
+            aimer_quiver::frame_panic::on_frame_panic(Some(reload::drawing_panicked));
             let mut ticker = venus.interval(LOOK);
             venus.spawn(async move {
                 while ticker.tick().await.is_ok() {

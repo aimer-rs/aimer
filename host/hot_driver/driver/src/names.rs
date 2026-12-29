@@ -33,8 +33,14 @@ pub fn closures_in(t: rustc_public::ty::Ty) -> std::rc::Rc<Vec<(String, rustc_pu
         t.walk()
             .filter_map(|a| a.as_type())
             .filter(|c| matches!(c.kind(), ty::Closure(..) | ty::Coroutine(..)))
-            .map(|c| rustc_public::rustc_internal::stable(c))
-            .map(|c: rustc_public::ty::Ty| (c.to_string(), closure_key(c)))
+            .flat_map(|c| {
+                // The name of a function has the crate's in it, that of a type does not. It shows in an async function.
+                let full = rustc_middle::ty::print::with_resolve_crate_name!(with_no_trimmed_paths!(c.to_string()));
+                let c: rustc_public::ty::Ty = rustc_public::rustc_internal::stable(c);
+                let (short, key) = (c.to_string(), closure_key(c));
+                let other = (full != short).then_some((full, key));
+                std::iter::once((short, key)).chain(other)
+            })
             .collect::<Vec<_>>()
     }));
     FOUND.with_borrow_mut(|m| m.insert(t, r.clone()));
@@ -161,7 +167,7 @@ fn identity<'tcx>(tcx: TyCtxt<'tcx>, found: &[(DefId, ty::GenericArgs<'tcx>, Str
     let mut h = FNV;
     for (d, args, _) in found {
         h = fnv(h, tcx.def_path_str(*d).as_bytes());
-        if d.is_local() {
+        if crate::own::krate(tcx, d.krate) {
             for n in tcx.closure_saved_names_of_captured_variables(*d).iter() {
                 h = fnv(h, n.as_str().as_bytes())
             }
@@ -245,6 +251,24 @@ fn unprinted(t: rustc_public::ty::Ty) -> Option<u64> {
     });
     KNOWN.with_borrow_mut(|m| m.insert(t, r));
     r
+}
+
+/// The types with a closure or an async block in them that an async block holds while it waits.
+pub fn held(t: rustc_public::ty::Ty) -> Vec<rustc_public::ty::Ty> {
+    ty::tls::with(|tcx| {
+        let ty::Coroutine(d, args) = rustc_public::rustc_internal::internal(tcx, t).kind() else {
+            return vec![];
+        };
+        let Ok(l) = tcx.coroutine_layout(*d, *args) else {
+            return vec![];
+        };
+        l.field_tys
+            .iter()
+            .map(|f| ty::EarlyBinder::bind(tcx, f.ty).instantiate(tcx, args).skip_normalization())
+            .map(|f| real(rustc_public::rustc_internal::stable(erased(tcx, f))))
+            .filter(|f| !closures_in(*f).is_empty())
+            .collect()
+    })
 }
 
 /// Tells a type apart from every other version of it: its name, what the closures in it capture and return, and

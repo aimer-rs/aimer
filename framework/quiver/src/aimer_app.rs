@@ -1897,6 +1897,8 @@ mod tests {
     mod capture_widget;
     mod caret_reveal;
     mod floating_isolation;
+    #[cfg(panic = "unwind")]
+    mod frame_panics;
     #[cfg(all(debug_assertions, panic = "unwind"))]
     mod handler_panics;
     mod injected_input;

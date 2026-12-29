@@ -32,6 +32,13 @@ are for tests that decide themselves when something is loaded.
 - An event handler panicked: a debug build logs it with its source line and goes
   on, so the handler can be fixed and used again. What it changed before the
   panic stays changed.
+- The app panicked while a frame was drawn, in a `paint` or a layout: it is
+  logged with its source line, and the app starts again with a new state and the
+  code it has. The usual reason is state from before the edit, such as a list
+  loaded at the start that the new code expects to be longer, or a new `Vec`
+  field, which begins empty. If it panics again within three seconds, the app
+  stays blank until the next change. Values in a `static` or a thread-local of
+  the app outlive this kind of start.
 - The state does not fit it, for example because a field changed its type: the
   app is cleared for a frame and starts again.
 - The computer that compiles sends only what changed since the version that

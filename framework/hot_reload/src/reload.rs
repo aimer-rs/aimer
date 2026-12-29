@@ -4,9 +4,9 @@ use crate::{
     source::{answer, say},
 };
 use aimer_bytecode::Update;
-use aimer_time::Instant;
+use aimer_time::{Clock, Instant, SystemClock};
 use aimer_vm::{Vm, vm};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::mem::MaybeUninit;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -28,9 +28,15 @@ enum Waiting {
     ForCode,
     /// To start with this module, once the old widgets are gone.
     With(Vec<u8>),
+    /// To start again with the code that runs, once the old widgets are gone.
+    Again,
 }
+/// An app that panics this soon after it started again does so because of its code, not of the state it had.
+const SOON: Duration = Duration::from_secs(3);
 aimer_tls::thread_local! {
     static WAITING: RefCell<Waiting> = const { RefCell::new(Waiting::No) };
+    /// When the app got a new state for the code that runs now.
+    static RENEWED: Cell<Option<Instant>> = const { Cell::new(None) };
 }
 
 /// What [`update`] did.
@@ -174,6 +180,8 @@ fn replace(bytes: Vec<u8>, update: Update) -> Outcome {
     }
     match install(update) {
         Ok((report, main)) => {
+            // The state is older than this code.
+            RENEWED.set(None);
             aimer_quiver::rebuild_all_widgets();
             if main.itself || main.closures {
                 app::remake(main.closures)
@@ -192,20 +200,30 @@ fn replace(bytes: Vec<u8>, update: Update) -> Outcome {
 /// Starts the app again with the newest bytecode, after [`Outcome::Restart`] and a drawn frame.
 /// If that fails, the app stays blank and waits for better code.
 pub fn restart() -> Result<String, String> {
+    restart_at(SystemClock.now())
+}
+fn restart_at(now: Instant) -> Result<String, String> {
     if !root::is_blank() {
         return Err("the old widgets are still there".into());
     }
     let bytes = match WAITING.replace(Waiting::ForCode) {
-        Waiting::With(bytes) => bytes,
+        Waiting::With(bytes) => Some(bytes),
+        Waiting::Again => None,
         other => {
             WAITING.set(other);
             return Err("nothing to restart with".into());
         }
     };
     app::end();
-    vm().restart();
-    let report = load(&bytes)?;
+    let report = match bytes {
+        Some(bytes) => {
+            vm().restart();
+            load(&bytes)?
+        }
+        None => "the same code with a new state".into(),
+    };
     app::begin_again()?;
+    RENEWED.set(Some(now));
     WAITING.set(Waiting::No);
     root::set_blank(false);
     Ok(report)
@@ -228,9 +246,35 @@ pub fn submit(bytes: Vec<u8>, note: impl Into<String>) {
         }
     }
 }
+/// Starts the app again after a panic while it was drawn, with the code it has: state from before an edit, such as a
+/// list that code of today expects to be longer, is what a reload most often leaves wrong. If the new state
+/// panics as well, the app stays blank until there is other code.
+pub(crate) fn drawing_panicked(message: &str) {
+    drawing_panicked_at(message, SystemClock.now())
+}
+fn drawing_panicked_at(message: &str, now: Instant) {
+    if is_waiting() {
+        // Widgets that are about to go, or those of another window. Why the app is blank was told already.
+        return;
+    }
+    say(&format!("the app panicked while it was drawn: {message}"));
+    let soon = RENEWED
+        .get()
+        .is_some_and(|then| now.saturating_duration_since(then) < SOON);
+    WAITING.set(if soon {
+        say("it had just started again, so it stays blank until the next change of its code");
+        Waiting::ForCode
+    } else {
+        Waiting::Again
+    });
+    root::set_blank(true)
+}
 /// One look at what arrived, between frames, when the UI thread is in no interpreted code.
 /// A restart takes two of these, with a drawn frame in between.
 pub(crate) fn tick() {
+    tick_by(&SystemClock)
+}
+fn tick_by(clock: &impl Clock) {
     let new = ARRIVED.lock().expect("nothing panics while holding it").take();
     if let Some(New { bytes, update, note }) = new {
         let (waited, whole) = (is_waiting(), update.base.is_none());
@@ -251,12 +295,16 @@ pub(crate) fn tick() {
             }
         }
     }
-    if root::is_blank() && WAITING.with_borrow(|w| matches!(w, Waiting::With(_))) {
-        match restart() {
+    let (with, again) = WAITING.with_borrow(|w| (matches!(w, Waiting::With(_)), matches!(w, Waiting::Again)));
+    if root::is_blank() && (with || again) {
+        match restart_at(clock.now()) {
             Ok(report) => say(&format!("restarted: {report}")),
             Err(e) => say(&e),
         }
-        answer()
+        // The other side sent nothing for the same code, and could take an answer for one to something newer.
+        if with {
+            answer()
+        }
     }
 }
 
@@ -265,14 +313,81 @@ mod tests {
     use super::*;
     use aimer_bytecode::{Func, Module, Program, Ser, seal};
     use aimer_container::ZeroSizedBox;
+    use aimer_quiver::frame_panic::on_frame_panic;
     use aimer_quiver::{AimerApp, HeadlessAimerApp};
-    use aimer_widget::{AnyWidget, Widget};
-    use std::cell::Cell;
+    use aimer_time::ManualClock;
+    use aimer_widget::base::{BuildContext, ResolvedSize};
+    use aimer_widget::{
+        AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement, Widget,
+    };
     use std::sync::MutexGuard;
 
     aimer_tls::thread_local! {
         /// How often the app was made.
         static MADE: Cell<usize> = const { Cell::new(0) };
+        /// How often the app will panic when it is drawn.
+        static BAD: Cell<usize> = const { Cell::new(0) };
+        static CLOCK: ManualClock = ManualClock::new();
+    }
+    /// An app that may panic in its `paint`.
+    struct Picture;
+    impl Widget for Picture {
+        fn to_element(self, _ctx: &BuildContext) -> AnyElement {
+            Element::boxed(self)
+        }
+    }
+    impl VisitorElement for Picture {}
+    impl Rebuildable for Picture {}
+    impl EventElement for Picture {}
+    impl Element for Picture {
+        fn name(&self) -> &'static str {
+            "Picture"
+        }
+    }
+    impl LayoutElement for Picture {
+        fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
+            ctx.parent_size
+        }
+    }
+    impl Drawable for Picture {
+        fn update(&self, _ctx: &BuildContext) {}
+        fn can_paint(&self, _ctx: &BuildContext) -> bool {
+            true
+        }
+        fn paint_needs_recording(&self, _ctx: &BuildContext) -> bool {
+            true
+        }
+        fn paint(&self, _ctx: &BuildContext) {
+            if BAD.get() > 0 {
+                BAD.set(BAD.get() - 1);
+                panic!("a list is too short")
+            }
+        }
+    }
+    fn picture() -> AnyWidget {
+        MADE.set(MADE.get() + 1);
+        Widget::boxed(Picture)
+    }
+    /// Opens an app that is started again when drawing it panics, with [`CLOCK`] as the time.
+    fn open_picture() -> HeadlessAimerApp<aimer_modal::ModalHost<crate::Root>> {
+        BAD.set(0);
+        on_frame_panic(Some(|message| drawing_panicked_at(message, CLOCK.with(Clock::now))));
+        let mut app = AimerApp::start_headless(crate::Root::compiled(picture));
+        app.render_frame();
+        app
+    }
+    /// Draws a frame in which the app panics.
+    fn draw_badly(app: &mut HeadlessAimerApp<aimer_modal::ModalHost<crate::Root>>) {
+        BAD.set(1);
+        aimer_quiver::rebuild_all_widgets();
+        app.render_frame();
+        assert_eq!(BAD.get(), 0, "the app was not drawn");
+    }
+    /// As much as a restart takes.
+    fn go_on(app: &mut HeadlessAimerApp<aimer_modal::ModalHost<crate::Root>>) {
+        app.render_frame();
+        CLOCK.with(|c| tick_by(c));
+        app.render_frame();
     }
     /// Stands in for the interpreted `root`: the modules here hold no code, only the layouts that decide what happens.
     fn app() -> AnyWidget {
@@ -299,6 +414,7 @@ mod tests {
         }
         ARRIVED.lock().expect("nothing panics while holding it").take();
         WAITING.set(Waiting::No);
+        RENEWED.set(None);
         vm().restart();
         load(&module(1)).expect("a good module");
         guard
@@ -331,6 +447,74 @@ mod tests {
         assert!(!root::is_blank() && !is_waiting());
         assert_eq!(MADE.get(), made + 1);
         assert!(matches!(update(module(2)), Outcome::Patched(_)));
+    }
+
+    #[test]
+    fn a_panic_while_drawing_starts_the_app_again_with_the_same_code() {
+        let _one = begin();
+        let mut app = open_picture();
+        let (made, version) = (MADE.get(), vm().version());
+        draw_badly(&mut app);
+        assert!(is_waiting());
+        restart().expect_err("the old widgets are still in the tree");
+        app.render_frame();
+        assert!(root::is_blank());
+        CLOCK.with(|c| tick_by(c));
+        app.render_frame();
+        assert!(!is_waiting() && !root::is_blank());
+        assert_eq!((MADE.get(), vm().version()), (made + 1, version));
+    }
+
+    #[test]
+    fn an_app_that_panics_again_at_once_is_blank_until_there_is_other_code() {
+        let _one = begin();
+        let mut app = open_picture();
+        draw_badly(&mut app);
+        go_on(&mut app);
+        let made = MADE.get();
+        CLOCK.with(|c| c.advance(SOON - Duration::from_millis(1)));
+        draw_badly(&mut app);
+        for _ in 0..5 {
+            CLOCK.with(|c| c.advance(SOON));
+            go_on(&mut app);
+        }
+        assert!(is_waiting() && root::is_blank());
+        assert_eq!(MADE.get(), made, "it was started again");
+        // What the other side sends after a save: a change first, and the whole module as that is refused.
+        assert!(matches!(update(change(&module(1), &module(2))), Outcome::Refused(_)));
+        submit(module(2), "");
+        CLOCK.with(|c| tick_by(c));
+        app.render_frame();
+        assert!(!is_waiting() && !root::is_blank());
+        assert_eq!(MADE.get(), made + 1);
+    }
+
+    #[test]
+    fn a_later_panic_starts_the_app_again_once_more() {
+        let _one = begin();
+        let mut app = open_picture();
+        let made = MADE.get();
+        for n in 1..=3 {
+            draw_badly(&mut app);
+            go_on(&mut app);
+            assert!(!is_waiting(), "restart {n}");
+            assert_eq!(MADE.get(), made + n);
+            CLOCK.with(|c| c.advance(SOON));
+        }
+    }
+
+    #[test]
+    fn code_that_arrives_after_a_restart_may_find_its_state_too_old_as_well() {
+        let _one = begin();
+        let mut app = open_picture();
+        let made = MADE.get();
+        draw_badly(&mut app);
+        go_on(&mut app);
+        assert!(matches!(update(module(1)), Outcome::Patched(_)));
+        draw_badly(&mut app);
+        go_on(&mut app);
+        assert!(!is_waiting() && !root::is_blank());
+        assert_eq!(MADE.get(), made + 2);
     }
 
     #[test]
@@ -454,9 +638,10 @@ mod tests {
 
     /// Modules arrive, frames are drawn and the UI thread looks for modules, in any order. The other side sends
     /// changes when it can, and never anything before the last thing was dealt with.
-    fn simulate(seed: u64, steps: usize) {
+    /// With `panics`, drawing the app sometimes panics, and time passes.
+    fn simulate(seed: u64, steps: usize, panics: bool) {
         let _one = begin();
-        let mut app = open();
+        let mut app = if panics { open_picture() } else { open() };
         let mut random = seed | 1;
         let mut next = |n: u64| {
             random ^= random << 13;
@@ -487,12 +672,29 @@ mod tests {
         let mut redraw = false;
         for step in 0..steps + 12 {
             // At the end, only what is needed to finish still happens.
-            match if step < steps { next(8) } else { 3 + step as u64 % 4 } {
+            if step == steps {
+                BAD.set(0);
+                if WAITING.with_borrow(|w| matches!(w, Waiting::ForCode)) {
+                    // It panicked twice, and only an edit helps.
+                    newest = (0..3).find(|n| all[*n].version() != vm().version()).expect("three differ")
+                }
+            }
+            match if step < steps {
+                next(if panics { 11 } else { 8 })
+            } else {
+                3 + step as u64 % 4
+            } {
                 0..=1 => newest = next(3) as usize,
                 2 => submit(b"damaged".to_vec(), ""),
+                8 => BAD.set(1 + next(2) as usize),
+                9 => CLOCK.with(|c| c.advance(Duration::from_millis(next(4000)))),
+                10 => aimer_quiver::rebuild_all_widgets(),
                 3..=5 => {
-                    tick();
-                    let idle = !is_waiting() || matches!(sent, Some((_, false)));
+                    CLOCK.with(|c| tick_by(c));
+                    let stopped = WAITING.with_borrow(|w| matches!(w, Waiting::ForCode));
+                    let idle = !is_waiting()
+                        || matches!(sent, Some((_, false)))
+                        || (stopped && sent != Some((newest, true)));
                     let current = vm().version() == all[newest].version();
                     if idle && !current {
                         sent = Some(send(newest, sent))
@@ -518,7 +720,14 @@ mod tests {
     #[test]
     fn the_newest_module_wins_in_any_order_of_events() {
         for seed in 1..=60 {
-            simulate(u64::wrapping_mul(seed, 0x9E37_79B9_7F4A_7C15), 60)
+            simulate(u64::wrapping_mul(seed, 0x9E37_79B9_7F4A_7C15), 60, false)
+        }
+    }
+
+    #[test]
+    fn the_newest_module_wins_even_if_drawing_panics_at_times() {
+        for seed in 1..=60 {
+            simulate(u64::wrapping_mul(seed, 0x9E37_79B9_7F4A_7C15), 60, true)
         }
     }
 }

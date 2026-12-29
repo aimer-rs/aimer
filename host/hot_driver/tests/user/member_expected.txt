@@ -1,0 +1,12 @@
+v1: 0 replaced, 111 new, 0 unchanged
+  one 20 | home (3, 4) | 20 | ("x", "x") | calls 1
+  <Unknown> [one pressed 5 at (3, 4)]
+v2: replaced ["member_app::begin : u32", "member_app::report : std::string::String", "<member::Plain as member::Label>::text : &member::Plain, u32, std::string::String", "member::word : &'static str"]
+  two 200 | home (3, 4) | 300 | ("x", "x") | calls 2
+  <Unknown> [two pressed 5 at (3, 4)]
+  <Unknown> [two pressed 10 at (3, 4)]
+  waited: 2
+  Err("no number")
+v3: refused true
+  <Unknown> [two pressed 10 at (3, 4)]
+  <Unknown> [two pressed 0 at ((3, 4), 7)]

@@ -2,7 +2,7 @@
 use crate::tools::{
     Fail, Package, aimer, command, finish, krate, output, read, same, serve, test, write,
 };
-use aimer_hot_build::{Crate, Event, Output, Session};
+use aimer_hot_build::{Crate, Event, Members, Output, Session};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -80,6 +80,7 @@ impl Saltty {
         Ok(Session {
             compiler: self.package.compiler.clone(),
             app: self.app(source, "session")?,
+            members: Members::default(),
             output,
             sources: vec![source.join("src")],
         })

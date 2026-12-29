@@ -15,6 +15,8 @@ use std::{collections::BTreeSet, fmt::Write, ops::ControlFlow};
 fn library_lines(tcx: TyCtxt<'_>) -> BTreeSet<String> {
     tcx.crates(())
         .iter()
+        // Those are not part of the program.
+        .filter(|k| !crate::own::krate(tcx, **k))
         .map(|&k| {
             format!(
                 "# {} {:x} {}",
@@ -53,7 +55,9 @@ pub fn run(tcx: TyCtxt<'_>, out: &str, crates: &[String]) -> ControlFlow<()> {
     let mut names = BTreeSet::new();
     for &krate in tcx.crates(()) {
         let crate_name = tcx.crate_name(krate);
-        if !crates.is_empty() && !crates.iter().any(|c| c == crate_name.as_str()) {
+        if crate::own::krate(tcx, krate)
+            || !crates.is_empty() && !crates.iter().any(|c| c == crate_name.as_str())
+        {
             continue;
         }
         let before = names.len();
