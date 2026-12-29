@@ -34,6 +34,9 @@ web-sys = { workspace = true, features = [
 
 # Browser tests: they run in headless Chromium through wasm-bindgen-test.
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+aimer_effect_pipeline.workspace = true
+aimer_pipeline_core.workspace = true
+aimer_shape.workspace = true
 wasm-bindgen-futures.workspace = true
 wasm-bindgen-test.workspace = true
 web-sys = { workspace = true, features = [

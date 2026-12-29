@@ -311,6 +311,10 @@ impl Voice for LinuxVoice {
         self.shared.set_volume(volume);
     }
 
+    fn set_pan(&mut self, pan: f32) {
+        self.shared.set_pan(pan);
+    }
+
     fn set_extra_loops(&mut self, extra: i64) {
         // Finite repeats are the engine's; only "forever" is native here.
         self.shared.lock().looping = extra < 0;

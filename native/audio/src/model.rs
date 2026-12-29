@@ -3,6 +3,7 @@
 
 use std::fmt;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// Where the encoded audio comes from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,6 +23,8 @@ pub enum AudioSource {
     /// A [`Sound`](crate::Sound) cannot stream, so it downloads this source
     /// like [`AudioSource::Url`].
     Stream(String),
+    /// A whole encoded file in memory.
+    Bytes(Arc<[u8]>),
 }
 
 impl AudioSource {
@@ -48,6 +51,51 @@ impl AudioSource {
     pub fn stream(url: impl Into<String>) -> Self {
         Self::Stream(url.into())
     }
+
+    /// A whole encoded file in memory, such as one the application has read or made itself.
+    #[inline]
+    pub fn bytes(file: impl Into<Arc<[u8]>>) -> Self {
+        Self::Bytes(file.into())
+    }
+
+    /// A sound made of `samples`, for one speaker or both alike, `rate` of them a second.
+    ///
+    /// They go from `-1.0` to `1.0`; what is beyond is cut off, and `NaN` is silent.
+    ///
+    /// ```
+    /// use aimer_audio::AudioSource;
+    ///
+    /// // A tenth of a second of a clear A.
+    /// let beep: Vec<f32> = (0..4410)
+    ///     .map(|index| (index as f32 / 44_100.0 * 440.0 * std::f32::consts::TAU).sin() * 0.3)
+    ///     .collect();
+    /// let beep = AudioSource::samples(44_100, &beep);
+    /// ```
+    pub fn samples(rate: u32, samples: &[f32]) -> Self {
+        Self::bytes(wav(rate, samples))
+    }
+}
+
+/// A WAV file of one channel with 16-bit samples.
+fn wav(rate: u32, samples: &[f32]) -> Vec<u8> {
+    let size = samples.len() as u32 * 2;
+    let mut file = Vec::with_capacity(44 + size as usize);
+    file.extend(b"RIFF");
+    file.extend((36 + size).to_le_bytes());
+    file.extend(b"WAVEfmt ");
+    file.extend(16_u32.to_le_bytes());
+    file.extend(1_u16.to_le_bytes()); // PCM
+    file.extend(1_u16.to_le_bytes()); // one channel
+    file.extend(rate.to_le_bytes());
+    file.extend((rate * 2).to_le_bytes()); // bytes a second
+    file.extend(2_u16.to_le_bytes()); // bytes a sample
+    file.extend(16_u16.to_le_bytes()); // bits a sample
+    file.extend(b"data");
+    file.extend(size.to_le_bytes());
+    for sample in samples {
+        file.extend(((sample.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes());
+    }
+    file
 }
 
 /// How many times a track plays before it finishes.
@@ -144,5 +192,17 @@ mod tests {
     #[test]
     fn a_huge_count_does_not_overflow() {
         assert_eq!(AudioLoops::Count(u32::MAX).extra_plays(), i64::from(u32::MAX) - 1);
+    }
+
+    #[test]
+    fn samples_become_a_wav_file() {
+        let AudioSource::Bytes(file) = AudioSource::samples(8000, &[0.0, 1.0, -3.0, f32::NAN]) else {
+            panic!("it is in memory")
+        };
+        assert_eq!(file.len(), 44 + 8);
+        assert_eq!((&file[..4], &file[36..40]), (&b"RIFF"[..], &b"data"[..]));
+        assert_eq!(file[24..28], 8000_u32.to_le_bytes());
+        let samples: Vec<i16> = file[44..].chunks_exact(2).map(|pair| i16::from_le_bytes([pair[0], pair[1]])).collect();
+        assert_eq!(samples, [0, 32767, -32767, 0]);
     }
 }

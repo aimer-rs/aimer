@@ -10,6 +10,9 @@ mod backend_tests {
     #[cfg(any(target_os = "linux", target_os = "android"))]
     mod vulkan;
 }
+#[cfg(all(test, feature = "web", not(feature = "wgpu"), target_arch = "wasm32"))]
+#[path = "backend_tests/webgl.rs"]
+mod webgl_tests;
 // Material tests that render through `Renderer` and read pixels back. They
 // live here because the material crate cannot depend on the renderer.
 #[cfg(all(

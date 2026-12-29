@@ -105,6 +105,17 @@ fn volume_is_clamped_nan_is_ignored_and_mute_keeps_the_volume() {
 }
 
 #[test]
+fn a_balance_is_clamped_and_nan_is_ignored() {
+    let (player, sound) = (AudioPlayer::new(), Sound::new());
+    assert_eq!((player.pan(), sound.pan()), (0.0, 0.0));
+    player.set_pan(-4.0);
+    player.set_pan(f32::NAN);
+    sound.set_pan(9.0);
+    sound.set_pan(f32::NAN);
+    assert_eq!((player.pan(), sound.pan()), (-1.0, 1.0));
+}
+
+#[test]
 fn clones_control_the_same_track() {
     let player = AudioPlayer::new();
     let copy = player.clone();

@@ -15,6 +15,7 @@ workspace = true
 [target.'cfg(any(all(target_arch = "aarch64", target_vendor = "apple"), all(any(target_os = "android", target_os = "linux", target_os = "windows"), any(target_arch = "aarch64", target_arch = "x86_64"))))'.dependencies]
 aimer_bytecode.workspace = true
 aimer_container.workspace = true
+aimer_live_assets.workspace = true
 aimer_quiver = { workspace = true, features = ["native"] }
 aimer_time.workspace = true
 aimer_tls.workspace = true

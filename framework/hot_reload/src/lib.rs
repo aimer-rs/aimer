@@ -9,6 +9,7 @@
 ))]
 
 mod app;
+mod assets;
 mod host;
 mod pass;
 mod reload;

@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use web_sys::{
@@ -12,6 +12,8 @@ use crate::backend::{
     PrimitiveTopology, RenderPassDescriptor, RenderPipelineDescriptor, StencilOperation, StencilState, VertexAttribute,
     VertexFormat, VertexStepMode,
 };
+
+use crate::backend::glsl_package::{self, GlslPackage, GlslResource};
 
 use super::{WebGl2Backend, WebGl2Shared};
 
@@ -75,6 +77,9 @@ pub(super) struct WebGl2TextureInner {
     pub(super) size: (u32, u32, u32),
     pub(super) mip_level_count: u32,
     pub(super) format: WebGl2TextureFormat,
+    /// Whether row 0 is the visual bottom, as in every texture the renderer
+    /// draws into; an uploaded one keeps its first row first.
+    pub(super) bottom_up: bool,
 }
 
 impl Drop for WebGl2TextureInner {
@@ -164,34 +169,13 @@ pub(super) struct WebGl2PipelineLayoutInner {
     pub(super) groups: Vec<WebGl2BindGroupLayout>,
 }
 
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub(super) enum ShaderResource {
-    UniformBlock {
-        group: u32,
-        binding: u32,
-        name: String,
-    },
-    Sampler {
-        texture_group: u32,
-        texture_binding: u32,
-        sampler_group: u32,
-        sampler_binding: u32,
-        name: String,
-    },
-    Texture {
-        group: u32,
-        binding: u32,
-        name: String,
-    },
-}
-
 pub struct WebGl2ShaderModule(pub(super) Rc<WebGl2ShaderModuleInner>);
 
 pub(super) struct WebGl2ShaderModuleInner {
     shared: Rc<WebGl2Shared>,
     pub(super) vertex: Option<WebGlShader>,
     pub(super) fragment: Option<WebGlShader>,
-    pub(super) resources: Vec<ShaderResource>,
+    pub(super) resources: Vec<GlslResource>,
 }
 
 impl Drop for WebGl2ShaderModuleInner {
@@ -294,7 +278,11 @@ impl WebGl2ShaderModule {
                 format!("{label} is not UTF-8 GLSL package data: {error}"),
             )
         })?;
-        let (vertex_source, fragment_source, resources) = parse_shader_package(source)
+        let GlslPackage {
+            vertex: vertex_source,
+            fragment: fragment_source,
+            resources,
+        } = glsl_package::parse(source)
             .map_err(|error| backend_error("create_shader_module", format!("{label}: {error}")))?;
         let vertex = if vertex_source.is_empty() {
             None
@@ -327,68 +315,6 @@ impl WebGl2ShaderModule {
             resources,
         })))
     }
-}
-
-fn parse_shader_package(source: &str) -> Result<(&str, &str, Vec<ShaderResource>), String> {
-    let source = source
-        .strip_prefix("AIMER-OPENGL-SHADER-PACK-1\n")
-        .ok_or_else(|| "unknown GLSL shader package header".to_owned())?;
-    let (vertex, rest) = source
-        .split_once("[FRAGMENT]\n")
-        .ok_or_else(|| "GLSL shader package has no fragment section".to_owned())?;
-    let vertex = vertex
-        .strip_prefix("[VERTEX]\n")
-        .ok_or_else(|| "GLSL shader package has no vertex section".to_owned())?;
-    let (fragment, resource_text) = rest
-        .split_once("[RESOURCES]\n")
-        .ok_or_else(|| "GLSL shader package has no resource section".to_owned())?;
-    let mut resources = Vec::new();
-    for line in resource_text.lines().filter(|line| !line.is_empty()) {
-        let parts: Vec<_> = line.split_whitespace().collect();
-        let resource = match parts.as_slice() {
-            ["UBO", group, binding, name] => ShaderResource::UniformBlock {
-                group: group.parse().map_err(|_| format!("invalid UBO group in `{line}`"))?,
-                binding: binding
-                    .parse()
-                    .map_err(|_| format!("invalid UBO binding in `{line}`"))?,
-                name: (*name).to_owned(),
-            },
-            ["TEXTURE", group, binding, name] => ShaderResource::Texture {
-                group: group
-                    .parse()
-                    .map_err(|_| format!("invalid texture group in `{line}`"))?,
-                binding: binding
-                    .parse()
-                    .map_err(|_| format!("invalid texture binding in `{line}`"))?,
-                name: (*name).to_owned(),
-            },
-            [
-                "SAMPLER",
-                texture_group,
-                texture_binding,
-                sampler_group,
-                sampler_binding,
-                name,
-            ] => ShaderResource::Sampler {
-                texture_group: texture_group
-                    .parse()
-                    .map_err(|_| format!("invalid texture group in `{line}`"))?,
-                texture_binding: texture_binding
-                    .parse()
-                    .map_err(|_| format!("invalid texture binding in `{line}`"))?,
-                sampler_group: sampler_group
-                    .parse()
-                    .map_err(|_| format!("invalid sampler group in `{line}`"))?,
-                sampler_binding: sampler_binding
-                    .parse()
-                    .map_err(|_| format!("invalid sampler binding in `{line}`"))?,
-                name: (*name).to_owned(),
-            },
-            _ => return Err(format!("invalid GLSL resource metadata `{line}`")),
-        };
-        resources.push(resource);
-    }
-    Ok((vertex.trim(), fragment.trim(), resources))
 }
 
 fn compile_shader(shared: &WebGl2Shared, stage: u32, source: &str, label: &str) -> Result<WebGlShader, BackendError> {
@@ -522,13 +448,12 @@ pub(super) fn create_render_pipeline(
     })?;
 
     let mut uniform_blocks = Vec::new();
-    let mut sampler_resources = BTreeSet::new();
-    let mut texture_resources = BTreeSet::new();
+    let mut sampler_resources = Vec::new();
     for module in std::iter::once(&desc.vertex.module.0).chain(desc.fragment.iter().map(|fragment| &fragment.module.0))
     {
         for resource in &module.resources {
             match resource {
-                ShaderResource::UniformBlock { group, binding, name } => {
+                GlslResource::UniformBlock { group, binding, name } => {
                     let block_index = gl.get_uniform_block_index(&program, name);
                     if block_index != u32::MAX {
                         let binding_point = group.saturating_mul(BINDINGS_PER_GROUP).saturating_add(*binding);
@@ -553,81 +478,51 @@ pub(super) fn create_render_pipeline(
                         }
                     }
                 }
-                ShaderResource::Sampler {
-                    texture_group,
-                    texture_binding,
-                    sampler_group,
-                    sampler_binding,
-                    name,
-                } => {
-                    sampler_resources.insert((
-                        *texture_group,
-                        *texture_binding,
-                        *sampler_group,
-                        *sampler_binding,
-                        name.clone(),
-                    ));
-                }
-                ShaderResource::Texture { group, binding, name } => {
-                    texture_resources.insert((*group, *binding, name.clone()));
+                GlslResource::Sampler { .. } | GlslResource::Texture { .. } => {
+                    sampler_resources.push(resource.clone());
                 }
             }
         }
     }
 
-    let mut samplers = Vec::new();
-    let mut textures = Vec::new();
-    let mut next_unit = 0_u32;
-    for (texture_group, texture_binding, sampler_group, sampler_binding, name) in sampler_resources {
-        if next_unit >= shared.max_texture_units {
-            gl.delete_program(Some(&program));
-            gl.delete_vertex_array(Some(&vertex_array));
-            return Err(backend_error(
-                "create_render_pipeline",
-                "sampler count exceeds the WebGL2 texture-unit limit",
-            ));
-        }
-        if let Some(location) = gl.get_uniform_location(&program, &name) {
-            gl.use_program(Some(&program));
-            gl.uniform1i(Some(&location), next_unit as i32);
-            samplers.push(SamplerBinding {
+    // One unit per `sampler2D` uniform. Several uniforms can read one texture (a
+    // fused sampler and a sampler-less fetch), so a unit is not a texture slot.
+    let mut locations = Vec::new();
+    let units = glsl_package::assign_texture_units(
+        &sampler_resources,
+        |name| {
+            // `None` is a uniform the compiler removed as unread.
+            locations.push(gl.get_uniform_location(&program, name)?);
+            Some(locations.len() - 1)
+        },
+        shared.max_texture_units,
+    )
+    .map_err(|message| {
+        gl.delete_program(Some(&program));
+        gl.delete_vertex_array(Some(&vertex_array));
+        backend_error("create_render_pipeline", message)
+    })?;
+    let samplers = units
+        .iter()
+        .filter_map(|unit| {
+            unit.sampler.map(|(sampler_group, sampler_binding)| SamplerBinding {
                 sampler_group,
                 sampler_binding,
-                texture_unit: next_unit,
-            });
-            textures.push(TextureBinding {
-                group: texture_group,
-                binding: texture_binding,
-                texture_unit: next_unit,
-            });
-            next_unit += 1;
-        }
-    }
-    for (group, binding, name) in texture_resources {
-        if textures
-            .iter()
-            .any(|texture| texture.group == group && texture.binding == binding)
-        {
-            continue;
-        }
-        if next_unit >= shared.max_texture_units {
-            gl.delete_program(Some(&program));
-            gl.delete_vertex_array(Some(&vertex_array));
-            return Err(backend_error(
-                "create_render_pipeline",
-                "texture count exceeds the WebGL2 texture-unit limit",
-            ));
-        }
-        if let Some(location) = gl.get_uniform_location(&program, &name) {
-            gl.use_program(Some(&program));
-            gl.uniform1i(Some(&location), next_unit as i32);
-            textures.push(TextureBinding {
-                group,
-                binding,
-                texture_unit: next_unit,
-            });
-            next_unit += 1;
-        }
+                texture_unit: unit.unit,
+            })
+        })
+        .collect();
+    let textures = units
+        .iter()
+        .map(|unit| TextureBinding {
+            group: unit.texture.0,
+            binding: unit.texture.1,
+            texture_unit: unit.unit,
+        })
+        .collect();
+    gl.use_program(Some(&program));
+    for unit in &units {
+        gl.uniform1i(Some(&locations[unit.location]), unit.unit as i32);
     }
     gl.use_program(None);
 
@@ -1046,32 +941,28 @@ impl GpuRenderPass<WebGl2Backend> for WebGl2RenderPass<'_> {
                     }
                 }
                 WebGl2BoundResource::TextureView(view) => {
-                    if let Some(binding) = pipeline
-                        .0
-                        .textures
-                        .iter()
-                        .find(|binding| binding.group == index && binding.binding == entry.binding)
-                    {
-                        if let WebGl2ViewTarget::Texture { texture, .. } = &view.0.target {
-                            shared.gl.active_texture(Gl::TEXTURE0 + binding.texture_unit);
-                            shared.gl.bind_texture(texture.0.target, Some(&texture.0.object));
-                            if !pipeline
-                                .0
-                                .samplers
-                                .iter()
-                                .any(|sampler| sampler.texture_unit == binding.texture_unit)
-                            {
-                                shared.gl.bind_sampler(binding.texture_unit, None);
-                            }
+                    let WebGl2ViewTarget::Texture { texture, .. } = &view.0.target else {
+                        continue;
+                    };
+                    // One texture can feed several units.
+                    let units = pipeline.0.textures.iter();
+                    for binding in units.filter(|unit| unit.group == index && unit.binding == entry.binding) {
+                        shared.gl.active_texture(Gl::TEXTURE0 + binding.texture_unit);
+                        shared.gl.bind_texture(texture.0.target, Some(&texture.0.object));
+                        if !pipeline
+                            .0
+                            .samplers
+                            .iter()
+                            .any(|sampler| sampler.texture_unit == binding.texture_unit)
+                        {
+                            shared.gl.bind_sampler(binding.texture_unit, None);
                         }
                     }
                 }
                 WebGl2BoundResource::Sampler(sampler) => {
-                    if let Some(binding) = pipeline
-                        .0
-                        .samplers
-                        .iter()
-                        .find(|binding| binding.sampler_group == index && binding.sampler_binding == entry.binding)
+                    let units = pipeline.0.samplers.iter();
+                    for binding in
+                        units.filter(|unit| unit.sampler_group == index && unit.sampler_binding == entry.binding)
                     {
                         shared.gl.bind_sampler(binding.texture_unit, Some(&sampler.0.object));
                     }

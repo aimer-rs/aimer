@@ -38,7 +38,8 @@ pub struct ImageSource {
 #[derive(Clone)]
 pub(crate) enum SourceKind {
     File(Arc<Path>),
-    Asset(Arc<str>),
+    /// The key, and the revision of its contents: a replaced asset is another image.
+    Asset(Arc<str>, u64),
     Network(Arc<NetworkRequest>),
     Memory(Arc<[u8]>),
     Rgba(Arc<RgbaPixels>),
@@ -72,9 +73,10 @@ impl ImageSource {
                 0_u8.hash(&mut state);
                 path.hash(&mut state);
             }
-            SourceKind::Asset(key) => {
+            SourceKind::Asset(key, revision) => {
                 1_u8.hash(&mut state);
                 key.hash(&mut state);
+                revision.hash(&mut state);
             }
             SourceKind::Network(request) => {
                 2_u8.hash(&mut state);
@@ -120,7 +122,23 @@ impl ImageSource {
     /// from the APK on Android, the app bundle on iOS and macOS, the project
     /// directory during desktop development, and the site root on the web.
     pub fn asset(key: impl AsRef<str>) -> Self {
-        Self::from_kind(SourceKind::Asset(Arc::from(key.as_ref())))
+        Self::asset_now(Arc::from(key.as_ref()))
+    }
+
+    fn asset_now(key: Arc<str>) -> Self {
+        let revision = aimer_live_assets::revision(&key);
+        Self::from_kind(SourceKind::Asset(key, revision))
+    }
+
+    /// The same source, for the contents an asset has now. Hot reload may have
+    /// replaced it since the source was made and kept in a widget's state.
+    pub(crate) fn current(self) -> Self {
+        match &self.kind {
+            SourceKind::Asset(key, revision) if *revision != aimer_live_assets::revision(key) => {
+                Self::asset_now(key.clone())
+            }
+            _ => self,
+        }
     }
 
     /// An image downloaded from `url`.
@@ -196,7 +214,7 @@ impl PartialEq for ImageSource {
         }
         match (&self.kind, &other.kind) {
             (SourceKind::File(a), SourceKind::File(b)) => Arc::ptr_eq(a, b) || a == b,
-            (SourceKind::Asset(a), SourceKind::Asset(b)) => Arc::ptr_eq(a, b) || a == b,
+            (SourceKind::Asset(a, one), SourceKind::Asset(b, other)) => one == other && (Arc::ptr_eq(a, b) || a == b),
             (SourceKind::Network(a), SourceKind::Network(b)) => Arc::ptr_eq(a, b) || a == b,
             (SourceKind::Memory(a), SourceKind::Memory(b)) => a.as_ptr() == b.as_ptr() && a.len() == b.len(),
             (SourceKind::Rgba(a), SourceKind::Rgba(b)) => {
@@ -214,7 +232,7 @@ impl fmt::Debug for ImageSource {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.kind {
             SourceKind::File(path) => formatter.debug_tuple("File").field(path).finish(),
-            SourceKind::Asset(key) => formatter.debug_tuple("Asset").field(key).finish(),
+            SourceKind::Asset(key, _) => formatter.debug_tuple("Asset").field(key).finish(),
             // Header values may be credentials; print their names only.
             SourceKind::Network(request) => formatter
                 .debug_struct("Network")
@@ -361,6 +379,21 @@ mod tests {
             ImageSource::network("https://x/a.png").with_header("A", "1"),
             ImageSource::network("https://x/a.png").with_header("A", "2"),
         );
+    }
+
+    #[test]
+    fn a_replaced_asset_is_another_image_also_for_a_source_made_before() {
+        let dir = std::env::temp_dir().join(format!("aimer-image-test-{}", std::process::id()));
+        let (old, other) = (ImageSource::asset("tests/live.png"), ImageSource::asset("tests/other.png"));
+        assert_eq!(old.clone().current(), old);
+
+        aimer_live_assets::replace(&dir, "tests/live.png", b"new").expect("writable");
+
+        let new = ImageSource::asset("tests/live.png");
+        assert_ne!(new, old);
+        assert_eq!(old.current(), new);
+        assert_eq!(other.clone().current(), other);
+        std::fs::remove_dir_all(dir).expect("made here");
     }
 
     #[test]

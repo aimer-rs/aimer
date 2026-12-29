@@ -127,6 +127,36 @@ pub fn reset_cursor() -> bool {
     set_cursor(CursorIcon::Default)
 }
 
+/// Shows the mouse cursor over the window, or hides it.
+///
+/// For a game that is played with a gamepad, or a film: the cursor would only be in the way. Like its icon it is
+/// state of the window, so it stays hidden, over every widget, until somebody shows it again. Outside of the window
+/// it is always seen.
+///
+/// Returns `true` when the request reached a window, and `false` when there is none yet, or when the application
+/// runs without one.
+///
+/// # Examples
+///
+/// ```
+/// use aimer_utils::cursor::set_cursor_visible;
+///
+/// # let plays_with_a_gamepad = true;
+/// set_cursor_visible(!plays_with_a_gamepad);
+/// ```
+#[inline]
+pub fn set_cursor_visible(visible: bool) -> bool {
+    // The window of another application must not answer for one that has none.
+    if thread_cursor_handler().is_some() {
+        return false;
+    }
+    let window = aimer_events::window::get_window();
+    if let Some(window) = &window {
+        window.set_cursor_visible(visible);
+    }
+    window.is_some()
+}
+
 aimer_tls::thread_local! {
     /// Who last claimed the cursor with [`claim`], or `0` for nobody.
     static CLAIMANT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
@@ -411,6 +441,14 @@ mod tests {
     #[test]
     fn set_cursor_reports_failure_when_nothing_can_answer() {
         assert!(!set_cursor(CursorIcon::Pointer));
+    }
+
+    #[test]
+    fn a_cursor_is_hidden_only_where_there_is_one() {
+        assert!(!set_cursor_visible(false));
+        let previous = set_thread_cursor_handler(|_| {});
+        assert!(!set_cursor_visible(false));
+        restore_thread_cursor_handler(previous);
     }
 
     #[test]

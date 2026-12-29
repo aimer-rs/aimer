@@ -68,6 +68,32 @@ impl Sound {
         self.handle.send(|id| Command::Play { id });
     }
 
+    /// Starts one more instance with a volume and a balance of its own, so that two at once can come
+    /// from different places.
+    ///
+    /// `volume` is a part of the [volume of the sound](Self::set_volume), and `pan` is added to its
+    /// [balance](Self::set_pan): `-1.0` plays only on the left, `1.0` only on the right. Out-of-range
+    /// values are clamped, and nothing plays when one is `NaN`. The rest is as for
+    /// [`play`](Self::play).
+    ///
+    /// ```no_run
+    /// use aimer_audio::{AudioSource, Sound};
+    ///
+    /// let growl = Sound::from_source(AudioSource::bundled("assets/growl.wav"));
+    /// growl.play_with(1.0, 1.0); // only the right speaker
+    /// growl.play_with(0.4, -0.5); // farther away, and more to the left
+    /// ```
+    pub fn play_with(&self, volume: f32, pan: f32) {
+        if volume.is_nan()
+            || pan.is_nan()
+            || matches!(self.handle.shared.lock().phase, Phase::Idle | Phase::Failed)
+        {
+            return;
+        }
+        let (volume, pan) = (volume.clamp(0.0, 1.0), pan.clamp(-1.0, 1.0));
+        self.handle.send(|id| Command::PlayWith { id, volume, pan });
+    }
+
     /// Cuts off every instance that is sounding.
     pub fn stop(&self) {
         self.handle.send(|id| Command::Stop { id });
@@ -87,6 +113,22 @@ impl Sound {
     /// The volume set with [`set_volume`](Self::set_volume).
     pub fn volume(&self) -> f32 {
         self.handle.shared.lock().volume
+    }
+
+    /// Moves all instances between the speakers: `-1.0` plays only on the left, `0.0` on both and `1.0`
+    /// only on the right. Out-of-range values are clamped and `NaN` is ignored.
+    pub fn set_pan(&self, pan: f32) {
+        if pan.is_nan() {
+            return;
+        }
+        let pan = pan.clamp(-1.0, 1.0);
+        self.handle.shared.lock().pan = pan;
+        self.handle.send(|id| Command::SetPan { id, pan });
+    }
+
+    /// The balance set with [`set_pan`](Self::set_pan).
+    pub fn pan(&self) -> f32 {
+        self.handle.shared.lock().pan
     }
 
     /// `Idle`, `Loading`, `Ready` (loaded), or `Failed`. Individual instances

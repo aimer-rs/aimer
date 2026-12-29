@@ -52,6 +52,12 @@ pub(crate) enum Command {
     Play {
         id: u64,
     },
+    /// One more instance of a sound, with a volume and a balance of its own.
+    PlayWith {
+        id: u64,
+        volume: f32,
+        pan: f32,
+    },
     Pause {
         id: u64,
     },
@@ -65,6 +71,10 @@ pub(crate) enum Command {
     SetVolume {
         id: u64,
         volume: f32,
+    },
+    SetPan {
+        id: u64,
+        pan: f32,
     },
     SetLoops {
         id: u64,
@@ -90,6 +100,7 @@ struct Track {
     intent_play: bool,
     at_end: bool,
     volume: f32,
+    pan: f32,
     /// Repeats after the first play; `-1` repeats forever.
     extra_loops: i64,
     /// Finite repeats still to come in the current run. Counted here rather
@@ -123,11 +134,46 @@ struct Sound {
     shared: Arc<Shared>,
     generation: u64,
     data: Option<VoiceData>,
-    voices: Vec<Box<dyn Voice>>,
+    voices: Vec<Instance>,
     next_steal: usize,
     volume: f32,
+    pan: f32,
     /// `play` was called before the data arrived.
-    play_when_ready: bool,
+    play_when_ready: Option<Placing>,
+}
+
+/// What one instance adds to the volume and the balance of its sound.
+#[derive(Clone, Copy)]
+struct Placing {
+    volume: f32,
+    pan: f32,
+}
+
+impl Placing {
+    /// Like the sound itself.
+    const PLAIN: Self = Self { volume: 1.0, pan: 0.0 };
+}
+
+struct Instance {
+    voice: Box<dyn Voice>,
+    placing: Placing,
+}
+
+impl Instance {
+    fn new(voice: Box<dyn Voice>) -> Self {
+        Self {
+            voice,
+            placing: Placing::PLAIN,
+        }
+    }
+
+    fn apply_volume(&mut self, sound: f32) {
+        self.voice.set_volume(sound * self.placing.volume);
+    }
+
+    fn apply_pan(&mut self, sound: f32) {
+        self.voice.set_pan((sound + self.placing.pan).clamp(-1.0, 1.0));
+    }
 }
 
 enum Entry {
@@ -226,6 +272,7 @@ impl<B: Backend> Engine<B> {
                         intent_play: false,
                         at_end: false,
                         volume: 1.0,
+                        pan: 0.0,
                         extra_loops: 0,
                         passes_left: 0,
                         pending_seek: None,
@@ -243,13 +290,19 @@ impl<B: Backend> Engine<B> {
                         voices: Vec::new(),
                         next_steal: 0,
                         volume: 1.0,
-                        play_when_ready: false,
+                        pan: 0.0,
+                        play_when_ready: None,
                     }),
                 );
             }
             Command::Load { id, source } => self.load(id, source),
             Command::Prepared { id, generation, result } => self.prepared(id, generation, result),
             Command::Play { id } => self.play(id),
+            Command::PlayWith { id, volume, pan } => {
+                if let Some(Entry::Sound(sound)) = self.entries.get_mut(&id) {
+                    trigger(&mut self.backend, sound, Placing { volume, pan });
+                }
+            }
             Command::Pause { id } => {
                 if let Some(Entry::Track(track)) = self.entries.get_mut(&id) {
                     track.intent_play = false;
@@ -269,9 +322,9 @@ impl<B: Backend> Engine<B> {
                     }
                 }
                 Some(Entry::Sound(sound)) => {
-                    sound.play_when_ready = false;
-                    for voice in &mut sound.voices {
-                        voice.stop();
+                    sound.play_when_ready = None;
+                    for instance in &mut sound.voices {
+                        instance.voice.stop();
                     }
                 }
                 None => {}
@@ -297,8 +350,23 @@ impl<B: Backend> Engine<B> {
                 }
                 Some(Entry::Sound(sound)) => {
                     sound.volume = volume;
-                    for voice in &mut sound.voices {
-                        voice.set_volume(volume);
+                    for instance in &mut sound.voices {
+                        instance.apply_volume(volume);
+                    }
+                }
+                None => {}
+            },
+            Command::SetPan { id, pan } => match self.entries.get_mut(&id) {
+                Some(Entry::Track(track)) => {
+                    track.pan = pan;
+                    if let Some(voice) = track.voice.as_mut() {
+                        voice.set_pan(pan);
+                    }
+                }
+                Some(Entry::Sound(sound)) => {
+                    sound.pan = pan;
+                    for instance in &mut sound.voices {
+                        instance.apply_pan(pan);
                     }
                 }
                 None => {}
@@ -397,7 +465,7 @@ impl<B: Backend> Engine<B> {
                 sound.data = None;
                 sound.voices.clear();
                 sound.next_steal = 0;
-                sound.play_when_ready = false;
+                sound.play_when_ready = None;
                 (sound.generation, true, sound.shared.clone())
             }
             None => return,
@@ -428,6 +496,7 @@ impl<B: Backend> Engine<B> {
                         let streaming = track.streaming();
                         track.reset_passes();
                         voice.set_volume(track.volume);
+                        voice.set_pan(track.pan);
                         voice.set_extra_loops(native_loops(track.extra_loops, streaming));
                         let duration = voice.duration();
                         if let Some(seconds) = track.pending_seek.take() {
@@ -450,22 +519,21 @@ impl<B: Backend> Engine<B> {
             }
             Some(Entry::Sound(sound)) if sound.generation == generation => {
                 match result.and_then(|data| backend.open_sound(&data).map(|voice| (data, voice))) {
-                    Ok((data, mut voice)) => {
-                        voice.set_volume(sound.volume);
+                    Ok((data, voice)) => {
                         let duration = voice.duration();
                         sound.data = Some(data);
-                        sound.voices.push(voice);
+                        sound.voices.push(Instance::new(voice));
                         {
                             let mut snapshot = sound.shared.lock();
                             snapshot.phase = Phase::Loaded;
                             snapshot.duration = Some(duration);
                         }
-                        if std::mem::take(&mut sound.play_when_ready) {
-                            trigger(backend, sound);
+                        if let Some(placing) = sound.play_when_ready.take() {
+                            trigger(backend, sound, placing);
                         }
                     }
                     Err(error) => {
-                        sound.play_when_ready = false;
+                        sound.play_when_ready = None;
                         sound.shared.lock().fail(error);
                     }
                 }
@@ -484,7 +552,7 @@ impl<B: Backend> Engine<B> {
                     start_track(backend, track);
                 }
             }
-            Some(Entry::Sound(sound)) => trigger(backend, sound),
+            Some(Entry::Sound(sound)) => trigger(backend, sound, Placing::PLAIN),
             None => {}
         }
     }
@@ -529,6 +597,7 @@ fn restart<B: Backend>(backend: &mut B, track: &mut Track) -> Result<(), AudioEr
         .ok_or_else(|| AudioError::Playback("no audio is loaded".into()))?;
     let mut voice = backend.open(&data)?;
     voice.set_volume(track.volume);
+    voice.set_pan(track.pan);
     voice.set_extra_loops(native_loops(track.extra_loops, false));
     let result = voice.play();
     track.voice = Some(voice);
@@ -537,36 +606,36 @@ fn restart<B: Backend>(backend: &mut B, track: &mut Track) -> Result<(), AudioEr
 
 /// Plays one more instance of a sound, reusing an idle voice, growing the pool
 /// up to [`MAX_VOICES`], and then restarting the oldest.
-fn trigger<B: Backend>(backend: &mut B, sound: &mut Sound) {
+fn trigger<B: Backend>(backend: &mut B, sound: &mut Sound, placing: Placing) {
     let Some(data) = sound.data.clone() else {
         // Not loaded yet: remember one trigger and play it on arrival.
-        sound.play_when_ready = true;
+        sound.play_when_ready = Some(placing);
         return;
     };
-    if let Some(idle) = sound.voices.iter().position(|voice| !voice.is_playing()) {
-        replay(&mut sound.voices[idle], &sound.shared);
-        return;
-    }
-    if sound.voices.len() < MAX_VOICES {
+    let index = if let Some(idle) = sound.voices.iter().position(|instance| !instance.voice.is_playing()) {
+        idle
+    } else if sound.voices.len() < MAX_VOICES {
         match backend.open_sound(&data) {
-            Ok(mut voice) => {
-                voice.set_volume(sound.volume);
-                replay(&mut voice, &sound.shared);
-                sound.voices.push(voice);
+            Ok(voice) => sound.voices.push(Instance::new(voice)),
+            Err(error) => {
+                sound.shared.lock().fail(error);
+                return;
             }
-            Err(error) => sound.shared.lock().fail(error),
         }
-        return;
-    }
-    let oldest = sound.next_steal % sound.voices.len();
-    sound.next_steal = oldest + 1;
-    replay(&mut sound.voices[oldest], &sound.shared);
-}
-
-fn replay(voice: &mut Box<dyn Voice>, shared: &Shared) {
-    voice.stop();
-    if let Err(error) = voice.play() {
-        shared.lock().fail(error);
+        sound.voices.len() - 1
+    } else {
+        let oldest = sound.next_steal % sound.voices.len();
+        sound.next_steal = oldest + 1;
+        oldest
+    };
+    let instance = &mut sound.voices[index];
+    // Stopped before it is placed, so the rest of what it played is not heard from the new side.
+    instance.voice.stop();
+    instance.placing = placing;
+    instance.apply_volume(sound.volume);
+    instance.apply_pan(sound.pan);
+    if let Err(error) = instance.voice.play() {
+        sound.shared.lock().fail(error);
     }
 }
 
@@ -636,7 +705,12 @@ fn prepare<B: Backend>(source: &AudioSource, want_bytes: bool) -> Result<VoiceDa
         // A sound needs every byte to overlap itself, so it cannot stream.
         AudioSource::Url(url) | AudioSource::Stream(url) => B::fetch(url).map(|bytes| VoiceData::Bytes(bytes.into())),
         AudioSource::File(path) => from_path(path.clone(), want_bytes),
+        AudioSource::Bytes(bytes) => Ok(VoiceData::Bytes(bytes.clone())),
         AudioSource::Bundled(key) => {
+            // Hot reload replaced it, so it is a file on every platform.
+            if let Some(path) = aimer_live_assets::path(key) {
+                return from_path(path, want_bytes);
+            }
             if let Some(resolved) = B::resolve_bundled(key, want_bytes) {
                 return resolved;
             }

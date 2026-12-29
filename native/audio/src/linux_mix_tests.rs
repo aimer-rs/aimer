@@ -197,3 +197,37 @@ fn downsampling_produces_the_right_number_of_frames() {
     let frames = out.len() / CHANNELS;
     assert!((frames as i64 - i64::from(OUT_RATE)).abs() <= 1, "{frames} frames");
 }
+
+#[test]
+fn a_voice_on_one_side_is_silent_on_the_other() {
+    let voice = clip(&[[0.5, 0.5]; 3]);
+    voice.playing.store(true, Ordering::Relaxed);
+    let mut out = [0.0; 6];
+    for (pan, frame) in [(1.0, 0), (-1.0, 1), (0.5, 2)] {
+        voice.set_pan(pan);
+        mix_voice(&voice, &mut out[frame * 2..frame * 2 + 2]);
+    }
+    assert_close(&out, &[0.0, 0.5, 0.5, 0.0, 0.25, 0.5]);
+}
+
+#[test]
+fn a_queue_that_wraps_within_a_frame_keeps_its_sides() {
+    // Every place where the ring can begin, so that it wraps at each sample once.
+    for start in 0..16 {
+        let mut ring: VecDeque<f32> = VecDeque::with_capacity(15);
+        let room = ring.capacity();
+        ring.extend(std::iter::repeat_n(0.0, start % room));
+        ring.drain(..);
+        ring.extend(std::iter::repeat_n([0.5, 0.25], room / 2).flatten());
+        let frames = ring.len() / 2;
+        let voice = queue();
+        if let Feed::Queue { queue, .. } = &mut voice.lock().feed {
+            *queue = ring;
+        }
+        voice.set_pan(1.0);
+        voice.playing.store(true, Ordering::Relaxed);
+        let mut out = vec![0.0; frames * 2];
+        mix_voice(&voice, &mut out);
+        assert_close(&out, &[0.0, 0.25].repeat(frames));
+    }
+}

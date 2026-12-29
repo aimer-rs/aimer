@@ -33,9 +33,30 @@ Availability: macOS, iOS, Android 7+, Windows 10+, Linux, Web
 | `AudioSource::file(..)`    | A path on the host file system.                                        |
 | `AudioSource::url(..)`     | `http`/`https`. The whole file downloads first, then seeks and loops are instant (the web streams it). |
 | `AudioSource::stream(..)`  | `http`/`https`, played while it downloads; see [Streaming](#streaming). |
+| `AudioSource::bytes(..)`   | An encoded file in memory.                                             |
 
 A track opens files by path, so the system streams them from disk. A sound
 reads the whole file into memory once, so keep effects short.
+
+`AudioSource::bytes(..)` takes a whole file from memory, and `AudioSource::samples(rate, &samples)` makes one
+of samples the application has worked out itself.
+
+## Left and right
+
+`set_pan` moves a track or a sound between the speakers: `-1.0` plays only on the left, `1.0` only on the
+right. `Sound::play_with(volume, pan)` gives one instance a volume and a side of its own, so that two at once
+can come from different places.
+
+```rust,no_run
+use aimer_audio::{AudioSource, Sound};
+
+let growl = Sound::from_source(AudioSource::bundled("assets/growl.wav"));
+growl.play_with(1.0, 1.0); // an enemy at the right
+growl.play_with(0.5, -1.0); // one farther away at the left
+```
+
+Two kinds of tracks stay in the middle: an `AudioSource::stream` on Apple platforms, whose player has no
+balance, and on the web a file of another site, which the browser would silence.
 
 ## Streaming
 
@@ -136,8 +157,9 @@ drives them is platform independent.
 - `AudioSource::url` streams, like `AudioSource::stream`: the browser decides
   how much to download ahead.
 - Browsers refuse to start audio before the user has interacted with the page.
-  The refusal fails the track with `AudioError::Playback`, so call `play()`
-  from an input handler.
+  A track that is played too early waits, and starts by itself at the next
+  press or key; until then it counts as playing. A `Sound` that is too early is
+  left out.
 - The engine runs on the page's thread and ticks from a `setInterval` timer,
   only while something plays or is still loading.
 

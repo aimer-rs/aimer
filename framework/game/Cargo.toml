@@ -1,0 +1,40 @@
+[package]
+name = "aimer_game"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_game"
+version.workspace = true
+edition.workspace = true
+description = "A widget that runs a game: one update and one drawing a frame, and the state of its input"
+
+[lints]
+workspace = true
+
+[features]
+# `aimer` leaves these out and turns on what goes with its own features.
+default = ["audio", "atlas", "gamepad"]
+# `Ears`, `Effect` and `SoundLoop`.
+audio = ["dep:aimer_audio"]
+# `Picture` and `AtlasBuilder`.
+atlas = ["dep:aimer_assets", "dep:aimer_effect_pipeline", "dep:image"]
+# Gamepads in the `Input`.
+gamepad = ["dep:aimer_gamepad"]
+
+[dependencies]
+aimer_assets = { workspace = true, optional = true }
+aimer_audio = { workspace = true, optional = true }
+aimer_effect_pipeline = { workspace = true, optional = true }
+aimer_gamepad = { workspace = true, optional = true }
+image = { workspace = true, features = ["png"], optional = true }
+aimer_animation.workspace = true
+aimer_attribute.workspace = true
+aimer_canvas.workspace = true
+aimer_events.workspace = true
+aimer_utils.workspace = true
+aimer_widget.workspace = true
+
+[dev-dependencies]
+aimer_container.workspace = true
+aimer_quiver = { workspace = true, features = ["native"] }
+aimer_style.workspace = true
+aimer_utils = { workspace = true, features = ["frozen-clock"] }

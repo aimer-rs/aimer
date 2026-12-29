@@ -130,7 +130,7 @@ impl ImageCore {
         animation: GifSlot,
     ) -> Self {
         Self {
-            source,
+            source: source.current(),
             fit,
             scale,
             decode_size,

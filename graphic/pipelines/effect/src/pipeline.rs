@@ -114,7 +114,7 @@ impl<B: GpuBackend> EffectPipeline<B> {
     }
 
     fn fail(&mut self, message: &str) {
-        eprintln!(
+        aimer_utils::error!(
             "aimer effect `{}`: {message}; the effect will not draw",
             self.spec.name()
         );

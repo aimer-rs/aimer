@@ -5,13 +5,17 @@
 /// `key` is the path declared under `[assets]` in `aimer.toml`. It is read
 /// from the APK on Android, and on desktop, iOS and macOS from the project
 /// directory (development runs) or the app bundle's resources (packaged apps).
-/// This blocks the calling thread; call it off the frame.
+/// This blocks the calling thread; call it off the frame. An asset that hot
+/// reload replaced is read from where that put it.
 ///
 /// # Errors
 ///
 /// A message naming the asset when it cannot be found or read.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn read_asset_bytes(key: &str) -> Result<Vec<u8>, String> {
+    if let Some(file) = aimer_live_assets::path(key) {
+        return std::fs::read(file).map_err(|e| format!("failed to read asset '{key}': {e}"));
+    }
     #[cfg(target_os = "android")]
     {
         use std::ffi::CString;
@@ -57,6 +61,18 @@ fn asset_candidate_paths(key: &str) -> Vec<std::path::PathBuf> {
         paths.push(exe_dir.join(key));
     }
     paths
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    #[test]
+    fn a_replaced_asset_is_read_instead_of_the_packaged_one() {
+        let dir = std::env::temp_dir().join(format!("aimer-assets-test-{}", std::process::id()));
+        assert!(super::read_asset_bytes("tests/new.txt").is_err());
+        aimer_live_assets::replace(&dir, "tests/new.txt", b"new").expect("writable");
+        assert_eq!(super::read_asset_bytes("tests/new.txt").as_deref(), Ok(&b"new"[..]));
+        std::fs::remove_dir_all(dir).expect("made here");
+    }
 }
 
 /// Fetches `url` with the browser's `fetch` API.

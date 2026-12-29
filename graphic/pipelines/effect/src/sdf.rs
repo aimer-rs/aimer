@@ -217,7 +217,7 @@ impl<B: GpuBackend> SdfPipeline<B> {
     }
 
     fn fail(&mut self, message: &str) {
-        eprintln!("aimer sdf shapes: {message}; shapes will not draw");
+        aimer_utils::error!("aimer sdf shapes: {message}; shapes will not draw");
         self.state = State::Failed;
     }
 

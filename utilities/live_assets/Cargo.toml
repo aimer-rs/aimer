@@ -1,0 +1,14 @@
+[package]
+name = "aimer_live_assets"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_live_assets"
+version.workspace = true
+edition.workspace = true
+description = "Bundled assets that were replaced while an Aimer app runs, which hot reload does"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

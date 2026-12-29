@@ -1,10 +1,14 @@
 use aimer_bytecode::Program;
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread;
+
+/// Stands in place of the length of a program when an asset follows.
+const ASSET: [u8; 4] = (u32::MAX - 1).to_le_bytes();
 
 /// What happens on a [`Server`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,6 +23,8 @@ pub enum Event {
     Current,
     /// An app could not use the newest program, not even the whole of it. It says why before.
     Refused,
+    /// An app reads this asset from what [`Server::replace_asset`] sent now.
+    AssetReplaced(String),
     /// An app is gone.
     Disconnected,
 }
@@ -54,6 +60,8 @@ struct Apps {
     programs: Vec<Arc<Program>>,
     apps: Vec<App>,
     last: usize,
+    /// The messages with the assets that are newer than the packaged ones, by key.
+    assets: BTreeMap<String, Vec<u8>>,
 }
 struct App {
     id: usize,
@@ -61,6 +69,8 @@ struct App {
     send: Sender<Vec<u8>>,
     stream: TcpStream,
     state: State,
+    /// It said that it can replace assets. An older one would take them for a program.
+    takes_assets: bool,
 }
 /// What is known about an app. Versions are the ones of [`Program::version`].
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -152,6 +162,22 @@ impl Server {
             i > newest || apps.iter().any(|a| of(&a.state))
         });
     }
+    /// Gives all apps new contents for the asset `key`, also those that connect later: what was packaged with them is
+    /// older. Returns whether every app that is connected can take it. One built with an older Aimer cannot.
+    ///
+    /// # Errors
+    ///
+    /// When it is too large to be sent.
+    pub fn replace_asset(&self, key: &str, contents: &[u8]) -> Result<bool, String> {
+        let message = asset_message(key, contents).ok_or_else(|| format!("{key} is too large to be sent"))?;
+        let mut apps = self.shared.lock();
+        for a in apps.apps.iter().filter(|a| a.takes_assets) {
+            // An error means that the app is gone, which its reader notices.
+            let _ = a.send.send(message.clone());
+        }
+        apps.assets.insert(key.to_owned(), message);
+        Ok(apps.apps.iter().all(|a| a.takes_assets))
+    }
     /// Asks all apps for a click at this point.
     pub fn click(&self, x: f64, y: f64) {
         let message = [&[255; 4][..], &x.to_le_bytes(), &y.to_le_bytes()].concat();
@@ -176,6 +202,20 @@ impl Shared {
     fn lock(&self) -> std::sync::MutexGuard<'_, Apps> {
         self.apps.lock().expect("nothing panics while holding it")
     }
+}
+/// What `aimer_hot_reload::Source::Network` says about an asset. `None` when a length does not fit.
+fn asset_message(key: &str, contents: &[u8]) -> Option<Vec<u8>> {
+    let length = |b: &[u8]| u32::try_from(b.len()).ok().map(u32::to_le_bytes);
+    Some(
+        [
+            &ASSET[..],
+            &length(key.as_bytes())?,
+            key.as_bytes(),
+            &length(contents)?,
+            contents,
+        ]
+        .concat(),
+    )
 }
 /// Sends the app at `i` what it lacks, if anything.
 fn advance(apps: &mut Apps, i: usize, shared: &Shared) {
@@ -224,6 +264,7 @@ fn serve(shared: &Shared, stream: TcpStream, secret: &str) -> std::io::Result<()
             send,
             stream,
             state,
+            takes_assets: false,
         });
         id
     };
@@ -246,6 +287,18 @@ fn serve(shared: &Shared, stream: TcpStream, secret: &str) -> std::io::Result<()
                 (shared.tell)(Event::Refused)
             }
             advance(&mut apps, i, shared)
+        } else if line == "a" {
+            let mut apps = shared.lock();
+            let Apps { apps, assets, .. } = &mut *apps;
+            let Some(app) = apps.iter_mut().find(|a| a.id == id) else {
+                break;
+            };
+            app.takes_assets = true;
+            for message in assets.values() {
+                let _ = app.send.send(message.clone());
+            }
+        } else if let Some(key) = line.strip_prefix("a ") {
+            (shared.tell)(Event::AssetReplaced(key.to_owned()))
         } else {
             (shared.tell)(Event::Said(line.strip_prefix("t ").unwrap_or(&line).to_owned()))
         }
@@ -408,6 +461,44 @@ mod tests {
         assert_eq!(b[..4], [255; 4]);
         assert_eq!(f64::from_le_bytes(b[4..12].try_into().unwrap()), 1.5);
         assert_eq!(f64::from_le_bytes(b[12..].try_into().unwrap()), -2.0);
+    }
+
+    #[test]
+    fn a_replaced_asset_goes_to_apps_that_take_it_now_or_connect_later() {
+        let (server, events) = start();
+        let next = || events.recv_timeout(Duration::from_secs(5)).unwrap();
+        let expected = [&[254, 255, 255, 255, 3, 0, 0, 0][..], b"a/b", &[2, 0, 0, 0], b"hi"].concat();
+        let hears = |phone: &mut Phone| {
+            let mut b = vec![0; expected.len()];
+            phone.0.read_exact(&mut b).unwrap();
+            assert_eq!(b, expected);
+        };
+        let mut phone = Phone::connect(&server, "secret");
+        assert_eq!(next(), Event::Connected);
+        writeln!(phone.0, "a\nt ready").unwrap();
+        assert_eq!(next(), Event::Said("ready".into()));
+        assert_eq!(server.replace_asset("a/b", b"old"), Ok(true));
+        let mut old = vec![0; expected.len() + 1];
+        phone.0.read_exact(&mut old).unwrap();
+        assert_eq!(server.replace_asset("a/b", b"hi"), Ok(true));
+        hears(&mut phone);
+        writeln!(phone.0, "a a/b").unwrap();
+        assert_eq!(next(), Event::AssetReplaced("a/b".into()));
+
+        let mut later = Phone::connect(&server, "secret");
+        writeln!(later.0, "a").unwrap();
+        hears(&mut later);
+    }
+
+    #[test]
+    fn an_app_that_knows_no_assets_only_gets_programs() {
+        let (server, events) = start();
+        let mut phone = Phone::connect(&server, "secret");
+        assert_eq!(events.recv_timeout(Duration::from_secs(5)), Ok(Event::Connected));
+        assert_eq!(server.replace_asset("a/b", b"hi"), Ok(false));
+        server.publish(program(1));
+        phone.runs(0);
+        assert_eq!(phone.receive().version, program(1).version());
     }
 
     /// An app that takes some changes and refuses others, while programs come in any order, ends with the newest.

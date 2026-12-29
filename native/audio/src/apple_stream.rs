@@ -113,6 +113,9 @@ impl Voice for StreamVoice {
         unsafe { self.player.setVolume(volume) }
     }
 
+    /// Ignored: `AVPlayer` has no balance.
+    fn set_pan(&mut self, _pan: f32) {}
+
     /// Ignored: `AVPlayer` has no loop mode, so the engine rewinds instead.
     fn set_extra_loops(&mut self, _extra: i64) {}
 

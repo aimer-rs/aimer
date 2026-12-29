@@ -66,7 +66,7 @@ pub(crate) fn load_blocking(source: &ImageSource, target: Target, limit: u32) ->
                 .map_err(|error| Arc::<str>::from(format!("Failed to read {}: {error}", path.display())))?;
             decode(&bytes, None, target, limit)
         }
-        SourceKind::Asset(key) => {
+        SourceKind::Asset(key, _) => {
             let bytes = aimer_assets::read_asset_bytes(key).map_err(Arc::<str>::from)?;
             decode(&bytes, None, target, limit)
         }
@@ -164,8 +164,8 @@ mod web {
         let bytes = match source.kind() {
             SourceKind::File(path) => fetch(&path.to_string_lossy(), &[]).await?,
             // Assets are served from the site root.
-            SourceKind::Asset(key) if key.starts_with('/') => fetch(key, &[]).await?,
-            SourceKind::Asset(key) => fetch(&format!("/{key}"), &[]).await?,
+            SourceKind::Asset(key, _) if key.starts_with('/') => fetch(key, &[]).await?,
+            SourceKind::Asset(key, _) => fetch(&format!("/{key}"), &[]).await?,
             SourceKind::Network(request) => fetch(&request.url, &request.headers).await?,
             SourceKind::Memory(bytes) => return decode(bytes, Some(bytes), target).await,
             SourceKind::Rgba(rgba) => return super::ready_rgba(rgba),

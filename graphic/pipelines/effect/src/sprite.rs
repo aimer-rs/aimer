@@ -720,7 +720,7 @@ impl<B: GpuBackend> CustomPipelineGeneric<B> for SpritePipeline<B> {
                     self.state = State::Ready(gpu);
                 }
                 Err(message) => {
-                    eprintln!("aimer sprites: {message}; sprites will not draw");
+                    aimer_utils::error!("aimer sprites: {message}; sprites will not draw");
                     self.state = State::Failed;
                     return;
                 }
@@ -744,7 +744,9 @@ impl<B: GpuBackend> CustomPipelineGeneric<B> for SpritePipeline<B> {
             let sheet = &request.sheet;
             if sheet.width > max_side || sheet.height > max_side {
                 if self.oversized.insert(sheet.id) {
-                    eprintln!("aimer sprites: {sheet:?} is larger than this GPU's {max_side} texels; it will not draw");
+                    aimer_utils::error!(
+                        "aimer sprites: {sheet:?} is larger than this GPU's {max_side} texels; it will not draw"
+                    );
                 }
                 continue;
             }

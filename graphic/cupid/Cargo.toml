@@ -167,6 +167,11 @@ image = { workspace = true, default-features = false, features = [
 aimer_material_pipeline = { workspace = true, features = ["test-support"] }
 aimer_cupid_font = { workspace = true, features = ["test-counters"] }
 
+# Browser tests: they run in headless Chromium through wasm-bindgen-test.
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test.workspace = true
+web-sys = { workspace = true, features = ["Document", "Window"] }
+
 [target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
 aimer_metal = { workspace = true, optional = true }
 objc2-core-foundation = { workspace = true, optional = true, features = [

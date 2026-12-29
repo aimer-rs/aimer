@@ -25,7 +25,7 @@ Through the umbrella crate this is `aimer::cupid::effects`.
 * A backdrop effect reads the frame as drawn so far, copied for the rectangle
   only; sampling outside it returns stale texels.
 * Backends: wgpu, WebGPU, Metal, Vulkan (through WGSL, compiled by `naga`),
-  Direct3D 12 and OpenGL/GLES. WebGL takes no run-time shaders yet.
+  Direct3D 12, OpenGL/GLES and WebGL2.
 
 ## Sprites
 

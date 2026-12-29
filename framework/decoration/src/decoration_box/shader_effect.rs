@@ -117,7 +117,7 @@ impl<E: ShaderEffect> Decoration for ShaderEffectDecoration<E> {
             Ok(command) => command,
             Err(error) => {
                 if !self.reported.replace(true) {
-                    eprintln!("shader effect decoration: {error}");
+                    aimer_utils::error!("shader effect decoration: {error}");
                 }
                 return;
             }
@@ -163,7 +163,7 @@ fn register_once<E: ShaderEffect>() {
         // `register` is idempotent for the same shader, so another thread
         // doing the same is harmless.
         if let Err(error) = effects::register::<E>() {
-            eprintln!("shader effect decoration: {error}");
+            aimer_utils::error!("shader effect decoration: {error}");
         }
     }
 }

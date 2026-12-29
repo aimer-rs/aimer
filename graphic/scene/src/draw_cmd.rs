@@ -371,7 +371,8 @@ pub enum DrawCommand {
     PopClip,
     /// Begins a transform scope local to this element's command list.
     PushTransform {
-        /// Transform composed with subsequent local draws.
+        /// Transform composed with the scopes around it and applied to subsequent
+        /// local draws, the size of text included.
         matrix: Mat3,
     },
     /// Ends the most recent local transform scope.
@@ -393,7 +394,8 @@ pub enum DrawCommand {
         /// Written-language hint for subsequent text.
         language: Option<TextLanguage>,
     },
-    /// Sets the current element-local transform.
+    /// Replaces the element-local transform, that of the scopes around it
+    /// included, until the current scope ends.
     SetTransform {
         /// Current element-local transform.
         matrix: Mat3,

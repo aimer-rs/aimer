@@ -41,6 +41,8 @@ pub(crate) trait Voice {
     fn seek(&mut self, seconds: f64);
     /// Linear gain in `0.0..=1.0`.
     fn set_volume(&mut self, volume: f32);
+    /// Balance between the speakers: `-1.0` only left, `0.0` both, `1.0` only right.
+    fn set_pan(&mut self, pan: f32);
     /// Repeats after the first play; `-1` repeats forever. Streams ignore it:
     /// the engine loops them by rewinding.
     fn set_extra_loops(&mut self, extra: i64);
@@ -101,6 +103,14 @@ pub(crate) trait Backend: 'static {
     fn fetch(url: &str) -> Result<Vec<u8>, AudioError>
     where
         Self: Sized;
+}
+
+/// The gain of the left and the right channel. In the middle both are `volume`, so a sound is not louder
+/// for being on one side.
+#[cfg_attr(not(any(target_os = "android", target_os = "linux", test)), allow(dead_code))]
+#[inline]
+pub(crate) fn sides(volume: f32, pan: f32) -> [f32; 2] {
+    [volume * (1.0 - pan).min(1.0), volume * (1.0 + pan).min(1.0)]
 }
 
 /// Whether `url` starts with `http://` or `https://`, in any letter case.

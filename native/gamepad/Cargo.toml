@@ -1,0 +1,32 @@
+[package]
+name = "aimer_gamepad"
+description = "Gamepads for the Aimer UI framework: which are connected, what is held on them, and their rumble"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_gamepad"
+version.workspace = true
+edition.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aimer_attribute.workspace = true
+aimer_time.workspace = true
+
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+objc2.workspace = true
+objc2-foundation = { workspace = true, features = ["std", "NSArray", "NSError", "NSString"] }
+
+# XInput, which comes with the system.
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { workspace = true, features = ["std", "Win32_UI_Input_XboxController"] }
+
+# The event devices of the kernel.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+web-sys = { workspace = true, features = ["Gamepad", "GamepadButton", "GamepadMappingType", "Navigator", "Window"] }

@@ -1,5 +1,5 @@
 //! Where new bytecode comes from.
-use crate::reload::submit;
+use crate::{assets, reload::submit};
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::Mutex;
@@ -21,6 +21,10 @@ pub enum Source {
     /// answer to the last one. If the version is one it knows, it may send only the change from it, see
     /// `aimer_bytecode::Program`. When that does not fit, the answer is still the old version, and the whole module
     /// has to follow. In place of a module, the length `u32::MAX` and two `f64` ask for `click` at that point.
+    ///
+    /// A line `a` at the beginning says that the app can replace assets. Then the length `u32::MAX - 1` may come in
+    /// place of a module, followed by the key of an asset and its contents, each after its own length. Once the widgets
+    /// are about to be built with it, the app answers with a line of `a` and the key.
     Network {
         address: String,
         click: Option<fn(f64, f64)>,
@@ -65,6 +69,10 @@ pub(crate) fn answer() {
     let version = aimer_vm::vm().version();
     tell(|p| writeln!(p, "v {version:x}"))
 }
+/// Says that an asset is replaced.
+pub(crate) fn answer_asset(key: &str) {
+    tell(|p| writeln!(p, "a {key}"))
+}
 fn tell(what: impl FnOnce(&mut TcpStream) -> std::io::Result<()>) {
     if let Some(p) = PEER.lock().expect("nothing panics while holding it").as_mut() {
         // An error means that the other side is gone, which `listen` notices.
@@ -99,6 +107,7 @@ fn listen(address: &str, click: Option<fn(f64, f64)>) {
             let _ = peer.set_nodelay(true);
             let _ = writeln!(peer, "{secret}");
             *PEER.lock().expect("nothing panics while holding it") = peer.try_clone().ok();
+            tell(|p| writeln!(p, "a"));
             answer();
             // An error only means that the other side is gone.
             let _ = receive(peer, click);
@@ -107,6 +116,8 @@ fn listen(address: &str, click: Option<fn(f64, f64)>) {
         std::thread::sleep(Duration::from_millis(500));
     }
 }
+/// Stands in place of the length of a module when an asset follows.
+const ASSET: [u8; 4] = (u32::MAX - 1).to_le_bytes();
 fn receive(mut peer: TcpStream, click: Option<fn(f64, f64)>) -> std::io::Result<()> {
     loop {
         let mut n = [0; 4];
@@ -120,10 +131,25 @@ fn receive(mut peer: TcpStream, click: Option<fn(f64, f64)>) -> std::io::Result<
             }
             continue;
         }
-        let mut b = vec![0; u32::from_le_bytes(n) as usize];
-        peer.read_exact(&mut b)?;
-        submit(b, "")
+        if n == ASSET {
+            let key = sized(&mut peer)?;
+            let contents = sized(&mut peer)?;
+            assets::replace(&String::from_utf8_lossy(&key), &contents);
+            continue;
+        }
+        submit(rest(&mut peer, n)?, "")
     }
+}
+/// Reads a length and what it is the length of.
+fn sized(from: &mut impl Read) -> std::io::Result<Vec<u8>> {
+    let mut n = [0; 4];
+    from.read_exact(&mut n)?;
+    rest(from, n)
+}
+fn rest(from: &mut impl Read, length: [u8; 4]) -> std::io::Result<Vec<u8>> {
+    let mut b = vec![0; u32::from_le_bytes(length) as usize];
+    from.read_exact(&mut b)?;
+    Ok(b)
 }
 
 #[cfg(test)]
@@ -135,6 +161,20 @@ mod tests {
     fn a_password_is_what_comes_before_the_last_at_sign() {
         assert_eq!(secret("abc@10.0.0.2:7878"), ("abc", "10.0.0.2:7878"));
         assert_eq!(secret("10.0.0.2:7878,[::1]:1"), ("", "10.0.0.2:7878,[::1]:1"));
+    }
+
+    #[test]
+    fn an_asset_between_modules_is_replaced() {
+        let other = TcpListener::bind("127.0.0.1:0").expect("a port");
+        let app = TcpStream::connect(other.local_addr().expect("bound")).expect("it listens");
+        let (mut server, _) = other.accept().expect("connected");
+        let key = b"tests/received.txt";
+        let message = [&ASSET[..], &(key.len() as u32).to_le_bytes(), key, &3u32.to_le_bytes(), b"new"].concat();
+        server.write_all(&message).expect("sent");
+        drop(server);
+        receive(app, None).expect_err("the other side is gone");
+        let file = aimer_live_assets::path("tests/received.txt").expect("replaced");
+        assert_eq!(std::fs::read(file).expect("readable"), b"new");
     }
 
     #[test]

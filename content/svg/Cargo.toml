@@ -16,6 +16,7 @@ aimer_canvas.workspace = true
 aimer_cupid.workspace = true
 aimer_attribute.workspace = true
 aimer_events.workspace = true
+aimer_live_assets.workspace = true
 aimer_utils.workspace = true
 aimer_widget.workspace = true
 aimer_venus.workspace = true

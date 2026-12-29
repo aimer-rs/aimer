@@ -15,6 +15,8 @@ use super::pipeline::{
 use super::{WebGl2Backend, WebGl2Shared};
 
 impl GpuBackend for WebGl2Backend {
+    const RENDER_TARGET_ROWS_BOTTOM_UP: bool = true;
+
     type Buffer = WebGl2Buffer;
     type Texture = WebGl2Texture;
     type TextureView = WebGl2TextureView;
@@ -57,10 +59,8 @@ impl GpuBackend for WebGl2Backend {
         }
     }
 
-    /// WebGL still reads only the legacy `.glslpack`, so it takes no run-time
-    /// shaders until it adopts `glsl_package`.
     fn runtime_shader_language(&self) -> Option<crate::backend::ShaderLanguage> {
-        None
+        Some(crate::backend::ShaderLanguage::GlslEs)
     }
 
     fn create_shader_module(&self, source: &[u8], label: &str) -> Self::ShaderModule {
@@ -183,6 +183,7 @@ impl GpuBackend for WebGl2Backend {
             size: desc.size,
             mip_level_count: desc.mip_level_count,
             format: desc.format,
+            bottom_up: desc.usage.contains(&TextureUsage::RenderAttachment),
         }))
     }
 
@@ -389,9 +390,17 @@ impl GpuBackend for WebGl2Backend {
             .expect("texture copy destination cannot be the canvas surface");
         let source_size = source_view.size();
         let destination_size = destination_view.size();
-        let src_rect = framebuffer_copy_rect(src.origin, extent, source_size);
-        let dst_rect = framebuffer_copy_rect(dst.origin, extent, destination_size);
+        let (src_bottom_up, dst_bottom_up) = (src.texture.0.bottom_up, dst.texture.0.bottom_up);
+        let src_rect = framebuffer_copy_rect(src.origin, extent, source_size, src_bottom_up);
+        let mut dst_rect = framebuffer_copy_rect(dst.origin, extent, destination_size, dst_bottom_up);
+        if src_bottom_up != dst_bottom_up {
+            // Swapping the destination rows makes the blit mirror the content,
+            // so the picture stays the right way up between the two kinds.
+            dst_rect.swap(1, 3);
+        }
         let gl = &self.shared.gl;
+        // The scissor of the last pass also cuts blits.
+        gl.disable(Gl::SCISSOR_TEST);
         gl.bind_framebuffer(Gl::READ_FRAMEBUFFER, Some(&src_framebuffer));
         gl.read_buffer(Gl::COLOR_ATTACHMENT0);
         gl.bind_framebuffer(Gl::DRAW_FRAMEBUFFER, Some(&dst_framebuffer));
@@ -654,10 +663,13 @@ fn upload_texture_bytes(
     result.map_err(|error| backend_error("write_texture", js_error(error)))
 }
 
-/// Keeps texture-copy rows at the same coordinates used by WebGL uploads and
-/// sampling. Rebasing `y` against the destination height moves atlas contents
-/// when a smaller texture is copied into a larger one.
-fn framebuffer_copy_rect(origin: Origin3d, extent: Extent3d, texture_size: (u32, u32)) -> [i32; 4] {
+/// The stored columns and rows of a region given from the visual top left.
+///
+/// An uploaded texture keeps its rows at the coordinates of the upload:
+/// rebasing `y` against the height would move atlas contents when a smaller
+/// texture is copied into a larger one. A `bottom_up` one counts from the other
+/// end.
+fn framebuffer_copy_rect(origin: Origin3d, extent: Extent3d, texture_size: (u32, u32), bottom_up: bool) -> [i32; 4] {
     let right = origin
         .x
         .checked_add(extent.width)
@@ -670,9 +682,14 @@ fn framebuffer_copy_rect(origin: Origin3d, extent: Extent3d, texture_size: (u32,
         right <= texture_size.0 && bottom <= texture_size.1,
         "WebGL2 texture copy region exceeds its attachment"
     );
+    let (top, bottom) = if bottom_up {
+        (texture_size.1 - bottom, texture_size.1 - origin.y)
+    } else {
+        (origin.y, bottom)
+    };
     [
         i32::try_from(origin.x).expect("WebGL2 texture copy x origin exceeds signed range"),
-        i32::try_from(origin.y).expect("WebGL2 texture copy y origin exceeds signed range"),
+        i32::try_from(top).expect("WebGL2 texture copy y origin exceeds signed range"),
         i32::try_from(right).expect("WebGL2 texture copy x end exceeds signed range"),
         i32::try_from(bottom).expect("WebGL2 texture copy y end exceeds signed range"),
     ]
@@ -902,10 +919,12 @@ unsafe fn uint8_view(data: &[u8]) -> Uint8Array {
 
 #[cfg(test)]
 mod tests {
+    use wasm_bindgen_test::wasm_bindgen_test;
+
     use super::framebuffer_copy_rect;
     use crate::backend::{Extent3d, Origin3d};
 
-    #[test]
+    #[wasm_bindgen_test]
     fn atlas_copy_keeps_old_rows_anchored_when_the_destination_grows() {
         let extent = Extent3d {
             width: 512,
@@ -913,10 +932,22 @@ mod tests {
             depth_or_array_layers: 1,
         };
 
-        let source = framebuffer_copy_rect(Origin3d::ZERO, extent, (512, 512));
-        let destination = framebuffer_copy_rect(Origin3d::ZERO, extent, (1024, 1024));
+        let source = framebuffer_copy_rect(Origin3d::ZERO, extent, (512, 512), false);
+        let destination = framebuffer_copy_rect(Origin3d::ZERO, extent, (1024, 1024), false);
 
         assert_eq!(source, [0, 0, 512, 512]);
         assert_eq!(destination, source);
+    }
+
+    #[wasm_bindgen_test]
+    fn a_drawn_target_counts_its_rows_from_the_visual_bottom() {
+        let origin = Origin3d { x: 3, y: 10, z: 0 };
+        let extent = Extent3d {
+            width: 5,
+            height: 20,
+            depth_or_array_layers: 1,
+        };
+        assert_eq!(framebuffer_copy_rect(origin, extent, (64, 48), true), [3, 18, 8, 38]);
+        assert_eq!(framebuffer_copy_rect(origin, extent, (64, 48), false), [3, 10, 8, 30]);
     }
 }

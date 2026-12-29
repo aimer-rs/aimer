@@ -48,32 +48,45 @@ pub(crate) fn report_load_result(source: &SvgSource, state: SvgLoadState) -> Svg
 /// Only [`SvgSource::Asset`] is kept: a bundled asset is fixed for the life of the
 /// app, while a file or an address can change under the same name and in-memory
 /// bytes have no name.
-fn remembered_assets() -> &'static Mutex<HashMap<Arc<str>, SvgDocument>> {
-    static ASSETS: OnceLock<Mutex<HashMap<Arc<str>, SvgDocument>>> = OnceLock::new();
+///
+/// Only hot reload replaces an asset, which gives it another revision. A document
+/// is good for the revision it was read at, which is kept with it.
+fn remembered_assets() -> &'static Mutex<HashMap<Arc<str>, (u64, SvgDocument)>> {
+    static ASSETS: OnceLock<Mutex<HashMap<Arc<str>, (u64, SvgDocument)>>> = OnceLock::new();
     ASSETS.get_or_init(Mutex::default)
 }
 
+/// The revision of what `source` names now: only a bundled asset has one.
+pub(crate) fn revision(source: &SvgSource) -> u64 {
+    match source {
+        SvgSource::Asset(key) => aimer_live_assets::revision(key),
+        _ => 0,
+    }
+}
+
 /// The state a loader of `source` starts in: ready, for a bundled asset that has
-/// loaded before, and loading for everything else.
-fn initial_state(source: &SvgSource) -> SvgLoadState {
+/// loaded before at this `revision`, and loading for everything else.
+fn initial_state(source: &SvgSource, revision: u64) -> SvgLoadState {
     let SvgSource::Asset(key) = source else {
         return SvgLoadState::Loading;
     };
     let assets = remembered_assets().lock().unwrap_or_else(PoisonError::into_inner);
     assets
         .get(key)
-        .map_or(SvgLoadState::Loading, |document| SvgLoadState::Ready(document.clone()))
+        .filter(|(remembered, _)| *remembered == revision)
+        .map_or(SvgLoadState::Loading, |(_, document)| SvgLoadState::Ready(document.clone()))
 }
 
-/// Reports the outcome of loading `source`, and keeps the document of a bundled
+/// Reports the outcome of loading `source`, whose [`revision`] was looked up
+/// before it was read, and keeps the document of a bundled
 /// asset that loaded; see [`remembered_assets`].
-pub(crate) fn finish_load(source: &SvgSource, state: SvgLoadState) -> SvgLoadState {
+pub(crate) fn finish_load(source: &SvgSource, revision: u64, state: SvgLoadState) -> SvgLoadState {
     let state = report_load_result(source, state);
     if let (SvgSource::Asset(key), SvgLoadState::Ready(document)) = (source, &state) {
         remembered_assets()
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .insert(key.clone(), document.clone());
+            .insert(key.clone(), (revision, document.clone()));
     }
     state
 }
@@ -118,6 +131,7 @@ impl StateMailbox {
 
 pub struct SvgLoader {
     source: SvgSource,
+    revision: u64,
     state: RefCell<SvgLoadState>,
     updates: StateMailbox,
 }
@@ -126,6 +140,7 @@ impl Clone for SvgLoader {
     fn clone(&self) -> Self {
         Self {
             source: self.source.clone(),
+            revision: self.revision,
             state: RefCell::new(self.state()),
             updates: StateMailbox::default(),
         }
@@ -134,9 +149,11 @@ impl Clone for SvgLoader {
 
 impl SvgLoader {
     pub fn new(source: SvgSource) -> Self {
+        let revision = revision(&source);
         Self {
-            state: RefCell::new(initial_state(&source)),
+            state: RefCell::new(initial_state(&source, revision)),
             source,
+            revision,
             updates: StateMailbox::default(),
         }
     }
@@ -146,6 +163,12 @@ impl SvgLoader {
             *self.state.borrow_mut() = state;
         }
         self.state.borrow().clone()
+    }
+
+    /// Whether `other` loads the same contents, rather than those the asset had
+    /// before hot reload replaced it.
+    pub(crate) fn is_as_new_as(&self, other: &Self) -> bool {
+        self.revision == other.revision
     }
 
     /// Loads and parses the source, publishing the resulting state.
@@ -176,16 +199,18 @@ pub(crate) async fn load_source(source: &SvgSource) -> SvgLoadState {
     let Some(venus) = Venus::current() else {
         return report_load_result(source, venus_unavailable());
     };
+    let revision = revision(source);
     let source_to_load = source.clone();
     let state = venus
         .spawn_blocking(move || load_source_blocking(&source_to_load))
         .await;
-    finish_load(source, state)
+    finish_load(source, revision, state)
 }
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) async fn load_source(source: &SvgSource) -> SvgLoadState {
-    finish_load(source, load_document(load_bytes(source).await))
+    let revision = revision(source);
+    finish_load(source, revision, load_document(load_bytes(source).await))
 }
 
 fn load_document(bytes: Result<Vec<u8>, String>) -> SvgLoadState {
@@ -279,6 +304,9 @@ fn asset_url(key: &str) -> String {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn load_asset_bytes(key: &str) -> Result<Vec<u8>, String> {
+    if let Some(file) = aimer_live_assets::path(key) {
+        return std::fs::read(file).map_err(|error| format!("failed to read asset '{key}': {error}"));
+    }
     #[cfg(target_os = "android")]
     {
         use std::ffi::CString;
@@ -353,7 +381,7 @@ mod tests {
         )
         .unwrap();
 
-        finish_load(&source, SvgLoadState::Ready(document));
+        finish_load(&source, 0, SvgLoadState::Ready(document));
 
         // A widget made again for the same asset (a morph places its content anew
         // on every frame) is ready at once and has nothing to load.
@@ -364,6 +392,37 @@ mod tests {
     }
 
     #[test]
+    fn a_replaced_asset_is_not_the_remembered_one() {
+        use super::*;
+
+        let svg = |width: u32| {
+            format!(
+                r#"<svg width="{width}" height="4" xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1v1z"/></svg>"#
+            )
+            .into_bytes()
+        };
+        let source = SvgSource::Asset(Arc::from("assets/tests/live.svg"));
+        let ready = |width| SvgLoadState::Ready(SvgDocument::from_svg(svg(width)).unwrap());
+        finish_load(&source, revision(&source), ready(1));
+        let old = SvgLoader::new(source.clone());
+        assert!(matches!(old.state(), SvgLoadState::Ready(_)));
+
+        let dir = std::env::temp_dir().join(format!("aimer-svg-test-{}", std::process::id()));
+        aimer_live_assets::replace(&dir, "assets/tests/live.svg", &svg(2)).unwrap();
+        // Reading the old file ended only now.
+        finish_load(&source, 0, ready(1));
+
+        let new = SvgLoader::new(source.clone());
+        assert!(matches!(new.state(), SvgLoadState::Loading));
+        assert!(!old.is_as_new_as(&new));
+        let SvgLoadState::Ready(document) = load_source_blocking(&source) else {
+            panic!("the replaced asset is there")
+        };
+        assert_eq!(document.scene().viewport.width, 2.0);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn only_a_bundled_asset_that_loaded_is_remembered() {
         use super::*;
 
@@ -371,19 +430,19 @@ mod tests {
         let ready = || SvgLoadState::Ready(SvgDocument::from_svg(svg).unwrap());
 
         let failed = SvgSource::Asset(Arc::from("assets/tests/failed.svg"));
-        finish_load(&failed, SvgLoadState::Error(Arc::from("not found")));
+        finish_load(&failed, 0, SvgLoadState::Error(Arc::from("not found")));
         assert!(matches!(SvgLoader::new(failed).state(), SvgLoadState::Loading));
 
         // Nothing but the registered assets is kept: a file or an address can
         // change under the same name, and in-memory bytes are not named at all.
         let memory = SvgSource::Memory(Arc::from(svg.as_slice()));
-        finish_load(&memory, ready());
+        finish_load(&memory, 0, ready());
         assert!(matches!(SvgLoader::new(memory).state(), SvgLoadState::Loading));
         let file = SvgSource::File(PathBuf::from("assets/tests/file.svg"));
-        finish_load(&file, ready());
+        finish_load(&file, 0, ready());
         assert!(matches!(SvgLoader::new(file).state(), SvgLoadState::Loading));
         let network = SvgSource::Network(Arc::from("https://example.test/icon.svg"));
-        finish_load(&network, ready());
+        finish_load(&network, 0, ready());
         assert!(matches!(SvgLoader::new(network).state(), SvgLoadState::Loading));
     }
 

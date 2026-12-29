@@ -59,6 +59,9 @@ pub use aimer_focus::{
 pub use aimer_form as form;
 #[cfg(feature = "haptics")]
 pub use aimer_haptics as haptics;
+/// Gamepads; see [`gamepad::Gamepads`].
+#[cfg(feature = "gamepad")]
+pub use aimer_gamepad as gamepad;
 /// Runs an app from bytecode and replaces its code while it runs; see
 /// [`hot_reload::Host`].
 #[cfg(all(
@@ -206,6 +209,9 @@ pub fn lucide_tray_icon(
 pub use aimer_alloc as memory;
 #[cfg(feature = "custom-paint")]
 pub use aimer_custom_paint::{CanvasPainter, CustomPaint, PaintController};
+/// A game loop as a widget, and the state of its input; see [`game::GameView`].
+#[cfg(feature = "game")]
+pub use aimer_game as game;
 /// Application-defined shader effects; see [`effects::ShaderEffect`].
 #[cfg(feature = "effects")]
 pub use aimer_effect_pipeline as effects;

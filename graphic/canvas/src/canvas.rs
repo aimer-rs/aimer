@@ -988,6 +988,14 @@ impl Canvas {
     }
 
     /// Begins a transform scope for subsequent commands in this element.
+    ///
+    /// The scope applies inside the ones already open: after pushing a scale, a
+    /// pushed translation moves by scaled units. [`pop_transform`](Self::pop_transform)
+    /// goes back to the scope around it.
+    ///
+    /// Text is scaled with everything else, its wrapping width included, but is
+    /// always drawn upright: a rotation only moves where it starts. A scale that
+    /// differs by axis enlarges text by the geometric mean of the two.
     #[inline]
     pub fn push_transform(&self, matrix: aimer_cupid::utilities::Mat3) {
         self.commands
@@ -1035,7 +1043,10 @@ impl Canvas {
             .push(aimer_cupid::draw_cmd::DrawCommand::SetTextLanguage { language });
     }
 
-    /// Sets the current local transform.
+    /// Replaces the local transform until the current transform scope ends.
+    ///
+    /// Unlike [`push_transform`](Self::push_transform), this drops the transforms of
+    /// the scopes around it instead of applying inside them.
     #[inline]
     pub fn set_transform(&self, matrix: aimer_cupid::utilities::Mat3) {
         self.commands

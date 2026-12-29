@@ -386,6 +386,7 @@ struct AndroidVoice {
     streaming: bool,
     intent: bool,
     volume: f32,
+    pan: f32,
     looping: bool,
     pending_seek: Option<f64>,
     /// A failure seen by a call that cannot return one.
@@ -400,6 +401,7 @@ impl AndroidVoice {
             streaming,
             intent: false,
             volume: 1.0,
+            pan: 0.0,
             looping: false,
             pending_seek: None,
             failure: RefCell::new(None),
@@ -446,13 +448,13 @@ impl AndroidVoice {
     }
 
     fn apply_volume(&self) {
-        let volume = self.volume;
+        let [left, right] = crate::backend::sides(self.volume, self.pan);
         self.call(|env, player| {
             env.call_method(
                 player,
                 jni_str!("setVolume"),
                 jni_sig!("(FF)V"),
-                &[JValue::Float(volume), JValue::Float(volume)],
+                &[JValue::Float(left), JValue::Float(right)],
             )?
             .v()
         });
@@ -549,6 +551,13 @@ impl Voice for AndroidVoice {
 
     fn set_volume(&mut self, volume: f32) {
         self.volume = volume;
+        if self.is_ready() {
+            self.apply_volume();
+        }
+    }
+
+    fn set_pan(&mut self, pan: f32) {
+        self.pan = pan;
         if self.is_ready() {
             self.apply_volume();
         }

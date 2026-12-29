@@ -155,8 +155,12 @@ fn emit(level: Level, message: &str, location: &Location) {
     }
 }
 
+/// The script that prints `log` so that the console links it to `locat`.
 #[allow(dead_code)]
 fn extract_location(locat: &Location, log: &str, namespace: &str) -> String {
+    // A template string ends at a backtick and runs what follows `${`, so a
+    // message that holds either would break the script or be run by it.
+    let log = log.replace('\\', r"\\").replace('`', r"\`").replace("${", r"\${");
     let file_line = format!("{}:{}", locat.file(), locat.line());
     format!(
         r#"
@@ -318,6 +322,12 @@ mod tests {
     #[test]
     fn escape_json_keeps_non_ascii_verbatim() {
         assert_eq!(escape_json("héllo ⠋"), "héllo ⠋");
+    }
+
+    #[test]
+    fn a_console_script_keeps_the_message_inside_its_string() {
+        let script = extract_location(Location::caller(), r"effect `a`: ${b} \ c", "error");
+        assert!(script.contains(r"console.error(`effect \`a\`: \${b} \\ c`);"), "{script}");
     }
 
     #[test]

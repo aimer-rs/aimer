@@ -13,6 +13,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use crate::AudioError;
+use crate::backend::sides;
 
 /// The mixer's sample rate; every voice is resampled to it once, when decoded.
 pub(crate) const OUT_RATE: u32 = 48_000;
@@ -59,6 +60,8 @@ pub(crate) struct VoiceShared {
     pub playing: AtomicBool,
     /// `f32` bits of the linear gain.
     volume: AtomicU32,
+    /// `f32` bits of the balance.
+    pan: AtomicU32,
     body: Mutex<Body>,
     /// Wakes a decoder thread waiting for room, a seek, or release.
     pub wake: Condvar,
@@ -69,6 +72,7 @@ impl VoiceShared {
         Arc::new(Self {
             playing: AtomicBool::new(false),
             volume: AtomicU32::new(1.0_f32.to_bits()),
+            pan: AtomicU32::new(0.0_f32.to_bits()),
             body: Mutex::new(Body {
                 feed,
                 frame: 0,
@@ -94,6 +98,15 @@ impl VoiceShared {
 
     pub fn set_volume(&self, volume: f32) {
         self.volume.store(volume.to_bits(), Ordering::Relaxed);
+    }
+
+    pub fn set_pan(&self, pan: f32) {
+        self.pan.store(pan.to_bits(), Ordering::Relaxed);
+    }
+
+    /// The gain of the left and the right channel.
+    fn gains(&self) -> [f32; CHANNELS] {
+        sides(self.volume(), f32::from_bits(self.pan.load(Ordering::Relaxed)))
     }
 
     /// Moves the playhead to `seconds`, dropping audio decoded for the old
@@ -127,7 +140,7 @@ pub(crate) fn mix_voice(voice: &VoiceShared, out: &mut [f32]) {
     if !voice.playing.load(Ordering::Acquire) {
         return;
     }
-    let gain = voice.volume();
+    let gains = voice.gains();
     let mut body = voice.lock();
     let wanted = out.len() / CHANNELS;
     let looping = body.looping;
@@ -148,7 +161,7 @@ pub(crate) fn mix_voice(voice: &VoiceShared, out: &mut [f32]) {
                 let take = ((pcm.len() - *cursor) / CHANNELS).min(wanted - written);
                 let src = &pcm[*cursor..*cursor + take * CHANNELS];
                 let dst = &mut out[written * CHANNELS..(written + take) * CHANNELS];
-                add_scaled(dst, src, gain);
+                add_scaled(dst, src, gains);
                 *cursor += take * CHANNELS;
                 written += take;
             }
@@ -158,8 +171,11 @@ pub(crate) fn mix_voice(voice: &VoiceShared, out: &mut [f32]) {
             let samples = take * CHANNELS;
             let (front, back) = queue.as_slices();
             let first = front.len().min(samples);
-            add_scaled(&mut out[..first], &front[..first], gain);
-            add_scaled(&mut out[first..samples], &back[..samples - first], gain);
+            add_scaled(&mut out[..first], &front[..first], gains);
+            // The ring may wrap in the middle of a frame, and then the rest begins on the right.
+            let [left, right] = gains;
+            let rest = if first % CHANNELS == 0 { gains } else { [right, left] };
+            add_scaled(&mut out[first..samples], &back[..samples - first], rest);
             queue.drain(..samples);
             written = take;
             // Running dry with more to come is buffering, not the end.
@@ -180,10 +196,17 @@ pub(crate) fn mix_voice(voice: &VoiceShared, out: &mut [f32]) {
     }
 }
 
+/// `gains` are those of the first sample and of the one after it, and so on in turn.
 #[inline]
-fn add_scaled(dst: &mut [f32], src: &[f32], gain: f32) {
-    for (out, sample) in dst.iter_mut().zip(src) {
-        *out += sample * gain;
+fn add_scaled(dst: &mut [f32], src: &[f32], gains: [f32; CHANNELS]) {
+    let (mut dst, mut src) = (dst.chunks_exact_mut(CHANNELS), src.chunks_exact(CHANNELS));
+    for (out, frame) in dst.by_ref().zip(src.by_ref()) {
+        out[0] += frame[0] * gains[0];
+        out[1] += frame[1] * gains[1];
+    }
+    // Half a frame, before the ring wraps.
+    if let ([out], [sample]) = (dst.into_remainder(), src.remainder()) {
+        *out += sample * gains[0];
     }
 }
 

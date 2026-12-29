@@ -10,6 +10,9 @@ edition.workspace = true
 [lints]
 workspace = true
 
+[dependencies]
+aimer_live_assets.workspace = true
+
 [dev-dependencies]
 aimer_tls.workspace = true
 
@@ -58,11 +61,23 @@ js-sys.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 web-sys = { workspace = true, features = [
+    "AudioContext",
+    "AudioDestinationNode",
+    "AudioNode",
+    "AudioParam",
+    "BaseAudioContext",
+    "Blob",
     "Element",
+    "Event",
+    "EventTarget",
     "HtmlAudioElement",
     "HtmlElement",
     "HtmlMediaElement",
+    "Location",
+    "MediaElementAudioSourceNode",
     "MediaError",
+    "StereoPannerNode",
     "TimeRanges",
+    "Url",
     "Window",
 ] }

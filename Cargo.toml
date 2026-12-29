@@ -58,6 +58,7 @@ aimer_focus.workspace = true
 aimer_grid.workspace = true
 aimer_device = { workspace = true, optional = true }
 aimer_haptics = { workspace = true, optional = true }
+aimer_gamepad = { workspace = true, optional = true }
 aimer_file_picker = { workspace = true, optional = true }
 aimer_image_picker = { workspace = true, optional = true }
 aimer_audio = { workspace = true, optional = true }
@@ -80,6 +81,7 @@ aimer_macro.workspace = true
 aimer_provider = { workspace = true, optional = true }
 aimer_svg = { workspace = true, optional = true }
 aimer_custom_paint = { workspace = true, optional = true }
+aimer_game = { workspace = true, optional = true }
 aimer_effect_pipeline = { workspace = true, optional = true }
 aimer_lucide = { workspace = true, optional = true }
 aimer_vault = { workspace = true, optional = true }
@@ -176,18 +178,23 @@ svg = ["dep:aimer_svg", "aimer_assets/svg"]
 icons = ["dep:aimer_lucide", "svg"]
 # Application-drawn canvases (`CustomPaint`, `CanvasPainter`).
 custom-paint = ["dep:aimer_custom_paint"]
+# A game loop as a widget, and the state of its input, behind `aimer::game`. With `audio` it also has
+# sounds from a place, and with `effects` an atlas of pictures.
+game = ["dep:aimer_game"]
 # Application-defined shader effects behind `aimer::effects`.
-effects = ["dep:aimer_effect_pipeline"]
+effects = ["dep:aimer_effect_pipeline", "aimer_game?/atlas"]
 # Device information behind `aimer::device`.
 device = ["dep:aimer_device"]
 # Haptic feedback behind `aimer::haptics`.
 haptics = ["dep:aimer_haptics"]
+# Gamepads behind `aimer::gamepad`, and in the input of a `game`.
+gamepad = ["dep:aimer_gamepad", "aimer_game?/gamepad"]
 # Native file dialogs behind `aimer::file_picker`.
 file-picker = ["dep:aimer_file_picker"]
 # Photo / camera pickers behind `aimer::image_picker`.
 image-picker = ["dep:aimer_image_picker"]
 # Audio playback and recording behind `aimer::audio`.
-audio = ["dep:aimer_audio"]
+audio = ["dep:aimer_audio", "aimer_game?/audio"]
 # Video playback behind `aimer::video`.
 video = ["dep:aimer_video"]
 # Audio and video together.
@@ -268,6 +275,8 @@ full = [
     "svg",
     "icons",
     "custom-paint",
+    "game",
+    "gamepad",
     "effects",
     "media-io",
     "platform-services",
@@ -335,6 +344,7 @@ members = [
     # system
     "native/clipboard",
     "native/haptics",
+    "native/gamepad",
     "native/file_picker",
     "native/image_picker",
     "native/audio",
@@ -388,6 +398,7 @@ members = [
     "framework/localization",
     "framework/hot_reload",
     "framework/decoration",
+    "framework/game",
     # layout
     "layout/container",
     "layout/flex",
@@ -498,6 +509,7 @@ aimer_utils = { path = "utilities/utils", version = "26.0.0-alpha" }
 aimer_sources = { path = "utilities/sources", version = "26.0.0-alpha" }
 aimer_events = { path = "utilities/events", version = "26.0.0-alpha" }
 aimer_tls = { path = "utilities/tls", version = "26.0.0-alpha" }
+aimer_live_assets = { path = "utilities/live_assets", version = "26.0.0-alpha" }
 aimer_arrlist = { path = "utilities/arrlist", version = "26.0.0-alpha" }
 aimer_time = { path = "utilities/time", version = "26.0.0-alpha" }
 aimer_focus = { path = "framework/focus", version = "26.0.0-alpha" }
@@ -513,6 +525,7 @@ aimer_provider = { path = "framework/provider", version = "26.0.0-alpha" }
 aimer_svg = { path = "content/svg", version = "26.0.0-alpha" }
 aimer_lottie = { path = "content/lottie", version = "26.0.0-alpha" }
 aimer_custom_paint = { path = "content/custom_paint", version = "26.0.0-alpha" }
+aimer_game = { path = "framework/game", version = "26.0.0-alpha", default-features = false }
 aimer_lucide = { path = "content/lucide", version = "26.0.0-alpha" }
 aimer_capture = { path = "content/capture", version = "26.0.0-alpha" }
 aimer_markdown = { path = "content/markdown", version = "26.0.0-alpha" }
@@ -542,6 +555,7 @@ aimer_collapsible = { path = "interactions/collapsible", version = "26.0.0-alpha
 aimer_pan_region = { path = "interactions/pan_region", version = "26.0.0-alpha" }
 aimer_clipboard = { path = "native/clipboard", version = "26.0.0-alpha" }
 aimer_haptics = { path = "native/haptics", version = "26.0.0-alpha" }
+aimer_gamepad = { path = "native/gamepad", version = "26.0.0-alpha" }
 aimer_file_picker = { path = "native/file_picker", version = "26.0.0-alpha" }
 aimer_image_picker = { path = "native/image_picker", version = "26.0.0-alpha" }
 aimer_audio = { path = "native/audio", version = "26.0.0-alpha" }

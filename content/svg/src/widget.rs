@@ -719,12 +719,15 @@ impl Rebuildable for RawSvgAsset {
     /// Carries the (possibly already loaded) loader across a rebuild so a frame
     /// of an ancestor's animation does not reset the SVG back to `Loading` and
     /// re-read the asset. `phase` is left fresh — `refresh` re-evaluates the
-    /// carried loader on the next draw and builds the element from it.
+    /// carried loader on the next draw and builds the element from it. The loader
+    /// of an asset that hot reload replaced since is left behind.
     fn adopt_runtime_state_from(&self, old: &dyn Element) {
         let Some(old) = old.option_any().and_then(|value| value.downcast_ref::<Self>()) else {
             return;
         };
-        *self.loader.borrow_mut() = old.loader.borrow().clone();
+        if old.loader.borrow().is_as_new_as(&self.loader.borrow()) {
+            *self.loader.borrow_mut() = old.loader.borrow().clone();
+        }
     }
 }
 
@@ -1586,7 +1589,7 @@ mod tests {
             br#"<svg width="2" height="2" xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1v1z"/></svg>"#,
         )
         .unwrap();
-        finish_load(&SvgSource::Asset(Arc::from(key)), SvgLoadState::Ready(document));
+        finish_load(&SvgSource::Asset(Arc::from(key)), 0, SvgLoadState::Ready(document));
         let ctx = context();
 
         let element = SvgAsset::new(key).to_element(&ctx);

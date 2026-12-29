@@ -144,6 +144,21 @@ impl AudioPlayer {
         self.handle.send(|id| Command::SetVolume { id, volume: effective });
     }
 
+    /// Moves the sound between the speakers: `-1.0` plays only on the left, `0.0` on both and `1.0` only
+    /// on the right. Out-of-range values are clamped and `NaN` is ignored.
+    ///
+    /// Each side keeps what it has and gets quieter, so a stereo track loses its right channel on the
+    /// left. An [`AudioSource::Stream`] stays in the middle on Apple platforms, as does a file of
+    /// another site on the web.
+    pub fn set_pan(&self, pan: f32) {
+        if pan.is_nan() {
+            return;
+        }
+        let pan = pan.clamp(-1.0, 1.0);
+        self.handle.shared.lock().pan = pan;
+        self.handle.send(|id| Command::SetPan { id, pan });
+    }
+
     /// Mutes or unmutes without forgetting the volume.
     pub fn set_muted(&self, muted: bool) {
         let effective = {
@@ -206,6 +221,11 @@ impl AudioPlayer {
     /// The volume set with [`set_volume`](Self::set_volume).
     pub fn volume(&self) -> f32 {
         self.handle.shared.lock().volume
+    }
+
+    /// The balance set with [`set_pan`](Self::set_pan).
+    pub fn pan(&self) -> f32 {
+        self.handle.shared.lock().pan
     }
 
     /// Whether the player is muted.

@@ -1,6 +1,6 @@
 //! Loading bytecode into the running app. All of this but [`submit`] belongs to the UI thread.
 use crate::{
-    app, root,
+    app, assets, root,
     source::{answer, say},
 };
 use aimer_bytecode::Update;
@@ -275,6 +275,8 @@ pub(crate) fn tick() {
     tick_by(&SystemClock)
 }
 fn tick_by(clock: &impl Clock) {
+    // Before the code, which may name an asset that is new.
+    assets::tick();
     let new = ARRIVED.lock().expect("nothing panics while holding it").take();
     if let Some(New { bytes, update, note }) = new {
         let (waited, whole) = (is_waiting(), update.base.is_none());
@@ -431,6 +433,21 @@ mod tests {
         let _app = open();
         assert!(matches!(update(module(1)), Outcome::Patched(_)));
         assert!(!is_waiting());
+    }
+
+    #[test]
+    fn a_new_asset_builds_the_widgets_again_and_keeps_the_code() {
+        let _one = begin();
+        let mut app = open_picture();
+        let version = vm().version();
+        assets::replace("tests/picture.png", b"new");
+        CLOCK.with(|c| tick_by(c));
+        // Only a widget that is built again is painted.
+        BAD.set(1);
+        app.render_frame();
+        assert_eq!(BAD.get(), 0, "the widgets were not built again");
+        assert_ne!(aimer_live_assets::revision("tests/picture.png"), 0);
+        assert_eq!(vm().version(), version);
     }
 
     #[test]

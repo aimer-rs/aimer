@@ -14,6 +14,7 @@ struct VoiceState {
     position: f64,
     playing: bool,
     volume: f32,
+    pan: f32,
     extra_loops: i64,
     plays: u32,
     from_bytes: bool,
@@ -93,6 +94,9 @@ impl Voice for FakeVoice {
     fn set_volume(&mut self, volume: f32) {
         self.0.borrow_mut().volume = volume;
     }
+    fn set_pan(&mut self, pan: f32) {
+        self.0.borrow_mut().pan = pan;
+    }
     fn set_extra_loops(&mut self, extra: i64) {
         self.0.borrow_mut().extra_loops = extra;
     }
@@ -137,6 +141,7 @@ impl Backend for FakeBackend {
         }
         Some(match source {
             AudioSource::File(_) => Err(AudioError::Unsupported),
+            AudioSource::Bytes(bytes) => Ok(VoiceData::Bytes(bytes.clone())),
             AudioSource::Bundled(key) => Ok(VoiceData::Stream(format!("/{key}"))),
             AudioSource::Url(url) | AudioSource::Stream(url) => Ok(VoiceData::Stream(url.clone())),
         })
@@ -730,6 +735,19 @@ fn bundled_assets_are_searched_in_the_working_directory_then_the_bundle() {
 }
 
 #[test]
+fn a_replaced_asset_plays_from_its_new_file() {
+    let dir = std::env::temp_dir().join(format!("aimer_audio_live_{}", std::process::id()));
+    aimer_live_assets::replace(&dir, "assets/live.wav", b"new").expect("writable");
+    let source = AudioSource::Bundled("assets/live.wav".into());
+    let Ok(VoiceData::Path(path)) = prepare::<FakeBackend>(&source, false) else {
+        panic!("it is a file")
+    };
+    assert_eq!(std::fs::read(path).expect("readable"), b"new");
+    assert!(matches!(prepare::<FakeBackend>(&source, true), Ok(VoiceData::Bytes(b)) if *b == *b"new"));
+    std::fs::remove_dir_all(dir).expect("made here");
+}
+
+#[test]
 fn seconds_clamp_into_the_track() {
     assert_eq!(clamp_seconds(3.0, 10.0), 3.0);
     assert_eq!(clamp_seconds(11.0, 10.0), 10.0);
@@ -1109,4 +1127,82 @@ fn a_seek_is_never_moved_past_another_command_of_its_track() {
     let voice = voices()[0].clone();
     assert_eq!(voice.borrow().seeks, vec![2.0], "the stop came after the seek");
     assert_eq!(voice.borrow().position, 0.0, "and the stop rewound it");
+}
+
+/// Volume and balance of every voice opened so far.
+fn placed() -> Vec<(f32, f32)> {
+    voices().iter().map(|voice| (voice.borrow().volume, voice.borrow().pan)).collect()
+}
+
+#[test]
+fn instances_of_one_sound_come_from_their_own_places() {
+    let mut rig = Rig::new();
+    rig.loaded_sound(1);
+    rig.engine.handle(Command::SetVolume { id: 1, volume: 0.5 });
+    rig.engine.handle(Command::PlayWith { id: 1, volume: 1.0, pan: 1.0 });
+    rig.engine.handle(Command::PlayWith { id: 1, volume: 0.5, pan: -1.0 });
+    rig.engine.handle(Command::Play { id: 1 });
+    assert_eq!(placed(), [(0.5, 1.0), (0.25, -1.0), (0.5, 0.0)]);
+
+    // What is set for the sound moves all of them, each from its own place.
+    rig.engine.handle(Command::SetVolume { id: 1, volume: 1.0 });
+    rig.engine.handle(Command::SetPan { id: 1, pan: 0.25 });
+    assert_eq!(placed(), [(1.0, 1.0), (0.5, -0.75), (1.0, 0.25)]);
+}
+
+#[test]
+fn a_voice_used_again_forgets_its_old_place() {
+    let mut rig = Rig::new();
+    rig.loaded_sound(1);
+    rig.engine.handle(Command::PlayWith { id: 1, volume: 0.2, pan: -1.0 });
+    voices()[0].borrow_mut().playing = false;
+    rig.engine.handle(Command::Play { id: 1 });
+    assert_eq!(placed(), [(1.0, 0.0)]);
+
+    // Also one that is taken away from an instance still sounding.
+    for _ in 1..MAX_VOICES {
+        rig.engine.handle(Command::Play { id: 1 });
+    }
+    rig.engine.handle(Command::PlayWith { id: 1, volume: 0.5, pan: 1.0 });
+    assert_eq!(placed().len(), MAX_VOICES);
+    assert_eq!(placed()[0], (0.5, 1.0));
+}
+
+#[test]
+fn a_placed_sound_asked_for_while_loading_plays_at_its_place() {
+    let mut rig = Rig::new();
+    let shared = rig.sound(1);
+    shared.lock().begin_load();
+    rig.load(1, AudioSource::bytes(*b"in memory"));
+    rig.engine.handle(Command::PlayWith { id: 1, volume: 0.5, pan: 1.0 });
+    assert!(voices().is_empty());
+    rig.pump();
+    assert_eq!(placed(), [(0.5, 1.0)]);
+    assert!(voices()[0].borrow().playing && voices()[0].borrow().from_bytes);
+}
+
+#[test]
+fn a_track_keeps_its_balance_through_a_load_and_a_repeat() {
+    let mut rig = Rig::new();
+    let shared = rig.track(1);
+    rig.engine.handle(Command::SetPan { id: 1, pan: -0.5 });
+    rig.engine.handle(Command::SetLoops { id: 1, loops: AudioLoops::Count(2) });
+    shared.lock().begin_load();
+    rig.load(1, AudioSource::File(audio_file("track.mp3")));
+    rig.pump();
+    rig.engine.handle(Command::Play { id: 1 });
+    voices()[0].borrow_mut().playing = false;
+    rig.engine.tick();
+    assert_eq!(placed(), [(1.0, -0.5), (1.0, -0.5)]);
+    rig.engine.handle(Command::SetPan { id: 1, pan: 1.0 });
+    assert_eq!(placed()[1].1, 1.0);
+}
+
+#[test]
+fn a_balance_only_makes_the_other_side_quieter() {
+    use crate::backend::sides;
+    assert_eq!(sides(0.8, 0.0), [0.8, 0.8]);
+    assert_eq!(sides(0.8, 1.0), [0.0, 0.8]);
+    assert_eq!(sides(0.8, -1.0), [0.8, 0.0]);
+    assert_eq!(sides(1.0, 0.25), [0.75, 1.0]);
 }

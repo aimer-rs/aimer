@@ -8,6 +8,8 @@
 // `crate::backend::..` is how this code has always named the contract.
 pub(crate) use aimer_cupid_gpu as backend;
 
+#[cfg(test)]
+mod effect_tests;
 mod pipeline;
 mod trait_impl;
 #[cfg(test)]

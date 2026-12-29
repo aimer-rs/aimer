@@ -98,7 +98,10 @@ pub(crate) fn open(source: &VideoSource) -> Result<Box<dyn PlatformVideo>, Video
             }
             (Origin::Path(path.clone()), false)
         }
-        VideoSource::Bundled(key) => (Origin::Asset(key.clone()), false),
+        VideoSource::Bundled(key) => match aimer_live_assets::path(key) {
+            Some(replaced) => (Origin::Path(replaced), false),
+            None => (Origin::Asset(key.clone()), false),
+        },
         VideoSource::Url(url) => {
             let lower = url.get(..8).unwrap_or(url).to_ascii_lowercase();
             if !(lower.starts_with("http://") || lower.starts_with("https://")) {

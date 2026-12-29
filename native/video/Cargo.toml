@@ -16,6 +16,7 @@ aimer_canvas.workspace = true
 aimer_container.workspace = true
 aimer_flex.workspace = true
 aimer_input.workspace = true
+aimer_live_assets.workspace = true
 aimer_lucide.workspace = true
 aimer_modal.workspace = true
 aimer_range.workspace = true

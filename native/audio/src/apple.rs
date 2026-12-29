@@ -167,6 +167,10 @@ impl Voice for AppleVoice {
         unsafe { self.player.setVolume(volume) }
     }
 
+    fn set_pan(&mut self, pan: f32) {
+        unsafe { self.player.setPan(pan) }
+    }
+
     fn set_extra_loops(&mut self, extra: i64) {
         unsafe { self.player.setNumberOfLoops(extra as isize) }
     }

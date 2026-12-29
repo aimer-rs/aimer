@@ -394,7 +394,7 @@ pub fn lower_retained_v2_commands(
     let origin_transform = Mat3::scale(scale, scale)
         .mul(&item.transform)
         .mul(&Mat3::translate(item.origin.0, item.origin.1));
-    let text_scale = scale * node_text_scale(&item.transform);
+    let mut transforms = LocalTransforms::new(origin_transform, scale * text_scale(&item.transform));
     let mut output = LegacyDrawList::new();
     output.save();
     if let Some(clip) = item.clip {
@@ -420,7 +420,7 @@ pub fn lower_retained_v2_commands(
             V2DrawCommand::DrawImageWithResource { rect, resource } => {
                 output.draw_image_with_resource(rect, resource);
             }
-            command => output.push(lower_command(command, origin_transform, text_scale)),
+            command => output.push(lower_command(command, &mut transforms)),
         }
     }
 
@@ -433,22 +433,76 @@ pub fn lower_retained_v2_commands(
     Ok(output.take_commands_for_composition())
 }
 
-/// The factor by which a node's transform enlarges glyphs.
+/// The transforms an element pushes in its own list, followed while the list is lowered.
+///
+/// The renderer takes a matrix as it stands, from the target's pixels, so each one is composed
+/// here with those around it and with the place of the element.
+struct LocalTransforms {
+    /// Element-local logical coordinates to the target's pixels.
+    origin: Mat3,
+    /// What text is scaled by where the element has pushed nothing.
+    origin_text_scale: f32,
+    /// The composition of what is pushed now.
+    local: Mat3,
+    /// What text is scaled by under `local`.
+    text_scale: f32,
+    /// `local` and `text_scale` of the scopes around the current one.
+    enclosing: Vec<(Mat3, f32)>,
+}
+
+impl LocalTransforms {
+    #[inline]
+    fn new(origin: Mat3, origin_text_scale: f32) -> Self {
+        Self {
+            origin,
+            origin_text_scale,
+            local: Mat3::identity(),
+            text_scale: origin_text_scale,
+            enclosing: Vec::new(),
+        }
+    }
+
+    /// Enters a scope and returns its matrix for the renderer.
+    fn push(&mut self, matrix: &Mat3) -> Mat3 {
+        self.enclosing.push((self.local, self.text_scale));
+        self.set(self.local.mul(matrix))
+    }
+
+    /// Leaves the innermost scope. The recording was checked to be balanced.
+    fn pop(&mut self) {
+        if let Some((local, text_scale)) = self.enclosing.pop() {
+            self.local = local;
+            self.text_scale = text_scale;
+        }
+    }
+
+    /// Replaces the local transform and returns its matrix for the renderer.
+    fn set(&mut self, local: Mat3) -> Mat3 {
+        self.local = local;
+        self.text_scale = self.origin_text_scale * text_scale(&local);
+        self.origin.mul(&local)
+    }
+}
+
+/// The factor by which a transform enlarges glyphs.
 ///
 /// The renderer maps a text request's position through the current transform
-/// but takes its font size and layout bounds as given, so a scaled node has to
-/// scale them before lowering. A uniform scale is exact; a non-uniform one
+/// but takes its font size and layout bounds as given, so a scaled node, or a scale
+/// pushed inside one, has to scale them before lowering. A uniform scale is exact; a non-uniform one
 /// (a stretching transition) cannot be expressed by a glyph, so the geometric
 /// mean keeps the text proportional to the area it occupies. A degenerate
 /// transform (zero, negative or non-finite scale) leaves the text unscaled
-/// rather than collapsing it. Returns exactly `1.0` for a pure translation, so
-/// unscaled nodes lower to the same sizes as before.
+/// rather than collapsing it. Returns exactly `1.0` for a translation or a
+/// rotation: rounding must not give turned text a size of its own, for which the
+/// glyphs would be rasterized again at every angle.
 #[inline]
-fn node_text_scale(transform: &Mat3) -> f32 {
+fn text_scale(transform: &Mat3) -> f32 {
+    const ROUNDING: f32 = 1.0e-6;
     let x = transform.cols[0][0].hypot(transform.cols[0][1]);
     let y = transform.cols[1][0].hypot(transform.cols[1][1]);
     let scale = (x * y).sqrt();
-    if scale.is_finite()
+    if (scale - 1.0).abs() > ROUNDING
+        && scale.is_finite()
         && scale > 0.0
         && transform.cols[0][0] * transform.cols[1][1] - transform.cols[0][1] * transform.cols[1][0] > 0.0
     {
@@ -458,9 +512,12 @@ fn node_text_scale(transform: &Mat3) -> f32 {
     }
 }
 
-/// Lowers one retained command. `scale` converts logical to device pixels for
-/// text; the renderer applies `origin` to positions and geometry itself.
-fn lower_command(command: V2DrawCommand, origin: Mat3, scale: f32) -> LegacyDrawCommand {
+/// Lowers one retained command, following the ones that change the transform.
+///
+/// Text is given its size in device pixels; the renderer applies the transform to
+/// positions and geometry itself.
+fn lower_command(command: V2DrawCommand, transforms: &mut LocalTransforms) -> LegacyDrawCommand {
+    let scale = transforms.text_scale;
     match command {
         V2DrawCommand::FillRect {
             rect,
@@ -583,21 +640,26 @@ fn lower_command(command: V2DrawCommand, origin: Mat3, scale: f32) -> LegacyDraw
         V2DrawCommand::PushClip { rect, border_radius } => LegacyDrawCommand::PushClip { rect, border_radius },
         V2DrawCommand::PopClip => LegacyDrawCommand::PopClip,
         V2DrawCommand::PushTransform { matrix } => LegacyDrawCommand::PushTransform {
-            matrix: origin.mul(&matrix),
+            matrix: transforms.push(&matrix),
         },
-        V2DrawCommand::PopTransform => LegacyDrawCommand::PopTransform,
+        V2DrawCommand::PopTransform => {
+            transforms.pop();
+            LegacyDrawCommand::PopTransform
+        }
         V2DrawCommand::SetAlpha { alpha } => LegacyDrawCommand::SetAlpha { alpha },
         V2DrawCommand::RestoreAlpha => LegacyDrawCommand::RestoreAlpha,
         V2DrawCommand::SetItalic { italic } => LegacyDrawCommand::SetItalic { italic },
         V2DrawCommand::SetTextLanguage { language } => LegacyDrawCommand::SetTextLanguage { language },
         V2DrawCommand::SetTransform { matrix } => LegacyDrawCommand::SetTransform {
-            matrix: origin.mul(&matrix),
+            matrix: transforms.set(matrix),
         },
     }
 }
 
 #[cfg(test)]
 mod external_texture_tests;
+#[cfg(test)]
+mod local_transform_tests;
 #[cfg(test)]
 mod rounded_clip_tests;
 
@@ -1076,8 +1138,7 @@ mod tests {
                 pipeline_name: Arc::from("test.pipeline"),
                 data: Arc::clone(&payload),
             },
-            Mat3::identity(),
-            1.0,
+            &mut super::LocalTransforms::new(Mat3::identity(), 1.0),
         );
         let LegacyDrawCommand::Custom { pipeline_name, data } = lowered else {
             panic!("a retained custom request lowers to a legacy custom command");

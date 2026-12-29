@@ -37,6 +37,7 @@ pub(crate) struct Snapshot {
     /// The player is waiting for data it needs to keep going.
     pub buffering: bool,
     pub volume: f32,
+    pub pan: f32,
     pub muted: bool,
     pub loops: AudioLoops,
 }
@@ -54,6 +55,7 @@ impl Snapshot {
             buffered: 0.0,
             buffering: false,
             volume: 1.0,
+            pan: 0.0,
             muted: false,
             loops: AudioLoops::Once,
         }

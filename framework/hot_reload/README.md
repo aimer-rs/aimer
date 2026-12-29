@@ -43,6 +43,9 @@ are for tests that decide themselves when something is loaded.
   app is cleared for a frame and starts again.
 - The computer that compiles sends only what changed since the version that
   runs. If that does not fit, the app goes on until the whole module is there.
+- An asset was replaced or added: every widget builds again and shows it. A sound
+  or a video that is open goes on with what it has, and a font that was
+  registered already stays as it is until the app is started again.
 - It was made for other libraries or is damaged: it is refused with the reason,
   and the app goes on with its old code.
 

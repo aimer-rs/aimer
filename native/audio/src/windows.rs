@@ -251,6 +251,10 @@ impl Voice for WindowsVoice {
         let _ = self.player.SetVolume(f64::from(volume));
     }
 
+    fn set_pan(&mut self, pan: f32) {
+        let _ = self.player.SetAudioBalance(f64::from(pan));
+    }
+
     fn set_extra_loops(&mut self, extra: i64) {
         let _ = self.player.SetIsLoopingEnabled(extra < 0);
     }
